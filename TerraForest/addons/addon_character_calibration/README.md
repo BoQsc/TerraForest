@@ -15,10 +15,41 @@ camera, movement, collision shape and held item.
 
 Open [anatomy/studio.tscn](anatomy/studio.tscn) with **F6** for the
 [uncapped skeletal human](../../issues/h01-world-controls/README.md#anatomy-and-skeleton).
+Press **W** to start or stop the [textured walk](../../issues/h01-world-controls/README.md#textured-walk)
+on the refined arms. **C** switches between the full outfit and the
+shoulder close-up. Turn with Left and Right. **R** returns to standing
+and **T** extends the arms. The moving marks show the lab's 1.4 m/s pace.
+These are local studio poses only. Press **1** to restore the earlier
+dressed figure or **5** for the neutral upper body.
+
+For the [revised shoulders in motion](../../issues/h01-world-controls/README.md#shoulders-in-motion),
+press **B** from the opening view, then **W** to walk and **C** for
+the upper body. In the fitted outfit or grey views **B** switches
+proportions at the current angle and stride. **5** frames the grey
+torso and **T** and **R** change the pose. The playable yard and
+world character keep their earlier proportions.
+
 Use **T** for the T-pose and **R** for relaxed standing. Up and Down blend
 the poses. Left and Right rotate the view. Use **1** for the body, **2**
 for the arm, **3** for the isolated hand and **4** for the shoulder.
-See the [pose comparisons](../../issues/h01-world-controls/README.md#shoulder-and-hand-fit).
+For the [unclothed grey study](../../issues/h01-world-controls/README.md#grey-upper-body),
+use **5** for the torso and both arms, **6** for one shoulder and **7**
+for a low view of the [inner armpit](../../issues/h01-world-controls/README.md#inner-armpit-fold).
+Press **R** and turn toward the back to inspect the
+[relaxed rear fold](../../issues/h01-world-controls/README.md#relaxed-rear-armpit).
+In the grey views the [rear light](../../issues/h01-world-controls/README.md#rear-light-at-122-degrees)
+casts a shadow so the ribs can block it. Dressed views use their original lighting.
+For [closer views](../../issues/h01-world-controls/README.md#upper-arm-and-abdomen),
+**8** follows the upper arm, **9** follows the elbow and **0** centres
+the abdomen. **D** follows the [deltoid](../../issues/h01-world-controls/README.md#shoulder-to-upper-arm)
+and tilts the side view above the outstretched arm in T-pose. Rotate
+past 90° for the [deltoid and triceps comparison](../../issues/h01-world-controls/README.md#deltoid-and-triceps).
+Use **L** and the left and right arrows to inspect the
+[rear fold and arm contours](../../issues/h01-world-controls/README.md#posterior-axillary-fold)
+from behind. The study ends at the neck and waist.
+Return to **1** to compare the clothed survivor.
+See the [underarm and finger close-ups](../../issues/h01-world-controls/README.md#underarms-and-finger-bases)
+and [earlier pose comparisons](../../issues/h01-world-controls/README.md#shoulder-and-hand-fit).
 **L** switches sides. **Space** curls
 or opens the fingers. These controls belong to the fitting studio.
 

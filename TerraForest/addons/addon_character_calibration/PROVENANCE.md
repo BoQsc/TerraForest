@@ -50,3 +50,31 @@ GDScript and shader code are 0BSD. TerraForest contributors with OpenAI
 Codex made this study at the user's request to rebuild the lab human
 and examine both hands, arms and uncapped standing poses. No external
 character model, animation or rig was imported.
+
+The [grey upper body](anatomy/upper_body.gd) is an original control
+mesh from neck and waist to wrists, authored by TerraForest contributors
+with OpenAI Codex on 2026-12-22. It uses the above study skeleton and
+the two articulated hands from a short wrist margin onward. It imports
+no anatomy scan, garment, material or texture. The new data, pose
+corrective and studio renders are CC0-1.0. Code is 0BSD.
+
+The shoulder girdle variant in the same file and its two-pose renders
+are original CC0-1.0 work by TerraForest contributors with OpenAI Codex,
+derived from the above grey study at the user's request to rebuild the
+shoulder anatomy. The studio controls and verification code are 0BSD.
+No external model, image or rig was added.
+
+The subsequent inner arm and shoulder tip revision and the matching
+vest and flannel fit use the same local study resources. TerraForest
+contributors with OpenAI Codex authored the updated geometry and
+animated comparisons at the user's request to see the revised torso
+in motion. The new data and captures are CC0-1.0, with 0BSD code.
+
+The [textured walking study](anatomy/workwear.gd) fits the existing
+survivor flannel and hand textures to the above upper-body surface.
+The head, eyes, vest, trousers and boots come from the same local
+study library. TerraForest contributors with OpenAI Codex authored the
+cloth fit, skeleton poses, floor marks and multi-angle captures at the
+user's request for a textured walk. The new data and original renders
+are CC0-1.0, with code under 0BSD. No outside animation or new texture
+library was imported.

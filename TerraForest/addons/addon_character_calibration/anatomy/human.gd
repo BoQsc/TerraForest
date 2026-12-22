@@ -4,19 +4,28 @@ extends Skeleton3D
 
 const LIBRARY := "res://.build/survivor-study.res"
 const DIGITS := ["Index", "Middle", "Ring", "Little"]
-# Metacarpal heads form a shallow arch, receding towards the little finger.
+# The visible finger roots sit beyond the metacarpal heads. The fingers
+# bend inside the hand, with the skin between two rays shared by both.
 const ROOTS := [Vector3(-.029,.093,-.001), Vector3(-.008,.096,.0005),
 	Vector3(.012,.092,-.002), Vector3(.030,.086,-.006)]
+const MCP := [Vector3(-.028,.081,-.001), Vector3(-.008,.083,.0005),
+	Vector3(.011,.079,-.0015), Vector3(.028,.075,-.005)]
 const LENGTHS := [.083, .089, .084, .069]
 const FAN := [-.004,-.001,.001,.0035]
 const THUMB := [Vector3(-.032,.036,-.006), Vector3(-.056,.067,-.018), Vector3(-.068,.089,-.027)]
 const SHOULDER := Vector3(.204,1.45,0.)
+# In the second clay study the arm roots move inward. All offsets distal
+# to the shoulder stay in local bone space, including the finger bases.
+const INSET := .024
 const ELBOW := Vector3(.504,1.45,0.)
 const WRIST := Vector3(.764,1.45,0.)
 
 var joints := {}
 var origins := {}
 var geometry := ArrayMesh.new()
+var upper_body:ArrayMesh
+var narrow_girdle:=false
+var _skins:={}
 var body := MeshInstance3D.new()
 var vertex_count := 0
 var blended_count := 0
@@ -68,7 +77,7 @@ func _bones() -> void:
 			for i in 3:
 				var p:Vector3=THUMB[i]
 				if digit<4:
-					p=_ray(digit,[0.,.421,.718][i])
+					p=MCP[digit] if i==0 else _ray(digit,[0.,.421,.718][i])
 				var label:=base+str(i+1)+tag
 				_joint(label,parent,hand_point(p,s))
 				parent=label
@@ -103,11 +112,11 @@ func _standing_pose() -> void:
 		for digit in 4:
 			var base:String=DIGITS[digit]
 			# Passive cascade. Converge towards the middle ray as the palm closes.
-			var flex:=[[9.,14.,17.,21.],[28.,34.,39.,44.],[11.,14.,17.,19.]]
+			var flex:=[[8.,13.,16.,20.],[29.,35.,40.,45.],[11.,14.,17.,19.]]
 			for i in 3:
 				_angle(base+str(i+1)+tag,Vector3.BACK,-s*flex[i][digit])
 			var id:int=joints[base+"1"+tag]
-			var gather:=Quaternion(Vector3.UP,deg_to_rad(s*[-6.,-1.,4.,11.][digit]))
+			var gather:=Quaternion(Vector3.UP,deg_to_rad(s*[-5.,-1.,3.5,9.][digit]))
 			var roll:=Quaternion(Vector3.RIGHT,deg_to_rad([-1.5,-.5,1.35,3.8][digit]))
 			_angles[id]=gather*roll*_angles[id]
 		_angle("Thumb1"+tag,Vector3.RIGHT,-27.)
@@ -116,6 +125,7 @@ func _standing_pose() -> void:
 
 func set_stance(amount:float,close_hand:=0.) -> void:
 	var stance:=clampf(amount,0.,1.)
+	if upper_body and body.mesh==upper_body:body.set_blend_shape_value(0,stance)
 	var curl:=clampf(close_hand,0.,1.)
 	for id in _angles:
 		set_bone_pose_rotation(id,Quaternion.IDENTITY.slerp(_angles[id],stance))
@@ -135,6 +145,20 @@ func set_stance(amount:float,close_hand:=0.) -> void:
 
 func joint_position(label:String) -> Vector3:
 	return get_bone_global_pose(joints[label]).origin
+
+func fit_girdle(narrow:bool)->void:
+	if narrow==narrow_girdle:return
+	_skins[narrow_girdle]=body.skin
+	narrow_girdle=narrow
+	for s in [-1.,1.]:
+		var tag:="_L" if s<0. else "_R"
+		for root in ["UpperArm","Deltoid"]:
+			var id:int=joints[root+tag]
+			var origin:Vector3=origins[root+tag]-origins["Clavicle"+tag]
+			if narrow:origin.x-=s*INSET
+			set_bone_rest(id,Transform3D(Basis.IDENTITY,origin))
+			set_bone_pose_position(id,origin)
+	body.skin=_skins[narrow] if _skins.has(narrow) else create_skin_from_rest_transforms()
 
 func build() -> bool:
 	if not ResourceLoader.exists(LIBRARY):return false
@@ -228,7 +252,9 @@ func _surface(label:String,mesh:ArrayMesh,surface:int) -> void:
 			var waist:=exp(-pow((p.y-.155)/.102,2))
 			var chest:=exp(-pow((p.y-.367)/.09,2))
 			# Turn the excess canvas inside the armhole, just outside the binding.
-			var facing:=smoothstep(.138,.176,absf(p.x))*smoothstep(.39,.487,p.y)
+			var facing:=smoothstep(.138,.176,absf(p.x))*smoothstep(.367,.487,p.y)
+			var inset:=smoothstep(.144,.182,absf(p.x))*smoothstep(.303,.39,p.y)*(1.-smoothstep(.39,.469,p.y))
+			p.x-=s*.009*inset
 			p.x-=s*.011*facing
 			p.y-=.020*facing
 			p.x*=1.+.038*chest-.045*waist
@@ -267,19 +293,43 @@ func _surface(label:String,mesh:ArrayMesh,surface:int) -> void:
 			p.x*=1.+yoke*(.23+.065*smoothstep(-.040,.040,side*p.x))
 			var rise:=(.027-.017*smoothstep(-.095,-.030,d))*(1.-smoothstep(-.026,.061,d))
 			p.z+=rise*smoothstep(-.075,.045,p.z)
-			var seam:=d+.12*p.z+.46*maxf(0.,-p.z)
+			# Cut a deeper gusset. Anchor the inside to the clavicle a
+			# little longer so lowering the arm does not lift the armpit.
+			var gusset:=smoothstep(0.,.063,-p.z)*(1.-smoothstep(.028,.114,d))
+			gusset*=.28+.72*smoothstep(-.046,-.004,d)
+			var fullness:=exp(-pow((d-.006)/.028,2))
+			p.z-=(.008+.005*fullness)*gusset
+			p.x*=1.+(.136+.125*fullness)*gusset
+			# Carry the underarm seam down the sleeve. More length at
+			# the back prevents the edge folding back across the vest.
+			var ease:=.005+.007*smoothstep(-.010,.045,side*p.x)
+			d+=ease*gusset*exp(-pow((d-.022)/.023,2))
+			var seam:=d+.12*p.z+.46*maxf(0.,-p.z)-.053*gusset
 			if seam<.015:_pair(i,"Clavicle"+tag,"Deltoid"+tag,smoothstep(-.081,.015,seam))
 			else:_pair(i,"Deltoid"+tag,"UpperArm"+tag,smoothstep(.015,.101,seam))
 			points[i]=lateral(SHOULDER,side)+Vector3(side*d,p.z,side*p.x)
 		else:
 			points[i]=_arm(i,p,side,tag)
 			colors[i]*=Color(.84,.80,.85,1.)
-			# Palmar coordinates are fixed to the open hand. Keep them
-			# independent of the forearm photo and of the finger rotations.
-			var q:Vector3=points[i]-lateral(WRIST,side)
+	if label.begins_with("Hand"):
+		# Fair the shared webs in bind space. Read all neighbors before
+		# writing so mirrored hands do not depend on vertex ordering.
+		var before:=points.duplicate()
+		for i in _webs:
+			var average:=Vector3.ZERO
+			for j in _webs[i]:average+=before[j]
+			points[i]=before[i].lerp(average/_webs[i].size(),.46 if _digits.has(i) else .58)
+		_webs.clear()
+		# Anchor the detail chart to the final open hand, before skinning.
+		hand_map.resize(4*points.size())
+		var wrist:=lateral(WRIST,side)
+		for i in points.size():
+			var q:=points[i]-wrist
 			var digit:Vector4=_digits.get(i,Vector4.ZERO)
-			var along:=fmod(digit.w,1.)/.9-float(_thumb.get(i,0.))
-			hand_map.append_array(PackedFloat32Array([q.z*1000.,q.x*side*1000.,q.y*1000.,along]))
+			hand_map[4*i]=q.z*1000.
+			hand_map[4*i+1]=q.x*side*1000.
+			hand_map[4*i+2]=q.y*1000.
+			hand_map[4*i+3]=fmod(digit.w,1.)/.9-float(_thumb.get(i,0.))
 	# Tangents from the old rest pose are invalid. No normal maps are used.
 	arrays[Mesh.ARRAY_TANGENT]=null
 	if label=="Head":
@@ -353,6 +403,7 @@ void fragment()"""+fragment
 const T := [.064,.19,.34,.409,.46,.53,.63,.704,.746,.785,.835,.90,.945,.976,.993,1.]
 var _digits:Dictionary={}
 var _thumb:Dictionary={}
+var _webs:Dictionary={}
 
 func _open_fingers(points:PackedVector3Array,colors:PackedColorArray,triangles:PackedInt32Array,s:float) -> void:
 	_digits.clear()
@@ -402,6 +453,8 @@ func _open_fingers(points:PackedVector3Array,colors:PackedColorArray,triangles:P
 				var x:=points[i].x*s
 				var digit:=0 if x<-.019 else (1 if x<.002 else (2 if x<.0227 else 3))
 				first[digit][i]=true
+				_webs[i]=edges[i]
+				_webs[neighbor]=edges[neighbor]
 	for digit in 4:
 		var rings:Array=[first[digit]]
 		var seen:Dictionary=first[digit].duplicate()
@@ -445,10 +498,41 @@ func _digit(i:int,tag:String,s:float) -> Vector3:
 	var digit:Vector4=_digits[i]
 	var label:String=DIGITS[int(digit.w)]
 	var t:=fmod(digit.w,1.)/.9
-	if t<.24:_pair(i,"Hand"+tag,label+"1"+tag,smoothstep(.0,.234,t))
+	if t<.24:
+		var joint:Vector3=MCP[int(digit.w)]
+		_pair(i,"Hand"+tag,label+"1"+tag,smoothstep(-.012,.022,digit.y-joint.y))
 	elif t<.58:_pair(i,label+"1"+tag,label+"2"+tag,smoothstep(.325,.52,t))
 	else:_pair(i,label+"2"+tag,label+"3"+tag,smoothstep(.61,.811,t))
 	return hand_point(Vector3(digit.x*s,digit.y,digit.z),s)
+
+func _palm(i:int,p:Vector3,tag:String) -> Vector3:
+	# Follow the metacarpal arch with two neighboring flexion weights.
+	# Shared vertices at the web must never snap to a single finger.
+	var a:=0 if p.x<ROOTS[1].x else (1 if p.x<ROOTS[2].x else 2)
+	var b:=a+1
+	var mix_ray:=smoothstep(ROOTS[a].x,ROOTS[b].x,p.x)
+	var pivot:Vector3=MCP[a].lerp(MCP[b],mix_ray)
+	var along:=p.y-pivot.y
+	var bend:=smoothstep(-.012,.022,along)
+	var first:=bend*(1.-mix_ray)
+	var second:=bend*mix_ray
+	_indices[4*i]=joints["Hand"+tag]
+	_indices[4*i+1]=joints[DIGITS[a]+"1"+tag]
+	_indices[4*i+2]=joints[DIGITS[b]+"1"+tag]
+	_weights[4*i]=1.-bend
+	_weights[4*i+1]=first
+	_weights[4*i+2]=second
+	for slot in range(4*i,4*i+3):
+		if _weights[slot]>0.:influences[_indices[slot]]+=1
+	if maxf(1.-bend,maxf(first,second))<.999:blended_count+=1
+	# Round the heads on the back of the hand. On the other side the
+	# fleshy pads soften the transition into the proximal phalanges.
+	var saddle:=4.*mix_ray*(1.-mix_ray)
+	var back:=smoothstep(-.005,.007,p.z-pivot.z)
+	var head:=exp(-pow(along/.010,2))
+	p.z+=head*lerpf(-.0019*(1.-.6*saddle),.0014-.0031*saddle,back)
+	p.y+=smoothstep(.002,.012,along)*(.0006-.002*back)*saddle
+	return p
 
 func _arm(i:int,p:Vector3,s:float,tag:String) -> Vector3:
 	if _digits.has(i):return _digit(i,tag,s)
@@ -472,7 +556,7 @@ func _arm(i:int,p:Vector3,s:float,tag:String) -> Vector3:
 		_pair(i,"UpperArm"+tag,"Forearm"+tag,smoothstep(-.297,-.224,y))
 	elif y<-.063:
 		_pair(i,"Forearm"+tag,"Twist"+tag,smoothstep(-.18,-.067,y))
-	else:_pair(i,"Twist"+tag,"Hand"+tag,smoothstep(-.061,.014,y))
+	elif y<.060:_pair(i,"Twist"+tag,"Hand"+tag,smoothstep(-.061,.014,y))
 	if y>.005 and thumb==0.:
 		var knuckles:=smoothstep(.047,.094,y)
 		var ulnar:=smoothstep(.0,.034,p.x)
@@ -484,7 +568,8 @@ func _arm(i:int,p:Vector3,s:float,tag:String) -> Vector3:
 		for root in ROOTS:
 			var dx:float=p.x-root.x*(.47+.53*knuckles)
 			tendon+=exp(-pow(dx/(.004+.004*knuckles),2))
-		p.z+=smoothstep(.0,.009,p.z)*smoothstep(.005,.03,y)*tendon*(.0007+.0014*knuckles)
+		p.z+=smoothstep(.0,.009,p.z)*smoothstep(.005,.03,y)*tendon*(.0007+.0003*knuckles)
+		if y>=.060:p=_palm(i,p,tag)
 	if y<.025:
 		# Ulnar point behind the elbow, offset flexor/extensor masses,
 		# taper into the paired wrist bones rather than a straight cone.
@@ -539,6 +624,8 @@ void fragment() {
     float wrist = fold(y-5.+.002*x*x,1.)+.53*fold(y+2.+.001*x*x,.69);
     float joints = fold(t-.421,.010)+.53*fold(t-.384,.008)+.77*fold(t-.72,.009);
     float crease = mix((arch+heart+head+wrist)*(1.-thumb),joints,pad);
+    // Proximal flexion folds stop short of the webs on either side.
+    crease += .78*fold(t-.092+.068*back+.004*ridge,.012)*(1.-smoothstep(.10,.42,back))*(1.-is_thumb);
     vec3 tone = mix(vec3(.50,.252,.157),grain,.73)*(.85+.15*hollow);
     tone += vec3(.046,.008,.002)*pad*smoothstep(.71,.95,t);
     tone *= 1.-.23*crease;

@@ -24,6 +24,131 @@ class CheckLauncherTests(unittest.TestCase):
         self.assertEqual(arm_studio_bytes(close), 1280 * 1024)
         self.assertEqual(arm_studio_bytes(close + ["--proof"]), 240 * 1024)
         self.assertEqual(loading_experiment_limits(close), loading_experiment_limits(command))
+        joints = command + ["--anatomy-joints"]
+        self.assertEqual(arm_studio_bytes(joints), 352 * 1024)
+        self.assertEqual(arm_studio_bytes(joints + ["--proof"]), 68 * 1024)
+        self.assertEqual(loading_experiment_limits(joints), loading_experiment_limits(command))
+        for conflict in ("--anatomy-details", "--control-only", "--anatomy-joints"):
+            self.assertIsNone(loading_experiment_limits(joints + [conflict]))
+        upper = command + ["--anatomy-upper"]
+        shoulder = upper + ["--anatomy-deltoid"]
+        inherited = loading_experiment_limits(upper)
+        triceps = shoulder + ["--anatomy-triceps"]
+        axilla = upper + ["--anatomy-axilla"]
+        ridge = axilla + ["--anatomy-ridge"]
+        rim = ridge + ["--anatomy-rim"]
+        walk = upper + ["--anatomy-walk"]
+        girdle = upper + ["--anatomy-girdle"]
+        for variant in (girdle, girdle + ["--original-girdle"]):
+            for extra, kib in (([], 640), (["--proof"], 128)):
+                self.assertEqual(arm_studio_bytes(variant + extra), kib * 1024)
+                self.assertEqual(planned_report_bytes(variant + extra), 96 * 1024)
+                limits = loading_experiment_limits(variant + extra)
+                self.assertEqual(limits["scratch"], 2183512907 + 2 * 2**20)
+                self.assertEqual(limits["reports"], 4297070902 + 384 * 1024)
+                for category in ("scratch", "reports"):
+                    self.assertLess(limits[category], loading_experiment_limits(walk)[category])
+        combined = girdle + ["--anatomy-walk"]
+        for extra, kib in (([], 3520), (["--proof"], 512)):
+            self.assertEqual(arm_studio_bytes(combined + extra), kib * 1024)
+            self.assertEqual(planned_report_bytes(combined + extra), 64 * 1024)
+            limits = loading_experiment_limits(combined + extra)
+            self.assertEqual(limits["scratch"], 2185229654 + 7 * 2**20)
+            self.assertEqual(limits["reports"], 4297271749 + 256 * 1024)
+            for category in ("scratch", "reports"):
+                self.assertLess(limits[category], loading_experiment_limits(walk)[category])
+        for invalid in (command + ["--anatomy-girdle"], upper + ["--anatomy-girdle=1"],
+                        ["godot", "--anatomy-girdle"] + upper[1:], combined + ["--original-girdle"],
+                        combined + ["--control-only"], combined + ["--anatomy-rim"],
+                        girdle + ["--original-girdle=1"], upper + ["--original-girdle"]):
+            self.assertIsNone(loading_experiment_limits(invalid))
+        rim_limits = loading_experiment_limits(rim)
+        for extra, kib in (([], 7168), (["--proof"], 384)):
+            self.assertEqual(arm_studio_bytes(walk + extra), kib * 1024)
+            self.assertEqual(planned_report_bytes(walk + extra), 96 * 1024)
+            self.assertEqual(loading_experiment_limits(walk + extra),
+                             dict(rim_limits, scratch=rim_limits["scratch"] + 12 * 2**20,
+                                  reports=rim_limits["reports"] + 512 * 1024))
+        for invalid in (command + ["--anatomy-walk"], upper + ["--anatomy-walk=true"],
+                        ["godot", "--anatomy-walk"] + upper[1:], walk + ["--anatomy-walk"],
+                        rim + ["--anatomy-walk"], walk + ["--control-only"]):
+            self.assertIsNone(loading_experiment_limits(invalid))
+        previous = loading_experiment_limits(ridge)
+        for extra, kib in (([], 64), (["--proof"], 24)):
+            self.assertEqual(arm_studio_bytes(rim + extra), kib * 1024)
+            self.assertEqual(planned_report_bytes(rim + extra), 96 * 1024)
+            self.assertEqual(loading_experiment_limits(rim + extra),
+                             dict(previous, scratch=previous["scratch"] + 192 * 1024,
+                                  reports=previous["reports"] + 192 * 1024))
+        for invalid in (axilla + ["--anatomy-rim"], ridge + ["--anatomy-rim=true"],
+                        ["godot", "--anatomy-rim"] + ridge[1:],
+                        rim + ["--anatomy-rim"], rim + ["--anatomy-rear"]):
+            self.assertIsNone(loading_experiment_limits(invalid))
+        base = loading_experiment_limits(axilla)
+        for extra, kib in (([], 104), (["--proof"], 24)):
+            self.assertEqual(arm_studio_bytes(ridge + extra), kib * 1024)
+            self.assertEqual(planned_report_bytes(ridge + extra), 96 * 1024)
+            self.assertEqual(loading_experiment_limits(ridge + extra),
+                             dict(base, scratch=base["scratch"] + 192 * 1024,
+                                  reports=base["reports"] + 96 * 1024))
+        for invalid in (upper + ["--anatomy-ridge"], axilla + ["--anatomy-ridge=true"],
+                        ["godot", "--anatomy-ridge"] + axilla[1:],
+                        ridge + ["--anatomy-ridge"], ridge + ["--anatomy-rear"]):
+            self.assertIsNone(loading_experiment_limits(invalid))
+        prior = loading_experiment_limits(triceps)
+        for extra, kib in (([], 104), (["--proof"], 24)):
+            self.assertEqual(arm_studio_bytes(axilla + extra), kib * 1024)
+            self.assertEqual(planned_report_bytes(axilla + extra), 96 * 1024)
+            self.assertEqual(loading_experiment_limits(axilla + extra),
+                             dict(prior, scratch=prior["scratch"] + 256 * 1024,
+                                  reports=prior["reports"] + 192 * 1024))
+        for invalid in (command + ["--anatomy-axilla"], upper + ["--anatomy-axilla=true"],
+                        ["godot", "--anatomy-axilla"] + upper[1:]):
+            self.assertIsNone(loading_experiment_limits(invalid))
+        for flag in ("--anatomy-rear", "--anatomy-contours", "--control-only", "--anatomy-triceps",
+                     "--anatomy-axilla", "--anatomy-deltoid"):
+            self.assertIsNone(loading_experiment_limits(axilla + [flag]))
+        for extra, kib in (([], 112), (["--proof"], 24)):
+            self.assertEqual(arm_studio_bytes(triceps + extra), kib * 1024)
+            self.assertEqual(loading_experiment_limits(triceps + extra),
+                             dict(inherited, scratch=inherited["scratch"] + 512 * 1024))
+        self.assertIsNone(loading_experiment_limits(upper + ["--anatomy-triceps"]))
+        self.assertIsNone(loading_experiment_limits(shoulder + ["--anatomy-triceps=true"]))
+        self.assertIsNone(loading_experiment_limits(["godot", "--anatomy-triceps"] + shoulder[1:]))
+        for flag in ("--anatomy-rear", "--anatomy-contours", "--control-only", "--anatomy-triceps"):
+            self.assertIsNone(loading_experiment_limits(triceps + [flag]))
+        for extra, kib in (([], 160), (["--proof"], 32)):
+            self.assertEqual(arm_studio_bytes(shoulder + extra), kib * 1024)
+            self.assertEqual(loading_experiment_limits(shoulder + extra),
+                             dict(inherited, scratch=inherited["scratch"] + 256 * 1024))
+        self.assertIsNone(loading_experiment_limits(command + ["--anatomy-deltoid"]))
+        self.assertIsNone(loading_experiment_limits(upper + ["--anatomy-deltoid=true"]))
+        self.assertIsNone(loading_experiment_limits(["godot", "--anatomy-deltoid"] + upper[1:]))
+        for flag in ("--anatomy-contours", "--control-only", "--anatomy-rear", "--anatomy-joints",
+                     "--anatomy-details", "--anatomy-deltoid"):
+            self.assertIsNone(loading_experiment_limits(shoulder + [flag]))
+        rear = upper + ["--anatomy-rear"]
+        for extra, kib in (([], 68), (["--proof"], 20)):
+            self.assertEqual(arm_studio_bytes(rear + extra), kib * 1024)
+            self.assertEqual(loading_experiment_limits(rear + extra), loading_experiment_limits(upper))
+        self.assertIsNone(loading_experiment_limits(command + ["--anatomy-rear"]))
+        for flag in ("--anatomy-contours", "--control-only", "--anatomy-rear", "--anatomy-joints", "--anatomy-details"):
+            self.assertIsNone(loading_experiment_limits(rear + [flag]))
+        contours = upper + ["--anatomy-contours"]
+        for extra, kib in (([], 476), (["--proof"], 96)):
+            self.assertEqual(arm_studio_bytes(contours + extra), kib * 1024)
+            self.assertEqual(loading_experiment_limits(contours + extra), loading_experiment_limits(upper))
+        self.assertIsNone(loading_experiment_limits(command + ["--anatomy-contours"]))
+        for extra in ("--control-only", "--anatomy-joints", "--anatomy-details", "--anatomy-contours"):
+            self.assertIsNone(loading_experiment_limits(contours + [extra]))
+        for extra, kib in (([], 960), (["--proof"], 180), (["--control-only"], 0)):
+            self.assertEqual(arm_studio_bytes(upper + extra), kib * 1024)
+            self.assertEqual(loading_experiment_limits(upper + extra),
+                             dict(loading_experiment_limits(command),
+                                  scratch=LIMITS["scratch"] + 21873722 + 10 * 2**20))
+        for conflict in (["--anatomy-joints"], ["--anatomy-details"], ["--anatomy-upper"],
+                         ["--control-only", "--proof"], ["--arm-review"]):
+            self.assertIsNone(loading_experiment_limits(upper + conflict))
         for extra in (["--gait-study"], ["--arm-review"], ["--proof", "--control-only"],
                       ["--anatomy-details", "--control-only"], ["--anatomy-details", "--motion-review"],
                       ["--proof", "--proof"], ["other.gd"], ["--bake-survivor"]):

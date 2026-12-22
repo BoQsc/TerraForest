@@ -14,6 +14,666 @@ or **9** and switch while hanging or swimming. The same choice is available
 under [Player](images/survivor-options.jpg) when the lab addon is active
 in a world. Original remains the world default.
 
+### Shoulders in motion
+
+**Local studio comparison, visual review pending.** Start
+[studio.tscn](../../addons/addon_character_calibration/anatomy/studio.tscn)
+with F6. **B** from the opening view selects the revised grey figure.
+Use **T** and **R** for the extended and resting poses. **W** starts
+the fitted walk, **C** changes framing and **B** switches shoulder
+fits at the same stride phase. **5** returns to the selected grey
+torso. The playable yard and world remain unchanged.
+
+| Godot review | Stationary | Moving or extended |
+|---|---|---|
+| Grey at 0°, 36°, 144°, 180° | [Rest](../../.build/survivor-anatomy/20261222T120007869435Z/torso-rest.webp) | [T-pose](../../.build/survivor-anatomy/20261222T120007869435Z/torso-t.webp) |
+| Other grey angles | [85° and 122°](../../.build/survivor-anatomy/20261222T120007869435Z/profile.webp) | [Full arm span](../../.build/survivor-anatomy/20261222T120007869435Z/span.webp) |
+| Uncapped outfit | [Full body](../../.build/survivor-anatomy/20261222T120007869435Z/body-stand.webp) | [Walking](../../.build/survivor-anatomy/20261222T120007869435Z/body-walk.webp) |
+| Sleeves and vest | [Standing](../../.build/survivor-anatomy/20261222T120007869435Z/shoulders-stand.webp) | [Arm swing](../../.build/survivor-anatomy/20261222T120007869435Z/shoulders-walk.webp) |
+
+The [width comparison](../../.build/survivor-anatomy/20261222T120007869435Z/breadth.webp) uses the wide original on
+the left. Compare the previous narrow [resting pose](../../.build/survivor-anatomy/20261222T115248291609Z/torso-rest.webp)
+for the tip and inner arm changes alone. The narrow figure stays at
+493.1 mm across the relaxed deltoids. The top outline now slopes across
+the shoulder tip. In T-pose the largest local rise sampled every 5 mm
+fell from 1.56 mm to zero. On the hanging arms, the largest change
+between successive lateral displacements sampled 10 mm apart fell from
+3.48 to 1.86 mm on the left and from 2.77 to 1.62 mm on the right.
+The [initial diagnostic](../../reports/checks/20261222T115614947051Z/console.log) failed during
+array conversion. The [first revision](../../reports/checks/20261222T115843044695Z/console.log)
+removed the peak but increased the inner bend. Fitting the inside of
+the arm in chest space softened that corner. Five poses passed the mesh
+and angle checks. The [vest and flannel](../../addons/addon_character_calibration/anatomy/workwear.gd)
+now follow the selected rig. The sleeves are still close fitting and
+the expression is fixed. Check the armholes with equipment before
+considering gameplay use.
+
+Run the shoulder girdle command below with `--anatomy-walk` added,
+without `--original-girdle`. Add `--proof` for smaller stills. Both
+loops have 30 distinct frames per view in 1,000 ms at 1.4 m/s.
+The 57 bones return to the start pose. The 61 foot samples stayed
+within 0.001 mm of the stance target. The unchanged passes showed the
+old walk restoring the wide fit. The updated passes kept the narrow
+bind and verified the switch at 0.27 s.
+
+| Run | Grey build / outfit fit ms | Walk M cycles, 600 poses | Walk CPU ms, 48 frames | Walk GPU ms |
+|---|---:|---:|---:|---:|
+| [Control](../../reports/checks/20261222T115706465796Z/console.log) | 571 / 107 | 36.73 / 34.48 | 9.80 / 9.97 | 66.54 / 84.37 |
+| [Repeat](../../reports/checks/20261222T115727882946Z/console.log) | 565 / 109 | 35.96 / 33.91 | 9.89 / 9.61 | 64.73 / 63.68 |
+| [Revised proof](../../reports/checks/20261222T115940597718Z/console.log) | 579 / 118 | 33.80 / 33.29 | 10.30 / 10.06 | 64.28 / 166.09 |
+| [Full review](../../reports/checks/20261222T120007869435Z/console.log) | 593 / 114 | 35.17 / 35.01 | 19.96 / 14.49 | 61.31 / 65.52 |
+
+Per walk pass there were 1,008 draws, 160 retained static bytes and
+zero net objects. Primitive count went from 7,504,992 to 7,495,968.
+Outfit fit retained 468,251 bytes versus 447,582. Grey poses still used
+144 draws and 7,766,976 primitives. Peak static use at the last walk
+check was 179,462,966 bytes. The [full run](../../reports/checks/20261222T120007869435Z/run.json)
+peaked at 1,737,199,616 private, 872,394,752 working set and 662,089,728
+dedicated GPU bytes. Higher viewport CPU times and varying GPU timings
+need a repeat under matched load with allocation tracing. Leave the
+comparison uncommitted and out of gameplay.
+
+### Shoulder girdle
+
+**Local grey fitting study, visual review pending.** In
+[studio.tscn](../../addons/addon_character_calibration/anatomy/studio.tscn)
+press **B** for the rebuilt torso, **R** for relaxed, **T** for T-pose
+and Left or Right to rotate. Press **B** again to compare at fixed framing.
+Both meshes use the same 57-bone hierarchy. Dressed views restore the
+original bind transforms in the initial comparison. The subsequent
+[fitted walk](#shoulders-in-motion) now retains the selected proportions.
+
+The original front outline looked broad and rectangular. In the
+[matched front comparison](../../.build/survivor-anatomy/20261222T115248291609Z/breadth.webp) the distance between
+the upper arm joints at rest changes from 407.5 to 359.6 mm. Outside
+width across the deltoids changes from 545.8 to 493.1 mm at a waist
+width of 268.7 mm. The upper arm and forearm remain 300 and 260 mm long.
+The [surface](../../addons/addon_character_calibration/anatomy/upper_body.gd)
+gives the outer clavicle, shoulder blade and deltoid different contours
+in the two poses. Check the dip above the shoulder tip and the narrow
+underarm space when judging the silhouette.
+
+| Unclothed torso from the neck to the waist | Earlier | Rebuilt |
+|---|---|---|
+| Relaxed at 0°, 36°, 144°, 180° | [Standing](../../.build/survivor-anatomy/20261222T114803533459Z/torso-rest.webp) | [Standing](../../.build/survivor-anatomy/20261222T115248291609Z/torso-rest.webp) |
+| T-pose at the same angles | [Extended](../../.build/survivor-anatomy/20261222T114803533459Z/torso-t.webp) | [Extended](../../.build/survivor-anatomy/20261222T115248291609Z/torso-t.webp) |
+| Full reach from both sides | [Arm span](../../.build/survivor-anatomy/20261222T114803533459Z/span.webp) | [Arm span](../../.build/survivor-anatomy/20261222T115248291609Z/span.webp) |
+| Relaxed at 85° and 122° | [Profile](../../.build/survivor-anatomy/20261222T114803533459Z/profile.webp) | [Profile](../../.build/survivor-anatomy/20261222T115248291609Z/profile.webp) |
+
+Reproduce in the main project using the private desktop. Add
+`--original-girdle` for the control or `--proof` for smaller sheets.
+Admission is subject to the [remaining allowance](../../docs/DEVELOPMENT_RETENTION.md).
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 165 --require "CALIBRATION failures=0" -- --yard-review --survivor --t-pose --study-survivor --anatomy-review --anatomy-upper --anatomy-girdle
+```
+
+The [initial control](../../reports/checks/20261222T114733345233Z/console.log) failed the Windows
+certificate check. Both unchanged repeats passed. The [first fit](../../reports/checks/20261222T114957600715Z/console.log)
+failed the shoulder taper, collar and rear ridge checks. Spreading the
+inset across the ribs and deltoid and easing the ridges passed the
+[preview](../../reports/checks/20261222T115038701971Z/console.log). The [first comparison](../../.build/survivor-anatomy/20261222T115126171222Z/breadth.webp)
+showed a kink on the inside of the arm. The subsequent fit carries that
+surface inboard sooner. All five poses passed the mesh and slope checks,
+with zero collapsed triangles or sharp reversals. The crest and width
+checks use posed vertex positions. The older fixed chest and arm probes
+follow the shifted landmarks. The rear fold turns at most 23.84°.
+
+| Run | Build ms | 600 poses, million cycles | 48 frames CPU ms | GPU ms |
+|---|---:|---:|---:|---:|
+| [Control](../../reports/checks/20261222T114803533459Z/console.log) | 554 | 24.27 / 23.49 | 9.02 / 9.18 | 141.62 / 68.32 |
+| [Control repeat](../../reports/checks/20261222T114828933908Z/console.log) | 510 | 24.50 / 23.37 | 10.49 / 9.82 | 68.69 / 158.44 |
+| [Rebuilt preview](../../reports/checks/20261222T115222191884Z/console.log) | 673 | 23.33 / 30.00 | 8.60 / 8.89 | 70.84 / 153.41 |
+| [Rebuilt full](../../reports/checks/20261222T115248291609Z/console.log) | 562 | 22.87 / 22.77 | 9.40 / 8.66 | 71.89 / 154.26 |
+
+Each measured pass used 144 draws and 7,766,976 primitives, with 160
+retained static bytes and zero net objects. Both surfaces have 40,442
+vertices and 80,880 triangles. Construction retained 966,564 bytes in
+the original and 1,016,977 in the final build. Peak static use at the
+pose check was 170,021,113 and 170,399,311 bytes in the two full runs.
+The [final receipt](../../reports/checks/20261222T115248291609Z/run.json) records process peaks of
+1,744,404,480 private, 850,706,432 working set and 662,077,440 dedicated
+GPU bytes, including comparison captures and switching. Mesh construction
+is slower and timings vary. Keep local and uncommitted pending visual
+review, transient allocation measurements and a repeat cost comparison
+before adopting the fit for the outfit or gameplay.
+
+### Textured walk
+
+**Local fitting studio, 2026-12-22. Visual review pending.** Open
+[studio.tscn](../../addons/addon_character_calibration/anatomy/studio.tscn)
+with F6 and press **W** to walk or stop. **C** selects fitted workwear
+and switches between the full figure and shoulders. Turn with Left and
+Right. Use **R** for relaxed standing, **T** for the extended arms,
+**5** for the grey study or **1** for the earlier outfit. The playable
+yard character and the world player remain unchanged.
+
+| Three synchronized views | Standing | Walking at 1.4 m/s |
+|---|---|---|
+| Body at 24°, 90°, 151° | [Still](../../.build/survivor-anatomy/20261222T113835019055Z/body-stand.webp) | [Loop](../../.build/survivor-anatomy/20261222T113835019055Z/body-walk.webp) |
+| Upper body at 0°, −52°, −122° | [Still](../../.build/survivor-anatomy/20261222T113835019055Z/shoulders-stand.webp) | [Loop](../../.build/survivor-anatomy/20261222T113835019055Z/shoulders-walk.webp) |
+
+The [fit](../../addons/addon_character_calibration/anatomy/workwear.gd)
+uses the refined shoulder surface, lowered-arm correction, elbows,
+forearms and articulated hands. The plaid follows the raised pattern
+through skinning. The uncapped head, eyes, vest, trousers and boots
+use the existing study outfit. The earlier arm meshes are hidden.
+The [first preview](../../.build/survivor-anatomy/20261222T113534315647Z/body-0.webp)
+used the wrong atlas dimensions on the forearms and clipped the leading
+boot. The [next pass](../../.build/survivor-anatomy/20261222T113640548062Z/body-0.webp)
+corrected the mapping and frame width. Inspect shoulder roundness,
+the hand clearance at the pockets and knee extension before promotion.
+The face holds its inspection expression.
+
+This is a new flat-ground studio cycle using the lab stride length
+and pace. The ground marks travel with the stance foot. At 61 sample
+times across one second both boot soles stayed within 0.001 mm of the
+ground during support and no foot sank more than 0.001 mm. All 57 bones
+returned to the starting pose. Each WebP loop has 30 distinct frames
+per angle over 1,000 ms. The [manifest](../../.build/survivor-anatomy/20261222T113835019055Z/review.json)
+records the sources and output hashes. Append `--anatomy-walk` to the
+[grey upper body command](#grey-upper-body), optionally with `--proof`
+for four stride samples and standing per sheet. Check [storage](../../docs/DEVELOPMENT_RETENTION.md#anatomy-study-allowance)
+before repeating.
+
+The [first](../../reports/checks/20261222T113317217797Z/console.log) and
+[second](../../reports/checks/20261222T113339390673Z/console.log) unchanged
+controls measured the original static poses. For comparable moving
+work the [final check](../../reports/checks/20261222T113835019055Z/console.log)
+drove both outfits with the same 600 poses and 48 rendered frames
+at 640 × 640 before the close-up lighting and WebP encoding.
+
+| Outfit | Million cycles | Viewport CPU ms | GPU ms | Draws | Primitives |
+|---|---:|---:|---:|---:|---:|
+| Earlier | 35.36 / 33.62 | 10.92 / 10.63 | 128.87 / 123.94 | 1,248 | 3,922,656 |
+| Fitted | 35.16 / 35.12 | 10.89 / 10.46 | 126.19 / 123.56 | 1,056 | 7,507,488 |
+
+Each pose pass retained 160 static bytes and zero net objects. Fitting
+took 121.5 ms in this run. Static memory peaked at 178,559,978 bytes
+during the paired check. Process peaks were 1,251,811,328 private
+commit, 854,679,552 working set and 393,560,064 dedicated GPU bytes.
+The [preview](../../reports/checks/20261222T113759054279Z/console.log) had
+variable GPU timings. Keep the study opt-in and uncommitted pending
+transient allocation measurements, lower mesh cost and in-world testing.
+
+### Rear light at 122 degrees
+
+**Local fitting studio, 2026-12-22. Visual review pending.** In
+[studio.tscn](../../addons/addon_character_calibration/anatomy/studio.tscn)
+select **7**, **R** and **L** and turn to 120° for the nearest interactive
+angle. The capture uses 122° in the first column on the left arm.
+The upper row shows T-pose and the lower row shows relaxed standing.
+
+| Close-up | Before | Revised |
+|---|---|---|
+| Left, 122°, 139°, 174° | [Back](../../.build/survivor-anatomy/20261222T112158467482Z/inner-back.webp) | [Back](../../.build/survivor-anatomy/20261222T112935859727Z/inner-back.webp) |
+| Right, 32°, −4°, −35° | [Front](../../.build/survivor-anatomy/20261222T112158467482Z/inner-front.webp) | [Front](../../.build/survivor-anatomy/20261222T112935859727Z/inner-front.webp) |
+
+The [light isolation test](../../reports/checks/20261222T112421979042Z/console.log)
+reproduced the bright line in the relaxed view. Switching off the rear
+light reduced preview contrast from 34.5 to 1.7. Enabling its shadow
+alone at a 4,000 m camera range made no difference. In a
+[second control](../../reports/checks/20261222T112511150606Z/console.log)
+shortening the range alone also left the line. Combining a short range
+with a rear shadow eliminated the light leaking through the torso.
+The grey studio uses 8 m to include the high deltoid view. Returning
+to the dressed figure restores its light and camera settings.
+
+The [first preview](../../reports/checks/20261222T112618771542Z/console.log)
+with two shadow sources added an extra draw per frame and speckles.
+The [single rear shadow](../../reports/checks/20261222T112703537175Z/console.log)
+kept the same capture draw count. A [wider light](../../reports/checks/20261222T112749257719Z/console.log)
+restored the leak. The [first full-size sheet](../../.build/survivor-anatomy/20261222T112825937512Z/inner-back.webp)
+showed scattered bright samples along the arm at 1° angular diameter.
+The final filtered directional shadow uses 0°. In the uncompressed
+122° view, the mean peak contrast against both flanks 5 mm away
+dropped from 38.18 to 1.77 green levels. The inner arm retains a
+broad shadow. No mesh, skeleton or material edits were required.
+See the [original](../../.build/survivor-anatomy/20261222T112158467482Z/review.json)
+and [final](../../.build/survivor-anatomy/20261222T112935859727Z/review.json)
+manifests. Both full-size sheets use 2,418 × 1,422 pixels with stronger
+WebP compression on the final pair.
+
+Append `--anatomy-axilla --anatomy-ridge --anatomy-rim` to the
+[grey upper body command](#grey-upper-body), optionally with `--proof`.
+Check [available space](../../docs/DEVELOPMENT_RETENTION.md#anatomy-study-allowance)
+before repeating. The [final run](../../reports/checks/20261222T112935859727Z/console.log)
+replayed each light setup twice at 802 × 708 in the same viewport,
+with eight warm-up frames and 24 measured frames per pass.
+
+| Rear shadow | Viewport CPU ms | GPU ms | Draws | Primitives |
+|---|---:|---:|---:|---:|
+| Off, original key shadow | 4.50 / 4.51 | 33.87 / 18.87 | 96 | 3,884,112 |
+| On, key shadow off | 4.47 / 4.46 | 14.97 / 15.01 | 96 | 3,884,112 |
+
+Each pass retained zero static bytes and added zero net objects.
+Static memory peaked at 176,975,536 bytes. Peak private commit,
+working set and dedicated GPU use were 1,521,451,008, 892,473,344 and
+393,572,352 bytes respectively. All five pose checks passed. The
+interactive grey studio previously had no shadow source and now uses
+one. The paired measurements cover the capture setup only. Check
+interactive cost, transient allocations and GPU variability separately.
+Keep this study uncommitted and out of normal play.
+
+### Relaxed rear armpit
+
+**Local fitting studio, 2026-12-22. Visual review pending.** In
+[studio.tscn](../../addons/addon_character_calibration/anatomy/studio.tscn)
+select **7**, **R** and **L** and turn toward the back. Compare the top
+row in T-pose with the bottom row at rest. The cameras, lights and
+contact shading match the [inner fold study](#inner-armpit-fold).
+
+| Close-up | Before | Revised |
+|---|---|---|
+| Left, 122°, 139°, 174° | [Back](../../.build/survivor-anatomy/20261222T105038936062Z/inner-back.webp) | [Back](../../.build/survivor-anatomy/20261222T112158467482Z/inner-back.webp) |
+| Right, 32°, −4°, −35° | [Front](../../.build/survivor-anatomy/20261222T105038936062Z/inner-front.webp) | [Front](../../.build/survivor-anatomy/20261222T112158467482Z/inner-front.webp) |
+
+The relaxed upper arm had an extra lip where the triceps met the
+back fold. The lowered pose now eases the triceps away from the ribs
+and tapers the correction smoothly to zero before the last affected
+ring. The raised surface is unchanged. The largest turn between
+neighbouring faces in the sampled band dropped from 34.3° to 21.2°
+on the left and from 34.5° to 21.2° on the right. All five poses
+passed the mesh checks.
+
+At 139° the mean peak contrast of the highlight against the brighter
+of its two neighbours 5 mm away dropped from 44.9 to 17.8 green levels
+in the full-size WebP images. At 122° a rim still catches light.
+The [first adjustment](../../reports/checks/20261222T111925115624Z/console.log)
+left a 29° turn. A [wider crease](../../reports/checks/20261222T112007443257Z/console.log)
+reduced that angle but increased glare. The [next trial](../../reports/checks/20261222T112046615240Z/console.log)
+flattened the rear separation to 3 mm. The final shape preserves
+4 mm at 1,380 mm height. Review the fold in motion before fitting sleeves.
+
+Append `--anatomy-axilla --anatomy-ridge` to the [grey upper body command](#grey-upper-body).
+Add `--proof` for small previews. Check [storage](../../docs/DEVELOPMENT_RETENTION.md#anatomy-study-allowance)
+before repeating. The [original](../../.build/survivor-anatomy/20261222T105038936062Z/review.json)
+and [revised](../../.build/survivor-anatomy/20261222T112158467482Z/review.json)
+manifests record the input, source and image hashes.
+
+| Private desktop run | Build ms | 600 poses, million cycles | 48 frames, viewport CPU ms | 48 frames, GPU ms |
+|---|---:|---:|---:|---:|
+| [Control sheets](../../reports/checks/20261222T105038936062Z/console.log) | 530.58 | 24.25 / 24.35 | 8.60 / 8.85 | 87.08 / 88.97 |
+| [Control preview 1](../../reports/checks/20261222T111805978586Z/console.log) | 518.60 | 26.81 / 25.05 | 8.36 / 8.95 | 40.93 / 83.88 |
+| [Control preview 2](../../reports/checks/20261222T111842973589Z/console.log) | 530.11 | 24.34 / 25.41 | 16.31 / 18.22 | 31.45 / 68.07 |
+| [Final preview](../../reports/checks/20261222T112122193900Z/console.log) | 526.28 | 24.25 / 24.12 | 8.40 / 8.56 | 25.43 / 57.31 |
+| [Final sheets](../../reports/checks/20261222T112158467482Z/console.log) | 501.96 | 33.72 / 23.49 | 8.69 / 8.39 | 25.34 / 65.18 |
+
+Each 640 × 640 pass alternated poses and used 144 draws and 7,766,976
+primitives, retained 160 static bytes and added zero net objects.
+The 40,442 vertices and 80,880 triangles are unchanged. For the full
+sheets, construction used 965,200 and 966,616 static bytes, with peaks
+of 166,283,172 and 166,596,632 bytes. Peak private commit / working
+set / dedicated GPU bytes went from 1,235,849,216 / 835,964,928 /
+393,572,352 to 1,237,250,048 / 837,574,656 / 393,572,352. The high
+first pose pass, variable GPU time and unmeasured transient allocations
+need further investigation. Keep this grey studio mesh uncommitted
+and outside normal play.
+
+### Inner armpit fold
+
+**Local fitting studio, 2026-12-22. Visual review pending.** In
+[studio.tscn](../../addons/addon_character_calibration/anatomy/studio.tscn)
+press **7** for the underarm, **T** for the top row, **R** for the bottom
+row and **L** to change sides. Turn with the left and right arrows.
+The neutral grey study has its own contact shading. Switching to the
+dressed figure restores its environment. Neither change reaches gameplay.
+
+| Close-up | Before | Revised |
+|---|---|---|
+| Right, 32°, −4°, −35° | [Front](../../.build/survivor-anatomy/20261222T104610098997Z/inner-front.webp) | [Front](../../.build/survivor-anatomy/20261222T105038936062Z/inner-front.webp) |
+| Left, 122°, 139°, 174° | [Back](../../.build/survivor-anatomy/20261222T104610098997Z/inner-back.webp) | [Back](../../.build/survivor-anatomy/20261222T105038936062Z/inner-back.webp) |
+
+The lowered arm now meets a shallower hollow with a softer corner at
+the back fold. The rear depth sample at 1,360 mm height and 160 mm
+from the midline rose from 29 to 39 mm. The [first pass](../../reports/checks/20261222T104707015298Z/console.log)
+also flattened the front fold in T-pose too far. Restoring the raised
+shape kept the 10.8 mm height difference. Both sides passed contour
+checks and all five poses passed the mesh checks.
+
+[Reshaping alone](../../reports/checks/20261222T104739518698Z/console.log) left a dark patch.
+At 139° relaxed, 8,569 of 86,436 pixels in the central 10 cm square
+were below 72 in the 8-bit green channel before compression. The revised
+mesh still had 8,490 with the same wide ambient occlusion. Reducing
+the radius from 107 to 38 mm, intensity from 3 to 1.6 and light influence
+from 0.8 to 0.25 brought that count to zero. At 32° the revised mesh
+had 4,054 such pixels with the wide setting and zero with the shorter
+radius. Mean levels with the new setting matched the rounded values
+with occlusion off at both angles. The recess still casts a visible
+shadow. Inspect the remaining narrow ridge in motion before fitting sleeves.
+
+Append `--anatomy-axilla` to the [grey upper body command](#grey-upper-body).
+Add `--proof` for previews. Check [storage](../../docs/DEVELOPMENT_RETENTION.md#anatomy-study-allowance)
+before repeating. The [original](../../.build/survivor-anatomy/20261222T104610098997Z/review.json)
+and [revised](../../.build/survivor-anatomy/20261222T105038936062Z/review.json)
+manifests record the sources, input and image hashes.
+
+| Private desktop run | Build ms | 600 poses, million cycles | 48 frames, viewport CPU ms | 48 frames, GPU ms |
+|---|---:|---:|---:|---:|
+| [Control sheets](../../reports/checks/20261222T104610098997Z/console.log) | 530.63 | 24.35 / 24.29 | 9.86 / 9.20 | 90.58 / 100.40 |
+| [Final sheets](../../reports/checks/20261222T105038936062Z/console.log) | 530.58 | 24.25 / 24.35 | 8.60 / 8.85 | 87.08 / 88.97 |
+
+Each 640 × 640 pass alternated the same poses and used 144 draws and
+7,766,976 primitives, retained 160 static bytes and added zero net
+objects. Build memory went from 959,840 to 965,200 bytes. Static peaks
+were 166,185,796 and 166,283,172 bytes. Peak private commit / working
+set / dedicated GPU bytes were 1,239,072,768 / 842,178,560 / 393,572,352
+before and 1,235,849,216 / 835,964,928 / 393,572,352 after. Timing
+preceded the capture lighting and shadow diagnostics. Keep the study
+uncommitted and out of play pending transient allocation traces and
+repeated timings with both shading settings active in separate passes.
+
+### Deltoid and triceps
+
+**Local fitting studio, 2026-12-22. Visual review pending.** Compare
+the same shoulder and arm in neutral grey. Upper rows show T-pose and
+lower rows show relaxed standing. The second sheet uses a closer crop
+and a higher light. Each pair uses identical framing and lighting.
+
+| View | Before | Revised |
+|---|---|---|
+| Right shoulder at 90°, 127° and 165° | [Original](../../.build/survivor-anatomy/20261222T104209629936Z/rear-shoulder.webp) | [Revised](../../.build/survivor-anatomy/20261222T104333750229Z/rear-shoulder.webp) |
+| Left arm at 103°, 139° and 174° | [Original](../../.build/survivor-anatomy/20261222T104209629936Z/triceps.webp) | [Revised](../../.build/survivor-anatomy/20261222T104333750229Z/triceps.webp) |
+
+The back of the deltoid now tapers diagonally over the outer triceps.
+The long head starts closer to the armpit and the outer head peaks
+farther down the arm. Press **D** in the [studio](../../addons/addon_character_calibration/anatomy/studio.tscn)
+and rotate past 90° to inspect the join. The dark area in the relaxed
+139° view led to the [inner fold comparison](#inner-armpit-fold).
+The [original](../../.build/survivor-anatomy/20261222T104209629936Z/review.json)
+and [revised](../../.build/survivor-anatomy/20261222T104333750229Z/review.json) manifests
+record the rig, mesh, camera script and image hashes.
+
+At 55° behind the outer arm, the measured rise from the saddle at
+100–120 mm to the lateral triceps at 160 mm increased from 1.8 to
+3.7 mm in T-pose and from 4.1 to 6.5 mm on the relaxed right arm.
+Both arms passed the rise and slope guards at five positions. The
+previous outer profile, rear fold and mesh integrity checks also passed.
+These limits track this sculpt. They do not establish anatomical norms.
+
+Append `--anatomy-deltoid --anatomy-triceps` to the [grey upper body command](#grey-upper-body).
+Add `--proof` for small previews. Check [available space](../../docs/DEVELOPMENT_RETENTION.md#anatomy-study-allowance)
+before repeating. Existing reports now leave less than one 96 KiB reservation.
+
+| Private desktop run | Build ms | 600 poses, million cycles | 48 frames, viewport CPU ms | 48 frames, GPU ms |
+|---|---:|---:|---:|---:|
+| [Control preview](../../reports/checks/20261222T104132920858Z/console.log) | 507 | 24.07 / 22.71 | 8.95 / 8.85 | 109.37 / 83.94 |
+| [Control sheets](../../reports/checks/20261222T104209629936Z/console.log) | 508 | 24.25 / 23.67 | 9.06 / 10.32 | 84.70 / 105.70 |
+| [First sculpt](../../reports/checks/20261222T104255119891Z/console.log) | 683 | 24.90 / 24.97 | 11.31 / 8.69 | 151.56 / 70.86 |
+| [Final sheets](../../reports/checks/20261222T104333750229Z/console.log) | 501 | 23.45 / 24.20 | 10.45 / 9.29 | 70.29 / 111.18 |
+
+All passes used 144 draws and 7,766,976 primitives, retained 160 bytes
+and added zero net objects. For the matched full sheets, construction
+used 954,212 and 959,840 static bytes. Static peaks reached 165,829,943
+and 165,880,571 bytes. Peak private commit / working set / dedicated GPU
+bytes were 1,514,467,328 / 851,193,856 / 661,975,040 before and
+1,518,231,552 / 849,883,136 / 661,975,040 after. Keep the revision
+uncommitted and out of play pending allocation tracing, repeatable
+GPU measurements and checks during arm swings and deeper flexion.
+
+### Shoulder to upper arm
+
+**Local fitting studio, 2026-12-22. Visual review pending.** Open
+[studio.tscn](../../addons/addon_character_calibration/anatomy/studio.tscn)
+with F6 and press **D**. **T** and **R** match the top and bottom rows
+of the [shoulder views](../../.build/survivor-anatomy/20261222T103726381348Z/shoulder.webp).
+Compare the [previous profile](../../.build/survivor-anatomy/20261222T103357461899Z/shoulder.webp)
+at the same angles. The [outer arm close-ups](../../.build/survivor-anatomy/20261222T103726381348Z/outer-arm.webp)
+use a more oblique light. Turning toward the arm with the arrows raises
+the camera in T-pose to keep the forearm clear of the deltoid.
+
+The shoulder now has a broader middle and separate front and rear
+borders tapering to a narrower attachment on the upper arm. The
+[first pass](../../.build/survivor-anatomy/20261222T103504107665Z/shoulder.webp)
+left a deep diagonal groove. [Widening the transition](../../.build/survivor-anatomy/20261222T103610981802Z/shoulder.webp)
+and tuning the two borders softened it. In relaxed standing the right
+outer profile at 60 / 100 / 160 mm along the upper arm changed from
+58.0 / 49.2 / 43.5 mm to 61.4 / 53.3 / 41.6 mm from the bone axis.
+These are model regression samples. Both sides passed the taper and
+slope checks in five poses. The rear fold check still passes, and no
+collapsed faces or sharp reversals were found in the tested region.
+
+The [manifest](../../.build/survivor-anatomy/20261222T103726381348Z/review.json) records
+the sources and both sheets. Append `--anatomy-deltoid` to the
+[grey upper body command](#grey-upper-body), optionally with `--proof`,
+subject to [available study space](../../docs/DEVELOPMENT_RETENTION.md#anatomy-study-allowance).
+
+| Private desktop run | Build ms | 600 poses, million cycles | 48 frames, viewport CPU ms | 48 frames, GPU ms |
+|---|---:|---:|---:|---:|
+| [Control](../../reports/checks/20261222T103357461899Z/console.log) | 489 | 25.60 / 25.71 | 8.51 / 8.34 | 25.66 / 66.50 |
+| [Final preview](../../reports/checks/20261222T103658834305Z/console.log) | 513 | 34.37 / 26.43 | 9.07 / 8.72 | 25.30 / 50.52 |
+| [Full sheets](../../reports/checks/20261222T103726381348Z/console.log) | 507 | 35.50 / 24.55 | 8.55 / 8.39 | 25.32 / 52.98 |
+
+Two passes per run used the same 144 draws and 7,766,976 primitives
+each, retained 160 bytes and added zero net objects. Build memory
+rose from 945,290 to 954,288 static bytes. Static peaks reached
+165,524,307 and 165,606,207 bytes in the original and revised previews.
+Peak private commit / working set / dedicated GPU bytes went from
+1,218,437,120 / 823,496,704 / 393,543,680 to
+1,228,951,552 / 821,944,320 / 393,543,680. Full sheets raised these
+to 1,522,249,728 / 859,684,864 / 661,975,040. Keep this study
+uncommitted and out of gameplay. Investigate higher first-pass cycles
+and construction cost with repeated matched trials and allocation
+tracing. Check the transition during arm swings and under a fitted
+sleeve before using the study on the playable character.
+
+### Posterior axillary fold
+
+**Local fitting studio, 2026-12-22. Visual review pending.** Compare
+the [original rear fold](../../.build/survivor-anatomy/20261222T102605402071Z/rear-fold.webp)
+and [original arm](../../.build/survivor-anatomy/20261222T102605402071Z/arm-planes.webp)
+previews with the [revised fold](../../.build/survivor-anatomy/20261222T102815088162Z/rear-fold.webp)
+and [revised arm](../../.build/survivor-anatomy/20261222T102815088162Z/arm-planes.webp).
+Top rows show the T-pose and bottom rows show relaxed standing. The
+[manifest](../../.build/survivor-anatomy/20261222T102815088162Z/review.json) records image
+and source hashes. Use **7** or **8**, then **L**, in the
+[studio](../../addons/addon_character_calibration/anatomy/studio.tscn)
+and turn with the arrows. No gameplay or clothing change.
+
+The back fold now slopes from the flank towards the shoulder. The inner
+triceps draws closer to it as the arm lowers. Small changes in depth
+follow the deltoid insertion, upper arm and forearm muscles. For the
+relaxed left side at 1.38 m, the rear depth in three adjacent 10 mm
+columns changed from 61 / 59 / 58 mm to 68 / 51 / 58 mm. This gives
+the previous broad pocket a distinct crease. Keep the 124° and 148°
+views for review of the remaining bright edge under the arm.
+
+The [first adjustment](../../reports/checks/20261222T102706747471Z/console.log) produced
+four abrupt transitions in the relaxed pose. Easing compression and
+widening the crease resolved them. The revised preview and final check
+passed the bilateral arm profiles and all five pose samples. The final
+check also tests the depth difference on either side of the crease.
+Use the [grey upper body command](#grey-upper-body) with
+`--anatomy-rear` and optionally `--proof`, subject to
+[available space](../../docs/DEVELOPMENT_RETENTION.md#anatomy-study-allowance).
+
+| Private desktop run | Build ms | 600 poses, million cycles | 48 frames, viewport CPU ms | 48 frames, GPU ms |
+|---|---:|---:|---:|---:|
+| [Control](../../reports/checks/20261222T102605402071Z/console.log) | 491 | 24.44 / 24.85 | 9.01 / 9.35 | 25.25 / 50.78 |
+| [Revised preview](../../reports/checks/20261222T102738346138Z/console.log) | 659 | 25.79 / 23.17 | 8.87 / 8.94 | 75.03 / 59.88 |
+| [Final](../../reports/checks/20261222T102815088162Z/console.log) | 499 | 23.60 / 24.60 | 8.71 / 9.42 | 25.26 / 47.24 |
+
+Two passes per mesh used 144 draws and 7,766,976 primitives per pass.
+Each retained 160 bytes and zero net objects. Build memory increased
+from 930,818 to 945,290 static bytes. Static peak went from 165,213,664
+to 165,241,848 bytes. Peak private commit / working set / dedicated GPU
+bytes were 1,217,314,816 / 813,617,152 / 393,535,488 for the control
+and 1,218,793,472 / 822,693,888 / 393,568,256 for the final run.
+Keep this uncommitted in the studio pending a matched allocation trace,
+repeatable construction and GPU timings, and checks for self-intersection
+during larger arm movements and clothing fit.
+
+### Upper arm and abdomen
+
+**Local fitting studio, 2026-12-22. Visual review pending.** In
+[studio.tscn](../../addons/addon_character_calibration/anatomy/studio.tscn)
+use **7** for the [axillary folds](../../.build/survivor-anatomy/20261222T102246210138Z/underarms.webp),
+**8** for [biceps and triceps](../../.build/survivor-anatomy/20261222T102246210138Z/upper-arms.webp),
+**9** for the [elbow](../../.build/survivor-anatomy/20261222T102246210138Z/elbows.webp)
+and **0** for the [abdomen](../../.build/survivor-anatomy/20261222T102246210138Z/abdomen.webp).
+**T** and **R** match the upper and lower rows. Each sheet shows three
+angles. The [manifest](../../.build/survivor-anatomy/20261222T102246210138Z/review.json)
+identifies the grey mesh, rig, camera script and all four WebPs.
+
+The raised and lowered cages now shape the two folds around an axillary
+hollow. The biceps and triceps taper at different points, with an angled
+elbow crease, offset epicondyles and a rounded tip above the ulna.
+The abdominal wall has staggered grooves and softer obliques. The mesh
+retains 40,442 vertices and 80,880 triangles. On both sides in T-pose,
+the sampled hollow rises 11.5 mm above the front fold and the biceps
+projects 27.2 mm farther forward than the tendon. These measurements
+serve as regression checks for this particular model.
+No triangle collapsed in the five sampled poses and no adjacent normals
+diverged over 60° in the arm and torso test region, now extending to
+0.99 m to cover the navel. The rear fold is still quite round with arms
+down. Review the armpit in motion and test deeper elbow flexion and
+clearance against clothing before adopting this shape in the yard.
+
+Append `--anatomy-contours` to the [grey upper body command](#grey-upper-body).
+Add `--proof` for the smaller sheets. Check [space](../../docs/DEVELOPMENT_RETENTION.md#anatomy-study-allowance)
+before repeating. All measurements used isolated desktops. Timings
+precede sheet lighting and capture, with the same two poses at 640 × 640.
+
+| Run | Build ms | 600 poses, million cycles | 48 frames, viewport CPU ms | 48 frames, GPU ms |
+|---|---:|---:|---:|---:|
+| [Original preview A](../../reports/checks/20261222T101719861832Z/console.log) | 446 | 24.01 / 23.96 | 9.08 / 8.90 | 68.08 / 54.88 |
+| [Original preview B](../../reports/checks/20261222T101746560987Z/console.log) | 460 | 24.49 / 25.56 | 13.30 / 14.32 | 55.75 / 56.53 |
+| [Revised preview](../../reports/checks/20261222T102216468691Z/console.log) | 493 | 24.62 / 26.59 | 8.88 / 8.29 | 25.25 / 115.34 |
+| [Full sheets](../../reports/checks/20261222T102246210138Z/console.log) | 471 | 25.89 / 23.73 | 12.07 / 15.44 | 25.56 / 65.76 |
+
+Each pass used 144 draws and 7,766,976 primitives, retained 160 bytes
+and added zero net objects. Build memory increased from 895,555 to
+930,818 static bytes. Static peaks rose from 164,470,893 to 164,995,032
+bytes in the previews. Process peaks (private commit / working set /
+dedicated GPU bytes) were 1,229,758,464 / 822,992,896 / 393,543,680 for B,
+1,246,216,192 / 854,650,880 / 393,543,680 for the revised preview and
+1,758,507,008 / 855,195,648 / 662,011,904 for the larger final capture.
+The Windows root store read failed during A. B and the two final checks
+passed. The intermediate [parse failure](../../reports/checks/20261222T101916558164Z/console.log)
+was fixed before the [first](../../reports/checks/20261222T101949071898Z/console.log)
+and [second](../../reports/checks/20261222T102109995173Z/console.log) lighting reviews.
+Keep this studio-only revision uncommitted. Construction cost increased,
+GPU timings vary and transient allocation counts remain unknown. Repeat
+with allocation tracing and matched gameplay tests before promotion.
+
+### Grey upper body
+
+**Local studio study, 2026-12-22. Visual approval and performance review pending.**
+Run [studio.tscn](../../addons/addon_character_calibration/anatomy/studio.tscn)
+with F6. Select **5** for the [torso](../../.build/survivor-anatomy/20261222T101248025342Z/torso.webp),
+**6** for the [shoulders](../../.build/survivor-anatomy/20261222T101248025342Z/shoulders.webp)
+or **7** for the [underarm view](../../.build/survivor-anatomy/20261222T101248025342Z/axilla.webp).
+Compare **T** for [extended arms](../../.build/survivor-anatomy/20261222T101248025342Z/extended.webp)
+and **R** for [relaxed standing](../../.build/survivor-anatomy/20261222T101248025342Z/lowered.webp).
+Use **L** to switch sides and the arrows to turn and blend. **1** restores
+the previous dressed figure. Neither the yard nor the playable survivor
+uses the grey torso. The head and lower body are intentionally omitted.
+
+The [new control mesh](../../addons/addon_character_calibration/anatomy/upper_body.gd)
+shares edges from the rib cage across the clavicle and both axillary
+folds to the deltoid. The arm is continuous through the elbow to a
+welded wrist. Only the hands and a short wrist margin come from the old
+geometry. The existing skeleton drives the mesh with a pose correction
+fitted to the raised and lowered arms. Inspect the remaining shallow
+underarm hollow and the elbow in motion before fitting clothing.
+
+The [manifest](../../.build/survivor-anatomy/20261222T101248025342Z/review.json) records
+the two scripts, input and image hashes. The study has one neutral
+surface with 40,442 vertices and 80,880 triangles. The edge check
+found paired opposite winding and the expected Euler characteristic.
+At 0, 25, 50, 75 and 100 percent there were no collapsed triangles
+or adjacent faces turning over 60 degrees in the sampled torso and arm
+region. These tests do not rule out self-intersections or assess gait.
+
+From the project directory, subject to [available study space](../../docs/DEVELOPMENT_RETENTION.md#anatomy-study-allowance),
+append `--control-only` for two passes of the clothed reference,
+or `--proof` for compact inspection sheets.
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 140 --require "CALIBRATION failures=0" -- --yard-review --survivor --t-pose --study-survivor --anatomy-review --anatomy-upper
+```
+
+| Private desktop run | 600 poses, million cycles | 48 frames, viewport CPU ms | 48 frames, GPU ms | Draws / primitives |
+|---|---:|---:|---:|---:|
+| [Clothed control](../../reports/checks/20261222T095426762609Z/console.log) | 26.61 / 25.07 | 12.15 / 11.18 | 23.93 / 50.33 | 1,200 / 3,922,560 |
+| [Grey study](../../reports/checks/20261222T101248025342Z/console.log) | 23.32 / 25.83 | 18.31 / 11.97 | 25.33 / 49.07 | 144 / 7,766,976 |
+
+Both alternate the same two poses at 640 × 640. Each pass retained
+160 bytes with zero net new objects. The upper mesh took 426 ms and
+895,555 static bytes to construct once. Engine static peaks were
+163,199,080 and 164,311,161 bytes. Process peak private commit, working
+set and dedicated GPU bytes were 1,236,324,352 / 842,547,200 / 411,336,704
+and 1,574,023,168 / 925,818,880 / 662,044,672 respectively. Only the
+second run captured full sheets. The outputs and process conditions
+differ and transient allocations are untraced. Keep the study uncommitted
+and outside normal play. Recheck construction, triangle cost, frame
+variance, allocations and integrated play with matched outputs before use.
+
+Keep the failed portrait framing check `20261222T095815356145Z` and
+test type error `20261222T100011979073Z`. The [preview](../../reports/checks/20261222T100422577635Z/console.log)
+passed. The final private desktop run returned code 0 with five sheets
+and zero calibration failures. The launcher flagged the Windows root
+certificate store read error at startup. Rerun under the usual protected
+environment with store access before recording a clean overall pass.
+
+### Underarms and finger bases
+
+**Local fitting study, 2026-12-22. Visual review pending.** Compare
+the [sleeves before](../../.build/survivor-anatomy/20261222T094401389022Z/underarms.webp)
+and [after](../../.build/survivor-anatomy/20261222T094951046100Z/underarms.webp)
+and the [hands before](../../.build/survivor-anatomy/20261222T094401389022Z/knuckles.webp)
+and [after](../../.build/survivor-anatomy/20261222T094951046100Z/knuckles.webp).
+The top row is T-pose and the lower row is relaxed. The later crops
+are wider to include the shoulder and fingertips. The
+[manifest](../../.build/survivor-anatomy/20261222T094951046100Z/review.json)
+records hashes of the [rig](../../addons/addon_character_calibration/anatomy/human.gd),
+unchanged study library and both full-size renders.
+
+The earlier sleeve caught high on the vest. The revised inner panel
+has more cloth behind the arm and stays attached to the clavicle
+longer. Seven sampled vertices on each inner sleeve drop an average
+of 10.1 mm left and 5.3 mm right when the arms come down. The slight
+lean of the torso is included in these character-space measurements.
+The old webbing moved rigidly with the hand. The knuckle pivots now
+sit 11–13 mm behind the visible roots. Shared skin follows the palm
+and both neighboring fingers. Across 29 samples per hand the webbing
+bends 2.23 mm towards the palm at rest. The fingertip span narrows
+from 67 to 48 mm. The mesh retains 57 bones, 20,627 vertices and
+11 surfaces, with 8,659 vertices blending across joints.
+
+Reproduce from the project directory subject to [available study space](../../docs/DEVELOPMENT_RETENTION.md#anatomy-study-allowance).
+Add `--proof` for smaller sheets. Both modes time the same alternating
+poses and 640 × 640 viewport before capture.
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 140 --require "CALIBRATION failures=0" -- --yard-review --survivor --t-pose --study-survivor --anatomy-review --anatomy-joints
+```
+
+| Private desktop run | 600 pose changes, million thread cycles | 48 frames, viewport CPU ms | 48 frames, viewport GPU ms |
+|---|---:|---:|---:|
+| [Previous rig](../../reports/checks/20261222T094401389022Z/console.log) | 24.44 / 27.48 | 12.76 / 16.34 | 24.01 / 24.13 |
+| [Revised rig](../../reports/checks/20261222T094951046100Z/console.log) | 23.81 / 23.63 | 10.22 / 10.17 | 23.92 / 79.37 |
+
+Both runs passed. Each pass counted 1,200 draws, 3,922,560 primitives,
+160 retained bytes and no net new objects. Thread time was too coarse
+at 15,625 µs before and zero after. Construction samples were 100.1
+and 104.4 ms with 1,202,386 and 1,209,450 static bytes respectively.
+Static peaks were 162,586,695 and 163,170,784 bytes. Process peaks for
+private commit, working set and dedicated GPU memory were
+1,268,412,416 / 843,694,080 / 411,336,704 bytes before and
+1,552,482,304 / 866,934,784 / 679,755,776 bytes after. Those peaks
+include different capture sizes. Transient allocations remain untraced.
+
+The [first adjustment](../../.build/survivor-anatomy/20261222T094600198374Z/underarms.webp)
+left a V-shaped dip, followed by a [smaller notch](../../.build/survivor-anatomy/20261222T094726303453Z/underarms.webp).
+The [last proof](../../reports/checks/20261222T094908701626Z/console.log)
+verified both bends before reframing the thumbs. Preserve these controls
+through review. Check the small crease between index and middle fingers
+and the rear armhole in motion, including a full grip. Repeat paired GPU
+and allocation checks with identical output sizes before promotion.
+Keep this uncommitted in the studio and study yard. The playable
+survivor and H01 remain unchanged.
+
 ### Shoulder and hand fit
 
 **Local fitting study, 2026-12-22. Visual review pending.** In the

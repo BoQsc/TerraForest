@@ -25,10 +25,39 @@ from maintain_homestead_captures import fixed_simulation_check, gait_frame_check
 
 def loading_experiment_limits(command):
     if anatomy_check(command):
-        # Approved only for anatomy, relative to the measured starting
-        # usage. The 1 MiB and 8 MiB are cumulative across all its runs.
-        return dict(LIMITS, reports=LIMITS['reports'] + 521468 + 2**20,
-                    scratch=LIMITS['scratch'] + 21873722 + 8 * 2**20)
+        if "--anatomy-girdle" in command and "--anatomy-walk" in command:
+            # Combined fitting review uses only the approved remainder of
+            # the walk ceiling, measured before its first outline check.
+            return dict(LIMITS, scratch=2185229654 + 7 * 2**20,
+                        reports=4297271749 + 256 * 1024)
+        if "--anatomy-girdle" in command:
+            # Share the unused walk allowance. Freeze the measured starting
+            # usage so re-running the review cannot raise either ceiling.
+            return dict(LIMITS, scratch=2183512907 + 2 * 2**20,
+                        reports=4297070902 + 384 * 1024)
+        # The additional 2 MiB is restricted to the upper body study.
+        # All reservations are cumulative, including pinned evidence.
+        scratch_mib = 10 if "--anatomy-upper" in command else 8
+        # Each successive study retains the earlier captures in its ceiling.
+        shoulder = 256 * 1024 if "--anatomy-deltoid" in command else 0
+        if "--anatomy-triceps" in command:
+            shoulder += 256 * 1024
+        reports = LIMITS['reports'] + 521468 + 2**20
+        if "--anatomy-walk" in command:
+            # Cumulative ceiling above the last (rim) study.
+            shoulder = (3 * 256 + 2 * 192) * 1024 + 12 * 2**20
+            reports += (192 + 96 + 192 + 512) * 1024
+        if "--anatomy-axilla" in command:
+            shoulder = 3 * 256 * 1024
+            reports += 192 * 1024
+            if "--anatomy-ridge" in command:
+                shoulder += 192 * 1024
+                reports += 96 * 1024
+                if "--anatomy-rim" in command:
+                    shoulder += 192 * 1024
+                    reports += 192 * 1024
+        return dict(LIMITS, reports=reports,
+                    scratch=LIMITS['scratch'] + 21873722 + scratch_mib * 2**20 + shoulder)
     # Approved 2026-12-22 for the lab survivor gait review alone. These
     # are cumulative ceilings, independent of the number of captures.
     if "--gait-study" in command and knee_studio_check(command, motion=True):
@@ -134,13 +163,57 @@ def yard_review_check(command):
 def anatomy_check(command):
     if not yard_review_check(command) or "--" not in command or "--gpu-profile" in command:
         return False
-    flags = [arg.split("=", 1)[0] for arg in command[command.index("--")+1:]]
+    args = command[command.index("--")+1:]
+    flags = [arg.split("=", 1)[0] for arg in args]
+    study_flags = {"--anatomy-deltoid", "--anatomy-triceps", "--anatomy-axilla", "--anatomy-ridge", "--anatomy-rim", "--anatomy-walk", "--anatomy-girdle", "--original-girdle"}
+    if study_flags.intersection(command[:command.index("--")]):
+        return False
+    if "--anatomy-girdle" in flags and not {"--anatomy-girdle", "--anatomy-upper"} <= set(args):
+        return False
+    if "--original-girdle" in flags and "--original-girdle" not in args:
+        return False
+    if "--anatomy-walk" in flags and not {"--anatomy-walk", "--anatomy-upper"} <= set(args):
+        return False
+    if "--anatomy-rim" in flags and not {"--anatomy-ridge", "--anatomy-rim"} <= set(args):
+        return False
+    if "--anatomy-ridge" in flags and not {"--anatomy-upper", "--anatomy-axilla", "--anatomy-ridge"} <= set(args):
+        return False
+    if "--anatomy-axilla" in flags and not {"--anatomy-upper", "--anatomy-axilla"} <= set(args):
+        return False
+    if "--anatomy-triceps" in flags and "--anatomy-triceps" not in args:
+        return False
+    if "--anatomy-deltoid" in flags and not {"--anatomy-upper", "--anatomy-deltoid"} <= set(args):
+        return False
     required = {"--temporary", "--check-evidence-dir", "--isolated-render", "--yard-review",
                 "--survivor", "--t-pose", "--study-survivor", "--anatomy-review"}
     return (len(flags) == len(set(flags)) and required <= set(flags)
             and set(flags) - required - {"--world-slot", "--derived-cache"}
             in (set(), {"--control-only"}, {"--proof"}, {"--anatomy-details"},
-                {"--anatomy-details", "--proof"}))
+                {"--anatomy-details", "--proof"}, {"--anatomy-joints"},
+                {"--anatomy-joints", "--proof"}, {"--anatomy-upper"},
+                {"--anatomy-upper", "--proof"}, {"--anatomy-upper", "--control-only"},
+                {"--anatomy-upper", "--anatomy-contours"},
+                {"--anatomy-upper", "--anatomy-contours", "--proof"},
+                {"--anatomy-upper", "--anatomy-rear"},
+                {"--anatomy-upper", "--anatomy-rear", "--proof"},
+                {"--anatomy-upper", "--anatomy-walk"},
+                {"--anatomy-upper", "--anatomy-walk", "--proof"},
+                {"--anatomy-upper", "--anatomy-girdle"},
+                {"--anatomy-upper", "--anatomy-girdle", "--proof"},
+                {"--anatomy-upper", "--anatomy-girdle", "--original-girdle"},
+                {"--anatomy-upper", "--anatomy-girdle", "--original-girdle", "--proof"},
+                {"--anatomy-upper", "--anatomy-girdle", "--anatomy-walk"},
+                {"--anatomy-upper", "--anatomy-girdle", "--anatomy-walk", "--proof"},
+                {"--anatomy-upper", "--anatomy-axilla"},
+                {"--anatomy-upper", "--anatomy-axilla", "--proof"},
+                {"--anatomy-upper", "--anatomy-axilla", "--anatomy-ridge"},
+                {"--anatomy-upper", "--anatomy-axilla", "--anatomy-ridge", "--proof"},
+                {"--anatomy-upper", "--anatomy-axilla", "--anatomy-ridge", "--anatomy-rim"},
+                {"--anatomy-upper", "--anatomy-axilla", "--anatomy-ridge", "--anatomy-rim", "--proof"},
+                {"--anatomy-upper", "--anatomy-deltoid"},
+                {"--anatomy-upper", "--anatomy-deltoid", "--proof"},
+                {"--anatomy-upper", "--anatomy-deltoid", "--anatomy-triceps"},
+                {"--anatomy-upper", "--anatomy-deltoid", "--anatomy-triceps", "--proof"}))
 
 
 def knee_studio_check(command, *, motion=False):
@@ -173,6 +246,28 @@ def arm_studio_bytes(command):
             return 0
         if "--anatomy-details" in command:
             return (240 if "--proof" in command else 1280) * 1024
+        if "--anatomy-joints" in command:
+            return (68 if "--proof" in command else 352) * 1024
+        if "--anatomy-upper" in command:
+            if "--anatomy-girdle" in command and "--anatomy-walk" in command:
+                return (512 if "--proof" in command else 3520) * 1024
+            if "--anatomy-girdle" in command:
+                return (128 if "--proof" in command else 640) * 1024
+            if "--anatomy-walk" in command:
+                return (384 if "--proof" in command else 7168) * 1024
+            if "--anatomy-rim" in command:
+                return (24 if "--proof" in command else 64) * 1024
+            if "--anatomy-axilla" in command:
+                return (24 if "--proof" in command else 104) * 1024
+            if "--anatomy-deltoid" in command:
+                if "--anatomy-triceps" in command:
+                    return (24 if "--proof" in command else 112) * 1024
+                return (32 if "--proof" in command else 160) * 1024
+            if "--anatomy-rear" in command:
+                return (20 if "--proof" in command else 68) * 1024
+            if "--anatomy-contours" in command:
+                return (96 if "--proof" in command else 476) * 1024
+            return (180 if "--proof" in command else 960) * 1024
         return (1 if "--proof" in command else 3) * 2**20
     if knee_studio_check(command, motion=True):
         if "--gait-study" in command:
@@ -201,6 +296,8 @@ def survivor_study_bake(command):
 
 def planned_report_bytes(command):
     if anatomy_check(command):
+        if "--anatomy-girdle" in command and "--anatomy-walk" in command:
+            return 64 * 1024
         return 96 * 1024
     if knee_studio_check(command, motion=True):
         if "--gait-study" in command:

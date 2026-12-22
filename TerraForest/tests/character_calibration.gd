@@ -2190,18 +2190,21 @@ func anatomy_pose(model:Node3D,rest:bool,control:bool) -> void:
 		model.fit_skin()
 	else:model.t_pose()
 
-func anatomy_cost(stage:SubViewport,model:Node3D,control:bool) -> void:
+func anatomy_cost(stage:SubViewport,model:Node3D,control:bool,suit=null) -> void:
 	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
 	var viewport:=stage.get_viewport_rid()
 	stage.size=Vector2i(640,640)
 	RenderingServer.viewport_set_measure_render_time(viewport,true)
 	for i in 12:
-		anatomy_pose(model,i%2==1,control)
+		if suit:suit.walk(i/60.)
+		else:anatomy_pose(model,i%2==1,control)
 		await RenderingServer.frame_post_draw
 	var count:=Performance.get_monitor(Performance.OBJECT_COUNT)
 	var memory:=OS.get_static_memory_usage()
 	var start:PackedInt64Array=meter.thread_work()
-	for i in 600:anatomy_pose(model,i%2==1,control)
+	for i in 600:
+		if suit:suit.walk(i/60.)
+		else:anatomy_pose(model,i%2==1,control)
 	var end:PackedInt64Array=meter.thread_work()
 	var retained:=OS.get_static_memory_usage()-memory
 	var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)-count
@@ -2210,7 +2213,8 @@ func anatomy_cost(stage:SubViewport,model:Node3D,control:bool) -> void:
 	var draws:=0
 	var primitives:=0
 	for i in 48:
-		anatomy_pose(model,i%2==1,control)
+		if suit:suit.walk(i/60.)
+		else:anatomy_pose(model,i%2==1,control)
 		model.rotation.y=deg_to_rad(float((i/2)%4)*45.)
 		await RenderingServer.frame_post_draw
 		cpu+=RenderingServer.viewport_get_measured_render_time_cpu(viewport)
@@ -2294,12 +2298,19 @@ func anatomy_fit(rig:Skeleton3D,rest:bool) -> void:
 		var outside:=0.
 		var width:=0.
 		var tips:={}
+		var gusset_drop:=0.
+		var panel_samples:=0
+		var web_flex:=0.
+		var web_samples:=0
 		var hand:=Transform3D.IDENTITY
 		if not sleeve:
 			var side:=part.get_slice("_",0).right(1)
 			hand=rig.get_bone_global_pose(rig.joints["Hand_"+side]).affine_inverse()
 		for i in positions.size():
-			if not sleeve and absf(data[Mesh.ARRAY_CUSTOM0][4*i+3]-1.)>.0001:continue
+			# The shared webs blend palm and both neighbors. The third
+			# slot is unused everywhere else on the hand.
+			var web:=not sleeve and weights[4*i+2]>.1 and weights[4*i+1]>.1
+			if not sleeve and not web and absf(data[Mesh.ARRAY_CUSTOM0][4*i+3]-1.)>.0001:continue
 			var point:=Vector3.ZERO
 			for j in 4:
 				var k:=4*i+j
@@ -2309,14 +2320,29 @@ func anatomy_fit(rig:Skeleton3D,rest:bool) -> void:
 				if x>.132 and x<.163:ridge=maxf(ridge,point.y)
 				if x>.236 and x<.277:outside=maxf(outside,point.y)
 				if point.y>1.382:width=maxf(width,x)
+				var p:=positions[i].abs()
+				if p.x>.194 and p.x<.233 and p.y<1.410 and p.z>.052 and p.z<.078:
+					gusset_drop+=p.y-point.y
+					panel_samples+=1
+			elif web:
+				web_flex+=positions[i].y-1.45-(hand*point).y
+				web_samples+=1
 			else:
 				var digit:=rig.get_bone_name(ids[4*i+1]).get_slice("3",0)
 				tips[digit]=hand*point
 		if sleeve:
+			if rest:
+				var drop:=gusset_drop/maxi(panel_samples,1)
+				print("GUSSET ",part," samples=",panel_samples," drop_mm=",drop*1000.)
+				check(panel_samples>=4 and drop>.001 and drop<.018,"cloth descends with the arm "+part)
 			print("FIT ",part," relaxed=",rest," outer_mm=" if rest else " slope_mm=",roundi((width if rest else ridge-outside)*1000.))
 			if rest:check(width>.25 and width<.278,"relaxed shoulder width "+part)
 			else:check(ridge-outside>.014 and ridge-outside<.038,"sleeve slope "+part)
 		else:
+			if rest:
+				var flex:=web_flex/maxi(web_samples,1)
+				print("WEB ",part," samples=",web_samples," flex_mm=",flex*1000.)
+				check(web_samples>=9 and flex>.0006 and flex<.007,"mobile shared finger bases "+part)
 			check(tips.size()==4,"four fingertip poles "+part)
 			if tips.size()!=4:continue
 			var span:float=tips.Little.z-tips.Index.z
@@ -2326,10 +2352,486 @@ func anatomy_fit(rig:Skeleton3D,rest:bool) -> void:
 			else:
 				check(span>.062 and absf(tips.Middle.x)>absf(tips.Index.x) and absf(tips.Ring.x)>absf(tips.Little.x),"finger arch "+part)
 
+func contour_fit(vertices:PackedVector3Array)->void:
+	# Measure the T-pose surface in small slices across the arm. Keep
+	# the two sides separate so a missing mirrored feature fails too.
+	for side in [-1.,1.]:
+		var biceps:=0.
+		var tendon:=0.
+		var triceps:=0.
+		var tip:=0.
+		var ulna:=0.
+		var hollow:=0.
+		var fold:=0.
+		for p in vertices:
+			var x:float=p.x*side
+			if x<.18 or x>.57:continue
+			if absf(x-.385)<.01:biceps=maxf(biceps,-p.z)
+			if absf(x-.475)<.008:tendon=maxf(tendon,-p.z)
+			if absf(x-.36)<.009:triceps=maxf(triceps,p.z)
+			if absf(x-.508)<.006:tip=maxf(tip,p.z)
+			if absf(x-.555)<.008:ulna=maxf(ulna,p.z)
+			if x<.209 and p.y<1.438:
+				if absf(p.z)<.007:hollow=maxf(hollow,p.y)
+				if absf(p.z+.043)<.005:fold=maxf(fold,p.y)
+		print("CONTOUR side=",side," biceps/tendon_mm=",Vector2(biceps,tendon)*1000.,
+			" triceps/tip/ulna_mm=",Vector3(triceps,tip,ulna)*1000.," hollow/fold_mm=",Vector2(hollow,fold)*1000.)
+		check(biceps>tendon+.019 and tendon>.025,"biceps tapers into the elbow")
+		check(triceps>tip+.006 and tip>ulna+.003 and ulna>.03,"triceps and olecranon profile")
+		check(hollow>fold+.01 and fold>1.36,"front fold below the axillary hollow")
+
+func rear_section(coords:PackedVector3Array)->void:
+	# Posterior depth across the left latissimus, fold and triceps. Sample
+	# the same ten 10 mm columns in model space when comparing sculpts.
+	for height in [1360,1380,1400,1420]:
+		var profile:=PackedInt32Array()
+		profile.resize(10)
+		for p in coords:
+			if p.x>-.115 or p.x<=-.215 or p.z<=0. or absf(p.y*1000.-height)>5.:continue
+			var j:=clampi(roundi(-p.x*100.)-12,0,9)
+			profile[j]=maxi(profile[j],roundi(p.z*1000.))
+		print("REAR y_mm=",height," depth_mm=",profile)
+		if height==1380:
+			# The original rounded pocket flattened out over 30 mm.
+			# In this relaxed pose a local crease should separate both sides.
+			var valley:=profile[5]
+			check(valley>0 and profile[4]-valley>=8 and profile[6]-valley>=4,
+				"rear fold separates the flank from the inner triceps")
+
+func rear_ridge(coords:PackedVector3Array,indices:PackedInt32Array,mate:PackedInt32Array,normals:PackedVector3Array)->void:
+	# Find the tightest change of plane where the lowered arm joins the
+	# posterior fold. The neighbouring chest wall is outside this band.
+	for side in [-1.,1.]:
+		var worst:=1.
+		var location:=Vector3.ZERO
+		var count:=0
+		for i in indices.size():
+			if mate[i]<=i:continue
+			var p:=(coords[indices[i]]+coords[indices[mate[i]]])*500.
+			if p.x*side<155. or p.x*side>197. or p.y<1330. or p.y>1390. or p.z<18.:continue
+			count+=1
+			var dot:=normals[i/3].dot(normals[mate[i]/3])
+			if dot<worst:
+				worst=dot
+				location=p
+		var turn:=rad_to_deg(acos(clampf(worst,-1.,1.)))
+		print("RIDGE edges=",count," max_turn_deg=",turn," at_mm=",location)
+		# The original lip reached 34 degrees on both sides. Pair the
+		# upper bound with rear_section's minimum fold separation.
+		check(count>500 and turn<26.,"gradual turn across rear triceps "+str(side))
+
+func deltoid_section(coords:PackedVector3Array,rig:Skeleton3D,t:float,triceps:bool)->void:
+	# Follow the outer silhouette in the upper arm's own frame. Start
+	# 20 mm below the joint and sample every 20 mm towards the elbow.
+	for tag in ["UpperArm_R","UpperArm_L"]:
+		var frame:=rig.get_bone_global_pose(rig.joints[tag]).affine_inverse()
+		var sign_x:=1. if tag=="UpperArm_R" else -1.
+		var section:=PackedFloat32Array()
+		section.resize(11)
+		var posterior:=PackedFloat32Array()
+		if triceps:posterior.resize(11)
+		for p in coords:
+			var q:Vector3=frame*p*1000.
+			var k:=roundi(q.x*sign_x/20.)-1
+			if k<0 or k>=section.size():continue
+			# The rear three-quarter silhouette projects onto a ray at
+			# 55 degrees from the lateral axis in the upper arm frame.
+			if triceps and q.y>0. and q.z>0.:
+				posterior[k]=maxf(posterior[k],.573576*q.y+.819152*q.z)
+			if absf(q.z)>37.:continue
+			section[k]=maxf(section[k],snappedf(q.y,.1))
+		if triceps:
+			var profile:=PackedInt32Array()
+			for value in posterior:profile.append(roundi(value*10.))
+			print("TRICEPS ",tag," stance=",t," tenths_mm=",profile)
+			check(not profile.has(0),"posterior arm surface "+tag)
+			# The taper shifts about one sample as the shoulder turns.
+			# Check the relief and guard against a pinched join in both poses.
+			var saddle:=minf(posterior[4],posterior[5])
+			var rise:=posterior[7]-saddle
+			check(rise>2.8 and rise<9. and posterior[2]>saddle+6.,
+				"rear deltoid rolls into outer triceps "+tag)
+			for j in range(2,8):
+				check(absf(posterior[j+1]-posterior[j])<10.,"posterior arm slope "+tag)
+		print("DELTOID ",tag," stance=",t," outside_mm=",Vector3(section[2],section[4],section[7]))
+		check(not section.has(0.),"continuous lateral shoulder profile "+tag)
+		# Compare the silhouette at 60, 100 and 160 mm. The previous
+		# shape lost most of its taper before it reached the insertion.
+		check(section[2]>section[4]+3. and section[4]>section[7]+9.,
+			"deltoid tapers to its insertion "+tag)
+		for i in range(2,8):
+			check(absf(section[i+1]-section[i])<9.,"smooth shoulder slope "+tag)
+
+func outline_fit(bind:PackedVector3Array,coords:PackedVector3Array,indices:PackedInt32Array,t:float)->void:
+	# Intersect edges with vertical sections over the shoulder, and
+	# horizontal sections along the inside of the hanging arm. Raw vertex
+	# bins miss extrema between rings when the arm rotates.
+	for side in [-1.,1.]:
+		var crest:=PackedFloat32Array()
+		crest.resize(19)
+		var inner:=PackedFloat32Array()
+		inner.resize(16)
+		inner.fill(400.)
+		for i in indices.size():
+			var j:=indices[i]
+			var x:float=bind[j].x*side
+			if x<.09 or x>.51 or bind[j].y<1.30:continue
+			var a:=coords[j]*1000.
+			var b:=coords[indices[i-2 if i%3==2 else i+1]]*1000.
+			a.x*=side
+			b.x*=side
+			if a.y>1460. and b.x>a.x:
+				for k in range(maxi(0,ceili((a.x-114.)/5.)),mini(19,ceili((b.x-114.)/5.))):
+					crest[k]=maxf(crest[k],lerpf(a.y,b.y,(114.+5.*k-a.x)/(b.x-a.x)))
+			if t==1. and x>.183 and a.y<b.y:
+				for k in range(maxi(0,ceili((a.y-1180.)/10.)),mini(16,ceili((b.y-1180.)/10.))):
+					inner[k]=minf(inner[k],lerpf(a.x,b.x,(1180.+10.*k-a.y)/(b.y-a.y)))
+		var bump:=0.
+		var change:=0.
+		var low:=crest[0]
+		for y in crest:
+			low=minf(low,y)
+			bump=maxf(bump,y-low)
+		check(low>1460.,"shoulder crest sampled")
+		if t==1.:
+			for k in range(1,inner.size()-1):
+				change=maxf(change,absf(inner[k-1]+inner[k+1]-2.*inner[k]))
+			check(not inner.has(400.),"inside of upper arm sampled")
+		print("OUTLINE side=",side," pose=",t," tip_rise_mm=",snappedf(bump,.01),
+			" inner_change_mm=",snappedf(change,.01)," inner_x_mm=",PackedInt32Array(Array(inner)) if t==1. else [])
+		if "--original-girdle" not in OS.get_cmdline_user_args():
+			check(bump<.55,"no high point on outer shoulder")
+			if t==1.:check(change<2.4,"gentle medial arm turn")
+
+func girdle_fit(rig:Skeleton3D,coords:PackedVector3Array,t:float,original:bool)->void:
+	# Sample the actual skinned outline in millimetres. Keep both sides
+	# separate, with a fixed waist and no automatic camera rescaling.
+	var width:=0.
+	var waist:=0.
+	var joints:float=rig.joint_position("UpperArm_R").distance_to(rig.joint_position("UpperArm_L"))*1000.
+	for side in [-1.,1.]:
+		var tag:="_L" if side<0. else "_R"
+		var joint:Vector3=rig.joint_position("UpperArm"+tag)
+		var elbow:Vector3=rig.joint_position("Forearm"+tag)
+		var wrist:Vector3=rig.joint_position("Hand"+tag)
+		check(absf(joint.distance_to(elbow)-.3)<.0001 and absf(elbow.distance_to(wrist)-.26)<.0001,"girdle preserves limb lengths "+tag)
+		var outer:=0.
+		var flank:=0.
+		var crest:=PackedInt32Array()
+		crest.resize(10)
+		for v in coords:
+			var x:float=v.x*side*1000.
+			if x<0.:continue
+			if v.y>1.335 and v.y<1.465:outer=maxf(outer,x)
+			if v.y>1.06 and v.y<1.08 and x<170.:flank=maxf(flank,x)
+			var k:=roundi(x/20.)-3
+			if k>=0 and k<crest.size():crest[k]=maxi(crest[k],roundi(v.y*1000.))
+		width+=outer
+		waist+=flank
+		print("CREST ",tag," stance=",t," top_y_mm=",crest)
+	print("GIRDLE original=",original," stance=",t," joints_mm=",snappedf(joints,.1)," width_mm=",snappedf(width,.1) if t==1. else "extended"," waist_mm=",snappedf(waist,.1))
+	check(waist>264. and waist<275.,"same waist reference")
+	check(absf(joints-(408. if original else 360.))<1.,"joint spacing at both endpoints")
+	if t==1.:
+		check(width>540. and width<550. if original else width>480. and width<500.,"relaxed shoulder breadth")
+
+func reference_sections(vertices:PackedVector3Array,raised:bool)->PackedVector3Array:
+	# The prior contour and rear-fold probes use fixed lateral stations.
+	# Invert the horizontal inset only for locating those samples. Depth,
+	# height, triangles, rig-space tests and on-screen widths stay actual.
+	var aligned:=vertices.duplicate()
+	for i in vertices.size():
+		var v:=vertices[i]
+		if absf(v.x)<.09 or v.y<1.33:continue
+		var x:=absf(v.x)*1000.
+		var u:=x
+		for step in 6:
+			var amount:=smoothstep(82.,234.,u) if raised else .4*smoothstep(80.,172.,u)+.6*smoothstep(166.,228.,u)
+			u=x+24.*amount
+		aligned[i].x=signf(v.x)*u*.001
+	return aligned
+
+func upper_fit(rig:Skeleton3D)->void:
+	var mesh:ArrayMesh=rig.upper_body
+	check(mesh.get_surface_count()==1 and mesh.get_blend_shape_count()==1,"single anatomical surface and corrective")
+	var rows:=mesh.surface_get_arrays(0)
+	var v:PackedVector3Array=rows[Mesh.ARRAY_VERTEX]
+	var f:PackedInt32Array=rows[Mesh.ARRAY_INDEX]
+	var ids:PackedInt32Array=rows[Mesh.ARRAY_BONES]
+	var weights:PackedFloat32Array=rows[Mesh.ARRAY_WEIGHTS]
+	var lowered:PackedVector3Array=mesh.surface_get_blend_shape_arrays(0)[0][Mesh.ARRAY_VERTEX]
+	var material:=mesh.surface_get_material(0) as StandardMaterial3D
+	check(material!=null and material.albedo_texture==null and material.albedo_color.s==0.,"plain clay surface")
+	var mate:=PackedInt32Array()
+	mate.resize(f.size())
+	mate.fill(-1)
+	var edge:={}
+	var valid:=true
+	for i in f.size():
+		var a:=f[i]
+		var b:=f[i-2 if i%3==2 else i+1]
+		var key:=Vector2i(a,b)
+		if edge.has(key):valid=false
+		if edge.has(Vector2i(b,a)):
+			var j:int=edge[Vector2i(b,a)]
+			mate[i]=j
+			mate[j]=i
+		edge[key]=i
+	check(valid and not mate.has(-1) and v.size()-f.size()/6==2,"closed, consistently wound body including wrist joins")
+	for i in v.size():
+		var total:=0.
+		for j in 4:total+=weights[4*i+j]
+		valid=valid and absf(1.-total)<.0001 and lowered[i].is_finite()
+	check(valid,"upper body bind weights and corrective")
+	var flags:=OS.get_cmdline_user_args()
+	var girdle:="--anatomy-girdle" in flags
+	var axilla:="--anatomy-axilla" in flags
+	var shoulder:="--anatomy-deltoid" in flags or axilla or girdle
+	if "--anatomy-contours" in flags or "--anatomy-rear" in flags or shoulder:
+		contour_fit(reference_sections(v,true) if rig.narrow_girdle else v)
+	var coords:=PackedVector3Array()
+	coords.resize(v.size())
+	var normals:=PackedVector3Array()
+	normals.resize(f.size()/3)
+	for t in [0.,.25,.5,.75,1.]:
+		rig.set_stance(t)
+		rig.force_update_all_bone_transforms()
+		var transforms:Array[Transform3D]=[]
+		for id in rig.get_bone_count():transforms.append(rig.get_bone_global_pose(id)*rig.body.skin.get_bind_pose(id))
+		var amount:float=rig.body.get_blend_shape_value(0)
+		for i in v.size():
+			var p:=v[i].lerp(lowered[i],amount)
+			var q:=Vector3.ZERO
+			for j in range(4*i,4*i+4):
+				if weights[j]>0.:q+=transforms[ids[j]]*p*weights[j]
+			coords[i]=q
+		if t==1. and ("--anatomy-rear" in flags or shoulder):
+			rear_section(reference_sections(coords,false) if rig.narrow_girdle else coords)
+		if shoulder:deltoid_section(coords,rig,t,girdle or axilla or "--anatomy-triceps" in flags)
+		if girdle and (t==0. or t==1.):
+			girdle_fit(rig,coords,t,"--original-girdle" in flags)
+			outline_fit(v,coords,f,t)
+		var collapsed:=0
+		var folds:=0
+		var worst:=1.
+		var location:=0
+		for i in range(0,f.size(),3):
+			var a:=coords[f[i]]
+			var n:=(coords[f[i+2]]-a).cross(coords[f[i+1]]-a)
+			if n.length_squared()<1e-18:collapsed+=1
+			normals[i/3]=n.normalized()
+		for i in f.size():
+			if mate[i]<=i or absf(v[f[i]].x)>.705 or v[f[i]].y<.99 or v[f[i]].y>1.56:continue
+			var dot:=normals[i/3].dot(normals[mate[i]/3])
+			if dot<.5:folds+=1
+			if dot<worst:
+				worst=dot
+				location=f[i]
+		if t==1. and (girdle or "--anatomy-ridge" in flags):
+			rear_ridge(coords,f,mate,normals)
+		print("SCULPT ",t," collapsed=",collapsed," sharp=",folds," min_dot=",snappedf(worst,.001)," at ",v[location]," -> ",coords[location])
+		check(collapsed==0,"no collapsed faces at "+str(t))
+		check(folds==0,"no sharp reversals on torso or arm at "+str(t))
+
+# Measure a 10 cm square around the inner fold in the uncompressed
+# render. Exclude the blue background seen between arm and chest.
+func axilla_shadow(image:Image,span:float)->Vector3i:
+	var center:=image.get_size()/2
+	var radius:=roundi(image.get_height()*.05/span)
+	var count:=0
+	var dark:=0
+	var sum:=0
+	for y in range(center.y-radius,center.y+radius):
+		for x in range(center.x-radius,center.x+radius):
+			var c:=image.get_pixel(x,y)
+			if abs(c.b8-c.r8)>5:continue
+			count+=1
+			sum+=c.g8
+			if c.g8<72:dark+=1
+	check(count>radius*radius*2,"inner fold in frame")
+	return Vector3i(count,dark,roundi(float(sum)/maxi(1,count)))
+
+# At 122 and 139 degrees the rim catches a strip of light. Compare each
+# row with both flanks 5 mm away to exclude the broad shadow behind it.
+func ridge_contrast(image:Image,span:float,oblique:=false)->float:
+	var center:=image.get_size()/2
+	var pixels_per_mm:=image.get_height()/(1000.*span)
+	var gap:=roundi(5.*pixels_per_mm)
+	var start:=center.y-roundi((59. if oblique else 34.)*pixels_per_mm)
+	var end:=center.y-roundi((14. if oblique else 5.)*pixels_per_mm)
+	var left:=center.x+gap*(1 if oblique else -2)
+	var right:=center.x+gap*(5 if oblique else 4)
+	var total:=0
+	for y in range(start,end):
+		var peak:=0
+		for x in range(left,right):
+			var surround:=maxi(image.get_pixel(x-gap,y).g8,image.get_pixel(x+gap,y).g8)
+			peak=maxi(peak,image.get_pixel(x,y).g8-surround)
+		total+=peak
+	return float(total)/(end-start)
+
+func rim_cost(stage:SubViewport,rim:DirectionalLight3D)->float:
+	var viewport:=stage.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(viewport,true)
+	for wait in 8:await RenderingServer.frame_post_draw
+	var memory:=OS.get_static_memory_usage()
+	var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)
+	var cpu:=0.
+	var gpu:=0.
+	var draws:=0
+	var primitives:=0
+	for frame in 24:
+		await RenderingServer.frame_post_draw
+		cpu+=RenderingServer.viewport_get_measured_render_time_cpu(viewport)
+		gpu+=RenderingServer.viewport_get_measured_render_time_gpu(viewport)
+		draws+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		primitives+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+	RenderingServer.viewport_set_measure_render_time(viewport,false)
+	print("RIM shadow=",rim.shadow_enabled," frames=24 cpu_ms=",cpu," gpu_ms=",gpu,
+		" draws=",draws," primitives=",primitives," retained=",OS.get_static_memory_usage()-memory,
+		" objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects," peak=",OS.get_static_memory_peak_usage())
+	check(draws>0 and gpu>0,"measured rear light")
+	return ridge_contrast(stage.get_texture().get_image(),stage.get_camera_3d().size,true)
+
+# Textured study. Evaluate the same one-second cycle in studio space,
+# then photograph the same instant from three directions before advancing.
+func walk_study(stage:SubViewport,studio:Node3D,camera:Camera3D,receipt:String,proof:bool,combined:Dictionary={})->void:
+	var rig:Skeleton3D=studio.model
+	var before:=OS.get_static_memory_usage()
+	var start:=Time.get_ticks_usec()
+	studio.show_workwear()
+	var suit=studio.workwear
+	if not suit or not is_instance_valid(suit.arms) or not suit.arms.mesh:
+		check(false,"workwear construction")
+		return
+	print("WORKWEAR fit_us=",Time.get_ticks_usec()-start," bytes=",OS.get_static_memory_usage()-before,
+		" sleeve=",suit.arms.mesh.surface_get_array_len(0)," arm=",suit.arms.mesh.surface_get_array_len(1))
+	check(suit.clothes.get_surface_count()==7 and suit.arms.mesh.get_surface_count()==2,"replace earlier sleeves and hands")
+	check(suit.arms.skin==rig.body.skin and suit.arms.mesh.get_blend_shape_count()==1,"same bones and corrective")
+	var miss:=0.
+	var slide:=0.
+	var sole_error:=0.
+	var floor_min:=1.
+	var boots:=[]
+	for i in suit.clothes.get_surface_count():
+		if suit.clothes.surface_get_name(i).begins_with("Boot"):
+			boots.append(suit.clothes.surface_get_arrays(i))
+	check(boots.size()==2,"both study boots")
+	var loop:=[]
+	for tick in 61:
+		var t:=tick/60.
+		suit.walk(t*suit.PERIOD)
+		for i in 2:
+			var boot:Vector3=rig.joint_position("Foot_L" if i==0 else "Foot_R")
+			miss=maxf(miss,boot.distance_to(suit.ankles[i]))
+			var u:=fposmod(t+(.5 if i==0 else 0.),1.)
+			var id:int=rig.joints.Foot_L if i==0 else rig.joints.Foot_R
+			var transform:Transform3D=rig.get_bone_global_pose(id)*rig.body.skin.get_bind_pose(id)
+			# Toe remains neutral on this level stride. Both bones have
+			# the same skin transform, so test the complete leather sole.
+			var low:=1.
+			for point in boots[i][Mesh.ARRAY_VERTEX]:low=minf(low,(transform*point).y)
+			floor_min=minf(floor_min,low)
+			if u<.5:
+				sole_error=maxf(sole_error,absf(low))
+				slide=maxf(slide,absf(boot.z-1.4*(u-.25)))
+				check(absf(boot.y-.09)<.001,"flat stance foot")
+		if tick==0:
+			for i in rig.get_bone_count():loop.append(rig.get_bone_global_pose(i))
+		if tick==60:
+			for i in rig.get_bone_count():check(rig.get_bone_global_pose(i).is_equal_approx(loop[i]),"walk loop")
+	print("GAIT max_error_mm=",1000.*miss," slide_mm=",1000.*slide," sole_mm=",1000.*sole_error," floor_min_mm=",1000.*floor_min)
+	check(sole_error<.001 and floor_min>-.001,"boot soles meet the ground without sinking")
+	check(miss<.001 and slide<.001,"feet planted through support")
+	if failures:return
+	# Keep motion and framing identical for the earlier outfit and the
+	# fitted one. The grey T-pose timing above has a different workload.
+	for earlier in ([false] if combined else [true,false]):
+		if earlier:
+			suit.arms.hide()
+			rig.body.mesh=rig.geometry
+		else:suit.dress()
+		print("WORKWEAR same walk earlier=",earlier)
+		for trial in 2:await anatomy_cost(stage,rig,false,suit)
+	for lamp in stage.get_children():
+		if lamp is DirectionalLight3D and lamp.position.z>0.:
+			studio.configure_clay_rim(camera,lamp)
+			lamp.light_energy=.72
+		elif lamp is DirectionalLight3D and lamp.shadow_enabled:
+			lamp.light_energy=1.13
+			lamp.light_angular_distance=0.
+	camera.environment.ambient_light_energy=.42
+	studio.configure_clay_occlusion(camera.environment)
+	var media:={}
+	var bytes:=0
+	var frames:=4 if proof else 30
+	for close in [false,true]:
+		var tile:=Vector2i(616,548) if close else Vector2i(508,808)
+		if proof:tile=Vector2i(480,428) if close else Vector2i(344,548)
+		var angles:=[0.,-52.,-122.] if close else [24.,90.,151.]
+		var label:="shoulders" if close else "body"
+		var size:=Vector2i(tile.x*3+12,tile.y)
+		stage.size=tile
+		var animation:=walk_header(size)
+		for tick in range(-1,frames):
+			var time:float=-1. if tick<0 else float(tick)*suit.PERIOD/frames
+			var sheet:=Image.create_empty(size.x,size.y,false,Image.FORMAT_RGB8)
+			sheet.fill(Color("19262e"))
+			for col in 3:
+				studio.walk_frame(camera,close,angles[col],time)
+				if close:camera.size=.926
+				for wait in 2:await RenderingServer.frame_post_draw
+				var image:=stage.get_texture().get_image()
+				image.convert(Image.FORMAT_RGB8)
+				sheet.blit_rect(image,Rect2i(Vector2i.ZERO,tile),Vector2i(col*(tile.x+6),0))
+			var still:=sheet.save_webp_to_buffer(true,.69 if proof else (.94 if tick==-1 else .82))
+			if tick<0 or proof:media[label+("-stand" if tick<0 else "-"+str(tick))+".webp"]=still
+			else:walk_frame(animation,still,size,tick,float(suit.PERIOD)/frames)
+		if not proof:media[label+"-walk.webp"]=webp_chunk("RIFF",animation)
+	for data in media.values():bytes+=data.size()
+	print("WORKWEAR media_bytes=",bytes," proof=",proof)
+	if combined:
+		check(bytes<((384 if proof else 2880)*1024)-4096,"combined walk allowance")
+		print("WORKWEAR narrow=",rig.narrow_girdle," skin_match=",suit.arms.skin==rig.body.skin)
+		check(rig.narrow_girdle and suit.arms.skin==rig.body.skin,"walk keeps the narrower fit")
+		check(absf(rig.joint_position("UpperArm_L").distance_to(rig.joint_position("UpperArm_R"))-.36)<.001,"walk joint width")
+		combined.merge(media)
+		suit.reset()
+		return
+	check(bytes<((384 if proof else 7168)*1024)-4096,"textured study media limit")
+	studio.open_studio()
+	studio.select_view(KEY_W)
+	check(studio.walking and suit.arms.visible,"start studio walk")
+	studio.select_view(KEY_C)
+	studio.select_view(KEY_R)
+	check(not studio.walking and suit.arms.visible,"stand with fitted sleeves")
+	studio.select_view(KEY_5)
+	check(not suit.arms.visible and rig.body.mesh==rig.upper_body,"return to grey")
+	studio.select_view(KEY_1)
+	check(rig.body.mesh==rig.geometry and rig.joint_position("Foot_L").y>.08,"restore dressed stance")
+	if failures:return
+	var folder:="res://.build/survivor-anatomy/".path_join(receipt.replace("\\","/").get_file())
+	if DirAccess.dir_exists_absolute(folder) or DirAccess.make_dir_recursive_absolute(folder)!=OK:
+		check(false,"unique workwear directory")
+		return
+	var files:={}
+	for file in media:arm_save(folder,file,media[file],7,files)
+	var record:={"run":receipt,"images":files,"study":FileAccess.get_sha256(rig.LIBRARY),
+		"rig":FileAccess.get_sha256(rig.get_script().resource_path),"bones":rig.get_bone_count(),"cap":false,"proof":proof,
+		"upper":FileAccess.get_sha256(YARD.get_base_dir().path_join("anatomy/upper_body.gd")),
+		"studio":FileAccess.get_sha256(studio.get_script().resource_path),
+		"workwear":FileAccess.get_sha256(suit.get_script().resource_path),"period":suit.PERIOD,"frames":frames}
+	var manifest:=JSON.stringify(record,"  ").to_utf8_buffer()
+	check(manifest.size()<=4096,"study manifest limit")
+	if not failures:arm_save(folder,"review.json",manifest,1,{})
+	print("WORKWEAR ",folder)
+
 func anatomy_review(stage:SubViewport,figure:Node3D,camera:Camera3D,receipt:String) -> void:
 	remove_studio_cap(figure)
 	figure.study_gait=true
-	if "--control-only" in OS.get_cmdline_user_args():
+	var upper:="--anatomy-upper" in OS.get_cmdline_user_args()
+	var control_only:="--control-only" in OS.get_cmdline_user_args()
+	if control_only and not upper:
 		for i in 2:await anatomy_cost(stage,figure,true)
 		return
 	var packed:=load(YARD.get_base_dir().path_join("anatomy/studio.tscn")) as PackedScene
@@ -2382,7 +2884,35 @@ func anatomy_review(stage:SubViewport,figure:Node3D,camera:Camera3D,receipt:Stri
 	if failures:return
 	var proof:="--proof" in OS.get_cmdline_user_args()
 	var details:="--anatomy-details" in OS.get_cmdline_user_args()
-	if details:
+	var joints:="--anatomy-joints" in OS.get_cmdline_user_args()
+	var rear:="--anatomy-rear" in OS.get_cmdline_user_args() and upper
+	var shoulder:="--anatomy-deltoid" in OS.get_cmdline_user_args() and upper
+	var triceps:=shoulder and "--anatomy-triceps" in OS.get_cmdline_user_args()
+	var axilla:="--anatomy-axilla" in OS.get_cmdline_user_args() and upper
+	var rim_review:=axilla and "--anatomy-rim" in OS.get_cmdline_user_args()
+	var girdle:=upper and "--anatomy-girdle" in OS.get_cmdline_user_args()
+	var original_girdle:="--original-girdle" in OS.get_cmdline_user_args()
+	var contours:=girdle or rear or shoulder or axilla or ("--anatomy-contours" in OS.get_cmdline_user_args() and upper)
+	if upper:
+		figure.visible=false
+		if not control_only:
+			studio.rebuilt=girdle and not original_girdle
+			before=OS.get_static_memory_usage()
+			start=Time.get_ticks_usec()
+			studio.show_upper()
+			if not rig.upper_body:
+				check(false,"grey torso construction")
+				return
+			print("UPPER build_us=",Time.get_ticks_usec()-start," bytes=",OS.get_static_memory_usage()-before,
+				" vertices=",rig.upper_body.surface_get_array_len(0)," triangles=",rig.upper_body.surface_get_array_index_len(0)/3)
+		for trial in 2:await anatomy_cost(stage,rig,false)
+		if control_only:return
+		upper_fit(rig)
+		if failures:return
+		if not girdle and "--anatomy-walk" in OS.get_cmdline_user_args():
+			await walk_study(stage,studio,camera,receipt,proof)
+			return
+	elif details or joints:
 		figure.visible=false
 		for trial in 2:await anatomy_cost(stage,rig,false)
 	elif not proof:
@@ -2396,6 +2926,9 @@ func anatomy_review(stage:SubViewport,figure:Node3D,camera:Camera3D,receipt:Stri
 	var files:={}
 	var media:={}
 	var size:=0
+	var rim:DirectionalLight3D
+	var key_light:DirectionalLight3D
+	var original_far:=camera.far
 	var limit:=1048576 if proof else 3145728
 	var sets:=[
 		["t-pose",0,Vector2i(1170,1080),2,[0.,36.,90.,180.],[0.]],
@@ -2403,15 +2936,109 @@ func anatomy_review(stage:SubViewport,figure:Node3D,camera:Camera3D,receipt:Stri
 		["sleeves",1,Vector2i(1160,510),2,[0.,180.],[0.]],
 		["arms",1,Vector2i(560,1140),4,[15.,66.,110.,154.],[1.]],
 		["hands",2,Vector2i(554,840),4,[0.,-58.,74.,180.],[0.,1.]]]
-	if details:
+	if upper:
+		limit=(180 if proof else 960)*1024
+		camera.cull_mask=1
+		camera.environment.background_mode=Environment.BG_COLOR
+		camera.environment.background_color=Color("314450")
+		camera.environment.ambient_light_energy=.29
+		studio.configure_clay_occlusion(camera.environment)
+		for node in stage.get_children():
+			if node is DirectionalLight3D:
+				if node.position.z>0.:rim=node
+				if node.shadow_enabled:
+					key_light=node
+					node.look_at_from_position(Vector3(4,5,-3.45),Vector3.ZERO)
+					node.light_energy=.94
+					node.light_color=Color("fffdfa")
+				elif node.light_energy<.3:node.light_energy=.20
+		sets=[
+			["torso",4,Vector2i(1050,802),2,[0.,180.],[0.,1.]],
+			["shoulders",5,Vector2i(856,750),3,[16.,48.,153.],[0.,1.]],
+			["extended",7,Vector2i(1570,648),1,[0.,12.,172.],[0.]],
+			["lowered",8,Vector2i(504,1272),4,[6.,51.,100.,161.],[1.]],
+			["axilla",6,Vector2i(972,728),2,[21.,159.],[0.,1.]]]
+		if contours:
+			limit=(96 if proof else 476)*1024
+			# Neutral, raking light across the muscle planes and elbow crease.
+			camera.environment.ambient_light_color=Color.WHITE
+			camera.environment.ambient_light_energy=.165
+			for node in stage.get_children():
+				if node is DirectionalLight3D:
+					node.light_color=Color.WHITE
+					if node.shadow_enabled:
+						node.look_at_from_position(Vector3(4.5,4.6,-3.6),Vector3.ZERO)
+						node.light_energy=1.
+						node.light_angular_distance=4.
+						node.directional_shadow_max_distance=4.5
+					elif node.light_energy<.3:
+						node.look_at_from_position(Vector3(-4,1,-2.),Vector3.ZERO)
+						node.light_energy=.22
+					else:
+						node.look_at_from_position(Vector3(-3,2,4),Vector3.ZERO)
+						node.light_energy=.76
+			sets=[
+				["upper-arms",9,Vector2i(902,728),3,[8.,65.,154.],[0.,1.]],
+				["elbows",10,Vector2i(828,712),3,[14.,80.,153.],[0.,1.]],
+				["abdomen",11,Vector2i(800,852),3,[0.,30.,-35.],[0.,1.]],
+				["underarms",6,Vector2i(906,748),3,[26.,-6.,148.],[0.,1.]]]
+			if girdle:
+				limit=(128 if proof else 640)*1024
+				sets=[
+					["torso-t",4,Vector2i(1140,884),2,[0.,36.,144.,180.],[0.]],
+					["torso-rest",4,Vector2i(1140,884),2,[0.,36.,144.,180.],[1.]],
+					["span",4,Vector2i(2132,786),1,[0.,180.],[0.]],
+					["profile",4,Vector2i(784,936),2,[85.,122.],[1.]]]
+				if not original_girdle:sets.append(["breadth",4,Vector2i(948,920),2,[0.,0.],[1.]])
+			elif axilla:
+				limit=(24 if proof else 104)*1024
+				if rim_review and not proof:limit=64*1024
+				sets=[
+					["inner-front",6,Vector2i(802,708),3,[32.,-4.,-35.],[0.,1.]],
+					["inner-back",6,Vector2i(802,708),3,[122.,139.,174.],[0.,1.]]]
+			elif rear:
+				limit=(20 if proof else 68)*1024
+				sets=[
+					["arm-planes",9,Vector2i(756,614),3,[12.,67.,152.],[0.,1.]],
+					["rear-fold",6,Vector2i(732,620),3,[178.,124.,148.],[0.,1.]]]
+			elif triceps:
+				limit=(24 if proof else 112)*1024
+				sets=[
+					["rear-shoulder",12,Vector2i(850,754),3,[90.,127.,165.],[0.,1.]],
+					["triceps",12,Vector2i(808,734),3,[103.,139.,174.],[0.,1.]]]
+			elif shoulder:
+				limit=(32 if proof else 160)*1024
+				sets=[
+					["shoulder",12,Vector2i(930,802),3,[6.,39.,162.],[0.,1.]],
+					["outer-arm",12,Vector2i(864,814),3,[62.,90.,121.],[0.,1.]]]
+	elif details:
 		limit=(240 if proof else 1280)*1024
 		sets=[
 			["shoulders",3,Vector2i(804,660),4,[0.,34.,149.,180.],[0.,1.]],
 			["hands",2,Vector2i(636,872),4,[0.,-51.,68.,169.],[0.,1.]]]
+	elif joints:
+		limit=(68 if proof else 352)*1024
+		sets=[
+			["underarms",3,Vector2i(768,648),3,[0.,34.,149.],[0.,1.]],
+			["knuckles",2,Vector2i(696,864),3,[0.,-46.,164.],[0.,1.]]]
+	var original_rim_angle:=0.
+	if upper:
+		# Use the same single shadow source as the grey fitting studio.
+		original_rim_angle=rim.light_angular_distance
+		key_light.shadow_enabled=false
+		studio.configure_clay_rim(camera,rim)
 	studio.label.visible=true
 	for spec in sets:
 		var cell:Vector2i=spec[2]
-		if proof:cell=Vector2i(cell*.44) if details else cell/2
+		if spec[0] in ["outer-arm","triceps","inner-back"]:
+			# Side light across the insertion makes the change in slope
+			# visible on the near-horizontal surface in T-pose.
+			var light_from:=Vector3(3.2,5.2,-2.4) if triceps or axilla else Vector3(5.,2.8,-1.7)
+			key_light.look_at_from_position(light_from,Vector3.ZERO)
+		if proof:cell=Vector2i(cell*.4) if joints or upper else (Vector2i(cell*.44) if details else cell/2)
+		if proof and contours:cell=Vector2i(spec[2]*.36)
+		if proof and (rear or axilla):cell=Vector2i(spec[2]*.30)
+		if proof and shoulder:cell=Vector2i(spec[2]*(.30 if triceps else .34))
 		var columns:int=spec[3]
 		var rows:int=spec[4].size()*spec[5].size()/columns
 		var sheet:=Image.create_empty(columns*(cell.x+6)-6,rows*(cell.y+6)-6,false,Image.FORMAT_RGB8)
@@ -2419,16 +3046,83 @@ func anatomy_review(stage:SubViewport,figure:Node3D,camera:Camera3D,receipt:Stri
 		stage.size=cell
 		studio.label.add_theme_font_size_override("font_size",13 if proof else 20)
 		studio.label.position=Vector2(9,8) if proof else Vector2(18,16)
+		if rear or triceps or axilla:studio.label.add_theme_font_size_override("font_size",10 if proof else 17)
 		var index:=0
+		if upper and spec[1]==6 and not axilla:
+			# Light from below to separate the front and back folds.
+			studio_light(stage,Vector3(-2,-3,-2),Color.WHITE,.31 if contours else .33)
 		for pose in spec[5]:
 			for angle in spec[4]:
 				var left:bool=spec[1]>0 and index%columns>=columns/2
-				studio.frame(camera,spec[1],pose,angle,0.,left)
+				if upper:left=spec[1] not in [4,11] and columns>1 and index%columns>=(columns+1)/2
+				if rear:left=true
+				if shoulder:left=spec[0]=="triceps"
+				if axilla:left=spec[0]=="inner-back"
+				if spec[0]=="breadth":studio.rebuilt=index==1
+				studio.frame(camera,spec[1],pose,angle,0.,left,joints)
 				if spec[0]=="sleeves":camera.size=.47
 				var title:="T-pose" if pose==0. else "Relaxed"
-				if spec[1]>0:title+="   L" if left else "   R"
+				if spec[1]>0 and spec[1]!=11:title+="   L" if left else "   R"
+				if upper:
+					if girdle:
+						title="T-pose" if pose==0. else "Relaxed"
+						if spec[0]=="breadth":
+							title="Earlier" if index==0 else "Rebuilt"
+							check(rig.narrow_girdle==(index==1),"matched comparison rig")
+						# One orthographic scale across variants, including
+						# negative space from the waist to the shoulders.
+						var center:=Vector3(0.,1.023,0.)
+						var pitch:=.03
+						if angle==36. or angle==144.:pitch=.62 if pose==0. else .34
+						camera.size=.762 if spec[0]=="span" else .737
+						camera.look_at_from_position(center+Vector3(0.,pitch,-3.),center)
+					elif axilla:
+						# Center each pose on the same anatomical landmark and
+						# keep the original triceps light and pitch at 139°.
+						var side:float=-1. if left else 1.
+						var aim:Vector3=rig.global_transform*Vector3(lerpf(.194,.162,pose)*side,
+							lerpf(1.397,1.365,pose),.028 if left else -.028)
+						var pitches:=[-1.42,-.48,-.43] if left else [-.98,-3.35,-1.65]
+						camera.size=.241
+						camera.look_at_from_position(aim+Vector3(0.,pitches[index%columns],-3.),aim)
+					elif shoulder:
+						# Use the studio's elevated side views. The wider front
+						# sheet includes more chest and the whole shoulder cap.
+						if spec[0]=="shoulder":camera.size*=1.08
+						elif spec[0]=="triceps":
+							# Look across the back of the left arm. Follow the
+							# attachment down as the humerus rotates.
+							var joint:Transform3D=rig.global_transform*rig.get_bone_global_pose(rig.joints.UpperArm_L)
+							var aim:=joint*Vector3(-.105,0.,.019)
+							var pitch:float=[lerpf(4.6,.18,pose),lerpf(2.,-.48,pose),-.43][index%columns]
+							camera.size=lerpf(.237,.304,pose)
+							camera.look_at_from_position(aim+Vector3(0.,pitch,-3.),aim)
+					elif contours:
+						# Pitch the middle view clear of the forearm in extension.
+						var pitch:float={
+							9:[-.31,lerpf(3.8,.3,pose),-.24],
+							10:[-.29,lerpf(3.9,.15,pose),.53],
+							11:[0.,.59,-.34],
+							6:[-.98,-3.36,-1.92]}[spec[1]][index%columns]
+						if rear and spec[1]==6:
+							pitch=[-.32,lerpf(-2.51,-.85,pose),-1.92][index%columns]
+							camera.size=.268
+						var aim:=Vector3(0,.91,0)
+						camera.look_at_from_position(aim+Vector3(0,pitch,-3.),aim)
+					elif spec[1]==4:
+						title="T-pose" if pose==0. else "Relaxed"
+						camera.size=.692
+						var center:=Vector3(0.,1.043,0.)
+						camera.look_at_from_position(center+Vector3(0.,.03,-3.),center)
+					elif spec[1] in [5,7]:
+						var aim:=Vector3(0,.91,0)
+						var elevation:float={16.:-.97,48.:1.8,153.:-.85,0.:.05,12.:2.1,172.:-.37}[angle]
+						camera.look_at_from_position(aim+Vector3(0,elevation,-3.),aim)
 				if spec[1]==3:
-					if angle==0. or angle==180.:
+					if joints:
+						var target:=Vector3(0,.91,0)
+						camera.look_at_from_position(target+Vector3(0,.8 if angle==34. else -.51,-3.),target)
+					elif angle==0. or angle==180.:
 						studio.frame(camera,0,pose,angle)
 						camera.size=.586
 						var centre:=Vector3(0,1.394,0)
@@ -2441,18 +3135,83 @@ func anatomy_review(stage:SubViewport,figure:Node3D,camera:Camera3D,receipt:Stri
 				for wait in 2:await RenderingServer.frame_post_draw
 				var image:=stage.get_texture().get_image()
 				image.convert(Image.FORMAT_RGB8)
+				if rim_review and angle==122. and pose==1.:
+					var contrast:=ridge_contrast(image,camera.size,true)
+					camera.far=original_far
+					rim.shadow_enabled=false
+					rim.light_angular_distance=original_rim_angle
+					key_light.shadow_enabled=true
+					var original:=0.
+					for trial in 2:original=await rim_cost(stage,rim)
+					key_light.shadow_enabled=false
+					studio.configure_clay_rim(camera,rim)
+					var revised:=0.
+					for trial in 2:revised=await rim_cost(stage,rim)
+					print("RIM original=",original," revised=",revised," saved=",contrast)
+					check(contrast<12. and absf(contrast-revised)<3.,"soft inside edge at 122 degrees")
+					check(original>contrast*2.,"reproduce the old rear light leak")
+				if axilla and angle in [32.,139.] and pose==1.:
+					if angle==139. and "--anatomy-ridge" in OS.get_cmdline_user_args():
+						var peak:=ridge_contrast(image,camera.size)
+						print("RIDGE mean_peak=",peak)
+						check(peak<30.,"no narrow highlight along the relaxed rear fold")
+					var lit:=axilla_shadow(image,camera.size)
+					# Repeat the same view with the original wide occlusion
+					# and then direct lighting only. Keep the saved view intact.
+					var env:=camera.environment
+					check(env.ssao_enabled,"clay contact shading enabled")
+					env.ssao_radius=.107
+					env.ssao_intensity=3.
+					env.ssao_light_affect=.8
+					for wait in 3:await RenderingServer.frame_post_draw
+					var wide:=axilla_shadow(stage.get_texture().get_image(),camera.size)
+					env.ssao_enabled=false
+					for wait in 3:await RenderingServer.frame_post_draw
+					var direct:=axilla_shadow(stage.get_texture().get_image(),camera.size)
+					studio.configure_clay_occlusion(env)
+					print("AXILLA ",angle," pixels,dark,mean lit=",lit," wide=",wide," no_ssao=",direct)
+					check(lit.x==wide.x and lit.x==direct.x,"same inner fold coverage")
+					if angle==139.:
+						check(lit.y*2<wide.y and abs(lit.z-direct.z)<5,"local fold shadow without broad dark patch")
 				sheet.blit_rect(image,Rect2i(Vector2i.ZERO,cell),Vector2i(index%columns,index/columns)*(cell+Vector2i(6,6)))
 				index+=1
-		var buffer:=sheet.save_jpg_to_buffer((.81 if proof else .94) if details else (.87 if proof else .95))
-		if details:
-			for quality in ([.75,.65,.55] if proof else [.91,.88,.84]):
-				if buffer.size()<=(limit-4096)/2:break
+		var buffer:=PackedByteArray()
+		if joints or upper:
+			var qualities:=[.84,.77,.68,.55,.42] if proof else [.96,.94,.9,.86,.81,.76,.69]
+			if proof and contours:qualities=[.77,.68,.56,.45,.36]
+			if rear:qualities=[.62,.50,.42,.33,.23] if proof else [.90,.86,.82,.78,.74,.68,.60,.53,.45]
+			if shoulder:qualities=[.64,.56,.47,.38] if proof else [.95,.92,.89,.86,.82,.78,.70,.60]
+			if triceps or axilla:qualities=[.64,.55,.44,.33] if proof else [.93,.9,.87,.84,.80,.74,.66,.55]
+			if rim_review and not proof:qualities=[.85,.80,.76,.72,.68,.64,.59,.54,.48,.42,.36,.29,.21]
+			for quality in qualities:
+				buffer=sheet.save_webp_to_buffer(true,quality)
+				if buffer.size()<=(limit-4096)/sets.size():break
+		elif details:
+			for quality in ([.81,.75,.65,.55] if proof else [.94,.91,.88,.84]):
 				buffer=sheet.save_jpg_to_buffer(quality)
+				if buffer.size()<=(limit-4096)/2:break
+		else:buffer=sheet.save_jpg_to_buffer(.87 if proof else .95)
 		size+=buffer.size()
-		media[spec[0]+".jpg"]=buffer
+		media[spec[0]+(".webp" if joints or upper else ".jpg")]=buffer
 	print("ANATOMY media_bytes=",size," proof=",proof)
 	check(size<limit-4096,"anatomy media allowance")
 	if failures:return
+	var combined:=girdle and "--anatomy-walk" in OS.get_cmdline_user_args()
+	if combined:
+		# Return the stage to the outfit lighting before drawing the same
+		# subject in motion. Keep both sets in one verified receipt.
+		studio.label.hide()
+		for node in stage.get_children():
+			if node is DirectionalLight3D:node.free()
+		studio_light(stage,Vector3(3,5,-4),Color("fff3dc"),.88,true)
+		studio_light(stage,Vector3(-3,1,-2),Color("c4dfff"),.21)
+		studio_light(stage,Vector3(-2,2,4),Color("c7ecff"),.82)
+		camera.environment.ambient_light_color=Color("d4e5fc")
+		camera.size=2.16
+		camera.look_at_from_position(Vector3(0,1.09,-4),Vector3(0,.90,0))
+		rig.transform=Transform3D.IDENTITY
+		await walk_study(stage,studio,camera,receipt,proof,media)
+		if failures:return
 	var folder:="res://.build/survivor-anatomy/".path_join(receipt.replace("\\","/").get_file())
 	if DirAccess.dir_exists_absolute(folder) or DirAccess.make_dir_recursive_absolute(folder)!=OK:
 		check(false,"unique anatomy review directory")
@@ -2460,13 +3219,71 @@ func anatomy_review(stage:SubViewport,figure:Node3D,camera:Camera3D,receipt:Stri
 	for file in media:arm_save(folder,file,media[file],3,files)
 	var record:={"run":receipt,"images":files,"study":FileAccess.get_sha256(rig.LIBRARY),
 		"rig":FileAccess.get_sha256(rig.get_script().resource_path),"bones":rig.get_bone_count(),"cap":false,"proof":proof,"details":details}
+	if joints:record["joints"]=true
+	if combined:
+		record["workwear"]=FileAccess.get_sha256(studio.workwear.get_script().resource_path)
+		record["period"]=studio.workwear.PERIOD
+		record["frames"]=4 if proof else 30
+		record["narrow_walk"]=rig.narrow_girdle
+	if upper:record["upper"]=FileAccess.get_sha256(YARD.get_base_dir().path_join("anatomy/upper_body.gd"))
+	if contours:
+		record["contours"]=true
+		if girdle:record["girdle"]="original" if original_girdle else "revised"
+		if rear:record["rear"]=true
+		if shoulder:record["deltoid"]=true
+		if triceps:record["triceps"]=true
+		if axilla:record["axilla"]=true
+		if "--anatomy-ridge" in OS.get_cmdline_user_args():record["ridge"]=true
+		if rim_review:record["rim"]=true
+		record["studio"]=FileAccess.get_sha256(studio.get_script().resource_path)
 	var manifest:=JSON.stringify(record,"  ").to_utf8_buffer()
 	check(manifest.size()<=4096,"anatomy manifest limit")
 	if not failures:arm_save(folder,"review.json",manifest,1,{})
 	print("ANATOMY_REVIEW ",folder," files=",files.size())
 	studio.open_studio()
+	var dressed_environment:Environment=studio.camera.environment
+	var dressed_far:float=studio.camera.far
+	var dressed_angle:float=studio._rim.light_angular_distance
+	if upper:
+		for key in [KEY_8,KEY_9,KEY_0,KEY_D]:
+			studio.select_view(key)
+			var view_size:float={KEY_8:.437,KEY_9:.249,KEY_0:.435,KEY_D:.369}[key]
+			var span:float=studio.camera.size*minf(1.,float(stage.size.x)/stage.size.y)
+			check(rig.body.mesh==rig.upper_body and absf(span-view_size*1.12)<.001,"grey detail view "+str(key))
+		for key in [KEY_5,KEY_T,KEY_6,KEY_7,KEY_LEFT,KEY_UP,KEY_L]:
+			studio.select_view(key)
+		check(rig.body.mesh==rig.upper_body and is_equal_approx(rig.body.get_blend_shape_value(0),.1),"rotate and blend grey study")
+		check(studio.camera.environment!=dressed_environment and studio.camera.environment.ssao_enabled,"isolated clay shading")
+		check(studio._rim.shadow_enabled and studio.camera.far==8.,"clay rear shadow")
+		studio.select_view(KEY_L)
+		if girdle:
+			var selected:=rig.upper_body as ArrayMesh
+			var selected_skin:=rig.body.skin as Skin
+			studio.select_view(KEY_B)
+			check(rig.narrow_girdle==original_girdle and rig.body.mesh!=selected,"compare the other shoulder study")
+			studio.select_view(KEY_B)
+			check(rig.body.mesh==selected and rig.body.skin==selected_skin and rig.narrow_girdle!=original_girdle,"return to selected shoulder study")
+			studio.select_view(KEY_C)
+			check(rig.narrow_girdle!=original_girdle and studio.workwear.arms.skin==selected_skin,"clay to fitted workwear")
+			var outfit=studio.workwear
+			studio.select_view(KEY_W)
+			studio._process(.27)
+			var phase:float=studio._seconds
+			var ankle:Vector3=rig.joint_position("Foot_L")
+			studio.select_view(KEY_B)
+			check(rig.narrow_girdle==original_girdle and not outfit.arms.visible and studio.workwear.arms.visible,"only selected sleeves visible")
+			check(studio.walking and studio._seconds==phase and rig.joint_position("Foot_L").is_equal_approx(ankle),"same stride during comparison")
+			studio.select_view(KEY_B)
+			check(studio.workwear==outfit and rig.body.skin==outfit.arms.skin,"return to cached outfit")
+			studio.select_view(KEY_5)
+			check(rig.body.mesh==selected and not studio.walking and not studio.workwear.arms.visible,"return from walk to selected torso")
 	studio.select_view(KEY_4)
-	check(rig.body.mesh==rig.geometry and studio.camera.size>=.407 and studio.camera.size<.7,"studio shoulder close-up")
+	if girdle:check(not rig.narrow_girdle,"restore dressed bind pose")
+	check(studio.camera.environment==dressed_environment,"restore dressed lighting")
+	check(not studio._rim.shadow_enabled and studio.camera.far==dressed_far,"restore dressed light and range")
+	check(studio._rim.light_angular_distance==dressed_angle,"restore dressed rim angle")
+	var shoulder_span:float=studio.camera.size*minf(1.,float(stage.size.x)/stage.size.y)
+	check(rig.body.mesh==rig.geometry and absf(shoulder_span-.407*1.12)<.001,"studio shoulder close-up")
 	for key in [KEY_3,KEY_T,KEY_L,KEY_LEFT,KEY_UP,KEY_SPACE]:
 		studio.select_view(key)
 	var span:float=studio.camera.size*minf(1.,float(stage.size.x)/stage.size.y)

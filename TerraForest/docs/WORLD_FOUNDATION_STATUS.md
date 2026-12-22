@@ -7,7 +7,19 @@ guide records local checks, timing evidence and remaining verification
 for travel, multiplayer handoff and exported installations.
 
 The [playable survivor comparison](../issues/h01-world-controls/README.md#playable-survivor)
-includes [shoulder and hand close-ups](../issues/h01-world-controls/README.md#shoulder-and-hand-fit),
+includes [the shoulder fit in motion](../issues/h01-world-controls/README.md#shoulders-in-motion),
+[the narrower grey shoulder comparison](../issues/h01-world-controls/README.md#shoulder-girdle),
+[the textured fitting studio walk](../issues/h01-world-controls/README.md#textured-walk),
+[the rear light at 122°](../issues/h01-world-controls/README.md#rear-light-at-122-degrees),
+[the relaxed rear armpit](../issues/h01-world-controls/README.md#relaxed-rear-armpit),
+[the inner armpit fold](../issues/h01-world-controls/README.md#inner-armpit-fold),
+[the deltoid and triceps comparison](../issues/h01-world-controls/README.md#deltoid-and-triceps),
+[the shoulder to upper arm transition](../issues/h01-world-controls/README.md#shoulder-to-upper-arm),
+[the rear armpit and arm contours](../issues/h01-world-controls/README.md#posterior-axillary-fold),
+[the upper arm and abdomen](../issues/h01-world-controls/README.md#upper-arm-and-abdomen),
+[the grey upper body](../issues/h01-world-controls/README.md#grey-upper-body),
+[underarms and finger bases](../issues/h01-world-controls/README.md#underarms-and-finger-bases),
+[shoulder and hand close-ups](../issues/h01-world-controls/README.md#shoulder-and-hand-fit),
 [the skeletal reference and fitting studio](../issues/h01-world-controls/README.md#anatomy-and-skeleton),
 [crouch and stair balance](../issues/h01-world-controls/README.md#crouch-and-stair-balance),
 [the 1.4 m/s human walk and stair trials](../issues/h01-world-controls/README.md#survivor-walking-pace),
@@ -27,6 +39,10 @@ the rebuilt shoulders and connected hands. Press **P** in the
 yard or use **Human survivor** on the lab's Player page. The lab test
 remains local. Review close-ups, pose extremes and item contact in play,
 then repeat the matched cost checks with allocation tracing before promotion.
+The narrower shoulders remain a studio variant. **B** now changes the
+shoulder fit in grey and in the fitted walk. Review the sleeve and vest
+clearance during arm swing, then retest hand clearance with equipment
+and check pose and mesh construction costs before gameplay adoption.
 The eyes add two draws when visible and increase standing pose CPU work
 and memory. Isolate gaze updates, repeat the yard comparison under matched
 clocks and check the exported character before any default change.

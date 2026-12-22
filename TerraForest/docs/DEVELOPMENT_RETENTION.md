@@ -164,8 +164,70 @@ JPEGs and manifest. `--proof` reserves 1 MiB for half-size inspection.
 `--control-only` reserves no scratch. The [shoulder and hand check](../issues/h01-world-controls/README.md#shoulder-and-hand-fit)
 with `--anatomy-details` reserves 1,280 KiB for two sheets and a manifest,
 or 240 KiB with `--proof`, within the same allowance.
+The [underarm and finger study](../issues/h01-world-controls/README.md#underarms-and-finger-bases)
+uses `--anatomy-joints` for two WebP sheets and the manifest, with a
+352 KiB reservation or 68 KiB with `--proof`. The two detail modes
+are mutually exclusive. Neither changes the total allowance.
+For the [grey upper body](../issues/h01-world-controls/README.md#grey-upper-body)
+alone the maintainer approved another 2 MiB of cumulative scratch.
+Only `--anatomy-upper` can use it, with 960 KiB reserved for five WebP
+sheets and a manifest, 180 KiB with `--proof`, or zero with
+`--control-only`. Adding `--anatomy-contours` to `--anatomy-upper` instead
+reserves 476 KiB for four close-up sheets and the manifest or 96 KiB
+with `--proof`. The [rear fold comparison](../issues/h01-world-controls/README.md#posterior-axillary-fold)
+uses `--anatomy-upper --anatomy-rear` for two sheets and a manifest
+within 68 KiB, or 20 KiB with `--proof`. These mutually exclusive
+detail modes use the same cumulative upper body allowance.
+The [deltoid study](../issues/h01-world-controls/README.md#shoulder-to-upper-arm)
+has a further 256 KiB of cumulative scratch approved for
+`--anatomy-upper --anatomy-deltoid` alone. It reserves 160 KiB for
+two WebP sheets plus the manifest or 32 KiB with `--proof`.
+The [deltoid and triceps comparison](../issues/h01-world-controls/README.md#deltoid-and-triceps)
+has a further 256 KiB for the matched before and after renders alone.
+Adding `--anatomy-triceps` to the deltoid command reserves 112 KiB for
+two sheets and a manifest or 24 KiB with `--proof`. The higher limit
+applies only to this combination and includes all prior study captures.
+For the [inner armpit study](../issues/h01-world-controls/README.md#inner-armpit-fold)
+only, `--anatomy-upper --anatomy-axilla` has an additional 256 KiB
+of scratch and 192 KiB of reports above the triceps comparison ceilings.
+The runner reserves 96 KiB per report and 104 KiB for two sheets plus
+a manifest, or 24 KiB of scratch with `--proof`. The archive limit is unchanged.
+For the [rear ridge study](../issues/h01-world-controls/README.md#relaxed-rear-armpit)
+alone the maintainer approved 192 KiB more scratch and 96 KiB more
+reports above the inner armpit ceilings. Add `--anatomy-ridge` to
+`--anatomy-upper --anatomy-axilla` for the same reservations and
+camera angles with additional surface and image checks.
+The [122° highlight comparison](../issues/h01-world-controls/README.md#rear-light-at-122-degrees)
+alone has an additional 192 KiB each for scratch and reports above the
+rear ridge ceilings. Add `--anatomy-rim` to the rear ridge command for
+a paired check of the rear light. The final comparison reserves 96 KiB
+of reports and 64 KiB for the two full-size WebP sheets and manifest,
+or 24 KiB with `--proof`. The first full run used the earlier 104 KiB
+reservation before adjusting WebP quality to retain both versions.
+The [textured walking study](../issues/h01-world-controls/README.md#textured-walk)
+has 12 MiB more scratch and 512 KiB more reports approved only for
+`--anatomy-upper --anatomy-walk` above those cumulative ceilings.
+The protected runner reserves 96 KiB of reports and 7 MiB for two
+standing sheets, two animated WebPs and a manifest. With `--proof`
+it reserves 384 KiB for the manifest and ten stills. All frames are
+assembled in memory and written only after checking the total size.
 Each output set lives beneath
 `.build/survivor-anatomy/<receipt>`. The rig is built in memory.
+The [shoulder girdle review](../issues/h01-world-controls/README.md#shoulder-girdle)
+shares the unused walking allowance with approval. At most 2 MiB of
+captures and 384 KiB of reports above 2,183,512,907 and 4,297,070,902
+bytes respectively. Only `--anatomy-upper --anatomy-girdle` with optional
+`--original-girdle` can use this reservation. Allow 640 KiB per set
+including the manifest (128 KiB with `--proof`) and 96 KiB per report.
+The overall walking ceilings stay fixed.
+The [motion and shoulder fit](../issues/h01-world-controls/README.md#shoulders-in-motion)
+has approval to share up to 7 MiB of captures and 256 KiB of reports
+from the remaining walking allowance above 2,185,229,654 and 4,297,271,749
+bytes. Only the combined `--anatomy-upper --anatomy-girdle --anatomy-walk`
+check can use those ceilings. Reserve 64 KiB for checks (two logs and
+receipt), 640 KiB for the grey study and 2,880 KiB for the outfit and
+animations, including the shared manifest. With `--proof` reserve
+128 and 384 KiB for the two sets. The overall limits stay unchanged.
 Preserve the two ordinary ready sets and pinned comparison or failure
 receipts through review. Match the private desktop receipt and manifest
 hashes before archiving older material when archive space allows.
