@@ -246,6 +246,44 @@ failed receipts for review using the same lifecycle as the shoulder study.
 The [study notes](../issues/h01-world-controls/README.md#jaw-neck-and-forearms)
 link the renders, receipts and reproduction command.
 
+### Upper torso gaze animation
+
+The [uncapped torso review](../issues/h01-world-controls/README.md#upper-torso-gaze)
+has a study-specific allowance of 8 MiB above 2,198,605,760 scratch
+bytes and 128 KiB above 4,297,890,121 report bytes. Only the isolated
+`--anatomy-upper --anatomy-girdle --face-fit --restore-face --torso-gaze`
+check qualifies. Reserve 7 MiB for the in-memory encoded animation,
+still and manifest, or 512 KiB for selected frames with `--proof`.
+Each check reserves 40 KiB for the report. Keep preview frames and
+the loop for visual review and then archive by receipt.
+
+### Survivor portrait restoration
+
+The [restored survivor](../issues/h01-world-controls/README.md#survivor-facial-identity)
+has a dedicated allowance of 1 MiB above 2,197,973,515 scratch bytes
+and 192 KiB above 4,297,829,811 report bytes. Only the isolated
+`--anatomy-upper --anatomy-girdle --face-fit --restore-face` review
+qualifies. Reserve 640 KiB per capture or 160 KiB with `--proof`,
+including the eye strip, matched comparison and manifest. Reserve
+40 KiB per report. Retain the proofs and final result for visual
+review and then archive by receipt. Other capture limits stay fixed.
+
+### Face and camera comparison
+
+The [uncapped portrait comparison](../issues/h01-world-controls/README.md#face-and-camera-comparison)
+has a study-only allowance for 3 MiB of captures above 2,195,383,298
+bytes and 256 KiB of reports above 4,297,594,528 bytes. Only the
+`--anatomy-upper --anatomy-girdle --face-fit` review qualifies. Reserve
+1,792 KiB per full capture or 384 KiB per `--proof`, including the
+manifest, and 48 KiB per report. Within that same allowance, appending
+`--refine` pairs the previous and refined sculpts in perspective only.
+Reserve 896 KiB for the two sheets and manifest or 256 KiB with `--proof`.
+The two completed preview reports used 20,333 and 20,338 bytes,
+including their logs and receipts. Reserve 36 KiB per report for
+this two-sheet review within the same 256 KiB ceiling.
+Retain the intermediate sculpt
+comparisons until review, then archive by receipt when space permits.
+
 ### Survivor gait study allowance
 
 On 2026-12-22 the maintainer approved an additional 32 MiB of scratch

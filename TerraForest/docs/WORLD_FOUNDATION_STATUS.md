@@ -6,8 +6,16 @@ movement on the existing player body. Its course stays in the yard. The
 guide records local checks, timing evidence and remaining verification
 for travel, multiplayer handoff and exported installations.
 
+The [survivor’s restored portrait](../issues/h01-world-controls/README.md#survivor-facial-identity)
+is ready for visual review in the fitting studio. The original brow,
+cheek and mouth contours have been fitted to the current moving eyes.
+Keep the playable face unchanged pending likeness review, repeatable
+GPU cost measurements and a check of the full playable gaze sequence.
+
 The [playable survivor comparison](../issues/h01-world-controls/README.md#playable-survivor)
-includes [the jaw and forearm fit](../issues/h01-world-controls/README.md#jaw-neck-and-forearms),
+includes [the perspective face refinement](../issues/h01-world-controls/README.md#perspective-face-refinement),
+[the face and camera comparison](../issues/h01-world-controls/README.md#face-and-camera-comparison),
+[the jaw and forearm fit](../issues/h01-world-controls/README.md#jaw-neck-and-forearms),
 [relaxed posture](../issues/h01-world-controls/README.md#relaxed-posture),
 [the shoulder fit in motion](../issues/h01-world-controls/README.md#shoulders-in-motion),
 [the narrower grey shoulder comparison](../issues/h01-world-controls/README.md#shoulder-girdle),
@@ -41,6 +49,10 @@ the rebuilt shoulders and connected hands. Press **P** in the
 yard or use **Human survivor** on the lab's Player page. The lab test
 remains local. Review close-ups, pose extremes and item contact in play,
 then repeat the matched cost checks with allocation tracing before promotion.
+The studio's **F** portrait uses a cached local face sculpt. Review
+the cheek and chin profiles with both projections. Before yard use,
+measure construction and render costs, then verify full blink and
+gaze travel on the moving character. The current eyelids are posed.
 The fitting studio's **J** comparison keeps the updated neck and elbow
 deformations separate from the playable character. Verify the extra
 fitting cost, memory, full head turns and equipment grips after visual

@@ -14,6 +14,238 @@ or **9** and switch while hanging or swimming. The same choice is available
 under [Player](images/survivor-options.jpg) when the lab addon is active
 in a world. Original remains the world default.
 
+### Upper torso gaze
+
+**Studio only, awaiting visual review.** [Watch the 7.2 second loop](../../.build/survivor-anatomy/20261222T143934073423Z/look-around.webp)
+or [inspect the resting pose](../../.build/survivor-anatomy/20261222T143934073423Z/standing.webp).
+The uncapped survivor uses the restored face below. All three perspective views
+(0°, 42°, −78°) share the same 216 samples at 30 fps. Eyes lead the turns,
+the neck and shoulders follow, and the lids close twice. Open
+[studio.tscn](../../addons/addon_character_calibration/anatomy/studio.tscn)
+with F6 and press **U**. Left and Right orbit in 15° steps during playback.
+Press **U** again for the face close-up or **1** to return to the body.
+The yard and world remain unchanged.
+
+The [first check](../../reports/checks/20261222T143746305527Z/console.log) tested for the
+exact resting pose one sample early. The corrected check evaluates the
+endpoint and measures the last step separately (0.056 mm of head travel).
+See the [blink preview](../../.build/survivor-anatomy/20261222T143812542689Z/frame_067.webp),
+[final check](../../reports/checks/20261222T143934073423Z/console.log) and
+[source and capture hashes](../../.build/survivor-anatomy/20261222T143934073423Z/review.json).
+Decoding the WebP confirmed a 7,200 ms repeat. In the near-profile crop
+the mean channel difference across the seam was 0.90 levels, compared
+with 0.92–1.05 on adjacent resting frames. The smaller range of motion
+in that view made a peak-to-seam ratio of 10 an unreliable check.
+
+| Isolated studio, totals per pass | Eyes only 1 | Eyes only 2 | Head follow 1 | Head follow 2 |
+|---|---:|---:|---:|---:|
+| Thread cycles, millions per 648 poses | 4.705 | 4.412 | 13.620 | 13.429 |
+| Viewport CPU, ms per 54 frames | 11.493 | 12.002 | 11.865 | 12.027 |
+| Viewport GPU, ms per 54 frames | 55.985 | 48.374 | 68.803 | 83.189 |
+
+Each pass uses the same eye and lid commands three times and renders every
+fourth sample separately. Head follow computes fixation and rotates four
+additional bones. The thread CPU timer read zero at this resolution.
+Each pass recorded 1,566 draws, 12,575,412 primitives, 160 retained bytes,
+zero net objects and a static peak of 177,079,193 bytes. Transient allocations
+remain unmeasured. Separate capture took 31.684 s for 6,711,070 media bytes.
+The extra pose work and higher, variable GPU totals keep this local and
+uncommitted. Before considering gameplay, review likeness and motion,
+then profile the playable rig including transient allocations and repeat
+the comparison at matching cost.
+
+Reproduce within the [study allowance](../../docs/DEVELOPMENT_RETENTION.md#upper-torso-gaze-animation)
+with the retained study resource. Append `--proof` for selected samples.
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 240 --require "CALIBRATION failures=0" -- --yard-review --survivor --t-pose --study-survivor --anatomy-review --anatomy-upper --anatomy-girdle --face-fit --restore-face --torso-gaze
+```
+
+### Survivor facial identity
+
+**Restored in the studio on `95f5e04e`, awaiting visual review.**
+The player reported a progressive loss of identity and seriousness
+across two revisions. Open [studio.tscn](../../addons/addon_character_calibration/anatomy/studio.tscn)
+with F6, press **S** for the restoration, then **I** to glance, blink
+and return to rest. Left and Right turn the head and body. **S**
+compares the prior sculpt at the same angle. Both experiments remain
+available with **F** and **H**. The yard and world are unchanged.
+
+| Uncapped perspective renders | Reading order |
+|---|---|
+| [Restored portrait](../../.build/survivor-anatomy/20261222T143152435248Z/textured.webp) | Front and 36° above, profile and −55° below |
+| [Same light and camera](../../.build/survivor-anatomy/20261222T143152435248Z/comparison.webp) | Previous revision above, restored below |
+| [3D eyes and lids](../../.build/survivor-anatomy/20261222T143152435248Z/eyes.webp) | Rest, glance, blink, rest |
+
+The [early uncapped portrait](images/survivor-face-head.jpg) shows
+a level mouth, low brows and a clear break below the cheekbones.
+It predates the moving eyes and uses different lighting. For a
+controlled comparison use the top row of the [first perspective
+pair](../../.build/survivor-anatomy/20261222T125612454573Z/comparison.webp)
+as the starting point. The first fit lifted both mouth corners and
+recessed the chin. The [second pair](../../.build/survivor-anatomy/20261222T142151834652Z/textured.webp)
+shows the additional uneven lift, higher brow arches and narrower
+lower face. Together they suggest a slight smile at rest.
+
+The [restoration](../../addons/addon_character_calibration/anatomy/survivor_portrait.gd)
+uses the difference in front surface depth of the two historical
+survivor meshes identified in [provenance](../../addons/addon_character_calibration/PROVENANCE.md).
+It bypasses both recent face fits. The first mesh with 3D eyes in
+this checkout supplies the reference. The current eyelids, ears, hair,
+neck attachments, jaw hinge and skin texture remain. The [first proof](../../.build/survivor-anatomy/20261222T142935964406Z/textured.webp)
+showed a crease where the surface samples ended near the jaw.
+The [second proof](../../.build/survivor-anatomy/20261222T143049546025Z/textured.webp)
+fades the offsets before that edge and lowers the resting lids slightly.
+The forehead still has a small change of plane near the hairline.
+
+The [isolated check](../../reports/checks/20261222T143152435248Z/console.log)
+measured eight points at the brow, cheek, nose, mouth and chin.
+Mean absolute depth error against the reference was 2.35 mm on the
+unmodified jaw study and 0.15 mm after restoration, with a maximum
+of 0.54 mm. Likeness still needs visual review. All 96 scalp joins
+and moving lid positions matched the
+rig at bind time. No triangles reversed. Both eye regions changed
+on gaze and closure and matched their original sampled luminance
+on reopening. The **I** sequence returned the lids to resting closure
+and zero vertical tracking.
+The [manifest](../../.build/survivor-anatomy/20261222T143152435248Z/review.json)
+records hashes, source identity and projection. Append
+`--face-fit --restore-face` to the shoulder girdle check below,
+with optional `--proof` for smaller sheets.
+
+| Matched walk and viewport | Previous 1 | Previous 2 | Restored 1 | Restored 2 |
+|---|---:|---:|---:|---:|
+| 600 poses, million thread cycles | 49.60 | 53.07 | 43.87 | 51.42 |
+| Thread CPU ms | 31.250 | 31.250 | 15.625 | 15.625 |
+| 48 viewport frames, CPU ms | 11.51 | 12.36 | 12.07 | 13.16 |
+| 48 viewport frames, GPU ms | 29.05 | 42.11 | 53.95 | 63.35 |
+
+Both restored passes include lid orientation updates. Each pass
+reported 1,392 draws, 11,178,144 primitives, 160 retained bytes,
+no net object growth and a shared process static peak of 175,783,127
+bytes. Building the restored mesh and material took 39.59 ms and
+retained 266,295 static bytes before caching. The final GPU totals
+rose and the [preview timings](../../reports/checks/20261222T143049546025Z/console.log)
+varied. Before considering a playable change, confirm likeness,
+separate shader and pose costs with stable GPU timings, measure
+transient allocations and check blink and gaze in the yard.
+
+### Perspective face refinement
+
+**Studio only on `95f5e04e`. [Likeness issue open](#survivor-facial-identity).** Start
+[studio.tscn](../../addons/addon_character_calibration/anatomy/studio.tscn)
+with F6 and press **H**. Toggle **H** for the previous rebuild, **G**
+for neutral grey or skin and Left or Right to turn. **F** retains
+the earlier jaw comparison. **1** restores the studio body view.
+
+The [grey](../../.build/survivor-anatomy/20261222T142151834652Z/grey.webp) and
+[textured](../../.build/survivor-anatomy/20261222T142151834652Z/textured.webp)
+sheets show the previous rebuild above the refinement. Each row uses
+the same perspective camera and uncapped pose at 0°, 36°, 90° and
+−55°. The [manifest](../../.build/survivor-anatomy/20261222T142151834652Z/review.json)
+records file hashes, the 860 mm camera distance and the 289 mm field
+height at the subject plane. To reproduce within the
+[face study allowance](../../docs/DEVELOPMENT_RETENTION.md#face-and-camera-comparison)
+run the shoulder girdle check below with `--face-fit --refine`.
+Add `--proof` for the smaller sheets.
+
+The [first adjustment](../../.build/survivor-anatomy/20261222T130219287936Z/textured.webp)
+left a pointed nose. A new series of bridge and tip sections turned
+[one triangle](../../reports/checks/20261222T141708863295Z/console.log) inward.
+[Locating it](../../reports/checks/20261222T141840031379Z/console.log) at the
+nostril led to a softer blend into the existing rim.
+The [next proof](../../.build/survivor-anatomy/20261222T141910641373Z/grey.webp)
+showed a deep groove beside the bridge and a dip at the temple.
+The final fit softened both transitions and eased the mouth corners.
+An [untyped test expression](../../reports/checks/20261222T142029163224Z/console.log)
+and a [report reservation](../../reports/checks/20261222T142054235344Z/run.json)
+blocked the initial full checks. The expression now declares its type
+and the two-sheet review reserves space from measured output sizes
+within the existing ceiling.
+
+The [final check](../../reports/checks/20261222T142151834652Z/console.log)
+found 1,990 of 3,497 face vertices moved by over 0.01 mm, with a
+maximum change of 5.36 mm. No tested triangles reversed. All 96 scalp
+seam positions, moving eyelid positions, rig weights, indices and UVs
+were preserved. On a vertical line 44 mm from centre, the brow at
+18 mm above eye height projected 0.29 mm beyond the average depth
+at 9 and 27 mm, previously 1.51 mm. The corresponding measure at the
+nose tip, 37 mm below eye height with samples 5 mm above and below,
+fell from 1.90 to 1.35 mm. The surface 26 mm to the side and 13 mm
+below eye height came forward 2.54 mm. The jaw tapers more below
+the cheeks. The chin sits 3.49 mm behind the lower lip.
+
+| Matching poses and viewport | Previous 1 | Previous 2 | Refined 1 | Refined 2 |
+|---|---:|---:|---:|---:|
+| 600 poses, million thread cycles | 70.65 | 42.43 | 45.31 | 41.30 |
+| Thread CPU ms | 31.250 | 15.625 | 15.625 | 15.625 |
+| 48 viewport frames, CPU ms | 11.13 | 10.77 | 11.37 | 10.27 |
+| 48 viewport frames, GPU ms | 76.72 | 26.81 | 41.62 | 74.91 |
+
+The additional fit took 41.81 ms to build once and retained 22,860
+static bytes during construction. Each run recorded 1,392 draws,
+11,178,144 primitives, 160 retained bytes, no net object growth and a
+process static peak of 174,592,349 bytes. Timings varied and transient
+allocations remain unmeasured. Keep the cached study local. Inspect
+the thin lower eyelid edge and faceting beside the nose in grey,
+check full blink and moving gaze and repeat cost measurements under
+stable conditions before considering a yard or world change.
+
+### Face and camera comparison
+
+**Local fitting study on `95f5e04e`. [Likeness issue open](#survivor-facial-identity).** Start
+[studio.tscn](../../addons/addon_character_calibration/anatomy/studio.tscn)
+with F6 and press **F**. Compare the earlier and rebuilt faces with
+**F**, switch grey and skin with **G**, change projection with **O**
+and turn with Left and Right. **1** returns to the original studio
+lighting and lens. The yard and world retain their existing models.
+
+| Uncapped close-ups | Top row | Bottom row |
+|---|---|---|
+| [Same perspective camera](../../.build/survivor-anatomy/20261222T125612454573Z/comparison.webp) | Previous jaw fit | Rebuilt face |
+| [Neutral grey](../../.build/survivor-anatomy/20261222T125612454573Z/grey.webp) | Perspective | Orthographic |
+| [Textured](../../.build/survivor-anatomy/20261222T125612454573Z/textured.webp) | Perspective | Orthographic |
+
+Angles run 0°, 36°, 90° and −55° from left to right. The white
+lights, camera position, head pose and 289 mm vertical coverage at
+the target plane are shared. The camera sits 860 mm from that plane.
+The [sculpt](../../addons/addon_character_calibration/anatomy/face_fit.gd)
+keeps the existing mesh topology and portrait registration. On the
+front surface 34 mm from centre, the change in depth between 23 and
+43 mm below eye height fell from 7.47 to 4.49 mm. The lower cheek
+now carries more volume. At the centre, the sampled chin sits 3.73 mm
+behind the lower lip, previously 0.35 mm. The resting lids moved up
+to 0.75 mm with less than 0.001 mm change in sampled globe clearance.
+All 96 shared temple and scalp positions matched. No tested triangles
+reversed. The profile still has some angularity at the brow and nose.
+
+The [first fit](../../.build/survivor-anatomy/20261222T124926591461Z/comparison.webp)
+had a strong band beneath the cheeks and too much chin setback.
+The [next fit](../../.build/survivor-anatomy/20261222T125114010661Z/comparison.webp)
+spread out the cheek volume. The [lid study](../../.build/survivor-anatomy/20261222T125242337985Z/textured.webp)
+added the opposite view. The [grey light check](../../.build/survivor-anatomy/20261222T125354184505Z/grey.webp)
+exposed a temple seam. The [corrected proof](../../reports/checks/20261222T125501950557Z/console.log)
+and [final check](../../reports/checks/20261222T125612454573Z/console.log) verify that
+the two surfaces meet. Append `--face-fit` to the shoulder girdle
+command below, with optional `--proof` for smaller sheets. The
+[manifest](../../.build/survivor-anatomy/20261222T125612454573Z/review.json) records the source and image hashes.
+
+| Same motion and viewport workload | Earlier 1 | Earlier 2 | Rebuilt 1 | Rebuilt 2 |
+|---|---:|---:|---:|---:|
+| 600 poses, million thread cycles | 43.44 | 42.92 | 45.67 | 52.48 |
+| Thread CPU ms | 15.625 | 15.625 | 15.625 | 15.625 |
+| 48 viewport frames, CPU ms | 11.58 | 11.47 | 11.18 | 11.77 |
+| 48 viewport frames, GPU ms | 70.15 | 35.06 | 51.05 | 93.28 |
+
+The new mesh took 58.09 ms to construct and retained 29,528 static
+bytes in that interval. The studio caches it. The timed passes each
+reported 1,392 draws, 11,178,144 primitives, 160 retained bytes,
+zero net objects and a shared process static peak of 174,175,241
+bytes. Cycle counts rose in the final run and GPU timings varied.
+Transient allocations remain unmeasured. Keep this trial local while
+checking cold construction, stable pose costs, the full blink and
+moving gaze before any yard integration.
+
 ### Jaw, neck and forearms
 
 **Local fitting study on `2b8bafae`, visual review pending.** Start

@@ -2190,7 +2190,7 @@ func anatomy_pose(model:Node3D,rest:bool,control:bool) -> void:
 		model.fit_skin()
 	else:model.t_pose()
 
-func anatomy_cost(stage:SubViewport,model:Node3D,control:bool,suit=null) -> void:
+func anatomy_cost(stage:SubViewport,model:Node3D,control:bool,suit=null,portrait=null) -> void:
 	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
 	var viewport:=stage.get_viewport_rid()
 	stage.size=Vector2i(640,640)
@@ -2198,6 +2198,7 @@ func anatomy_cost(stage:SubViewport,model:Node3D,control:bool,suit=null) -> void
 	for i in 12:
 		if suit:suit.walk(i/60.)
 		else:anatomy_pose(model,i%2==1,control)
+		if portrait:portrait.orient(model)
 		await RenderingServer.frame_post_draw
 	var count:=Performance.get_monitor(Performance.OBJECT_COUNT)
 	var memory:=OS.get_static_memory_usage()
@@ -2205,6 +2206,7 @@ func anatomy_cost(stage:SubViewport,model:Node3D,control:bool,suit=null) -> void
 	for i in 600:
 		if suit:suit.walk(i/60.)
 		else:anatomy_pose(model,i%2==1,control)
+		if portrait:portrait.orient(model)
 	var end:PackedInt64Array=meter.thread_work()
 	var retained:=OS.get_static_memory_usage()-memory
 	var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)-count
@@ -2215,6 +2217,7 @@ func anatomy_cost(stage:SubViewport,model:Node3D,control:bool,suit=null) -> void
 	for i in 48:
 		if suit:suit.walk(i/60.)
 		else:anatomy_pose(model,i%2==1,control)
+		if portrait:portrait.orient(model)
 		model.rotation.y=deg_to_rad(float((i/2)%4)*45.)
 		await RenderingServer.frame_post_draw
 		cpu+=RenderingServer.viewport_get_measured_render_time_cpu(viewport)
@@ -2997,6 +3000,460 @@ func walk_study(stage:SubViewport,studio:Node3D,camera:Camera3D,receipt:String,p
 	if not failures:arm_save(folder,"review.json",manifest,1,{})
 	print("WORKWEAR ",folder)
 
+# Sample the forward skin at a fixed horizontal and vertical coordinate.
+# Both meshes use the same vertices, so compare against the original
+# triangle locations rather than the nearest arbitrarily spaced loop.
+func portrait_depth(rows:Array,x:float,y:float)->float:
+	var target:=Vector2(x,1680.+y)*.001
+	var v:PackedVector3Array=rows[Mesh.ARRAY_VERTEX]
+	var ids:PackedInt32Array=rows[Mesh.ARRAY_INDEX]
+	var depth:=-INF
+	for i in range(0,ids.size(),3):
+		var p:=v[ids[i]]
+		var a:=v[ids[i+1]]-p
+		var b:=v[ids[i+2]]-p
+		var det:=a.x*b.y-a.y*b.x
+		if absf(det)<1e-11:continue
+		var d:=target-Vector2(p.x,p.y)
+		var u:=(d.x*b.y-d.y*b.x)/det
+		var w:=(a.x*d.y-a.y*d.x)/det
+		if u>=-.0001 and w>=-.0001 and u+w<=1.0001:
+			depth=maxf(depth,-1000.*(p.z+u*a.z+w*b.z))
+	return depth
+
+func portrait_fit(earlier:ArrayMesh,revised:ArrayMesh,refining:=false,restoring:=false)->void:
+	var old:=earlier.surface_get_arrays(earlier.surface_find_by_name("Head_0"))
+	var rows:=revised.surface_get_arrays(revised.surface_find_by_name("Head_0"))
+	var v:PackedVector3Array=rows[Mesh.ARRAY_VERTEX]
+	var src:PackedVector3Array=old[Mesh.ARRAY_VERTEX]
+	var changed:=0
+	var lid_error:=0.
+	var lid_travel:=0.
+	var seam:={}
+	var shared:=0
+	var moved:=0
+	var scalp:=earlier.surface_get_arrays(earlier.surface_find_by_name("Head_1"))
+	for p in scalp[Mesh.ARRAY_VERTEX]:seam[p]=true
+	var max_shift:=0.
+	for i in v.size():
+		var delta:=v[i].distance_to(src[i])
+		if seam.has(src[i]):
+			shared+=1
+			if delta>.000001:moved+=1
+		if delta>.00001:changed+=1
+		if old[Mesh.ARRAY_TEX_UV2][i].x>1.5:
+			lid_travel=maxf(lid_travel,delta)
+			var clearance:=[]
+			for point in [src[i],v[i]]:
+				var d:Vector3=point*1000.-Vector3(31.5*signf(point.x),1679.,-75.5)
+				clearance.append(-d.z-sqrt(maxf(0.,196.-d.x*d.x-d.y*d.y)))
+			lid_error=maxf(lid_error,absf(clearance[1]-clearance[0]))
+		max_shift=maxf(max_shift,delta)
+	var faces:PackedInt32Array=rows[Mesh.ARRAY_INDEX]
+	var flipped:=0
+	for i in range(0,faces.size(),3):
+		var a:=faces[i]
+		var b:=faces[i+1]
+		var c:=faces[i+2]
+		var n:=(src[c]-src[a]).cross(src[b]-src[a])
+		var q:=(v[c]-v[a]).cross(v[b]-v[a])
+		if n.length_squared()>1e-16 and n.dot(q)<=0.:
+			if flipped<3:print("FACE flipped triangle near ",src[a]," ",src[b]," ",src[c])
+			flipped+=1
+	print("FACE vertices=",v.size()," sculpted=",changed," lid_travel_mm=",lid_travel*1000.," clearance_error_mm=",lid_error," max_shift_mm=",max_shift*1000.," flipped=",flipped)
+	print("FACE scalp_shared=",shared," moved=",moved)
+	check(shared==96 and moved==0,"keep scalp and face joined at the temples")
+	var lid_ok:=lid_travel==0. if refining or restoring else lid_travel>.0005
+	check(flipped==0 and changed>500 and max_shift<(.011 if restoring else .009) and lid_ok and lid_error<.002,"sculpt preserves lid clearance and triangle orientation")
+	check(old[Mesh.ARRAY_TEX_UV]==rows[Mesh.ARRAY_TEX_UV] and old[Mesh.ARRAY_BONES]==rows[Mesh.ARRAY_BONES] and old[Mesh.ARRAY_WEIGHTS]==rows[Mesh.ARRAY_WEIGHTS],"keep portrait registration and rig")
+	if restoring:
+		check(old[Mesh.ARRAY_INDEX]==faces and old[Mesh.ARRAY_TEX_UV2]==rows[Mesh.ARRAY_TEX_UV2],"retain blink loops and weights")
+		# Independent triangular depth samples of the 8cc709fd survivor,
+		# spanning the brow, cheeks, nose, lips and front of the chin.
+		var error:=0.
+		var prior:=0.
+		var worst:=0.
+		var samples:=[Vector3(14,17,97.4),Vector3(24,9,92.8),Vector3(34,-23,84.1),Vector3(0,-37,113.2),
+			Vector3(14,-43,94.2),Vector3(7,-62,95.),Vector3(0,-70,94.9),Vector3(0,-92,88.)]
+		for sample in samples:
+			var d:=absf(portrait_depth(rows,sample.x,sample.y)-sample.z)
+			prior+=absf(portrait_depth(old,sample.x,sample.y)-sample.z)
+			error+=d
+			worst=maxf(worst,d)
+		print("LIKENESS samples=",samples.size()," jaw_fit_mean_mm=",prior/samples.size()," restored_mean_mm=",error/samples.size()," worst_mm=",worst)
+		check(error<prior*.4 and worst<1.25,"restore historical facial landmarks")
+		return
+	if refining:
+		check(old[Mesh.ARRAY_INDEX]==faces and old[Mesh.ARRAY_TEX_UV2]==rows[Mesh.ARRAY_TEX_UV2],"unchanged triangles and lid travel data")
+		var samples:=[]
+		for face in [old,rows]:
+			var ridge:=portrait_depth(face,44.,18.)-.5*(portrait_depth(face,44.,9.)+portrait_depth(face,44.,27.))
+			var orbit:=portrait_depth(face,26.,-13.)
+			var tip:=portrait_depth(face,0.,-37.)
+			var jaw:=portrait_depth(face,40.,-90.)
+			var tip_curve:=tip-.5*(portrait_depth(face,0.,-32.)+portrait_depth(face,0.,-42.))
+			print("FACE outer_brow_relief_mm=",ridge," orbit_mm=",orbit," tip_mm=",tip," tip_relief_mm=",tip_curve," jaw_mm=",jaw)
+			samples.append(Vector4(ridge,orbit,tip,jaw))
+		var diff:Vector4=samples[1]-samples[0]
+		check(diff.is_finite() and diff.x<0. and diff.y>.4 and diff.z<-.4 and diff.w<-.4,"soften outer brow, support eye, round nose and lift jaw")
+	var cheeks:=[]
+	var chins:=[]
+	for face in [old,rows]:
+		var apex:=portrait_depth(face,34.,-23.)
+		var hollow:=portrait_depth(face,34.,-43.)
+		var lip:=portrait_depth(face,0.,-70.)
+		var chin:=portrait_depth(face,0.,-92.)
+		var groove:=portrait_depth(face,0.,-78.)
+		print("FACE cheek_mm=",apex," hollow_mm=",hollow," lip_mm=",lip," groove_mm=",groove," chin_mm=",chin)
+		cheeks.append(apex-hollow)
+		chins.append(chin-lip)
+	# A steep step below the cheek read as a horizontal shadow band in
+	# the first proof. Distribute volume down to the lower cheek instead.
+	var cheek_ok:bool=cheeks[1]<7.47 if refining else cheeks[1]<cheeks[0]
+	check(cheeks[1]>3. and cheek_ok and chins[1]<-1. and chins[1]>-6.,"continuous cheek plane and chin setback")
+
+func portrait_eyes(stage:SubViewport,studio:Node3D,camera:Camera3D,proof:bool)->PackedByteArray:
+	var rig:Skeleton3D=studio.model
+	studio.walk_frame(camera,false,0.,-1.)
+	studio.FaceFit.frame(camera,rig,true)
+	var tile:=stage.size
+	var roi:=Rect2i(roundi(tile.x*.29),roundi(tile.y*.39),roundi(tile.x*.42),roundi(tile.y*.16))
+	var strip:=Image.create_empty(4*roi.size.x,roi.size.y,false,Image.FORMAT_RGB8)
+	var rest:Image
+	var scores:=[]
+	var eyes:=rig.get_node("Eyes").get_children()
+	check(eyes.size()==2 and eyes[0].mesh!=eyes[1].mesh,"two separate 3D eyes")
+	for i in 4:
+		var direction:=Vector2(.23,-.08) if i==1 else Vector2.ZERO
+		studio.Portrait.look(rig,direction,1. if i==2 else 0.)
+		for eye in eyes:
+			var pose:Vector4=eye.get_instance_shader_parameter(&"eye_pose")
+			check(is_equal_approx(pose.z,1. if i==2 else studio.Portrait.REST) and is_equal_approx(eye.rotation.x,direction.y),"globe and lid tracking")
+		for wait in 3:await RenderingServer.frame_post_draw
+		var view:=stage.get_texture().get_image().get_region(roi)
+		view.convert(Image.FORMAT_RGB8)
+		strip.blit_rect(view,Rect2i(Vector2i.ZERO,roi.size),Vector2i(i*roi.size.x,0))
+		if i==0:
+			rest=view
+			continue
+		for side in 2:
+			var diff:=0.
+			var half:=roi.size.x/2
+			for y in range(0,roi.size.y,2):
+				for x in range(side*half,(side+1)*half,2):
+					diff+=absf(view.get_pixel(x,y).get_luminance()-rest.get_pixel(x,y).get_luminance())
+			scores.append(diff)
+			check(diff>1. if i<3 else diff<.5,"visible eye movement, closure and neutral return")
+	print("LIKENESS gaze blink return pixel differences=",scores)
+	return strip.save_webp_to_buffer(true,.78 if proof else .91)
+
+const GAZE_FPS:=30
+const GAZE_TILE:=Vector2i(536,620)
+
+# Compare the same 216 eye commands with the previous fixed skeleton
+# and with the additional spine, chest, neck and head movement.
+func torso_cost(stage:SubViewport,studio:Node3D,gaze,inputs:PackedVector3Array,follow:bool)->void:
+	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
+	var viewport:=stage.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(viewport,true)
+	for i in 12:await RenderingServer.frame_post_draw
+	var memory:=OS.get_static_memory_usage()
+	var count:=Performance.get_monitor(Performance.OBJECT_COUNT)
+	var start:PackedInt64Array=meter.thread_work()
+	for cycle in 3:
+		for i in inputs.size():
+			if follow:gaze.pose(float(i)/GAZE_FPS)
+			else:studio.Portrait.look(studio.model,Vector2(inputs[i].x,inputs[i].y),inputs[i].z)
+	var end:PackedInt64Array=meter.thread_work()
+	var retained:=OS.get_static_memory_usage()-memory
+	var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)-count
+	var cpu:=0.
+	var gpu:=0.
+	var draws:=0
+	var primitives:=0
+	for i in range(0,inputs.size(),4):
+		if follow:gaze.pose(float(i)/GAZE_FPS)
+		else:studio.Portrait.look(studio.model,Vector2(inputs[i].x,inputs[i].y),inputs[i].z)
+		await RenderingServer.frame_post_draw
+		cpu+=RenderingServer.viewport_get_measured_render_time_cpu(viewport)
+		gpu+=RenderingServer.viewport_get_measured_render_time_gpu(viewport)
+		draws+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		primitives+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+	print("GAZE_COST follow=",follow," poses=",3*inputs.size()," cycles=",end[0]-start[0]," cpu_us=",end[1]-start[1],
+		" retained=",retained," objects=",objects," frames=",inputs.size()/4," cpu_ms=",cpu," gpu_ms=",gpu,
+		" draws=",draws," primitives=",primitives," peak=",OS.get_static_memory_peak_usage())
+	check(gpu>0. and draws>0,"measure torso and animated eyes")
+	RenderingServer.viewport_set_measure_render_time(viewport,false)
+
+func torso_review(stage:SubViewport,studio:Node3D,camera:Camera3D,receipt:String,proof:bool)->void:
+	var rig:Skeleton3D=studio.model
+	var motion=studio.TorsoGaze
+	var frames:=roundi(motion.DURATION*GAZE_FPS)
+	var dt:=1./GAZE_FPS
+	stage.size=GAZE_TILE
+	for lamp in stage.get_children():
+		if lamp is DirectionalLight3D:lamp.directional_shadow_max_distance=4.
+	studio.show_restored()
+	var restored:ArrayMesh=rig.body.mesh
+	check(restored.surface_find_by_name("Cap")==-1 and rig.get_node("Eyes").visible,"uncapped restored head")
+	var gaze=motion.new(rig)
+	motion.frame(camera,0.)
+	var inputs:=PackedVector3Array()
+	var closed:=0
+	var was_closed:=false
+	var skull:int=rig.joints.Head
+	var neutral:=rig.get_bone_global_pose(skull)
+	var previous:=neutral
+	var max_step:=0.
+	var low:=0.
+	var high:=0.
+	for i in frames:
+		gaze.pose(i*dt)
+		inputs.append(Vector3(gaze.direction.x,gaze.direction.y,gaze.closure))
+		if gaze.closure>.99 and not was_closed:closed+=1
+		was_closed=gaze.closure>.99
+		var current:=rig.get_bone_global_pose(skull)
+		var forward:=-current.basis.z
+		low=minf(low,forward.x)
+		high=maxf(high,forward.x)
+		if i==14:check(gaze.direction.x>.06 and absf(forward.x)<.01,"eyes lead head")
+		max_step=maxf(max_step,previous.basis.get_rotation_quaternion().angle_to(current.basis.get_rotation_quaternion()))
+		previous=current
+	print("GAZE frames=",frames," blinks=",closed," extremes=",Vector2(low,high)," max_step_deg=",rad_to_deg(max_step))
+	# The final encoded sample precedes the loop boundary by 1/30 s.
+	# Breathing continues through that interval.
+	gaze.pose(motion.DURATION)
+	var endpoint:=rig.get_bone_global_pose(skull)
+	print("GAZE seam_mm=",previous.origin.distance_to(endpoint.origin)*1000.," end_eye=",gaze.direction)
+	check(gaze.direction.length()<.0001 and endpoint.is_equal_approx(neutral) and
+		previous.origin.distance_to(endpoint.origin)<.0005 and inputs[-1].length()<.001,"close gaze loop at rest")
+	check(closed==2 and low<-.42 and high>.4 and max_step<.105,"two blinks and smooth opposing head turns")
+	if failures:return
+	for follow in [false,true]:
+		for trial in 2:
+			gaze.pose(0.)
+			await torso_cost(stage,studio,gaze,inputs,follow)
+	var size:=Vector2i((GAZE_TILE.x+6)*3-6,GAZE_TILE.y)
+	var panel:=Image.create_empty(size.x,size.y,false,Image.FORMAT_RGB8)
+	panel.fill(Color("19262e"))
+	var body:=walk_header(size)
+	var media:={}
+	# Pick a single quality using the first frame so the texture stays
+	# consistent during motion. Leave room for the still and frame headers.
+	var quality:=.83 if proof else .80
+	var total:=0
+	var largest:=0
+	var started:=Time.get_ticks_usec()
+	for n in frames:
+		if proof and n not in [0,38,67,103,159]:continue
+		gaze.pose(n*dt)
+		for col in motion.ANGLES.size():
+			motion.frame(camera,motion.ANGLES[col])
+			check(camera.projection==Camera3D.PROJECTION_PERSPECTIVE,"torso perspective")
+			for wait in 2:await RenderingServer.frame_post_draw
+			var view:=stage.get_texture().get_image()
+			view.convert(Image.FORMAT_RGB8)
+			panel.blit_rect(view,Rect2i(Vector2i.ZERO,GAZE_TILE),Vector2i((GAZE_TILE.x+6)*col,0))
+		var still:=panel.save_webp_to_buffer(true,quality)
+		if not proof and n==0:
+			while still.size()>32000 and quality>.65:
+				quality-=.025
+				still=panel.save_webp_to_buffer(true,quality)
+		total+=still.size()
+		largest=maxi(largest,still.size())
+		if proof:media["frame_%03d.webp"%n]=still
+		else:
+			if n==0:media["standing.webp"]=panel.save_webp_to_buffer(true,.94)
+			walk_frame(body,still,size,n,dt)
+	if not proof:media["look-around.webp"]=webp_chunk("RIFF",body)
+	var bytes:=0
+	for file in media:bytes+=media[file].size()
+	print("GAZE media_bytes=",bytes," quality=",quality," mean=",total/(5 if proof else frames)," largest=",largest,
+		" capture_ms=",(Time.get_ticks_usec()-started)/1000," peak=",OS.get_static_memory_peak_usage())
+	check(bytes<((512 if proof else 7168)*1024)-4096,"torso capture reservation")
+	studio.open_studio()
+	studio.select_view(KEY_U)
+	check(studio.is_processing() and rig.body.mesh==restored,"start restored torso loop")
+	var origin:Vector3=studio.camera.position
+	studio._process(1.35)
+	studio.select_view(KEY_LEFT)
+	check(studio.camera.position.distance_to(origin)>.5 and is_equal_approx(studio._seconds,1.35),"orbit without restarting")
+	studio.select_view(KEY_U)
+	check(not studio.is_processing() and rig.body.mesh==restored and rig.get_bone_global_pose(skull).is_equal_approx(neutral),"return to restored portrait")
+	studio.select_view(KEY_1)
+	check(rig.body.mesh==rig.geometry and rig.body.material_override==null,"restore studio after torso playback")
+	if failures:return
+	var folder:="res://.build/survivor-anatomy/".path_join(receipt.replace("\\","/").get_file())
+	if DirAccess.dir_exists_absolute(folder) or DirAccess.make_dir_recursive_absolute(folder)!=OK:
+		check(false,"unique torso capture folder")
+		return
+	var files:={}
+	for file in media:arm_save(folder,file,media[file],7,files)
+	var record:={"run":receipt,"images":files,"study":FileAccess.get_sha256(rig.LIBRARY),
+		"proof":proof,"angles":motion.ANGLES,"distance":motion.DISTANCE,"height":motion.HEIGHT,
+		"projection":"Perspective","cap":false,"frames":frames,"fps":GAZE_FPS,"seconds":motion.DURATION,"blinks":closed,
+		"quality":quality,"capture":FileAccess.get_sha256(get_script().resource_path)}
+	for file in ["human","joint_fit","face_fit","workwear","studio","upper_body","survivor_portrait","torso_gaze"]:
+		record[file]=FileAccess.get_sha256(YARD.get_base_dir().path_join("anatomy/"+file+".gd"))
+	var manifest:=JSON.stringify(record,"  ").to_utf8_buffer()
+	check(manifest.size()<=4096,"torso manifest")
+	if not failures:arm_save(folder,"review.json",manifest,1,{})
+
+func portrait_review(stage:SubViewport,studio:Node3D,camera:Camera3D,receipt:String,proof:bool)->void:
+	var rig:Skeleton3D=studio.model
+	studio.joint_fit=true
+	studio.relaxed_posture=true
+	studio.show_workwear()
+	var suit=studio.workwear
+	var original:ArrayMesh=suit.clothes
+	var fit=studio.FaceFit
+	var refining:="--refine" in OS.get_cmdline_user_args()
+	var restoring:="--restore-face" in OS.get_cmdline_user_args()
+	var torso:="--torso-gaze" in OS.get_cmdline_user_args()
+	if (refining or restoring) and not torso:
+		studio.show_face(true,false,restoring)
+		original=rig.body.mesh
+	camera.cull_mask=1
+	fit.background(camera.environment)
+	studio.configure_clay_occlusion(camera.environment)
+	for lamp in stage.get_children():
+		if lamp is DirectionalLight3D:fit.light(lamp)
+	suit.stand(1.)
+	if torso:
+		await torso_review(stage,studio,camera,receipt,proof)
+		return
+	fit.frame(camera,rig,true)
+	for pass_id in 2:await anatomy_cost(stage,rig,false,suit)
+	var before:=OS.get_static_memory_usage()
+	var start:=Time.get_ticks_usec()
+	if restoring:studio.show_restored()
+	else:studio.show_face(true,false,refining)
+	print("FACE build_us=",Time.get_ticks_usec()-start," bytes=",OS.get_static_memory_usage()-before)
+	var revised:ArrayMesh=rig.body.mesh
+	portrait_fit(suit.clothes if restoring else original,revised,refining,restoring)
+	if failures:return
+	for pass_id in 2:await anatomy_cost(stage,rig,false,suit,studio.Portrait if restoring else null)
+	var tile:=Vector2i(390,426) if proof else Vector2i(612,670)
+	if refining:tile=Vector2i(418,458) if proof else Vector2i(650,712)
+	if restoring:tile=Vector2i(436,476) if proof else Vector2i(800,874)
+	stage.size=tile
+	var size:=Vector2i(fit.ANGLES.size()*(tile.x+6)-6,2*tile.y+6)
+	var media:={}
+	var bytes:=0
+	var caption:=arm_label(stage,10 if proof else 16)
+	caption.position.y=6 if proof else 11
+	caption.add_theme_font_size_override("font_size",13 if proof else 21)
+	var sheets:=["grey","textured"]
+	if restoring:sheets=["comparison"]
+	elif not refining:sheets.append("comparison")
+	for name in sheets:
+		var compare:bool=name=="comparison" or refining
+		var sheet:=Image.create_empty(size.x,size.y,false,Image.FORMAT_RGB8)
+		sheet.fill(Color("19262e"))
+		for row in 2:
+			var perspective:=compare or row==0
+			if restoring:
+				if row==0:studio.show_face(true,false,true)
+				else:studio.show_restored()
+				caption.text="Previous" if row==0 else "Restored"
+				check(rig.body.mesh==(original if row==0 else revised),"compare restored portrait with last revision")
+			elif refining:
+				studio.show_face(true,name=="grey",row==1)
+				caption.text="Previous" if row==0 else "Refined"
+				check(rig.body.mesh==(original if row==0 else revised),"matched portrait revisions")
+			else:
+				studio.show_face(not compare or row==1,name=="grey")
+				caption.text=("Earlier" if row==0 else "Rebuilt") if compare else ("Perspective" if perspective else "Orthographic")
+			for col in fit.ANGLES.size():
+				caption.visible=col==0 and not restoring
+				studio.walk_frame(camera,false,fit.ANGLES[col],-1.)
+				fit.frame(camera,rig,perspective)
+				if restoring and row==1:studio.Portrait.look(rig,Vector2.ZERO,0.)
+				check(camera.projection==(Camera3D.PROJECTION_PERSPECTIVE if perspective else Camera3D.PROJECTION_ORTHOGONAL),"portrait projection")
+				var span:float=2.*fit.DISTANCE*tan(deg_to_rad(camera.fov)*.5) if perspective else camera.size
+				check(is_equal_approx(span,fit.HEIGHT),"matched vertical coverage")
+				for wait in 2:await RenderingServer.frame_post_draw
+				var image:=stage.get_texture().get_image()
+				image.convert(Image.FORMAT_RGB8)
+				sheet.blit_rect(image,Rect2i(Vector2i.ZERO,tile),Vector2i(col*(tile.x+6),row*(tile.y+6)))
+		var quality:=.81 if proof else .945
+		if refining:quality=.82 if proof else .94
+		if restoring:
+			var closeups:=Image.create_empty(tile.x*2+6,tile.y*2+6,false,Image.FORMAT_RGB8)
+			closeups.fill(Color("19262e"))
+			for col in 4:
+				var rect:=Rect2i(col*(tile.x+6),tile.y+6,tile.x,tile.y)
+				closeups.blit_rect(sheet,rect,Vector2i((col%2)*(tile.x+6),(col/2)*(tile.y+6)))
+			media["textured.webp"]=closeups.save_webp_to_buffer(true,.82 if proof else .94)
+			media["eyes.webp"]=await portrait_eyes(stage,studio,camera,proof)
+			bytes+=media["textured.webp"].size()+media["eyes.webp"].size()
+			sheet.resize(size.x/2,size.y/2,Image.INTERPOLATE_LANCZOS)
+			quality=.79 if proof else .89
+		var data:=sheet.save_webp_to_buffer(true,quality)
+		media[name+".webp"]=data
+		bytes+=data.size()
+	caption.free()
+	print("FACE media_bytes=",bytes," proof=",proof)
+	var cap_kib:=384 if proof else 1792
+	if refining:cap_kib=256 if proof else 896
+	if restoring:cap_kib=160 if proof else 640
+	check(bytes<cap_kib*1024-4096,"portrait capture reservation")
+	studio.open_studio()
+	var previous:Environment=studio.camera.environment
+	var toggle:=KEY_S if restoring else (KEY_H if refining else KEY_F)
+	studio.select_view(toggle)
+	check(studio.camera.projection==Camera3D.PROJECTION_PERSPECTIVE and rig.body.mesh==revised,"start face comparison")
+	if restoring:
+		studio.select_view(KEY_I)
+		for i in 60:studio._process(1./60.)
+		var pose:Vector2=rig.body.get_instance_shader_parameter(&"lid_pose")
+		check(not studio.is_processing() and pose.is_equal_approx(Vector2(studio.Portrait.REST,0.)),"studio returns to serious rest after blink")
+	var fixed:Transform3D=studio.camera.transform
+	studio.select_view(KEY_G)
+	studio.select_view(KEY_O)
+	check(studio.camera.transform.is_equal_approx(fixed),"same optical centre")
+	check(rig.body.material_override!=null and studio.camera.projection==Camera3D.PROJECTION_ORTHOGONAL,"clay orthographic")
+	studio.select_view(toggle)
+	check(rig.body.mesh==original,"restore previous fit")
+	if restoring:
+		studio.select_view(KEY_H)
+		studio.select_view(KEY_F)
+		check(rig.body.mesh==suit.clothes,"keep the earlier jaw study selectable")
+		studio.select_view(KEY_S)
+		check(rig.body.mesh==revised and studio.camera.transform.is_equal_approx(fixed),"restore cached portrait at the same angle")
+	if refining:
+		studio.select_view(KEY_F)
+		check(rig.body.mesh==suit.clothes,"restore jaw fit after refinement")
+	studio.select_view(KEY_1)
+	check(rig.body.mesh==rig.geometry and rig.body.material_override==null and not suit.arms.visible,"leave portrait review")
+	check(studio.camera.environment==previous and studio._rim.visible and studio.camera.projection==Camera3D.PROJECTION_ORTHOGONAL,"restore studio lights and lens")
+	if failures:return
+	var folder:="res://.build/survivor-anatomy/".path_join(receipt.replace("\\","/").get_file())
+	if DirAccess.dir_exists_absolute(folder) or DirAccess.make_dir_recursive_absolute(folder)!=OK:
+		check(false,"unique portrait folder")
+		return
+	var files:={}
+	for file in media:arm_save(folder,file,media[file],2,files)
+	var record:={"run":receipt,"images":files,"study":FileAccess.get_sha256(rig.LIBRARY),
+		"cap":false,"proof":proof,"angles":fit.ANGLES,"distance":fit.DISTANCE,"height":fit.HEIGHT,
+		"rows":["Perspective","Orthographic"],"comparison":["Earlier","Rebuilt"]}
+	if refining:
+		record["rows"]=["Previous","Refined"]
+		record["comparison"]=record["rows"]
+		record["projection"]="Perspective"
+	if restoring:
+		record["rows"]=[[0,36],[90,-55]]
+		record["comparison"]=["Previous","Restored"]
+		record["eyes"]=["Rest","Glance","Blink","Rest"]
+		record["projection"]="Perspective"
+		record["reference_blob"]=studio.Portrait.REFERENCE
+		record["survivor_portrait"]=FileAccess.get_sha256(studio.Portrait.resource_path)
+	for file in ["human","joint_fit","face_fit","workwear","studio","upper_body"]:
+		record[file]=FileAccess.get_sha256(YARD.get_base_dir().path_join("anatomy/"+file+".gd"))
+	var manifest:=JSON.stringify(record,"  ").to_utf8_buffer()
+	check(manifest.size()<=4096,"portrait manifest")
+	if not failures:arm_save(folder,"review.json",manifest,1,{})
+
 func anatomy_review(stage:SubViewport,figure:Node3D,camera:Camera3D,receipt:String) -> void:
 	remove_studio_cap(figure)
 	figure.study_gait=true
@@ -3076,6 +3533,9 @@ func anatomy_review(stage:SubViewport,figure:Node3D,camera:Camera3D,receipt:Stri
 				return
 			print("UPPER build_us=",Time.get_ticks_usec()-start," bytes=",OS.get_static_memory_usage()-before,
 				" vertices=",rig.upper_body.surface_get_array_len(0)," triangles=",rig.upper_body.surface_get_array_index_len(0)/3)
+		if girdle and "--face-fit" in OS.get_cmdline_user_args():
+			await portrait_review(stage,studio,camera,receipt,proof)
+			return
 		if girdle and "--posture" in OS.get_cmdline_user_args():
 			camera.cull_mask=1
 			camera.environment.background_mode=Environment.BG_COLOR

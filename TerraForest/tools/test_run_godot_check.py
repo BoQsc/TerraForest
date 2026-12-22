@@ -49,6 +49,39 @@ class CheckLauncherTests(unittest.TestCase):
                 for category in ("scratch", "reports"):
                     self.assertLess(limits[category], loading_experiment_limits(walk)[category])
         combined = girdle + ["--anatomy-walk"]
+        face = girdle + ["--face-fit"]
+        for extra, kib in (([], 1792), (["--proof"], 384)):
+            limits = loading_experiment_limits(face + extra)
+            self.assertEqual(limits["scratch"], 2195383298 + 3 * 2**20)
+            self.assertEqual(limits["reports"], 4297594528 + 256 * 1024)
+            self.assertEqual(arm_studio_bytes(face + extra), kib * 1024)
+            self.assertEqual(planned_report_bytes(face + extra), 48 * 1024)
+            refined = face + ["--refine"] + extra
+            self.assertEqual(loading_experiment_limits(refined), limits)
+            self.assertEqual(arm_studio_bytes(refined), (256 if extra else 896) * 1024)
+            self.assertEqual(planned_report_bytes(refined), 36 * 1024)
+            restored = face + ["--restore-face"] + extra
+            limits = loading_experiment_limits(restored)
+            self.assertEqual(limits["scratch"], 2197973515 + 2**20)
+            self.assertEqual(limits["reports"], 4297829811 + 192 * 1024)
+            self.assertEqual(arm_studio_bytes(restored), (160 if extra else 640) * 1024)
+            self.assertEqual(planned_report_bytes(restored), 40 * 1024)
+            gaze = restored + ["--torso-gaze"]
+            limits = loading_experiment_limits(gaze)
+            self.assertEqual(limits["scratch"], 2198605760 + 8 * 2**20)
+            self.assertEqual(limits["reports"], 4297890121 + 128 * 1024)
+            self.assertEqual(arm_studio_bytes(gaze), (512 if extra else 7168) * 1024)
+            self.assertEqual(planned_report_bytes(gaze), 40 * 1024)
+        gaze = face + ["--restore-face", "--torso-gaze"]
+        for invalid in (face + ["--torso-gaze"], gaze + ["--torso-gaze"], gaze + ["--refine"],
+                        gaze[:-1] + ["--torso-gaze=1"], gaze + ["--anatomy-walk"]):
+            self.assertIsNone(loading_experiment_limits(invalid))
+        for invalid in (combined + ["--face-fit"], girdle + ["--face-fit=1"], upper + ["--face-fit"],
+                        girdle + ["--restore-face"], face + ["--restore-face=1"], face + ["--refine", "--restore-face"],
+                        face + ["--restore-face", "--restore-face"], combined + ["--restore-face"],
+                        girdle + ["--refine"], face + ["--refine=1"], face + ["--refine", "--refine"],
+                        face + ["--joint-fit"], face + ["--face-fit"]):
+            self.assertIsNone(loading_experiment_limits(invalid))
         posture = combined + ["--posture"]
         self.assertEqual(loading_experiment_limits(posture), loading_experiment_limits(combined))
         self.assertEqual(planned_report_bytes(posture), 48 * 1024)

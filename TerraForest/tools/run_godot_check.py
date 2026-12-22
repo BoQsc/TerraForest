@@ -25,6 +25,18 @@ from maintain_homestead_captures import fixed_simulation_check, gait_frame_check
 
 def loading_experiment_limits(command):
     if anatomy_check(command):
+        if "--torso-gaze" in command:
+            # Approved at intake only for the uncapped torso animation.
+            return dict(LIMITS, scratch=2198605760 + 8 * 2**20,
+                        reports=4297890121 + 128 * 1024)
+        if "--restore-face" in command:
+            # Approved at intake for the survivor likeness restoration only.
+            return dict(LIMITS, scratch=2197973515 + 2**20,
+                        reports=4297829811 + 192 * 1024)
+        if "--face-fit" in command:
+            # Approved only for the paired projection and material study.
+            return dict(LIMITS, scratch=2195383298 + 3 * 2**20,
+                        reports=4297594528 + 256 * 1024)
         if "--joint-fit" in command:
             # Approved close-ups of the jaw and elbows only. Fixed at intake.
             return dict(LIMITS, scratch=2190670520 + 6 * 2**20,
@@ -170,10 +182,19 @@ def anatomy_check(command):
     args = command[command.index("--")+1:]
     flags = [arg.split("=", 1)[0] for arg in args]
     study_flags = {"--anatomy-deltoid", "--anatomy-triceps", "--anatomy-axilla", "--anatomy-ridge", "--anatomy-rim",
-                   "--anatomy-walk", "--anatomy-girdle", "--original-girdle", "--posture", "--joint-fit"}
+                   "--anatomy-walk", "--anatomy-girdle", "--original-girdle", "--posture", "--joint-fit", "--face-fit",
+                   "--refine", "--restore-face", "--torso-gaze"}
     if study_flags.intersection(command[:command.index("--")]):
         return False
     if "--joint-fit" in flags and "--joint-fit" not in args:
+        return False
+    if "--face-fit" in flags and "--face-fit" not in args:
+        return False
+    if "--refine" in flags and "--refine" not in args:
+        return False
+    if "--restore-face" in flags and "--restore-face" not in args:
+        return False
+    if "--torso-gaze" in flags and "--torso-gaze" not in args:
         return False
     if "--anatomy-girdle" in flags and not {"--anatomy-girdle", "--anatomy-upper"} <= set(args):
         return False
@@ -209,6 +230,14 @@ def anatomy_check(command):
                 {"--anatomy-upper", "--anatomy-walk", "--proof"},
                 {"--anatomy-upper", "--anatomy-girdle"},
                 {"--anatomy-upper", "--anatomy-girdle", "--proof"},
+                {"--anatomy-upper", "--anatomy-girdle", "--face-fit"},
+                {"--anatomy-upper", "--anatomy-girdle", "--face-fit", "--proof"},
+                {"--anatomy-upper", "--anatomy-girdle", "--face-fit", "--refine"},
+                {"--anatomy-upper", "--anatomy-girdle", "--face-fit", "--refine", "--proof"},
+                {"--anatomy-upper", "--anatomy-girdle", "--face-fit", "--restore-face"},
+                {"--anatomy-upper", "--anatomy-girdle", "--face-fit", "--restore-face", "--proof"},
+                {"--anatomy-upper", "--anatomy-girdle", "--face-fit", "--restore-face", "--torso-gaze"},
+                {"--anatomy-upper", "--anatomy-girdle", "--face-fit", "--restore-face", "--torso-gaze", "--proof"},
                 {"--anatomy-upper", "--anatomy-girdle", "--original-girdle"},
                 {"--anatomy-upper", "--anatomy-girdle", "--original-girdle", "--proof"},
                 {"--anatomy-upper", "--anatomy-girdle", "--anatomy-walk"},
@@ -255,6 +284,14 @@ def knee_studio_check(command, *, motion=False):
 
 def arm_studio_bytes(command):
     if anatomy_check(command):
+        if "--torso-gaze" in command:
+            return (512 if "--proof" in command else 7168) * 1024
+        if "--restore-face" in command:
+            return (160 if "--proof" in command else 640) * 1024
+        if "--face-fit" in command:
+            if "--refine" in command:
+                return (256 if "--proof" in command else 896) * 1024
+            return (384 if "--proof" in command else 1792) * 1024
         if "--joint-fit" in command:
             return (512 if "--proof" in command else 4480) * 1024
         if "--control-only" in command:
@@ -311,8 +348,16 @@ def survivor_study_bake(command):
 
 def planned_report_bytes(command):
     if anatomy_check(command):
-        if "--posture" in command:
-            return 48 * 1024  # Walk-only checks skip the detailed clay measurements.
+        if "--torso-gaze" in command:
+            return 40 * 1024
+        if "--restore-face" in command:
+            return 40 * 1024
+        if "--refine" in command:
+            # Two matched sheets. Both successful reports (including
+            # the manifest and engine log) used under 20 KiB each.
+            return 36 * 1024
+        if "--posture" in command or "--face-fit" in command:
+            return 48 * 1024  # Focused checks skip the detailed torso measurements.
         if "--anatomy-girdle" in command and "--anatomy-walk" in command:
             return 64 * 1024
         return 96 * 1024

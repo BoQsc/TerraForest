@@ -22,6 +22,23 @@ and **T** extends the arms. The moving marks show the lab's 1.4 m/s pace.
 These are local studio poses only. Press **1** to restore the earlier
 dressed figure or **5** for the neutral upper body.
 
+Press **U** in the studio to watch the [uncapped survivor look around](../../issues/h01-world-controls/README.md#upper-torso-gaze)
+in perspective. Turn the camera with Left and Right while the motion
+continues. Press **U** again for the still portrait or **1** to exit.
+
+Press **S** in the studio for the [restored survivor](../../issues/h01-world-controls/README.md#survivor-facial-identity).
+The uncapped head opens in perspective. Press **I** in the textured
+view to glance, blink and return to rest. **S** compares the restoration
+with the previous sculpt at the same angle.
+
+Press **H** for the [refined face](../../issues/h01-world-controls/README.md#perspective-face-refinement).
+Press **H** again to compare it with the previous rebuild at the same angle.
+**F** opens the [earlier comparison](../../issues/h01-world-controls/README.md#face-and-camera-comparison)
+and switches between that rebuild and the original jaw study.
+Use **G** for neutral grey or skin, **O** for orthographic or perspective
+and Left and Right to turn. **1** restores the original studio view.
+These controls apply only in the fitting studio.
+
 For [jaw and forearm close-ups](../../issues/h01-world-controls/README.md#jaw-neck-and-forearms),
 start the studio with **F6**, then press **J**. The fitted character
 uses the narrower shoulders and relaxed posture. Press **N** for the

@@ -92,3 +92,32 @@ The source is the same local survivor mesh, skin and flannel with
 original procedural edits. The new shape data, flexion correctives
 and [Godot renders](../../issues/h01-world-controls/README.md#jaw-neck-and-forearms)
 are CC0-1.0. Code and tests are 0BSD. No new artwork was imported.
+
+The user requested new cheek, eye socket, nose, lip and chin forms
+and uncapped camera comparisons. TerraForest contributors with OpenAI
+Codex authored [the sculpt](anatomy/face_fit.gd) against the same
+local jaw fit, matching the existing portrait texture and eyelid travel.
+The [perspective refinement](../../issues/h01-world-controls/README.md#perspective-face-refinement)
+continues that work with original nose sections and adjustments to the
+brow, sockets, cheeks, mouth and jaw using the same rig and textures.
+The new shape data and [Godot renders](../../issues/h01-world-controls/README.md#face-and-camera-comparison)
+are CC0-1.0. Code and tests are 0BSD. No new assets were imported.
+
+For the [restored portrait](anatomy/survivor_portrait.gd), TerraForest
+contributors with OpenAI Codex measured the project's own CC0-1.0
+`authoring/lab_survivor/survivor.glb` in `8cc709fd` (Git blob
+`f8bb180fd375f149581bf6607bd9cb04d56f0a88`) and `95f5e04e` (blob
+`82066ab1806d219cb8b7cebf47af1b3a21927984`). The earlier version already
+has separate eyes and is the geometry reference closest to the earlier
+uncapped portrait. The depth samples, restored shape and [new renders](../../issues/h01-world-controls/README.md#survivor-facial-identity)
+are CC0-1.0. The fitting code, tests and adaptation of the lab's
+`authoring/lab_survivor/neck.gdshader` lid motion are 0BSD. The
+studio reuses the current texture, eyeballs, eyelid loops and rig.
+
+The [upper torso gaze study](anatomy/torso_gaze.gd) uses the same
+restored survivor and adapts the lab mannequin’s gaze response and
+blink timing to the skinned studio rig. TerraForest contributors with
+OpenAI Codex authored the fixation sequence, torso motion and
+[Godot renders](../../issues/h01-world-controls/README.md#upper-torso-gaze)
+as CC0-1.0 data. New code and checks are 0BSD. No external motion
+or model assets were introduced.

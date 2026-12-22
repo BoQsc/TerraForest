@@ -2,11 +2,15 @@
 extends Node3D
 
 const Human=preload("human.gd")
+const FaceFit=preload("face_fit.gd")
+const Portrait=preload("survivor_portrait.gd")
+const TorsoGaze=preload("torso_gaze.gd")
 var model:=Human.new()
 var camera:Camera3D
 var _dressed_environment:Environment
 var _clay_environment:Environment
 var _dressed_far:float
+var _dressed_near:float
 var _rim:DirectionalLight3D
 var _dressed_angle:float
 var label:=Label.new()
@@ -24,6 +28,19 @@ var workwear
 var walking:=false
 var relaxed_posture:=false
 var joint_fit:=false
+enum Face { EARLIER, REBUILT, REFINED, RESTORED }
+var _face:=Face.EARLIER
+var face_grey:=false
+var perspective:=true
+var _faces:={}
+var _refined_faces:={}
+var _restored_faces:={}
+var _glance:=-1.
+var _gaze:TorsoGaze
+var _orbit:=0.
+var _grey:StandardMaterial3D
+var _portrait_environment:Environment
+var _portrait_lights:={}
 var _seconds:=0.
 
 func _ready() -> void:
@@ -72,6 +89,7 @@ func open_studio() -> void:
 	add_child(camera)
 	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
 	_dressed_far=camera.far
+	_dressed_near=camera.near
 	var environment:=Environment.new()
 	environment.background_mode=Environment.BG_COLOR
 	environment.background_color=Color("334550")
@@ -100,6 +118,62 @@ func _unhandled_key_input(event:InputEvent) -> void:
 	select_view(event.keycode)
 
 func select_view(key:int) -> void:
+	if _gaze:
+		if key==KEY_LEFT or key==KEY_RIGHT:
+			_orbit+=15. if key==KEY_RIGHT else -15.
+			TorsoGaze.frame(camera,_orbit)
+			return
+		if key not in [KEY_U,KEY_S,KEY_F,KEY_H,KEY_C,KEY_1]:return
+		_gaze=null
+		set_process(false)
+		if key in [KEY_U,KEY_S]:
+			_refresh()
+			return
+	if key==KEY_U:
+		walking=false
+		_glance=-1.
+		_seconds=0.
+		_orbit=0.
+		_angle=0.
+		_stance=1.
+		_view=17
+		_face=Face.RESTORED
+		rebuilt=true
+		joint_fit=true
+		relaxed_posture=true
+		face_grey=false
+		perspective=true
+		_refresh()
+		_gaze=TorsoGaze.new(model)
+		_frame_gaze()
+		set_process(true)
+		return
+	if _view==17 and key==KEY_I and _face==Face.RESTORED and not face_grey:
+		_glance=0.
+		set_process(true)
+		return
+	if key in [KEY_F,KEY_H,KEY_S]:
+		if _view!=17:
+			_view=17
+			rebuilt=true
+			joint_fit=true
+			relaxed_posture=true
+			_stance=1.
+			_face=Face.EARLIER
+			perspective=true
+			face_grey=false
+		# Each study compares against its immediate predecessor.
+		match key:
+			KEY_S:_face=Face.REFINED if _face==Face.RESTORED else Face.RESTORED
+			KEY_H:_face=Face.REBUILT if _face==Face.REFINED else Face.REFINED
+			KEY_F:_face=Face.EARLIER if _face==Face.REBUILT else Face.REBUILT
+		_refresh()
+		return
+	if _view==17 and key in [KEY_G,KEY_O]:
+		if key==KEY_G:face_grey=not face_grey
+		else:perspective=not perspective
+		_refresh()
+		return
 	if key==KEY_J:
 		if _view<13:
 			_view=13
@@ -166,6 +240,16 @@ func select_view(key:int) -> void:
 
 func _refresh() -> void:
 	var size:=get_viewport().get_visible_rect().size
+	if _glance>=0.:
+		_glance=-1.
+		set_process(walking)
+	if _view!=17 and camera.environment==_portrait_environment and _portrait_environment:
+		portrait_material(false)
+		for lamp in _portrait_lights:
+			lamp.show()
+			_portrait_lights[lamp].hide()
+		camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+		camera.near=_dressed_near
 	if _view<13 and workwear and workwear.arms.visible:
 		walking=false
 		set_process(false)
@@ -182,12 +266,28 @@ func _refresh() -> void:
 		walk_frame(camera,_view==14,_angle,_seconds if walking else -1.,_stance)
 		var span:=1.12 if _view==14 else lerpf(2.,1.26,_stance)
 		camera.size=maxf(camera.size,span*size.y/size.x)
+		if _view==17:
+			portrait_lighting()
+			if _face==Face.RESTORED:show_restored(face_grey)
+			else:show_face(_face!=Face.EARLIER,face_grey,_face==Face.REFINED)
+			if _gaze:
+				_frame_gaze()
+				return
+			for lamp in _portrait_lights.values():lamp.directional_shadow_max_distance=1.5
+			FaceFit.frame(camera,model,perspective)
+			var version:String=Face.keys()[_face].capitalize()
+			label.text="Face    /    %s    S  Compare    F  Rebuild    H  Refine    G  %s    O  %s"%[
+				version,"Grey" if face_grey else "Textured",
+				"Perspective" if perspective else "Orthographic"]
+			label.text+="\n← →   Turn     W   Walk or stand     C   Body     1   Original"
+			if _face==Face.RESTORED and not face_grey:label.text+="     I   Blink     U   Torso gaze"
+			return
 		if _view>=15:frame_joint(camera,_view==15,_left)
 		label.text="Workwear    /    C  Body or shoulders    W  Walk or stand    T  T-pose    R  Rest    ← →  Turn    1  Original    5  Grey"
 		label.text+="\nB   Shoulder comparison    "+("Rebuilt" if rebuilt else "Original")
 		label.text+="    P   Posture    "+("Relaxed" if relaxed_posture else "Earlier")
 		label.text+="    J   Jaw and elbows    "+("Rebuilt" if joint_fit else "Earlier")
-		label.text+="\nN   Neck    E   Elbow    L   Switch arm"
+		label.text+="\nN   Neck    E   Elbow    L   Switch arm    S   Restored face"
 		return
 	frame(camera,_view,_stance,_angle,_curl,_left)
 	camera.size=maxf(camera.size,(2.14 if _view in [0,4] else camera.size)*size.y/maxf(1.,size.x))*1.12
@@ -195,6 +295,59 @@ func _refresh() -> void:
 	label.text+="\nC   Fitted workwear     W   Walk     P   Relaxed posture     J   Jaw and elbows"
 	label.text+="\nB   Shoulder comparison"
 	if _view>=4:label.text+="    Rebuilt" if rebuilt else "    Original"
+	label.text+="     S   Restored face     U   Torso gaze     F / H   Previous faces"
+
+func _frame_gaze()->void:
+	for lamp in _portrait_lights.values():lamp.directional_shadow_max_distance=4.
+	_gaze.pose(_seconds)
+	TorsoGaze.frame(camera,_orbit)
+	label.text="Torso    /    ← →   Orbit     U   Face     1   Original"
+
+func portrait_lighting()->void:
+	if not _portrait_environment:
+		_portrait_environment=_clay_environment.duplicate()
+		FaceFit.background(_portrait_environment)
+		for lamp in get_children():
+			if not lamp is DirectionalLight3D:continue
+			var white:=DirectionalLight3D.new()
+			add_child(white)
+			white.transform=lamp.transform
+			FaceFit.light(white)
+			_portrait_lights[lamp]=white
+	camera.environment=_portrait_environment
+	for lamp in _portrait_lights:
+		lamp.hide()
+		_portrait_lights[lamp].show()
+
+func portrait_material(grey:bool,revised:=false)->void:
+	if not _grey:
+		_grey=StandardMaterial3D.new()
+		_grey.albedo_color=Color("858585")
+		_grey.roughness=.82
+	var mat:=_grey if grey else null
+	model.body.material_override=mat
+	for eye in model.get_node("Eyes").get_children():
+		eye.material_override=mat
+		var side:=signf(eye.position.x)
+		eye.basis=Basis(Vector3.UP,.013*side)
+		if not grey:
+			eye.set_instance_shader_parameter(&"eye_pose",Vector4(.013*side,0.,FaceFit.LID_REST if revised else 0.,side))
+	if workwear:workwear.arms.material_override=mat
+
+func show_restored(grey:=false)->void:
+	var clothes:ArrayMesh=workwear.clothes
+	if not _restored_faces.has(clothes):_restored_faces[clothes]=Portrait.build(clothes)
+	model.body.mesh=_restored_faces[clothes]
+	portrait_material(grey)
+	if not grey:Portrait.look(model,Vector2.ZERO,0.)
+
+func show_face(revised:bool,grey:bool,refined:=false)->void:
+	var face_rebuilt:=revised or refined
+	var clothes:ArrayMesh=workwear.clothes
+	if face_rebuilt and not _faces.has(clothes):_faces[clothes]=FaceFit.build(clothes)
+	if refined and not _refined_faces.has(clothes):_refined_faces[clothes]=FaceFit.build(_faces[clothes],true)
+	model.body.mesh=_refined_faces[clothes] if refined else (_faces[clothes] if face_rebuilt else clothes)
+	portrait_material(grey,face_rebuilt)
 
 func _use_girdle(enabled:bool)->void:
 	if model.narrow_girdle==enabled:return
@@ -204,7 +357,9 @@ func _use_girdle(enabled:bool)->void:
 
 func show_workwear()->void:
 	var fit_id:=int(rebuilt)+2*int(joint_fit)
-	if workwear and workwear!=_outfits.get(fit_id):workwear.reset()
+	if workwear and workwear!=_outfits.get(fit_id):
+		workwear.arms.material_override=null
+		workwear.reset()
 	_use_girdle(rebuilt)
 	if not _outfits.has(fit_id):
 		show_upper()
@@ -234,9 +389,28 @@ func frame_joint(lens:Camera3D,jaw:bool,left:=false)->void:
 	lens.look_at_from_position(focus+Vector3(0.,-.24 if jaw else .12,-4.),focus)
 
 func _process(dt:float)->void:
-	_seconds=fposmod(_seconds+dt,workwear.PERIOD)
-	workwear.walk(_seconds)
-	if _view>=15:frame_joint(camera,_view==15,_left)
+	if _gaze:
+		_seconds=fposmod(_seconds+dt,TorsoGaze.DURATION)
+		_gaze.pose(_seconds)
+		return
+	if walking:
+		_seconds=fposmod(_seconds+dt,workwear.PERIOD)
+		workwear.walk(_seconds)
+	if _glance>=0.:
+		var t:=_glance
+		var glance:=smoothstep(.05,.17,t)*(1.-smoothstep(.65,.79,t))
+		var blink:=smoothstep(.62,.697,t)*(1.-smoothstep(.731,.861,t))
+		Portrait.look(model,Vector2(.23,-.08)*glance,blink)
+		_glance+=dt
+		if _glance>.88:
+			_glance=-1.
+			Portrait.look(model,Vector2.ZERO,0.)
+			set_process(walking)
+	elif _view==17 and _face==Face.RESTORED and not face_grey:
+		Portrait.orient(model)
+	if not walking:return
+	if _view==17:FaceFit.frame(camera,model,perspective)
+	elif _view>=15:frame_joint(camera,_view==15,_left)
 
 func show_upper() -> void:
 	_use_girdle(rebuilt)
