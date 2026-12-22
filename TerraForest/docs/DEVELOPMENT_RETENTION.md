@@ -246,6 +246,17 @@ failed receipts for review using the same lifecycle as the shoulder study.
 The [study notes](../issues/h01-world-controls/README.md#jaw-neck-and-forearms)
 link the renders, receipts and reproduction command.
 
+### Hatchet carry
+
+Only the isolated 05B command with `--hatchet-study` may use 12 MiB above
+2,232,753,457 capture bytes and 512 KiB above 4,299,120,160 report bytes.
+Reserve 512 KiB for a proof or 8 MiB for one six-second loop and stills.
+Use `--compact` for 4 MiB at 30 captured frames per second with all 360
+simulation ticks and grip checks intact.
+Each run reserves 64 KiB for checks. With `--no-captures` reserve only the
+checks. Keep each receipt and matching views pinned until review, then
+archive them together under the same lifecycle as the right straight.
+
 ### Right straight
 
 Only the isolated 05B command with `--punch-study` may use 5 MiB above

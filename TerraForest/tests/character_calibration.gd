@@ -4990,6 +4990,203 @@ func punch_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 	check(manifest.size()<=4096,"punch manifest")
 	if not failures:arm_save(folder,"review.json",manifest,1,{})
 
+func check_study_belt(yard:Node)->void:
+	var belt:CanvasLayer=yard.belt
+	var tool:MeshInstance3D=yard.character.held_visual
+	var fitted:Mesh=yard.body.parts.HandR.mesh
+	var digit:=InputEventKey.new()
+	digit.pressed=true
+	digit.physical_keycode=KEY_2
+	check(belt.strip.selected==1 and belt.belt[1].item_texture!=null,"real hatchet slot and icon")
+	for i in 10:
+		digit.physical_keycode=KEY_0 if i==9 else KEY_1+i
+		var expected:int=yard.ITEMS[i+1] if i<7 else 0
+		check(yard.belt_input(digit) and belt.strip.selected==i and yard.character.held_item==expected,
+			"number selects rack slot %d"%i)
+		check(tool.visible==(expected!=0) and (yard.body.carry_pose!=null)==(expected==2),"hatchet profile scoped to item")
+		check((yard.body.parts.HandR.mesh==fitted)==(expected==2),"only hatchet uses fitted right hand")
+	var wheel:=InputEventMouseButton.new()
+	wheel.pressed=true
+	wheel.button_index=MOUSE_BUTTON_WHEEL_DOWN
+	var lens:float=yard.view.fov
+	yard.belt_input(wheel)
+	check(belt.strip.selected==0 and yard.character.held_item==1 and yard.view.fov==lens,"wrap to pickaxe with same lens")
+	yard.command(KEY_Y)
+	check(belt.strip.selected==1 and yard.character.held_item==2,"Y and wheel share selection")
+	wheel.alt_pressed=true
+	digit.alt_pressed=true
+	check(not yard.belt_input(wheel) and not yard.belt_input(digit),"modified controls stay with yard")
+	digit.alt_pressed=false
+	yard.paused=true
+	check(not yard.belt_input(digit),"belt disabled while paused")
+	yard.paused=false
+	yard.command(KEY_H)
+	check(not belt.visible and not yard.hud.visible,"hide belt with the meter")
+	yard.command(KEY_H)
+	check(belt.visible and yard.hud.visible,"show belt")
+	yard.request_straight()
+	check(not yard._punch.active,"no punch with an equipped hatchet")
+	for flag in ["swimming","climbing"]:
+		yard.player.set(flag,true)
+		yard.character._update_grip()
+		check(not tool.visible and not yard.body.gripping,"stow while "+flag)
+		yard.player.set(flag,false)
+		yard.character._update_grip()
+		check(tool.visible and yard.body.gripping and belt.active_item==2,"recover from "+flag)
+		check(yard.body.parts.HandR.mesh==fitted,"recover right-hand grip from "+flag)
+	yard.command(KEY_P)
+	check(not yard.body.human and not yard.body.carry_pose,"H01 keeps its own grip")
+	yard.command(KEY_P)
+	check(yard.body.human and yard.body.carry_pose!=null,"recover fitted grip")
+	yard.belt_input(digit)
+	for i in 3:
+		await physics_frame
+		yard.advance(HAND_DT,Vector3.ZERO,false,false,false)
+		yard.character.present(1.)
+	check(yard.body.parts.HandR.mesh==yard.body.empty_pose.right,"return to fitted 05B")
+	yard.request_straight()
+	check(yard._punch.active,"punch from an empty slot")
+	digit.physical_keycode=KEY_2
+	yard.belt_input(digit)
+	check(not yard._punch.active and tool.visible and yard.character.held_item==2,"equip cancels a punch")
+
+func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
+	var measure_only:bool="--no-captures" in OS.get_cmdline_user_args()
+	var interval:=2 if "--compact" in OS.get_cmdline_user_args() else 1
+	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
+	var viewport:=stage.get_viewport_rid()
+	stage.size=Vector2i(960,540)
+	yard.command(KEY_U)
+	yard.mount_belt()
+	if not yard.belt:
+		check(false,"TerraForest toolbelt required for the hatchet study")
+		return
+	yard.belt.select_belt_slot(1)
+	var hand:MeshInstance3D=yard.body.parts.HandR
+	var tool:MeshInstance3D=yard.character.held_visual
+	var attachment:=tool.transform
+	check(yard.character.held_item==2 and tool.mesh==yard.sample_models[2],"existing rack hatchet")
+	var socket:Vector3=attachment*yard.Hatchet.GRIP
+	check(socket.distance_to(yard.Hatchet.SOCKET)<.0001,"shaft inside curled fingers")
+	# The study hand has four fingers followed by the thumb. Measure
+	# actual tips against the fitted handle, independent of wrist bend.
+	var points:PackedVector3Array=hand.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var thumb:=points[-1]
+	var index:=points[-1-4*yard.HandRest.DIGIT]
+	var elbow:Node3D=yard.body.parts.ForearmR
+	var shoulder:Node3D=yard.body.parts.UpperArmR
+	for i in 30:
+		await physics_frame
+		yard.advance(HAND_DT,Vector3.ZERO,false,false,false)
+		yard.prepare_carry(HAND_DT)
+		yard.character.present(1.)
+		await RenderingServer.frame_post_draw
+	var media:={}
+	var movie:=walk_header(stage.size)
+	var previous:=Vector3.ZERO
+	var rest:=Vector3.ZERO
+	var frame:=0
+	# Reading the viewport back every draw can suppress Godot's delayed
+	# GPU timestamps. Profile only the matching run without readback.
+	RenderingServer.viewport_set_measure_render_time(viewport,measure_only)
+	for mode in ["stand","walk","sprint","stop"]:
+		var moving:bool=mode in ["walk","sprint"]
+		var cpu:=0.
+		var gpu:=0.
+		var cycles:=0
+		var elapsed:=0
+		var draws:=0
+		var primitives:=0
+		var memory:=OS.get_static_memory_usage()
+		var count:=Performance.get_monitor(Performance.OBJECT_COUNT)
+		var lo:=Vector3.INF
+		var hi:=-Vector3.INF
+		var step:=0.
+		var bend:=0.
+		var edge:=1.
+		for n in 90:
+			await physics_frame
+			var before:PackedInt64Array=meter.thread_work()
+			var start:=Time.get_ticks_usec()
+			yard.advance(HAND_DT,Vector3.FORWARD if moving else Vector3.ZERO,mode=="sprint",false,false)
+			yard.prepare_carry(HAND_DT)
+			yard.character.present(1.)
+			elapsed+=Time.get_ticks_usec()-start
+			var after:PackedInt64Array=meter.thread_work()
+			cycles+=after[0]-before[0]
+			var wrist:Vector3=yard.view.transform.affine_inverse()*hand.position
+			if frame>0:step=maxf(step,wrist.distance_to(previous))
+			previous=wrist
+			lo=lo.min(wrist)
+			hi=hi.max(wrist)
+			check(tool.visible and tool.transform.is_equal_approx(attachment) and tool.get_parent()==hand,"fixed grip")
+			var toward_eye:=hand.to_local(yard.view.global_position)-socket
+			toward_eye=toward_eye.slide(Vector3.RIGHT).normalized()
+			check((thumb-socket).dot(toward_eye)>.012 and (index-socket).dot(toward_eye)>.012,
+				"thumb and curled index on camera side of shaft")
+			check(hand.global_basis.determinant()>0.99 and hand.global_basis.x.y<-.8,
+				"right-handed wrist with index above little finger")
+			if frame==0:rest=wrist
+			bend=maxf(bend,rad_to_deg(hand.basis.y.angle_to(hand.position-elbow.position)))
+			check(absf(shoulder.position.distance_to(elbow.position)-.30)<.0001 and
+				absf(elbow.position.distance_to(hand.position)-.26)<.0001,"preserve arm lengths")
+			var tip:Vector3=tool.to_global(Vector3(.06359,.081,0))
+			edge=minf(edge,yard.view.unproject_position(tip).x/stage.size.x)
+			if mode=="stop" and n>=60:check(wrist.distance_to(rest)<.007,"return to breathing after stop")
+			await RenderingServer.frame_post_draw
+			if measure_only:
+				cpu+=RenderingServer.viewport_get_measured_render_time_cpu(viewport)
+				gpu+=RenderingServer.viewport_get_measured_render_time_gpu(viewport)
+			draws+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+			primitives+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+			if not measure_only:
+				var label:String=mode if n==64 else ("brake" if mode=="stop" and n==6 else "")
+				if label!="":media[label+".webp"]=stage.get_texture().get_image().save_webp_to_buffer(true,.93)
+				if not proof and frame%interval==0:
+					var encoded:=stage.get_texture().get_image().save_webp_to_buffer(true,.75)
+					walk_frame(movie,encoded,stage.size,frame/interval,HAND_DT*interval)
+			frame+=1
+		print("HATCHET ",mode," ticks=90 end=",yard.player.position," range_mm=",(hi-lo)*1000.," step_mm=",step*1000.,
+			" bend_deg=",bend," edge_x=",edge,
+			" cycles=",cycles," elapsed_us=",elapsed,
+			(" cpu_ms=%f gpu_ms=%f"%[cpu,gpu]) if measure_only else " readback", " draws=",draws,
+			" primitives=",primitives," retained=",OS.get_static_memory_usage()-memory,
+			" objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-count," peak=",OS.get_static_memory_peak_usage())
+		check(draws>0,"hatchet rendered")
+		if measure_only:check(cpu>0 and gpu>0,"measure hatchet viewport")
+		check(edge>.6 and edge<.9 and bend<25. and step<.012,"clear aim and smooth wrist")
+		if mode=="stand":check((hi-lo).length()<.007,"restrained idle")
+		if mode=="walk":check((hi-lo).length()>.02 and (hi-lo).length()<.05,"walking swing")
+		if mode=="sprint":check((hi-lo).length()>.055,"stronger sprint swing")
+	RenderingServer.viewport_set_measure_render_time(viewport,false)
+	await check_study_belt(yard)
+	if measure_only:return
+	if not proof:
+		var file:="RIFF".to_ascii_buffer()
+		file.resize(8)
+		file.encode_u32(4,movie.size())
+		file.append_array(movie)
+		media["hatchet.webp"]=file
+	var bytes:=0
+	for data in media.values():bytes+=data.size()
+	print("HATCHET bytes=",bytes)
+	check(bytes<((512 if proof else 8192/interval)-4)*1024,"hatchet media reservation")
+	if failures:return
+	var folder:="res://.build/survivor-anatomy/".path_join(receipt.replace("\\","/").get_file())
+	if DirAccess.dir_exists_absolute(folder) or DirAccess.make_dir_recursive_absolute(folder)!=OK:
+		check(false,"unique hatchet folder")
+		return
+	var files:={}
+	for file in media:arm_save(folder,file,media[file],8,files)
+	var record:={"run":receipt,"images":files,"fps":60/interval,"fov":yard.view.fov,"study":FileAccess.get_sha256(yard.body.STUDY),
+		"capture":FileAccess.get_sha256(get_script().resource_path),"hatchet":tool.mesh.get_meta("source_model_sha256")}
+	for file in ["mannequin","presentation","anatomy/yard_study","anatomy/hatchet","anatomy/study_belt"]:
+		var path:=YARD.get_base_dir().path_join(file+".gd")
+		if FileAccess.file_exists(path):record[file]=FileAccess.get_sha256(path)
+	var manifest:=JSON.stringify(record,"  ").to_utf8_buffer()
+	check(manifest.size()<=4096,"hatchet manifest")
+	if not failures:arm_save(folder,"review.json",manifest,1,{})
+
 func hand_review()->void:
 	var args:=OS.get_cmdline_user_args()
 	var receipt:=""
@@ -5028,6 +5225,10 @@ func hand_review()->void:
 		yard.advance(HAND_DT,Vector3.ZERO,false,false,false)
 		yard.character.present(1.)
 	for i in 5:await RenderingServer.frame_post_draw
+	if "--hatchet-study" in args:
+		await hatchet_study(stage,yard,receipt,proof)
+		stage.free()
+		return
 	if "--punch-study" in args:
 		await punch_study(stage,yard,receipt,proof)
 		stage.free()

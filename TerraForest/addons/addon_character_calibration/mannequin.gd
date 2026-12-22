@@ -46,6 +46,11 @@ var empty_pose:RefCounted:
 const UPPER_SHELLS:=["UpperArmL","UpperArmR","ForearmL","ForearmR","HandL","HandR","Torso","Neck"]
 var arm_state:=Vector4.ZERO # crouch, gait, arm swing amplitude, amount raised
 var gripping:=false
+var carry_pose:RefCounted:
+    set(profile):
+        if carry_pose==profile:return
+        carry_pose=profile
+        if human and gripping:parts.HandR.mesh=_grip_mesh()
 var _open_hand:Mesh
 var _closed_hand:Mesh
 const SURVIVOR:="res://addons/addon_character_calibration/survivor.res"
@@ -343,6 +348,9 @@ func _fit_arm(sleeve:MeshInstance3D,elbow:Node3D,hand:MeshInstance3D,out:Vector3
 func open_right_hand()->Mesh:
     return _survivor.HandR
 
+func _grip_mesh()->Mesh:
+    return carry_pose.grip_mesh(_survivor.GripR) if carry_pose else _survivor.GripR
+
 func grip(enabled:bool) -> void:
     if enabled==gripping:return
     if not _closed_hand and not human:
@@ -358,7 +366,7 @@ func grip(enabled:bool) -> void:
         g.ellipsoid(Vector3(-.031,.057,.032),Vector3(.018,.031,.017),CERAMIC)
         _closed_hand=g.as_mesh()
     gripping=enabled
-    if human:parts.HandR.mesh=_survivor.GripR if enabled else _survivor.HandR
+    if human:parts.HandR.mesh=_grip_mesh() if enabled else _survivor.HandR
     else:parts.HandR.mesh=_closed_hand if enabled else _open_hand
     _can_reuse=false
 
@@ -799,7 +807,8 @@ static func _shoulders(hip:Vector3,rest:Vector3,goal:Vector3) -> Vector3:
 func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=false) -> void:
     var duck:=state.x
     var amount:=state.w
-    var casual:=empty_pose!=null and human and not gripping and not swimming and not climbing
+    var profile:RefCounted=carry_pose if gripping else empty_pose
+    if not human or swimming or climbing:profile=null
     # Keep gait in the actual pelvis and legs. The virtual upright hip
     # supplies a stable shoulder arc while the raised arms are in view.
     var upright:=Vector3(0,S.HIP-.62*duck,hip.z)
@@ -820,8 +829,8 @@ func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=
             Vector3(side*.085,-.522+.068*absf(beat)+.14*duck,-.079+beat*state.z-.235*duck))
         var goal:=centre+Vector3(WRIST_SIDE*side,0,0)
         var optical:Transform3D
-        if casual:
-            optical=empty_pose.wrist(side,beat)
+        if profile:
+            optical=profile.wrist(side,beat)
             goal=eye*optical.origin
         if climbing:goal+=Vector3(0,.19+.16*beat,-.08)
         if swimming:goal+=Vector3(side*.06,.025+.075*beat,-.07-.065*beat)
@@ -831,12 +840,12 @@ func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=
         path.z-=maxf(0.0,path.z-top.z+.22)*4.0*amount*(1.0-amount)
         var wrist:=top+(path-top).limit_length(S.ARM+S.FOREARM-.001)
         var pole:=_arm_pole(side,amount) if natural else Vector3(.51*side,-1,.78)
-        if casual:pole=pole.lerp(empty_pose.elbow(side),amount)
+        if profile:pole=pole.lerp(profile.elbow(side),amount)
         var elbow:=hinge(top,wrist,pole,S.ARM,S.FOREARM)
         bone("UpperArm"+tag,top,elbow)
         bone("Forearm"+tag,elbow,wrist)
-        var raised:=optical.basis if casual else frame(Vector3(-.25*side,.60,-.79))*Basis(Vector3.UP,-side*.37)
-        if side>0 and gripping:raised=frame(Vector3(.17,.18,-1),TOOL_GRIP)
+        var raised:=optical.basis if profile else frame(Vector3(-.25*side,.60,-.79))*Basis(Vector3.UP,-side*.37)
+        if side>0 and gripping and not profile:raised=frame(Vector3(.17,.18,-1),TOOL_GRIP)
         elif swimming:raised=frame(Vector3(0,-.18,-1))
         var palm:=eye.basis*raised
         if amount<1.0:

@@ -13,8 +13,61 @@ var _thumb_right:Mesh
 var _index_fit:IndexFit
 const Straight=preload("right_straight.gd")
 var _punch:=Straight.new()
+const Hatchet=preload("hatchet.gd")
+var _hatchet:=Hatchet.new()
+var belt:CanvasLayer
+
+func _ready()->void:
+	super._ready()
+	if interactive:mount_belt()
+
+func mount_belt()->void:
+	if belt or not ResourceLoader.exists("res://addons/addon_player_hud/toolbelt.gd") \
+			or not ResourceLoader.exists(MODEL_SOURCE) or not ClassDB.class_exists("NativePlayerInventory"):return
+	var rack=load("res://addons/addon_character_calibration/anatomy/study_belt.gd").new()
+	if not rack.stock(ITEMS):
+		rack.free()
+		return
+	belt=rack
+	add_child(belt)
+	hud.visibility_changed.connect(func():belt.visible=hud.visible)
+	belt.tool_requested.connect(_equip_sample)
+	belt.select_belt_slot(sample_index-1 if sample_index else 9)
+
+func _equip_sample(item:int)->void:
+	if item==character.held_item:return
+	if _punch.active:_punch.cancel(body)
+	_select_sample(ITEMS.find(item))
+
+func _select_sample(index:int)->void:
+	if index<0:return
+	if belt and belt.active_item!=ITEMS[index]:
+		belt.select_belt_slot(index-1 if index else 9)
+		return
+	super._select_sample(index)
+	if body.human and body.survivor_library==body.STUDY and character.held_item==2:
+		var tool:MeshInstance3D=character.held_visual
+		_hatchet.reset()
+		body.carry_pose=_hatchet
+		tool.transform=Hatchet.attachment(tool.mesh.get_aabb().get_longest_axis_size())
+	else:body.carry_pose=null
+	presentation.invalidate_pose()
+
+func belt_input(event:InputEvent)->bool:
+	if not belt or paused or not event.is_pressed() or event.is_echo():return false
+	if event is InputEventKey and not event.alt_pressed:
+		var k:int=event.physical_keycode if event.physical_keycode else event.keycode
+		if k>=KEY_0 and k<=KEY_9:
+			belt.select_belt_slot(9 if k==KEY_0 else k-KEY_1)
+			return true
+	if event is InputEventMouseButton and not event.alt_pressed:
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			belt.cycle_toolbelt(1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
+			return true
+	return false
 
 func _input(event:InputEvent)->void:
+	if interactive and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and belt_input(event):return
 	# Resume clicks still belong to the yard. Aiming at a block must never
 	# turn a punch into a destructive edit.
 	if interactive and not paused and event is InputEventMouseButton and event.pressed \
@@ -47,8 +100,14 @@ func request_straight()->void:
 		say("Right straight   /   Give your arm room to extend")
 
 func _process(dt:float)->void:
+	if not paused:prepare_carry(dt)
 	super._process(dt)
 	if not paused and _punch.active:animate_hands(dt)
+
+func prepare_carry(dt:float)->void:
+	if not body.carry_pose or not body.gripping or character.third or body.reach<=0.:return
+	body.carry_pose.advance(dt,player.stride_speed,body.arm_state.y)
+	presentation.invalidate_pose()
 
 func animate_hands(dt:float)->void:
 	if not _punch.active:return
@@ -92,6 +151,7 @@ func command(key:int) -> void:
 		return
 	if key!=KEY_K or paused or zone()!=0 or course.sample!=null:
 		super.command(key)
+		if key==KEY_P and character.held_item==2:_select_sample(sample_index)
 		return
 	if anatomy==null:
 		var script=load("res://addons/addon_character_calibration/anatomy/human.gd")
@@ -122,6 +182,9 @@ func _hand_name()->String:
 
 func refresh_readouts() -> void:
 	super.refresh_readouts()
+	if belt:
+		hud.text=hud.text.replace("1–6   Stations","Alt + 1–6   Stations").replace("7   Steps     8   Ladder     9   Swim     0   Items","Alt + 7   Steps     Alt + 8   Ladder     Alt + 9   Swim     Alt + 0   Items")
+		hud.text+="\nWheel or 1–0   Toolbelt     2   Hatchet     8–0   Empty     Alt + wheel   FOV"
 	if zone()==5:hud.text=hud.text.replace("Left place   Right remove","Right place   Del remove")
 	if body.human and body.survivor_library==body.STUDY:
 		hud.text+="\nO   Empty hands    /    "+_hand_name()+"     N   Compare index     U   Compare thumb"

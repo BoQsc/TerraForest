@@ -13,6 +13,21 @@ left of H01 while selected. **V** shows the back of the character and
 **F** raises or lowers the hands. Both models use the same eye height,
 camera, movement, collision shape and held item.
 
+To try the [hatchet carry](../../issues/h01-world-controls/README.md#hatchet-carry),
+open [yard.study.tscn](yard.study.tscn) with **F6**. Choose the human
+with **P**, first person with **V** and raised hands with **F** if needed.
+**2** equips the existing TerraForest hatchet. On the forest trail
+(**Alt + 4**), walk with **W**, hold **Shift** to sprint and release both
+to see the wrist settle. The right thumb should cross the camera side
+of the handle. This trial covers carrying the tool.
+
+The study yard mounts the TerraForest belt when the HUD and native
+inventory are installed. **1–0** or the **wheel** selects a slot.
+**8**, **9** and **0** give empty hands. **Y** still cycles the rack.
+Hold **Alt** for station numbers and wheel FOV adjustment while the
+belt is installed. **H** hides the readout and belt. The rack inventory
+lasts only for the session. The regular yard keeps the shortcuts below.
+
 To try [05B empty hands](../../issues/h01-world-controls/README.md#05b-empty-hands),
 open [yard.study.tscn](yard.study.tscn) with **F6**. Select the human
 with **P** if needed, face forward in first person, and use **F** if the
@@ -20,15 +35,15 @@ hands are lowered. Press **O** to switch between the standard pose and
 the selected 05B variant. **N** compares the original and rebuilt index.
 **U** shows the [revised thumb texture](../../issues/h01-world-controls/README.md#thumb-texture).
 Press **U** again to restore the previous texture with the same rebuilt index.
-At **4** follow the forest trail with **W**. The target frame uses a
+At station **4** follow the forest trail with **W**. The target frame uses a
 75° vertical FOV at 16∶9. The toggle lasts for this session and applies
 only to the empty hands of the [study human](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear).
-Carrying an item, swimming, climbing and third person use their usual poses.
+Swimming, climbing and third person use their usual poses.
 
 Try the [right straight](../../issues/h01-world-controls/README.md#right-straight)
 in this study yard. **Left-click** once with raised empty hands in first
 person. Use **Y** to cycle back to empty hands if carrying a sample.
-At the study bench (**6**), **right-click** places a block, **Delete**
+At the study bench (**Alt + 6** with the belt), **right-click** places a block, **Delete**
 removes the targeted block and **Z** undoes an edit. Left-click still
 punches when aiming at a block. This motion preview deals no damage.
 

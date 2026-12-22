@@ -55,9 +55,106 @@ low right hand and barely visible left knuckles after rejecting poses that
 looked aggressive. Run [yard.study.tscn](../../addons/addon_character_calibration/yard.study.tscn)
 with F6 and the [study bake](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear)
 present. Select the human with **P** if needed, raise empty hands with
-**F** if lowered and press **O** to toggle 05B. Walk with **W** at **4**.
-The option is local to the study session. H01, third person, holding an
-item, climbing and swimming use their usual poses.
+**F** if lowered and press **O** to toggle 05B. Walk with **W** at
+station **4** (**Alt + 4** with the belt). The option is local to the
+study session. H01, third person, climbing and swimming keep their poses.
+
+#### Hatchet carry
+
+**Local first-person study, visual review pending.** Start
+[yard.study.tscn](../../addons/addon_character_calibration/yard.study.tscn)
+with the human in first person and hands raised. Select **2** on the
+TerraForest toolbelt. Walk along **Alt + 4** with **W**, hold **Shift**,
+then release both. Watch the grip and the leading corner of the blade in
+the [six-second playback](../../.build/survivor-anatomy/20261222T204706053092Z/hatchet.webp).
+The Godot 4.7.2 perspective camera uses 75° vertical FOV at 960 × 540.
+Each phase lasts 90 simulation ticks at 60 Hz. The compact recording
+shows 30 frames per second at normal speed. The loop cuts back to the start
+of the trail after the hand settles.
+
+| Frame reference | What to watch |
+|---|---|
+| [Standing](../../.build/survivor-anatomy/20261222T204706053092Z/stand.webp) | The shaft passes through the curled fingers. Breathing moves the wrist a few millimetres. |
+| [Walking](../../.build/survivor-anatomy/20261222T204706053092Z/walk.webp) | The wrist follows the gait. The tool head trails the swing. |
+| [Sprinting](../../.build/survivor-anatomy/20261222T204706053092Z/sprint.webp) | The grip drops and the tool tips forward. |
+| [Braking](../../.build/survivor-anatomy/20261222T204706053092Z/brake.webp) and [settled](../../.build/survivor-anatomy/20261222T204706053092Z/stop.webp) | The arm carries forward briefly, then returns to rest. |
+
+The old wrist stayed fixed in camera space through all four phases.
+The rack used the centre of the bounds even though the handle curves.
+[Hatchet](../../addons/addon_character_calibration/anatomy/hatchet.gd)
+uses the tangent between two cross sections and fits the existing grip
+mesh at 51 cm overall tool length. This size is for the study only.
+The [first fit](../../.build/survivor-anatomy/20261222T201519897852Z/sprint.webp)
+put the hand behind the belt and bent the wrist up to 65°. The
+[second fit](../../.build/survivor-anatomy/20261222T201621360899Z/sprint.webp)
+brings the elbow out and the wrist into line. Across the corrected run the
+worst bend was 17.6°, the largest wrist step was 8.0 mm, and the blade's
+lower corner stayed at or beyond 63.5% of the screen width. The hand
+and hatchet share a fixed transform. There is no strike or damage yet.
+
+The [previous playback](../../.build/survivor-anatomy/20261222T202511390379Z/hatchet.webp)
+showed the back of the hand to the player. The generic closed hand
+was mirrored in local Z relative to the open right hand. Its thumb
+and index curled away from the player. Only the study hatchet now
+undoes that reflection on a cached copy. It turns the wrist around
+the shaft and compensates at the socket to preserve the tool path.
+In [the corrected grip](../../.build/survivor-anatomy/20261222T204706053092Z/stand.webp)
+the thumb crosses the near side of the shaft. Over 360 ticks the thumb
+and index tips stayed at least 20 and 25 mm toward the camera from the
+shaft axis. Switching tools and returning from a climb or swim also
+check the selected mesh. Other rack items keep their original grip.
+
+The [belt adapter](../../addons/addon_character_calibration/anatomy/study_belt.gd)
+uses the real HUD view, slot icons, equip methods and native inventory.
+The first seven slots hold one of each rack item. **8**, **9** and
+**0** return to empty hands. Wheel or number keys select a slot. **Y**
+cycles rack samples, **H** hides both readouts, and **Alt** routes the
+wheel to FOV and digits to stations. The ordinary yard keeps its original
+controls, as does the study when the belt is unavailable. The trial does
+not connect the rack to a profile, world inventory or drop system.
+See [provenance](../../addons/addon_character_calibration/PROVENANCE.md).
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 150 --require "CALIBRATION failures=0" -- --yard-review --survivor --study-survivor --hands-05b --hatchet-study
+```
+
+Append `--compact` for the linked 30 fps movie, `--proof` for the five
+stills or `--no-captures` for timings. The default records at 60 fps.
+The [first movie attempt](../../reports/checks/20261222T201844575852Z/console.log) returned zero viewport
+timestamps during continuous readback. The [corrected movie](../../reports/checks/20261222T204706053092Z/console.log)
+and [timed run](../../reports/checks/20261222T204648698483Z/console.log) use the same inputs. Only the
+timed run checks CPU and GPU timestamps. Both exercised ten slots,
+wheel wrap, empty-hand recovery, punch cancellation, the H01 switch
+and stowing for swimming and ladders. Saved images and script hashes
+are in the [manifest](../../.build/survivor-anatomy/20261222T204706053092Z/review.json).
+
+Totals over 360 ticks on the RTX 4050 Laptop GPU follow. The first
+two runs used the original runtime at `7006e180` with the same route
+and capture harness. The timed section covers lab advance and presentation.
+All four phases ended at the same player coordinates in each run.
+
+| Run | Thread cycles | Elapsed ms | Viewport CPU / GPU ms | Draws / primitives | Retained / peak bytes |
+|---|---:|---:|---:|---:|---:|
+| [Original A](../../reports/checks/20261222T201348313397Z/console.log) | 467,543,397 | 199.72 | 131.04 / 314.92 | 16,537 / 59,007,186 | 884 / 188,209,868 |
+| [Original B](../../reports/checks/20261222T201431251020Z/console.log) | 264,828,048 | 103.98 | 64.36 / 308.69 | 16,537 / 59,007,186 | 884 / 188,209,868 |
+| [Carry and belt A](../../reports/checks/20261222T201739677088Z/console.log) | 362,925,435 | 144.81 | 114.97 / 320.43 | 46,777 / 59,672,826 | 1,460 / 196,259,237 |
+| [Carry and belt B](../../reports/checks/20261222T202444502453Z/console.log) | 378,384,189 | 153.39 | 104.62 / 293.72 | 46,777 / 59,672,826 | 2,232 / 196,262,749 |
+| [Corrected grip A](../../reports/checks/20261222T204648698483Z/console.log) | 308,950,098 | 121.70 | 95.55 / 689.35 | 46,777 / 59,672,826 | 2,232 / 196,296,115 |
+| [Corrected grip B](../../reports/checks/20261222T204736684411Z/console.log) | 314,392,401 | 124.02 | 92.70 / 664.65 | 46,777 / 59,672,826 | 2,232 / 196,296,115 |
+
+There was zero net object growth during each measured sequence.
+Separate protected headless runs took 51.33 and 52.77 ms before,
+73.58 and 58.91 ms after. The idle arm now updates during breathing.
+The belt trial adds 84 draws per frame. Correcting the hand kept the
+same draws and primitive count as the two earlier belt runs. Measured
+GPU times were higher on both later runs. Repeat both grips back to
+back under matched GPU conditions before drawing conclusions. The
+timed route starts after the first mesh fit, which creates one cached
+surface. Allocation churn and the separate HUD contribution
+remain unresolved. Keep this uncommitted in the study yard. Before
+normal play, compare both poses with the same belt, measure allocation
+counts and idle cost, and check performance and visibility with the
+world HUD. User feedback on carry height and sprint weight is pending.
 
 #### Right straight
 

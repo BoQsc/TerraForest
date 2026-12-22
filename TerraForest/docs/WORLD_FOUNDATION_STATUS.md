@@ -6,6 +6,16 @@ movement on the existing player body. Its course stays in the yard. The
 guide records local checks, timing evidence and remaining verification
 for travel, multiplayer handoff and exported installations.
 
+The [hatchet carry](../issues/h01-world-controls/README.md#hatchet-carry)
+in `yard.study.tscn` uses the real TerraForest toolbelt and a disposable
+rack inventory. The grip correction puts the thumb and curled fingers
+on the near side of the shaft. Try slot **2**, then **8** for empty hands. This is a
+local visual trial. Review the normal-speed walk, sprint and stop before
+extending it to other items. The belt adds draw calls and the moving
+wrist needs work at idle. Recheck the higher GPU times recorded with
+the corrected grip under matched conditions. Compare the same HUD on
+both paths and check world integration costs before normal play.
+
 The [right straight](../issues/h01-world-controls/README.md#right-straight)
 is a local first-person motion trial in `yard.study.tscn`. Left-click
 with empty hands raised to try the faster extension and lower recovery.
