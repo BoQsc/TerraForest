@@ -334,8 +334,6 @@ func thumb_skin(source:Mesh)->Mesh:
 				colors.append(colors[i])
 				uv.append(uv[i])
 			chart[k*(ROOT+1)+j]=index
-			# Keep the existing web and first section. Spread the next
-			# two sections out to avoid a band of stretched skin at the root.
 			if k==0:continue
 			var side:=0. if k==15 else float(j-8)*(1.-.77*smoothstep(.90,1.,t))
 			var pixel:=Vector2(310.+365.*t+5.*sin(side*.36),865.+side*19.+56.*t)
@@ -366,4 +364,42 @@ func thumb_skin(source:Mesh)->Mesh:
 					return source
 				var x:=0 if row==15 else col+int(local%ROOT!=j)
 				faces[slot]=chart[row*(ROOT+1)+x]
+	_thumb_base(first,band)
 	return _mesh(source)
+
+# The two strips on either side of the thumb root used to fold the
+# same painted crease back on itself. Unwrap them together, keeping
+# the next ring fixed. Match the baked lighting at the outer edges.
+const BASE_PIXELS:=[
+	Vector2(300,842),Vector2(293,868),Vector2(290,897),
+	Vector2(294,924),Vector2(303,950),Vector2(314,974),
+	Vector2(251,849),Vector2(250,879),Vector2(253,904),Vector2(259,927),Vector2(267,950)]
+const BASE_GAIN:=[
+	Color(.85,.79,.68),Color(.79,.73,.64),Color(.89,.86,.83),
+	Color(1.01,.99,.98),Color(.95,.92,.85),Color(.77,.73,.68),
+	Color(.63,.59,.44),Color(.63,.64,.59),Color(.69,.69,.68),Color(.88,.86,.79),Color(.92,.93,.93)]
+
+func _thumb_base(first:int,band:int)->void:
+	# Six points around the root and their five neighbours along the web.
+	# Split only the perimeter so every adjacent triangle keeps its UVs.
+	var original:=[first+11,first+12,first+13,first+14,first+15,first,636,637,638,639,600]
+	var split:={}
+	for j in original.size():
+		var i:int=original[j]
+		var pixel:Vector2=BASE_PIXELS[j]
+		var tint:Color=colors[i]*BASE_GAIN[j]
+		if j>0 and j<5:
+			uv[i]=pixel/Rest.ATLAS
+			colors[i]=tint
+		else:
+			split[i]=points.size()
+			points.append(points[i])
+			normals.append(normals[i])
+			colors.append(tint)
+			uv.append(pixel/Rest.ATLAS)
+	# Last nine triangles joining the palm to the root, and the nine
+	# continuing from sector 11 along the thumb. No other faces move.
+	const SLOTS:=9*3
+	for start_slot in [band-SLOTS,band+11*6]:
+		for slot in range(start_slot,start_slot+SLOTS):
+			if split.has(faces[slot]):faces[slot]=split[faces[slot]]

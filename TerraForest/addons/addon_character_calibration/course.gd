@@ -185,8 +185,7 @@ func show_survivor(enabled:bool) -> void:
     if sample!=null:return
     if survivor_datum==null and enabled:
         var figure:=preload("mannequin.gd").new()
-        figure.construct_from(witness)
-        if not figure.use_survivor(true):
+        if not figure.construct_from(witness,true):
             figure.free()
             return
         for node:MeshInstance3D in figure.parts.values():

@@ -218,6 +218,11 @@ const SOCKET:=Vector3(0,.086,.023)
 # the last two interpolated poses all stay in place, even halfway up a ladder.
 func use_survivor(enabled:bool) -> bool:
     if enabled==human:return true
+    if not _set_survivor_surfaces(enabled,parts):return false
+    if human:fit_skin()
+    return true
+
+func _set_survivor_surfaces(enabled:bool,reference_parts:Dictionary) -> bool:
     if enabled and _survivor.is_empty():
         if not ResourceLoader.exists(survivor_library):return false
         var library:=load(survivor_library) as MeshLibrary
@@ -237,7 +242,7 @@ func use_survivor(enabled:bool) -> bool:
                 continue
             if not models.get(key) is Mesh:return false
         for key in parts:
-            _reference[key]=parts[key].mesh
+            _reference[key]=reference_parts[key].mesh
         if gripping:_reference.HandR=_open_hand
         _left_eye=_attach_eye(models,"EyeL",1)
         _right_eye=_attach_eye(models,"EyeR",-1)
@@ -256,7 +261,6 @@ func use_survivor(enabled:bool) -> bool:
     _left_eye.visible=human and not local_view
     _right_eye.visible=_left_eye.visible
     if holding:grip(true)
-    if human:fit_skin()
     return true
 
 # The study uses the local tailoring source while the baked control stays
@@ -370,17 +374,22 @@ func part(label:String,g:RefCounted) -> void:
 
 # The standing reference and the player use the exact same shell meshes.
 # Each moving rig owns its nodes, transforms, pose, view and shadow state.
-func construct_from(reference:Node3D) -> void:
+func construct_from(reference:Node3D,as_survivor:=false) -> bool:
     survivor_library=reference.survivor_library
     for label in reference.parts:
         var node:=MeshInstance3D.new()
         node.name=label
-        node.mesh=reference.parts[label].mesh
+        if not as_survivor:node.mesh=reference.parts[label].mesh
         add_child(node)
         parts[label]=node
     vertex_count=reference.vertex_count
     triangles=reference.triangles
+    # The yard's stationary figure never gets a player pose update. Select
+    # its hand rig before the one rest solve so the palms face the thighs.
+    if as_survivor and not _set_survivor_surfaces(true,reference.parts):return false
     pose(0,0,Vector3.ZERO,true,false,0.0,0.0)
+    if as_survivor:fit_skin()
+    return true
 
 # Only the fixed measuring figure uses a merged draw surface. Retain the
 # source shells for dimension checks and to share with the movable player.

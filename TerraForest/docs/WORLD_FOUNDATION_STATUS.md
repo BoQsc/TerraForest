@@ -11,10 +11,11 @@ is an opt-in comparison in the playable human study yard. **O** toggles
 the selected 05B pose. **N** compares its [rebuilt index finger](../issues/h01-world-controls/README.md#rebuilt-index-finger)
 at the same wrist and fingertip positions. **U** compares the
 [thumb textures](../issues/h01-world-controls/README.md#thumb-texture)
-with that index held fixed. Check the skin transition behind the nail
-and at the palm before accepting the new mapping. Check the nail and side of
-the finger in motion and measure first selection cost again before deciding whether
-to adapt it to the installed survivor. Promotion needs equivalent finger
+with that index held fixed. The latest correction maps both sides of
+the thumb base together and checks the rendered image for a vertical
+streak. Review the web, nail and side of the finger in motion and measure
+first selection cost again before adapting it to the installed survivor.
+Promotion needs equivalent finger
 weights, stable CPU/GPU cost and a world replay including item changes.
 
 The [upper torso gaze loop](../issues/h01-world-controls/README.md#upper-torso-gaze)

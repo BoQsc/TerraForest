@@ -402,6 +402,7 @@ func survivor_review(yard:Node) -> void:
 	check(actor.body.parts.HandR.mesh==hand and not actor.survivor,"no mesh drift")
 	yard.command(KEY_P)
 	check(yard.body.human and yard.course.survivor_datum!=null,"select playable survivor")
+	if yard.survivor_study:check_standing_hands(yard.course.survivor_datum)
 	var total:=0
 	var atlas:Texture2D
 	for key in yard.body.parts:
@@ -4498,6 +4499,8 @@ func thumb_integrity(base:Mesh,candidate:Mesh,rest_size:int)->void:
 	var b:PackedInt32Array=after[Mesh.ARRAY_INDEX]
 	var last:=rest_size-IndexStudy.FREE
 	var first:=last-IndexStudy.Rest.DIGIT
+	var fan:=a.find(last-1)
+	var band:=fan-fan%3-14*IndexStudy.ROOT*6
 	check(a.size()==b.size() and candidate.surface_get_material(0)==base.surface_get_material(0),"same thumb triangles and shader")
 	if failures:return
 	var changed:=0
@@ -4521,7 +4524,8 @@ func thumb_integrity(base:Mesh,candidate:Mesh,rest_size:int)->void:
 		if old_color.a!=new_color.a:shape+=1
 		if original!=revised or old_color!=new_color:
 			changed+=1
-			if x<first or x>=last:outside+=1
+			var web:=i>=band-27 and i<band and x in [636,637,638,639,600]
+			if (x<first or x>=last) and not web:outside+=1
 		# The diagonal band of accordion folds on the source thumb.
 		if x>=first+16 and x<last:
 			var old_pixel:=original*IndexStudy.Rest.ATLAS
@@ -4533,6 +4537,48 @@ func thumb_integrity(base:Mesh,candidate:Mesh,rest_size:int)->void:
 		" verts=",base.surface_get_array_len(0),"/",candidate.surface_get_array_len(0))
 	check(shape==0 and outside==0 and changed>0,"only thumb UV and tint change")
 	check(old_bands>100 and new_bands==0,"keep the transverse folds off the thumb")
+	# Check both sides in the rendered index buffer. Either strip can
+	# look regular alone while the texture reverses at the shared edge.
+	var old_uv:PackedVector2Array=before[Mesh.ARRAY_TEX_UV]
+	var uv:PackedVector2Array=after[Mesh.ARRAY_TEX_UV]
+	check(uv.slice(first,first+12)==old_uv.slice(first,first+12),"preserve the rest of the thumb root")
+	var areas:=PackedFloat32Array()
+	var shared:={}
+	for start_slot in [band-27,band+66]:
+		for slot in range(start_slot,start_slot+27,3):
+			var origin:=uv[b[slot]]
+			var u:=(uv[b[slot+1]]-origin)*IndexStudy.Rest.ATLAS
+			var v:=(uv[b[slot+2]]-origin)*IndexStudy.Rest.ATLAS
+			areas.append(u.cross(v))
+			for j in range(slot,slot+3):
+				if not shared.has(a[j]):shared[a[j]]=b[j]
+				check(shared[a[j]]==b[j],"continuous thumb base UVs")
+	areas.sort()
+	print("THUMB base triangles=",areas.size()," signed areas=",areas[0],"/",areas[-1])
+	check(shared.size()==16 and areas[0]*areas[-1]>0. and
+		maxf(absf(areas[0]),absf(areas[-1]))<2.*minf(absf(areas[0]),absf(areas[-1])),
+		"even thumb base with no fold across the web")
+
+# The visible defect is a vertical light/dark pair. Scan across the full
+# web so moving the streak a few pixels still fails. Coordinates refer
+# to the stationary 75 degree crop at the native 1152 x 648 viewport.
+func check_thumb_streak(crop:Image,scale:int)->void:
+	var columns:=PackedFloat32Array()
+	for x in range(187,257):
+		var total:=0.
+		for px in range(x*scale,(x+1)*scale):
+			for py in range(89*scale,120*scale):
+				total+=crop.get_pixel(px,py).get_luminance()
+		columns.append(255.*total/(31*scale*scale))
+	# Compare two five-pixel windows, seven pixels apart. The earlier
+	# folded projection measured 8.3–8.9 levels on both capture scales.
+	var peak:=0.
+	for i in range(columns.size()-11):
+		var delta:=0.
+		for j in 5:delta+=columns[i+j]-columns[i+j+7]
+		peak=maxf(peak,absf(delta)/5.)
+	print("THUMB web contrast=",peak)
+	check(peak<4.5,"no high-contrast vertical strip at the thumb base")
 
 func index_switch(yard:Node,key:int=KEY_N)->void:
 	var actor:Node3D=yard.character
@@ -4651,6 +4697,73 @@ func index_studio(hand:MeshInstance3D,proof:bool,media:Dictionary)->void:
 		media["index_skin.webp" if skin else "index_grey.webp"]=sheet.save_webp_to_buffer(true,.91 if proof else .955)
 	stage.free()
 
+func check_standing_hands(figure:Node3D)->void:
+	# Check the actual exhibit before any pose calls can mask a stale
+	# mannequin wrist rotation. The first-person 05B pose is independent.
+	check(figure!=null and figure._relaxed_hands,"standing survivor with relaxed hand rig")
+	if figure==null or not figure._relaxed_hands:return
+	arm_pose_check(figure)
+	for tag in ["L","R"]:
+		var hand:MeshInstance3D=figure.parts["Hand"+tag]
+		var points:PackedVector3Array=hand.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var side:=1 if tag=="R" else -1
+		check((hand.basis*points[-1]).z<-.03,"thumb points forward "+tag)
+		for i in range(1,5):
+			var tip:=hand.basis*points[-1-i*IndexStudy.Rest.DIGIT]
+			check(tip.x*side<-.01 and tip.y<-.12,"fingers hang down and curl toward thigh "+tag+str(i))
+
+# Photograph the actual station 1 exhibit without calling pose() on it.
+func standing_hands(stage:SubViewport,yard:Node,receipt:String)->void:
+	var figure:Node3D=yard.course.survivor_datum
+	var camera:=Camera3D.new()
+	stage.add_child(camera)
+	camera.make_current()
+	camera.fov=36.
+	stage.size=Vector2i(992,760)
+	yard.body.hide()
+	for tag in ["L","R"]:
+		var hand:Node3D=figure.parts["Hand"+tag]
+		var side:=1 if tag=="R" else -1
+		print("IDLE ",tag," wrist=",hand.position," palm=",side*hand.basis.z.x," forward=",side*hand.basis.x.z)
+	var media:={}
+	var viewport:=stage.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(viewport,true)
+	for label in ["rear","front"]:
+		var target:=figure.global_position+Vector3.UP*1.01
+		var offset:=Vector3(0,0,1.08) if label=="rear" else Vector3(.35,.03,-1.03)
+		camera.look_at_from_position(target+figure.global_basis*offset,target)
+		for j in 10:await RenderingServer.frame_post_draw
+		var cpu:=0.
+		var gpu:=0.
+		var draws:=0
+		var primitives:=0
+		for j in 30:
+			await RenderingServer.frame_post_draw
+			cpu+=RenderingServer.viewport_get_measured_render_time_cpu(viewport)
+			gpu+=RenderingServer.viewport_get_measured_render_time_gpu(viewport)
+			draws+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+			primitives+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+		print("IDLE ",label," frames=30 cpu_ms=",cpu," gpu_ms=",gpu," draws=",draws," primitives=",primitives," peak=",OS.get_static_memory_peak_usage())
+		check(gpu>0 and draws>0,"measure standing survivor")
+		media[label+".webp"]=stage.get_texture().get_image().save_webp_to_buffer(true,.93)
+	RenderingServer.viewport_set_measure_render_time(viewport,false)
+	var folder:="res://.build/survivor-anatomy/".path_join(receipt.replace("\\","/").get_file())
+	check(media["rear.webp"].size()+media["front.webp"].size()<252*1024,"standing hand capture reservation")
+	if failures:return
+	if DirAccess.dir_exists_absolute(folder) or DirAccess.make_dir_recursive_absolute(folder)!=OK:
+		check(false,"unique standing hand folder")
+		return
+	var files:={}
+	for file in media:arm_save(folder,file,media[file],1,files)
+	var record:={"run":receipt,"images":files,"fov":camera.fov,"study":FileAccess.get_sha256(figure.survivor_library),
+		"capture":FileAccess.get_sha256(get_script().resource_path)}
+	for file in ["course","mannequin","yard","anatomy/yard_study"]:
+		record[file]=FileAccess.get_sha256(YARD.get_base_dir().path_join(file+".gd"))
+	var manifest:=JSON.stringify(record,"  ").to_utf8_buffer()
+	check(manifest.size()<=4096,"standing hand manifest")
+	if not failures:arm_save(folder,"review.json",manifest,1,{})
+
+
 func hand_review()->void:
 	var args:=OS.get_cmdline_user_args()
 	var receipt:=""
@@ -4674,6 +4787,11 @@ func hand_review()->void:
 	yard.set_process(false)
 	yard.hud.get_parent().visible=false
 	yard.command(KEY_P)
+	check_standing_hands(yard.course.survivor_datum)
+	if "--standing-hands" in args:
+		if not failures:await standing_hands(stage,yard,receipt)
+		stage.free()
+		return
 	yard.warp(3)
 	yard.player.reset_at(Vector3(1.35,yard.course.ground(1.35,23.)+.025,23.),PI)
 	yard.character.reset_pose()
@@ -4753,6 +4871,7 @@ func hand_review()->void:
 						var scale:=3 if proof else 4
 						var box:=Rect2i(Vector2i(652,488)*scale,Vector2i(279,155)*scale)
 						var crop:=stage.get_texture().get_image().get_region(box)
+						if label=="thumb_after":check_thumb_streak(crop,scale)
 						media[label+".webp"]=crop.save_webp_to_buffer(true,.96)
 						index_switch(yard,KEY_U)
 					stage.size=HAND_SIZE

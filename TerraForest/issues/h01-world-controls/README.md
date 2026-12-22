@@ -14,6 +14,40 @@ or **9** and switch while hanging or swimming. The same choice is available
 under [Player](images/survivor-options.jpg) when the lab addon is active
 in a world. Original remains the world default.
 
+### Standing survivor at station 1
+
+The fixed survivor in [the study yard](../../addons/addon_character_calibration/yard.study.tscn)
+kept the H01 wrist rotations because it never received another full pose
+after the mesh swap. The [course](../../addons/addon_character_calibration/course.gd)
+now requests the survivor rig before the first rest pose. Both palms
+face the thighs and both thumbs point forward. Each wrist moves 39 mm
+inward and 17 mm down. The first-person hand and item poses are unchanged.
+
+| Godot view | Previous | Revised |
+|---|---|---|
+| Rear | [H01 pose](../../.build/survivor-anatomy/20261222T185139677231Z/rear.webp) | [Human pose](../../.build/survivor-anatomy/20261222T185242186465Z/rear.webp) |
+| Front oblique | [H01 pose](../../.build/survivor-anatomy/20261222T185139677231Z/front.webp) | [Human pose](../../.build/survivor-anatomy/20261222T185242186465Z/front.webp) |
+
+Run the isolated 05B command below with `--standing-hands` to capture
+the exhibit before any further pose update. The test checks the cuff
+and elbow joints, palm axes and five fingertips on each hand. Both
+original runs ([A](../../reports/checks/20261222T185139677231Z/console.log),
+[B](../../reports/checks/20261222T185155774740Z/console.log)) reproduced a wrist
+rotation error of about 144° relative to the lowered player hands.
+The [first](../../reports/checks/20261222T185223999765Z/console.log) and
+[second](../../reports/checks/20261222T185242186465Z/console.log) revised runs
+produced identical images. A headless comparison measured 0° error.
+
+For 120 creations and 240 visibility toggles per warm batch the study
+used 56.0–57.6 million thread cycles before and 46.8–58.5 million after.
+Both retained zero bytes and zero objects after warmup. Peak static
+memory was 127,019,963 and 127,023,510 bytes respectively. Per 30 frames
+the rear and front views kept 1,980 and 2,520 draws and 6,531,900 and
+7,985,820 primitives. Rear CPU/GPU totals were 7.50–14.47/27.49–27.51 ms
+before and 7.91–8.21/27.54–27.67 ms after. Front totals were
+8.85–10.47/87.41–107.98 ms before and 13.69–13.79/37.58–62.55 ms
+after. Timing remains mixed. Keep this local to the lab pending review.
+
 ### 05B empty hands
 
 **Playable study, visual review pending.** The player preferred 05B's
@@ -32,6 +66,46 @@ raised in first person, press **U** for the revised thumb. Press **U**
 again for the previous thumb. Both use the rebuilt index. **O** still
 toggles the last selected pose. In a separate scene, the anatomy
 studio keeps its existing **U** gaze control.
+
+**Thumb base, local review.** The player rejected the [whole-hand trial](../../.build/survivor-anatomy/20261222T181624528355Z/palm_after.webp)
+and restored `d2e4ef78`. The [four-point adjustment](../../.build/survivor-anatomy/20261222T182210001648Z/thumb_after.webp)
+left a vertical streak. The palm side sampled the same painted fold in
+reverse. The [revised mapping](../../.build/survivor-anatomy/20261222T183321435099Z/thumb_after.webp)
+continues across both sides of the root. Seven boundary vertices have
+separate UVs to confine the change to 18 triangles. Compare the same
+75° view [standing](../../.build/survivor-anatomy/20261222T183321435099Z/standing.webp)
+and [in stride](../../.build/survivor-anatomy/20261222T183321435099Z/frame_037.webp).
+The wrist's separate texture stretching remains outside this correction.
+
+The render test scans for a persistent light and dark pair across the web.
+It compares mean luminance in two 5 × 31 pixel windows seven pixels apart
+at native scale. In the 4× captures the largest jump fell from 8.81 to
+2.25 levels out of 255. The earlier location fell from 8.81 to 0.85.
+The test requires a peak below 4.5 on both capture scales and checks
+continuous mapping and consistent winding across all 18 triangles.
+
+The same isolated `--thumb-study` check measured first-fit times of
+0.769 and 0.801 ms on baselines [A](../../reports/checks/20261222T182004336592Z/console.log)
+and [B](../../reports/checks/20261222T182023519896Z/console.log), then 0.757 and
+0.799 ms on the [first](../../reports/checks/20261222T182053302255Z/console.log)
+and [second](../../reports/checks/20261222T182210001648Z/console.log) four-point checks.
+Fitting the continuous mapping took 0.858 and 0.864 ms once in the
+[3×](../../reports/checks/20261222T183259090444Z/console.log) and
+[4×](../../reports/checks/20261222T183321435099Z/console.log) checks.
+
+| 1,440 solves and 30 frames per pass | Million CPU cycles | Render CPU ms | GPU ms | Peak bytes before capture |
+|---|---:|---:|---:|---:|
+| Restored | 29.47–31.75 | 5.69–6.08 | 25.95–32.49 | 184,667,381 |
+| Four points | 28.92–30.20 | 5.46–5.73 | 31.74–34.40 | 184,688,265–184,808,629 |
+| Continuous | 28.97–31.94 | 5.95–6.23 | 46.29–69.57 | 185,141,755–185,141,851 |
+
+All kept 1,590 draws, 5,802,480 primitives, 160 retained bytes and zero
+net objects per pass. GPU time also rose on the unchanged comparison
+hand to 62.33 and 89.59 ms during the last run. Performance equivalence
+is unresolved. Keep the study local and uncommitted pending visual review,
+stable timing and allocation measurements.
+
+**Earlier thumb study**
 
 The original thumb projection carried several parallel wrinkles from
 the back of the joint across the side and pad. The [fitter](../../addons/addon_character_calibration/anatomy/index_fit.gd)

@@ -14,6 +14,15 @@ class CheckLauncherTests(unittest.TestCase):
         study = ["godot", "--script", "res://tests/character_calibration.gd", "--", "--temporary",
                  "--check-evidence-dir=a", "--isolated-render", "--yard-review", "--survivor",
                  "--study-survivor", "--hands-05b"]
+        idle = study + ["--standing-hands"]
+        self.assertEqual(arm_studio_bytes(idle), 256 * 1024)
+        self.assertEqual(planned_report_bytes(idle), 65536)
+        self.assertEqual(loading_experiment_limits(idle), dict(
+            LIMITS, scratch=2227050767 + 2**20, reports=4298811690 + 192 * 1024))
+        for other in (idle + ["--proof"], idle + ["--thumb-study"], idle + ["--index-study"],
+                      idle + ["--standing-hands"], idle + ["--abilities"], ["--standing-hands"] + study,
+                      [a for a in idle if a != "--isolated-render"]):
+            self.assertNotEqual((loading_experiment_limits(other) or LIMITS)["scratch"], 2227050767 + 2**20)
         for flags, kib in (([], 5632), (["--proof"], 512)):
             command = study + flags
             self.assertEqual(arm_studio_bytes(command), kib * 1024)
@@ -25,11 +34,11 @@ class CheckLauncherTests(unittest.TestCase):
             self.assertEqual(arm_studio_bytes(thumb), (256 if flags else 640) * 1024)
             self.assertEqual(planned_report_bytes(thumb), 65536)
             self.assertEqual(loading_experiment_limits(thumb), dict(
-                LIMITS, scratch=2223688907 + 2 * 2**20, reports=4298466823 + 192 * 1024))
+                LIMITS, scratch=2224842482 + 3 * 2**20, reports=4298604282 + 256 * 1024))
             for other in (thumb + ["--thumb-study"], thumb + ["--index-study"], thumb + ["--abilities"],
                           study[:-1] + ["--thumb-study"], ["--thumb-study"] + study,
                           [a for a in thumb if a != "--isolated-render"]):
-                self.assertNotEqual((loading_experiment_limits(other) or LIMITS)["scratch"], 2223688907 + 2 * 2**20)
+                self.assertNotEqual((loading_experiment_limits(other) or LIMITS)["scratch"], 2224842482 + 3 * 2**20)
             self.assertEqual(arm_studio_bytes(index), (512 if flags else 1024) * 1024)
             self.assertEqual(loading_experiment_limits(index), dict(
                 LIMITS, scratch=2221948109 + 3 * 2**20, reports=4298314411 + 256 * 1024))
