@@ -9,8 +9,10 @@ for travel, multiplayer handoff and exported installations.
 The [hatchet carry](../issues/h01-world-controls/README.md#hatchet-carry)
 in `yard.study.tscn` uses the real TerraForest toolbelt and a disposable
 rack inventory. The grip correction puts the thumb and curled fingers
-on the near side of the shaft. Try slot **2**, then **8** for empty hands. This is a
-local visual trial. Review the normal-speed walk, sprint and stop before
+on the near side of the shaft. Try slot **2**, then **8** for empty hands.
+The [local grip trial](../issues/h01-world-controls/README.md#hatchet-grip-close-up)
+fits the fingers to the oval handle and restores the thumbnail. It costs
+more on first equip. Review the contact, walk, sprint and stop before
 extending it to other items. The belt adds draw calls and the moving
 wrist needs work at idle. Recheck the higher GPU times recorded with
 the corrected grip under matched conditions. Compare the same HUD on
@@ -25,16 +27,16 @@ the moving hand adds GPU work. Profile both again before considering
 normal play. The preview has no hit detection or damage.
 
 The [05B empty-hand pose](../issues/h01-world-controls/README.md#05b-empty-hands)
-is an opt-in comparison in the playable human study yard. **O** toggles
-the selected 05B pose. **N** compares its [rebuilt index finger](../issues/h01-world-controls/README.md#rebuilt-index-finger)
-at the same wrist and fingertip positions. **U** compares the
-[thumb textures](../issues/h01-world-controls/README.md#thumb-texture)
-with that index held fixed. The latest correction maps both sides of
-the thumb base together and checks the rendered image for a vertical
-streak. Review the web, nail and side of the finger in motion and measure
-first selection cost again before adapting it to the installed survivor.
-Promotion needs equivalent finger
-weights, stable CPU/GPU cost and a world replay including item changes.
+with the rebuilt index and corrected thumb is the study survivor's
+default. Both standalone lab scenes prefer the study bake when present.
+The fitted hatchet keeps the relaxed left hand. **O**, **N** and **U**
+are study-yard comparisons only. The world component can load that
+survivor locally with `-- --lab-study-survivor`. Ordinary worlds still
+use the installed model, whose hands have different vertex layouts.
+The [selection checks](../issues/h01-world-controls/README.md#study-survivor-defaults)
+cover the component and both yards. Resolve the higher rendered CPU
+times and first-fit cost, verify allocation counts, package compatible
+hand data and replay item switches in a real world before promotion.
 
 The [upper torso gaze loop](../issues/h01-world-controls/README.md#upper-torso-gaze)
 shows the restored face in motion from three perspective angles. It stays

@@ -1,20 +1,12 @@
 # SPDX-License-Identifier: 0BSD
-# Local yard studies. The mounted player and H01 keep their own rigs.
+# Local yard comparisons. The player supplies its own human hand poses.
 extends "../yard.gd"
 
 var anatomy:Skeleton3D
 var fitting:=0
-const HandRest=preload("hand_rest.gd")
-const IndexFit=preload("index_fit.gd")
-var _rest:HandRest
-var _original_right:Mesh
-var _index_right:Mesh
-var _thumb_right:Mesh
-var _index_fit:IndexFit
+const Hands=preload("survivor_hands.gd")
 const Straight=preload("right_straight.gd")
 var _punch:=Straight.new()
-const Hatchet=preload("hatchet.gd")
-var _hatchet:=Hatchet.new()
 var belt:CanvasLayer
 
 func _ready()->void:
@@ -45,13 +37,6 @@ func _select_sample(index:int)->void:
 		belt.select_belt_slot(index-1 if index else 9)
 		return
 	super._select_sample(index)
-	if body.human and body.survivor_library==body.STUDY and character.held_item==2:
-		var tool:MeshInstance3D=character.held_visual
-		_hatchet.reset()
-		body.carry_pose=_hatchet
-		tool.transform=Hatchet.attachment(tool.mesh.get_aabb().get_longest_axis_size())
-	else:body.carry_pose=null
-	presentation.invalidate_pose()
 
 func belt_input(event:InputEvent)->bool:
 	if not belt or paused or not event.is_pressed() or event.is_echo():return false
@@ -100,14 +85,8 @@ func request_straight()->void:
 		say("Right straight   /   Give your arm room to extend")
 
 func _process(dt:float)->void:
-	if not paused:prepare_carry(dt)
 	super._process(dt)
 	if not paused and _punch.active:animate_hands(dt)
-
-func prepare_carry(dt:float)->void:
-	if not body.carry_pose or not body.gripping or character.third or body.reach<=0.:return
-	body.carry_pose.advance(dt,player.stride_speed,body.arm_state.y)
-	presentation.invalidate_pose()
 
 func animate_hands(dt:float)->void:
 	if not _punch.active:return
@@ -127,31 +106,22 @@ func command(key:int) -> void:
 			key in [KEY_O,KEY_N,KEY_U,KEY_F,KEY_V,KEY_P,KEY_Y,KEY_T,KEY_C])):
 		_punch.cancel(body)
 	if key in [KEY_O,KEY_N,KEY_U] and not paused:
-		if not body.human or body.survivor_library!=body.STUDY:
+		var hands:Hands=character.study_hands
+		if not body.human or not hands:
 			say("05B needs the study human   /   P to switch")
 			return
-		if not _rest:
-			_rest=HandRest.new(body.parts.HandL.mesh,body.open_right_hand())
-			_original_right=_rest.right
-		if key==KEY_N or key==KEY_U:
-			if not _index_right:
-				_index_fit=IndexFit.new()
-				_index_right=_index_fit.build(_original_right)
-			if key==KEY_U:
-				if not _thumb_right:
-					_thumb_right=_index_fit.thumb_skin(_index_right)
-					_index_fit=null
-				_rest.right=_index_right if body.empty_pose and _rest.right==_thumb_right else _thumb_right
-			else:
-				_rest.right=_original_right if body.empty_pose and _rest.right==_index_right else _index_right
-			body.empty_pose=_rest
-		else:
-			body.empty_pose=null if body.empty_pose else _rest
+		if character.held_item:
+			say("Select an empty slot to compare hands")
+			return
+		match key:
+			KEY_O:hands.select(body,Hands.Pose.CURRENT if hands.selected==Hands.Pose.LEGACY else Hands.Pose.LEGACY)
+			KEY_N:hands.select(body,Hands.Pose.FIRST_05B if hands.selected in [Hands.Pose.INDEX,Hands.Pose.CURRENT] else Hands.Pose.INDEX)
+			KEY_U:hands.select(body,Hands.Pose.INDEX if hands.selected==Hands.Pose.CURRENT else Hands.Pose.CURRENT)
+		presentation.invalidate_pose()
 		say("Empty hands   /   "+_hand_name())
 		return
 	if key!=KEY_K or paused or zone()!=0 or course.sample!=null:
 		super.command(key)
-		if key==KEY_P and character.held_item==2:_select_sample(sample_index)
 		return
 	if anatomy==null:
 		var script=load("res://addons/addon_character_calibration/anatomy/human.gd")
@@ -176,9 +146,13 @@ func _show_survivor() -> void:
 
 func _hand_name()->String:
 	if _punch.active:return "Right straight"
-	if not body.empty_pose:return "Standard"
-	if _rest.right==_thumb_right:return "05B revised index and thumb"
-	return "05B revised index" if _rest.right==_index_right else "05B"
+	if body.carry_pose:return "Hatchet   /   Fitted grip"
+	if character.held_item:return "Item grip"
+	match character.study_hands.selected:
+		Hands.Pose.LEGACY:return "Legacy hands"
+		Hands.Pose.FIRST_05B:return "05B original"
+		Hands.Pose.INDEX:return "05B revised index"
+	return "05B revised index and thumb"
 
 func refresh_readouts() -> void:
 	super.refresh_readouts()
@@ -187,6 +161,8 @@ func refresh_readouts() -> void:
 		hud.text+="\nWheel or 1–0   Toolbelt     2   Hatchet     8–0   Empty     Alt + wheel   FOV"
 	if zone()==5:hud.text=hud.text.replace("Left place   Right remove","Right place   Del remove")
 	if body.human and body.survivor_library==body.STUDY:
-		hud.text+="\nO   Empty hands    /    "+_hand_name()+"     N   Compare index     U   Compare thumb"
-		hud.text+="\nLeft click   /   Punch with raised empty hands"
+		hud.text+="\n"+_hand_name()
+		if not character.held_item:
+			hud.text+="     O   Legacy / current     N   Compare index     U   Compare thumb"
+			hud.text+="\nLeft click   /   Punch with raised empty hands"
 	if zone()==0 and course.sample==null:hud.text+="\nK   Anatomy reference   /   Relaxed, T-pose, restore"

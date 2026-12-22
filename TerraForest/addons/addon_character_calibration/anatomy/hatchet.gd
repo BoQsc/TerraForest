@@ -27,21 +27,14 @@ func grip_mesh(source:Mesh)->Mesh:
 	var arrays:=source.surface_get_arrays(0)
 	var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
 	var normals:PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
-	var tangents:PackedFloat32Array=arrays[Mesh.ARRAY_TANGENT]
 	var indices:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
-	for i in points.size():
-		points[i].z*=-1.
-		normals[i].z*=-1.
-		tangents[4*i+2]*=-1.
-		tangents[4*i+3]*=-1.
-	for i in range(0,indices.size(),3):
-		var first:=indices[i]
-		indices[i]=indices[i+2]
-		indices[i+2]=first
-	arrays[Mesh.ARRAY_VERTEX]=points
-	arrays[Mesh.ARRAY_NORMAL]=normals
-	arrays[Mesh.ARRAY_TANGENT]=tangents
+	var flip:=Transform3D(Basis.FLIP_Z,Vector3.ZERO)
+	indices.reverse()
+	arrays[Mesh.ARRAY_VERTEX]=flip*points
+	arrays[Mesh.ARRAY_NORMAL]=flip*normals
+	arrays[Mesh.ARRAY_TANGENT]=null
 	arrays[Mesh.ARRAY_INDEX]=indices
+	preload("hatchet_grip.gd").fit(arrays)
 	var mesh:=ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	mesh.surface_set_material(0,source.surface_get_material(0))

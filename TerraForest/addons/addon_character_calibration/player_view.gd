@@ -25,6 +25,7 @@ var body:Figure
 var step_provider:Callable
 var held_item:=0
 var held_visual:MeshInstance3D
+var study_hands:RefCounted
 const TOOL_FRAME:=Basis(Vector3.DOWN,Vector3.RIGHT,Vector3.BACK)
 
 # Shared host interface. Host-specific queries stay outside the character.
@@ -57,6 +58,9 @@ func hold_item(id:int,model:Mesh=null) -> void:
             grip.y=bounds.end.y-.01
         var basis_in_hand:=TOOL_FRAME.scaled(Vector3.ONE*size/maxf(.001,span))
         held_visual.transform=Transform3D(basis_in_hand,Figure.SOCKET-basis_in_hand*grip)
+    if study_hands:
+        study_hands.equip(body,held_item,held_visual)
+        presentation.invalidate_pose()
     _update_grip()
 
 func _update_grip() -> void:
@@ -119,6 +123,10 @@ func set_player_option(value:Variant, key:StringName) -> void:
 func change_model(use_human:bool) -> bool:
     if custom or not body.use_survivor(use_human):return false
     survivor=use_human
+    if body.survivor_library==Figure.STUDY:
+        if use_human and not study_hands:
+            study_hands=load("res://addons/addon_character_calibration/anatomy/survivor_hands.gd").new(body)
+        if held_item==2:hold_item(held_item,held_visual.mesh)
     return true
 
 # A host may lock its lens. Keep the yard's own preference untouched.
@@ -167,6 +175,11 @@ func mount(actor: CharacterBody3D, persist:bool, mask:int=1, reference:Node3D=nu
     presentation.add_child(body)
     if reference!=null: body.construct_from(reference)
     else: body.construct()
+    # Explicit local world comparison only. The installed survivor has
+    # a different hand topology and cannot use the study finger weights.
+    if reference==null and OS.has_feature("editor") and "--lab-study-survivor" in OS.get_cmdline_user_args():
+        if ResourceLoader.exists(Figure.STUDY):body.survivor_library=Figure.STUDY
+        else:push_warning("Missing lab survivor study. Using the installed survivor.")
     if player_visual_scene!=null:
         var visual := player_visual_scene.instantiate()
         if visual is Node3D and visual.has_method("apply_calibration_pose"):
@@ -366,8 +379,12 @@ func sample(dt:float) -> Vector3:
         pose_updated.emit(packet)
     return eye
 
-func present(alpha:float) -> void:
+func present(alpha:float,carry_delta:float=-1.) -> void:
     if not presentation.valid: return
+    if body.carry_pose and body.gripping and not third and body.reach>0.:
+        var dt:=get_process_delta_time() if carry_delta<0. else carry_delta
+        body.carry_pose.advance(dt,player.stride_speed,body.arm_state.y)
+        presentation.invalidate_pose()
     var weight:=presentation.phase(alpha,_ticks,soften_double_ticks) if interpolate_motion else 1.0
     _ticks=0
     presentation.show_frame(weight,look_yaw,look_pitch,view)

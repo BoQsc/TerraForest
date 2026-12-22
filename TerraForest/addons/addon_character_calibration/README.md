@@ -7,7 +7,11 @@ view there to update both. The yard contains the course, meter and bench.
 The Windows preset excludes those fixtures and includes the player.
 
 The interactive yard starts with the human survivor unless you have a
-saved model preference. Press **P** to compare the human and the original
+saved model preference. Both standalone yards prefer the local study
+survivor when [the study bake](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear)
+is present. The HUD identifies the active survivor. Clear **Prefer Local
+Survivor** on the ordinary yard for an installed-model comparison.
+Press **P** to compare the human and the original
 H01 mannequin in place. At station **1** the human also stands to the
 left of H01 while selected. **V** shows the back of the character and
 **F** raises or lowers the hands. Both models use the same eye height,
@@ -19,7 +23,9 @@ with **P**, first person with **V** and raised hands with **F** if needed.
 **2** equips the existing TerraForest hatchet. On the forest trail
 (**Alt + 4**), walk with **W**, hold **Shift** to sprint and release both
 to see the wrist settle. The right thumb should cross the camera side
-of the handle. This trial covers carrying the tool.
+of the handle. Look down at the yard tiles to compare the
+[thumb and finger contact](../../issues/h01-world-controls/README.md#hatchet-grip-close-up).
+This trial covers carrying the tool.
 
 The study yard mounts the TerraForest belt when the HUD and native
 inventory are installed. **1–0** or the **wheel** selects a slot.
@@ -28,17 +34,24 @@ Hold **Alt** for station numbers and wheel FOV adjustment while the
 belt is installed. **H** hides the readout and belt. The rack inventory
 lasts only for the session. The regular yard keeps the shortcuts below.
 
-To try [05B empty hands](../../issues/h01-world-controls/README.md#05b-empty-hands),
-open [yard.study.tscn](yard.study.tscn) with **F6**. Select the human
-with **P** if needed, face forward in first person, and use **F** if the
-hands are lowered. Press **O** to switch between the standard pose and
-the selected 05B variant. **N** compares the original and rebuilt index.
-**U** shows the [revised thumb texture](../../issues/h01-world-controls/README.md#thumb-texture).
-Press **U** again to restore the previous texture with the same rebuilt index.
-At station **4** follow the forest trail with **W**. The target frame uses a
-75° vertical FOV at 16∶9. The toggle lasts for this session and applies
-only to the empty hands of the [study human](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear).
-Swimming, climbing and third person use their usual poses.
+The [study survivor](anatomy/survivor_hands.gd) starts with
+[05B empty hands](../../issues/h01-world-controls/README.md#05b-empty-hands),
+the rebuilt index and the [corrected thumb](../../issues/h01-world-controls/README.md#thumb-texture).
+Use **F** if the hands are lowered. The hatchet uses a fitted right grip
+and keeps the relaxed left hand. Swimming, climbing and third person
+use their usual poses.
+
+Only [yard.study.tscn](yard.study.tscn) has comparison keys. With an
+empty slot, **O** switches to the legacy pose and back to the latest
+hands. **N** compares the two index versions and **U** compares the two
+thumb textures. Restarting clears the comparison. The keys have no
+effect on the next empty slot while holding an item.
+
+World play still uses the installed survivor. For a local comparison
+with the editor binary, append `-- --lab-study-survivor` to the game
+launch and select the human in Calibration Lab. This loads the same
+local human and hand poses without importing yard controls or the belt.
+The study bake is excluded from exports.
 
 Try the [right straight](../../issues/h01-world-controls/README.md#right-straight)
 in this study yard. **Left-click** once with raised empty hands in first

@@ -55,9 +55,67 @@ low right hand and barely visible left knuckles after rejecting poses that
 looked aggressive. Run [yard.study.tscn](../../addons/addon_character_calibration/yard.study.tscn)
 with F6 and the [study bake](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear)
 present. Select the human with **P** if needed, raise empty hands with
-**F** if lowered and press **O** to toggle 05B. Walk with **W** at
-station **4** (**Alt + 4** with the belt). The option is local to the
-study session. H01, third person, climbing and swimming keep their poses.
+**F** if lowered and walk with **W** at station **4** (**Alt + 4**
+with the belt). The revised index and thumb are active immediately.
+H01, third person, climbing and swimming keep their poses.
+
+#### Study survivor defaults
+
+The [shared player](../../addons/addon_character_calibration/player_view.gd)
+now loads [the current hands](../../addons/addon_character_calibration/anatomy/survivor_hands.gd)
+when the study human is selected. Previously the preview scripts pressed
+**U** and the player started with the legacy hands. The hatchet already
+had the refitted right grip but selecting any item restored the old left
+mesh. The relaxed left hand now stays visible with the hatchet.
+
+Open either standalone yard with the study bake present. For belt and
+comparison controls use the study yard. Start empty, select **2**, then
+**8** and punch. **O** shows legacy hands for comparison. Pressing it
+again returns to current. Item selection cannot silently change the
+comparison. The regular yard can still load the installed survivor by
+clearing **Prefer Local Survivor**. For a world comparison with the
+editor binary, append `-- --lab-study-survivor` and select the human in
+Calibration Lab. The installed model has 2,006 vertices per hand and
+the study source has 2,126. Their finger indices differ.
+
+Protected headless checks loaded both standalone scenes and mounted
+the player on a separate character body. The empty right hand retained
+vertex and UV hashes 2998750517 and 3928327924 from the previous **U**
+selection. Equipping the hatchet kept the right grip hashes 2234605875
+and 579177334. Only the free left hand changed, from 335961540 to
+4035325761. The checks also covered H01, punches and comparison keys.
+The installed component kept its original meshes without the study flag.
+
+Two headless human selections with manual **U** took 222 and 234 ms
+including the standing reference. Automatic selection took 198 and
+211 ms, adding two net objects and 1,652 retained bytes. The 360-tick
+empty, carry, sprint and empty sequence took 72.45 and 68.45 ms before
+and 63.13 and 59.29 ms after. Peak bytes rose from 213,597,489 to
+213,642,080. All four player endpoints and wrist ranges matched.
+
+On the isolated hatchet route below, the [first check](../../reports/checks/20261222T210733477141Z/console.log)
+failed on an obsolete test constant. After correcting that reference,
+[A](../../reports/checks/20261222T210836751335Z/console.log) and
+[B](../../reports/checks/20261222T210855609781Z/console.log) passed with no
+comparison keys needed to set up the grip. Totals were 349.13 and 352.96
+million cycles, 140.63 and 144.94 ms elapsed, 108.87 and 116.51 ms
+viewport CPU, 597.35 and 581.19 ms GPU. Each had 46,777 draws, 59,672,826
+primitives, 2,232 retained bytes and no net objects. Peak was 196,464,059
+bytes. Compare against refit A and B below. Rendered CPU work rose
+despite lower headless times. Keep the trial local while investigating
+this difference, allocation churn, packaging and actual world play.
+
+A separate check caught a stale right hand between unequipping and
+the next physics tick. Both repeated switches reproduced it. The
+[mesh selection](../../addons/addon_character_calibration/mannequin.gd)
+now runs immediately on an equipment change too. Both switches and
+all three empty belt slots passed before the next tick. The final
+[A](../../reports/checks/20261222T211308055911Z/console.log) and
+[B](../../reports/checks/20261222T211325057956Z/console.log) took 337.70 and
+332.67 million cycles, 136.66 and 132.87 ms elapsed, 109.40 and
+109.14 ms viewport CPU, 654.39 and 458.56 ms GPU. Draws, primitives
+and net objects matched. Both retained 6,792 bytes, peaking at
+196,481,292 bytes. The rendered CPU increase remains open.
 
 #### Hatchet carry
 
@@ -66,7 +124,8 @@ study session. H01, third person, climbing and swimming keep their poses.
 with the human in first person and hands raised. Select **2** on the
 TerraForest toolbelt. Walk along **Alt + 4** with **W**, hold **Shift**,
 then release both. Watch the grip and the leading corner of the blade in
-the [six-second playback](../../.build/survivor-anatomy/20261222T204706053092Z/hatchet.webp).
+the [six-second playback before the contact refit](../../.build/survivor-anatomy/20261222T204706053092Z/hatchet.webp).
+See the [current close-up](#hatchet-grip-close-up) for the fingers and thumb.
 The Godot 4.7.2 perspective camera uses 75° vertical FOV at 960 × 540.
 Each phase lasts 90 simulation ticks at 60 Hz. The compact recording
 shows 30 frames per second at normal speed. The loop cuts back to the start
@@ -118,8 +177,8 @@ See [provenance](../../addons/addon_character_calibration/PROVENANCE.md).
 py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 150 --require "CALIBRATION failures=0" -- --yard-review --survivor --study-survivor --hands-05b --hatchet-study
 ```
 
-Append `--compact` for the linked 30 fps movie, `--proof` for the five
-stills or `--no-captures` for timings. The default records at 60 fps.
+Append `--compact` for a 30 fps movie, `--proof` for five movement stills
+and a grip close-up or `--no-captures` for timings. The default records at 60 fps.
 The [first movie attempt](../../reports/checks/20261222T201844575852Z/console.log) returned zero viewport
 timestamps during continuous readback. The [corrected movie](../../reports/checks/20261222T204706053092Z/console.log)
 and [timed run](../../reports/checks/20261222T204648698483Z/console.log) use the same inputs. Only the
@@ -151,16 +210,62 @@ GPU times were higher on both later runs. Repeat both grips back to
 back under matched GPU conditions before drawing conclusions. The
 timed route starts after the first mesh fit, which creates one cached
 surface. Allocation churn and the separate HUD contribution
-remain unresolved. Keep this uncommitted in the study yard. Before
+remain unresolved. Keep the trial in the study yard. Before
 normal play, compare both poses with the same belt, measure allocation
 counts and idle cost, and check performance and visibility with the
 world HUD. User feedback on carry height and sprint weight is pending.
 
+##### Hatchet grip close-up
+
+**Local trial awaiting review.** On the human in the study yard, equip
+**2**, look down at the tiles at station 1 and compare these same-camera
+crops at 75° vertical FOV. Use the command above with `--proof`.
+
+| Godot render | Finding |
+|---|---|
+| [Previous grip at 8b2fda1c](../../.build/survivor-anatomy/20261222T205150172170Z/grip.webp) | The thumb has a chevron pattern. Four fingers float clear of the wood. |
+| [First fit](../../.build/survivor-anatomy/20261222T205436319170Z/grip.webp) | Rejected for overlap and grey patches on the thumb. |
+| [Second fit](../../.build/survivor-anatomy/20261222T205619578624Z/grip.webp) | Contact improved. The nail still needed to turn toward the camera. |
+| [Current grip](../../.build/survivor-anatomy/20261222T205937440308Z/grip.webp) | The thumb crosses the curled fingers. The thumbnail and crease use the existing skin atlas. |
+| [Standing](../../.build/survivor-anatomy/20261222T205937440308Z/stand.webp), [walking](../../.build/survivor-anatomy/20261222T205937440308Z/walk.webp), [sprinting](../../.build/survivor-anatomy/20261222T205937440308Z/sprint.webp), [braking](../../.build/survivor-anatomy/20261222T205937440308Z/brake.webp), [settled](../../.build/survivor-anatomy/20261222T205937440308Z/stop.webp) | Same wrist and blade path as the previous carry. Check the palm at gameplay distance. |
+
+[Grip fit](../../addons/addon_character_calibration/anatomy/hatchet_grip.gd)
+reshapes one cached copy of the human hand for this hatchet. The
+[regression check](../../tests/character_calibration.gd) compared the
+previous fingertip clearances of 4.48, 3.59, 3.41 and 4.61 mm with
+−0.08, −0.25, −0.13 and +0.15 mm against the measured oval section.
+This tests local contact with an allowance for pad compression. It does
+not prove clearance against every face along the tapered shaft. The
+minimum visible thumb texture area rose from zero to 2.25 texels/mm².
+[Verification](../../reports/checks/20261222T205937440308Z/console.log) and
+[hashes](../../.build/survivor-anatomy/20261222T205937440308Z/review.json)
+cover the current previews. [Asset provenance](../../addons/addon_character_calibration/PROVENANCE.md)
+continues to apply.
+
+Matched 360-tick timings without capture, including the same toolbelt,
+gave 46,777 draws, 59,672,826 primitives, zero net objects and 2,232
+retained bytes in each run. Each phase ended at the same coordinates.
+
+| Run | Thread cycles | Elapsed ms | Viewport CPU / GPU ms | Peak bytes |
+|---|---:|---:|---:|---:|
+| [Previous A](../../reports/checks/20261222T204648698483Z/console.log) | 308,950,098 | 121.70 | 95.55 / 689.35 | 196,296,115 |
+| [Previous B](../../reports/checks/20261222T204736684411Z/console.log) | 314,392,401 | 124.02 | 92.70 / 664.65 | 196,296,115 |
+| [Refit A](../../reports/checks/20261222T210019121635Z/console.log) | 305,739,092 | 121.42 | 91.60 / 822.27 | 196,394,702 |
+| [Refit B](../../reports/checks/20261222T210035977049Z/console.log) | 304,830,403 | 120.02 | 90.28 / 678.43 | 196,399,262 |
+
+Protected headless first-fit times rose from 623 and 629 µs to 958
+and 1,346 µs. Each produced one mesh with 2,126 vertices, 12,744 indices
+and 95,128 retained bytes. Headless movement took 58.86 and 58.66 ms
+before and 77.68 and 61.39 ms after. Peak bytes rose from 212,954,122
+to 213,028,846. Keep the refit uncommitted. Before promotion, measure
+allocation churn, investigate the variable GPU and headless results,
+and compare a baked grip against this first-equip cost.
+
 #### Right straight
 
 **01, local study awaiting review.** In the human study yard, select the
-first-person human with raised empty hands. **U** selects the revised
-05B thumb. At station **4**, left-click once per punch. The shoulder
+first-person human with raised empty hands. The revised 05B thumb is
+already selected. At station **4**, left-click once per punch. The shoulder
 leads the wrist, which reaches peak speed one tick before extension
 at 0.183 s. The left hand tucks in 29 mm. The right hand returns on a
 lower arc and opens on the way back to rest by 0.48 s. Further presses
@@ -266,20 +371,21 @@ Checks covered click, release, pause, item and bench priorities, camera,
 arm lengths, wrist angle and return to rest. A separate headless check
 covered 36 cycles across four poses, three pitch angles and 30/60/144 Hz.
 The ordinary survivor passed `--abilities`. The combined
-`--study-survivor --survivor --abilities` test still fails six ladder
+`--study-survivor --survivor --abilities` test originally failed six ladder
 and pool assertions at the slower 1.4 m/s gait. The base yard with
 study gait and study human enabled reproduced the same six failures
 without the punch script. Both passed a separate diagnostic with
 160/300/240/215 ticks for ladder approach, deck, pool entry and exit.
-Keep the original timing checks visible until the walking parts of that
-route account for the study pace. No traversal settings changed.
+The regression now uses those walking deadlines only for the slower
+study human. The installed human and H01 keep the original deadlines.
+Both human runs passed, including stowing and recovering the item.
+No traversal settings, jump, hang, dive or surfacing checks changed.
 
 #### Thumb texture
 
-**Local study, awaiting visual review.** On the human with empty hands
-raised in first person, press **U** for the revised thumb. Press **U**
-again for the previous thumb. Both use the rebuilt index. **O** still
-toggles the last selected pose. In a separate scene, the anatomy
+**Local study, awaiting visual review.** The revised thumb is selected
+at startup. Press **U** for the previous thumb and again for the revised
+one. Both use the rebuilt index. In a separate scene, the anatomy
 studio keeps its existing **U** gaze control.
 
 **Thumb base, local review.** The player rejected the [whole-hand trial](../../.build/survivor-anatomy/20261222T181624528355Z/palm_after.webp)
@@ -374,10 +480,9 @@ left a bright patch at the palm. The final fit keeps that ring fixed.
 
 #### Rebuilt index finger
 
-Press **N** on the study human to see the revised right index in 05B.
-Press **N** again to compare with the restored hand. **O** switches
-between standard hands and the last 05B selection. The new mesh is built
-on first selection and cached for this yard session.
+Press **N** on the study human to compare the original 05B index with
+the rebuilt index. The latest hand is fitted once when selecting the
+human. Earlier versions remain cached for local comparisons.
 
 The [previous texture trial](../../.build/survivor-anatomy/20261222T171630578626Z/index_63_skin.webp)
 wrapped creases around the finger. The player reverted it. The

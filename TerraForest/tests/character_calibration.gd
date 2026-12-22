@@ -515,8 +515,12 @@ func abilities(yard:Node) -> void:
 	for tick in 18:await physics_frame
 	check(yard.zone()==7,"8 selects ladder")
 	await preview(yard,"ladder")
+	# Only the study human walks at 1.4 m/s. Keep the original route
+	# deadlines for H01 and the installed human. Hang, descent, jump,
+	# dive and surfacing use the same time and distance checks for all.
+	var slow_walk:bool=yard.study_gait and yard.survivor_study and scene.survivor and yard.body.plant_boots
 	yard.keys[KEY_W]=true
-	for i in 72:await physics_frame
+	for i in (160 if slow_walk else 72):await physics_frame
 	yard.keys.clear()
 	var held:=actor.position
 	print("H01_LADDER hang=",held)
@@ -539,7 +543,7 @@ func abilities(yard:Node) -> void:
 	yard.command(KEY_T)
 	for tick in 6:await physics_frame
 	yard.keys[KEY_W]=true
-	for i in 165:
+	for i in (300 if slow_walk else 165):
 		await physics_frame
 		if actor.position.z>13.65:yard.keys.clear()
 	print("H01_DECK ",actor.position)
@@ -549,7 +553,7 @@ func abilities(yard:Node) -> void:
 	check(yard.zone()==8,"9 selects swim lane")
 	await preview(yard,"pool")
 	yard.keys[KEY_W]=true
-	for i in 130:
+	for i in (240 if slow_walk else 130):
 		await physics_frame
 		if actor.position.z>12.1:break
 	yard.keys.clear()
@@ -569,7 +573,7 @@ func abilities(yard:Node) -> void:
 	yard.keys.clear()
 	check(actor.position.y>.65,"surface")
 	yard.keys[KEY_W]=true
-	for i in 155:
+	for i in (215 if slow_walk else 155):
 		await physics_frame
 		if actor.position.z>17.15:yard.keys.clear()
 	print("H01_EXIT ",actor.position," depth=",actor.depth)
@@ -4309,6 +4313,15 @@ func hand_landmarks(yard:Node,source:Mesh)->void:
 	check(middle_count==241 and lifted,"small middle fingertip lift")
 	check(nail_count>150 and pad_count>90,"middle pad and thumbnail fitted")
 
+const StudyHands=preload("res://addons/addon_character_calibration/anatomy/survivor_hands.gd")
+
+func check_default_hands(yard:Node)->void:
+	var hands:StudyHands=yard.character.study_hands
+	check(hands!=null and yard.body.empty_pose==hands.rest and hands.rest.right==hands.current,
+		"revised index and thumb selected without comparison keys")
+	check(yard.body.parts.HandR.mesh==hands.current and yard.body.parts.HandL.mesh==hands.rest.left,
+		"both fitted hands visible on an empty slot")
+
 func hand_controls(yard:Node)->void:
 	var body:Node3D=yard.body
 	var actor:Node3D=yard.character
@@ -4324,9 +4337,9 @@ func hand_controls(yard:Node)->void:
 	var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)
 	var start:PackedInt64Array=meter.thread_work()
 	var usec:=Time.get_ticks_usec()
-	yard.command(KEY_O)
+	yard.character.study_hands.select(body,StudyHands.Pose.FIRST_05B)
 	var end:PackedInt64Array=meter.thread_work()
-	print("HANDS setup_us=",Time.get_ticks_usec()-usec," cycles=",end[0]-start[0],
+	print("HANDS comparison_us=",Time.get_ticks_usec()-usec," cycles=",end[0]-start[0],
 		" retained=",OS.get_static_memory_usage()-memory," objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects)
 	var profile:RefCounted=body.empty_pose
 	if not profile:
@@ -4380,7 +4393,8 @@ func hand_controls(yard:Node)->void:
 
 func hand_cost(stage:SubViewport,yard:Node,enabled:bool)->void:
 	var body:Node3D=yard.body
-	if (body.empty_pose!=null)!=enabled:yard.command(KEY_O)
+	if (body.empty_pose!=null)!=enabled:
+		yard.character.study_hands.select(body,StudyHands.Pose.FIRST_05B if enabled else StudyHands.Pose.LEGACY)
 	var eye:Transform3D=yard.view.transform
 	body.pose(0.,0.,Vector3.ZERO,true,true,yard.character.look_pitch,0.,eye.origin)
 	var hip:Vector3=body.parts.Pelvis.position
@@ -4590,8 +4604,8 @@ func index_controls(stage:SubViewport,yard:Node,thumb:bool=false)->void:
 	var key:=KEY_U if thumb else KEY_N
 	var prepared:=OS.get_static_memory_usage()
 	var start_fit:=Time.get_ticks_usec()
-	yard.command(KEY_N if thumb else KEY_O)
-	if thumb:print("THUMB index_us=",Time.get_ticks_usec()-start_fit," retained=",OS.get_static_memory_usage()-prepared)
+	yard.character.study_hands.select(yard.body,StudyHands.Pose.INDEX if thumb else StudyHands.Pose.FIRST_05B)
+	if thumb:print("THUMB select_index_us=",Time.get_ticks_usec()-start_fit," retained=",OS.get_static_memory_usage()-prepared)
 	var model:Node3D=yard.body
 	var hand:MeshInstance3D=model.parts.HandR
 	# Record rest before the cost loop leaves the wrist on its last moving sample.
@@ -4606,7 +4620,7 @@ func index_controls(stage:SubViewport,yard:Node,thumb:bool=false)->void:
 	var usec:=Time.get_ticks_usec()
 	yard.command(key)
 	var end:PackedInt64Array=meter.thread_work()
-	print("THUMB" if thumb else "INDEX"," build_us=",Time.get_ticks_usec()-usec," cycles=",end[0]-start[0]," cpu_us=",end[1]-start[1],
+	print("THUMB" if thumb else "INDEX"," switch_us=",Time.get_ticks_usec()-usec," cycles=",end[0]-start[0]," cpu_us=",end[1]-start[1],
 		" retained=",OS.get_static_memory_usage()-memory," objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects)
 	model.pose(0.,0.,Vector3.ZERO,true,true,yard.character.look_pitch,0.,yard.view.transform.origin)
 	var revised:=hand.mesh
@@ -4864,7 +4878,7 @@ func punch_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
 	var viewport:=stage.get_viewport_rid()
 	stage.size=Vector2i(896,504)
-	yard.command(KEY_U)
+	check_default_hands(yard)
 	var hand:MeshInstance3D=yard.body.parts.HandR
 	for i in 12:
 		await physics_frame
@@ -4983,7 +4997,7 @@ func punch_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 	for file in media:arm_save(folder,file,media[file],3,files)
 	var record:={"run":receipt,"images":files,"fps":60,"fov":yard.view.fov,"study":FileAccess.get_sha256(yard.body.STUDY),
 		"capture":FileAccess.get_sha256(get_script().resource_path)}
-	for file in ["mannequin","presentation","anatomy/yard_study","anatomy/hand_rest","anatomy/index_fit","anatomy/right_straight"]:
+	for file in ["mannequin","presentation","player_view","anatomy/yard_study","anatomy/survivor_hands","anatomy/hand_rest","anatomy/index_fit","anatomy/right_straight"]:
 		var path:=YARD.get_base_dir().path_join(file+".gd")
 		if FileAccess.file_exists(path):record[file]=FileAccess.get_sha256(path)
 	var manifest:=JSON.stringify(record,"  ").to_utf8_buffer()
@@ -4998,6 +5012,9 @@ func check_study_belt(yard:Node)->void:
 	digit.pressed=true
 	digit.physical_keycode=KEY_2
 	check(belt.strip.selected==1 and belt.belt[1].item_texture!=null,"real hatchet slot and icon")
+	check(yard.body.parts.HandL.mesh==yard.character.study_hands.rest.left,"free hand stays relaxed with hatchet")
+	yard.command(KEY_U)
+	check(yard.body.empty_pose.right==yard.character.study_hands.current,"held item cannot change the next empty pose")
 	for i in 10:
 		digit.physical_keycode=KEY_0 if i==9 else KEY_1+i
 		var expected:int=yard.ITEMS[i+1] if i<7 else 0
@@ -5005,6 +5022,7 @@ func check_study_belt(yard:Node)->void:
 			"number selects rack slot %d"%i)
 		check(tool.visible==(expected!=0) and (yard.body.carry_pose!=null)==(expected==2),"hatchet profile scoped to item")
 		check((yard.body.parts.HandR.mesh==fitted)==(expected==2),"only hatchet uses fitted right hand")
+		if expected==0:check_default_hands(yard)
 	var wheel:=InputEventMouseButton.new()
 	wheel.pressed=true
 	wheel.button_index=MOUSE_BUTTON_WHEEL_DOWN
@@ -5039,16 +5057,66 @@ func check_study_belt(yard:Node)->void:
 	yard.command(KEY_P)
 	check(yard.body.human and yard.body.carry_pose!=null,"recover fitted grip")
 	yard.belt_input(digit)
+	check_default_hands(yard) # Before the next physics tick.
 	for i in 3:
 		await physics_frame
 		yard.advance(HAND_DT,Vector3.ZERO,false,false,false)
 		yard.character.present(1.)
-	check(yard.body.parts.HandR.mesh==yard.body.empty_pose.right,"return to fitted 05B")
+	check_default_hands(yard)
 	yard.request_straight()
 	check(yard._punch.active,"punch from an empty slot")
 	digit.physical_keycode=KEY_2
 	yard.belt_input(digit)
 	check(not yard._punch.active and tool.visible and yard.character.held_item==2,"equip cancels a punch")
+
+func check_grip_surface(hand:MeshInstance3D,eye:Camera3D)->void:
+	var arrays:=hand.mesh.surface_get_arrays(0)
+	var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+	var uv:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
+	var indices:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+	const Rest=preload("res://addons/addon_character_calibration/anatomy/hand_rest.gd")
+	# The two wood cross sections on either side of the grip differ by
+	# less than 1 mm. Use the smaller oval to bound the finger clearances.
+	const RIM:=[Vector2(77,-15),Vector2(84.3,-13.4),Vector2(92.2,-15.5),Vector2(97.8,-20.5),
+		Vector2(98.8,-26.4),Vector2(95,-31),Vector2(87.7,-32.6),Vector2(79.8,-30.5),
+		Vector2(74.2,-25.5),Vector2(73.2,-19.6)]
+	var gaps:=PackedFloat32Array()
+	for digit in 4:
+		var first:=points.size()-(5-digit)*Rest.DIGIT
+		var nearest:=INF
+		for i in range(first,first+Rest.DIGIT):
+			var p:=1000.*Vector2(points[i].y,points[i].z)
+			var gap:=-INF
+			for j in RIM.size():
+				var edge:Vector2=RIM[(j+1)%RIM.size()]-RIM[j]
+				gap=maxf(gap,edge.normalized().cross(p-RIM[j]))
+			nearest=minf(nearest,gap)
+		gaps.append(nearest)
+		check(nearest>-.8 and nearest<.8,"finger pad contacts hatchet shaft")
+	# Detect collapsed texture coordinates on the thumbnail and web,
+	# including the shared ring. Reject grey atlas background on the pad.
+	var texture:Texture2D=hand.mesh.surface_get_material(0).get_shader_parameter("cloth_or_skin")
+	var skin:=texture.get_image()
+	var thumb:=points.size()-Rest.DIGIT
+	var minimum:=INF
+	var outside:=0
+	var camera:=hand.to_local(eye.global_position)
+	for i in range(0,indices.size(),3):
+		var a:=indices[i]
+		var b:=indices[i+1]
+		var c:=indices[i+2]
+		if maxi(a,maxi(b,c))<thumb:continue
+		var normal:Vector3=(points[c]-points[a]).cross(points[b]-points[a])
+		var pixel:=uv[a]*Rest.ATLAS
+		var u:=uv[b]*Rest.ATLAS-pixel
+		var v:=uv[c]*Rest.ATLAS-pixel
+		for sample:Vector2 in [pixel,pixel+(u+v)*.5,pixel+(u+v)/3.]:
+			var color:=skin.get_pixelv(Vector2i(sample))
+			if color.r-color.b<.11:outside+=1
+		if normal.normalized().dot((camera-points[a]).normalized())>.28:
+			minimum=minf(minimum,absf(u.cross(v))/(normal.length()*1e6))
+	print("HATCHET grip clearance_mm=",gaps," min_visible_texels_per_mm2=",minimum," outside=",outside)
+	check(minimum>1. and outside==0,"continuous skin on the visible thumb and web")
 
 func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 	var measure_only:bool="--no-captures" in OS.get_cmdline_user_args()
@@ -5056,7 +5124,7 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
 	var viewport:=stage.get_viewport_rid()
 	stage.size=Vector2i(960,540)
-	yard.command(KEY_U)
+	check_default_hands(yard)
 	yard.mount_belt()
 	if not yard.belt:
 		check(false,"TerraForest toolbelt required for the hatchet study")
@@ -5066,26 +5134,26 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 	var tool:MeshInstance3D=yard.character.held_visual
 	var attachment:=tool.transform
 	check(yard.character.held_item==2 and tool.mesh==yard.sample_models[2],"existing rack hatchet")
-	var socket:Vector3=attachment*yard.Hatchet.GRIP
-	check(socket.distance_to(yard.Hatchet.SOCKET)<.0001,"shaft inside curled fingers")
+	var socket:Vector3=attachment*StudyHands.Hatchet.GRIP
+	check(socket.distance_to(StudyHands.Hatchet.SOCKET)<.0001,"shaft inside curled fingers")
 	# The study hand has four fingers followed by the thumb. Measure
 	# actual tips against the fitted handle, independent of wrist bend.
 	var points:PackedVector3Array=hand.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var thumb:=points[-1]
-	var index:=points[-1-4*yard.HandRest.DIGIT]
+	var index:=points[-1-4*StudyHands.Rest.DIGIT]
 	var elbow:Node3D=yard.body.parts.ForearmR
 	var shoulder:Node3D=yard.body.parts.UpperArmR
 	for i in 30:
 		await physics_frame
 		yard.advance(HAND_DT,Vector3.ZERO,false,false,false)
-		yard.prepare_carry(HAND_DT)
-		yard.character.present(1.)
+		yard.character.present(1.,HAND_DT)
 		await RenderingServer.frame_post_draw
 	var media:={}
 	var movie:=walk_header(stage.size)
 	var previous:=Vector3.ZERO
 	var rest:=Vector3.ZERO
 	var frame:=0
+	check_grip_surface(hand,yard.view)
 	# Reading the viewport back every draw can suppress Godot's delayed
 	# GPU timestamps. Profile only the matching run without readback.
 	RenderingServer.viewport_set_measure_render_time(viewport,measure_only)
@@ -5109,8 +5177,7 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 			var before:PackedInt64Array=meter.thread_work()
 			var start:=Time.get_ticks_usec()
 			yard.advance(HAND_DT,Vector3.FORWARD if moving else Vector3.ZERO,mode=="sprint",false,false)
-			yard.prepare_carry(HAND_DT)
-			yard.character.present(1.)
+			yard.character.present(1.,HAND_DT)
 			elapsed+=Time.get_ticks_usec()-start
 			var after:PackedInt64Array=meter.thread_work()
 			cycles+=after[0]-before[0]
@@ -5141,7 +5208,7 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 			primitives+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
 			if not measure_only:
 				var label:String=mode if n==64 else ("brake" if mode=="stop" and n==6 else "")
-				if label!="":media[label+".webp"]=stage.get_texture().get_image().save_webp_to_buffer(true,.93)
+				if label!="":media[label+".webp"]=stage.get_texture().get_image().save_webp_to_buffer(true,.80 if proof else .93)
 				if not proof and frame%interval==0:
 					var encoded:=stage.get_texture().get_image().save_webp_to_buffer(true,.75)
 					walk_frame(movie,encoded,stage.size,frame/interval,HAND_DT*interval)
@@ -5161,6 +5228,20 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 	RenderingServer.viewport_set_measure_render_time(viewport,false)
 	await check_study_belt(yard)
 	if measure_only:return
+	if proof:
+		# A matching high-resolution view of the grip against the yard floor.
+		# Use the actual first-person lens, lighting, skin shader and wrist.
+		stage.size=Vector2i(3840,2160)
+		yard.warp(0)
+		yard.character.look_pitch=deg_to_rad(-22.)
+		yard.character.reset_pose()
+		for i in 12:
+			await physics_frame
+			yard.advance(HAND_DT,Vector3.ZERO,false,false,false)
+			yard.character.present(1.,HAND_DT)
+		await RenderingServer.frame_post_draw
+		var detail:=stage.get_texture().get_image().get_region(Rect2i(2632,1360,820,660))
+		media["grip.webp"]=detail.save_webp_to_buffer(true,.95)
 	if not proof:
 		var file:="RIFF".to_ascii_buffer()
 		file.resize(8)
@@ -5180,7 +5261,7 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 	for file in media:arm_save(folder,file,media[file],8,files)
 	var record:={"run":receipt,"images":files,"fps":60/interval,"fov":yard.view.fov,"study":FileAccess.get_sha256(yard.body.STUDY),
 		"capture":FileAccess.get_sha256(get_script().resource_path),"hatchet":tool.mesh.get_meta("source_model_sha256")}
-	for file in ["mannequin","presentation","anatomy/yard_study","anatomy/hatchet","anatomy/study_belt"]:
+	for file in ["mannequin","presentation","player_view","anatomy/yard_study","anatomy/survivor_hands","anatomy/hand_rest","anatomy/index_fit","anatomy/hatchet","anatomy/hatchet_grip","anatomy/study_belt"]:
 		var path:=YARD.get_base_dir().path_join(file+".gd")
 		if FileAccess.file_exists(path):record[file]=FileAccess.get_sha256(path)
 	var manifest:=JSON.stringify(record,"  ").to_utf8_buffer()
@@ -5233,6 +5314,12 @@ func hand_review()->void:
 		await punch_study(stage,yard,receipt,proof)
 		stage.free()
 		return
+	check_default_hands(yard)
+	# Record the historical control explicitly. Ordinary play starts on current.
+	index_switch(yard,KEY_O)
+	yard.presentation.invalidate_pose()
+	yard.character.present(1.)
+	await RenderingServer.frame_post_draw
 	var media:={}
 	if not proof and not index_review:media["standard.webp"]=stage.get_texture().get_image().save_webp_to_buffer(true,.92)
 	print("HANDS standard ",hand_extent(yard,"L")," ",hand_extent(yard,"R"))
@@ -5250,7 +5337,8 @@ func hand_review()->void:
 		for enabled in [false,false,true,false,true,false]:
 			await hand_cost(stage,yard,enabled)
 	# Clear both pose caches after timing and replay the real motor.
-	yard.command(KEY_O)
+	var comparison:=StudyHands.Pose.CURRENT if thumb_review else (StudyHands.Pose.INDEX if index_review else StudyHands.Pose.FIRST_05B)
+	yard.character.study_hands.select(yard.body,comparison)
 	yard.character.reset_pose()
 	for i in 16:
 		await physics_frame
@@ -5366,7 +5454,7 @@ func hand_review()->void:
 		if thumb_review:record["thumb_fov"]=75
 		else:record["index_fov"]=63
 		record["anatomy/index_fit"]=FileAccess.get_sha256(YARD.get_base_dir().path_join("anatomy/index_fit.gd"))
-	for file in ["mannequin","presentation","player_view","yard","motor","anatomy/hand_rest","anatomy/yard_study"]:
+	for file in ["mannequin","presentation","player_view","yard","motor","anatomy/hand_rest","anatomy/survivor_hands","anatomy/index_fit","anatomy/yard_study"]:
 		record[file]=FileAccess.get_sha256(YARD.get_base_dir().path_join(file+".gd"))
 	var manifest:=JSON.stringify(record,"  ").to_utf8_buffer()
 	check(manifest.size()<=4096,"05B manifest")

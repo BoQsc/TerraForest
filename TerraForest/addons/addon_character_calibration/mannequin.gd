@@ -35,13 +35,11 @@ var _old_eye:=Vector3.ZERO
 # below the view. Fingertips reach into the lower corners of the image.
 const WRIST_CENTRE:=Vector3(0,-.226,-.268)
 const WRIST_SIDE:=.18
-# Optional optical wrist frames and fitted meshes supplied by the yard.
+# Optional optical wrist frames and fitted meshes supplied by the player.
 var empty_pose:RefCounted:
     set(profile):
-        if not profile and human:
-            parts.HandL.mesh=_survivor.HandL
-            if not gripping:parts.HandR.mesh=_survivor.HandR
         empty_pose=profile
+        if human:_sync_open_hands()
         _can_reuse=false
 const UPPER_SHELLS:=["UpperArmL","UpperArmR","ForearmL","ForearmR","HandL","HandR","Torso","Neck"]
 var arm_state:=Vector4.ZERO # crouch, gait, arm swing amplitude, amount raised
@@ -50,7 +48,10 @@ var carry_pose:RefCounted:
     set(profile):
         if carry_pose==profile:return
         carry_pose=profile
-        if human and gripping:parts.HandR.mesh=_grip_mesh()
+        _can_reuse=false
+        if human and gripping:
+            parts.HandR.mesh=_grip_mesh()
+            if empty_pose:_sync_open_hands()
 var _open_hand:Mesh
 var _closed_hand:Mesh
 const SURVIVOR:="res://addons/addon_character_calibration/survivor.res"
@@ -266,6 +267,7 @@ func _set_survivor_surfaces(enabled:bool,reference_parts:Dictionary) -> bool:
     _left_eye.visible=human and not local_view
     _right_eye.visible=_left_eye.visible
     if holding:grip(true)
+    elif human and empty_pose:_sync_open_hands()
     return true
 
 # The study uses the local tailoring source while the baked control stays
@@ -351,6 +353,16 @@ func open_right_hand()->Mesh:
 func _grip_mesh()->Mesh:
     return carry_pose.grip_mesh(_survivor.GripR) if carry_pose else _survivor.GripR
 
+# Item selection can happen between physics ticks. Restore the selected
+# hands immediately so the old open mesh never flashes during a swap.
+func _sync_open_hands() -> void:
+    var active:=empty_pose!=null and local_view and not climbing and not swimming and reach>0.
+    var left:Mesh=empty_pose.left if active and (not gripping or carry_pose!=null) else _survivor.HandL
+    if parts.HandL.mesh!=left:parts.HandL.mesh=left
+    if not gripping:
+        var right:Mesh=empty_pose.right if active else _survivor.HandR
+        if parts.HandR.mesh!=right:parts.HandR.mesh=right
+
 func grip(enabled:bool) -> void:
     if enabled==gripping:return
     if not _closed_hand and not human:
@@ -366,7 +378,9 @@ func grip(enabled:bool) -> void:
         g.ellipsoid(Vector3(-.031,.057,.032),Vector3(.018,.031,.017),CERAMIC)
         _closed_hand=g.as_mesh()
     gripping=enabled
-    if human:parts.HandR.mesh=_grip_mesh() if enabled else _survivor.HandR
+    if human:
+        if enabled:parts.HandR.mesh=_grip_mesh()
+        if empty_pose or not enabled:_sync_open_hands()
     else:parts.HandR.mesh=_closed_hand if enabled else _open_hand
     _can_reuse=false
 
@@ -643,13 +657,7 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
     pose_reused=still and _can_reuse and grounded==_old_ground and local_view==_old_local and duck==_old_duck and pitch==_old_pitch and reach==_old_reach and (not local_view or reach==0.0 or optical_eye==_old_eye) and foot_y[0]==_old_left and foot_y[1]==_old_right
     if on_steps:pose_reused=false
     if pose_reused: return
-    if empty_pose and human:
-        var active:=local_view and not special and not gripping and reach>0.
-        var left:Mesh=empty_pose.left if active else _survivor.HandL
-        if parts.HandL.mesh!=left:parts.HandL.mesh=left
-        if not gripping:
-            var right:Mesh=empty_pose.right if active else _survivor.HandR
-            if parts.HandR.mesh!=right:parts.HandR.mesh=right
+    if empty_pose and human:_sync_open_hands()
     _can_reuse=still
     if still:
         _old_local=local_view

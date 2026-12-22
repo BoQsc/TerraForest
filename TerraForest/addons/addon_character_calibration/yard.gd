@@ -11,6 +11,9 @@ const Bench = preload("bench.gd")
 @export var comparison_scene:PackedScene
 ## Inspect the local authoring bake on both the player and the reference.
 @export var survivor_study:=false
+## Standalone lab visits use the latest local human when available.
+## Embedded fixtures choose their own reference via survivor_study.
+@export var prefer_local_survivor:=true
 @export var study_gait:=false
 @export var use_soft_steps := true
 signal pose_updated(sample:Dictionary)
@@ -92,10 +95,11 @@ func _ready() -> void:
     add_child(course)
     course.stair_layer=1 << (stair_support_layer-1)
     course.build(comparison_scene)
-    if survivor_study and course.witness!=null:
+    var standalone:=get_tree().current_scene==self
+    if course.witness!=null and (survivor_study or (standalone and prefer_local_survivor)):
         if ResourceLoader.exists(course.witness.STUDY):
             course.witness.survivor_library=course.witness.STUDY
-        else:
+        elif survivor_study:
             push_warning("Missing lab survivor study. Using the installed survivor.")
     bench.name = "BlockBench"
     add_child(bench)
@@ -105,7 +109,7 @@ func _ready() -> void:
     add_child(player)
     player.configure(prefer_terraforest_motor)
     _sync_stair_mask()
-    interactive = not _headless and get_tree().current_scene == self
+    interactive = not _headless and standalone
     # First visit to the playable yard. A saved choice wins on later mounts.
     if interactive:character.survivor=true
     character.mount(player, interactive, 1, course.witness)
@@ -139,7 +143,8 @@ func _ready() -> void:
 
 func refresh_readouts() -> void:
     var station := zone()
-    var model:="Survivor" if character.survivor else "H01"
+    var model:="H01"
+    if character.survivor:model="Study survivor" if character.study_hands else "Installed survivor"
     var info := "%d  %s     %s     %s     Eye %.2f m     FOV %.0f°" % [(station+1)%10, S.STATIONS[station], model, player.backend, eye_actual, view.fov]
     if meter and probe.has("range_m"):
         info += "     Range %.2f m     Slope %.1f°" % [probe.range_m, probe.incline_deg]

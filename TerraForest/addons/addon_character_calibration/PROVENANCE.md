@@ -129,7 +129,9 @@ are CC0-1.0. Code and tests are 0BSD.
 
 TerraForest contributors with OpenAI Codex fitted the [hatchet carry](anatomy/hatchet.gd)
 to the existing rack mesh (item 2), study survivor hand and TerraForest
-toolbelt. Original pose and movement data are CC0-1.0 and original code
+toolbelt. The [grip fit](anatomy/hatchet_grip.gd) reshapes the cached
+hand and maps its thumb and palm onto the same Bare hands texture.
+Original pose, mapping and movement data are CC0-1.0 and original code
 and tests are 0BSD. The [in-engine previews](../../issues/h01-world-controls/README.md#hatchet-carry)
 show those existing resources with their original terms. No new tool,
 texture, icon or third-party animation was imported.
