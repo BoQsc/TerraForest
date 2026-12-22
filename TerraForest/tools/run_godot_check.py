@@ -25,6 +25,10 @@ from maintain_homestead_captures import fixed_simulation_check, gait_frame_check
 
 def loading_experiment_limits(command):
     if anatomy_check(command):
+        if "--joint-fit" in command:
+            # Approved close-ups of the jaw and elbows only. Fixed at intake.
+            return dict(LIMITS, scratch=2190670520 + 6 * 2**20,
+                        reports=4297492774 + 256 * 1024)
         if "--anatomy-girdle" in command and "--anatomy-walk" in command:
             # Combined fitting review uses only the approved remainder of
             # the walk ceiling, measured before its first outline check.
@@ -165,8 +169,11 @@ def anatomy_check(command):
         return False
     args = command[command.index("--")+1:]
     flags = [arg.split("=", 1)[0] for arg in args]
-    study_flags = {"--anatomy-deltoid", "--anatomy-triceps", "--anatomy-axilla", "--anatomy-ridge", "--anatomy-rim", "--anatomy-walk", "--anatomy-girdle", "--original-girdle", "--posture"}
+    study_flags = {"--anatomy-deltoid", "--anatomy-triceps", "--anatomy-axilla", "--anatomy-ridge", "--anatomy-rim",
+                   "--anatomy-walk", "--anatomy-girdle", "--original-girdle", "--posture", "--joint-fit"}
     if study_flags.intersection(command[:command.index("--")]):
+        return False
+    if "--joint-fit" in flags and "--joint-fit" not in args:
         return False
     if "--anatomy-girdle" in flags and not {"--anatomy-girdle", "--anatomy-upper"} <= set(args):
         return False
@@ -208,6 +215,8 @@ def anatomy_check(command):
                 {"--anatomy-upper", "--anatomy-girdle", "--anatomy-walk", "--proof"},
                 {"--anatomy-upper", "--anatomy-girdle", "--anatomy-walk", "--posture"},
                 {"--anatomy-upper", "--anatomy-girdle", "--anatomy-walk", "--posture", "--proof"},
+                {"--anatomy-upper", "--anatomy-girdle", "--anatomy-walk", "--posture", "--joint-fit"},
+                {"--anatomy-upper", "--anatomy-girdle", "--anatomy-walk", "--posture", "--joint-fit", "--proof"},
                 {"--anatomy-upper", "--anatomy-axilla"},
                 {"--anatomy-upper", "--anatomy-axilla", "--proof"},
                 {"--anatomy-upper", "--anatomy-axilla", "--anatomy-ridge"},
@@ -246,6 +255,8 @@ def knee_studio_check(command, *, motion=False):
 
 def arm_studio_bytes(command):
     if anatomy_check(command):
+        if "--joint-fit" in command:
+            return (512 if "--proof" in command else 4480) * 1024
         if "--control-only" in command:
             return 0
         if "--anatomy-details" in command:

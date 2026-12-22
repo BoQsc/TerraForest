@@ -7,7 +7,8 @@ guide records local checks, timing evidence and remaining verification
 for travel, multiplayer handoff and exported installations.
 
 The [playable survivor comparison](../issues/h01-world-controls/README.md#playable-survivor)
-includes [relaxed posture](../issues/h01-world-controls/README.md#relaxed-posture),
+includes [the jaw and forearm fit](../issues/h01-world-controls/README.md#jaw-neck-and-forearms),
+[relaxed posture](../issues/h01-world-controls/README.md#relaxed-posture),
 [the shoulder fit in motion](../issues/h01-world-controls/README.md#shoulders-in-motion),
 [the narrower grey shoulder comparison](../issues/h01-world-controls/README.md#shoulder-girdle),
 [the textured fitting studio walk](../issues/h01-world-controls/README.md#textured-walk),
@@ -40,6 +41,10 @@ the rebuilt shoulders and connected hands. Press **P** in the
 yard or use **Human survivor** on the lab's Player page. The lab test
 remains local. Review close-ups, pose extremes and item contact in play,
 then repeat the matched cost checks with allocation tracing before promotion.
+The fitting studio's **J** comparison keeps the updated neck and elbow
+deformations separate from the playable character. Verify the extra
+fitting cost, memory, full head turns and equipment grips after visual
+review and before adopting the fit in the yard.
 The fitting studio's **P** comparison changes neck carriage, spinal
 motion and weight transfer. Foot contacts passed. The cost measurements
 varied between runs. Keep this trial local pending visual review,

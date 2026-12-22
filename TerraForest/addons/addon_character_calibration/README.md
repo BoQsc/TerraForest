@@ -22,6 +22,14 @@ and **T** extends the arms. The moving marks show the lab's 1.4 m/s pace.
 These are local studio poses only. Press **1** to restore the earlier
 dressed figure or **5** for the neutral upper body.
 
+For [jaw and forearm close-ups](../../issues/h01-world-controls/README.md#jaw-neck-and-forearms),
+start the studio with **F6**, then press **J**. The fitted character
+uses the narrower shoulders and relaxed posture. Press **N** for the
+neck, **E** for an elbow, **L** to change arms and **W** to walk.
+Use Left and Right to turn. Press **J** again in a fitted view to
+switch between the earlier and rebuilt surfaces without restarting
+the stride. **C** returns to the whole body from either close-up.
+
 For [relaxed posture](../../issues/h01-world-controls/README.md#relaxed-posture),
 press **P** from the opening view to see the fitted figure with the
 narrower shoulders. Press **W** to walk. In the fitted views **P**

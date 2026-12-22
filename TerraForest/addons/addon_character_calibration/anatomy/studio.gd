@@ -23,6 +23,7 @@ var _curl:=0.
 var workwear
 var walking:=false
 var relaxed_posture:=false
+var joint_fit:=false
 var _seconds:=0.
 
 func _ready() -> void:
@@ -99,6 +100,16 @@ func _unhandled_key_input(event:InputEvent) -> void:
 	select_view(event.keycode)
 
 func select_view(key:int) -> void:
+	if key==KEY_J:
+		if _view<13:
+			_view=13
+			rebuilt=true
+			_stance=1.
+			relaxed_posture=true
+			joint_fit=true
+		else:joint_fit=not joint_fit
+		_refresh()
+		return
 	if key==KEY_P:
 		if _view<13:
 			_view=13
@@ -126,6 +137,10 @@ func select_view(key:int) -> void:
 		return
 	if key==KEY_C:
 		_view=14 if _view==13 else 13
+		_refresh()
+		return
+	if _view>=13 and key in [KEY_N,KEY_E]:
+		_view=15 if key==KEY_N else 16
 		_refresh()
 		return
 	if _view>=13 and key in [KEY_T,KEY_R,KEY_UP,KEY_DOWN,KEY_SPACE]:
@@ -167,14 +182,17 @@ func _refresh() -> void:
 		walk_frame(camera,_view==14,_angle,_seconds if walking else -1.,_stance)
 		var span:=1.12 if _view==14 else lerpf(2.,1.26,_stance)
 		camera.size=maxf(camera.size,span*size.y/size.x)
+		if _view>=15:frame_joint(camera,_view==15,_left)
 		label.text="Workwear    /    C  Body or shoulders    W  Walk or stand    T  T-pose    R  Rest    ← →  Turn    1  Original    5  Grey"
 		label.text+="\nB   Shoulder comparison    "+("Rebuilt" if rebuilt else "Original")
 		label.text+="    P   Posture    "+("Relaxed" if relaxed_posture else "Earlier")
+		label.text+="    J   Jaw and elbows    "+("Rebuilt" if joint_fit else "Earlier")
+		label.text+="\nN   Neck    E   Elbow    L   Switch arm"
 		return
 	frame(camera,_view,_stance,_angle,_curl,_left)
 	camera.size=maxf(camera.size,(2.14 if _view in [0,4] else camera.size)*size.y/maxf(1.,size.x))*1.12
 	label.text="Anatomy    /    1  Body    2  Arm    3  Hand    4  Shoulder\nGrey    /    5  Torso    6  Shoulder    7  Underarm    8  Upper arm    9  Elbow    0  Abdomen    D  Deltoid\nT   T-pose     R   Rest     ↑ ↓   Blend     ← →   Turn     Space   Curl     L   Switch side\n%d°    ·    Relaxed %d%%"%[roundi(_angle),roundi(_stance*100)]
-	label.text+="\nC   Fitted workwear     W   Walk     P   Relaxed posture"
+	label.text+="\nC   Fitted workwear     W   Walk     P   Relaxed posture     J   Jaw and elbows"
 	label.text+="\nB   Shoulder comparison"
 	if _view>=4:label.text+="    Rebuilt" if rebuilt else "    Original"
 
@@ -185,15 +203,16 @@ func _use_girdle(enabled:bool)->void:
 	model.upper_body=_torsos.get(enabled)
 
 func show_workwear()->void:
-	if workwear and workwear!=_outfits.get(rebuilt):workwear.reset()
+	var fit_id:=int(rebuilt)+2*int(joint_fit)
+	if workwear and workwear!=_outfits.get(fit_id):workwear.reset()
 	_use_girdle(rebuilt)
-	if not _outfits.has(rebuilt):
+	if not _outfits.has(fit_id):
 		show_upper()
 		var script:=load("res://addons/addon_character_calibration/anatomy/workwear.gd") as GDScript
 		workwear=script.new()
-		workwear.fit(model)
-		_outfits[rebuilt]=workwear
-	else:workwear=_outfits[rebuilt]
+		workwear.fit(model,joint_fit)
+		_outfits[fit_id]=workwear
+	else:workwear=_outfits[fit_id]
 	workwear.relaxed_posture=relaxed_posture
 	workwear.dress()
 
@@ -205,9 +224,19 @@ func walk_frame(lens:Camera3D,detail:bool,angle:float,seconds:float,amount:=1.)-
 	lens.size=.98 if detail else 1.99
 	lens.look_at_from_position(focus+Vector3(0.,.20 if detail else .40,-4.),focus)
 
+func frame_joint(lens:Camera3D,jaw:bool,left:=false)->void:
+	var focus:=model.joint_position("Head")+Vector3(0.,.022,0.)
+	if not jaw:
+		var side:="_L" if left else "_R"
+		focus=model.joint_position("Forearm"+side).lerp(model.joint_position("Hand"+side),.31)
+	focus=model.transform*focus
+	lens.size=.388 if jaw else .495
+	lens.look_at_from_position(focus+Vector3(0.,-.24 if jaw else .12,-4.),focus)
+
 func _process(dt:float)->void:
 	_seconds=fposmod(_seconds+dt,workwear.PERIOD)
 	workwear.walk(_seconds)
+	if _view>=15:frame_joint(camera,_view==15,_left)
 
 func show_upper() -> void:
 	_use_girdle(rebuilt)

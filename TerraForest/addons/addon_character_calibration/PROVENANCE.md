@@ -84,3 +84,11 @@ TerraForest contributors with OpenAI Codex posed that same local
 skeleton in `anatomy/workwear.gd`. The standing pose, walk cycle and
 original Godot renders are CC0-1.0. The studio controls, procedural
 pose code and checks are 0BSD. No external motion data was used.
+
+TerraForest contributors with OpenAI Codex built the
+[jaw, neck and forearm fit](anatomy/joint_fit.gd) in response to the
+user's annotated studio still and request for textured walking views.
+The source is the same local survivor mesh, skin and flannel with
+original procedural edits. The new shape data, flexion correctives
+and [Godot renders](../../issues/h01-world-controls/README.md#jaw-neck-and-forearms)
+are CC0-1.0. Code and tests are 0BSD. No new artwork was imported.

@@ -6,6 +6,8 @@ extends RefCounted
 const MANNEQUIN=preload("../mannequin.gd")
 const PERIOD:=MANNEQUIN.STRIDE_LENGTH/MANNEQUIN.WALK_PACE
 const CUFF:=.467
+const JointFit=preload("joint_fit.gd")
+var joint_fit:=false
 var rig:Skeleton3D
 var clothes:ArrayMesh
 var arms:=MeshInstance3D.new()
@@ -19,8 +21,9 @@ var _first_hand:=0
 var _inset:=0.
 var relaxed_posture:=false
 
-func fit(model:Skeleton3D)->void:
+func fit(model:Skeleton3D,refit:=false)->void:
 	rig=model
+	joint_fit=refit
 	_inset=rig.INSET if rig.narrow_girdle else 0.
 	var original:ArrayMesh=rig.geometry
 	clothes=original.duplicate()
@@ -39,11 +42,15 @@ func fit(model:Skeleton3D)->void:
 			_skin=original.surface_get_material(i)
 			clothes.surface_remove(i)
 	if _inset>0.:_fit_vest()
+	if joint_fit:JointFit.portrait(clothes)
 	var study:ArrayMesh=rig.upper_body
 	var src:=study.surface_get_arrays(0)
 	var lowered:=study.surface_get_blend_shape_arrays(0)[0] as Array
 	var mesh:=ArrayMesh.new()
 	mesh.add_blend_shape("LowerArm")
+	if joint_fit:
+		mesh.add_blend_shape("Elbow_L")
+		mesh.add_blend_shape("Elbow_R")
 	mesh.blend_shape_mode=Mesh.BLEND_SHAPE_MODE_NORMALIZED
 	var points:PackedVector3Array=src[Mesh.ARRAY_VERTEX]
 	# The study appends the two original articulated hands in library
@@ -159,6 +166,7 @@ func _panel(mesh:ArrayMesh,src:Array,lowered:Array,indices:PackedInt32Array,look
 				var crease:=exp(-pow(seam/.009,2.))
 				var pull:=exp(-pow((x-.295)/.066,2.))*smoothstep(.12,.87,-cos(angle))
 				ease+=yoke*(cap*(.001-.004*cos(angle))-.002*crease+.0018*pull*sin(104.*x+3.*angle))
+		if joint_fit:ease*=1.-smoothstep(.405,.442,x)
 		v.append(p+normal*ease)
 		down.append(q+low_normal*ease)
 		n.append(normal)
@@ -198,7 +206,8 @@ func _panel(mesh:ArrayMesh,src:Array,lowered:Array,indices:PackedInt32Array,look
 		flags=Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 	shape[Mesh.ARRAY_VERTEX]=down
 	shape[Mesh.ARRAY_NORMAL]=dn
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,rows,[shape],{},flags)
+	var shapes:=JointFit.panels(rows,shape,_inset,cloth) if joint_fit else [shape]
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,rows,shapes,{},flags)
 	var surface:=mesh.get_surface_count()-1
 	mesh.surface_set_name(surface,"Plaid" if cloth else "Skin")
 	mesh.surface_set_material(surface,_cloth if cloth else _skin)
@@ -258,7 +267,19 @@ func stand(amount:float)->void:
 	arms.set_blend_shape_value(0,amount)
 	if relaxed_posture and amount>0.:
 		_carry(Quaternion.IDENTITY,0.,0.,amount)
+	if joint_fit:_elbows(amount)
 	rig.force_update_all_bone_transforms()
+
+func _elbows(stance:float)->void:
+	# All three shapes include the same shoulder correction. Share its
+	# weight between them so flexing one arm never moves the other.
+	var left:=rig.get_bone_pose_rotation(rig.joints.Forearm_L)
+	var right:=rig.get_bone_pose_rotation(rig.joints.Forearm_R)
+	var l:=clampf((-2.*atan2(left.y,left.w)-.23)*2.6,0.,stance)
+	var r:=clampf((2.*atan2(right.y,right.w)-.23)*2.6,0.,stance-l)
+	arms.set_blend_shape_value(0,stance-l-r)
+	arms.set_blend_shape_value(1,l)
+	arms.set_blend_shape_value(2,r)
 
 # Absolute inclinations in character space. Let the ribcage and base of
 # the neck come forward, then balance the skull independently. The leg
@@ -324,6 +345,7 @@ func walk(seconds:float)->void:
 	# The upper body follows the opposite foot, half a cycle later.
 	if relaxed_posture:_carry(pelvis,a+PI,1.,1.)
 	else:_upright(pelvis,a,transfer,lead,bob)
+	if joint_fit:_elbows(1.)
 	_legs(t,hip,pelvis)
 	rig.force_update_all_bone_transforms()
 

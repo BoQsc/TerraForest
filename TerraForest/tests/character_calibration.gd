@@ -2729,11 +2729,83 @@ func posture_fit(suit,relaxed:bool)->void:
 		check(contacts==2 and support==2,"preserve original contralateral gait")
 		check(forward<.010 and maximum-minimum>.06,"reproduce upright neck and vertical travel")
 
+func joint_fit_check(old,suit)->void:
+	var mesh:ArrayMesh=suit.arms.mesh
+	check(mesh.get_blend_shape_count()==3 and mesh.get_surface_count()==2,"two independent elbow correctives")
+	var head:Array=suit.clothes.surface_get_arrays(suit.clothes.surface_find_by_name("Head_0"))
+	var earlier:Array=old.clothes.surface_get_arrays(old.clothes.surface_find_by_name("Head_0"))
+	var chin:=[INF,INF]
+	var throat:=[INF,INF]
+	var moved:=0
+	for i in head[Mesh.ARRAY_VERTEX].size():
+		var p:Vector3=earlier[Mesh.ARRAY_VERTEX][i]
+		var q:Vector3=head[Mesh.ARRAY_VERTEX][i]
+		if p.y>1.623 and p.distance_to(q)>.00001:moved+=1
+		if absf(p.x)>.008:continue
+		if p.y>1.575 and p.y<1.594:
+			chin[0]=minf(chin[0],p.z)
+			chin[1]=minf(chin[1],q.z)
+		if p.y>1.539 and p.y<1.561:
+			throat[0]=minf(throat[0],p.z)
+			throat[1]=minf(throat[1],q.z)
+	var projection:float=throat[0]-chin[0]
+	var revised:float=throat[1]-chin[1]
+	print("JOINT_FIT chin_to_throat_mm=",projection*1000.," revised_mm=",revised*1000.," upper_face_changed=",moved)
+	check(moved==0 and is_finite(revised) and revised>projection+.005,"jaw separates from throat without moving upper face")
+	var cuff:={}
+	var sewn:=0
+	var drift:=0.
+	var peak:=0.
+	var inset:float=suit.rig.INSET
+	var outline:=[Vector3.ZERO,Vector3.ZERO]
+	for surface in 2:
+		var rows:=mesh.surface_get_arrays(surface)
+		var ref:Array=old.arms.mesh.surface_get_arrays(surface)
+		var poses:=mesh.surface_get_blend_shape_arrays(surface)
+		var points:PackedVector3Array=rows[Mesh.ARRAY_VERTEX]
+		for i in points.size():
+			var p:=points[i]
+			var x:=absf(p.x)+inset
+			if surface==1 and p.x>0. and absf(p.y-1.45)<.006:
+				for k in 3:
+					if absf(x-(.48+.028*k))<.003:
+						outline[0][k]=maxf(outline[0][k],ref[Mesh.ARRAY_VERTEX][i].z)
+						outline[1][k]=maxf(outline[1][k],p.z)
+			if x>.735:drift=maxf(drift,p.distance_to(ref[Mesh.ARRAY_VERTEX][i]))
+			if x>.442 and x<.481:
+				var seam:=[p,rows[Mesh.ARRAY_BONES][4*i],rows[Mesh.ARRAY_WEIGHTS][4*i]]
+				if surface==0:cuff[seam]=true
+				elif cuff.has(seam):sewn+=1
+			for j in [1,2]:
+				var delta:float=poses[j][Mesh.ARRAY_VERTEX][i].distance_to(poses[0][Mesh.ARRAY_VERTEX][i])
+				peak=maxf(peak,delta)
+				if (j==1 and p.x>0.) or (j==2 and p.x<0.) or x<.462 or x>.655:drift=maxf(drift,delta)
+	var heights:=PackedFloat32Array()
+	for samples in outline:
+		check(samples.x>0. and samples.y>0. and samples.z>0.,"sample elbow profile")
+		heights.append((samples.y-.5*(samples.x+samples.z))*1000.)
+	print("JOINT_FIT elbow_relief_mm=",heights)
+	check(heights[1]>.5 and heights[1]<heights[0],"retain a softer elbow tip")
+	var swing:=[0.,0.]
+	var sum_error:=0.
+	for tick in 60:
+		suit.walk(tick*suit.PERIOD/60.)
+		var total:float=suit.arms.get_blend_shape_value(0)
+		for j in 2:
+			var amount:float=suit.arms.get_blend_shape_value(j+1)
+			total+=amount
+			swing[j]=maxf(swing[j],amount)
+		sum_error=maxf(sum_error,absf(total-1.))
+	print("JOINT_FIT sewn=",sewn," correction_mm=",peak*1000.," drift_mm=",drift*1000.," bend=",swing," sum_error=",sum_error)
+	check(sewn>=160 and drift<.00001,"shared cuffs and stationary wrist attachment")
+	check(peak>.002 and peak<.006 and minf(swing[0],swing[1])>.5 and sum_error<.00001,"local elbow response")
+
 # Textured study. Evaluate the same one-second cycle in studio space,
 # then photograph the same instant from three directions before advancing.
 func walk_study(stage:SubViewport,studio:Node3D,camera:Camera3D,receipt:String,proof:bool,combined:Dictionary={})->void:
 	var rig:Skeleton3D=studio.model
 	var posture:="--posture" in OS.get_cmdline_user_args()
+	var joints:="--joint-fit" in OS.get_cmdline_user_args()
 	var before:=OS.get_static_memory_usage()
 	var start:=Time.get_ticks_usec()
 	studio.show_workwear()
@@ -2747,8 +2819,18 @@ func walk_study(stage:SubViewport,studio:Node3D,camera:Camera3D,receipt:String,p
 	check(suit.arms.skin==rig.body.skin and suit.arms.mesh.get_blend_shape_count()==1,"same bones and corrective")
 	if posture:
 		check(rig.narrow_girdle,"posture on fitted skeleton")
-		posture_fit(suit,false)
+		posture_fit(suit,joints)
 		for trial in 2:await anatomy_cost(stage,rig,false,suit)
+		if joints:
+			var earlier=suit
+			studio.joint_fit=true
+			studio.relaxed_posture=true
+			before=OS.get_static_memory_usage()
+			start=Time.get_ticks_usec()
+			studio.show_workwear()
+			suit=studio.workwear
+			print("JOINT_FIT fit_us=",Time.get_ticks_usec()-start," bytes=",OS.get_static_memory_usage()-before)
+			joint_fit_check(earlier,suit)
 		posture_fit(suit,true)
 	var miss:=0.
 	var slide:=0.
@@ -2808,9 +2890,11 @@ func walk_study(stage:SubViewport,studio:Node3D,camera:Camera3D,receipt:String,p
 	var bytes:=0
 	var frames:=4 if proof else 30
 	var shots:=["body","shoulders","profile"] if posture else ["body","shoulders"]
+	if joints:shots=["jaw","forearm","jaw-pair","forearm-pair"]
 	for label in shots:
 		var close:bool=label=="shoulders"
-		var comparison:bool=label=="profile"
+		var comparison:bool=label=="profile" or label.ends_with("-pair")
+		var jaw:bool=label.begins_with("jaw")
 		var tile:=Vector2i(616,548) if close else Vector2i(508,808)
 		if proof:tile=Vector2i(480,428) if close else Vector2i(344,548)
 		var angles:=[0.,-52.,-122.] if close else [24.,90.,151.]
@@ -2821,27 +2905,37 @@ func walk_study(stage:SubViewport,studio:Node3D,camera:Camera3D,receipt:String,p
 			studio.label.show()
 			studio.label.position=Vector2(12,10)
 			studio.label.add_theme_font_size_override("font_size",14 if proof else 20)
+		if joints:
+			tile=Vector2i(528,536) if jaw else Vector2i(470,620)
+			if proof:tile=Vector2i(450,456) if jaw else Vector2i(382,504)
+			if not comparison:angles=[32.,90.,139.] if jaw else [38.,90.,147.]
 		var size:=Vector2i((tile.x+6)*angles.size()-6,tile.y)
 		stage.size=tile
 		var animation:=walk_header(size)
-		for tick in range(-1,frames):
+		for tick in range(-1,0 if joints and comparison else frames):
 			var time:float=-1. if tick<0 else float(tick)*suit.PERIOD/frames
 			var sheet:=Image.create_empty(size.x,size.y,false,Image.FORMAT_RGB8)
 			sheet.fill(Color("19262e"))
 			for col in angles.size():
 				if comparison:
-					suit.relaxed_posture=col==1
-					studio.label.text="Earlier" if col==0 else "Relaxed"
+					if joints:
+						studio.joint_fit=col==1
+						studio.show_workwear()
+					else:suit.relaxed_posture=col==1
+					studio.label.text="Earlier" if col==0 else ("Rebuilt" if joints else "Relaxed")
 				studio.walk_frame(camera,close,angles[col],time)
 				if close:camera.size=.926
+				if joints:studio.frame_joint(camera,jaw)
 				for wait in 2:await RenderingServer.frame_post_draw
 				var image:=stage.get_texture().get_image()
 				image.convert(Image.FORMAT_RGB8)
 				sheet.blit_rect(image,Rect2i(Vector2i.ZERO,tile),Vector2i(col*(tile.x+6),0))
-			var still:=sheet.save_webp_to_buffer(true,.69 if proof else (.94 if tick==-1 else .82))
+			var quality:=.69 if proof else (.94 if tick==-1 else .82)
+			if joints:quality=.80 if proof else (.96 if tick==-1 else .87)
+			var still:=sheet.save_webp_to_buffer(true,quality)
 			if tick<0 or proof:media[label+("-stand" if tick<0 else "-"+str(tick))+".webp"]=still
 			else:walk_frame(animation,still,size,tick,float(suit.PERIOD)/frames)
-		if not proof:media[label+"-walk.webp"]=webp_chunk("RIFF",animation)
+		if not proof and not (joints and comparison):media[label+"-walk.webp"]=webp_chunk("RIFF",animation)
 		if comparison:studio.label.hide()
 	for data in media.values():bytes+=data.size()
 	print("WORKWEAR media_bytes=",bytes," proof=",proof)
@@ -2854,12 +2948,25 @@ func walk_study(stage:SubViewport,studio:Node3D,camera:Camera3D,receipt:String,p
 		suit.reset()
 		return
 	var cap_kib:=(512 if proof else 3520) if posture else (384 if proof else 7168)
+	if joints and not proof:cap_kib=4480
 	check(bytes<cap_kib*1024-4096,"textured study media limit")
 	studio.open_studio()
 	studio.select_view(KEY_W)
 	check(studio.walking and suit.arms.visible,"start studio walk")
 	if posture:
 		studio._process(.27)
+		if joints:
+			studio.select_view(KEY_J)
+			check(not suit.arms.visible and not studio.workwear.joint_fit,"restore earlier arm fit")
+			studio.select_view(KEY_J)
+			check(studio.workwear==suit and studio.walking and is_equal_approx(studio._seconds,.27),"refit while walking")
+			studio.select_view(KEY_N)
+			check(is_equal_approx(studio.camera.size,.388),"follow jaw")
+			studio.select_view(KEY_E)
+			var right_arm:Vector3=studio.camera.position
+			studio.select_view(KEY_L)
+			check(is_equal_approx(studio.camera.size,.495) and studio.camera.position.distance_to(right_arm)>.32,"follow either elbow")
+			studio.select_view(KEY_P)
 		studio.select_view(KEY_P)
 		check(suit.relaxed_posture and studio.walking and is_equal_approx(studio._seconds,.27),"switch posture mid-stride")
 		studio.select_view(KEY_P)
@@ -2883,7 +2990,8 @@ func walk_study(stage:SubViewport,studio:Node3D,camera:Camera3D,receipt:String,p
 		"upper":FileAccess.get_sha256(YARD.get_base_dir().path_join("anatomy/upper_body.gd")),
 		"studio":FileAccess.get_sha256(studio.get_script().resource_path),
 		"workwear":FileAccess.get_sha256(suit.get_script().resource_path),"period":suit.PERIOD,"frames":frames}
-	if posture:record["posture"]="earlier / relaxed"
+	if posture:record["posture"]="relaxed" if joints else "earlier / relaxed"
+	if joints:record["joint_fit"]=FileAccess.get_sha256(YARD.get_base_dir().path_join("anatomy/joint_fit.gd"))
 	var manifest:=JSON.stringify(record,"  ").to_utf8_buffer()
 	check(manifest.size()<=4096,"study manifest limit")
 	if not failures:arm_save(folder,"review.json",manifest,1,{})

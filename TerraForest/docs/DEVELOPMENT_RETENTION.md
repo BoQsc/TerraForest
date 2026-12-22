@@ -236,6 +236,16 @@ receipts through review. Match the private desktop receipt and manifest
 hashes before archiving older material when archive space allows.
 No gameplay, archive or save limit changed.
 
+### Jaw and forearm close-ups
+
+Only the combined posture command with `--joint-fit` can use up to
+6 MiB of captures above 2,190,670,520 bytes and 256 KiB of reports above
+4,297,492,774 bytes. This study reserves 4,480 KiB per full render or
+512 KiB per proof, plus 48 KiB for checks. Retain the comparisons and
+failed receipts for review using the same lifecycle as the shoulder study.
+The [study notes](../issues/h01-world-controls/README.md#jaw-neck-and-forearms)
+link the renders, receipts and reproduction command.
+
 ### Survivor gait study allowance
 
 On 2026-12-22 the maintainer approved an additional 32 MiB of scratch

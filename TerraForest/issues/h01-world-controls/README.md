@@ -14,6 +14,64 @@ or **9** and switch while hanging or swimming. The same choice is available
 under [Player](images/survivor-options.jpg) when the lab addon is active
 in a world. Original remains the world default.
 
+### Jaw, neck and forearms
+
+**Local fitting study on `2b8bafae`, visual review pending.** Start
+[studio.tscn](../../addons/addon_character_calibration/anatomy/studio.tscn)
+with F6 and press **J**. Use **N** to follow the head and **E** to
+follow the elbow. Switch arms with **L**, turn with Left and Right,
+walk with **W** and compare the earlier fit with **J** at any point.
+The playable yard and world remain unchanged.
+
+| Godot close-ups without the cap | Earlier left, rebuilt right | Rebuilt standing | Rebuilt walking |
+|---|---|---|---|
+| Jaw and neck at 32°, 90°, 139° | [Profile](../../.build/survivor-anatomy/20261222T124107296645Z/jaw-pair-stand.webp) | [Standing](../../.build/survivor-anatomy/20261222T124107296645Z/jaw-stand.webp) | [Walking](../../.build/survivor-anatomy/20261222T124107296645Z/jaw-walk.webp) |
+| Right elbow and forearm at 38°, 90°, 147° | [Profile](../../.build/survivor-anatomy/20261222T124107296645Z/forearm-pair-stand.webp) | [Standing](../../.build/survivor-anatomy/20261222T124107296645Z/forearm-stand.webp) | [Walking](../../.build/survivor-anatomy/20261222T124107296645Z/forearm-walk.webp) |
+
+The [surface fit](../../addons/addon_character_calibration/anatomy/joint_fit.gd)
+recesses the throat behind the chin, reshapes the angle below the ear
+and lets the skull carry the jaw separately from the nape. Each elbow
+has its own corrective as the forearm flexes. The new forearm tapers
+from an asymmetric cross section below the rolled cuff into the same
+wrist. The narrower shoulders, relaxed pose, face above the jaw and
+1.4 m/s gait are shared. Each camera follows the joint through 30
+distinct frames in one second. The expression remains fixed. Some
+horizontal shading at the nape and stretched forearm hairs are visible.
+
+In bind space, the sampled chin projects 52.8 mm beyond the throat,
+up from 42.6 mm. The rear elbow tip rises 4.0 mm above the chord
+between samples 28 mm on either side, down from 9.7 mm. Both arm
+correctives peaked at 0.728 weight. All 160 shared cuff samples
+matched and no movement reached the wrist attachment. The foot,
+loop and studio switch checks passed on the private desktop.
+Append `--anatomy-walk --posture --joint-fit` to the shoulder girdle
+command below. The [manifest](../../.build/survivor-anatomy/20261222T124107296645Z/review.json) records the source
+and output hashes.
+
+The [initial check](../../reports/checks/20261222T123723246117Z/console.log) failed type
+inference in the test. The [first fit](../../reports/checks/20261222T123742530993Z/console.log)
+left a notch at the nape. The [next proof](../../reports/checks/20261222T123909234192Z/console.log)
+softened the nape and elbow. The [camera proof](../../reports/checks/20261222T124035678976Z/console.log)
+also checked the new framing controls. The
+[full run](../../reports/checks/20261222T124107296645Z/console.log) timed the same walk twice
+per fit with 600 poses and 48 viewport frames per pass.
+
+| Measurement | Earlier 1 | Earlier 2 | Rebuilt 1 | Rebuilt 2 |
+|---|---:|---:|---:|---:|
+| Thread cycles, millions | 49.43 | 51.05 | 40.03 | 45.62 |
+| Thread CPU ms | 15.625 | 15.625 | 15.625 | 15.625 |
+| Viewport CPU ms | 16.01 | 17.53 | 11.22 | 10.36 |
+| Viewport GPU ms | 81.93 | 29.75 | 69.05 | 76.30 |
+
+All passes reported 1,008 draws, 7,495,968 primitives, 160 retained
+bytes, zero net objects and a shared 172,679,512-byte static peak.
+First construction took 189 ms and 256 ms respectively. Timing varied
+and the launcher tests overlapped part of the full run. Transient
+allocations and GPU memory for the extra blend shapes remain unmeasured.
+Keep this comparison local until repeatable cold construction, pose
+and render costs are established. Review full neck turns and equipment
+grips in the yard before adopting this fit.
+
 ### Relaxed posture
 
 **Fitting studio trial on `b695f6cb`, pending visual review.** From

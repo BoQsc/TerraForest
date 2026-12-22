@@ -54,6 +54,15 @@ class CheckLauncherTests(unittest.TestCase):
         self.assertEqual(planned_report_bytes(posture), 48 * 1024)
         self.assertEqual(arm_studio_bytes(posture), 3520 * 1024)
         self.assertEqual(arm_studio_bytes(posture + ["--proof"]), 512 * 1024)
+        fitted = posture + ["--joint-fit"]
+        for extra, kib in (([], 4480), (["--proof"], 512)):
+            limits = loading_experiment_limits(fitted + extra)
+            self.assertEqual(limits["scratch"], 2190670520 + 6 * 2**20)
+            self.assertEqual(limits["reports"], 4297492774 + 256 * 1024)
+            self.assertEqual(arm_studio_bytes(fitted + extra), kib * 1024)
+            self.assertEqual(planned_report_bytes(fitted + extra), 48 * 1024)
+        for invalid in (combined + ["--joint-fit"], posture + ["--joint-fit=1"], fitted + ["--joint-fit"]):
+            self.assertIsNone(loading_experiment_limits(invalid))
         for invalid in (girdle + ["--posture"], walk + ["--posture"], combined + ["--posture=true"]):
             self.assertIsNone(loading_experiment_limits(invalid))
         for extra, kib in (([], 3520), (["--proof"], 512)):
