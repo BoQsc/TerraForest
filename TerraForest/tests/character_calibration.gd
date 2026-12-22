@@ -4245,7 +4245,253 @@ func bake_survivor() -> void:
 	check(ResourceSaver.save(library,destination,ResourceSaver.FLAG_COMPRESS|ResourceSaver.FLAG_BUNDLE_RESOURCES)==OK,"save mesh library")
 	print("SURVIVOR_BAKE ",meshes.size()," parts ",digest)
 
+# First-person footage comes from the yard camera and the real motor.
+# Two 60 Hz simulation ticks per output frame, regardless of encoder time.
+const HAND_SIZE:=Vector2i(1152,648)
+const HAND_DT:=1./60.
+
+func hand_extent(yard:Node,tag:String)->Rect2:
+	var hand:MeshInstance3D=yard.body.parts["Hand"+tag]
+	var points:PackedVector3Array=hand.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var bounds:=Rect2()
+	var first:=true
+	for point in points:
+		if point.y<.016:continue
+		var uv:Vector2=yard.view.unproject_position(hand.global_transform*point)/Vector2(HAND_SIZE)
+		bounds=Rect2(uv,Vector2.ZERO) if first else bounds.expand(uv)
+		first=false
+	return bounds
+
+func hand_controls(yard:Node)->void:
+	var body:Node3D=yard.body
+	var actor:Node3D=yard.character
+	var hand:MeshInstance3D=body.parts.HandR
+	var left:MeshInstance3D=body.parts.HandL
+	var right_mesh:=hand.mesh
+	var left_mesh:=left.mesh
+	var before:Transform3D=yard.view.global_transform
+	var foot:Transform3D=yard.player.global_transform
+	var normal:Transform3D=hand.transform
+	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
+	var memory:=OS.get_static_memory_usage()
+	var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)
+	var start:PackedInt64Array=meter.thread_work()
+	var usec:=Time.get_ticks_usec()
+	yard.command(KEY_O)
+	var end:PackedInt64Array=meter.thread_work()
+	print("HANDS setup_us=",Time.get_ticks_usec()-usec," cycles=",end[0]-start[0],
+		" retained=",OS.get_static_memory_usage()-memory," objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects)
+	var profile:RefCounted=body.empty_pose
+	if not profile:
+		check(false,"05B toggle")
+		return
+	for p in [[right_mesh,profile.right],[left_mesh,profile.left]]:
+		check(p[0].surface_get_array_len(0)==p[1].surface_get_array_len(0) and
+			p[0].surface_get_array_index_len(0)==p[1].surface_get_array_index_len(0) and
+			p[0].surface_get_material(0)==p[1].surface_get_material(0),"same hand topology and material")
+	var still:=Vector3.ZERO
+	var eye:Transform3D=yard.view.transform
+	var pitch:float=actor.look_pitch
+	body.pose(0.,0.,still,true,true,pitch,0.,eye.origin)
+	check(hand.mesh==profile.right and left.mesh==profile.left,"apply both poses on a stationary tick")
+	var expected:Transform3D=hand.transform
+	check(not normal.is_equal_approx(expected),"05B replaces raised symmetrical wrists")
+	for angle in [-1.4,-.7,0.,.66,1.36]:
+		body.pose(0.,0.,still,true,true,angle,0.,eye.origin)
+		for side in ["L","R"]:
+			var top:Vector3=body.anchors["Shoulder"+side]
+			var elbow:Vector3=body.anchors["Elbow"+side]
+			var wrist:Vector3=body.anchors["Wrist"+side]
+			check(absf(top.distance_to(elbow)-.30)<.0002 and absf(wrist.distance_to(elbow)-.26)<.0002,
+				"05B fixed segment lengths")
+	body.grip(true)
+	body.pose(0.,0.,still,true,true,pitch,0.,eye.origin)
+	check(hand.mesh!=profile.right and left.mesh==left_mesh and body.gripping,"keep item grip")
+	body.grip(false)
+	for special in ["swimming","climbing"]:
+		body.set(special,true)
+		body.pose(0.,0.,still,true,true,pitch,0.,eye.origin)
+		check(hand.mesh==right_mesh and left.mesh==left_mesh,"restore both hands for "+special)
+		body.set(special,false)
+	body.first_person(false)
+	body.pose(0.,0.,still,true,true,pitch,0.,eye.origin)
+	check(hand.mesh==right_mesh and left.mesh==left_mesh,"restore third person")
+	body.first_person(true)
+	body.pose(.21,0.,still,true,false,pitch,0.,eye.origin)
+	check(hand.mesh==right_mesh and left.mesh==left_mesh and body.reach==0.,"lower hands")
+	yard.command(KEY_P)
+	body.pose(.21,0.,still,true,true,pitch,0.,eye.origin)
+	check(not body.human and hand.mesh!=profile.right and normal.is_equal_approx(hand.transform),"H01 unchanged")
+	yard.command(KEY_P)
+	body.pose(0.,0.,still,true,true,pitch,0.,eye.origin)
+	check(hand.mesh==profile.right and expected.is_equal_approx(hand.transform),"restore human pose")
+	yard.command(KEY_O)
+	body.pose(0.,0.,still,true,true,pitch,0.,eye.origin)
+	check(hand.mesh==right_mesh and left.mesh==left_mesh and normal.is_equal_approx(hand.transform),"restore original")
+	check(before==yard.view.global_transform and foot==yard.player.global_transform,"no camera or motor drift")
+
+func hand_cost(stage:SubViewport,yard:Node,enabled:bool)->void:
+	var body:Node3D=yard.body
+	if (body.empty_pose!=null)!=enabled:yard.command(KEY_O)
+	var eye:Transform3D=yard.view.transform
+	body.pose(0.,0.,Vector3.ZERO,true,true,yard.character.look_pitch,0.,eye.origin)
+	var hip:Vector3=body.parts.Pelvis.position
+	var eyes:Vector3=body.parts.Head.position
+	var inputs:=PackedVector4Array()
+	for i in 60:inputs.append(Vector4(0.,sin(TAU*i/60.),.164,1.))
+	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
+	var viewport:=stage.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(viewport,true)
+	for i in 8:await RenderingServer.frame_post_draw
+	var memory:=OS.get_static_memory_usage()
+	var count:=Performance.get_monitor(Performance.OBJECT_COUNT)
+	var start:PackedInt64Array=meter.thread_work()
+	var usec:=Time.get_ticks_usec()
+	for cycle in 24:
+		for state in inputs:body.solve_hands(state,eye,hip,eyes)
+	var elapsed:=Time.get_ticks_usec()-usec
+	var end:PackedInt64Array=meter.thread_work()
+	var retained:=OS.get_static_memory_usage()-memory
+	var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)-count
+	var cpu:=0.
+	var gpu:=0.
+	var draws:=0
+	var primitives:=0
+	for i in range(0,60,2):
+		body.solve_hands(inputs[i],eye,hip,eyes)
+		body.fit_skin()
+		await RenderingServer.frame_post_draw
+		cpu+=RenderingServer.viewport_get_measured_render_time_cpu(viewport)
+		gpu+=RenderingServer.viewport_get_measured_render_time_gpu(viewport)
+		draws+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		primitives+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+	print("HANDS cost 05B=",enabled," poses=1440 cycles=",end[0]-start[0]," cpu_us=",end[1]-start[1]," elapsed_us=",elapsed,
+		" retained=",retained," objects=",objects," frames=30 cpu_ms=",cpu," gpu_ms=",gpu,
+		" draws=",draws," primitives=",primitives," peak=",OS.get_static_memory_peak_usage())
+	check(gpu>0. and draws>0,"measure 05B viewport and draws")
+	RenderingServer.viewport_set_measure_render_time(viewport,false)
+
+
+func hand_review()->void:
+	var args:=OS.get_cmdline_user_args()
+	var receipt:=""
+	for arg in args:
+		if arg.begins_with("--check-evidence-dir="):receipt=arg.trim_prefix("--check-evidence-dir=")
+	var proof:="--proof" in args
+	if receipt.is_empty() or "--isolated-render" not in args or "--yard-review" not in args:
+		check(false,"05B needs the isolated yard runner")
+		return
+	var stage:=SubViewport.new()
+	stage.size=HAND_SIZE
+	stage.own_world_3d=true
+	stage.msaa_3d=Viewport.MSAA_4X
+	stage.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	root.add_child(stage)
+	var yard=load(YARD.get_base_dir().path_join("yard.study.tscn")).instantiate()
+	stage.add_child(yard)
+	yard.set_physics_process(false)
+	yard.set_process(false)
+	yard.hud.get_parent().visible=false
+	yard.command(KEY_P)
+	yard.warp(3)
+	yard.player.reset_at(Vector3(1.35,yard.course.ground(1.35,23.)+.025,23.),PI)
+	yard.character.reset_pose()
+	check(yard.body.human and yard.body.survivor_library==yard.body.STUDY and yard.body.plant_boots,"study human")
+	check(not yard.interactive and yard.player.native==null and yard.character.settings_path.is_empty(),"isolated lab motor")
+	for i in 20:
+		await physics_frame
+		yard.advance(HAND_DT,Vector3.ZERO,false,false,false)
+		yard.character.present(1.)
+	for i in 5:await RenderingServer.frame_post_draw
+	var media:={}
+	media["standard.webp"]=stage.get_texture().get_image().save_webp_to_buffer(true,.92)
+	print("HANDS standard ",hand_extent(yard,"L")," ",hand_extent(yard,"R"))
+	hand_controls(yard)
+	if failures:
+		stage.free()
+		return
+	# Repeat the control first, then alternate to reveal render time drift.
+	for enabled in [false,false,true,false,true,false]:
+		await hand_cost(stage,yard,enabled)
+	# Clear both pose caches after timing and replay the real motor.
+	yard.command(KEY_O)
+	yard.character.reset_pose()
+	for i in 16:
+		await physics_frame
+		yard.advance(HAND_DT,Vector3.ZERO,false,false,false)
+		yard.character.present(1.)
+	var movie:=walk_header(HAND_SIZE)
+	var count:=180
+	var origin:Vector3=yard.player.position
+	var initial:Transform3D=yard.body.parts.HandR.transform
+	var low:=INF
+	var high:=-INF
+	var path_length:=0.
+	var max_travel:=0.
+	var prior:Vector3=yard.body.parts.HandR.position
+	var started:=Time.get_ticks_usec()
+	for n in count:
+		var walking:=n>=30 and n<150
+		for i in 2:
+			await physics_frame
+			var last:Vector3=yard.player.position
+			yard.advance(HAND_DT,Vector3.FORWARD if walking else Vector3.ZERO,false,false,false)
+			path_length+=last.distance_to(yard.player.position)
+		yard.character.present(1.)
+		var wrist:Vector3=yard.body.parts.HandR.position
+		low=minf(low,wrist.y)
+		high=maxf(high,wrist.y)
+		max_travel=maxf(max_travel,prior.distance_to(wrist))
+		prior=wrist
+		if n==0:
+			var left:=hand_extent(yard,"L")
+			var right:=hand_extent(yard,"R")
+			check(absf(left.position.y-.945)<.018 and left.end.x<.18,"05B left edge")
+			check(absf(right.position.x-.58)<.015 and absf(right.position.y-.725)<.015,"05B right silhouette")
+		if proof and n not in [0,37,52,149,179]:continue
+		await RenderingServer.frame_post_draw
+		var image:=stage.get_texture().get_image()
+		if n in [0,37,52,149,179]:
+			print("HANDS frame=",n," ",hand_extent(yard,"L")," ",hand_extent(yard,"R")," speed=",yard.player.stride_speed)
+			media["standing.webp" if n==0 else "frame_%03d.webp"%n]=image.save_webp_to_buffer(true,.94)
+		if not proof:
+			walk_frame(movie,image.save_webp_to_buffer(true,.9),HAND_SIZE,n,1./30.)
+	if not proof:media["walk.webp"]=webp_chunk("RIFF",movie)
+	var bytes:=0
+	for file in media:bytes+=media[file].size()
+	var distance:=origin.distance_to(yard.player.position)
+	print("HANDS travel=",distance," path=",path_length," wrist_y_mm=",(high-low)*1000.," max_step_mm=",max_travel*1000.,
+		" bytes=",bytes," capture_ms=",(Time.get_ticks_usec()-started)/1000,
+		" peak=",OS.get_static_memory_peak_usage())
+	check(high-low>.004 and max_travel<.006,"05B subtle stride response")
+	check(absf(path_length-5.6)<.2 and yard.body.stride==0.,"four seconds at study pace and stop")
+	check(initial.is_equal_approx(yard.body.parts.HandR.transform),"05B settles back to the original rest")
+	check(bytes<(1 if proof else 12)*1024*1024-4096,"05B media reservation")
+	stage.free()
+	if failures:return
+	var folder:="res://.build/survivor-anatomy/".path_join(receipt.replace("\\","/").get_file())
+	if DirAccess.dir_exists_absolute(folder) or DirAccess.make_dir_recursive_absolute(folder)!=OK:
+		check(false,"unique hand capture folder")
+		return
+	var files:={}
+	for file in media:arm_save(folder,file,media[file],12,files)
+	var record:={"run":receipt,"images":files,"proof":proof,"metres":path_length,
+		"fov":75,"size":[HAND_SIZE.x,HAND_SIZE.y],"walk_seconds":4,"physics_hz":60,
+		"study":FileAccess.get_sha256("res://.build/survivor-study.res"),
+		"frames":0 if proof else count,"fps":30,"capture":FileAccess.get_sha256(get_script().resource_path)}
+	for file in ["mannequin","presentation","player_view","yard","motor","anatomy/hand_rest","anatomy/yard_study"]:
+		record[file]=FileAccess.get_sha256(YARD.get_base_dir().path_join(file+".gd"))
+	var manifest:=JSON.stringify(record,"  ").to_utf8_buffer()
+	check(manifest.size()<=4096,"05B manifest")
+	if not failures:arm_save(folder,"review.json",manifest,1,{})
+
+
 func run() -> void:
+	if "--hands-05b" in OS.get_cmdline_user_args():
+		await hand_review()
+		print("CALIBRATION failures=", failures)
+		quit(1 if failures else 0)
+		return
 	if not ResourceLoader.exists(YARD):
 		print("SKIP H01 calibration lab absent")
 		quit()

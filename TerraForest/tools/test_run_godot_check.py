@@ -10,6 +10,21 @@ from run_godot_check import survivor_study_bake, arm_studio_bytes, loading_exper
 
 
 class CheckLauncherTests(unittest.TestCase):
+    def test_empty_hand_review(self):
+        study = ["godot", "--script", "res://tests/character_calibration.gd", "--", "--temporary",
+                 "--check-evidence-dir=a", "--isolated-render", "--yard-review", "--survivor",
+                 "--study-survivor", "--hands-05b"]
+        for flags, mib in (([], 12), (["--proof"], 1)):
+            command = study + flags
+            self.assertEqual(arm_studio_bytes(command), mib * 2**20)
+            self.assertEqual(planned_report_bytes(command), 65536)
+            self.assertEqual(loading_experiment_limits(command), dict(
+                LIMITS, scratch=2205490621 + 16 * 2**20, reports=4297962496 + 512 * 1024))
+        for other in (study + ["--t-pose"], study + ["--hands-05b"], study + ["--proof=no"],
+                      study + ["--abilities"], [a for a in study if a != "--isolated-render"],
+                      study[:-1], ["--hands-05b"] + study[:-1]):
+            self.assertNotEqual((loading_experiment_limits(other) or LIMITS)["scratch"], 2205490621 + 16 * 2**20)
+
     def test_anatomy_allowance(self):
         command = ["godot", "--script", "res://tests/character_calibration.gd", "--", "--temporary",
                    "--check-evidence-dir=fixture", "--isolated-render", "--yard-review", "--survivor",

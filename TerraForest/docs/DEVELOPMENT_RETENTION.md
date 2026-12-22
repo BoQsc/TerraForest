@@ -246,6 +246,17 @@ failed receipts for review using the same lifecycle as the shoulder study.
 The [study notes](../issues/h01-world-controls/README.md#jaw-neck-and-forearms)
 link the renders, receipts and reproduction command.
 
+### 05B empty hands
+
+The isolated character calibration check with `--yard-review --survivor
+--study-survivor --hands-05b` has a study-only allowance of 16 MiB
+above 2,205,490,621 scratch bytes and 512 KiB above 4,297,962,496
+report bytes. Reserve 12 MiB for the 30 fps movie, matched stills and
+manifest, or 1 MiB for `--proof` stills and manifest. Each report reserves
+64 KiB. Preserve [the visual review](../issues/h01-world-controls/README.md#05b-empty-hands)
+in `.build/survivor-anatomy/<receipt>` until reviewed and then archive
+with the matching check. No earlier study allowance is transferred.
+
 ### Upper torso gaze animation
 
 The [uncapped torso review](../issues/h01-world-controls/README.md#upper-torso-gaze)

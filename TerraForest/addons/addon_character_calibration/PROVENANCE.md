@@ -114,6 +114,17 @@ are CC0-1.0. The fitting code, tests and adaptation of the lab's
 `authoring/lab_survivor/neck.gdshader` lid motion are 0BSD. The
 studio reuses the current texture, eyeballs, eyelid loops and rig.
 
+For [05B empty hands](anatomy/hand_rest.gd) TerraForest contributors
+with OpenAI Codex used the existing CC0-1.0 survivor study hand surfaces.
+The user selected 05B from a concept sheet generated in this conversation
+with OpenAI ImageGen. The prompt varied the height and finger curl of
+pose 05 on a forest trail, with a lowered right hand and a sliver of left
+knuckles. The top right concept was used as a visual reference only
+(sheet SHA-256 `4464bf401d6cc8daa4e1b213027c781a64c2106e2bd343ad43ba27ec7266b9aa`).
+No image pixels or new external material were imported. Original pose
+parameters and the [yard captures](../../issues/h01-world-controls/README.md#05b-empty-hands)
+are CC0-1.0. Code and tests are 0BSD.
+
 The [upper torso gaze study](anatomy/torso_gaze.gd) uses the same
 restored survivor and adapts the lab mannequin’s gaze response and
 blink timing to the skinned studio rig. TerraForest contributors with

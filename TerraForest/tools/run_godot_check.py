@@ -24,6 +24,10 @@ from maintain_homestead_captures import fixed_simulation_check, gait_frame_check
 
 
 def loading_experiment_limits(command):
+    if hand_pose_check(command):
+        # 05B only, fixed to measured usage at study intake.
+        return dict(LIMITS, scratch=2205490621 + 16 * 2**20,
+                    reports=4297962496 + 512 * 1024)
     if anatomy_check(command):
         if "--torso-gaze" in command:
             # Approved at intake only for the uncapped torso animation.
@@ -176,6 +180,19 @@ def yard_review_check(command):
             and temporary_player_check(command, "res://tests/character_calibration.gd"))
 
 
+def hand_pose_check(command):
+    if "--hands-05b" not in command or "--" not in command or not yard_review_check(command):
+        return False
+    engine, args = command[:command.index("--")], command[command.index("--")+1:]
+    required = {"--temporary", "--isolated-render", "--yard-review", "--study-survivor",
+                "--survivor", "--hands-05b"}
+    flags = [arg.split("=", 1)[0] for arg in args]
+    return (not set(engine).intersection(required | {"--proof", "--gpu-profile", "--headless"})
+            and len(flags) == len(set(flags)) and required <= set(args)
+            and set(args) - {arg for arg in args if arg.startswith(
+                ("--world-slot=", "--derived-cache=", "--check-evidence-dir="))} <= required | {"--proof"})
+
+
 def anatomy_check(command):
     if not yard_review_check(command) or "--" not in command or "--gpu-profile" in command:
         return False
@@ -283,6 +300,8 @@ def knee_studio_check(command, *, motion=False):
 
 
 def arm_studio_bytes(command):
+    if hand_pose_check(command):
+        return (1 if "--proof" in command else 12) * 2**20
     if anatomy_check(command):
         if "--torso-gaze" in command:
             return (512 if "--proof" in command else 7168) * 1024
@@ -347,6 +366,8 @@ def survivor_study_bake(command):
 
 
 def planned_report_bytes(command):
+    if hand_pose_check(command):
+        return 64 * 1024
     if anatomy_check(command):
         if "--torso-gaze" in command:
             return 40 * 1024
@@ -754,7 +775,9 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     raise ValueError("Full-body motion requires its isolated study review alone")
                 if "--anatomy-review" in command and not anatomy_check(command):
                     raise ValueError("Anatomy review requires its isolated study check alone")
-                if any(flag in command for flag in ("--arm-review", "--knee-review", "--motion-review", "--anatomy-review")):
+                if "--hands-05b" in command and not hand_pose_check(command):
+                    raise ValueError("05B requires the isolated human yard review alone")
+                if any(flag in command for flag in ("--arm-review", "--knee-review", "--motion-review", "--anatomy-review", "--hands-05b")):
                     extra["scratch_bytes"] = extra.get("scratch_bytes", 0) + arm_studio_bytes(command)
                 result['development_storage'] = admit(ROOT, report_bytes=planned_report_bytes(command), world_bytes=world_bytes, limits=loading_experiment_limits(command), **extra)
             if any(str(arg).startswith('--lab-run-id=') for arg in command) and '--lab-visual-only' not in command and '--lab-wait-idle' not in command:

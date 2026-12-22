@@ -13,6 +13,15 @@ left of H01 while selected. **V** shows the back of the character and
 **F** raises or lowers the hands. Both models use the same eye height,
 camera, movement, collision shape and held item.
 
+To try [05B empty hands](../../issues/h01-world-controls/README.md#05b-empty-hands),
+open [yard.study.tscn](yard.study.tscn) with **F6**. Select the human
+with **P** if needed, face forward in first person, and use **F** if the
+hands are lowered. Press **O** to compare the standard pose with 05B.
+At **4** follow the forest trail with **W**. The target frame uses a
+75° vertical FOV at 16∶9. The toggle lasts for this session and applies
+only to the empty hands of the [study human](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear).
+Carrying an item, swimming, climbing and third person use their usual poses.
+
 Open [anatomy/studio.tscn](anatomy/studio.tscn) with **F6** for the
 [uncapped skeletal human](../../issues/h01-world-controls/README.md#anatomy-and-skeleton).
 Press **W** to start or stop the [textured walk](../../issues/h01-world-controls/README.md#textured-walk)

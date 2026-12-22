@@ -6,6 +6,17 @@ movement on the existing player body. Its course stays in the yard. The
 guide records local checks, timing evidence and remaining verification
 for travel, multiplayer handoff and exported installations.
 
+The [05B empty-hand pose](../issues/h01-world-controls/README.md#05b-empty-hands)
+is an opt-in comparison in the playable human study yard. Check the
+silhouette and walking motion at the user's FOV before deciding whether
+to adapt it to the installed survivor. Promotion needs equivalent finger
+weights, stable CPU/GPU cost and a world replay including item changes.
+
+The [upper torso gaze loop](../issues/h01-world-controls/README.md#upper-torso-gaze)
+shows the restored face in motion from three perspective angles. It stays
+in the fitting studio pending visual review and a playable rig comparison
+covering the added pose work, higher GPU timings and transient allocations.
+
 The [survivor’s restored portrait](../issues/h01-world-controls/README.md#survivor-facial-identity)
 is ready for visual review in the fitting studio. The original brow,
 cheek and mouth contours have been fitted to the current moving eyes.

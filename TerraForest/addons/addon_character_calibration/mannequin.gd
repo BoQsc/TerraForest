@@ -35,6 +35,14 @@ var _old_eye:=Vector3.ZERO
 # below the view. Fingertips reach into the lower corners of the image.
 const WRIST_CENTRE:=Vector3(0,-.226,-.268)
 const WRIST_SIDE:=.18
+# Optional optical wrist frames and fitted meshes supplied by the yard.
+var empty_pose:RefCounted:
+    set(profile):
+        if not profile and human:
+            parts.HandL.mesh=_survivor.HandL
+            if not gripping:parts.HandR.mesh=_survivor.HandR
+        empty_pose=profile
+        _can_reuse=false
 const UPPER_SHELLS:=["UpperArmL","UpperArmR","ForearmL","ForearmR","HandL","HandR","Torso","Neck"]
 var arm_state:=Vector4.ZERO # crouch, gait, arm swing amplitude, amount raised
 var gripping:=false
@@ -328,6 +336,9 @@ func _fit_arm(sleeve:MeshInstance3D,elbow:Node3D,hand:MeshInstance3D,out:Vector3
     sleeve.set_instance_shader_parameter(&"joint_end",Vector4(end.x,end.y,end.z,end.w))
     hand.set_instance_shader_parameter(&"joint_turn",Vector4(fore.x,fore.y,fore.z,fore.w))
 
+func open_right_hand()->Mesh:
+    return _survivor.HandR
+
 func grip(enabled:bool) -> void:
     if enabled==gripping:return
     if not _closed_hand and not human:
@@ -615,6 +626,13 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
     pose_reused=still and _can_reuse and grounded==_old_ground and local_view==_old_local and duck==_old_duck and pitch==_old_pitch and reach==_old_reach and (not local_view or reach==0.0 or optical_eye==_old_eye) and foot_y[0]==_old_left and foot_y[1]==_old_right
     if on_steps:pose_reused=false
     if pose_reused: return
+    if empty_pose and human:
+        var active:=local_view and not special and not gripping and reach>0.
+        var left:Mesh=empty_pose.left if active else _survivor.HandL
+        if parts.HandL.mesh!=left:parts.HandL.mesh=left
+        if not gripping:
+            var right:Mesh=empty_pose.right if active else _survivor.HandR
+            if parts.HandR.mesh!=right:parts.HandR.mesh=right
     _can_reuse=still
     if still:
         _old_local=local_view
@@ -772,6 +790,7 @@ static func _shoulders(hip:Vector3,rest:Vector3,goal:Vector3) -> Vector3:
 func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=false) -> void:
     var duck:=state.x
     var amount:=state.w
+    var casual:=empty_pose!=null and human and not gripping and not swimming and not climbing
     # Keep gait in the actual pelvis and legs. The virtual upright hip
     # supplies a stable shoulder arc while the raised arms are in view.
     var upright:=Vector3(0,S.HIP-.62*duck,hip.z)
@@ -791,6 +810,10 @@ func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=
         var relaxed:=top+(_swing(side,beat,state.z,duck) if natural else
             Vector3(side*.085,-.522+.068*absf(beat)+.14*duck,-.079+beat*state.z-.235*duck))
         var goal:=centre+Vector3(WRIST_SIDE*side,0,0)
+        var optical:Transform3D
+        if casual:
+            optical=empty_pose.wrist(side,beat)
+            goal=eye*optical.origin
         if climbing:goal+=Vector3(0,.19+.16*beat,-.08)
         if swimming:goal+=Vector3(side*.06,.025+.075*beat,-.07-.065*beat)
         # Guide the wrist out around the elbow when blending from a
@@ -799,10 +822,11 @@ func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=
         path.z-=maxf(0.0,path.z-top.z+.22)*4.0*amount*(1.0-amount)
         var wrist:=top+(path-top).limit_length(S.ARM+S.FOREARM-.001)
         var pole:=_arm_pole(side,amount) if natural else Vector3(.51*side,-1,.78)
+        if casual:pole=pole.lerp(empty_pose.elbow(side),amount)
         var elbow:=hinge(top,wrist,pole,S.ARM,S.FOREARM)
         bone("UpperArm"+tag,top,elbow)
         bone("Forearm"+tag,elbow,wrist)
-        var raised:=frame(Vector3(-.25*side,.60,-.79))*Basis(Vector3.UP,-side*.37)
+        var raised:=optical.basis if casual else frame(Vector3(-.25*side,.60,-.79))*Basis(Vector3.UP,-side*.37)
         if side>0 and gripping:raised=frame(Vector3(.17,.18,-1),TOOL_GRIP)
         elif swimming:raised=frame(Vector3(0,-.18,-1))
         var palm:=eye.basis*raised

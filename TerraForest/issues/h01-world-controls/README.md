@@ -14,6 +14,69 @@ or **9** and switch while hanging or swimming. The same choice is available
 under [Player](images/survivor-options.jpg) when the lab addon is active
 in a world. Original remains the world default.
 
+### 05B empty hands
+
+**Playable study, visual review pending.** The player preferred 05B's
+low right hand and barely visible left knuckles after rejecting poses that
+looked aggressive. Run [yard.study.tscn](../../addons/addon_character_calibration/yard.study.tscn)
+with F6 and the [study bake](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear)
+present. Select the human with **P** if needed, raise empty hands with
+**F** if lowered and press **O** to toggle 05B. Walk with **W** at **4**.
+The option is local to the study session. H01, third person, holding an
+item, climbing and swimming use their usual poses.
+
+| First person at 75° vertical FOV, 16∶9 | What to check |
+|---|---|
+| [Standard](../../.build/survivor-anatomy/20261222T152834289299Z/standard.webp) and [05B](../../.build/survivor-anatomy/20261222T152834289299Z/standing.webp) | Same lens, position and lighting. Check the thumb opening, palm tilt and left edge. |
+| [Normal-speed walk](../../.build/survivor-anatomy/20261222T152834289299Z/walk.webp) | 1 s standing, 4 s walking on the trail, 1 s settling. Playback repeats from the original location. |
+| [Stride A](../../.build/survivor-anatomy/20261222T152834289299Z/frame_037.webp), [stride B](../../.build/survivor-anatomy/20261222T152834289299Z/frame_052.webp), [stop](../../.build/survivor-anatomy/20261222T152834289299Z/frame_179.webp) | Check gentle opposite motion and return to rest. |
+
+[HandRest](../../addons/addon_character_calibration/anatomy/hand_rest.gd)
+fits the survivor's two open meshes once on demand and keeps the original
+materials. The [arm solver](../../addons/addon_character_calibration/mannequin.gd)
+uses the same optical frame and gait phase at physics and presentation time.
+The [first fit](../../.build/survivor-anatomy/20261222T151851082931Z/standing.webp)
+showed fingertips instead of left knuckles. The [second](../../.build/survivor-anatomy/20261222T152037084535Z/standing.webp)
+showed too much left hand. [Wrist rotation](../../.build/survivor-anatomy/20261222T152129935697Z/standing.webp),
+[both hands](../../.build/survivor-anatomy/20261222T152325283642Z/standing.webp),
+[finger curl](../../.build/survivor-anatomy/20261222T152454625085Z/standing.webp),
+[thumb opening](../../.build/survivor-anatomy/20261222T152630185955Z/standing.webp)
+and [final proof](../../.build/survivor-anatomy/20261222T152735854254Z/standing.webp)
+remain available. The thumb and index are more angular than the concept.
+The projected mesh bounds at rest start 72.7% down on the right, 95.2%
+on the left. The right edge of the central trail remains clear.
+
+The [isolated check](../../reports/checks/20261222T152834289299Z/console.log) exercised
+the pose switches, segment lengths over five pitches and the same camera
+and motor on both sides of the toggle. This checked the grip and traversal
+pose flags directly. At the 1.4 m/s study pace the motor covered 5.609 m.
+The right wrist rose and fell over a 4.91 mm range, then returned to rest.
+The [manifest](../../.build/survivor-anatomy/20261222T152834289299Z/review.json) records the source and media hashes.
+All 180 frames decoded at 30 fps over 6,000 ms. With sufficient
+[approved storage](../../docs/DEVELOPMENT_RETENTION.md#05b-empty-hands),
+append `--proof` for selected stills or reproduce the full capture with
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 210 --require "CALIBRATION failures=0" -- --yard-review --survivor --study-survivor --hands-05b
+```
+
+| Recorded order | Standard | Standard | 05B | Standard | 05B | Standard |
+|---|---:|---:|---:|---:|---:|---:|
+| Thread cycles in millions for 1,440 solves | 25.91 | 27.97 | 34.35 | 25.97 | 28.97 | 29.04 |
+| Elapsed µs per solve | 7.70 | 7.86 | 10.18 | 7.62 | 8.58 | 8.20 |
+| CPU render ms for 30 frames | 6.24 | 6.55 | 6.32 | 6.00 | 6.02 | 6.52 |
+| GPU ms for 30 frames | 21.00 | 40.85 | 45.27 | 51.93 | 54.05 | 55.62 |
+
+First selection used 2.415 ms, 5,992 retained bytes and three net objects.
+Each pass replayed 24 identical cycles of 60 solves with 160 retained bytes,
+zero net objects, 1,590 draws and 5,706,480 primitives for the rendered cycle.
+Static peak was 179,132,492 bytes before encoding. Thread CPU time was
+quantized to 0 or 15,625 µs. Transient allocations are unmeasured.
+The pose cost rose and GPU timings drifted across both modes. Keep this
+experimental pending visual review and a stable comparison. The installed
+human lacks the fitted finger weights. Before world use, verify that fit,
+measure costs in play and replay item and traversal transitions in a world.
+
 ### Upper torso gaze
 
 **Studio only, awaiting visual review.** [Watch the 7.2 second loop](../../.build/survivor-anatomy/20261222T143934073423Z/look-around.webp)
@@ -49,8 +112,8 @@ additional bones. The thread CPU timer read zero at this resolution.
 Each pass recorded 1,566 draws, 12,575,412 primitives, 160 retained bytes,
 zero net objects and a static peak of 177,079,193 bytes. Transient allocations
 remain unmeasured. Separate capture took 31.684 s for 6,711,070 media bytes.
-The extra pose work and higher, variable GPU totals keep this local and
-uncommitted. Before considering gameplay, review likeness and motion,
+The extra pose work and higher, variable GPU totals keep the motion
+in the studio. Before considering gameplay, review likeness and motion,
 then profile the playable rig including transient allocations and repeat
 the comparison at matching cost.
 
