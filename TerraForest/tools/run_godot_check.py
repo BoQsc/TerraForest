@@ -24,6 +24,11 @@ from maintain_homestead_captures import fixed_simulation_check, gait_frame_check
 
 
 def loading_experiment_limits(command):
+    # Approved 2026-12-22 for the lab survivor gait review alone. These
+    # are cumulative ceilings, independent of the number of captures.
+    if "--gait-study" in command and knee_studio_check(command, motion=True):
+        return dict(LIMITS, reports=LIMITS['reports'] + 2 * 2**20,
+                    scratch=LIMITS['scratch'] + 32 * 2**20)
     # Explicit maintainer approval, 2026-12-02: +8 MiB reports for this loading
     # experiment only. Other check families retain their normal report cap.
     if "res://tests/forest_startup.gd" in command or "--startup-pipeline-probe" in command or ("res://tests/startup_benchmark.gd" in command and "--benchmark-complete-load" in command):
@@ -121,6 +126,50 @@ def yard_review_check(command):
             and temporary_player_check(command, "res://tests/character_calibration.gd"))
 
 
+def knee_studio_check(command, *, motion=False):
+    if not yard_review_check(command) or "--" not in command or "--gpu-profile" in command:
+        return False
+    flags = {arg.split("=", 1)[0] for arg in command[command.index("--")+1:]}
+    required = {"--temporary", "--check-evidence-dir", "--isolated-render", "--yard-review",
+                "--survivor", "--t-pose", "--study-survivor"}
+    if motion:
+        required.add("--motion-review")
+        if "--gait-study" in command:
+            required.add("--gait-study")
+            if "--no-captures" in command:
+                required.add("--no-captures")
+                if "--motion-action" in flags:
+                    return False
+        if "--motion-action" in flags:
+            names = [arg for arg in command[command.index("--")+1:] if arg.startswith("--motion-action=")]
+            if len(names) != 1 or names[0].split("=", 1)[1] not in ("walk", "crouch", "up", "down"):
+                return False
+            required.add("--motion-action")
+        return required <= flags <= required | {"--world-slot", "--derived-cache"}
+    required.add("--knee-review")
+    return required <= flags <= required | {"--world-slot", "--derived-cache", "--arm-preview", "--no-captures", "--plant-review"}
+
+
+def arm_studio_bytes(command):
+    if knee_studio_check(command, motion=True):
+        if "--gait-study" in command:
+            return 0 if "--no-captures" in command else 12 * 2**20
+        if any(arg.startswith("--motion-action=") for arg in command[command.index("--")+1:]):
+            return 1320 * 1024  # One full-length action and its manifest.
+        return 3800 * 1024  # Cumulative hard limit on the four loops, still and receipt manifest.
+    if knee_studio_check(command):
+        if "--no-captures" in command:
+            return 0
+        if "--plant-review" in command:
+            # Two sheets, up to three compressed WebPs and a bounded JSON manifest.
+            return (2 if "--arm-preview" in command else 8) * 2**20 + 64 * 2**10
+        return (5 if "--arm-preview" in command else 26) * 2**20  # Two sheets, manifest and three 7 MiB loops.
+    if (yard_review_check(command) and "--arm-review" in command
+            and "--no-captures" not in command and "--t-pose" in command):
+        return 32 * 2**20  # Two sheets, walking strip, looping WebP and receipt in .build.
+    return 0
+
+
 def survivor_study_bake(command):
     return ("--bake-survivor" in command and "--study-survivor" in command
             and "--headless" in command and "--gpu-profile" not in command
@@ -128,7 +177,19 @@ def survivor_study_bake(command):
 
 
 def planned_report_bytes(command):
+    if knee_studio_check(command, motion=True):
+        if "--gait-study" in command:
+            return 160 * 1024
+        if any(arg.startswith("--motion-action=") for arg in command[command.index("--")+1:]):
+            return 56 * 1024  # The complete set used 34 KiB in the check receipt and two logs.
+        return 80 * 1024  # Brief pose log, no benchmarks. The longer stair check measured 55 KiB.
+    if knee_studio_check(command):
+        if "--plant-review" in command:
+            return 128 * 2**10  # Two short logs plus the receipt. Full stair review measured 55 KiB.
+        return 256 * 2**10  # Compact console, engine log and receipt. All studio media go to scratch.
     if survivor_study_bake(command):
+        if "--refresh-knees" in command:
+            return 256 * 2**10  # Reimport from the verified knee control's GLB. Same 6 MiB reservation.
         return 512 * 2**10  # Receipt and logs. The candidate library lives in .build.
     if "--bake-survivor" in command:
         if not temporary_player_check(command, "res://tests/character_calibration.gd"):
@@ -137,6 +198,12 @@ def planned_report_bytes(command):
             return 11 * 2**19  # Existing <=5.25 MiB library, bounded shader replacement and receipt.
         return 6 * 2**20  # Two lossless textures, compressed face and detail maps, joint meshes and logs.
     if yard_review_check(command) and "--gpu-profile" not in command:
+        # The arm studio writes media only to its separately admitted
+        # scratch directory. The ability test can skip its three JPEGs.
+        args = command[command.index("--")+1:] if "--" in command else []
+        if ({"--arm-review", "--t-pose", "--survivor"}.issubset(args)
+                or ("--t-pose" not in command and {"--abilities", "--no-captures"}.issubset(args))):
+            return 512 * 2**10  # Same receipt and log budget as the study bake.
         return 2**20  # Up to 512 KiB of yard or mannequin previews, logs and receipt.
     if player_view_compare_check(command) and "--gpu-profile" not in command:
         return 2 * 2**20  # Read-only world, up to three 300 KiB JPEGs, logs and receipt.
@@ -497,6 +564,12 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                 extra = {"scratch_bytes": 17 * 2**20} if "--blackridge-store-check" in command else {}
                 if survivor_study_bake(command):
                     extra["scratch_bytes"] = extra.get("scratch_bytes", 0) + 6 * 2**20
+                if "--knee-review" in command and not knee_studio_check(command):
+                    raise ValueError("Knee studio requires the isolated study review and no other capture modes")
+                if "--motion-review" in command and not knee_studio_check(command, motion=True):
+                    raise ValueError("Full-body motion requires its isolated study review alone")
+                if "--arm-review" in command or "--knee-review" in command or "--motion-review" in command:
+                    extra["scratch_bytes"] = extra.get("scratch_bytes", 0) + arm_studio_bytes(command)
                 result['development_storage'] = admit(ROOT, report_bytes=planned_report_bytes(command), world_bytes=world_bytes, limits=loading_experiment_limits(command), **extra)
             if any(str(arg).startswith('--lab-run-id=') for arg in command) and '--lab-visual-only' not in command and '--lab-wait-idle' not in command:
                 # Admission/retention can take time. Recheck immediately before

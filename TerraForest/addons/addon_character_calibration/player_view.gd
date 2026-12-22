@@ -22,6 +22,7 @@ var _fov_override := 0
 var _scene_fov := S.FOV
 var player:Motor
 var body:Figure
+var step_provider:Callable
 var held_item:=0
 var held_visual:MeshInstance3D
 const TOOL_FRAME:=Basis(Vector3.DOWN,Vector3.RIGHT,Vector3.BACK)
@@ -252,6 +253,7 @@ func reset_pose() -> void:
     body.stride=0.0
     body.reach=0.0
     body.foot_y=[0.0,0.0]
+    body.on_steps=false
     crouch_blend=0
     player.resting=false
     stance_height=S.LOW_EYE if player.duck else eye_target
@@ -343,7 +345,9 @@ func sample(dt:float) -> Vector3:
             var hit := player.ray(path,path+fwd*.75)
             if not hit.is_empty():
                 wall = maxf(wall,clampf((.72-path.distance_to(hit.position))/.26,0,1))
-    for i in 2:
+    body.on_steps=body.human and body.plant_boots and player.supported and not traversing \
+        and step_provider.is_valid() and step_provider.call(player,body)
+    for i in (0 if body.on_steps else 2):
         var y := 0.0
         if player.supported:
             var ankle:Vector3 = player.to_global(body.anchors[SOLES[i]])

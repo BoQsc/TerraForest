@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 from run_godot_check import command_for, execute, verify_pack_native, planned_report_bytes, retain_object_captures
-from run_godot_check import survivor_study_bake
+from run_godot_check import survivor_study_bake, arm_studio_bytes, loading_experiment_limits, LIMITS
 
 
 class CheckLauncherTests(unittest.TestCase):
@@ -15,6 +15,51 @@ class CheckLauncherTests(unittest.TestCase):
                 "--check-evidence-dir=fixture", "--isolated-render", "--yard-review"]
         self.assertEqual(planned_report_bytes(args), 2**20)
         self.assertEqual(planned_report_bytes(args + ["--survivor"]), 2**20)
+        arms = args + ["--survivor", "--t-pose", "--study-survivor", "--arm-review"]
+        self.assertEqual(arm_studio_bytes(arms), 32*2**20)
+        knees = arms[:-1] + ["--knee-review"]
+        motion = arms[:-1] + ["--motion-review"]
+        self.assertEqual(planned_report_bytes(motion), 80*1024)
+        self.assertEqual(arm_studio_bytes(motion), 3800*1024)
+        gait = motion + ["--gait-study"]
+        approved = dict(LIMITS, reports=LIMITS['reports'] + 2*2**20, scratch=LIMITS['scratch'] + 32*2**20)
+        for variant in (gait, gait + ["--no-captures"], gait + ["--motion-action=walk"]):
+            self.assertEqual(loading_experiment_limits(variant), approved)
+            self.assertEqual(planned_report_bytes(variant), 160*1024)
+        self.assertEqual(arm_studio_bytes(gait), 12*2**20)
+        self.assertEqual(arm_studio_bytes(gait + ["--no-captures"]), 0)
+        for invalid in (motion, gait + ["other.gd"], gait + ["--arm-review"], gait + ["--bake-survivor"],
+                        gait + ["--motion-action=up", "--no-captures"], arms + ["--gait-study"]):
+            self.assertIsNone(loading_experiment_limits(invalid))
+        single = motion + ["--motion-action=down"]
+        self.assertEqual(planned_report_bytes(single), 56*1024)
+        self.assertEqual(arm_studio_bytes(single), 1320*1024)
+        self.assertEqual(arm_studio_bytes(single + ["--motion-action=up"]), 0)
+        self.assertEqual(arm_studio_bytes(motion + ["--motion-action=invalid"]), 0)
+        for extra in ("--no-captures", "--arm-preview", "--plant-review", "--knee-review", "other.gd"):
+            self.assertEqual(arm_studio_bytes(motion + [extra]), 0)
+            self.assertGreater(planned_report_bytes(motion + [extra]), 80*1024)
+        self.assertEqual(arm_studio_bytes(knees), 26*2**20)
+        self.assertEqual(arm_studio_bytes(knees + ["--arm-preview"]), 5*2**20)
+        self.assertEqual(arm_studio_bytes(knees + ["--no-captures"]), 0)
+        plant = knees + ["--plant-review"]
+        self.assertEqual(planned_report_bytes(plant), 128*2**10)
+        self.assertEqual(arm_studio_bytes(plant), 8*2**20+64*2**10)
+        self.assertEqual(arm_studio_bytes(plant + ["--arm-preview"]), 2*2**20+64*2**10)
+        self.assertEqual(arm_studio_bytes(plant + ["--no-captures"]), 0)
+        self.assertEqual(planned_report_bytes(knees), 256*2**10)
+        for invalid in [knees[:-1], knees + ["--bake-survivor"], knees + ["other.gd"], knees + ["--gpu-profile"]]:
+            self.assertEqual(arm_studio_bytes(invalid), 0)
+            self.assertGreater(planned_report_bytes(invalid), 256*2**10)
+        self.assertEqual(planned_report_bytes(arms), 512*2**10)
+        self.assertEqual(planned_report_bytes(arms + ["--no-captures"]), 512*2**10)
+        self.assertEqual(planned_report_bytes(arms[:-1]), 2**20)
+        self.assertEqual(planned_report_bytes(args + ["--abilities", "--no-captures"]), 512*2**10)
+        self.assertEqual(planned_report_bytes(args + ["--abilities"]), 2**20)
+        self.assertEqual(planned_report_bytes(args + ["--no-captures"]), 2**20)
+        self.assertEqual(planned_report_bytes(args + ["--abilities", "--no-captures", "--t-pose"]), 2**20)
+        for invalid in (arms[:-1], arms + ["--no-captures"], arms + ["other.gd"], arms + ["--check-evidence-dir=other"]):
+            self.assertEqual(arm_studio_bytes(invalid), 0)
         self.assertEqual(planned_report_bytes(args[:-2] + ["--headless", "--bake-survivor"]), 6*2**20)
         refresh = args[:-2] + ["--headless", "--bake-survivor", "--refresh-neck"]
         self.assertEqual(planned_report_bytes(refresh), 11*2**19)
@@ -22,6 +67,8 @@ class CheckLauncherTests(unittest.TestCase):
         study = args[:-2] + ["--headless", "--bake-survivor", "--study-survivor"]
         self.assertTrue(survivor_study_bake(study))
         self.assertEqual(planned_report_bytes(study), 512*2**10)
+        self.assertEqual(planned_report_bytes(study + ["--refresh-knees"]), 256*2**10)
+        self.assertGreater(planned_report_bytes(study[:-1] + ["--refresh-knees"]), 256*2**10)
         for invalid in [study + ["other.gd"], study + ["--gpu-profile"], study[:-1]]:
             self.assertFalse(survivor_study_bake(invalid))
             self.assertGreaterEqual(planned_report_bytes(invalid), 6*2**20)

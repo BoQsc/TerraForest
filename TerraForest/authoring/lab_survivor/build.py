@@ -10,8 +10,10 @@ from math import cos, exp, pi, sin, sqrt
 from pathlib import Path
 import struct
 import sys
+import zlib
 
 import numpy as np
+import lower_body
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGET = Path(__file__).with_name("survivor.glb")
@@ -21,6 +23,7 @@ DETAIL = "887851dcd1b167c2003c793937b7763b247a57b795de4a882ef292d85a91cb36"
 FACE = "f1440985eb669b69a43a3ca554045c07f8f06ca9765886d92f8416bc72e51854"
 SIZE = 1254
 SCALE = .001
+PLAID = 4
 HEAD_SIDES = 48
 EYES = np.array([0,1680,0])
 SHOULDERS = np.array([0,1450,0])
@@ -110,6 +113,8 @@ class Part:
         # Form a UV seam only after generating continuous geometry normals.
         data,faces=self.arrays()
         if not self.detail:
+            if self.material==PLAID:
+                unwrap_sleeve(data,faces)
             yield self.material,data,faces
             return
         covered=np.isin(faces,list(self.detail)).all(axis=1)
@@ -371,14 +376,6 @@ def neck_surface():
             ring.append((p,paint))
         rings.append(ring)
     return rings
-
-
-def pelvis():
-    hip = Part("Pelvis", (0,980,0))
-    hip.loft([(-123,61,89,0,0,638),(-100,142,119,8,0,627),(-68,178,132,9,0,608),
-              (-19,182,134,8,0,579),(20,174,132,6,0,560),(48,158,119,6,0,557)],
-             lambda a,b,v,p: uv(627-a*(86 if v>620 else 111),v) if b>=0
-             else uv(585+a*35,v,.94), 28,.84)
 
 
 def ear(head,side):
@@ -909,40 +906,189 @@ def face(neck):
     hat.grid(rows,close=False,caps=False)
 
 
+def woven_plaid():
+    """Original seamless 56 mm flannel repeat. One RGB swatch shared by both sleeves."""
+    size=128
+    y,x=np.indices((size,size))
+    def stripe(t):
+        # Paired narrow warp threads border the wide check.
+        d=abs((t+64)%128-64)
+        return (-10*np.clip(19-d,0,1)-12*np.clip(5-d,0,1)
+                +11*np.clip(2-abs(d-13),0,1)-8*np.clip(2-abs(d-25),0,1)
+                +6*np.clip(d-38,0,1)+13*np.clip(2-abs(d-51),0,1)
+                -7*np.clip(3-abs(d-56),0,1))
+    # Offset a 2/2 twill by one thread on each pass. Mild, deterministic
+    # variation between yarns breaks up the grid at close range.
+    warp=stripe(x+.54*np.sin(y*pi/32)+.37*np.sin(y*pi/8))
+    weft=stripe(y+.62*np.sin(x*pi/64)+.41*np.sin(x*pi/16))
+    grain=np.random.default_rng(42)
+    yarn=grain.normal(0,2.1,(1,size))+grain.normal(0,2.1,(size,1))
+    crossing=((x+y)%4<2)*2.-1
+    dye=warp+weft+crossing*(4+.32*(warp-weft))+yarn+grain.normal(0,3.8,(size,size))
+    rgb=np.clip([75,69,63]+dye[:,:,None]*[1,.89,.76],0,255).astype('u1')
+    return rgb_tile(rgb)
+
+
+def rgb_tile(rgb):
+    size=rgb.shape[0]
+    assert rgb.shape==(size,size,3)
+    def chunk(name,payload):
+        return struct.pack('>I',len(payload))+name+payload+struct.pack('>I',zlib.crc32(name+payload))
+    rows=b''.join(b'\0'+row.tobytes() for row in rgb)
+    return (b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',size,size,8,2,0,0,0))
+            +chunk(b'IDAT',zlib.compress(rows,9))+chunk(b'IEND',b''))
+
+
+def sleeve_pattern():
+    # Half of a flat sleeve pattern in mm, measured across the dropped
+    # shoulder at 30 degree intervals. Fit the crown on the bias and keep
+    # six checks around the straight sleeve. Mirror over the outer ridge.
+    panel = np.array([
+        [0,  0,58,102,134,148,159,168, -375,-358,-326,-279,-240,-206,-177],
+        [1,  0,54, 96,128,143,156,168, -337,-323,-291,-245,-218,-190,-159],
+        [3,  0,47, 86,114,133,151,168, -288,-279,-256,-222,-201,-175,-146],
+        [4,  0,39, 73,106,129,149,168, -258,-253,-237,-211,-189,-166,-141],
+        [5,  0,34, 65, 98,123,146,168, -221,-218,-209,-195,-175,-155,-135],
+        [6,  0,31, 61, 94,120,143,168, -188,-187,-184,-178,-162,-145,-129],
+        [7,  0,31, 62, 95,121,143,168, -158,-159,-161,-162,-150,-137,-123],
+        [8,  0,33, 65, 98,123,145,168, -132,-134,-140,-145,-137,-126,-114],
+        [9,  0,33, 65, 96,122,144,168, -109,-111,-117,-122,-117,-109,-101],
+        [10, 0,31, 61, 90,116,142,168,  -88, -90, -94, -98, -97, -94, -89],
+        [12, 0,30, 58, 85,113,141,168,  -44, -44, -46, -48, -48, -46, -44],
+        [13, 0,29, 56, 84,112,140,168,  -27, -27, -27, -29, -28, -26, -25],
+        [15, 0,28, 56, 84,112,140,168,    0,   0,   0,   0,   0,   0,   0]])
+    pattern=np.array([np.interp(np.arange(16),panel[:,0],c)
+                      for c in panel.T[1:]]).T.reshape(16,2,7)
+    half=np.array([[np.interp(np.arange(13),np.arange(0,13,2),c) for c in row]
+                   for row in pattern]).transpose(0,2,1)
+    roll=np.zeros((8,13,2))
+    roll[:,:,0]=14*np.arange(13)
+    roll[:,:,1]=np.array([9,17,24,36,39,44,51,60])[:,None]
+    return np.concatenate([half,roll])
+
+
+def unwrap_sleeve(data,faces):
+    # Cut only the inner seam after generating normals on the continuous
+    # surface. The two sides of the cut have identical thread phase.
+    panel=sleeve_pattern()
+    uv=np.concatenate([panel[:,12:0:-1]*[-1,1],panel],axis=1)
+    assert np.allclose(uv[:,24]-uv[:,0],[336,0])
+    count=len(data['POSITION'])
+    seam=np.arange(0,count,24)
+    assert count==24*len(uv)
+    for name,attribute in data.items():
+        data[name]=np.concatenate([attribute,attribute[seam]])
+    coords=uv/56+[3.14,7.36]
+    data["TEXCOORD_0"]=np.concatenate([coords[:,:24].reshape(-1,2),coords[:,24]])
+    # Keep both hidden cap fans intact. Redirect each closing quad to
+    # the duplicated column so no triangle crosses the full texture.
+    wrap=faces[:(len(uv)-1)*48].reshape(-1,24,2,3)[:,-1]
+    mask=wrap%24==0
+    wrap[mask]=count+wrap[mask]//24
+
+
 def sleeves(s, tag):
     basis=[(0,0,s),(s,0,0),(0,1,0)]
-    arm=Part("UpperArm"+tag,(210*s,1450,0),basis)
+    arm=Part("UpperArm"+tag,(210*s,1450,0),basis,PLAID)
     # The sleeve extends under the vest to the armpit. Keep the highest
     # point at the shoulder and grade the cloth down to a turned-back cuff.
     def plaid(a,b,v,p):
-        arc=np.arcsin(np.clip(b,-1,1))*2/pi
-        row=249+arc*np.interp(v,[102,147,204,267,302],[37,44,32,28,30])
-        return uv(627-s*v,row,.9 if 285<=v<=301 else .98)
+        shade=np.interp(v,[104,151,213,268,280,288,295,312,322,330,334],
+                         [.85,1,.97,.94,.71,1,.92,.99,.78,1,.76])
+        # A dropped sleeve needs more length under the arm than a simple
+        # shoulder rotation allows. Redistribute the inner rows along the
+        # side seam, easing into the front and back faces of the plaid.
+        # Store the signed vertical correction in opaque vertex alpha.
+        under=max(b,0)
+        lift=np.interp(v,[104,114,120,128,136,146,159,172,185,198,211,225],
+                        [65,65,58,46,31,16,3,-7,-13,-10,-4,0])
+        ease=24*exp(-((v-150)/30)**2)*under*(1-under)
+        shade*=1-.30*under**2*exp(-((v-166)/61)**2)
+        return (*uv(0,0,shade),(16+under*lift-ease)/100)
     def folds(x,y,z,a,b,v):
-        # Local X runs front to back. Make the deltoid cap distinct
-        # from the biceps, with a straighter inside line at the armpit.
+        # Front and rear fullness peak at different heights. The outside
+        # shoulder overlaps the upper arm, flattening toward the insertion.
         front=-s*a
-        if y>=265:
-            return x,y+3.1*front+1.6*b,z
-        cap=exp(-((y-39)/60)**2)
-        belly=exp(-((y-172)/62)**2)
-        crease=exp(-((y-225)/52)**2)
-        bulge=front**2*(6*belly+3*cap)
-        fold=(2.7*sin(.096*y+3*a+1.6*b)+1.5*sin(y*.18-3*b))*crease
-        fold+=1.4*sin(.066*y+4*b)*belly
-        x+=a*(bulge+fold)-s*(3*belly-4*crease)
-        z-=b*fold+max(0,-b)**2*(3.3*cap-4.1*exp(-((y-102)/35)**2)+1.7*belly)
-        return x,y+3*front+4*b*crease,z
-    arm.loft([(-103,51,60,-21,0,104),(-82,78,91,-22,0,108),(-65,89,93,-19,0,114),
-              (-51,91,92,-19,0,118),(-37,91,89,-18,0,122),(-21,88,86,-16,0,127),
-              (-6,83,82,-12,0,133),(11,80,78,-9,0,143),(32,76,74,-6,0,154),
-              (52,70,69,-4,0,165),(75,65,65,-2,0,179),(99,62,60,0,0,194),
-              (123,61,57,1,0,207),(145,60,56,1,0,216),(171,60,56,2,0,229),
-              (193,58,54,1,0,241),(211,56,53,1,0,251),(225,54,51,1,0,258),
-              (240,54,52,1,0,269),(254,53,51,1,0,278),(261,52,49,0,0,285),
-              (266,59,58,0,0,301),(270,60,59,0,0,304),(275,58,57,0,0,308),
-              (299,59,58,0,0,327),(305,60,59,0,0,332),(311,58,57,0,0,334),
-              (314,55,54,0,0,334),(310,48,47,0,0,327)],plaid,24,.94,folds)
+        outer=max(0,-b)
+        cap=exp(-((y-46)/54)**2)
+        biceps=exp(-((y-170)/49)**2)
+        triceps=exp(-((y-132)/61)**2)
+        if v<280:
+            x+=a*(max(front,0)**2*(10*biceps+3*cap)+max(-front,0)**2*8*triceps)
+            z+=outer**2*(3.3*cap-1.6*exp(-((y-113)/29)**2)+biceps)
+            # Cloth catches on the inside of the elbow. Break up the long
+            # straight grain with two crossing compression folds.
+            slack=exp(-((y-204)/45)**2)
+            ridge=slack*(3.3*sin(.14*y-3*b+front)+2*sin(.21*y+2.7*front))
+            x+=a*ridge
+            z-=b*ridge
+            return x,y+front*3+slack*(front*4+5*b),z
+        # A sloping rolled edge with a doubled turn. Extra fabric gathers
+        # on the inner seam and the lower lip settles over the skin.
+        seam=exp(-((front+.32)/.44)**2)*max(0,b)
+        gather=2.4*sin(4*front+1.6*b+.4*s)+3.6*seam
+        slant=5.1*b-4*front+2.8*sin(3*front+.6*s)+1.2*s
+        return x+a*gather,y+slant*(.66 if v<=288 else 1),z-b*gather
+    # Reuse the old sleeve's vertex budget for three skin loops at the
+    # elbow. The rolled edge ends above the hinge, including on the inside.
+    arm.loft([(-103,54,67,-24,0,104),(-68,85,94,-21,0,114),(-44,91,92,-18,0,120),
+              (-22,89,87,-14,0,128),(-4,84,81,-10,0,136),(16,80,74,-6,0,146),
+              (35,74,70,-3,0,159),(56,69,67,-1,0,172),(78,64,62,0,0,185),
+              (101,59,57,0,0,198),(123,56,54,0,0,211),(147,55,53,0,0,225),
+              (170,54,52,0,0,237),(188,52,50,0,0,249),(202,51,49,0,0,258),
+              (214,49,47,0,0,268),(224,48,46,0,0,280),(229,55,52,0,0,288),
+              (236,56,53,0,0,295),(248,53,50,0,0,312),(250,54,51,0,0,322),
+              (255,55,52,0,0,330),(262,52,49,0,0,334),(260,43,41,0,0,327)],
+             plaid,24,.94,folds)
+
+
+def thumb_web(hand,root,start,rows):
+    # A thumb grows out of an oblique opening spanning the whole thenar
+    # pad. A circular tube here folds back into the index metacarpal.
+    # Shape the first three rings around a saddle, keeping the distal
+    # joint, thumbnail and outer palm boundary in place.
+    saddle=np.array([
+        (-44,38,-24),(-42,45,-25),(-39,52,-24),(-38,58,-22),
+        (-37,63,-19),(-39,66,-15),(-41,67,-10),(-43,68,-6),
+        (-46,67,-1),(-48,63,4),(-51,56,6),(-52,49,7.5),
+        (-54,43,5.6),(-54,38,1.3),(-52,35,-7),(-49,35,-16)])
+    # Follow the skin between the thumb pad and the index knuckle.
+    base_uv=np.array([
+        (350,1058),(337,1032),(321,989),(309,946),
+        (310,876),(287,837),(274,804),(290,779),
+        (311,762),(298,816),(302,886),(324,968),
+        (353,1037),(329,1037),(322,1037),(342,1067)])
+    saddle_uv=np.array([
+        (215,933),(239,920),(256,899),(263,875),
+        (262,846),(256,822),(247,799),(244,787),
+        (239,782),(230,792),(215,814),(199,841),
+        (184,867),(176,891),(178,914),(193,930)])
+    for j,index in enumerate(root):
+        x,y,z=hand.points[index]
+        # A rounded free edge between the mobile thumb and index.
+        y+=max(0,1-abs(j-6)/2)*4
+        hand.points[index]=(x,y,z)
+        hand.paint[index]=(*base_uv[j],*hand.paint[index][2:])
+        end=start+3*16+j
+        for k,t in enumerate([.46,1,1.54]):
+            i=start+16*k+j
+            other=index if t<=1 else end
+            amount=abs(1-t)
+            hand.points[i]=saddle[j]*(1-amount)+np.array(hand.points[other])*amount
+            st=saddle_uv[j]*(1-amount)+np.array(hand.paint[other][:2])*amount
+            hand.paint[i]=(*st,*hand.paint[i][2:])
+    # The old planar projection collapsed three radial vertices onto one
+    # texel at every row. Give the edge of the index its own skin samples.
+    for row,st in zip(rows[17:20],[
+            [(350,786),(321,756),(302,735),(317,720),(335,709)],
+            [(356,716),(330,694),(306,677),(321,665),(337,656)],
+            [(348,640),(326,626),(309,615),(318,607),(330,601)]]):
+        for i,coords in zip([0,39,38,37,36],st):
+            index=row[i]
+            hand.paint[index]=(*coords,*hand.paint[index][2:])
+        for i,blend in enumerate([.85,.56,.26],1):
+            u,v,*colour=hand.paint[row[i]]
+            hand.paint[row[i]]=(u,v+(st[0][1]-v)*blend,*colour)
 
 
 def hands(s,tag,grip=False):
@@ -977,8 +1123,9 @@ def hands(s,tag,grip=False):
     # From the cuff to the metacarpals. The transverse arch rises over the
     # index and middle fingers and drops toward the heel of the little finger.
     rows=[]
-    profile=[(-285,36,33),(-247,41,39),(-211,45,43),(-173,44,41),
-             (-134,39,35),(-91,34,29),(-53,31,24),(-27,30,22),
+    profile=[(-326,40,38),(-303,43,40),(-279,40,37),(-264,41,37),
+             (-249,40,37),(-213,44,40),(-176,42,38),
+             (-133,37,33),(-93,33,28),(-53,31,24),(-27,30,22),
              (-13,30.5,21),(-5,29.8,20.2),(3,30,20),(11,32,20),
              (17,34,20.5),(29,37,21),(43,39.5,20),(55,40.5,18.3),
              (65,42,16.3),(76,43,15),(85,42.7,13.4),(96,42,11)]
@@ -986,7 +1133,7 @@ def hands(s,tag,grip=False):
     perimeter=([(i,-2) for i in range(-8,8)]+[(8,i) for i in range(-2,2)]
                +[(i,2) for i in range(8,-8,-1)]+[(-8,i) for i in range(2,-2,-1)])
     finger_x=[-30.5,-8.5,13,32]
-    for k,(y,rx,rz) in enumerate(profile):
+    for k,(y,rx,rz) in enumerate(profile,start=-3):
         ring=[]
         flatten=np.clip((y+50)/126,0,1)
         for i,j in perimeter:
@@ -1000,9 +1147,12 @@ def hands(s,tag,grip=False):
             # Offset the extensor mass from the flexors. Fade out before
             # the hand so that the original wrist and grip stay in place.
             if y<-27:
-                radius=exp(-((y+186)/63)**2)
-                x+=5.2*radius*max(0,a)**2-2.1*exp(-((y+87)/36)**2)
-                z+=radius*(3.5*b-3*a)+2*a*exp(-((y+117)/43)**2)
+                radius=exp(-((y+200)/56)**2)
+                hinge=exp(-((y+263)/22)**2)
+                x+=5*radius*max(0,a)**2-2.1*exp(-((y+87)/36)**2)
+                x+=hinge*(2*a+1.6*a*a)
+                z+=radius*(2*b-3*a)+2*a*exp(-((y+117)/43)**2)
+                z+=hinge*(4*max(0,b)**3+2*(1-b*b))
             z+=1.7*exp(-((y+20)/15)**2-((a-.68)/.31)**2)
             if y>0:
                 z-=flatten*(3.3*a*a+1.7*a)
@@ -1022,7 +1172,7 @@ def hands(s,tag,grip=False):
                 u=530+165*a*(1-.18*b*b)
                 # Monotone distance along the forearm. The old sine
                 # reversed halfway to the cuff, stretching the same band.
-                v=1136+min(370,-tip*1.43)
+                v=1136+min(370,-tip*1.12)
             else:
                 v=1136-5.81*tip
                 u=max(u,np.interp(tip,[0,45,65,84,100],[333,287,308,313,319]))
@@ -1035,7 +1185,8 @@ def hands(s,tag,grip=False):
             ring.append(point((x,tip,z),uv(u,v,.79 if j>=0 else .76)))
         if rows:strip(rows[-1],ring,13<=k<=16)
         rows.append(ring)
-    cover(rows[0],point((0,-285,0),uv(530,1480,.72)),True)
+    cover(rows[0],point((0,-326,0),uv(530,1480,.72)),True)
+    rows=rows[3:]  # Keep the existing palm and thumb loop numbering.
 
     # Root loops share the three interior webs, including both knuckle rows.
     last=rows[-1]
@@ -1054,7 +1205,7 @@ def hands(s,tag,grip=False):
     sections=[(.064,.96),(.19,.89),(.34,.85),(.409,.923),(.46,.93),(.53,.827),
               (.63,.78),(.704,.799),(.746,.777),(.785,.737),(.835,.74),
               (.900,.732),(.945,.67),(.976,.493),(.993,.263)]
-    def digit(root,centres,widths,coords,thumb=False):
+    def digit(root,centres,widths,coords,thumb=False,flex=0):
         prev=root
         along=np.array([.78,.53,.14]) if thumb else np.array([1.,0.,0.])
         for k,(t,r) in enumerate(sections):
@@ -1075,10 +1226,17 @@ def hands(s,tag,grip=False):
                 if b<-.01:
                     u,v=coords(t*(1+.43*b),dx,b,r)
                     shade-=.043
-                ring.append(point(p,uv(u,v,shade)))
+                colour=uv(u,v,shade)
+                if not grip:
+                    # Fade in passive flexion over the proximal phalanx.
+                    # Keep the thumb saddle and all shared web vertices fixed.
+                    colour=(*colour,1-min(1,t/.42)*flex)
+                ring.append(point(p,colour))
             strip(prev,ring)
             prev=ring
-        cover(prev,point(centres[-1]+direction*.82,uv(*coords(1,0,.1,0),.81)))
+        colour=uv(*coords(1,0,.1,0),.81)
+        if not grip:colour=(*colour,1-flex)
+        cover(prev,point(centres[-1]+direction*.82,colour))
 
     for n,(x,length,width) in enumerate(zip(finger_x,[83,87,81,66],[10.45,10.65,9.95,8.49])):
         root=(last[4*n:4*n+4]+webs[n+1][:-1]
@@ -1090,13 +1248,15 @@ def hands(s,tag,grip=False):
                 angle=t*(3.49-.27*(n==3))+.19
                 p=[x-.9*t,86.5+27*sin(angle)-n*.76,26*cos(angle)-23]
             else:
-                # A loose cascade, with increasing flexion toward the little finger.
-                direction=[-.115,-.024,.048,.155][n]
-                bend=.018+n*.07
+                # Loosely cupped palm. Keep space at the first knuckles,
+                # then let the fingertips converge toward the scaphoid.
+                spread=[-.018,-.003,.003,.012][n]
+                bend=[.16,.25,.32,.375][n]
+                middle=bend+[.38,.46,.52,.56][n]
                 p=base.copy()
-                p[0]+=length*(direction*t+(.034-.028*n)*t*t)
-                for lo,hi,angle in [(0,.421,bend),(.421,.718,bend+.19+n*.072),
-                                    (.718,1,bend+.32+n*.088)]:
+                p[0]+=length*(spread*t+(.06-.051*n)*t*t)
+                for lo,hi,angle in [(0,.421,bend),(.421,.718,middle),
+                                    (.718,1,middle+.20+.033*n)]:
                     travel=length*max(0,min(t,hi)-lo)
                     p[1]+=cos(angle)*travel
                     p[2]-=sin(angle)*travel
@@ -1108,7 +1268,7 @@ def hands(s,tag,grip=False):
                                 (753,775,792,603,499,367,247)][n]
             return (np.interp(t,[0,.426,1],[u0,um,ut])+a*r*width*5.26+2.6,
                     np.interp(t,[0,.426,.723,.933,1],[y0+27,ym,yd,yt+17,yt]))
-        digit(root,centres,width,mapping)
+        digit(root,centres,width,mapping,flex=.71+.095*n)
 
     # Extrude the thumb out of the side of the thenar pad. The base loop
     # shares all sixteen vertices with the palm, down to the web crease.
@@ -1117,12 +1277,14 @@ def hands(s,tag,grip=False):
     if grip:
         control=[(-36,42,1),(-44,52,-15),(-40,65,-32),(-28,80,-47),(-12,89,-54)]
     else:
-        control=[(-35,42,-2),(-45,54,-8),(-53,68,-13),(-62,84,-16),(-69,98,-18)]
+        control=[(-35,42,-2),(-45,54,-10),(-52,68,-18),(-57,83,-26),(-56,100,-31)]
     centres=[np.array([np.interp(t,[0,.22,.47,.74,1],axis) for axis in zip(*control)])
              for t,r in sections]
     def thumb_mapping(t,a,b,r):
         return 224-151*t+a*r*50,860-305*t-a*r*18
+    thumb_start=len(hand.points)
     digit(root,centres,14.4,thumb_mapping,True)
+    if not grip:thumb_web(hand,root,thumb_start,rows)
 
     # Relax the base of each finger, the webbing and the thumb saddle
     # without softening the finger joints or changing the grip centre.
@@ -1148,60 +1310,19 @@ def hands(s,tag,grip=False):
     if (s<0)!=grip:faces=faces[:,::-1]
     hand.points=pts
     hand.faces=faces
+    if not grip:
+        hand.paint=[(*c,1.) if len(c)==5 else c for c in hand.paint]
     hand.paint=np.array(hand.paint)[used]
-
-def legs(s,tag):
-    basis=[(1,0,0),(0,-1,0),(0,0,-1)]
-    def pants(a,b,v,p):
-        half=np.interp(v,[570,631,700,789,858,925,1080],[51,57,51,48,42,42,34])
-        x=np.interp(v,[570,645,710,825,910,1080],[61,64,69,75,82,85])
-        if b>.001 and v<820:  # Seat and back of the trouser leg.
-            return uv(627-s*61-a*38,710+(v-680)*.32,.92)
-        return uv(627-s*x-a*half,v)
-    def crease(x,y,z,a,b,v):
-        amount=sin(.10*y+3*a)*2.1+sin(y*.17-4*a)*1.5
-        return x+a*amount,y+2*a*sin(y/44),z-b*amount
-    thigh=Part("Thigh"+tag,(s*98,980,0),basis)
-    thigh.loft([(-52,49,59,0,0,561),(-22,76,87,0,0,576),(25,87,115,-4,0,610),
-                (78,92,111,0,0,649),(112,91,106,0,0,664),(171,91,95,2,0,697),
-                (223,87,90,4,0,741),(279,79,84,5,0,782),(354,73,71,3,0,815),
-                (396,70,72,3,0,843),(409,73,69,4,0,850),(419,71,68,6,0,860),
-                (435,75,71,3,0,869),(455,69,69,0,0,876),(477,61,58,0,0,880),
-                (496,38,43,0,0,890)],pants,20,.89,crease)
-    # Bellows and flap on the outer thigh.
-    thigh.loft([(y,rx,rz,16,s*x,v) for y,rx,rz,x,v in
-                [(110,14,66,79,661),(117,22,72,81,666),(149,23,71,79,691),
-                 (157,21,69,79,695),(164,14,68,80,699),(260,16,63,75,776),
-                 (268,12,57,71,781)]],
-               lambda a,b,v,p: uv(627-s*(108-b*22),v),12,.58)
-    shin=Part("Shin"+tag,(s*98,530,0),basis)
-    shin.loft([(-42,45,43,0,0,840),(-19,66,61,0,0,861),(6,69,67,0,0,875),
-               (39,69,63,-5,0,889),(65,66,68,-7,0,906),(87,70,72,-12,0,922),
-               (135,70,76,-14,0,954),(209,63,68,-9,0,1008),(251,62,64,-6,0,1036),
-               (276,64,62,-4,0,1051),(304,58,58,-4,0,1064),(315,62,64,-4,0,1079),
-               (329,58,58,-2,0,1088),(359,60,60,-2,0,1106),(375,56,60,-3,0,1111),
-               (382,54,60,-4,0,1115)],pants,18,.91,crease)
-    boot=Part("Boot"+tag,(s*98,90,0))
-    def leather(a,b,v,p):
-        return uv(627-s*96-a*(28 if v<1170 else 31),v) if b>-.001 else uv(627-s*121+a*3,v,.86)
-    boot.loft([(-90,57,134,-55,0,1215),(-86,62,140,-56,0,1212),
-               (-68,64,141,-56,0,1207),(-65,64,142,-56,0,1204),
-               (-61,61,140,-56,0,1199),(-56,60,139,-56,0,1196),
-               (-43,59,132,-54,0,1186),(-28,57,119,-44,0,1177),
-               (-10,51,95,-21,0,1166),(11,49,78,-7,0,1150),
-               (39,48,68,-3,0,1135),(62,49,66,-2,0,1122),
-               (86,49,59,0,0,1118),(100,49,57,0,0,1117)],leather,20,.76)
-
 
 def build():
     neck = neck_surface()
     face(neck)
     vest(neck)
-    pelvis()
+    lower_body.trousers(Part("Pelvis",(0,980,0),material=5))
     for side,tag in [(-1,"L"),(1,"R")]:
         sleeves(side,tag)
         hands(side,tag)
-        legs(side,tag)
+        lower_body.boot(Part("Boot"+tag,(side*98,90,0),material=6),side)
     hands(1,"R",True)
 
 
@@ -1212,7 +1333,7 @@ def encode(png,hand_png):
     doc={"asset":{"version":"2.0","generator":"TerraForest lab survivor",
                   "copyright":"CC0-1.0, TerraForest contributors"},
          "scene":0,"scenes":[{"name":"Survivor","nodes":[]}],"nodes":[],"meshes":[],
-         "accessors":[],"bufferViews":[],"images":[],"textures":[{"source":i} for i in range(4)],"materials":[]}
+         "accessors":[],"bufferViews":[],"images":[],"textures":[],"materials":[]}
 
     def append(raw):
         blob.extend(bytes(-len(blob)%4))
@@ -1235,8 +1356,13 @@ def encode(png,hand_png):
     doc["images"].append({"name":"Bare hands","bufferView":append(hand_png),"mimeType":"image/png"})
     doc["images"].append({"name":"Nape ear and canvas","uri":"detail.png","mimeType":"image/png"})
     doc["images"].append({"name":"Survivor face","uri":"face.png","mimeType":"image/png"})
-    for i,label in enumerate(["Workwear","Hands","SurvivorDetail","SurvivorFace"]):
-        pbr={"metallicFactor":0,"roughnessFactor":[.84,.62,.83,.69][i]}
+    doc["images"].append({"name":"Woven plaid","bufferView":append(woven_plaid()),"mimeType":"image/png"})
+    for leather in (False,True):
+        tile=rgb_tile(lower_body.material_tile(leather))
+        doc["images"].append({"name":"Leather" if leather else "Twill","bufferView":append(tile),"mimeType":"image/png"})
+    for i,label in enumerate(["Workwear","Hands","SurvivorDetail","SurvivorFace","SleevePlaid","TrouserTwill","BootLeather"]):
+        doc["textures"].append({"source":i})
+        pbr={"metallicFactor":0,"roughnessFactor":[.84,.62,.83,.69,.84,.83,.59][i]}
         pbr["baseColorTexture"]={"index":i}
         doc["materials"].append({"name":label,"pbrMetallicRoughness":pbr})
     for i,part in enumerate(parts.values()):

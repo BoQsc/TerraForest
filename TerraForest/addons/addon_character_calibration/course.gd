@@ -16,6 +16,7 @@ var deco := Geo.new()
 var _field_material:StandardMaterial3D
 var solids := StaticBody3D.new()
 var stair_layer:=1<<30
+var flights:Array[Dictionary]=[]
 var rng := RandomNumberGenerator.new()
 var witness:Node3D
 var sample:Node3D
@@ -272,6 +273,24 @@ func swing(dt:float,feet:Vector3) -> void:
     if feet.y<2 and gap<S.RADIUS+.02 and gap<door_gap(feet,door.rotation.y): return
     door.rotation.y = angle
 
+# Keep the actual tread dimensions available to a visual foot solver.
+# The capsule still travels along its original collision surface.
+func place_feet(actor:CharacterBody3D,figure:Node3D) -> bool:
+    var facing:=global_basis.z.dot(actor.global_basis.z)
+    if absf(facing)<.94:return false
+    var at:=to_local(actor.global_position)
+    for flight in flights:
+        var local:Vector3=at-flight.start
+        if absf(local.x)>flight.half_width-.19:continue
+        var reach:float=flight.run*flight.count
+        if -local.z< -flight.run*2.2 or -local.z>reach+flight.run*1.9:continue
+        var grade:float=clampf(-local.z/flight.run,0.,flight.count)*flight.rise
+        if absf(local.y-grade)>.58:continue
+        var resting:=absf(actor.last_motion.dot(global_basis.z))<.01
+        figure.place_steps(-local.z,local.y,flight.rise,flight.run,flight.count,signf(facing),resting)
+        return true
+    return false
+
 func build_stairs() -> void:
     for flight in 2:
         var x := 9.0+flight*3.0
@@ -280,6 +299,7 @@ func build_stairs() -> void:
         var run := .25 if flight==0 else .3125
         var start := 0.0 if flight==0 else 2.0
         var surface:=stair_support(self,Vector3(x,0,start),2.0,rise,run,count,0,stair_layer)
+        flights.append({"start":surface.position,"half_width":1.0,"rise":rise,"run":run,"count":count})
         for i in count:
             var y := (i+1)*rise
             var front := start-i*run
@@ -315,6 +335,7 @@ func build_cottage_steps() -> void:
     if has_node("CottageSteps"): return
     deco = Geo.new()
     var x:float = S.START[6].x
+    flights.append({"start":Vector3(x,0,-5),"half_width":1.5,"rise":.25,"run":.25,"count":4})
     for i in 4:
         var top := (i+1)*.25
         var front := -5.0-i*.25

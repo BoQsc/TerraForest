@@ -37,7 +37,7 @@ requires the full reservation.
 For the [survivor study](../authoring/lab_survivor/README.md#survivor-shape-and-workwear)
 use the protected headless calibration bake with `--study-survivor`.
 It reserves 512 KiB for the receipt and logs plus 6 MiB of scratch for
-one local `.build/survivor-study.res` (5,326,546 bytes). No world is
+one local `.build/survivor-study.res` (5,482,883 bytes). No world is
 created. Matching input hashes reuse the library. The isolated studio
 checks retain the 512 KiB image limit and 1 MiB total per receipt.
 The authoring script skips an unchanged GLB. It admits the exact byte
@@ -47,6 +47,124 @@ after a successful build. Neither step replaces the installed library.
 All four use the player log lifecycle with zero new world bytes. Keep two
 ready runs per family and archive older completed logs by receipt using
 `maintain_homestead_captures.maintain(apply=True, player_logs=True, only_family=family)`.
+
+The [arm review](../issues/h01-world-controls/README.md#survivor-arms)
+uses the isolated yard studio. The survivor arm studio and the
+abilities check with `--no-captures` reserve 512 KiB for the receipt
+and logs, since neither writes images to reports. Regular yard previews
+still reserve 1 MiB. The pre-change library from `f9cd39ab` was preserved
+once by SHA-256 with 5,326,546 bytes plus 2 KiB scratch admission for
+`.build/survivor-arms/before.res` and `before.json`. Keep that control
+until visual review is complete. With `--arm-review --no-captures`
+there are no media files. Otherwise admit 32 MiB of scratch for the
+receipt-named directory under `.build/survivor-arms`. It holds at most
+three 2 MiB JPEGs, one 24 MiB WebP and a 1 MiB manifest. Preview omits
+the WebP. Preserve the two latest runs. After exit, archive any older
+set by matching `review.json` against its private desktop receipt and
+member hashes before retiring its ready files. Pin outstanding visual
+evidence with `.retain` until review. Never retire unrecognized files.
+
+The [sleeve and hand review](../issues/h01-world-controls/README.md#underarms-and-relaxed-fingers)
+adds `--arm-details` to that same studio command. It uses a separate
+`.build/survivor-details` family with the same receipt and retention
+procedure. The preceding arm study was admitted once as `before.res`
+(5,328,986 bytes plus 2 KiB for `before.json`). Keep until review.
+Each capture reserves 32 MiB for two 2 MiB JPEGs, two 12 MiB WebPs
+and a manifest up to 1 MiB. Preview substitutes two 2 MiB JPEGs for
+the movies. The initial preview `20261221T231732670514Z` is pinned
+for review of residual folds and pocket clearance. Keep the two most
+recent ordinary sets. No saved world or extra export is involved.
+
+The [thumb and plaid review](../issues/h01-world-controls/README.md#thumb-web-and-shoulder-plaid)
+uses `--thumb-plaid` in the same arm studio. Its control is
+`.build/survivor-thumb-plaid/before.res` from bake 231956854754,
+admitted once for 5,331,535 bytes plus 2 KiB for the matching receipt
+and hash in `before.json`. Keep the control until review. The family has
+the same 32 MiB capture admission, per-file limits and receipt-owned
+retention as the sleeve and hand review. Keep two ready sets and archive
+older ones by the hashes in their `review.json` after the process exits.
+
+The [uncapped studio](../issues/h01-world-controls/README.md#uncapped-full-body-review)
+uses `--arm-review --whole-survivor` with the current study library.
+No second model, world or export is created. The existing 32 MiB
+scratch reservation covers two JPEGs up to 3 MiB each, two WebPs up to
+12 MiB each and a 1 MiB manifest under `.build/survivor-full/<receipt>`.
+Keep two ready sets. Match image hashes and the completed private desktop
+receipt through `review.json` before archiving older sets. The 512 KiB
+report allowance covers the logs and receipt. The receipt for
+`20261221T235906450609Z` is pinned through visual review of the
+boots and trouser seat. Cold-archive after review.
+
+The [lower body review](../issues/h01-world-controls/README.md#pelvis-trousers-and-boots)
+uses `--arm-review --lower-body` with the same 32 MiB scratch and
+512 KiB report limits and receipt checks. The output family is
+`.build/survivor-lower/<receipt>`. The original control library and
+`before.json` were admitted once for 5,354,873 bytes plus 2 KiB.
+Keep two ready sets. The first preview has a review pin for the
+clipped rear pockets and calf crease. The timing pairs, intermediate
+bakes, review receipts and earlier functional checks have temporary
+pins until review. Archive older sets and logs by matching receipt
+and hashes once review is complete. No archive limit was raised.
+
+The [knee study](../issues/h01-world-controls/README.md#knee-folds-in-motion)
+retains the preceding library in `.build/survivor-knees/before.res`
+with its receipt in `before.json`. Both files were admitted once for
+5,481,951 bytes plus 2 KiB. The control-verified headless `--refresh-knees`
+reimport reserves the same 6 MiB of scratch as a study bake. The isolated
+`--knee-review` reserves 26 MiB for two 2 MiB JPEGs, three 7 MiB WebPs
+and a 1 MiB manifest under `.build/survivor-knees/<receipt>`. With
+`--arm-preview` only the JPEGs and manifest are written (5 MiB).
+The alternating `--no-captures` recheck reserves no scratch. Both
+focused checks each reserve 256 KiB for the console, engine
+log and receipt. They write no media to reports and create no world.
+The general studio and bake allowances are unchanged.
+
+Keep the two most recent sets. Earlier previews documenting the blocked
+rear view, missing textures and stair framing have temporary review
+pins, together with the corresponding bakes and controls. After review
+archive older completed sets by receipt and matching image hashes.
+Keep failed evidence until the associated investigation is closed.
+Never replace the earlier library with a newer revision as a control.
+
+The [stair contact study](../issues/h01-world-controls/README.md#crouch-and-stair-contact)
+preserves the knee study library in `.build/survivor-plant/before.res`
+with its receipt and hash in `before.json` (5,483,580 bytes plus 2 KiB).
+Adding `--plant-review` to the knee review reserves 128 KiB for
+the receipt and logs (55 KiB measured). Under
+`.build/survivor-plant/<receipt>` allow 2 MiB per compressed WebP
+for three actions, 1 MiB per JPEG for two sheets and 64 KiB for the
+manifest. Preview omits the animations. The timing check with
+`--no-captures` writes only the report. Keep at most two ordinary
+ready sets. The first full run `20261222T005538729338Z` is pinned
+for review of excessive knee lift. Retain the control, bake and
+diagnostic receipts through review, then archive by receipt and
+matching hashes.
+
+The [normal-speed study](../issues/h01-world-controls/README.md#normal-speed-full-body-review)
+uses the existing local resource. Its standalone `--motion-review` mode
+reserves 80 KiB for the receipt and logs. The four loops, still and
+manifest together are capped at 3,800 KiB in
+`.build/survivor-motion/<receipt>`. The encoder chooses a sampling
+interval in memory before writing. It keeps the original playback
+duration. No world or intermediate frames are saved. Keep two ready
+sets at most. After the process exits, verify the receipt path and
+manifest hashes before archiving an older completed set.
+Adding `--motion-action=walk`, `crouch`, `up` or `down` reserves
+56 KiB of reports and 1,320 KiB for one loop and its manifest.
+Keep the complete set and its reframed descent together through review.
+
+### Survivor gait study allowance
+
+On 2026-12-22 the maintainer approved an additional 32 MiB of scratch
+and 2 MiB of reports for [this gait study](../issues/h01-world-controls/README.md#survivor-walking-pace)
+only. These are cumulative ceilings above the normal limits, restricted
+to the isolated `character_calibration` motion review with `--gait-study`.
+Each run reserves 160 KiB of reports. The media set under
+`.build/survivor-gait/<receipt>` is capped at 12 MiB including the
+manifest. Adding `--no-captures` runs the two cost passes without media.
+Keep both control and candidate measurements through review. Preserve
+at most two ready media sets, then verify the receipt and media hashes
+before archiving an older set. No archive or save allowance changed.
 
 ## Shared world step, 2026-12-20
 

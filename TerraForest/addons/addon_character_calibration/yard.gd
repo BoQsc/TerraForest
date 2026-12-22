@@ -11,6 +11,7 @@ const Bench = preload("bench.gd")
 @export var comparison_scene:PackedScene
 ## Inspect the local authoring bake on both the player and the reference.
 @export var survivor_study:=false
+@export var study_gait:=false
 @export var use_soft_steps := true
 signal pose_updated(sample:Dictionary)
 var course := Course.new()
@@ -108,6 +109,9 @@ func _ready() -> void:
     # First visit to the playable yard. A saved choice wins on later mounts.
     if interactive:character.survivor=true
     character.mount(player, interactive, 1, course.witness)
+    if survivor_study:
+        character.step_provider=course.place_feet
+        body.study_gait=study_gait
     if character.survivor:_show_survivor()
     if interactive: equip()
     var layer := CanvasLayer.new()
@@ -305,6 +309,13 @@ func _sync_stair_mask() -> void:
 
 func advance(dt:float,dir:Vector3,fast:bool,jump:bool,low:bool) -> void:
     course.swing(dt,player.global_position)
+    if study_gait and survivor_study:
+        # Scale the standalone walking motor only. Other models and
+        # traversal modes keep the yard's existing controls and speeds.
+        player.walk_scale=1.0
+        if body.human and body.plant_boots and (not fast or low):
+            var pace:float=body.walk_pace()
+            player.walk_scale=minf(.80,pace)/S.DUCK if low else pace/S.WALK
     character.jump_requested=jump
     character.simulate(dt,dir,fast,low)
     if not player.supported and not player.swimming and not player.climbing: air_ticks += 1

@@ -43,6 +43,21 @@ var _closed_hand:Mesh
 const SURVIVOR:="res://addons/addon_character_calibration/survivor.res"
 const STUDY:="res://.build/survivor-study.res"
 var survivor_library:=SURVIVOR
+var _tailored_arms:=false
+var _relaxed_hands:=false
+var _trousers:=false
+var plant_boots:=false
+var study_gait:=false
+const WALK_PACE:=1.40
+const STRIDE_LENGTH:=1.40
+var _step_pace:=WALK_PACE
+var _step_beat:=0.
+var _step_balance:=0.
+var _step_facing:=0.
+var on_steps:=false
+var _step_feet:=[Vector3.ZERO,Vector3.ZERO]
+var _step_drop:=0.
+var _step_blend:=0.
 var _reference:Dictionary={}
 var _survivor:Dictionary={}
 var human:=false
@@ -192,13 +207,17 @@ func use_survivor(enabled:bool) -> bool:
         if not ResourceLoader.exists(survivor_library):return false
         var library:=load(survivor_library) as MeshLibrary
         if library==null:return false
+        _tailored_arms=library.get_meta("tailored_arms",false)
+        _relaxed_hands=library.get_meta("relaxed_hands",false)
+        _trousers=library.get_meta("fitted_trousers",false)
+        plant_boots=library.get_meta("plant_boots",false)
         var models:Dictionary={}
         for id in library.get_item_list():
             models[library.get_item_name(id)]=library.get_item_mesh(id)
         for key in ["GripR","EyeL","EyeR"]:
             if not models.get(key) is Mesh:return false
         for key in parts:
-            if key in ["ForearmL","ForearmR","Neck"]:
+            if key in ["ForearmL","ForearmR","Neck"] or (_trousers and key in ["ThighL","ThighR","ShinL","ShinR"]):
                 models[key]=null # Pose markers inside a continuous skin.
                 continue
             if not models.get(key) is Mesh:return false
@@ -215,6 +234,7 @@ func use_survivor(enabled:bool) -> bool:
     if not enabled:_reset_neck()
     if holding:grip(false)
     human=enabled
+    if _tailored_arms:_can_reuse=false
     var skin:=_survivor if human else _reference
     for key in parts:parts[key].mesh=skin[key]
     _left_eye.visible=human and not local_view
@@ -230,20 +250,53 @@ func fit_skin() -> void:
     # vest after interpolation, including the first-person shoulder offset.
     var torso:Transform3D=parts.Torso.transform
     var up:=torso.basis.y
-    var base:Vector3=parts.Head.position
+    var head:Transform3D=parts.Head.transform
+    var base:Vector3=head.origin
     if _turn!=Vector2.ZERO:
         _neck.position=base+_shift-_neck.basis*base
     var pivot:Vector3=torso.origin+up*(S.SHOULDER-S.HIP)-base
+    if study_gait:
+        # The collar lives in head space. A downward glance should
+        # rotate the face while leaving the base of the neck attached.
+        var inverse:Basis=head.basis.transposed()
+        pivot=inverse*pivot
+        up=inverse*up
     parts.Head.set_instance_shader_parameter(&"collar_pose",Vector4(pivot.y,pivot.z,up.y,up.z))
-    _fit_arm(parts.UpperArmL,parts.ForearmL,parts.HandL,Vector3.LEFT)
-    _fit_arm(parts.UpperArmR,parts.ForearmR,parts.HandR,Vector3.RIGHT)
+    _fit_arm(parts.UpperArmL,parts.ForearmL,parts.HandL,Vector3.LEFT,torso.basis)
+    _fit_arm(parts.UpperArmR,parts.ForearmR,parts.HandR,Vector3.RIGHT,torso.basis)
+    if _trousers:
+        var cloth:MeshInstance3D=parts.Pelvis
+        cloth.set_instance_shader_parameter(&"left_thigh",parts.ThighL.basis.y)
+        cloth.set_instance_shader_parameter(&"right_thigh",parts.ThighR.basis.y)
+        var neutral:=.04 if local_view else 0.0
+        var weight:=0.0 if climbing or swimming else 1.0-arm_state.x
+        cloth.set_instance_shader_parameter(&"left_calf",_fit_boot(parts.BootL,parts.ShinL.basis.y,foot_y[0],neutral,weight,on_steps))
+        cloth.set_instance_shader_parameter(&"right_calf",_fit_boot(parts.BootR,parts.ShinR.basis.y,foot_y[1],neutral,weight,on_steps))
 
-static func _fit_arm(sleeve:MeshInstance3D,elbow:Node3D,hand:MeshInstance3D,out:Vector3) -> void:
+# Keep the foot targets, stair probes and H01 transforms untouched. On
+# the ground rock about the tread. In swing point the toe down with the
+# shin, limiting the angle by available clearance above the local floor.
+static func _fit_boot(boot:MeshInstance3D,shin:Vector3,floor_y:float,neutral:float,weight:float,stairs:bool) -> Vector4:
+    var offset:=boot.position.z+neutral
+    var roll:=0. if stairs else smoothstep(.055,.29,absf(offset))*(-.19 if offset>0 else .14)
+    var lift:=maxf(0.0,boot.position.y-.09-floor_y)
+    var swing:=-weight*minf((4.6 if stairs else 3.35)*lift,.42*smoothstep(.06,.68,shin.z))
+    boot.set_instance_shader_parameter(&"foot_angles",Vector2(roll*weight,swing))
+    return Vector4(shin.x,shin.y,shin.z,swing)
+
+func _fit_arm(sleeve:MeshInstance3D,elbow:Node3D,hand:MeshInstance3D,out:Vector3,chest:Basis) -> void:
     # The elbow frame has an arbitrary roll about its length. Start from
     # the T-pose on each side so both cuff seams keep facing down.
-    var cuff:=(sleeve.basis.transposed()*Basis(Vector3.BACK*out.x,out,Vector3.UP)).get_rotation_quaternion()
+    var socket:=Basis(Vector3.BACK*out.x,out,Vector3.UP)
+    if study_gait and not local_view:socket=chest*socket
+    var cuff:=(sleeve.basis.transposed()*socket).get_rotation_quaternion()
     var end:=Quaternion(out*sleeve.basis,Vector3.UP)*cuff
-    var fore:=Quaternion(Vector3.UP,(hand.position-elbow.position).normalized()*hand.basis)
+    var lower:=(hand.position-elbow.position).normalized()*hand.basis
+    var fore:=Quaternion(Vector3.UP,lower)
+    if _tailored_arms:
+        # Carry the forearm's twist through the elbow into the sleeve.
+        var upper:=Quaternion(lower,sleeve.basis.y*hand.basis)*fore
+        hand.set_instance_shader_parameter(&"joint_end",Vector4(upper.x,upper.y,upper.z,upper.w))
     sleeve.set_instance_shader_parameter(&"joint_turn",Vector4(cuff.x,cuff.y,cuff.z,cuff.w))
     sleeve.set_instance_shader_parameter(&"joint_end",Vector4(end.x,end.y,end.z,end.w))
     hand.set_instance_shader_parameter(&"joint_turn",Vector4(fore.x,fore.y,fore.z,fore.w))
@@ -432,6 +485,75 @@ static func frame(up:Vector3,across:=Vector3.RIGHT) -> Basis:
 func bone(key:String,a:Vector3,b:Vector3) -> void:
     parts[key].transform = Transform3D(frame(b-a),a)
 
+# The hand passes close to the hip. It rises further on the forward
+# swing, when the elbow flexes, than on the return. Use the same path
+# when interpolating into the camera-relative two-hand pose.
+func _swing(side:float,beat:float,amplitude:float,duck:float) -> Vector3:
+    var lift:=beat*(.045*beat-.030)
+    if amplitude>.2:lift+=beat*beat*.061
+    # Leave room for the inward curl as the cargo flap swings past.
+    var gap:=.046 if _relaxed_hands else .038
+    return Vector3(side*gap,-.539+lift+.14*duck,-.082+beat*amplitude-.235*duck)
+
+static func _arm_pole(side:float,raise_amount:float) -> Vector3:
+    return Vector3(.41*side,-.35,.91).lerp(Vector3(.51*side,-1,.78),raise_amount)
+
+static func _hanging_hand(side:float,beat:float) -> Basis:
+    # Local +Z is the back of the hand. Turn the thumb forward and cup
+    # toward the pocket, letting the wrist follow the forward swing.
+    var fingers:=Vector3(side*.065,-1,-.14+minf(beat,0.0)*.33)
+    return frame(fingers)*Basis(Vector3.UP,side*1.38)
+
+func walk_pace() -> float:
+    return lerpf(WALK_PACE,_step_pace,_step_blend) if on_steps else WALK_PACE
+
+# Phase is distance along the flight. The supporting boot stays at one
+# world point while its partner clears two risers. Traversing the same
+# path backwards naturally reverses the order of lift and placement.
+func place_steps(distance:float,height:float,rise:float,run:float,count:int,facing:float,resting:bool) -> void:
+    var q:=distance/run
+    # Transfer the weight between the two ankle positions. On descent
+    # the heel faces the riser and the hips lead the higher foot.
+    var phase_at_feet:=q+(.16 if facing>0 else -.56)
+    var support:=floori(phase_at_feet)
+    var t:=phase_at_feet-support
+    var swing:=clampf((t-.085)/.83,0.,1.)
+    # Finish the nearest half of a step as the walk cycle winds down.
+    if resting:swing=lerpf(roundf(swing),swing,stride)
+    var along:=smoothstep(.18,.92,swing)
+    var shift:=minf(run*.5-facing*.055,run-(.198 if facing>0 else .087))
+    var last:=count*rise
+    # Keep both targets until the trailing boot crosses the landing.
+    # Blending a walking lift in earlier raises the loaded sole.
+    _step_blend=smoothstep(-2.2,-1.3,q)*(1.-smoothstep(count+.85,count+1.9,q))
+    if study_gait:
+        # At mid-stance the pelvis moves towards the supporting foot.
+        # At contact the opposite arm leads. Reverse for a downhill gait.
+        var side:=1. if support&1 else -1.
+        _step_facing=facing
+        _step_pace=run*(1.92 if facing>0 else 2.08)
+        _step_balance=side*sin(PI*t)
+        _step_beat=side*facing*cos(PI*t)
+    # Rise over the supporting boot after toe-off. A flat hip trajectory
+    # forces the lifted knee into an exaggerated squat at mid-swing.
+    var surface:=clampf((support+smoothstep(.08,.75,t))*rise,0.,last)
+    _step_drop=height-surface+.044
+    for i in 2:
+        var planted:bool=(support&1)==i
+        var station:=float(support)
+        var y:=clampf((support+1)*rise,0.,last)
+        var lift:=0.
+        if not planted:
+            station+=2.*along-1.
+            var before:=clampf(support*rise,0.,last)
+            var after:=clampf((support+2)*rise,0.,last)
+            y=lerpf(before,y,smoothstep(0.,.22,swing))
+            y=lerpf(y,after,smoothstep(.32,.54,swing))
+            lift=.046*sin(PI*swing)
+        foot_y[i]=y-height
+        _step_feet[i]=Vector3(-.111 if i==0 else .111,.09+y+lift-height,
+            facing*(distance-station*run-shift))
+
 func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:float,wall:float,optical_eye:=Vector3.ZERO) -> void:
     if human and not local_view:advance_eyes(dt,Vector2(0,clampf(pitch,-.30,.23)))
     if optical_eye==Vector3.ZERO: optical_eye=Vector3.UP*lerpf(S.EYE,S.LOW_EYE,duck)
@@ -448,7 +570,10 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
     var gate := clampf(speed/.7,0,1) if grounded else 0.0
     stride = move_toward(stride,gate,dt*6.5)
     reach = move_toward(reach,(1.0-wall) if raised else 0.0,dt*5.5)
-    phase = fmod(phase+dt*TAU*(1.55 if running else 1.14)*gate,TAU)
+    var walking:=study_gait and human and plant_boots and not running and not special
+    var frequency:=(1.55 if running else 1.14)*gate
+    if walking and grounded:frequency=speed/STRIDE_LENGTH
+    phase = fmod(phase+dt*TAU*frequency,TAU)
     if stride<=.001:
         phase = 0.0
     # Reuse a fully settled pose only. The ground queries and controls
@@ -456,6 +581,7 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
     var still:=not special and not _special_pose and speed==0.0 and stride==0.0
     _special_pose=special
     pose_reused=still and _can_reuse and grounded==_old_ground and local_view==_old_local and duck==_old_duck and pitch==_old_pitch and reach==_old_reach and (not local_view or reach==0.0 or optical_eye==_old_eye) and foot_y[0]==_old_left and foot_y[1]==_old_right
+    if on_steps:pose_reused=false
     if pose_reused: return
     _can_reuse=still
     if still:
@@ -469,25 +595,65 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
         _old_right=foot_y[1]
     var step := sin(stroke) if special else sin(phase)*stride
     var load_drop := absf(step)*(.079 if running else .048)
-    arm_state=Vector4(duck,step,.29 if running else .183,reach)
+    var stairs:=_step_blend if walking and on_steps else 0.
+    var balance:=0.
+    var amplitude:=.29 if running else .183
+    if walking:
+        step=lerpf(step,_step_beat*stride,stairs)
+        balance=lerpf(-cos(phase),_step_balance,stairs)*stride*(1.-duck)
+        load_drop=(.013+.060*step*step)*stride
+        amplitude=lerpf(.164,.126,stairs)
+    arm_state=Vector4(duck,step,amplitude,reach)
     # First-person shell setback keeps the sternum below the view of the feet.
     # Neither the eye camera nor the collision hull follows these mesh offsets.
     var fp := .125 if local_view else 0.0
     var hip := Vector3(0,S.HIP-duck*.62-load_drop,fp*.60+.205*duck)
+    if walking:hip.x=balance*lerpf(.023,.033,stairs)
+    if on_steps:
+        # Settle the pelvis before solving either leg. Truncating an
+        # unreachable ankle target would leave the sole above the step.
+        var level:=hip.y+load_drop-_step_drop
+        for i in 2:
+            var foot:Vector3=_step_feet[i]
+            var dz:=foot.z-hip.z
+            var dx:=foot.x-hip.x-(.098 if i else -.098)
+            level=minf(level,foot.y+sqrt(maxf(0.,.8998*.8998-dz*dz-dx*dx)))
+        var adjusted:=lerpf(hip.y,level,_step_blend)
+        load_drop+=hip.y-adjusted
+        hip.y=adjusted
     var shoulder := Vector3(0,S.SHOULDER-duck*.68-load_drop,fp*1.69-.055*duck)
     var head_drop:=load_drop*(1.0-reach) if local_view else load_drop
     var eyes := Vector3(0,S.EYE-duck*.68-head_drop,fp-.10*duck)
+    var chest:=Basis.IDENTITY
+    var moving_body:=walking and not local_view and stride>0. and duck<1.
+    var head_rotation:=Basis.IDENTITY
+    if moving_body:
+        var weight:=stride*(1.-duck)
+        var uphill:=stairs if _step_facing>0. else 0.
+        var downhill:=stairs-uphill
+        # Flex around the hips and counter-rotate the shoulders. Keep
+        # shoulder span and spinal length constant through the turn.
+        var lean:=(.081+.175*uphill+.050*downhill+.021*step*step)*weight
+        var twist:=-.106*(step+.12*balance)*(1.-duck)
+        chest=Basis(Vector3.BACK,.025*balance)*Basis(Vector3.RIGHT,-lean)*Basis(Vector3.UP,twist)
+        shoulder=hip+chest*(shoulder-Vector3(0,hip.y,hip.z))
+        var nod:=(.04+.045*uphill+.15*downhill+.016*step*step)*weight
+        eyes=shoulder+Basis(Vector3.RIGHT,-nod)*Vector3(0,S.EYE-S.SHOULDER,-.018*weight-.045*duck)
+        head_rotation=Basis(Vector3.RIGHT,-nod)
     anchors = {"Hip":hip, "Eyes":eyes, "Crown":eyes+Vector3.UP*.12}
     parts.Pelvis.position = hip
     var holding:=local_view and reach>0.0
     if holding:
         solve_hands(arm_state,Transform3D(Basis(Vector3.RIGHT,pitch),optical_eye),hip,eyes,true)
     else:
-        bone("Torso",hip,shoulder)
+        if moving_body:parts.Torso.transform=Transform3D(chest,hip)
+        else:bone("Torso",hip,shoulder)
         bone("Neck",shoulder,eyes)
-    parts.Head.position = eyes
+    if study_gait:parts.Head.transform=Transform3D(head_rotation,eyes)
+    else:parts.Head.position=eyes
     var lateral := travel.x/maxf(speed,.1)
     var forward := -travel.z/maxf(speed,.1)
+    var natural:=human and _tailored_arms and not special and not gripping and reach<1.0
     for side in [-1,1]:
         var tag := "L" if side<0 else "R"
         var beat:float = step*side
@@ -495,10 +661,15 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
         var lift:float = maxf(0,cos(phase)*side)*stride*(.185 if running else .125)
         var foot := Vector3(side*.111+lateral*beat*.194,.09+lift+foot_y[0 if side<0 else 1],
             -beat*forward*(.365 if running else .291)+.032*side*duck-fp*.32)
+        if walking:
+            var along:float=.25*STRIDE_LENGTH*beat*(.64+.36*beat*beat)
+            foot.z=-along*forward+.032*side*duck-fp*.32
+            foot.y-=lift*.34
         if not grounded:
             foot += Vector3(0,.095+side*.046,side*.12)
         if climbing: foot=Vector3(side*.12,.21-beat*.15,-.18)
         if swimming: foot=Vector3(side*.12,.24+beat*.09,.36)
+        if on_steps:foot=foot.lerp(_step_feet[0 if side<0 else 1],_step_blend)
         foot = root+(foot-root).limit_length(.89995)
         var knee := hinge(root,foot,Vector3(side*.125,0,-1),.45,.45)
         bone("Thigh"+tag,root,knee)
@@ -506,19 +677,31 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
         parts["Boot"+tag].position = foot
         anchors["Sole"+tag] = foot-Vector3.UP*.09
         if holding: continue
-        var top := shoulder+Vector3(side*S.SPAN*.5,0,0)
-        var relaxed := top+Vector3(side*.085,-.522+.068*absf(beat)+.14*duck,
-            -.079+beat*(.29 if running else .183)-.235*duck)
+        var top:Vector3=shoulder+chest.x*(side*S.SPAN*.5)
+        var relaxed := top+(_swing(side,beat,arm_state.z,duck) if natural else
+            Vector3(side*.085,-.522+.068*absf(beat)+.14*duck,-.079+beat*arm_state.z-.235*duck))
+        if moving_body and natural:
+            relaxed+=Vector3(.013*side,.038,-.023)*stairs*stride
         var goal := eyes+Basis(Vector3.RIGHT,clampf(pitch,-.64,.52))*Vector3(.18*side,-.226,-.393)
         if climbing: goal=eyes+Vector3(.18*side,-.03+.16*beat,-.43)
         if swimming: goal=eyes+Vector3(.24*side,-.19+.075*beat,-.38-.065*beat)
         var wrist := top+(relaxed.lerp(goal,reach)-top).limit_length(S.ARM+S.FOREARM-.001)
-        var elbow := hinge(top,wrist,Vector3(.51*side,-1,.78),S.ARM,S.FOREARM)
+        var pole := _arm_pole(side,reach) if natural else Vector3(.51*side,-1,.78)
+        var elbow := hinge(top,wrist,pole,S.ARM,S.FOREARM)
         bone("UpperArm"+tag,top,elbow)
         bone("Forearm"+tag,elbow,wrist)
-        var fingers := Vector3(side*.02,-1,-.14).lerp(Basis(Vector3.RIGHT,clampf(pitch,-.64,.52))*Vector3(-.25*side,.60,-.79),reach)
-        var palm := frame(fingers)*Basis(Vector3.UP,-side*lerpf(1.13,.37,reach))
-        if side>0 and gripping: palm=frame(Vector3(.17,.18,-1),TOOL_GRIP)
+        var palm:Basis
+        if natural and _relaxed_hands:
+            palm=_hanging_hand(side,beat)
+            if reach>0.0:
+                var raised_axis:=Basis(Vector3.RIGHT,clampf(pitch,-.64,.52))*Vector3(-.25*side,.60,-.79)
+                palm=palm.slerp(frame(raised_axis)*Basis(Vector3.UP,-side*.37),reach)
+        elif side>0 and gripping:
+            palm=frame(Vector3(.17,.18,-1),TOOL_GRIP)
+        else:
+            var fingers := Vector3(side*.02,-1,-.14).lerp(Basis(Vector3.RIGHT,clampf(pitch,-.64,.52))*Vector3(-.25*side,.60,-.79),reach)
+            if natural:fingers.z+=minf(beat,0.0)*.33*(1.0-reach)
+            palm=frame(fingers)*Basis(Vector3.UP,-side*lerpf(1.13,.37,reach))
         parts["Hand"+tag].transform = Transform3D(palm,wrist)
         anchors["Shoulder"+tag] = top
         anchors["Elbow"+tag] = elbow
@@ -565,7 +748,9 @@ func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=
         var tag:="L" if side<0 else "R"
         var beat:float=state.y*side
         var top:=shoulder+Vector3(side*S.SPAN*.5,0,0)
-        var relaxed:=top+Vector3(side*.085,-.522+.068*absf(beat)+.14*duck,-.079+beat*state.z-.235*duck)
+        var natural:=human and _tailored_arms and not climbing and not swimming and not gripping and amount<1.0
+        var relaxed:=top+(_swing(side,beat,state.z,duck) if natural else
+            Vector3(side*.085,-.522+.068*absf(beat)+.14*duck,-.079+beat*state.z-.235*duck))
         var goal:=centre+Vector3(WRIST_SIDE*side,0,0)
         if climbing:goal+=Vector3(0,.19+.16*beat,-.08)
         if swimming:goal+=Vector3(side*.06,.025+.075*beat,-.07-.065*beat)
@@ -574,7 +759,8 @@ func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=
         var path:=relaxed.lerp(goal,amount)
         path.z-=maxf(0.0,path.z-top.z+.22)*4.0*amount*(1.0-amount)
         var wrist:=top+(path-top).limit_length(S.ARM+S.FOREARM-.001)
-        var elbow:=hinge(top,wrist,Vector3(.51*side,-1,.78),S.ARM,S.FOREARM)
+        var pole:=_arm_pole(side,amount) if natural else Vector3(.51*side,-1,.78)
+        var elbow:=hinge(top,wrist,pole,S.ARM,S.FOREARM)
         bone("UpperArm"+tag,top,elbow)
         bone("Forearm"+tag,elbow,wrist)
         var raised:=frame(Vector3(-.25*side,.60,-.79))*Basis(Vector3.UP,-side*.37)
@@ -584,7 +770,7 @@ func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=
         if amount<1.0:
             # Blend look separately so raising across the zenith never
             # changes the side of the quaternion arc between two frames.
-            var down:=frame(Vector3(side*.02,-1,-.14))*Basis(Vector3.UP,-side*1.13)
+            var down:=_hanging_hand(side,beat) if natural and _relaxed_hands else frame(Vector3(side*.02,-1,-.14))*Basis(Vector3.UP,-side*1.13)
             palm=Basis.IDENTITY.slerp(eye.basis,amount)*down.slerp(raised,amount)
         parts["Hand"+tag].transform=Transform3D(palm,wrist)
         if record:

@@ -99,14 +99,29 @@ TerraForest contributors with OpenAI Codex. The rig and shader code are
 The current editable GLB is the [model study](../../issues/h01-world-controls/README.md#survivor-shape-and-workwear).
 The installed `survivor.res` remains the preceding head turn model. The
 study is original CC0-1.0 work by TerraForest contributors with OpenAI
-Codex, using the existing four sources. The model, inherited lab scene
+Codex, using the existing four sources and procedural flannel, twill
+and leather swatches embedded in the GLB. The model, inherited lab scene
 and studio renders carry that dedication. The builder, shaders and
 verification changes are 0BSD. No new reference assets were imported.
 
 | Study asset | SHA-256 |
 |---|---|
-| `survivor.glb` | `fcaddc71b2889bb0135dc65d4638ddca2e7478dfb85f5af20fc40fec5aa4cb67` |
-| `.build/survivor-study.res` | `4095054bb8214a4d67a7a8f54ee3e97b1c72e4e5cf6870b5acfc225e33fb44cb` |
+| `survivor.glb` | `bf26a93b83b239469d0c8eea3d06331f62d7b1e1fbc1b33450c92117b08fce02` |
+| `.build/survivor-study.res` | `8c768682bcea637bc7c24275f7effbe4fe8f3cd97a5b67560e5b9c070bcdaa5a` |
+| Foot placement control library | `a0f07fb4b65cdf92d7c651e1392ce08d186d2f00ba487c19449af35b1f780aea` |
+| Knee control library | `4182eec4f600564ade55c7cfc99d83010c41d070ab2fd3c4c78a8bc0b45df2bb` |
+| `lower.gdshader` | `ebea0a7b829d0122bc62d007a3e541d6f6bba772baa6a35eb65fa7a3f7d5c14b` |
+| Embedded trouser twill PNG | `dc315e70c207b3ab477b47e23cf6bda6e5b36820519b3c670504edbb2c239f8c` |
+| Embedded boot leather PNG | `739a8e84d43ca81a953cb3e362428d7e884d633f3ba3b0e94fbbf8c1b6b87398` |
+| Lower body control GLB | `37fd60c7f08e7fcbba879c5496395205ea4bf4e1eb6f1298797d74eaf612090c` |
+| Lower body control library | `dde5c7862f6163257b4602701beb4fcee48f36346c3cb6261efb69f8b5d68b43` |
+| Embedded woven plaid PNG | `de7fb24b63a56f1cc9a53572b2570c8e1349dc04dc21029e78d12db2c9fd7bd9` |
+| Thumb and plaid control GLB | `fdce92dff6ff507b367203e01b0d54f1428bd3e16693e3e708c71a94230c9768` |
+| Thumb and plaid control library | `5240d2dd7f7295d5af1bd8ef79a200a0bbf445134e2c6aad2bb2a7df0b8d4757` |
+| Sleeve and hand control GLB | `a7d6dd7c5ba75b534c3214f188d090e711c324815bbc54ccda6bbef8fdbba9a6` |
+| Sleeve and hand control library | `ca0bd05cca6626c47e9c5d6017b0080b6bbf89cf6207d78e5bae7976113a0b8f` |
+| Arm control GLB, `f9cd39ab` | `fcaddc71b2889bb0135dc65d4638ddca2e7478dfb85f5af20fc40fec5aa4cb67` |
+| Arm control library, `f9cd39ab` | `4095054bb8214a4d67a7a8f54ee3e97b1c72e4e5cf6870b5acfc225e33fb44cb` |
 | Previous study GLB | `610b8ee11e93165e0282286ded964d99e396acdcb12e47e14341c61073ca2f07` |
 | Previous study library | `7e98d3bbfcfad289487fde6384ed11c16de34d4cb5d8176ed77b6512fe9236e9` |
 
@@ -139,6 +154,26 @@ response, neck, eyelids and bending joints in Godot.
 
 ### Mesh and rig
 
+The [lower body study](../../issues/h01-world-controls/README.md#pelvis-trousers-and-boots)
+uses [lower_body.py](lower_body.py) to generate the trousers, boots and
+two seeded 128 × 128 material tiles. The trouser shell shares vertices
+along the fly, seat and crotch. Its only open edge loop is under the vest
+at the waist. The study library carries the `fitted_trousers` marker.
+It keeps the four thigh and shin nodes as pose markers, with
+[lower.gdshader](lower.gdshader) bending one garment from the visible pose.
+The sole rocks around its tread and the cuff turns with the boot in swing.
+The [knee study](../../issues/h01-world-controls/README.md#knee-folds-in-motion)
+uses the same GLB. The shader bends the fabric about the thigh and shin
+bisector, carries the side seam around the hinge during a deep crouch
+and increases the diagonal compression folds with knee flexion. The
+front stretches smooth over the kneecap. No new joint or texture is needed.
+The [crouch and stair study](../../issues/h01-world-controls/README.md#crouch-and-stair-contact)
+rotates the centre seam with both thighs in a squat and blends the gusset
+into each leg. The `plant_boots` marker lets the study rig plant its soles
+on the yard's fixed stair flights. Both changes use the same mesh and maps.
+These original models, tiles and review renders are CC0-1.0 work by
+TerraForest contributors with OpenAI Codex. The original code is 0BSD.
+
 Keep `face.png` and `detail.png` next to `survivor.glb` when copying the editable model.
 The GLB opens in a T-pose. Its joint-local axes match the lab's poses.
 Each hand, including the thumb and the entire forearm, is one closed
@@ -147,7 +182,36 @@ and checks the topology of each hand. The separate `GripR` mesh is outside
 the default scene. The lab keeps the elbow nodes as pose markers and
 uses [joint.gdshader](joint.gdshader) to bend the wrists and sleeves on
 the GPU in Godot. As the upper arm lowers, the sleeve cap moves inward and down
-relative to the torso. The cuff and the elbow joint stay in place.
+relative to the torso. The rolled edge ends above the elbow. Three
+extra loops on the forearm carry the upper arm rotation into the
+sleeve, with a second bend centred 26 cm behind the wrist. Five
+24-vertex sleeve loops were reassigned to three 40-vertex skin loops.
+The equipped hand has the same extension in its alternative mesh.
+The [arm study](../../issues/h01-world-controls/README.md#survivor-arms)
+uses the local library's `tailored_arms` marker to select the adjusted
+resting pose and gait for the unladen survivor. The H01 pose, previous
+library and raised wrist targets remain available.
+
+The [underarm and finger study](../../issues/h01-world-controls/README.md#underarms-and-relaxed-fingers)
+uses the `relaxed_hands` marker. The inner sleeve uses vertex alpha for
+vertical ease as the shoulder drops. On the hands the same channel
+weights a small passive bend over the four finger joints at the palm.
+The thumb has its own resting shape. The grip mesh is unchanged.
+These original CC0-1.0 additions and renders by TerraForest contributors
+with OpenAI Codex use the preceding arm study and its four textures.
+The new generator, pose, shader and check code is 0BSD.
+
+The [thumb web and shoulder plaid](../../issues/h01-world-controls/README.md#thumb-web-and-shoulder-plaid)
+revision reuses the hand atlas. Three loops taper from the palm into
+the thumb. The index edge has separate texture samples. The new
+`SleevePlaid` material uses one 128 × 128 repeat shared across the
+sleeves. In [build.py](build.py), `woven_plaid` generates its yarn
+colours and weave, `sleeve_pattern` defines the flattened panels in
+millimetres and `unwrap_sleeve` cuts the inner seam after smoothing.
+The pattern follows the lowered shoulder with six 56 mm checks around
+the sleeve. Geometry, textile, UVs and captures are original CC0-1.0
+work by TerraForest contributors with OpenAI Codex, 2026-12-22.
+The generator and studio changes are 0BSD. No external textile was used.
 The generator checks the visible collar rings against the neck in the
 neutral pose, allowing the underside of the binding to meet the skin.
 There is no exported animation skeleton, per-finger animation or dedicated

@@ -14,6 +14,653 @@ or **9** and switch while hanging or swimming. The same choice is available
 under [Player](images/survivor-options.jpg) when the lab addon is active
 in a world. Original remains the world default.
 
+### Survivor walking pace
+
+**Playable human study, 2026-12-22. Visual feedback and performance review pending.**
+Run [yard.study.tscn](../../addons/addon_character_calibration/yard.study.tscn)
+with **F6**. Select the human with **P**, switch to third person with **V**
+and lower the hands with **F**. Use **W** without Shift on level ground
+and on the right flight at **3**. Turn on the landing to walk back down.
+The scene's **Study Gait** switch restores the earlier pace when disabled.
+The regular yard, H01, sprint setting and world player retain their defaults.
+
+The old 5.5 m/s walk traversed 16 steps in about a second. The arms
+continued their flat walking cycle independently of the boots. The
+[study rig](../../addons/addon_character_calibration/mannequin.gd) now
+uses distance along the ground for the stride and the supporting foot
+for the stair cycle. The pelvis shifts over that foot, the opposite
+shoulder leads and the hands follow the rotating shoulders. The upper
+body leans from the hips, with more forward reach on ascent and a
+downward glance on descent. The animation does not drive the camera.
+The [yard](../../addons/addon_character_calibration/yard.gd) scales
+standalone walking speed to the tread depth and limits crouch travel
+to 0.8 m/s to keep it below upright walking speed.
+
+[Four actions from three angles](../../.build/survivor-gait/20261222T012619243786Z/angles.jpg)
+show the uncapped studio copy. The [capture record](../../.build/survivor-gait/20261222T012619243786Z/review.json)
+identifies the same local resource as the [earlier walk](#normal-speed-full-body-review).
+These synchronized views replay the 60 Hz simulation at 1×. The clips
+include a short margin at each end of the stairs. The side view shows
+the soles most clearly. The near steps obscure them in some other views.
+
+| Action | Pace | Duration | Mean forward lean |
+|---|---|---:|---:|
+| [Walk](../../.build/survivor-gait/20261222T012619243786Z/walk.webp) | 1.40 m/s, one 1.40 m stride | 1.000 s | 5.2° |
+| [Crouch and rise](../../.build/survivor-gait/20261222T012619243786Z/crouch.webp) | Stationary | 1.000 s | — |
+| [Up](../../.build/survivor-gait/20261222T012619243786Z/up.webp) | 0.60 m/s horizontal, 1.92 steps/s | 9.017 s | 12.9° |
+| [Down](../../.build/survivor-gait/20261222T012619243786Z/down.webp) | 0.65 m/s horizontal, 2.08 steps/s | 8.333 s | 7.4° |
+
+The [Godot check](../../reports/checks/20261222T012619243786Z/console.log) found
+one supporting boot within 2 mm on all 541 ascent and 500 descent
+ticks, with no deeper tread penetration. Shoulder span stayed within
+1 mm of 42 cm. Whenever the feet were separated by over 16 cm along
+the direction of travel, the opposite hand led. Verification covers
+this straight flight. Turns, arbitrary world stairs, equipment and
+interpolated contact remain outside this capture.
+
+#### Cost and reproduction
+
+[Two unchanged passes](../../reports/checks/20261222T011958712817Z/console.log)
+and [two gait passes](../../reports/checks/20261222T012218614041Z/console.log)
+measured the same four tasks. The slower trips spent more time on
+stairs, increasing the number of timed controller updates from 319
+to 1,371. The studio then used 3,600 pose applications and the same
+108 rendered views per trial. Each trial issued 2,700 draws covering
+8,825,760 primitives, retained 160 bytes and added zero objects.
+
+| Pass | Movement cycles/tick | Pose cycles (millions) | Thread ms | Render CPU / GPU ms |
+|---|---:|---:|---:|---:|
+| Prior 1 | 790,262 | 196.2 | 78.1 | 25.53 / 92.37 |
+| Prior 2 | 753,689 | 129.5 | 62.5 | 26.17 / 84.31 |
+| Study 1 | 869,164 | 151.5 | 62.5 | 24.13 / 106.25 |
+| Study 2 | 945,431 | 166.7 | 62.5 | 26.92 / 89.14 |
+
+Peak engine memory went from 166,907,026 to 170,297,458 bytes.
+Peak private commit went from 1,572,687,872 to 1,574,072,320 bytes.
+Dedicated GPU memory peaked at 679,931,904 bytes for both checks.
+After consolidating the head and shoulder transform updates, the
+[final run](../../reports/checks/20261222T012619243786Z/console.log) replayed
+the same 1,101 motor positions twice per rig. For that equal workload,
+the earlier rig took 92.63 and 92.05 million thread cycles, compared
+with 103.14 and 105.06 million for the study, about 13% more. Neither
+study pass retained extra bytes or objects. Transient allocations
+were not traced. The measurement covers the character rig alone. Keep this opt-in experiment uncommitted and out of
+normal play. Profile the shoulder, torso and head updates separately,
+trace allocations, then repeat matched and integrated checks before
+promotion.
+
+The first timing attempt `20261222T012154506406Z` failed on an untyped
+shoulder expression. The first render `20261222T012332193206Z` saved
+a sheet and two flat-ground loops but rejected the longer stair loops
+under the former 4 MiB file limit. The current review bounds the
+complete set up front and checks each file against the same ceiling.
+
+Run from the Godot project directory with the local study installed.
+Append `--no-captures` for repeated cost checks without media.
+The [additional storage allowance](../../docs/DEVELOPMENT_RETENTION.md#survivor-gait-study-allowance)
+applies only to this study. New code is 0BSD and the original motion
+and renders are CC0-1.0 by TerraForest contributors with OpenAI Codex.
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 430 --require "CALIBRATION failures=0" -- --yard-review --survivor --t-pose --study-survivor --motion-review --gait-study
+```
+
+### Normal-speed full-body review
+
+**Local study, 2026-12-22. Pending visual review.** Each loop shows
+the same 60 Hz lab controller poses from the front, side and rear
+three-quarter angles. The two diagonal views open out on the stairs.
+Only the studio copy has its cap removed. The [comparison sheet](../../.build/survivor-motion/20261222T011256825210Z/angles.jpg)
+shows one pose per action in the order below.
+
+| Action at 1× | Duration | What to inspect |
+|---|---:|---|
+| [Walk](../../.build/survivor-motion/20261222T011256825210Z/walk.webp) | 883 ms | Arm swing against the opposite leg at 5.5 m/s |
+| [Crouch and rise](../../.build/survivor-motion/20261222T011256825210Z/crouch.webp) | 1,000 ms | Hip drop, relaxed hands and seat under the vest |
+| [Up](../../.build/survivor-motion/20261222T011256825210Z/up.webp) | 1,000 ms | Upright torso and fast leg turnover |
+| [Down](../../.build/survivor-motion/20261222T011512810612Z/down.webp) | 983 ms | Forward boot placement and weight transfer |
+
+The [first capture](../../.build/survivor-motion/20261222T011256825210Z/review.json)
+samples every second physics tick for level walking and crouching.
+Identical crouch frames share one duration. Stairs retain every tick.
+The downhill camera cut off the leading sole during part of the first
+loop. The [replacement](../../.build/survivor-motion/20261222T011512810612Z/review.json)
+tracks 17 cm lower. Both passes used the same local resource and
+controller settings. The side view shows the boots most clearly.
+The top steps can obscure a boot in the uphill camera view.
+
+The 16-step flight at station **3** takes about a second at the lab's
+default pace. Review upper-body balance and cadence before changing
+the rig. This is a studio replay. Runtime performance and other stair
+types remain open in the [contact study](#crouch-and-stair-contact).
+Original capture code is 0BSD and the original renders are CC0-1.0 by
+TerraForest contributors with OpenAI Codex.
+
+Reproduce from the project directory with the local study installed.
+Append `--motion-action=down` to capture only the descent.
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 210 --require "CALIBRATION failures=0" -- --yard-review --survivor --t-pose --study-survivor --motion-review
+```
+
+### Crouch and stair contact
+
+**Playable human study, 2026-12-22. Pending visual and cost review.**
+Open [yard.study.tscn](../../addons/addon_character_calibration/yard.study.tscn)
+with **F6**. Use **P** to select the human, **V** for third person and
+**Ctrl** to crouch. At **3**, walk straight up the right flight, turn on
+the landing and walk down. The regular yard and world still load their
+installed model.
+
+The centre seam used to hang below the thighs as they rotated. The
+[trouser shader](../../authoring/lab_survivor/lower.gdshader) now carries
+the gusset around the hips with both legs. On the fixed yard flights,
+the [rig](../../addons/addon_character_calibration/mannequin.gd) times each
+step from distance along the flight. The supporting ankle stays over
+one tread while the other clears the risers. The hips rise with the
+transfer of weight and stay within leg reach. The yard supplies the
+tread dimensions only in the study. The motor and camera are unchanged.
+
+[Before and after](../../.build/survivor-plant/20261222T010021453453Z/compare.jpg)
+compares the same controller positions. The [nine views](../../.build/survivor-plant/20261222T010021453453Z/angles.jpg)
+and [manifest](../../.build/survivor-plant/20261222T010021453453Z/review.json) accompany
+three synchronized front, side and rear views. The studio replays the
+60 Hz lab controller poses against a narrow section of the same steps.
+
+| Close-up | What to inspect | Playback |
+|---|---|---|
+| [Crouch and rise](../../.build/survivor-plant/20261222T010021453453Z/crouch.webp) | Centre seam, inside thigh and seat at full bend | ¼ speed |
+| [Ascent](../../.build/survivor-plant/20261222T010021453453Z/up.webp) | Toe clearance and weight transfer onto the next step | ½ speed |
+| [Descent](../../.build/survivor-plant/20261222T010021453453Z/down.webp) | Heel clearance and contact on the lower tread | ½ speed |
+
+Stair footage covers the middle four steps at 1.375 m/s. The full
+16-step test also ran twice per version at 5.5 m/s. For each tick,
+the check compares the low sole vertices after boot rotation with
+the 187.5 mm rises and 312.5 mm treads. A miss means neither boot
+is within 2 mm. Penetrations count individual soles over 2 mm below
+the surface.
+
+| Speed and direction | Misses before | Misses after | Penetrations before → after |
+|---|---:|---:|---:|
+| Normal, up | 49/60 | 0/60 | 46 → 0 |
+| Normal, down | 57/59 | 0/59 | 14 → 0 |
+| Slow, up | 201/236 | 0/236 | 171 → 0 |
+| Slow, down | 205/236 | 0/236 | 72 → 0 |
+
+Both boots settled after stopping mid-flight in either direction.
+Both versions reached the landings. The retained slow-replay capsule
+positions matched exactly. These results cover straight motion at
+physics ticks. Test render interpolation, turns, oblique entry, the
+steeper flight and cottage separately before extending this to world
+stairs. The solver currently requires facing within about 20° of the
+flight axis. Ordinary ground probes remain available elsewhere.
+
+[Godot 4.7.2 check](../../reports/checks/20261222T010021453453Z/console.log)
+passed on a private desktop. Peak knee flexion came down from 121.8°
+to 102.1° going up and from 117.9° to 98.9° going down compared with
+the first planting pass. The crouch still reaches 137.8°.
+
+Two 210-tick motor and pose runs took 153.2/160.7 million thread
+cycles before and 157.3/156.7 million after (60.79/64.39 ms and
+61.91/62.59 ms elapsed). The 663-tick slow run took 518.8 and
+525.3 million cycles. Each 3,600-pose replay retained 160 bytes and
+zero extra objects. Peak engine memory was 173,638,906 bytes. The
+[whole check](../../reports/checks/20261222T010021453453Z/run.json) peaked at
+2,155,307,008 bytes private commit and 1,216,802,816 bytes dedicated GPU.
+
+| Trial | Pose cycles (millions) | Thread ms | Render CPU / GPU ms over 108 frames | Draws / primitives |
+|---|---:|---:|---:|---:|
+| Control 1 | 123.81 | 46.88 | 21.62 / 59.46 | 1,899 / 6,556,404 |
+| Control 2 | 123.65 | 46.88 | 21.61 / 128.69 | 1,899 / 6,556,404 |
+| Revised 1 | 122.96 | 62.50 | 22.26 / 164.08 | 2,012 / 6,808,432 |
+| Revised 2 | 122.67 | 62.50 | 22.04 / 178.34 | 2,012 / 6,808,432 |
+
+The [alternating recheck](../../reports/checks/20261222T010217791786Z/console.log)
+also passed the contact tests. Starting with the revision, GPU time
+rose through 57.35, 121.63, 156.91 and 168.90 ms regardless of which
+model rendered. The revised poses consistently drew more geometry.
+Normal-speed motor and pose work rose from 150.0/153.9 to 158.3/163.0
+million cycles in the recheck. Slow movement took 534.6 and 530.0
+million cycles. Keep this study out of normal play until steady-state
+measurements separate visibility from shader cost, trace transient
+allocations and rule out a regression on the normal-speed path.
+
+The [study bake](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear)
+is `20261222T005011452912Z`. The control in
+`.build/survivor-plant/before.res` is the prior knee study. Receipt
+`20261222T005150023740Z` failed on an incomplete landing call, corrected
+for preview `20261222T005226662896Z`. The [first pass](../../.build/survivor-plant/20261222T005538729338Z/angles.jpg)
+kept contact but raised the knee excessively. Rephasing the hips exposed
+a 3.28 mm miss in `20261222T005921497151Z`. The final pass keeps the
+support foot planted farther onto the landing.
+
+Reproduce from the project directory with both local resources present.
+Add `--arm-preview` for the two sheets or `--no-captures` for an
+interleaved cost check. Original code is 0BSD. Original study renders
+are CC0-1.0 by TerraForest contributors with OpenAI Codex.
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 210 --require "CALIBRATION failures=0" -- --yard-review --survivor --t-pose --study-survivor --knee-review --plant-review
+```
+
+### Knee folds in motion
+
+**Local study, 2026-12-22. Visual approval and performance review pending.**
+Previously the same small gathers followed the leg through every pose.
+The centre of the knee turned abruptly in a deep crouch. The
+[leg shader](../../authoring/lab_survivor/lower.gdshader) now spreads
+flexion above and below the joint, tightens the cloth over the knee and
+gathers it diagonally along the sides and back. The outer seam follows
+the hinge as the thigh passes horizontal. The editable GLB, textures,
+boot motion, collision geometry and motor remain unchanged.
+
+[Before and after](../../.build/survivor-knees/20261222T004340131030Z/compare.jpg)
+shows both libraries on identical joint samples. The
+[angle sheet](../../.build/survivor-knees/20261222T004340131030Z/angles.jpg)
+and [manifest](../../.build/survivor-knees/20261222T004340131030Z/review.json)
+cover three views of each action. All three are rendered replays
+of the 60 Hz lab controller. The first view is 12 degrees off centre.
+
+| Action | Lab samples | Playback | Observation |
+|---|---:|---:|---|
+| [Walk](../../.build/survivor-knees/20261222T004340131030Z/walk.webp) | 53 | ½ speed | Side folds relax as the leg straightens. Peak knee flexion was 63.8°. |
+| [Crouch and rise](../../.build/survivor-knees/20261222T004340131030Z/crouch.webp) | 31 | ¼ speed | Peak flexion reached 137.8°. The forearm passes in front of the near knee. |
+| [Stairs](../../.build/survivor-knees/20261222T004340131030Z/stairs.webp) | 63 | ½ speed | The second flight at station 3 rises 3 m in 16 steps. Selected mid-flight flexion was 45.4°. |
+
+The player stayed supported and reached the landing. The studio shows
+a narrow section of the 187.5 × 312.5 mm steps aligned to the recorded
+foot probes and body motion. Boot soles sometimes hover over a tread
+or pass through a riser. The [stair follow-up](#crouch-and-stair-contact)
+checks each sole against the tread throughout the climb. Review the trouser
+seat and inside knee during the deepest crouch. These comparisons
+do not establish satisfactory gameplay motion on uneven ground.
+
+To play, open [yard.study.tscn](../../addons/addon_character_calibration/yard.study.tscn)
+with **F6**. Select the human with **P** if needed, lower the hands
+with **F**, switch to third person with **V** and crouch with **Ctrl**.
+At **3**, use the flight on the right. The original model and player
+settings in the regular yard and world remain available. Original
+study renders are CC0-1.0 by TerraForest contributors with OpenAI
+Codex. Original shader and review code are 0BSD.
+
+The [study bake](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear)
+uses receipt `20261222T004252516810Z`. The control in
+`.build/survivor-knees/before.res` is the hash-verified preceding
+lower-body library. Reproduce the review from the project directory.
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --headless --require "CALIBRATION failures=0" -- --bake-survivor --study-survivor --refresh-knees
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 210 --require "CALIBRATION failures=0" -- --yard-review --survivor --t-pose --study-survivor --knee-review
+```
+
+Append `--arm-preview` for the two sheets or `--no-captures` for
+a timing recheck with alternating versions. Early preview
+`20261222T003833001904Z` showed a blocked rear camera and a pinch.
+Re-saving a loaded library lost compressed texture buffers, detected
+in `20261222T004021816780Z`. After a parse failure in
+`20261222T004058657188Z`, the corrected refresh reimported the
+unchanged GLB, verified the other bake inputs against the control and
+restored the textures. The completed review passed on a private desktop.
+All 147 frames decoded with the expected durations and all five image
+hashes matched the receipt manifest.
+
+**Timing evidence.** Each pass applied 3,600 recorded poses and
+rendered 108 frames at 760 × 580. Both versions used the same
+12 samples per action, camera path and lights, without the studio
+steps or captions in the timed viewport. Each reported 2,033 draw
+calls, 7,043,068 primitives, zero additional retained objects and
+160 retained bytes. These counts do not measure transient allocations.
+
+| Pass in execution order | Pose cycles, millions | Thread CPU, ms | Viewport CPU, ms | GPU, ms |
+|---|---:|---:|---:|---:|
+| Original 1 | 120.41 | 46.875 | 21.33 | 61.60 |
+| Original 2 | 119.28 | 46.875 | 22.32 | 139.30 |
+| Revised 1 | 120.34 | 46.875 | 23.04 | 167.38 |
+| Revised 2 | 114.19 | 31.250 | 23.14 | 190.41 |
+| Recheck revised 1 | 119.72 | 62.500 | 22.82 | 58.66 |
+| Recheck original 1 | 118.47 | 46.875 | 23.41 | 131.86 |
+| Recheck revised 2 | 118.90 | 46.875 | 22.53 | 162.03 |
+| Recheck original 2 | 137.13 | 46.875 | 22.02 | 173.69 |
+
+[Review](../../reports/checks/20261222T004340131030Z/console.log)
+and [alternating recheck](../../reports/checks/20261222T004455705324Z/console.log)
+used one process each. Both included the two models and the yard.
+Peak static memory was 167,964,993 and 167,966,869 bytes. Process
+private peaks were 2,148,417,536 and 2,122,489,856 bytes and dedicated
+GPU memory peaked at 1,216,733,184 bytes in both. GPU time rose by
+pass order in both runs. Keep the study local and uncommitted pending
+a stable, warmed comparison with allocation tracking and normal yard
+and world measurements. No performance conclusion or promotion.
+
+### Pelvis, trousers and boots
+
+**Local study, 2026-12-22. Visual approval and performance review pending.**
+In the [earlier walk](#uncapped-full-body-review) the pelvis intersected
+two separate thigh shells. The thigh could reach the vest, the seat had
+a hard horizontal edge and the boots stayed level through the swing.
+The first revision still clipped the rear pocket corners and bent the
+calves abruptly above the boots. A second pass left the boots too
+upright when lifted. Both trial captures remain local.
+
+The [standing](../../.build/survivor-lower/20261222T001228636242Z/standing.jpg)
+and [mid-stride](../../.build/survivor-lower/20261222T001228636242Z/stride.jpg)
+sheets show the revised seat, pleated pockets, tapered legs and boot
+collars in the same six views. The [front, three-quarter and right profile
+loop](../../.build/survivor-lower/20261222T001228636242Z/walk-front.webp)
+shows the roll over the tread. The [rear, three-quarter and left
+profile loop](../../.build/survivor-lower/20261222T001228636242Z/walk-back.webp)
+shows the inseam and the cuff following the shin. Each loop has 52
+distinct samples over 877 ms at the lab's 5.5 m/s walk input. Both
+were decoded and verified against the [capture manifest](../../.build/survivor-lower/20261222T001228636242Z/review.json).
+
+Use [yard.study.tscn](../../addons/addon_character_calibration/yard.study.tscn)
+with **F6**, **P** to compare H01, **F** to lower the hands and **V**
+to walk in third person. The [authoring notes](../../authoring/lab_survivor/README.md#mesh-and-rig)
+cover the rebuild, hashes and licenses. Ten upper-body and grip mesh
+payloads matched the previous study exactly. Original meshes, material
+tiles and renders by TerraForest contributors with OpenAI Codex are
+CC0-1.0, with 0BSD code. No changes to the installed survivor, world
+selection, collision geometry or foot targets.
+
+The studio checks the cloth endpoint against each boot and matches
+cuff and boot angles. An independent calculation on the source mesh
+at 52 flat-ground poses found the lowest planted lug within 0.003 mm
+of the intended plane. The minimum sampled swing clearance was 6.79 mm.
+These are pre-import geometry checks. Terrain contact, foot sliding
+at world speed and crouch, stair and ladder silhouettes still need
+interactive review. Review the walk against the ground before changing
+gait or promoting the study.
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 175 --require "CALIBRATION failures=0" -- --yard-review --survivor --t-pose --study-survivor --arm-review --lower-body
+```
+
+Append `--no-captures` for the walking cost check, or `--arm-preview`
+for stills only. Bake receipt `20261222T001218045290Z` produced the local
+library. `20261222T001306118211Z` passed 400 model swaps, eye tracking
+and stair traversal. `20261222T001330643001Z` passed ladders, swimming
+and held items. All three station endpoints matched the prior study
+(`20261221T233723409651Z`). Each 4,680-tick path retained zero objects
+and zero bytes. Across each 60-frame station test, reported primitives
+rose by 722,160 and draw calls by 120. Ladder GPU time fell from 180.59
+to 169.95 ms, pool time rose from 197.24 to 214.27 ms and item time
+rose from 137.83 to 169.97 ms. These individual yard checks do not
+establish a performance improvement.
+
+The isolated 760 × 920 lower-body comparison used 5,200 pose updates
+and 104 rendered frames from four angles per run. Both control runs
+used the unchanged library preserved as `.build/survivor-lower/before.res`.
+Receipt IDs below are under `reports/checks/20261222T…Z`.
+
+| Measurement | Control 000546834626 | Control 000601245938 | Study 001407184399 | Study 001419862749 |
+|---|---:|---:|---:|---:|
+| Pose cycles, millions | 347.73 | 318.81 | 376.36 | 378.48 |
+| Pose thread CPU, ms | 140.625 | 125 | 140.625 | 156.25 |
+| Viewport CPU, ms | 25.47 | 23.92 | 22.05 | 22.40 |
+| Viewport GPU, ms | 85.73 | 72.71 | 111.12 | 107.71 |
+| Draw calls | 3,016 | 3,016 | 2,184 | 2,184 |
+| Primitives | 5,350,176 | 5,350,176 | 7,115,264 | 7,115,264 |
+| Peak static bytes | 154,350,339 | 154,369,668 | 155,702,531 | 155,702,531 |
+| Peak private bytes | 1,125,744,640 | 1,178,619,904 | 1,163,202,560 | 1,156,505,600 |
+
+All four retained zero additional objects and 160 bytes in the pose
+loop. Peak dedicated GPU memory was 411,361,280 bytes in each run.
+The counters do not cover transient allocation traffic. Draw calls
+fell but pose cycles, primitive count and GPU time increased. Keep this
+trial local and uncommitted. Before promotion, reduce the geometry and
+pose costs, repeat both pairs with allocation tracing and rerun the yard
+and world comparisons with the same motion and outputs.
+
+### Uncapped full-body review
+
+**Studio review, 2026-12-22.** The preceding [survivor study](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear)
+is shown with the cap surface removed on the studio instance only.
+The [standing sheet](../../.build/survivor-full/20261221T235906450609Z/standing.jpg)
+and [mid-stride sheet](../../.build/survivor-full/20261221T235906450609Z/stride.jpg)
+use the same lighting, scale and angles. Compare the
+[front, three-quarter and right profile](../../.build/survivor-full/20261221T235906450609Z/walk-front.webp)
+with the [back, rear three-quarter and left profile](../../.build/survivor-full/20261221T235906450609Z/walk-back.webp).
+
+The [manifest](../../.build/survivor-full/20261221T235906450609Z/review.json) records that study's hash,
+receipt, image hashes and lens angles around the figure. The lab's
+5.5 m/s walk input drives the pose in place. Each of the 52 samples
+is rendered from all six angles before the next pose. Both 877 ms
+loops were decoded and checked. No character or world changes.
+
+The boots stay level in the swing and have plain grey areas at the
+ankles. The trouser seat has a pronounced rounded join and the lifted
+thigh meets the vest hem. Review these in motion before changing
+the lower body. These images do not evaluate ground contact in a world.
+Original renders by TerraForest contributors with OpenAI Codex use
+the study assets under CC0-1.0. Studio code is 0BSD.
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 165 --require "CALIBRATION failures=0" -- --yard-review --survivor --t-pose --study-survivor --arm-review --whole-survivor
+```
+
+### Thumb web and shoulder plaid
+
+**Local playable study, 2026-12-22.** Run [yard.study.tscn](../../addons/addon_character_calibration/yard.study.tscn)
+with F6, select the human with **P**, lower the empty hands with **F**
+and use **V** for third person. The study changes the sleeve material
+and bare hands. The separate right-hand grip and installed survivor
+are unchanged.
+
+| Godot detail | Standing | Walking at 5.5 m/s |
+|---|---|---|
+| Thumb web, front, three-quarter and palm side | [Skin and shape](../../.build/survivor-thumb-plaid/20261221T233554906924Z/thumb-stand.jpg) | [Thumb in motion](../../.build/survivor-thumb-plaid/20261221T233554906924Z/thumb-walk.webp) |
+| Plaid, front, side and rear | [Shoulder](../../.build/survivor-thumb-plaid/20261221T233554906924Z/plaid-stand.jpg) | [Shoulder in motion](../../.build/survivor-thumb-plaid/20261221T233554906924Z/plaid-walk.webp) |
+
+The [capture manifest](../../.build/survivor-thumb-plaid/20261221T233554906924Z/review.json) records the two baked
+models and four media hashes. Both 156-frame loops show two strides per
+view, sampled at the same hip phase and wrist position. The left column
+shows the [preceding study](#underarms-and-relaxed-fingers), bake
+231956854754. The right shows bake 233543652311. The inward angle
+isolates the hand in the studio to keep the thigh out of the way.
+
+The [generator](../../authoring/lab_survivor/build.py) reshapes three
+rings at the thumb base into a saddle. The [first pass](../../.build/survivor-thumb-plaid/20261221T233426591570Z/thumb-stand.jpg)
+still had a strip of stretched skin beside the index. The final mapping
+separates the texture samples along that edge. The baked web check
+found one reversed triangle on each previous hand and zero on each
+revised hand. The same 104-sample offline walk check as the previous
+study found at least 2.6 mm separation between nearby hand and trouser
+triangle bounds on one axis.
+
+The original T-pose projection squeezed the plaid into the armhole.
+The [new cloth pattern](../../authoring/lab_survivor/README.md#mesh-and-rig)
+follows the relaxed shoulder. The inner seam repeats at the same phase
+and shares smoothed normals. All 1,104 side triangles per sleeve have
+consistent UV winding. An offline estimate on 288 outer right shoulder
+triangles per pose compared the long and short axes of the mapping from
+texture to posed surface. A ratio of 1 means equal scale. The 95th
+percentile fell from 3.11 to 1.73 standing and 3.33 to 2.02 across
+26 walking poses. Some distortion remains near the inner shoulder.
+The Godot studio detected zero reversed underarm faces on both models.
+
+Use the [retained control](../../docs/DEVELOPMENT_RETENTION.md#player-views-and-h01)
+and current local study bake. Append `--arm-preview` for stills
+or `--no-captures` for current-model cost.
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 150 --require "CALIBRATION failures=0" -- --yard-review --survivor --t-pose --study-survivor --arm-review --thumb-plaid
+```
+
+The two unchanged controls are the last two measurements of the
+preceding bake. Receipt IDs have prefix `20261221T` and suffix `Z`.
+All runs measured 5,200 poses and 104 frames with 2,760 draws and
+6,356,064 primitives. The pose loop used 125 ms of thread CPU time
+and retained 160 bytes and zero objects. Peak dedicated GPU memory
+was 411,361,280 bytes. The cut adds 24 texture seam vertices per sleeve
+and no triangles. Thirteen of 17 mesh payloads matched the control.
+
+| Check | Pose cycles, millions | Viewport CPU ms | GPU ms | Peak static bytes | Peak private bytes |
+|---|---:|---:|---:|---:|---:|
+| Previous 232107207948 | 315.1 | 22.95 | 93.68 | 154,229,726 | 1,129,889,792 |
+| Previous 232120623188 | 302.0 | 22.65 | 95.27 | 154,229,726 | 1,133,305,856 |
+| Revised 233631102598 | 322.5 | 24.23 | 89.12 | 154,318,581 | 1,132,376,064 |
+| Revised 233644640601 | 314.0 | 23.31 | 79.90 | 154,318,581 | 1,131,253,760 |
+
+Headless yard 233659197499 passed tracking, 400 warm model changes and
+both stair settings. Isolated yard 233723409651 passed the ladder, pool
+and equipment rack. Each station advanced 4,680 ticks and rendered 60
+measured frames. Pool CPU time was 765.6 ms over the ticks, up from
+609.4 ms in 232158227875. The individual yard runs need repetition.
+
+Keep the study local. Viewport CPU and peak static memory rose while
+GPU times fell. Compare alternating runs with allocation tracing before
+promotion. World, export, raised-arm appearance and visual approval
+remain open. The [authorship record](../../authoring/lab_survivor/README.md#mesh-and-rig)
+covers the CC0-1.0 cloth, mesh and renders and 0BSD code.
+
+### Underarms and relaxed fingers
+
+**Local playable study, 2026-12-22.** Run [yard.study.tscn](../../addons/addon_character_calibration/yard.study.tscn)
+with F6. Select the human with **P**, empty his hands, lower them with
+**F** and use **V** to walk in third person. The installed model is unchanged.
+
+| Godot close-ups | Standing | Walking at 5.5 m/s |
+|---|---|---|
+| Sleeve, front, three-quarter and rear | [Seam](../../.build/survivor-details/20261221T232243562491Z/sleeve-stand.jpg) | [Arm swing](../../.build/survivor-details/20261221T232243562491Z/sleeve-walk.webp) |
+| Hand, front, side and rear | [Resting curl](../../.build/survivor-details/20261221T232243562491Z/fingers-stand.jpg) | [Passing the pocket](../../.build/survivor-details/20261221T232243562491Z/fingers-walk.webp) |
+
+The left column in each capture uses the preceding [arm study](#survivor-arms)
+from bake 225846333267. The right uses bake 231956854754. The cameras
+track the right shoulder and wrist. Both actors have the same hip phase
+and walk input. The [manifest](../../.build/survivor-details/20261221T232243562491Z/review.json)
+links the source digests to the private desktop receipt. Each 156-frame
+loop lasts 5,263 ms. The second stride at each angle repeats the first.
+The [first render](../../.build/survivor-details/20261221T232038653197Z/review.json)
+sampled on either side of peak swing. The final render samples the peaks
+directly so that adjacent frames differ at both turns.
+
+The previous sleeve rotated through itself under the vest. The
+[generator](../../authoring/lab_survivor/build.py) distributes the
+compression over the inner seam. The [shader](../../authoring/lab_survivor/joint.gdshader)
+also rolls it outward on descent. The [first preview](../../.build/survivor-details/20261221T231732670514Z/sleeve-stand.jpg)
+without that roll still had reversed faces. Replaying the bend on the
+baked vertices of both sleeves found 46 reversed triangles at rest and
+1,069 occurrences over 26 walk samples on the control. Both counts were
+zero on the revision. The check compares winding with rotated normals
+on the shoulder section, excluding the hidden cap and the cuff.
+
+The [pose](../../addons/addon_character_calibration/mannequin.gd) points
+the thumbs forward and palms inward. Each finger has its own resting bend
+and yields a few degrees with wrist motion. An 8 mm shift outward on
+each lowered wrist gives the curled fingers room. An offline check of
+right hand and trouser triangle bounds at rest and 104 walk samples
+found at least 2.6 mm separation on one axis for every nearby pair.
+This only covers the tested level walk. All 13 other mesh payloads
+including GripR matched the previous GLB. The [source and licensing notes](../../authoring/lab_survivor/README.md#mesh-and-rig)
+cover the original CC0-1.0 additions and captures and the 0BSD code.
+
+Reproduce with the [local control](../../docs/DEVELOPMENT_RETENTION.md#player-views-and-h01)
+and current study library. Append `--arm-preview` for stills or
+`--no-captures` for the current model's cost.
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 150 --require "CALIBRATION failures=0" -- --yard-review --survivor --t-pose --study-survivor --arm-review --arm-details
+```
+
+#### Matched sleeve and hand costs
+
+Check IDs use the prefix `20261221T` and suffix `Z`. The two control
+checks preceded the edits. Each check ran 5,200 poses and measured
+104 viewport frames. All submitted 2,760 draws and 6,356,064 primitives.
+The pose loop retained zero objects and 160 bytes in all four runs.
+Dedicated GPU memory peaked at 411,361,280 bytes in each.
+
+| Check | Pose cycles, millions | Pose CPU ms | Viewport CPU ms | GPU ms | Peak static bytes | Peak private bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| Previous 231252099150 | 329.2 | 125.0 | 24.91 | 85.02 | 153,732,614 | 1,126,469,632 |
+| Previous 231432986738 | 305.6 | 140.6 | 24.57 | 111.26 | 153,751,742 | 1,129,463,808 |
+| Revised 232107207948 | 315.1 | 125.0 | 22.95 | 93.68 | 154,229,726 | 1,129,889,792 |
+| Revised 232120623188 | 302.0 | 125.0 | 22.65 | 95.27 | 154,229,726 | 1,133,305,856 |
+
+The headless yard 232133013372 passed switching, tracking and stairs.
+The isolated yard 232158227875 passed ladders, swimming and the item rack.
+The [next study](#thumb-web-and-shoulder-plaid) addresses the thumb web
+and plaid. Review raised poses and tool contact in play. Keep the study
+local pending review of the higher memory peaks,
+allocation tracing, world and export checks. No performance gain claimed.
+
+### Survivor arms
+
+**Local playable study, 2026-12-22.** The previous pose held the elbows
+wide and the long plaid sleeve obscured the hinge. In
+[yard.study.tscn](../../addons/addon_character_calibration/yard.study.tscn)
+select the survivor, lower the hands and use **V** to walk. Inspect the
+shoulder slope, the exposed elbow and the hand passing the thigh pocket.
+
+The Godot studio renders use the [study library](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear)
+and a hash-checked copy of its immediate predecessor from `f9cd39ab`.
+The cap is hidden for comparison. TerraForest contributors with OpenAI
+Codex made the revised mesh, poses and captures under CC0-1.0, using
+the four existing texture sources. The new code and shaders are 0BSD.
+
+| Local comparison | What to compare |
+|---|---|
+| [T-pose](../../.build/survivor-arms/20261221T230051488858Z/t-pose.jpg) | Previous on the left, revised on the right. Front, three-quarter, overhead and rear. |
+| [Relaxed](../../.build/survivor-arms/20261221T230051488858Z/relaxed.jpg) | Previous on top, revised below. Front, three-quarter, side and rear. |
+| [Walking](../../.build/survivor-arms/20261221T230051488858Z/walking.webp) | Previous on the left, revised on the right. Two strides each from the front, three-quarter and side cameras. |
+| [Same instant in each view](../../.build/survivor-arms/20261221T230051488858Z/stride.jpg) | Compare the forward wrist angle, elbow and rearward swing. |
+
+Both figures use the same 5.5 m/s lab walk input and hip phase. The
+studio holds them in place. The decoded 1,248 × 800 loop has 156 frames
+over 5,263 ms. The [capture manifest](../../.build/survivor-arms/20261221T230051488858Z/review.json)
+records hashes and the private desktop receipt. The [first pass](../../.build/survivor-arms/20261221T225719473643Z/relaxed.jpg)
+had a more angular shoulder and a pronounced elbow bump. Both local sets
+follow the [retention rules](../../docs/DEVELOPMENT_RETENTION.md#player-views-and-h01).
+The earlier head and ear controls 224941722816 and 224926641599 remain
+pinned through visual comparison. Cold-retain after review.
+
+The [generator](../../authoring/lab_survivor/build.py) offsets the
+front and rear fullness, shapes the deltoid separately and shortens
+the cuff by about 5 cm. The [skin shader](../../authoring/lab_survivor/joint.gdshader)
+turns the upper skin around the elbow and keeps the lower forearm
+connected to the existing wrist. The [pose](../../addons/addon_character_calibration/mannequin.gd)
+brings the hands toward the hips and lets the wrists follow the forward
+swing. In the editable model each sleeve and its hand still total
+5,396 triangles. The additional 240 source triangles are in the
+interchangeable right grip. Each wrist and hand matches the earlier
+1,725 vertex positions from 27 mm behind the wrist to within 4 nm.
+
+Run the protected studio from the project directory with the local
+`.build/survivor-arms/before.res` control and the current study bake.
+The control is the library from receipt 224819755898. Only the paired
+capture needs it. Append `--no-captures` for current-model cost or
+`--arm-preview` for stills without WebP encoding.
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 150 --require "CALIBRATION failures=0" -- --yard-review --survivor --t-pose --study-survivor --arm-review
+```
+
+#### Matched arm costs
+
+Check IDs use the prefix `20261221T` and suffix `Z`. Each process
+advanced and fitted 5,200 walking poses, then timed 104 frames at
+760 × 920 over four angles. Every run submitted 2,760 draws and
+6,356,064 primitives. The pose loop retained zero objects and 160 bytes.
+Dedicated GPU memory peaked at 411,361,280 bytes in each run.
+
+| Check | Pose CPU cycles, millions | Viewport CPU ms | GPU ms | Peak static bytes | Peak private bytes |
+|---|---:|---:|---:|---:|---:|
+| Previous 225353410861 | 316.1 | 24.32 | 95.56 | 153,192,742 | 1,111,949,312 |
+| Previous 225409599485 | 272.7 | 22.83 | 105.84 | 153,192,742 | 1,114,173,440 |
+| Revised 225859985741 | 294.7 | 24.02 | 98.71 | 153,510,450 | 1,208,688,640 |
+| Revised 225915320972 | 405.8 | 24.11 | 102.64 | 153,675,736 | 1,127,763,968 |
+
+The right elbow moved from 286.0 to 253.7 mm off centre in the relaxed
+pose. Its walking excursion fell from 41.2 to 10.4 mm. Both arm lengths
+and skin alignment passed for each sampled pose. The study bake
+(225846333267), headless yard (225933042770) and isolated abilities
+(225958499358) passed. This includes tracking, 400 warm model changes,
+stairs, the item rack, ladder and pool. The pool GPU time was 272.08 ms
+over 60 frames. **Keep the trial local.** Investigate the slower second
+CPU sample, peak memory and pool timing. Repeat with allocation tracing
+and check the world and export before promotion. The [next study](#underarms-and-relaxed-fingers)
+addresses underarm folds and open fingers. Extreme poses still need review.
+
 ### Sideburns and earlobes
 
 **Revised in the local study, 2026-12-22.** Compare the

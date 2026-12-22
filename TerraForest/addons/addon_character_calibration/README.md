@@ -18,7 +18,26 @@ face, arms and workwear in this same yard. It uses the local
 [study bake](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear)
 on both the playable survivor and the station **1** reference. If that
 bake is absent the yard warns and loads the installed model. The regular
-yard and world continue to use the installed survivor.
+yard and world continue to use the installed survivor. For the
+[revised elbows, rolled sleeves and walking swing](../../issues/h01-world-controls/README.md#survivor-arms),
+lower the hands with **F** and use **V** to walk in third person.
+The [underarm and finger close-ups](../../issues/h01-world-controls/README.md#underarms-and-relaxed-fingers)
+compare the empty-handed stance and walk against the previous study.
+The [thumb and shoulder close-ups](../../issues/h01-world-controls/README.md#thumb-web-and-shoulder-plaid)
+use the same walk with a reshaped thumb web and a fitted plaid sleeve.
+The [lower body review](../../issues/h01-world-controls/README.md#pelvis-trousers-and-boots)
+shows the continuous trousers and articulated boots from six angles.
+The [knee close-ups](../../issues/h01-world-controls/README.md#knee-folds-in-motion)
+compare the folds while walking, crouching and climbing the second flight at **3**.
+The [crouch and stair close-ups](../../issues/h01-world-controls/README.md#crouch-and-stair-contact)
+show the seat and boots in the local human study. In `yard.study.tscn`,
+use **Ctrl** to squat and walk straight up and down the right flight at **3**.
+The [walking study](../../issues/h01-world-controls/README.md#survivor-walking-pace)
+uses a 1.4 m/s human walk and follows the height and depth of the yard steps.
+Use **F6** on `yard.study.tscn`, **P** for the human and **V** for third
+person. Lower the hands with **F** and use the right flight at **3**.
+Uncheck **Study Gait** in the study scene for the [previous 5.5 m/s walk](../../issues/h01-world-controls/README.md#normal-speed-full-body-review).
+The cap is omitted in the studio replays only.
 
 Approach the survivor at station **1** and step to either side. His
 eyes follow you within a limited angle, with short glances and blinks.

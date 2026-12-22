@@ -7,7 +7,16 @@ guide records local checks, timing evidence and remaining verification
 for travel, multiplayer handoff and exported installations.
 
 The [playable survivor comparison](../issues/h01-world-controls/README.md#playable-survivor)
-includes a [separate survivor shape and workwear study](../issues/h01-world-controls/README.md#survivor-shape-and-workwear),
+includes [the 1.4 m/s human walk and stair trials](../issues/h01-world-controls/README.md#survivor-walking-pace),
+[the earlier full-body movement at 5.5 m/s](../issues/h01-world-controls/README.md#normal-speed-full-body-review),
+[crouch and stair contact in both directions](../issues/h01-world-controls/README.md#crouch-and-stair-contact),
+[knee close-ups for walking, crouching and stairs](../issues/h01-world-controls/README.md#knee-folds-in-motion),
+[six views of the rebuilt trousers and boots](../issues/h01-world-controls/README.md#pelvis-trousers-and-boots),
+[earlier uncapped full-body views at rest and walking](../issues/h01-world-controls/README.md#uncapped-full-body-review),
+[thumb web and shoulder plaid comparisons](../issues/h01-world-controls/README.md#thumb-web-and-shoulder-plaid),
+[standing and walking close-ups of the sleeves and hands](../issues/h01-world-controls/README.md#underarms-and-relaxed-fingers),
+a [local arm and walking comparison](../issues/h01-world-controls/README.md#survivor-arms),
+a [survivor shape and workwear study](../issues/h01-world-controls/README.md#survivor-shape-and-workwear),
 [lab-only head and neck motion](../issues/h01-world-controls/README.md#head-and-neck-motion),
 [revised eyelid motion and an uncapped portrait](../issues/h01-world-controls/README.md#eyelid-and-inner-corner-revision),
 rotating eyes and visitor tracking,
@@ -22,7 +31,12 @@ The latest lid revision also needs investigation of a 0.75 MiB increase
 in peak static memory during matched six-second portrait checks.
 The [ear and sideburn revision](../issues/h01-world-controls/README.md#sideburns-and-earlobes)
 stays in `yard.study.tscn` with the rest of the study. Check the
-attachment at the cheek and the temple taper in motion. Both earlier torso runs
+attachment at the cheek and the temple taper in motion. The revised
+unladen gait brings the elbows in. Check the armhole and hand clearance
+through running, raising equipment and crouching. The second CPU sample
+was slower and the pool test had a high GPU total. Repeat matched
+measurements with transient allocation tracing before promotion.
+Both earlier torso runs
 submitted 11.8% more primitives and took longer on the GPU. Review the
 profile, raised shoulders, cuffs and pocket fit in motion. Reduce hidden
 geometry and measure the material and mesh costs separately. Repeat
