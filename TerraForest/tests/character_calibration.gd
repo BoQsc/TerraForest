@@ -4764,6 +4764,232 @@ func standing_hands(stage:SubViewport,yard:Node,receipt:String)->void:
 	if not failures:arm_save(folder,"review.json",manifest,1,{})
 
 
+func check_punch_controls(yard:Node)->void:
+	yard.equip()
+	var hand:MeshInstance3D=yard.body.parts.HandR
+	var open_hand:=hand.mesh
+	# Only reached inside the isolated renderer. Deliver events directly to
+	# the node and keep the player mounted with temporary settings.
+	var old_mode:=Input.mouse_mode
+	var click:=InputEventMouseButton.new()
+	click.button_index=MOUSE_BUTTON_LEFT
+	yard.interactive=true
+	yard.pause_lab(true)
+	click.pressed=true
+	yard._input(click)
+	check(not yard.paused and not yard._punch.active,"resume click cannot punch")
+	click.pressed=false
+	yard._input(click)
+	check(not yard._punch.active,"no punch on release")
+	click.pressed=true
+	yard._input(click)
+	check(yard._punch.active,"enabled bench outside the building zone allows a punch")
+	# Repeated presses during recovery must leave the punch alone. Also
+	# measure the placement path without submitting edits to the next tick.
+	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
+	var place:=InputEventMouseButton.new()
+	place.button_index=MOUSE_BUTTON_RIGHT
+	place.pressed=true
+	var memory:=OS.get_static_memory_usage()
+	var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)
+	var before:PackedInt64Array=meter.thread_work()
+	var start:=Time.get_ticks_usec()
+	for i in 4096:
+		yard._input(click)
+		yard._input(place)
+	var us:=Time.get_ticks_usec()-start
+	var after:PackedInt64Array=meter.thread_work()
+	print("PUNCH buttons=",click.button_index,"/",place.button_index," presses=8192 cycles=",after[0]-before[0],
+		" elapsed_us=",us," objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects,
+		" retained=",OS.get_static_memory_usage()-memory," peak=",OS.get_static_memory_peak_usage())
+	check(yard.action=="place" and yard._punch.active,"placement stays independent of punch")
+	yard.action=""
+	yard.command(KEY_V)
+	yard.request_straight()
+	check(not yard._punch.active and hand.mesh==open_hand,"switch view cancels and blocks punch")
+	yard.command(KEY_V)
+	yard.command(KEY_F)
+	yard.request_straight()
+	check(not yard._punch.active,"lowered hands stay lowered")
+	yard.command(KEY_F)
+	yard.command(KEY_O)
+	yard.request_straight()
+	check(yard._punch.active,"standard empty hands can punch")
+	yard.command(KEY_Y)
+	yard.request_straight()
+	check(yard.character.held_item!=0 and not yard._punch.active,"held item takes priority")
+	yard._select_sample(0)
+	yard.warp(5)
+	for i in 16:
+		await physics_frame
+		yard.advance(HAND_DT,Vector3.ZERO,false,false,false)
+		yard.character.present(1.)
+	var cell:Vector3i=yard.bench.target
+	check(cell!=yard.Bench.EMPTY,"bench floor available")
+	yard.refresh_readouts()
+	check("Right place" in yard.hud.text and "Del remove" in yard.hud.text and
+		"Left click" in yard.hud.text and "Left place" not in yard.hud.text,"study bench hints")
+	yard.pause_lab(true)
+	yard._input(place)
+	check(not yard.paused and yard.action.is_empty(),"resume click cannot place")
+	place.pressed=false
+	yard._input(place)
+	check(yard.action.is_empty(),"no placement on release")
+	place.pressed=true
+	yard._input(place)
+	check(yard.action=="place" and not yard._punch.active,"right click places blocks")
+	for i in 3:
+		await physics_frame
+		yard.advance(HAND_DT,Vector3.ZERO,false,false,false)
+	check(yard.bench.cells.has(cell) and yard.bench.remove_target==cell,"aim at placed block")
+	yard._input(click)
+	check(yard.action.is_empty() and yard._punch.active,"left click punches even when targeting a block")
+	await physics_frame
+	yard.advance(HAND_DT,Vector3.ZERO,false,false,false)
+	check(yard.bench.cells.has(cell),"punch leaves block intact")
+	yard.command(KEY_DELETE)
+	await physics_frame
+	yard.advance(HAND_DT,Vector3.ZERO,false,false,false)
+	check(not yard.bench.cells.has(cell),"explicit block removal")
+	yard.command(KEY_B)
+	yard._input(place)
+	check(yard.character.hands and yard.action.is_empty(),"disabled bench cannot change hand pose")
+	yard.interactive=false
+	Input.mouse_mode=old_mode
+
+# Render the live yard from one fixed input sequence, one physics tick per
+# frame. Time presentation before reading back or encoding any frames.
+func punch_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
+	var no_captures:bool="--no-captures" in OS.get_cmdline_user_args()
+	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
+	var viewport:=stage.get_viewport_rid()
+	stage.size=Vector2i(896,504)
+	yard.command(KEY_U)
+	var hand:MeshInstance3D=yard.body.parts.HandR
+	for i in 12:
+		await physics_frame
+		yard.advance(HAND_DT,Vector3.ZERO,false,false,false)
+		yard.character.present(1.)
+		await RenderingServer.frame_post_draw
+	var at_rest:Transform3D=hand.transform
+	var off_hand:Vector3=yard.body.parts.HandL.position
+	var camera:Transform3D=yard.view.global_transform
+	var feet:Transform3D=yard.player.global_transform
+	var open_hand:=hand.mesh
+	var media:={}
+	var movie:=walk_header(stage.size)
+	RenderingServer.viewport_set_measure_render_time(viewport,true)
+	for mode in ["idle","strike","stride"]:
+		var moving:bool=mode=="stride"
+		var cpu:=0.
+		var gpu:=0.
+		var cycles:=0
+		var elapsed:=0
+		var draws:=0
+		var primitives:=0
+		var before_drive:=Vector3.ZERO
+		var peak_speed:=0.
+		var peak_frame:=0
+		var memory:=OS.get_static_memory_usage()
+		var count:=Performance.get_monitor(Performance.OBJECT_COUNT)
+		for n in 60:
+			await physics_frame
+			yard.advance(HAND_DT,Vector3.FORWARD if moving else Vector3.ZERO,false,false,false)
+			var before:PackedInt64Array=meter.thread_work()
+			var start:=Time.get_ticks_usec()
+			if n==10 and mode!="idle":yard.request_straight()
+			yard.character.present(1.)
+			if yard._punch.active:yard.animate_hands(HAND_DT)
+			var cost:=Time.get_ticks_usec()-start
+			elapsed+=cost
+			var after:PackedInt64Array=meter.thread_work()
+			cycles+=after[0]-before[0]
+			if n==10 and mode!="idle":
+				print("PUNCH start_us=",cost," cycles=",after[0]-before[0])
+				check(yard._punch.active and hand.mesh!=open_hand,"start right straight")
+				yard.request_straight()
+				check(yard._punch.elapsed>0.,"no repeat during strike")
+			if mode!="idle" and n>=10 and n<=20:
+				var speed:=before_drive.distance_to(hand.position)/HAND_DT
+				if n>10 and speed>peak_speed:
+					peak_speed=speed
+					peak_frame=n
+				before_drive=hand.position
+			if n==20 and mode!="idle":
+				print("PUNCH peak_mps=",peak_speed," tick=",peak_frame-9)
+				check(peak_speed>3. and peak_frame>=18,"late acceleration into strike")
+				if not moving:
+					var lift:=off_hand.distance_to(yard.body.parts.HandL.position)
+					check(lift>.01 and lift<.04,"off hand counterbalances")
+				var elbow:Vector3=yard.body.parts.ForearmR.position
+				var shoulder:Vector3=yard.body.parts.UpperArmR.position
+				var point:Vector3=yard.view.transform.affine_inverse()*(hand.transform*Vector3(0,.1,0))
+				check(hand.mesh!=open_hand and hand.get_blend_shape_value(0)>.99,"closed at contact")
+				check(absf(shoulder.distance_to(elbow)-.30)<.0001 and
+					absf(hand.position.distance_to(elbow)-.26)<.0001,"arm lengths at contact")
+				check(hand.basis.y.angle_to(hand.position-elbow)<deg_to_rad(5.),"wrist follows forearm")
+				check(point.x>0. and point.x<.11 and absf(point.y)<.06 and point.z<-.40,"knuckles close to aim")
+			await RenderingServer.frame_post_draw
+			cpu+=RenderingServer.viewport_get_measured_render_time_cpu(viewport)
+			gpu+=RenderingServer.viewport_get_measured_render_time_gpu(viewport)
+			draws+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+			primitives+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+			if not moving:
+				check(yard.view.global_transform.is_equal_approx(camera) and
+					yard.player.global_transform.is_equal_approx(feet),"stationary camera and body")
+			if mode=="idle" or no_captures:continue
+			var label:String={0:"rest",13:"load",17:"drive",20:"strike",27:"retract",33:"recover"}.get(n,"")
+			if not moving and label!="":
+				var wrist:Transform3D=yard.view.transform.affine_inverse()*hand.transform
+				print("PUNCH ",label," wrist=",wrist.origin," axis=",wrist.basis.y)
+				media[label+".webp"]=stage.get_texture().get_image().save_webp_to_buffer(true,.92)
+			if not proof:
+				# Hold the unchanged bookends of the standing pass. The motion
+				# and the entire walking pass retain every simulation frame.
+				if not moving and ((n>0 and n<10) or n>45):continue
+				var encoded:=stage.get_texture().get_image().save_webp_to_buffer(true,.73)
+				if not moving and n in [0,45]:
+					walk_frame(movie,encoded,stage.size,0,(10 if n==0 else 15)*HAND_DT)
+				else:
+					walk_frame(movie,encoded,stage.size,n,HAND_DT)
+		print("PUNCH ",mode," frames=60 cycles=",cycles," elapsed_us=",elapsed," cpu_ms=",cpu," gpu_ms=",gpu,
+			" draws=",draws," primitives=",primitives," retained=",OS.get_static_memory_usage()-memory,
+			" objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-count," peak=",OS.get_static_memory_peak_usage())
+		check(gpu>0 and draws>0,"measure punch viewport")
+		if not moving:
+			check(hand.transform.is_equal_approx(at_rest),"same rest transform after punch")
+			check(off_hand.is_equal_approx(yard.body.parts.HandL.position),"off hand returns to rest")
+		check(not yard._punch.active and open_hand==hand.mesh and yard.body.empty_pose.right==open_hand,
+			"restore the selected hand")
+	RenderingServer.viewport_set_measure_render_time(viewport,false)
+	await check_punch_controls(yard)
+	if no_captures:return
+	if not proof:
+		var file:="RIFF".to_ascii_buffer()
+		file.resize(8)
+		file.encode_u32(4,movie.size())
+		file.append_array(movie)
+		media["straight.webp"]=file
+	var bytes:=0
+	for data in media.values():bytes+=data.size()
+	print("PUNCH bytes=",bytes)
+	check(bytes<((256 if proof else 1664)-4)*1024,"punch media reservation")
+	if failures:return
+	var folder:="res://.build/survivor-anatomy/".path_join(receipt.replace("\\","/").get_file())
+	if DirAccess.dir_exists_absolute(folder) or DirAccess.make_dir_recursive_absolute(folder)!=OK:
+		check(false,"unique punch folder")
+		return
+	var files:={}
+	for file in media:arm_save(folder,file,media[file],3,files)
+	var record:={"run":receipt,"images":files,"fps":60,"fov":yard.view.fov,"study":FileAccess.get_sha256(yard.body.STUDY),
+		"capture":FileAccess.get_sha256(get_script().resource_path)}
+	for file in ["mannequin","presentation","anatomy/yard_study","anatomy/hand_rest","anatomy/index_fit","anatomy/right_straight"]:
+		var path:=YARD.get_base_dir().path_join(file+".gd")
+		if FileAccess.file_exists(path):record[file]=FileAccess.get_sha256(path)
+	var manifest:=JSON.stringify(record,"  ").to_utf8_buffer()
+	check(manifest.size()<=4096,"punch manifest")
+	if not failures:arm_save(folder,"review.json",manifest,1,{})
+
 func hand_review()->void:
 	var args:=OS.get_cmdline_user_args()
 	var receipt:=""
@@ -4802,6 +5028,10 @@ func hand_review()->void:
 		yard.advance(HAND_DT,Vector3.ZERO,false,false,false)
 		yard.character.present(1.)
 	for i in 5:await RenderingServer.frame_post_draw
+	if "--punch-study" in args:
+		await punch_study(stage,yard,receipt,proof)
+		stage.free()
+		return
 	var media:={}
 	if not proof and not index_review:media["standard.webp"]=stage.get_texture().get_image().save_webp_to_buffer(true,.92)
 	print("HANDS standard ",hand_extent(yard,"L")," ",hand_extent(yard,"R"))

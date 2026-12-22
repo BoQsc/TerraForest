@@ -59,6 +59,124 @@ present. Select the human with **P** if needed, raise empty hands with
 The option is local to the study session. H01, third person, holding an
 item, climbing and swimming use their usual poses.
 
+#### Right straight
+
+**01, local study awaiting review.** In the human study yard, select the
+first-person human with raised empty hands. **U** selects the revised
+05B thumb. At station **4**, left-click once per punch. The shoulder
+leads the wrist, which reaches peak speed one tick before extension
+at 0.183 s. The left hand tucks in 29 mm. The right hand returns on a
+lower arc and opens on the way back to rest by 0.48 s. Further presses
+during that motion are ignored. Right-click places blocks. Left-click
+punches even when aiming at a placed block. **Delete** removes it.
+Equipped items take priority. There are no hits or damage in this trial.
+
+[Revised normal-speed playback](../../.build/survivor-anatomy/20261222T194429634950Z/straight.webp)
+shows one second standing and one second walking at 75° vertical FOV.
+Compare [wind-up](../../.build/survivor-anatomy/20261222T194429634950Z/load.webp),
+[drive](../../.build/survivor-anatomy/20261222T194429634950Z/drive.webp),
+[extension](../../.build/survivor-anatomy/20261222T194429634950Z/strike.webp) and
+[recovery](../../.build/survivor-anatomy/20261222T194429634950Z/recover.webp).
+The [motion check](../../reports/checks/20261222T194429634950Z/console.log) predates the button swap.
+The [corrected controls check](../../reports/checks/20261222T195357560425Z/console.log)
+verified that right-click places a block, left-click punches while
+aiming at it, and Delete removes it. Releasing either button and
+clicking to resume leave the bench and hand idle. The ordinary yard
+keeps its existing bindings.
+
+The [first baseline](../../reports/checks/20261222T195224288964Z/console.log) completed
+the checks but failed the runner's certificate store check in the sandbox.
+The [repeat](../../reports/checks/20261222T195332253708Z/console.log) and corrected run
+passed on private desktops. Dispatching 8,192 alternating presses during
+recovery took 6.99 and 6.72 ms before and 4.16 ms after (17.30, 16.05
+and 10.38 million thread cycles). Each recorded 160 retained bytes
+and zero net objects. Godot static peaks were 187.44 and 187.48 MB.
+Standing and walking draw counts stayed at 3,244 and 3,181 per 60 frames.
+Viewport GPU totals varied from 76 to 173 ms standing and 77 to 233 ms
+walking. This input check does not establish a rendering improvement.
+
+Both arms kept their lengths and returned to their original poses
+in 36 headless combinations of pose, pitch and frame rate.
+
+Two 600-frame headless runs per version with ten warm punches each
+gave 17.90–19.32 ms standing and 26.36–27.72 ms walking before,
+16.69–17.55 and 25.68–27.67 ms after. Thread cycles in millions were
+44.69–46.32 and 65.78–66.18 before, 42.87–44.12 and 65.24–70.32 after.
+The standing peak wrist speed rose from 2.32 to 3.43 m/s. Neither
+pass retained new objects or increased live bytes. Godot static
+peaks were 110.08 and 110.09 MB, respectively.
+
+The [revised proof](../../reports/checks/20261222T194303175658Z/console.log) recorded 3244/3181 draws,
+11778784/11530976 primitives and 6.29/5.34 ms presentation CPU for
+60 standing/walking frames. First fit took 2.40 ms. One mesh and
+325 KB including still buffers remained after the first pass, with
+zero net objects or bytes added during the second. Static peak was
+187.27 MB. Viewport CPU was 15.93/13.10 ms and GPU was 61.26/102.78 ms.
+Movie encoding runs saw highly variable GPU times. Keep this study
+uncommitted and recheck GPU cost under controlled load.
+
+**First pass.** [Original normal-speed playback](../../.build/survivor-anatomy/20261222T193327193293Z/straight.webp)
+shows one second standing and one second walking, at 75° vertical FOV.
+Inspect the [start](../../.build/survivor-anatomy/20261222T193327193293Z/rest.webp),
+[closed hand](../../.build/survivor-anatomy/20261222T193327193293Z/load.webp),
+[drive](../../.build/survivor-anatomy/20261222T193327193293Z/drive.webp),
+[extension](../../.build/survivor-anatomy/20261222T193327193293Z/strike.webp) and
+[return](../../.build/survivor-anatomy/20261222T193327193293Z/retract.webp).
+The [motion code](../../addons/addon_character_calibration/anatomy/right_straight.gd)
+uses a cached hand blend shape and the existing upper arm and forearm
+lengths. It poses the character after camera interpolation. The earlier
+[bent wrist](../../.build/survivor-anatomy/20261222T192449558992Z/strike.webp),
+[gap in the fist](../../.build/survivor-anatomy/20261222T192545760914Z/strike.webp),
+[longer reach](../../.build/survivor-anatomy/20261222T192706212460Z/strike.webp) and
+[high elbow](../../.build/survivor-anatomy/20261222T193026471039Z/strike.webp) remain for comparison.
+
+Run from TerraForest with the study bake present. Add `--proof` for stills
+without movie encoding or `--no-captures` to test the controls and motion
+without saving any images.
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 90 --require "CALIBRATION failures=0" -- --yard-review --survivor --study-survivor --hands-05b --punch-study
+```
+
+[Initial harness parse error](../../reports/checks/20261222T192213759079Z/console.log) fixed with an explicit
+boolean. [Baseline A](../../reports/checks/20261222T192258213795Z/console.log) and [B](../../reports/checks/20261222T192312307921Z/console.log) ran
+the unchanged hands for the same 60 standing and 60 walking ticks.
+[Proof A](../../reports/checks/20261222T193156754024Z/console.log) and [B](../../reports/checks/20261222T193301904664Z/console.log) add one punch
+per pass. Each cell below gives totals per 60 frames. CPU covers
+presentation and hand motion, including the first fit. Viewport timings
+cover the entire scene. Compare proof runs separately from the
+[encoded movie](../../reports/checks/20261222T193327193293Z/console.log).
+
+| Work | Baseline standing | Punch standing | Baseline walking | Punch walking |
+| --- | ---: | ---: | ---: | ---: |
+| CPU ms | 0.58–0.63 | 7.07–7.37 | 3.60–3.71 | 5.32–5.56 |
+| Million thread cycles | 2.19–2.36 | 15.64–16.09 | 9.67–9.76 | 13.75–14.70 |
+| Viewport CPU ms | 13.18–14.97 | 12.18–12.60 | 11.20–12.46 | 12.99–13.21 |
+| Viewport GPU ms | 46.00–48.35 | 79.20–84.35 | 47.97–51.82 | 96.40–107.65 |
+| Draw calls | 3180 | 3248 | 3121 | 3189 |
+| Primitives | 11604960 | 11789648 | 11368016 | 11552704 |
+
+Idle presentation took 0.48–0.56 ms before and 0.55–0.56 ms after.
+First activation took 2.62–3.12 ms and cached one mesh. Standing
+retained about 328 KB including still buffers, up from 202–207 KB.
+Walking retained zero additional bytes and objects in both proofs.
+Godot static memory peaked at 186.98 MB versus 186.37 MB. These are
+net allocations and process peaks. Transient allocation counts remain
+unknown. Keep the trial uncommitted pending visual review and a repeat
+profile of fitting, blend shapes and scene submission.
+
+Checks covered click, release, pause, item and bench priorities, camera,
+arm lengths, wrist angle and return to rest. A separate headless check
+covered 36 cycles across four poses, three pitch angles and 30/60/144 Hz.
+The ordinary survivor passed `--abilities`. The combined
+`--study-survivor --survivor --abilities` test still fails six ladder
+and pool assertions at the slower 1.4 m/s gait. The base yard with
+study gait and study human enabled reproduced the same six failures
+without the punch script. Both passed a separate diagnostic with
+160/300/240/215 ticks for ladder approach, deck, pool entry and exit.
+Keep the original timing checks visible until the walking parts of that
+route account for the study pace. No traversal settings changed.
+
 #### Thumb texture
 
 **Local study, awaiting visual review.** On the human with empty hands

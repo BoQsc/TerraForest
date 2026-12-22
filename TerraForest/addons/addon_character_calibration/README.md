@@ -25,6 +25,13 @@ At **4** follow the forest trail with **W**. The target frame uses a
 only to the empty hands of the [study human](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear).
 Carrying an item, swimming, climbing and third person use their usual poses.
 
+Try the [right straight](../../issues/h01-world-controls/README.md#right-straight)
+in this study yard. **Left-click** once with raised empty hands in first
+person. Use **Y** to cycle back to empty hands if carrying a sample.
+At the study bench (**6**), **right-click** places a block, **Delete**
+removes the targeted block and **Z** undoes an edit. Left-click still
+punches when aiming at a block. This motion preview deals no damage.
+
 Open [anatomy/studio.tscn](anatomy/studio.tscn) with **F6** for the
 [uncapped skeletal human](../../issues/h01-world-controls/README.md#anatomy-and-skeleton).
 Press **W** to start or stop the [textured walk](../../issues/h01-world-controls/README.md#textured-walk)

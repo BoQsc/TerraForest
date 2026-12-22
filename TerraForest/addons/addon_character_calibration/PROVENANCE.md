@@ -127,6 +127,15 @@ No image pixels or new external material were imported. Original pose
 parameters and the [yard captures](../../issues/h01-world-controls/README.md#05b-empty-hands)
 are CC0-1.0. Code and tests are 0BSD.
 
+For the [right straight](anatomy/right_straight.gd), TerraForest
+contributors with OpenAI Codex authored the fist shape and motion using
+the same survivor study hands. The first row of the ImageGen punch
+sheet selected by the user served as a visual reference only
+(SHA-256 `e04603d598ff2324200797de999d96180e54f00146cfa3334481e3fe0ea5e730`).
+No pixels were imported. Original shape and motion data and the
+[Godot renders](../../issues/h01-world-controls/README.md#right-straight)
+are CC0-1.0. Original code and tests are 0BSD.
+
 For the [05B index comparison](anatomy/index_fit.gd), TerraForest
 contributors with OpenAI Codex built a new profile, nail plate and
 texture layout around the restored pose in `7b18285c`. The shape, UV

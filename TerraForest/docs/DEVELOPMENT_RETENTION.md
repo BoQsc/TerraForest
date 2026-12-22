@@ -246,6 +246,15 @@ failed receipts for review using the same lifecycle as the shoulder study.
 The [study notes](../issues/h01-world-controls/README.md#jaw-neck-and-forearms)
 link the renders, receipts and reproduction command.
 
+### Right straight
+
+Only the isolated 05B command with `--punch-study` may use 5 MiB above
+2,227,752,471 capture bytes and 384 KiB above 4,298,869,079 report bytes.
+Reserve 256 KiB for a `--proof` or 1,664 KiB for a normal-speed loop and
+stills, plus 64 KiB for checks. With `--no-captures`, reserve only the
+64 KiB for checks. Pin each receipt and any matching views in the same
+hand study folders until review and archive both together.
+
 ### Standing hands
 
 Only the isolated 05B command with `--standing-hands` alone may use

@@ -23,8 +23,22 @@ class CheckLauncherTests(unittest.TestCase):
                       idle + ["--standing-hands"], idle + ["--abilities"], ["--standing-hands"] + study,
                       [a for a in idle if a != "--isolated-render"]):
             self.assertNotEqual((loading_experiment_limits(other) or LIMITS)["scratch"], 2227050767 + 2**20)
+        controls = study + ["--punch-study", "--no-captures"]
+        self.assertEqual(arm_studio_bytes(controls), 0)
+        self.assertEqual(planned_report_bytes(controls), 65536)
+        for invalid in (study + ["--no-captures"], controls + ["--proof"], controls + ["--index-study"]):
+            self.assertNotEqual((loading_experiment_limits(invalid) or LIMITS)["scratch"], 2227752471 + 5 * 2**20)
         for flags, kib in (([], 5632), (["--proof"], 512)):
             command = study + flags
+            punch = command + ["--punch-study"]
+            self.assertEqual(arm_studio_bytes(punch), (256 if flags else 1664) * 1024)
+            self.assertEqual(planned_report_bytes(punch), 65536)
+            self.assertEqual(loading_experiment_limits(punch), dict(
+                LIMITS, scratch=2227752471 + 5 * 2**20, reports=4298869079 + 384 * 1024))
+            for other in (punch + ["--thumb-study"], punch + ["--standing-hands"], punch + ["--punch-study"],
+                          punch + ["--index-study"], punch + ["--abilities"], ["--punch-study"] + command,
+                          [a for a in punch if a != "--isolated-render"]):
+                self.assertNotEqual((loading_experiment_limits(other) or LIMITS)["scratch"], 2227752471 + 5 * 2**20)
             self.assertEqual(arm_studio_bytes(command), kib * 1024)
             self.assertEqual(planned_report_bytes(command), 65536)
             self.assertEqual(loading_experiment_limits(command), dict(

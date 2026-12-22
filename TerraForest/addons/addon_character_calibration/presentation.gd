@@ -111,6 +111,9 @@ func record(at:Vector3,camera:Transform3D,local:bool,reset_id:int,reuse:=false) 
     epoch = reset_id
     valid = true
 
+func invalidate_pose() -> void:
+    _applied=false
+
 func show_frame(alpha:float,yaw:float,pitch:float,cam:Camera3D) -> void:
     if not valid: return
     var earlier:=alpha<0.0 and is_local

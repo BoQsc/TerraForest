@@ -6,6 +6,14 @@ movement on the existing player body. Its course stays in the yard. The
 guide records local checks, timing evidence and remaining verification
 for travel, multiplayer handoff and exported installations.
 
+The [right straight](../issues/h01-world-controls/README.md#right-straight)
+is a local first-person motion trial in `yard.study.tscn`. Left-click
+with empty hands raised to try the faster extension and lower recovery.
+The study bench uses right-click to place and Delete to remove. Get
+feedback on timing before adding other punches. The first fit costs CPU time and
+the moving hand adds GPU work. Profile both again before considering
+normal play. The preview has no hit detection or damage.
+
 The [05B empty-hand pose](../issues/h01-world-controls/README.md#05b-empty-hands)
 is an opt-in comparison in the playable human study yard. **O** toggles
 the selected 05B pose. **N** compares its [rebuilt index finger](../issues/h01-world-controls/README.md#rebuilt-index-finger)
