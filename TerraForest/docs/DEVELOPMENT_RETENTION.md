@@ -246,6 +246,15 @@ failed receipts for review using the same lifecycle as the shoulder study.
 The [study notes](../issues/h01-world-controls/README.md#jaw-neck-and-forearms)
 link the renders, receipts and reproduction command.
 
+### Index finger study
+
+Only the isolated 05B command below with `--index-study` may use
+3 MiB above 2,221,948,109 capture bytes and 256 KiB above 4,298,314,411
+report bytes. Reserve 1 MiB per full set or 512 KiB with `--proof`,
+plus 64 KiB for checks. Pin the studio views, matched first-person frames
+and manifest in the same receipt folders until review. Archive the
+captures together with the corresponding checks after review.
+
 ### 05B empty hands
 
 The isolated character calibration check with `--yard-review --survivor

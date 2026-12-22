@@ -5,16 +5,26 @@ extends "../yard.gd"
 var anatomy:Skeleton3D
 var fitting:=0
 const HandRest=preload("hand_rest.gd")
+const IndexFit=preload("index_fit.gd")
 var _rest:HandRest
+var _original_right:Mesh
+var _index_right:Mesh
 
 func command(key:int) -> void:
-	if key==KEY_O and not paused:
+	if key in [KEY_O,KEY_N] and not paused:
 		if not body.human or body.survivor_library!=body.STUDY:
 			say("05B needs the study human   /   P to switch")
 			return
-		if not _rest:_rest=HandRest.new(body.parts.HandL.mesh,body.open_right_hand())
-		body.empty_pose=null if body.empty_pose else _rest
-		say("Empty hands   /   "+("05B" if body.empty_pose else "Standard"))
+		if not _rest:
+			_rest=HandRest.new(body.parts.HandL.mesh,body.open_right_hand())
+			_original_right=_rest.right
+		if key==KEY_N:
+			if not _index_right:_index_right=IndexFit.new().build(_original_right)
+			_rest.right=_original_right if body.empty_pose and _rest.right==_index_right else _index_right
+			body.empty_pose=_rest
+		else:
+			body.empty_pose=null if body.empty_pose else _rest
+		say("Empty hands   /   "+_hand_name())
 		return
 	if key!=KEY_K or paused or zone()!=0 or course.sample!=null:
 		super.command(key)
@@ -40,8 +50,12 @@ func _show_survivor() -> void:
 	super._show_survivor()
 	if fitting!=0 and course.survivor_datum!=null:course.survivor_datum.hide()
 
+func _hand_name()->String:
+	if not body.empty_pose:return "Standard"
+	return "05B revised index" if _rest.right==_index_right else "05B"
+
 func refresh_readouts() -> void:
 	super.refresh_readouts()
 	if body.human and body.survivor_library==body.STUDY:
-		hud.text+="\nO   Empty hands    /    "+("05B" if body.empty_pose else "Standard")
+		hud.text+="\nO   Empty hands    /    "+_hand_name()+"     N   Compare index"
 	if zone()==0 and course.sample==null:hud.text+="\nK   Anatomy reference   /   Relaxed, T-pose, restore"

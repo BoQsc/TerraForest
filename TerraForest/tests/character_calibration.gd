@@ -4419,12 +4419,197 @@ func hand_cost(stage:SubViewport,yard:Node,enabled:bool)->void:
 	RenderingServer.viewport_set_measure_render_time(viewport,false)
 
 
+const IndexStudy=preload("res://addons/addon_character_calibration/anatomy/index_fit.gd")
+
+func index_integrity(base:Mesh,candidate:Mesh)->void:
+	var old:=base.surface_get_arrays(0)
+	var a:=candidate.surface_get_arrays(0)
+	var before:PackedVector3Array=old[Mesh.ARRAY_VERTEX]
+	var p:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
+	var n:PackedVector3Array=a[Mesh.ARRAY_NORMAL]
+	var uv:PackedVector2Array=a[Mesh.ARRAY_TEX_UV]
+	var colors:PackedColorArray=a[Mesh.ARRAY_COLOR]
+	var ids:PackedInt32Array=a[Mesh.ARRAY_INDEX]
+	var first:=before.size()-5*241
+	var join:=first+IndexStudy.ROOT
+	var next:=before.size()-IndexStudy.FREE
+	var row:=next+IndexStudy.ROOT+1-IndexStudy.STRIDE
+	var tip:=row+IndexStudy.STRIDE*IndexStudy.PROFILE.size()
+	check(p.size()>tip and base.surface_get_material(0)==candidate.surface_get_material(0),"new digit, same skin and shader")
+	if failures:return
+	var other_changes:=0
+	for i in next:
+		var j:=i if i<join else i+IndexStudy.FREE
+		if p[i]!=before[j] or uv[i]!=old[Mesh.ARRAY_TEX_UV][j] or colors[i]!=old[Mesh.ARRAY_COLOR][j]:other_changes+=1
+	check(other_changes==0,"unchanged wrist, web, thumb and remaining digits")
+	var path:=IndexStudy.centreline(before)
+	var tip_shift:=p[tip].distance_to(path[-1])
+	var drift:=0.
+	var centres:=PackedVector3Array([path[0]])
+	for k in range(1,IndexStudy.PROFILE.size()):
+		var centre:=Vector3.ZERO
+		for j in IndexStudy.SIDES:centre+=p[row+k*IndexStudy.STRIDE+j]
+		centres.append(centre/IndexStudy.SIDES)
+	# Compare at all original landmarks, even where the sculpt uses
+	# different spacing around the bends.
+	for b in range(1,path.size()-1):
+		var t:float=IndexStudy.Rest.SECTIONS[b]
+		var k:=1
+		while IndexStudy.PROFILE[k].x<t:k+=1
+		var weight:=inverse_lerp(IndexStudy.PROFILE[k-1].x,IndexStudy.PROFILE[k].x,t)
+		drift=maxf(drift,centres[k-1].lerp(centres[k],weight).distance_to(path[b]))
+	print("INDEX tip_mm=",tip_shift*1000.," centroid_mm=",drift*1000.," others=",other_changes)
+	check(tip_shift<.00001 and drift<.0015,"restored index pose")
+	# Weld the UV splits virtually. Each edge must be paired even when
+	# the shader flexes the finger during a stride.
+	var vertex:={}
+	var welded:=PackedInt32Array()
+	var split_errors:=0
+	for i in p.size():
+		if not vertex.has(p[i]):vertex[p[i]]=i
+		var v:int=vertex[p[i]]
+		welded.append(v)
+		if colors[v].a!=colors[i].a or n[v].dot(n[i])<.999:split_errors+=1
+	var boundary:={}
+	var repeated:=0
+	var inverted:=0
+	var flat:=0
+	for i in range(0,ids.size(),3):
+		for j in 3:
+			var edge:=Vector2i(welded[ids[i+j]],welded[ids[i+(j+1)%3]])
+			if boundary.has(edge):repeated+=1
+			if not boundary.erase(Vector2i(edge.y,edge.x)):boundary[edge]=true
+		var x:=ids[i]
+		var y:=ids[i+1]
+		var z:=ids[i+2]
+		if maxi(x,maxi(y,z))<next:continue
+		var normal:=(p[z]-p[x]).cross(p[y]-p[x])
+		if normal.length_squared()<1.e-19:flat+=1
+		if normal.dot(n[x]+n[y]+n[z])<0.:inverted+=1
+	print("INDEX open=",boundary.size()," split=",split_errors," inverted=",inverted," zero=",flat,
+		" verts=",before.size(),"/",p.size()," tris=",base.surface_get_array_index_len(0)/3,"/",ids.size()/3)
+	check(boundary.is_empty() and repeated==0 and split_errors==0 and flat==0 and inverted==0,
+		"closed deformed hand with consistent normals")
+
+func index_switch(yard:Node)->void:
+	var actor:Node3D=yard.character
+	yard.command(KEY_N)
+	yard.body.pose(0.,0.,Vector3.ZERO,true,true,actor.look_pitch,0.,yard.view.transform.origin)
+	yard.body.fit_skin()
+
+func index_controls(stage:SubViewport,yard:Node)->void:
+	yard.command(KEY_O)
+	var model:Node3D=yard.body
+	var hand:MeshInstance3D=model.parts.HandR
+	# Record rest before the cost loop leaves the wrist on its last moving sample.
+	model.pose(0.,0.,Vector3.ZERO,true,true,yard.character.look_pitch,0.,yard.view.transform.origin)
+	var pose:Transform3D=hand.transform
+	var base:=hand.mesh
+	for i in 2:await hand_cost(stage,yard,true)
+	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
+	var memory:=OS.get_static_memory_usage()
+	var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)
+	var start:PackedInt64Array=meter.thread_work()
+	var usec:=Time.get_ticks_usec()
+	yard.command(KEY_N)
+	var end:PackedInt64Array=meter.thread_work()
+	print("INDEX build_us=",Time.get_ticks_usec()-usec," cycles=",end[0]-start[0]," cpu_us=",end[1]-start[1],
+		" retained=",OS.get_static_memory_usage()-memory," objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects)
+	model.pose(0.,0.,Vector3.ZERO,true,true,yard.character.look_pitch,0.,yard.view.transform.origin)
+	var revised:=hand.mesh
+	check(base!=revised,"N switches the right mesh")
+	check(hand.transform.is_equal_approx(pose),"N preserves resting wrist")
+	if base==revised:return
+	index_integrity(base,revised)
+	if failures:return
+	for i in 4:
+		if i:index_switch(yard)
+		check(hand.mesh==(revised if i%2==0 else base),"cached index comparison")
+		await hand_cost(stage,yard,true)
+	index_switch(yard)
+	model.grip(true)
+	check(hand.mesh!=revised,"item grip remains available")
+	model.grip(false)
+	model.first_person(false)
+	model.pose(0.,0.,Vector3.ZERO,true,true,yard.character.look_pitch,0.,yard.view.transform.origin)
+	check(hand.mesh==model.open_right_hand(),"index study leaves third person unchanged")
+	model.first_person(true)
+	yard.command(KEY_O)
+	check(hand.mesh==model.open_right_hand(),"leave 05B")
+	index_switch(yard)
+	check(hand.mesh==revised,"N can enter from standard without changing the saved default")
+	yard.command(KEY_O)
+
+func index_studio(hand:MeshInstance3D,proof:bool,media:Dictionary)->void:
+	var stage:=SubViewport.new()
+	stage.own_world_3d=true
+	stage.size=Vector2i(516,320) if proof else Vector2i(936,578)
+	stage.msaa_3d=Viewport.MSAA_4X
+	stage.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	root.add_child(stage)
+	var camera:=Camera3D.new()
+	stage.add_child(camera)
+	camera.near=.002
+	camera.far=1.
+	camera.fov=22.
+	var env:=Environment.new()
+	env.background_mode=Environment.BG_COLOR
+	env.background_color=Color("31424d")
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color=Color(.81,.87,.94)
+	env.ambient_light_energy=.36
+	camera.environment=env
+	var model:=MeshInstance3D.new()
+	stage.add_child(model)
+	model.mesh=hand.mesh
+	for uniform in [&"joint_turn",&"joint_end"]:model.set_instance_shader_parameter(uniform,hand.get_instance_shader_parameter(uniform))
+	var light:=Node3D.new()
+	stage.add_child(light)
+	studio_light(light,Vector3(-.65,.92,.72),Color(1.,.945,.89),1.08)
+	studio_light(light,Vector3(.9,.2,.4),Color(.77,.86,1.),.33)
+	studio_light(light,Vector3(.4,.6,-1.),Color(.87,.94,1.),.62)
+	# Drop all painted colour including baked tones, preserving passive
+	# flexion, vertex normals, and the nail's actual topology.
+	var grey:=ArrayMesh.new()
+	var a:=hand.mesh.surface_get_arrays(0)
+	var colors:PackedColorArray=a[Mesh.ARRAY_COLOR]
+	for i in colors.size():colors[i]=Color(1.,1.,1.,colors[i].a)
+	a[Mesh.ARRAY_COLOR]=colors
+	grey.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+	var clay:ShaderMaterial=hand.mesh.surface_get_material(0).duplicate()
+	var solid:=Image.create(4,4,false,Image.FORMAT_RGB8)
+	solid.fill(Color(.64,.64,.64))
+	clay.set_shader_parameter("cloth_or_skin",ImageTexture.create_from_image(solid))
+	grey.surface_set_material(0,clay)
+	var focus:=Vector3(-.03,.129,-.022)
+	var axis:=Vector3(0,.82,-.572).normalized()
+	var dorsal:=Vector3.RIGHT.cross(axis)
+	var dirs:=[Vector3.LEFT+.06*dorsal,Vector3.LEFT*.33+dorsal,Vector3.LEFT*.60-dorsal,Vector3.LEFT*.65+dorsal*.48+axis*.92]
+	var size:=stage.size
+	for skin in [false,true]:
+		model.mesh=hand.mesh if skin else grey
+		var sheet:=Image.create(size.x*2+6,size.y*2+6,false,Image.FORMAT_RGB8)
+		sheet.fill(Color("14212b"))
+		for i in dirs.size():
+			var outward:Vector3=dirs[i].normalized()
+			var right:=(-axis).slide(outward).normalized()
+			var aim:=focus if i<3 else focus+axis*.010
+			camera.look_at_from_position(aim+outward*(.191 if i<3 else .156),aim,outward.cross(right))
+			light.basis=camera.basis
+			for j in 3:await RenderingServer.frame_post_draw
+			var frame:=stage.get_texture().get_image()
+			frame.convert(Image.FORMAT_RGB8)
+			sheet.blit_rect(frame,Rect2i(Vector2i.ZERO,size),Vector2i((size.x+6)*(i%2),(size.y+6)*(i/2)))
+		media["index_skin.webp" if skin else "index_grey.webp"]=sheet.save_webp_to_buffer(true,.91 if proof else .955)
+	stage.free()
+
 func hand_review()->void:
 	var args:=OS.get_cmdline_user_args()
 	var receipt:=""
 	for arg in args:
 		if arg.begins_with("--check-evidence-dir="):receipt=arg.trim_prefix("--check-evidence-dir=")
 	var proof:="--proof" in args
+	var index_review:="--index-study" in args
 	if receipt.is_empty() or "--isolated-render" not in args or "--yard-review" not in args:
 		check(false,"05B needs the isolated yard runner")
 		return
@@ -4451,15 +4636,21 @@ func hand_review()->void:
 		yard.character.present(1.)
 	for i in 5:await RenderingServer.frame_post_draw
 	var media:={}
-	if not proof:media["standard.webp"]=stage.get_texture().get_image().save_webp_to_buffer(true,.92)
+	if not proof and not index_review:media["standard.webp"]=stage.get_texture().get_image().save_webp_to_buffer(true,.92)
 	print("HANDS standard ",hand_extent(yard,"L")," ",hand_extent(yard,"R"))
 	hand_controls(yard)
 	if failures:
 		stage.free()
 		return
 	# Repeat the control first, then alternate to reveal render time drift.
-	for enabled in [false,false,true,false,true,false]:
-		await hand_cost(stage,yard,enabled)
+	if index_review:
+		await index_controls(stage,yard)
+		if failures:
+			stage.free()
+			return
+	else:
+		for enabled in [false,false,true,false,true,false]:
+			await hand_cost(stage,yard,enabled)
 	# Clear both pose caches after timing and replay the real motor.
 	yard.command(KEY_O)
 	yard.character.reset_pose()
@@ -4495,7 +4686,8 @@ func hand_review()->void:
 			var right:=hand_extent(yard,"R")
 			check(absf(left.position.y-.945)<.018 and left.end.x<.18,"05B left edge")
 			check(absf(right.position.x-.58)<.015 and absf(right.position.y-.725)<.015,"05B right silhouette")
-		if proof and n not in [0,37,52]:continue
+		if index_review and proof and n!=0:continue
+		if (index_review or proof) and n not in [0,37,52]:continue
 		# Keep every motor sample and coalesce the two stationary holds.
 		if (n>0 and n<30) or (n>156 and n<179):continue
 		await RenderingServer.frame_post_draw
@@ -4503,6 +4695,22 @@ func hand_review()->void:
 		if n in [0,37,52,149,179]:
 			print("HANDS frame=",n," ",hand_extent(yard,"L")," ",hand_extent(yard,"R")," speed=",yard.player.stride_speed)
 			media["standing.webp" if n==0 else "frame_%03d.webp"%n]=image.save_webp_to_buffer(true,.94)
+		if index_review:
+			if n==0:
+				yard.view.fov=63.
+				for j in 3:await RenderingServer.frame_post_draw
+				media["first_person_63.webp"]=stage.get_texture().get_image().save_webp_to_buffer(true,.95)
+				stage.size=HAND_SIZE*3
+				for j in 3:await RenderingServer.frame_post_draw
+				var close:=Rect2i(673*3,482*3,247*3,148*3)
+				for version in ["revised","restored"]:
+					media[version+".webp"]=stage.get_texture().get_image().get_region(close).save_webp_to_buffer(true,.97)
+					index_switch(yard)
+					for j in 3:await RenderingServer.frame_post_draw
+				stage.size=HAND_SIZE
+				yard.view.fov=75.
+				await index_studio(yard.body.parts.HandR,proof,media)
+			continue
 		if n==0:
 			# Render the same field of view at higher resolution for inspection.
 			stage.size=HAND_SIZE*3
@@ -4516,7 +4724,7 @@ func hand_review()->void:
 			if n==0:walk_frame(movie,encoded,HAND_SIZE,0,1.)
 			elif n==156:walk_frame(movie,encoded,HAND_SIZE,0,.8)
 			else:walk_frame(movie,encoded,HAND_SIZE,n,1./30.)
-	if not proof:media["walk.webp"]=webp_chunk("RIFF",movie)
+	if not proof and not index_review:media["walk.webp"]=webp_chunk("RIFF",movie)
 	var bytes:=0
 	for file in media:bytes+=media[file].size()
 	var distance:=origin.distance_to(yard.player.position)
@@ -4526,7 +4734,8 @@ func hand_review()->void:
 	check(high-low>.004 and max_travel<.006,"05B subtle stride response")
 	check(absf(path_length-5.6)<.2 and yard.body.stride==0.,"four seconds at study pace and stop")
 	check(initial.is_equal_approx(yard.body.parts.HandR.transform),"05B settles back to the original rest")
-	check(bytes<(512 if proof else 5632)*1024-4096,"05B media reservation")
+	var full_kib:=1024 if index_review else 5632
+	check(bytes<(512 if proof else full_kib)*1024-4096,"05B media reservation")
 	stage.free()
 	if failures:return
 	var folder:="res://.build/survivor-anatomy/".path_join(receipt.replace("\\","/").get_file())
@@ -4538,7 +4747,10 @@ func hand_review()->void:
 	var record:={"run":receipt,"images":files,"proof":proof,"metres":path_length,
 		"fov":75,"size":[HAND_SIZE.x,HAND_SIZE.y],"walk_seconds":4,"physics_hz":60,
 		"study":FileAccess.get_sha256("res://.build/survivor-study.res"),
-		"frames":0 if proof else 128,"samples":count,"fps":30,"capture":FileAccess.get_sha256(get_script().resource_path)}
+		"frames":0 if proof or index_review else 128,"samples":count,"fps":30,"capture":FileAccess.get_sha256(get_script().resource_path)}
+	if index_review:
+		record["index_fov"]=63
+		record["anatomy/index_fit"]=FileAccess.get_sha256(YARD.get_base_dir().path_join("anatomy/index_fit.gd"))
 	for file in ["mannequin","presentation","player_view","yard","motor","anatomy/hand_rest","anatomy/yard_study"]:
 		record[file]=FileAccess.get_sha256(YARD.get_base_dir().path_join(file+".gd"))
 	var manifest:=JSON.stringify(record,"  ").to_utf8_buffer()

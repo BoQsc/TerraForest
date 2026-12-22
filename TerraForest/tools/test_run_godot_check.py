@@ -20,6 +20,13 @@ class CheckLauncherTests(unittest.TestCase):
             self.assertEqual(planned_report_bytes(command), 65536)
             self.assertEqual(loading_experiment_limits(command), dict(
                 LIMITS, scratch=2205490621 + 16 * 2**20, reports=4297962496 + 512 * 1024))
+            index = command + ["--index-study"]
+            self.assertEqual(arm_studio_bytes(index), (512 if flags else 1024) * 1024)
+            self.assertEqual(loading_experiment_limits(index), dict(
+                LIMITS, scratch=2221948109 + 3 * 2**20, reports=4298314411 + 256 * 1024))
+            for other in (index + ["--index-study"], index + ["--abilities"],
+                          study[:-1] + ["--index-study"], ["--index-study"] + study):
+                self.assertNotEqual((loading_experiment_limits(other) or LIMITS)["scratch"], 2221948109 + 3 * 2**20)
         for other in (study + ["--t-pose"], study + ["--hands-05b"], study + ["--proof=no"],
                       study + ["--abilities"], [a for a in study if a != "--isolated-render"],
                       study[:-1], ["--hands-05b"] + study[:-1]):

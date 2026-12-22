@@ -1,0 +1,280 @@
+# SPDX-License-Identifier: 0BSD
+# Original shape and mapping data CC0-1.0. Local 05B comparison only.
+extends RefCounted
+
+const Rest=preload("hand_rest.gd")
+const SIDES:=32
+const STRIDE:=SIDES+1 # split the UV seam on the side facing the middle finger
+const ROOT:=16
+const FREE:=Rest.DIGIT-ROOT
+
+# Position along the restored finger, then half-width, dorsal height and
+# pad depth in mm. Keep the two joints wider than the shafts. The last
+# sections turn the pad under a flatter nail and round off the free end.
+const PROFILE:=[
+	Vector4(.064,9.9,9.8,9.9), Vector4(.118,9.55,9.5,9.65),
+	Vector4(.190,9.03,8.85,9.36), Vector4(.265,8.61,8.44,9.06),
+	Vector4(.340,8.57,8.46,8.81), Vector4(.381,8.83,8.71,8.63),
+	Vector4(.409,9.04,8.96,8.41), Vector4(.431,9.14,9.08,8.25),
+	Vector4(.449,9.05,9.01,8.34), Vector4(.475,8.75,8.69,8.55),
+	Vector4(.530,7.99,7.90,8.69), Vector4(.591,7.55,7.40,8.35),
+	Vector4(.642,7.32,7.15,7.99), Vector4(.682,7.42,7.24,7.60),
+	Vector4(.704,7.54,7.31,7.46), Vector4(.725,7.57,7.33,7.52),
+	Vector4(.746,7.48,7.19,7.64), Vector4(.766,7.31,6.94,7.83),
+	Vector4(.785,7.12,6.62,8.02), Vector4(.798,7.03,6.47,8.16),
+	Vector4(.808,6.99,6.31,8.23), Vector4(.818,6.96,6.29,8.32),
+	Vector4(.835,6.96,6.33,8.47), Vector4(.870,6.94,6.28,8.57),
+	Vector4(.900,6.83,6.14,8.36), Vector4(.925,6.64,5.91,7.88),
+	Vector4(.945,6.39,5.63,7.22), Vector4(.957,6.05,5.34,6.58),
+	Vector4(.966,5.64,5.07,5.96), Vector4(.976,5.00,4.41,5.04),
+	Vector4(.986,4.01,3.54,3.93), Vector4(.993,2.93,2.57,2.81),
+	Vector4(.998,1.59,1.44,1.53)]
+const CUTICLE:=20
+const EDGE:=27
+const NAIL_L:=4
+const NAIL_R:=12
+
+var points:PackedVector3Array
+var normals:PackedVector3Array
+var colors:PackedColorArray
+var uv:PackedVector2Array
+var faces:PackedInt32Array
+var anchor:=0
+var start:=0
+var tip:=0
+var centres:=PackedVector3Array()
+
+# Recover the pose *after* 05B flexion. Interpolate through its centres
+# instead of straightening the finger or applying another curl.
+static func centreline(vertices:PackedVector3Array)->PackedVector3Array:
+	var path:=PackedVector3Array()
+	var first:=vertices.size()-5*Rest.DIGIT
+	for k in 15:
+		var centre:=Vector3.ZERO
+		for j in ROOT:centre+=vertices[first+k*ROOT+j]
+		path.append(centre/float(ROOT))
+	path.append(vertices[first+Rest.DIGIT-1])
+	return path
+
+func _centre(t:float)->Vector3:
+	var section:=1
+	while Rest.SECTIONS[section]<t:section+=1
+	var before:=maxi(0,section-2)
+	var after:=mini(15,section+1)
+	var a:=centres[section-1]
+	var b:=centres[section]
+	var lo:float=Rest.SECTIONS[section-1]
+	var hi:float=Rest.SECTIONS[section]
+	var first:Vector3=(b-centres[before])*((hi-lo)/(hi-Rest.SECTIONS[before]))
+	var last:Vector3=(centres[after]-a)*((hi-lo)/(Rest.SECTIONS[after]-lo))
+	return a.bezier_interpolate(a+first/3.,b-last/3.,b,(t-lo)/(hi-lo))
+
+static func _bell(x:float,width:float)->float:
+	var a:=x/width
+	return exp(-a*a)
+
+func _ring(k:int)->void:
+	var section:Vector4=PROFILE[k]
+	var t:=section.x
+	var centre:=_centre(t)
+	if t>.2 and t<.8:
+		centre=centre.lerp(.5*(_centre(t-.054)+_centre(t+.054)),.48)
+	var axis:=(_centre(minf(1.,t+.055))-_centre(maxf(.064,t-.055))).normalized()
+	var side:=Vector3.RIGHT.slide(axis).normalized()
+	var top:=side.cross(axis)
+	var knuckle:=_bell(t-.43,.068)+.68*_bell(t-.72,.042)
+	var nail:=smoothstep(.774,.819,t)*(1.-smoothstep(.958,.989,t))
+	var blend:=smoothstep(.064,.205,t)
+	var weight:=1.-minf(1.,t/.42)*.71
+	# Slightly closer lateral columns model the nail folds. All sections
+	# share their winding, including the seam through the inner edge.
+	for j in STRIDE:
+		var col:=float(j)
+		if j==3 or j==13:col+=.40*nail*signf(8.-j)
+		var corner:=.75*_bell(t-.808,.018)+.60*_bell(t-.957,.013)
+		if j>=NAIL_L and j<=NAIL_R:col+=corner*(8.-j)/4.
+		var phi:=0. if j==SIDES else TAU*col/float(SIDES)
+		var x:=cos(phi)
+		var z:=sin(phi)
+		var extensor:=maxf(0.,z)
+		var pad:=maxf(0.,-z)
+		var lateral:=signf(x)*pow(absf(x),.90-.12*knuckle)
+		var width:=section.y*lateral*(1.+.037*z-.045*pad*pad)
+		var height:=section.z*pow(extensor,.82)-section.w*pow(pad,.98)
+		# Tendon, knuckle shoulders, and off-centre pulp. Creases stop at
+		# the sides rather than cutting a groove around the entire digit.
+		var crease:=_bell(t-.430-.011*x,.012)+.72*_bell(t-.705+.01*x,.010)
+		var tendon:=_bell(x,.32)*extensor*(1.-nail)
+		height+=.32*tendon+.31*crease*pad*pad
+		height-=.25*knuckle*_bell(absf(x)-.54,.18)*extensor
+		width+=.45*pad*pad*_bell(t-.895,.105)
+		var edge:=absf(float(j)-8.)
+		var rim:=_bell(edge-4.,.36)
+		var fold:=_bell(t-.808,.007)
+		var border:=1.-smoothstep(4.,5.45,edge)
+		var longitudinal:=0.
+		if z>0. and edge<5.3:
+			var plate:=section.z-1.20*pow((col-8.)/4.,2.)
+			height=lerpf(height,plate,nail*border)
+			height-=.40*nail*rim+.34*fold*border+.31*_bell(t-.966,.005)*border
+			# Curve both ends of the nail towards the lateral folds.
+			longitudinal=(.95*_bell(t-.81,.038)-1.12*_bell(t-.957,.029))*minf(1.,edge*edge/16.)*border
+		var point:=centre+.001*(side*width+top*height+axis*longitudinal)
+		# A quiet, continuous band of the original hand texture runs from
+		# the back over the outer side and around the pad. No nail pixels
+		# or transverse dorsal folds on either lateral plane.
+		var span:=1.-.6*smoothstep(.96,1.,t)
+		var coord:=Vector2(534.+(float(j)-16.)*10.*span,735.+410.*t+7.*x)
+		var tone:=Color(.77,.765,.89).lerp(Color(.91,.855,.94),pad*pad)
+		tone*=1.-.20*crease*pad*pad-.04*knuckle*extensor-.21*nail*rim-.16*fold*border
+		# A wider lateral shadow under the joint and a warmer distal pad.
+		# Feather out the baked knuckle shadow at the shared palm boundary.
+		tone*=1.-.055*knuckle*_bell(z-.12,.49)
+		tone.g*=1.-.037*knuckle
+		tone.b*=1.-.031*knuckle
+		tone.g*=1.-.083*_bell(t-.903,.089)
+		tone.b*=1.-.05*_bell(t-.903,.089)
+		var base:=1.-smoothstep(.064,.225,t)
+		tone*=1.-.25*base*_bell(float(j)-16.,4.)
+		tone.a=weight
+		if k==0:
+			if j%2:continue
+			var original:=anchor+(6+j/2)%ROOT
+			point=points[original]
+			tone.a=colors[original].a
+		elif blend<1.:
+			var approximate:=anchor+(6+j/2)%ROOT
+			var other:=anchor+(7+j/2)%ROOT
+			var old:=points[approximate].lerp(points[other],.5 if j%2 else 0.)
+			point=point.lerp(centre+(old-centres[0])*.94,(1.-blend)*.45)
+		points.append(point)
+		normals.append(normals[anchor+(6+j/2)%ROOT] if k==0 else Vector3.ZERO)
+		colors.append(tone)
+		uv.append(coord/Rest.ATLAS)
+
+func _normals()->void:
+	var rows:=PROFILE.size()
+	for k in range(1,rows):
+		var row:=start+k*STRIDE
+		for j in STRIDE:
+			var i:=row+j
+			var across:=points[row+(j+1)%SIDES]-points[row+(j+SIDES-1)%SIDES]
+			var prior:=points[i-STRIDE] if k>1 else points[anchor+(6+j/2)%ROOT]
+			var following:=points[i+STRIDE] if k+1<rows else points[tip]
+			var along:=(following-points[i]).normalized()+(points[i]-prior).normalized()
+			normals[i]=along.cross(across).normalized()
+	normals[tip]=(centres[-1]-centres[-3]).normalized()
+
+# The back has its own strip. Align the dorsal folds with the joint peaks,
+# finish the cuticle in the atlas and keep the side and pad independent.
+const BACK_Y:=[542,517,482,449,417,399,385,372,363,350,323,
+	290,264,248,237,226,213,200,184,173,165,158,150,135,122,110,101,95]
+
+func _back()->PackedInt32Array:
+	var ids:=PackedInt32Array()
+	for k in range(1,EDGE+1):
+		var t:=clampf(inverse_lerp(PROFILE[CUTICLE].x,PROFILE[EDGE].x,PROFILE[k].x),0.,1.)
+		for j in range(NAIL_L,NAIL_R+1):
+			var i:=start+k*STRIDE+j
+			if j==NAIL_L or j==NAIL_R or k==CUTICLE or k==EDGE:
+				points.append(points[i])
+				normals.append(normals[i])
+				uv.append(uv[i])
+				colors.append(colors[i])
+				i=points.size()-1
+			var side:=(8.-float(j))/4.
+			var amount:=smoothstep(.064,.42,PROFILE[k].x)
+			var radius:=lerpf(40.,33.,amount) if k<CUTICLE else 27.+6.*sin(t*PI)
+			var lift:=lerpf(-7.,6.,t) if k>=CUTICLE else -4.*_bell(PROFILE[k].x-.798,.03)
+			uv[i]=Vector2(lerpf(365.,356.,amount)+side*radius,BACK_Y[k]+lift*side*side)/Rest.ATLAS
+			var tint:=Color(.81,.81,.81,colors[i].a)
+			tint*=1.+.085*pow(side,4.)*(1.-smoothstep(.44,.55,PROFILE[k].x))
+			tint.a=colors[i].a
+			if k>=CUTICLE:
+				var value:=.83-.17*pow(side,6.)-.18*(1.-smoothstep(0.,.09,t))
+				tint=Color(value,value*.99,value*.99,colors[i].a)
+				if k==EDGE:tint=Color(.99,.98,.95,colors[i].a)
+			colors[i]=tint
+			ids.append(i)
+	return ids
+
+func _connect()->void:
+	# Two-to-one transition to the sixteen original web vertices.
+	var base:=start+STRIDE-ROOT-1
+	var plate:=_back()
+	for j in ROOT:
+		var a:=base+j
+		var b:=start+STRIDE+2*j
+		if 2*j>=NAIL_L and 2*j<NAIL_R:
+			a=anchor+6+j
+			var m:=j*2-NAIL_L
+			faces.append_array(PackedInt32Array([a,a+1,plate[m+1], a,plate[m+1],plate[m], a+1,plate[m+2],plate[m+1]]))
+		else:faces.append_array(PackedInt32Array([a,a+1,b+1, a,b+1,b, a+1,b+2,b+1]))
+	for k in range(1,PROFILE.size()-1):
+		for j in SIDES:
+			var i:=start+k*STRIDE+j
+			var a:=i
+			var b:=i+1
+			var c:=i+STRIDE
+			var d:=c+1
+			if k<EDGE and j>=NAIL_L and j<NAIL_R:
+				var step:=NAIL_R-NAIL_L+1
+				var n:=(k-1)*step+j-NAIL_L
+				a=plate[n]
+				b=plate[n+1]
+				c=plate[n+step]
+				d=plate[n+step+1]
+			faces.append_array(PackedInt32Array([a,b,c, c,b,d]))
+	for j in SIDES:
+		var a:=tip-STRIDE+j
+		faces.append_array(PackedInt32Array([a,a+1,tip]))
+
+# Replace only the free digit, leaving the shared web, other fingers and
+# original shader in one indexed draw. All lengths are in metres here.
+func build(source:Mesh)->Mesh:
+	var arrays:=source.surface_get_arrays(0)
+	var original:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+	anchor=original.size()-5*Rest.DIGIT
+	var end:=anchor+Rest.DIGIT
+	if anchor<0 or original[end-1].distance_to(Vector3(-.027,.15551,-.05222))>.0002:
+		push_error("Index comparison requires the 05B study hand")
+		return source
+	centres=centreline(original)
+	var cut:=anchor+ROOT
+	points=original.slice(0,cut)+original.slice(end)
+	normals=arrays[Mesh.ARRAY_NORMAL].slice(0,cut)+arrays[Mesh.ARRAY_NORMAL].slice(end)
+	colors=arrays[Mesh.ARRAY_COLOR].slice(0,cut)+arrays[Mesh.ARRAY_COLOR].slice(end)
+	uv=arrays[Mesh.ARRAY_TEX_UV].slice(0,cut)+arrays[Mesh.ARRAY_TEX_UV].slice(end)
+	var indices:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+	faces.resize(indices.size())
+	var count:=0
+	for i in range(0,indices.size(),3):
+		var a:=indices[i]
+		var b:=indices[i+1]
+		var c:=indices[i+2]
+		if (a>=cut and a<end) or (b>=cut and b<end) or (c>=cut and c<end):continue
+		faces[count]=a-FREE if a>=end else a
+		faces[count+1]=b-FREE if b>=end else b
+		faces[count+2]=c-FREE if c>=end else c
+		count+=3
+	faces.resize(count)
+	start=points.size()+ROOT+1-STRIDE
+	for k in PROFILE.size():_ring(k)
+	tip=points.size()
+	points.append(centres[-1])
+	colors.append(Color(.91,.855,.88,colors[-1].a))
+	uv.append(Vector2(534,1148)/Rest.ATLAS)
+	normals.append(Vector3.ZERO)
+	_normals()
+	_connect()
+	var output:=[]
+	output.resize(Mesh.ARRAY_MAX)
+	output[Mesh.ARRAY_VERTEX]=points
+	output[Mesh.ARRAY_COLOR]=colors
+	output[Mesh.ARRAY_NORMAL]=normals
+	output[Mesh.ARRAY_TEX_UV]=uv
+	output[Mesh.ARRAY_INDEX]=faces
+	var result:=ArrayMesh.new()
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,output)
+	result.surface_set_material(0,source.surface_get_material(0))
+	return result

@@ -7,9 +7,10 @@ guide records local checks, timing evidence and remaining verification
 for travel, multiplayer handoff and exported installations.
 
 The [05B empty-hand pose](../issues/h01-world-controls/README.md#05b-empty-hands)
-is an opt-in comparison in the playable human study yard. The latest
-fit preserves the original index, lifts the middle fingertip and remaps
-the thumb and middle pad. Check the opening and motion at the user's FOV before deciding whether
+is an opt-in comparison in the playable human study yard. **O** toggles
+the selected 05B pose. **N** compares its [rebuilt index finger](../issues/h01-world-controls/README.md#rebuilt-index-finger)
+at the same wrist and fingertip positions. Check the nail and side of
+the finger in motion and measure first selection cost again before deciding whether
 to adapt it to the installed survivor. Promotion needs equivalent finger
 weights, stable CPU/GPU cost and a world replay including item changes.
 

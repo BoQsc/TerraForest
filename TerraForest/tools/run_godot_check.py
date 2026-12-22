@@ -25,6 +25,9 @@ from maintain_homestead_captures import fixed_simulation_check, gait_frame_check
 
 def loading_experiment_limits(command):
     if hand_pose_check(command):
+        if "--index-study" in command:
+            return dict(LIMITS, scratch=2221948109 + 3 * 2**20,
+                        reports=4298314411 + 256 * 1024)
         # 05B only, fixed to measured usage at study intake.
         return dict(LIMITS, scratch=2205490621 + 16 * 2**20,
                     reports=4297962496 + 512 * 1024)
@@ -187,10 +190,10 @@ def hand_pose_check(command):
     required = {"--temporary", "--isolated-render", "--yard-review", "--study-survivor",
                 "--survivor", "--hands-05b"}
     flags = [arg.split("=", 1)[0] for arg in args]
-    return (not set(engine).intersection(required | {"--proof", "--gpu-profile", "--headless"})
+    return (not set(engine).intersection(required | {"--proof", "--index-study", "--gpu-profile", "--headless"})
             and len(flags) == len(set(flags)) and required <= set(args)
             and set(args) - {arg for arg in args if arg.startswith(
-                ("--world-slot=", "--derived-cache=", "--check-evidence-dir="))} <= required | {"--proof"})
+                ("--world-slot=", "--derived-cache=", "--check-evidence-dir="))} <= required | {"--proof", "--index-study"})
 
 
 def anatomy_check(command):
@@ -301,6 +304,8 @@ def knee_studio_check(command, *, motion=False):
 
 def arm_studio_bytes(command):
     if hand_pose_check(command):
+        if "--index-study" in command:
+            return (512 if "--proof" in command else 1024) * 1024
         return (512 if "--proof" in command else 5632) * 1024
     if anatomy_check(command):
         if "--torso-gaze" in command:
@@ -775,7 +780,7 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     raise ValueError("Full-body motion requires its isolated study review alone")
                 if "--anatomy-review" in command and not anatomy_check(command):
                     raise ValueError("Anatomy review requires its isolated study check alone")
-                if "--hands-05b" in command and not hand_pose_check(command):
+                if ("--hands-05b" in command or "--index-study" in command) and not hand_pose_check(command):
                     raise ValueError("05B requires the isolated human yard review alone")
                 if any(flag in command for flag in ("--arm-review", "--knee-review", "--motion-review", "--anatomy-review", "--hands-05b")):
                     extra["scratch_bytes"] = extra.get("scratch_bytes", 0) + arm_studio_bytes(command)

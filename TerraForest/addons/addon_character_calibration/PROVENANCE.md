@@ -127,6 +127,15 @@ No image pixels or new external material were imported. Original pose
 parameters and the [yard captures](../../issues/h01-world-controls/README.md#05b-empty-hands)
 are CC0-1.0. Code and tests are 0BSD.
 
+For the [05B index comparison](anatomy/index_fit.gd), TerraForest
+contributors with OpenAI Codex built a new profile, nail plate and
+texture layout around the restored pose in `7b18285c`. The shape, UV
+data and original [studio and first-person renders](../../issues/h01-world-controls/README.md#rebuilt-index-finger)
+are CC0-1.0. The fitter and test code are 0BSD. The skin uses the same
+CC0-1.0 [Bare hands source](../../authoring/lab_survivor/README.md)
+embedded in the survivor GLB. No new external artwork or dependency
+was added. The fitted mesh exists only in the study session.
+
 The [upper torso gaze study](anatomy/torso_gaze.gd) uses the same
 restored survivor and adapts the lab mannequin’s gaze response and
 blink timing to the skinned studio rig. TerraForest contributors with

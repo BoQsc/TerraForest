@@ -25,14 +25,73 @@ present. Select the human with **P** if needed, raise empty hands with
 The option is local to the study session. H01, third person, holding an
 item, climbing and swimming use their usual poses.
 
-**Middle finger and thumb revision, local and awaiting review.**
+#### Rebuilt index finger
+
+Press **N** on the study human to see the revised right index in 05B.
+Press **N** again to compare with the restored hand. **O** switches
+between standard hands and the last 05B selection. The new mesh is built
+on first selection and cached for this yard session.
+
+The [previous texture trial](../../.build/survivor-anatomy/20261222T171630578626Z/index_63_skin.webp)
+wrapped creases around the finger. The player reverted it. The
+[new mesh](../../addons/addon_character_calibration/anatomy/index_fit.gd)
+starts at the web, narrows between joints and has a curved nail plate
+and fingertip pad. The sides and pad sample smoother areas of the
+[same skin artwork](../../addons/addon_character_calibration/PROVENANCE.md).
+The change in skin grain at the root is still visible at high magnification.
+
+| Godot views | Inspection |
+|---|---|
+| [Grey](../../.build/survivor-anatomy/20261222T173635775539Z/index_grey.webp) and [textured](../../.build/survivor-anatomy/20261222T173635775539Z/index_skin.webp) | Matched profile, nail, palm and three-quarter views. |
+| [63° first person](../../.build/survivor-anatomy/20261222T173635775539Z/first_person_63.webp) with [restored](../../.build/survivor-anatomy/20261222T173635775539Z/restored.webp) and [revised](../../.build/survivor-anatomy/20261222T173635775539Z/revised.webp) details | The restored detail is byte-identical to the [earlier reference](../../.build/survivor-anatomy/20261222T161137693819Z/index_63_skin.webp). |
+| [75° standing](../../.build/survivor-anatomy/20261222T173635775539Z/standing.webp), [stride A](../../.build/survivor-anatomy/20261222T173635775539Z/frame_037.webp) and [stride B](../../.build/survivor-anatomy/20261222T173635775539Z/frame_052.webp) | 180 samples along 5.609 m of trail at the same 1.4 m/s setting. |
+
+Append `--index-study` to the isolated 05B command below. Add `--proof`
+for smaller previews. The [full run](../../reports/checks/20261222T173635775539Z/console.log)
+at `7b18285c` with local edits passed on a private desktop. The wrist
+and tip stayed fixed. The largest centre shift across 14 cross sections
+was 0.58 mm. Other vertices stayed unchanged. Checks found no open edges,
+split normals or weights, inverted faces or zero-area triangles. See the
+[capture hashes](../../.build/survivor-anatomy/20261222T173635775539Z/review.json).
+
+| 1,440 solves and 30 frames per pass | Million CPU cycles | Solve µs | Render CPU ms | GPU ms |
+|---|---:|---:|---:|---:|
+| Baseline A | 30.03 | 12,100 | 7.13 | 21.17 |
+| Baseline B | 28.01 | 12,051 | 6.53 | 21.18 |
+| Rebuilt | 28.61 | 11,953 | 6.37 | 45.72 |
+| Restored | 29.22 | 11,778 | 6.20 | 52.91 |
+| Rebuilt | 29.09 | 12,259 | 6.53 | 57.95 |
+| Restored | 28.84 | 11,631 | 8.19 | 63.25 |
+
+First selection added 17.691 ms elapsed, 15.625 ms CPU, 21.62 million
+cycles, 2,648 retained static bytes and one net object. The right hand
+grew from 2,126 to 3,043 vertices and 4,248 to 5,848 triangles. Draws
+stayed at 1,590 per pass, primitives rose from 5,706,480 to 5,802,480.
+Each solve pass retained 160 bytes and zero net objects. Static peak was
+183,609,229 bytes before capture and 209,549,179 after. Transient
+allocations and GPU memory are unmeasured. GPU time drifted in both
+modes. Keep this trial uncommitted and out of normal play pending visual
+review, a cheaper first selection and a stable comparison of render cost.
+
+Early runs exposed [manifest](../../reports/checks/20261222T172856813318Z/console.log)
+and [curve](../../reports/checks/20261222T172919542066Z/console.log) parse errors,
+then a [moving wrist](../../reports/checks/20261222T172941210310Z/console.log)
+compared against rest. Disregard the zero centre shift from the
+[square nail preview](../../.build/survivor-anatomy/20261222T173010908935Z/index_skin.webp).
+Different ring spacing [skipped samples](../../reports/checks/20261222T173330838202Z/console.log).
+The final check interpolates all landmarks. Compare the
+[curved nail](../../.build/survivor-anatomy/20261222T173358929086Z/index_skin.webp)
+and [smoother side texture](../../.build/survivor-anatomy/20261222T173533453331Z/index_skin.webp).
+
+#### Restored middle finger and thumb revision
+
 The requested lift is on the middle finger. All 241 index vertices
 match the original 05B pose with 0 mm maximum displacement. The middle
 tip moves from (726.25, 567.70) to (720.56, 556.66) pixels in the standing
 view. Check the narrow gap between the pad and thumb at both stride extremes.
 The original wrist frames, camera, stride and skin artwork are unchanged.
 
-| Current 05B | Inspection |
+| Restored 05B | Inspection |
 |---|---|
 | [Standing](../../.build/survivor-anatomy/20261222T154458599295Z/standing.webp) and [detail](../../.build/survivor-anatomy/20261222T154458599295Z/detail.webp) | Same lens, with a higher-resolution crop for the thumbnail and middle finger. |
 | [Normal speed](../../.build/survivor-anatomy/20261222T154458599295Z/walk.webp) | Six seconds at 75° vertical FOV. The walk lasts four seconds. The loop resets to the start of the trail. |
