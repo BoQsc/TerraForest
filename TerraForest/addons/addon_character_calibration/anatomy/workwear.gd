@@ -17,6 +17,7 @@ var _skin:ShaderMaterial
 var _charts:=[]
 var _first_hand:=0
 var _inset:=0.
+var relaxed_posture:=false
 
 func fit(model:Skeleton3D)->void:
 	rig=model
@@ -255,7 +256,47 @@ func stand(amount:float)->void:
 	rig.reset_bone_poses()
 	rig.set_stance(amount)
 	arms.set_blend_shape_value(0,amount)
+	if relaxed_posture and amount>0.:
+		_carry(Quaternion.IDENTITY,0.,0.,amount)
 	rig.force_update_all_bone_transforms()
+
+# Absolute inclinations in character space. Let the ribcage and base of
+# the neck come forward, then balance the skull independently. The leg
+# solver still owns the pelvis and both feet.
+func _carry(pelvis:Quaternion,a:float,motion:float,weight:float)->void:
+	var j:Dictionary=rig.joints
+	var shift:=sin(a-.13)*motion
+	var turn:=cos(a-.17)*motion
+	var load:=sin(2.*a-.4)*motion
+	var lumbar:=Quaternion(Vector3.BACK,-.012*shift)*Quaternion(Vector3.UP,-.035*cos(a-.07)*motion)*Quaternion(Vector3.RIGHT,.025-.04*motion-.014*load)
+	var spine:=Quaternion(Vector3.BACK,.016*shift)*Quaternion(Vector3.UP,.036*turn)*Quaternion(Vector3.RIGHT,-.062-.026*motion-.018*load)
+	var chest:=Quaternion(Vector3.BACK,.012+.035*shift)*Quaternion(Vector3.UP,.103*turn)*Quaternion(Vector3.RIGHT,-.126-.034*motion-.021*sin(2.*a-.75)*motion)
+	var neck:=Quaternion(Vector3.BACK,.014*shift)*Quaternion(Vector3.UP,.051*cos(a-.34)*motion)*Quaternion(Vector3.RIGHT,-.226-.022*motion-.017*sin(2.*a-1.)*motion)
+	var head:=Quaternion(Vector3.BACK,.008*shift)*Quaternion(Vector3.UP,.021*cos(a-.5)*motion)*Quaternion(Vector3.RIGHT,-.042-.013*sin(2.*a-1.24)*motion)
+	rig.set_bone_pose_rotation(j.Lumbar,Quaternion.IDENTITY.slerp(pelvis.inverse()*lumbar,weight))
+	rig.set_bone_pose_rotation(j.Spine,Quaternion.IDENTITY.slerp(lumbar.inverse()*spine,weight))
+	rig.set_bone_pose_rotation(j.Chest,Quaternion.IDENTITY.slerp(spine.inverse()*chest,weight))
+	rig.set_bone_pose_rotation(j.Neck,Quaternion.IDENTITY.slerp(chest.inverse()*neck,weight))
+	rig.set_bone_pose_rotation(j.Head,Quaternion.IDENTITY.slerp(neck.inverse()*head,weight))
+	for side in [-1.,1.]:
+		var tag:="_L" if side<0. else "_R"
+		var clavicle:int=j["Clavicle"+tag]
+		# Follow the opposite foot. The elbow and wrist reach their
+		# extremes slightly later than the shoulder.
+		var reach:float=side*motion*cos(a-.23)
+		var glide:=Quaternion(Vector3.UP,(side*.055+.042*turn)*weight)*Quaternion(Vector3.BACK,side*(-.047+.015*reach)*weight)
+		rig.set_bone_pose_rotation(clavicle,glide*rig.get_bone_pose_rotation(clavicle))
+		var swing:=Quaternion(Vector3.RIGHT,(.092+.029*motion+.294*reach)*weight)*Quaternion(Vector3.BACK,side*(.041+.026*motion)*weight)
+		var upper:int=j["UpperArm"+tag]
+		var cap:int=j["Deltoid"+tag]
+		rig.set_bone_pose_rotation(upper,swing*rig.get_bone_pose_rotation(upper))
+		rig.set_bone_pose_rotation(cap,Quaternion.IDENTITY.slerp(swing,.52)*rig.get_bone_pose_rotation(cap))
+		var forearm:int=j["Forearm"+tag]
+		var bend:=Quaternion(Vector3.UP,(.061*side+.135*motion*cos(a-.55))*weight)
+		rig.set_bone_pose_rotation(forearm,rig.get_bone_pose_rotation(forearm)*bend)
+		var hand:int=j["Hand"+tag]
+		var wrist:=Quaternion(Vector3.UP,(-.03*side+.067*motion*cos(a-.81))*weight)
+		rig.set_bone_pose_rotation(hand,rig.get_bone_pose_rotation(hand)*wrist)
 
 # One complete left and right step. In the first half of each foot's
 # cycle the boot is fixed on the moving ground. The return curve meets
@@ -270,12 +311,25 @@ func walk(seconds:float)->void:
 	var bob:=cos(2.*a)
 	var hip:=Vector3(.021*transfer,.936-.032*bob,0.)
 	var pelvis:=Quaternion(Vector3.BACK,-.032*transfer)*Quaternion(Vector3.UP,.071*lead)
-	var chest:=Quaternion(Vector3.BACK,.025*transfer)*Quaternion(Vector3.RIGHT,-.067)*Quaternion(Vector3.UP,-.099*lead)
+	if relaxed_posture:
+		# Right foot supports the first half-cycle. Its hip advances on
+		# contact, with weight settling over it through mid-stance.
+		hip=Vector3(.026*sin(a+.08),.934-.026*cos(2.*a-.08),0.)
+		pelvis=Quaternion(Vector3.BACK,.037*transfer)*Quaternion(Vector3.UP,.087*lead)*Quaternion(Vector3.RIGHT,-.062+.012*sin(2.*a))
 	rig.set_stance(1.)
 	arms.set_blend_shape_value(0,1.)
 	var j:Dictionary=rig.joints
 	rig.set_bone_pose_position(j.Pelvis,hip)
 	rig.set_bone_pose_rotation(j.Pelvis,pelvis)
+	# The upper body follows the opposite foot, half a cycle later.
+	if relaxed_posture:_carry(pelvis,a+PI,1.,1.)
+	else:_upright(pelvis,a,transfer,lead,bob)
+	_legs(t,hip,pelvis)
+	rig.force_update_all_bone_transforms()
+
+func _upright(pelvis:Quaternion,a:float,transfer:float,lead:float,bob:float)->void:
+	var j:Dictionary=rig.joints
+	var chest:=Quaternion(Vector3.BACK,.025*transfer)*Quaternion(Vector3.RIGHT,-.067)*Quaternion(Vector3.UP,-.099*lead)
 	var twist:=pelvis.inverse()*chest
 	rig.set_bone_pose_rotation(j.Lumbar,Quaternion.IDENTITY.slerp(twist,.25))
 	rig.set_bone_pose_rotation(j.Spine,Quaternion.IDENTITY.slerp(twist,.4))
@@ -297,11 +351,18 @@ func walk(seconds:float)->void:
 		rig.set_bone_pose_rotation(forearm,rig.get_bone_pose_rotation(forearm)*Quaternion(Vector3.UP,s*flex))
 		var hand:int=j["Hand"+tag]
 		rig.set_bone_pose_rotation(hand,rig.get_bone_pose_rotation(hand)*Quaternion(Vector3.UP,s*.052*cos(a-.74)))
+
+func _legs(t:float,hip:Vector3,pelvis:Quaternion)->void:
+	var j:Dictionary=rig.joints
+	for i in 2:
+		var s:float=-1. if i==0 else 1.
+		var tag:="_L" if i==0 else "_R"
 		var u:=fposmod(t+(.5 if i==0 else 0.),1.)
 		var airborne:=maxf(0.,2.*u-1.)
 		var lift:=sin(PI*airborne)
 		var travel:=MANNEQUIN.STRIDE_LENGTH*(u-.25-smoothstep(0.,1.,airborne))
-		var ankle:=Vector3(s*(.108+.009*lift),.09+.085*lift,travel)
+		var clearance:=.092*(1.+.26*cos(PI*airborne)) if relaxed_posture else .085
+		var ankle:=Vector3(s*(.108+.009*lift),.09+clearance*lift,travel)
 		var start:=hip+pelvis*Vector3(.098*s,0.,0.)
 		var axis:=(ankle-start).normalized()
 		var pole:=Vector3(.145*s,0.,-1.).slide(axis).normalized()
@@ -317,4 +378,3 @@ func walk(seconds:float)->void:
 		rig.set_bone_pose_rotation(j["Shin"+tag],femur.inverse()*tibia)
 		rig.set_bone_pose_rotation(j["Foot"+tag],tibia.inverse()*foot)
 		ankles[i]=ankle
-	rig.force_update_all_bone_transforms()

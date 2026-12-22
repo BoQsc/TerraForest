@@ -22,6 +22,12 @@ and **T** extends the arms. The moving marks show the lab's 1.4 m/s pace.
 These are local studio poses only. Press **1** to restore the earlier
 dressed figure or **5** for the neutral upper body.
 
+For [relaxed posture](../../issues/h01-world-controls/README.md#relaxed-posture),
+press **P** from the opening view to see the fitted figure with the
+narrower shoulders. Press **W** to walk. In the fitted views **P**
+switches between earlier and relaxed posture at the current stride
+and angle. Turn with Left and Right and use **C** for a closer look.
+
 For the [revised shoulders in motion](../../issues/h01-world-controls/README.md#shoulders-in-motion),
 press **B** from the opening view, then **W** to walk and **C** for
 the upper body. In the fitted outfit or grey views **B** switches

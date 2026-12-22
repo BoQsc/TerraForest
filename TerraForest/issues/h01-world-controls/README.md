@@ -14,6 +14,59 @@ or **9** and switch while hanging or swimming. The same choice is available
 under [Player](images/survivor-options.jpg) when the lab addon is active
 in a world. Original remains the world default.
 
+### Relaxed posture
+
+**Fitting studio trial on `b695f6cb`, pending visual review.** From
+[studio.tscn](../../addons/addon_character_calibration/anatomy/studio.tscn)
+with F6, press **P** to see the revised shoulders with relaxed posture.
+Use **W** to walk, **C** for the upper body and Left or Right to turn.
+In workwear, **P** compares the poses at the same angle and point in
+the stride. **B** still changes shoulder width independently. The yard
+and world do not use this experiment.
+
+| Uncapped Godot views | Standing | Walking at 1.4 m/s |
+|---|---|---|
+| Earlier left, relaxed right | [Profile](../../.build/survivor-anatomy/20261222T121240327263Z/profile-stand.webp) | [Matched stride](../../.build/survivor-anatomy/20261222T121240327263Z/profile-walk.webp) |
+| Relaxed at 24°, 90°, 151° | [Whole body](../../.build/survivor-anatomy/20261222T121240327263Z/body-stand.webp) | [Full stride](../../.build/survivor-anatomy/20261222T121240327263Z/body-walk.webp) |
+| Relaxed at 12°, 90°, −136° | [Upper body](../../.build/survivor-anatomy/20261222T121240327263Z/shoulders-stand.webp) | [Shoulder and head motion](../../.build/survivor-anatomy/20261222T121240327263Z/shoulders-walk.webp) |
+
+The earlier walk distributed one turn across the spine and straightened
+the neck to level the head. [Workwear](../../addons/addon_character_calibration/anatomy/workwear.gd)
+now has an optional curve through the lower back and ribcage with a
+separately balanced head. The chest settles after the pelvis, then the
+shoulders, elbows and wrists follow. Both comparisons use the same
+57 bones, outfit, shoulder width, stride length and camera.
+
+The standing head joint leads the neck by 29.8 mm, previously 8.0 mm.
+Across 60 samples the mean walking lead rose from 11.5 to 31.8 mm.
+Vertical head travel fell from 63.7 to 50.0 mm peak to peak. Maximum
+absolute head pitch rose from 1.72° to 3.15°. The expression stays
+fixed and the whole sole stays flat through support. Review the heel
+and toe transition before judging the remaining stiffness.
+
+The [first trial](../../reports/checks/20261222T121039974191Z/console.log)
+misidentified the supporting foot and failed the contact test. The
+[corrected run](../../reports/checks/20261222T121240327263Z/console.log)
+preserves the original right foot lead, opposite arm swing and weight
+over each support foot. Both mid-stride posture switches passed.
+At 61 sampled times, sole, ankle and slide errors stayed below
+0.001 mm. All bones returned to the starting pose. Each view has
+30 distinct frames in 1,000 ms. See the [source and image hashes](../../.build/survivor-anatomy/20261222T121240327263Z/review.json).
+Append `--anatomy-walk --posture` to the shoulder girdle command below.
+
+| Same timed work per pass | Earlier 1 | Earlier 2 | Relaxed 1 | Relaxed 2 |
+|---|---:|---:|---:|---:|
+| 600 poses, million thread cycles | 39.52 | 40.29 | 39.23 | 44.85 |
+| Thread CPU ms | 15.625 | 15.625 | 15.625 | 15.625 |
+| 48 viewport frames, CPU ms | 10.09 | 9.72 | 10.99 | 9.97 |
+| 48 viewport frames, GPU ms | 25.12 | 48.53 | 80.69 | 18.70 |
+
+Each pass reported 1,008 draws, 7,495,968 primitives, 160 retained
+bytes, zero net objects and the same process peak of 171,642,637
+static bytes. Transient allocations remain unmeasured. Repeat with
+stable clocks and allocation tracing, then check gaze, hand clearance
+and downstream cost in the yard before considering gameplay use.
+
 ### Shoulders in motion
 
 **Local studio comparison, visual review pending.** Start

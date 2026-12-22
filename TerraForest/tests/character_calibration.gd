@@ -2693,10 +2693,47 @@ func rim_cost(stage:SubViewport,rim:DirectionalLight3D)->float:
 	check(draws>0 and gpu>0,"measured rear light")
 	return ridge_contrast(stage.get_texture().get_image(),stage.get_camera_3d().size,true)
 
+func posture_fit(suit,relaxed:bool)->void:
+	var rig:Skeleton3D=suit.rig
+	suit.relaxed_posture=relaxed
+	suit.stand(1.)
+	var forward:float=rig.joint_position("Neck").z-rig.joint_position("Head").z
+	var contacts:=0
+	var support:=0
+	var max_pitch:=0.
+	var minimum:=INF
+	var maximum:=-INF
+	var neck_front:=0.
+	for i in 60:
+		suit.walk(i*suit.PERIOD/60.)
+		var hip:Vector3=rig.joint_position("Pelvis")
+		var head:Transform3D=rig.get_bone_global_pose(rig.joints.Head)
+		neck_front+=rig.joint_position("Neck").z-head.origin.z
+		max_pitch=maxf(max_pitch,absf(rad_to_deg(asin(head.basis.z.y))))
+		minimum=minf(minimum,head.origin.y)
+		maximum=maxf(maximum,head.origin.y)
+		if i==0 or i==30:
+			var arms:float=rig.joint_position("Hand_L").z-rig.joint_position("Hand_R").z
+			var feet:float=rig.joint_position("Foot_L").z-rig.joint_position("Foot_R").z
+			if arms*feet<0.:contacts+=1
+		if i==15 or i==45:
+			var plant:Vector3=rig.joint_position("Foot_R" if i==15 else "Foot_L")
+			if hip.x*plant.x>0.:support+=1
+	print("POSTURE relaxed=",relaxed," opposite=",contacts," support=",support," neck_mm=",forward*1000.,
+		" walk_neck_mm=",neck_front*1000./60.," head_travel_mm=",(maximum-minimum)*1000.," pitch_deg=",max_pitch)
+	if relaxed:
+		check(contacts==2 and support==2,"opposite arm leads and weight transfers to support")
+		check(forward>.021 and forward<.042 and neck_front/60.>.021,"neck carries head forward")
+		check(max_pitch<5. and maximum-minimum<.065,"limit gaze pitch and vertical travel")
+	else:
+		check(contacts==2 and support==2,"preserve original contralateral gait")
+		check(forward<.010 and maximum-minimum>.06,"reproduce upright neck and vertical travel")
+
 # Textured study. Evaluate the same one-second cycle in studio space,
 # then photograph the same instant from three directions before advancing.
 func walk_study(stage:SubViewport,studio:Node3D,camera:Camera3D,receipt:String,proof:bool,combined:Dictionary={})->void:
 	var rig:Skeleton3D=studio.model
+	var posture:="--posture" in OS.get_cmdline_user_args()
 	var before:=OS.get_static_memory_usage()
 	var start:=Time.get_ticks_usec()
 	studio.show_workwear()
@@ -2708,6 +2745,11 @@ func walk_study(stage:SubViewport,studio:Node3D,camera:Camera3D,receipt:String,p
 		" sleeve=",suit.arms.mesh.surface_get_array_len(0)," arm=",suit.arms.mesh.surface_get_array_len(1))
 	check(suit.clothes.get_surface_count()==7 and suit.arms.mesh.get_surface_count()==2,"replace earlier sleeves and hands")
 	check(suit.arms.skin==rig.body.skin and suit.arms.mesh.get_blend_shape_count()==1,"same bones and corrective")
+	if posture:
+		check(rig.narrow_girdle,"posture on fitted skeleton")
+		posture_fit(suit,false)
+		for trial in 2:await anatomy_cost(stage,rig,false,suit)
+		posture_fit(suit,true)
 	var miss:=0.
 	var slide:=0.
 	var sole_error:=0.
@@ -2746,7 +2788,7 @@ func walk_study(stage:SubViewport,studio:Node3D,camera:Camera3D,receipt:String,p
 	if failures:return
 	# Keep motion and framing identical for the earlier outfit and the
 	# fitted one. The grey T-pose timing above has a different workload.
-	for earlier in ([false] if combined else [true,false]):
+	for earlier in ([false] if combined or posture else [true,false]):
 		if earlier:
 			suit.arms.hide()
 			rig.body.mesh=rig.geometry
@@ -2765,19 +2807,31 @@ func walk_study(stage:SubViewport,studio:Node3D,camera:Camera3D,receipt:String,p
 	var media:={}
 	var bytes:=0
 	var frames:=4 if proof else 30
-	for close in [false,true]:
+	var shots:=["body","shoulders","profile"] if posture else ["body","shoulders"]
+	for label in shots:
+		var close:bool=label=="shoulders"
+		var comparison:bool=label=="profile"
 		var tile:=Vector2i(616,548) if close else Vector2i(508,808)
 		if proof:tile=Vector2i(480,428) if close else Vector2i(344,548)
 		var angles:=[0.,-52.,-122.] if close else [24.,90.,151.]
-		var label:="shoulders" if close else "body"
-		var size:=Vector2i(tile.x*3+12,tile.y)
+		if posture and close:angles=[12.,90.,-136.]
+		if comparison:
+			angles=[90.,90.]
+			tile=Vector2i(380,548) if proof else Vector2i(578,864)
+			studio.label.show()
+			studio.label.position=Vector2(12,10)
+			studio.label.add_theme_font_size_override("font_size",14 if proof else 20)
+		var size:=Vector2i((tile.x+6)*angles.size()-6,tile.y)
 		stage.size=tile
 		var animation:=walk_header(size)
 		for tick in range(-1,frames):
 			var time:float=-1. if tick<0 else float(tick)*suit.PERIOD/frames
 			var sheet:=Image.create_empty(size.x,size.y,false,Image.FORMAT_RGB8)
 			sheet.fill(Color("19262e"))
-			for col in 3:
+			for col in angles.size():
+				if comparison:
+					suit.relaxed_posture=col==1
+					studio.label.text="Earlier" if col==0 else "Relaxed"
 				studio.walk_frame(camera,close,angles[col],time)
 				if close:camera.size=.926
 				for wait in 2:await RenderingServer.frame_post_draw
@@ -2788,6 +2842,7 @@ func walk_study(stage:SubViewport,studio:Node3D,camera:Camera3D,receipt:String,p
 			if tick<0 or proof:media[label+("-stand" if tick<0 else "-"+str(tick))+".webp"]=still
 			else:walk_frame(animation,still,size,tick,float(suit.PERIOD)/frames)
 		if not proof:media[label+"-walk.webp"]=webp_chunk("RIFF",animation)
+		if comparison:studio.label.hide()
 	for data in media.values():bytes+=data.size()
 	print("WORKWEAR media_bytes=",bytes," proof=",proof)
 	if combined:
@@ -2798,10 +2853,17 @@ func walk_study(stage:SubViewport,studio:Node3D,camera:Camera3D,receipt:String,p
 		combined.merge(media)
 		suit.reset()
 		return
-	check(bytes<((384 if proof else 7168)*1024)-4096,"textured study media limit")
+	var cap_kib:=(512 if proof else 3520) if posture else (384 if proof else 7168)
+	check(bytes<cap_kib*1024-4096,"textured study media limit")
 	studio.open_studio()
 	studio.select_view(KEY_W)
 	check(studio.walking and suit.arms.visible,"start studio walk")
+	if posture:
+		studio._process(.27)
+		studio.select_view(KEY_P)
+		check(suit.relaxed_posture and studio.walking and is_equal_approx(studio._seconds,.27),"switch posture mid-stride")
+		studio.select_view(KEY_P)
+		check(not suit.relaxed_posture and studio.walking,"restore earlier walk")
 	studio.select_view(KEY_C)
 	studio.select_view(KEY_R)
 	check(not studio.walking and suit.arms.visible,"stand with fitted sleeves")
@@ -2821,6 +2883,7 @@ func walk_study(stage:SubViewport,studio:Node3D,camera:Camera3D,receipt:String,p
 		"upper":FileAccess.get_sha256(YARD.get_base_dir().path_join("anatomy/upper_body.gd")),
 		"studio":FileAccess.get_sha256(studio.get_script().resource_path),
 		"workwear":FileAccess.get_sha256(suit.get_script().resource_path),"period":suit.PERIOD,"frames":frames}
+	if posture:record["posture"]="earlier / relaxed"
 	var manifest:=JSON.stringify(record,"  ").to_utf8_buffer()
 	check(manifest.size()<=4096,"study manifest limit")
 	if not failures:arm_save(folder,"review.json",manifest,1,{})
@@ -2905,6 +2968,12 @@ func anatomy_review(stage:SubViewport,figure:Node3D,camera:Camera3D,receipt:Stri
 				return
 			print("UPPER build_us=",Time.get_ticks_usec()-start," bytes=",OS.get_static_memory_usage()-before,
 				" vertices=",rig.upper_body.surface_get_array_len(0)," triangles=",rig.upper_body.surface_get_array_index_len(0)/3)
+		if girdle and "--posture" in OS.get_cmdline_user_args():
+			camera.cull_mask=1
+			camera.environment.background_mode=Environment.BG_COLOR
+			camera.environment.background_color=Color("314450")
+			await walk_study(stage,studio,camera,receipt,proof)
+			return
 		for trial in 2:await anatomy_cost(stage,rig,false)
 		if control_only:return
 		upper_fit(rig)

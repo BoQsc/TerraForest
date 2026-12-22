@@ -165,12 +165,14 @@ def anatomy_check(command):
         return False
     args = command[command.index("--")+1:]
     flags = [arg.split("=", 1)[0] for arg in args]
-    study_flags = {"--anatomy-deltoid", "--anatomy-triceps", "--anatomy-axilla", "--anatomy-ridge", "--anatomy-rim", "--anatomy-walk", "--anatomy-girdle", "--original-girdle"}
+    study_flags = {"--anatomy-deltoid", "--anatomy-triceps", "--anatomy-axilla", "--anatomy-ridge", "--anatomy-rim", "--anatomy-walk", "--anatomy-girdle", "--original-girdle", "--posture"}
     if study_flags.intersection(command[:command.index("--")]):
         return False
     if "--anatomy-girdle" in flags and not {"--anatomy-girdle", "--anatomy-upper"} <= set(args):
         return False
     if "--original-girdle" in flags and "--original-girdle" not in args:
+        return False
+    if "--posture" in flags and "--posture" not in args:
         return False
     if "--anatomy-walk" in flags and not {"--anatomy-walk", "--anatomy-upper"} <= set(args):
         return False
@@ -204,6 +206,8 @@ def anatomy_check(command):
                 {"--anatomy-upper", "--anatomy-girdle", "--original-girdle", "--proof"},
                 {"--anatomy-upper", "--anatomy-girdle", "--anatomy-walk"},
                 {"--anatomy-upper", "--anatomy-girdle", "--anatomy-walk", "--proof"},
+                {"--anatomy-upper", "--anatomy-girdle", "--anatomy-walk", "--posture"},
+                {"--anatomy-upper", "--anatomy-girdle", "--anatomy-walk", "--posture", "--proof"},
                 {"--anatomy-upper", "--anatomy-axilla"},
                 {"--anatomy-upper", "--anatomy-axilla", "--proof"},
                 {"--anatomy-upper", "--anatomy-axilla", "--anatomy-ridge"},
@@ -296,6 +300,8 @@ def survivor_study_bake(command):
 
 def planned_report_bytes(command):
     if anatomy_check(command):
+        if "--posture" in command:
+            return 48 * 1024  # Walk-only checks skip the detailed clay measurements.
         if "--anatomy-girdle" in command and "--anatomy-walk" in command:
             return 64 * 1024
         return 96 * 1024

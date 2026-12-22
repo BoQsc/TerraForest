@@ -78,3 +78,9 @@ cloth fit, skeleton poses, floor marks and multi-angle captures at the
 user's request for a textured walk. The new data and original renders
 are CC0-1.0, with code under 0BSD. No outside animation or new texture
 library was imported.
+
+For the [posture comparison](../../issues/h01-world-controls/README.md#relaxed-posture),
+TerraForest contributors with OpenAI Codex posed that same local
+skeleton in `anatomy/workwear.gd`. The standing pose, walk cycle and
+original Godot renders are CC0-1.0. The studio controls, procedural
+pose code and checks are 0BSD. No external motion data was used.

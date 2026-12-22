@@ -22,6 +22,7 @@ var _stance:=1.
 var _curl:=0.
 var workwear
 var walking:=false
+var relaxed_posture:=false
 var _seconds:=0.
 
 func _ready() -> void:
@@ -98,6 +99,15 @@ func _unhandled_key_input(event:InputEvent) -> void:
 	select_view(event.keycode)
 
 func select_view(key:int) -> void:
+	if key==KEY_P:
+		if _view<13:
+			_view=13
+			rebuilt=true
+			_stance=1.
+			relaxed_posture=true
+		else:relaxed_posture=not relaxed_posture
+		_refresh()
+		return
 	if key==KEY_B:
 		if _view<4:
 			_view=4
@@ -159,11 +169,12 @@ func _refresh() -> void:
 		camera.size=maxf(camera.size,span*size.y/size.x)
 		label.text="Workwear    /    C  Body or shoulders    W  Walk or stand    T  T-pose    R  Rest    ← →  Turn    1  Original    5  Grey"
 		label.text+="\nB   Shoulder comparison    "+("Rebuilt" if rebuilt else "Original")
+		label.text+="    P   Posture    "+("Relaxed" if relaxed_posture else "Earlier")
 		return
 	frame(camera,_view,_stance,_angle,_curl,_left)
 	camera.size=maxf(camera.size,(2.14 if _view in [0,4] else camera.size)*size.y/maxf(1.,size.x))*1.12
 	label.text="Anatomy    /    1  Body    2  Arm    3  Hand    4  Shoulder\nGrey    /    5  Torso    6  Shoulder    7  Underarm    8  Upper arm    9  Elbow    0  Abdomen    D  Deltoid\nT   T-pose     R   Rest     ↑ ↓   Blend     ← →   Turn     Space   Curl     L   Switch side\n%d°    ·    Relaxed %d%%"%[roundi(_angle),roundi(_stance*100)]
-	label.text+="\nC   Fitted workwear     W   Walk"
+	label.text+="\nC   Fitted workwear     W   Walk     P   Relaxed posture"
 	label.text+="\nB   Shoulder comparison"
 	if _view>=4:label.text+="    Rebuilt" if rebuilt else "    Original"
 
@@ -183,6 +194,7 @@ func show_workwear()->void:
 		workwear.fit(model)
 		_outfits[rebuilt]=workwear
 	else:workwear=_outfits[rebuilt]
+	workwear.relaxed_posture=relaxed_posture
 	workwear.dress()
 
 func walk_frame(lens:Camera3D,detail:bool,angle:float,seconds:float,amount:=1.)->void:

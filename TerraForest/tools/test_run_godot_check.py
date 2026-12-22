@@ -49,6 +49,13 @@ class CheckLauncherTests(unittest.TestCase):
                 for category in ("scratch", "reports"):
                     self.assertLess(limits[category], loading_experiment_limits(walk)[category])
         combined = girdle + ["--anatomy-walk"]
+        posture = combined + ["--posture"]
+        self.assertEqual(loading_experiment_limits(posture), loading_experiment_limits(combined))
+        self.assertEqual(planned_report_bytes(posture), 48 * 1024)
+        self.assertEqual(arm_studio_bytes(posture), 3520 * 1024)
+        self.assertEqual(arm_studio_bytes(posture + ["--proof"]), 512 * 1024)
+        for invalid in (girdle + ["--posture"], walk + ["--posture"], combined + ["--posture=true"]):
+            self.assertIsNone(loading_experiment_limits(invalid))
         for extra, kib in (([], 3520), (["--proof"], 512)):
             self.assertEqual(arm_studio_bytes(combined + extra), kib * 1024)
             self.assertEqual(planned_report_bytes(combined + extra), 64 * 1024)

@@ -227,7 +227,10 @@ bytes. Only the combined `--anatomy-upper --anatomy-girdle --anatomy-walk`
 check can use those ceilings. Reserve 64 KiB for checks (two logs and
 receipt), 640 KiB for the grey study and 2,880 KiB for the outfit and
 animations, including the shared manifest. With `--proof` reserve
-128 and 384 KiB for the two sets. The overall limits stay unchanged.
+128 and 384 KiB for the two sets. The optional `--posture` comparison
+uses the same 3,520 KiB total (512 KiB with `--proof`) for the fitted
+walk and paired profiles. It skips the grey measurements and reserves
+48 KiB for the logs and receipt. The overall limits stay unchanged.
 Preserve the two ordinary ready sets and pinned comparison or failure
 receipts through review. Match the private desktop receipt and manifest
 hashes before archiving older material when archive space allows.
