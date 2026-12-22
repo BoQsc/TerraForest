@@ -5099,7 +5099,7 @@ func check_shared_thumb(grip:Mesh,hands:StudyHands,mirrored:bool)->void:
 	print("HATCHET thumb corners=",CORNERS," differences=",differences," mirrored=",mirrored)
 	check(differences==0,"current thumb texture, tint, cuticle and web on the equipped hand")
 
-func check_grip_surface(hand:MeshInstance3D,eye:Camera3D,hands:StudyHands)->void:
+func check_grip_surface(hand:MeshInstance3D,tool:MeshInstance3D,eye:Camera3D,hands:StudyHands)->void:
 	check_shared_thumb(hand.mesh,hands,false)
 	var source_count:int=hands.original.surface_get_array_len(0)
 	var arrays:=hand.mesh.surface_get_arrays(0)
@@ -5109,22 +5109,34 @@ func check_grip_surface(hand:MeshInstance3D,eye:Camera3D,hands:StudyHands)->void
 	const Rest=preload("res://addons/addon_character_calibration/anatomy/hand_rest.gd")
 	# The two wood cross sections on either side of the grip differ by
 	# less than 1 mm. Use the smaller oval to bound the finger clearances.
-	const RIM:=[Vector2(77,-15),Vector2(84.3,-13.4),Vector2(92.2,-15.5),Vector2(97.8,-20.5),
-		Vector2(98.8,-26.4),Vector2(95,-31),Vector2(87.7,-32.6),Vector2(79.8,-30.5),
-		Vector2(74.2,-25.5),Vector2(73.2,-19.6)]
+	# Measured in the rack shaft frame (cutting direction, blade normal).
+	const RIM:=[Vector2(-10.7,5.4),Vector2(-4.1,8.8),Vector2(4.1,8.8),Vector2(10.7,5.4),
+		Vector2(13.3,0),Vector2(10.7,-5.4),Vector2(4.1,-8.8),Vector2(-4.1,-8.8),
+		Vector2(-10.7,-5.4),Vector2(-13.3,0)]
+	var origin:=tool.transform*StudyHands.Hatchet.GRIP
+	var along:=(tool.basis*(StudyHands.Hatchet.UPPER-StudyHands.Hatchet.LOWER)).normalized()
+	var blade_normal:=tool.basis.z.normalized()
+	var edge_axis:=along.cross(blade_normal)
 	var gaps:=PackedFloat32Array()
-	for digit in 4:
-		var first:=source_count-(5-digit)*Rest.DIGIT
+	var roots:=source_count-5*Rest.DIGIT
+	for digit in range(-1,4):
+		var first:=roots+digit*Rest.DIGIT if digit>=0 else 520
+		var end:=first+Rest.DIGIT if digit>=0 else roots
 		var nearest:=INF
-		for i in range(first,first+Rest.DIGIT):
-			var p:=1000.*Vector2(points[i].y,points[i].z)
+		for i in range(first,end):
+			var radial:=points[i]-origin
+			var p:=1000.*Vector2(radial.dot(edge_axis),radial.dot(blade_normal))
 			var gap:=-INF
 			for j in RIM.size():
 				var edge:Vector2=RIM[(j+1)%RIM.size()]-RIM[j]
 				gap=maxf(gap,edge.normalized().cross(p-RIM[j]))
 			nearest=minf(nearest,gap)
 		gaps.append(nearest)
-		check(nearest>-.8 and nearest<.8,"finger pad contacts hatchet shaft")
+		check(nearest>-.8 and nearest<.8,"palm and all four pads contact hatchet shaft")
+		if digit>=0:
+			var tip:=points[end-1]-origin
+			check(tip.dot(edge_axis)<-.014 and tip.dot(blade_normal)>0.,
+				"fingertip turns past the near rim toward the palm")
 	# Detect collapsed texture coordinates on the thumbnail and web,
 	# including the shared ring. Reject grey atlas background on the pad.
 	var texture:Texture2D=hand.mesh.surface_get_material(0).get_shader_parameter("cloth_or_skin")
@@ -5150,6 +5162,86 @@ func check_grip_surface(hand:MeshInstance3D,eye:Camera3D,hands:StudyHands)->void
 	print("HATCHET grip clearance_mm=",gaps," min_visible_texels_per_mm2=",minimum," outside=",outside)
 	check(minimum>1. and outside==0,"continuous skin on the visible thumb and web")
 
+func check_hatchet_wrist(yard:Node,hand:MeshInstance3D,tool:MeshInstance3D)->void:
+	# The original motion test only looked slightly below the horizon.
+	# Compare the actual forearm to the metacarpal axis across mouse pitch,
+	# including full lowering where the old solve reverted to a generic grip.
+	var upper:Node3D=yard.body.parts.UpperArmR
+	var elbow:Node3D=yard.body.parts.ForearmR
+	var attachment:=tool.transform
+	var worst:=0.
+	var longest:=0.
+	var previous:=Vector3.ZERO
+	var samples:=0
+	yard.warp(0)
+	for mode in ["stand","crouch","lower","third","raise","first"]:
+		if mode in ["third","first"]:yard.command(KEY_V)
+		yard.character.hands=mode not in ["lower","third"]
+		var sweep:bool=mode in ["stand","crouch"]
+		for i in (182 if sweep else 18):
+			await physics_frame
+			var pitch:=maxi(0,i-12)
+			yard.character.look_pitch=deg_to_rad((pitch-86 if mode=="stand" else 83-pitch) if sweep else -8)
+			yard.advance(HAND_DT,Vector3.ZERO,false,false,mode=="crouch")
+			yard.character.present(1.,HAND_DT)
+			var fore:=hand.position-elbow.position
+			worst=maxf(worst,rad_to_deg(hand.basis.y.angle_to(fore)))
+			check(absf(upper.position.distance_to(elbow.position)-.30)<.0001 and absf(fore.length()-.26)<.0001,
+				"fixed arm lengths through look and carry transitions")
+			check(tool.visible and tool.transform.is_equal_approx(attachment),"no grip slip through look or toggle")
+			var wrist:Vector3=yard.view.to_local(hand.global_position)
+			if sweep and i>12:longest=maxf(longest,wrist.distance_to(previous))
+			previous=wrist
+			samples+=1
+		if not sweep:
+			check(yard.character.third==(mode in ["third","raise"]),"hatchet view changed")
+			check(yard.body.reach==(1. if yard.character.hands else 0.),"hatchet reached requested height")
+			check(hand.basis.z.x>.5,"right palm faces inward when lowered and raised")
+	print("WRIST samples=",samples," max_bend_deg=",worst," max_mm_per_degree=",longest*1000.)
+	check(worst<11. and longest<.012,"bounded wrist and continuous one-degree look sweep")
+
+func wrist_views(stage:SubViewport,yard:Node,hand:MeshInstance3D,tool:MeshInstance3D,media:Dictionary)->void:
+	# Show the same live mesh and skinning from outside the player camera.
+	# Each row shows the palm, the thumb side and the knuckles.
+	const SIZE:=Vector2i(480,300)
+	var sheet:=Image.create_empty(SIZE.x*3,SIZE.y*2,false,Image.FORMAT_RGBA8)
+	var lens:=Camera3D.new()
+	stage.add_child(lens)
+	lens.set_orthogonal(.225,.01,1.)
+	lens.cull_mask=1<<18
+	var saved:=Vector3i(hand.layers,tool.layers,stage.canvas_cull_mask)
+	for row in 2:
+		yard.character.look_pitch=deg_to_rad(-8. if row==0 else -65.)
+		yard.character.reset_pose()
+		for i in 12:
+			await physics_frame
+			yard.advance(HAND_DT,Vector3.ZERO,false,false,false)
+			yard.character.present(1.,HAND_DT)
+		if row==1:
+			stage.size=Vector2i(960,540)
+			await RenderingServer.frame_post_draw
+			media["down.webp"]=stage.get_texture().get_image().save_webp_to_buffer(true,.8)
+		hand.layers=lens.cull_mask
+		tool.layers=lens.cull_mask
+		stage.canvas_cull_mask=0
+		stage.size=SIZE
+		lens.make_current()
+		var axes:=hand.global_basis
+		var centre:=hand.global_position-axes.y*.038
+		for col in 3:
+			var direction:Vector3=[-axes.z,(-axes.x-axes.y*.42).normalized(),(axes.y+axes.z*.65).normalized()][col]
+			lens.look_at_from_position(centre+direction*.48,centre,axes.z if col==1 else -axes.x)
+			await RenderingServer.frame_post_draw
+			var view:=stage.get_texture().get_image()
+			view.convert(sheet.get_format())
+			sheet.blit_rect(view,Rect2i(Vector2i.ZERO,SIZE),Vector2i(col,row)*SIZE)
+		hand.layers=saved.x
+		tool.layers=saved.y
+		stage.canvas_cull_mask=saved.z
+		yard.view.make_current()
+	lens.free()
+	media["wrist.webp"]=sheet.save_webp_to_buffer(true,.89)
+
 func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 	var measure_only:bool="--no-captures" in OS.get_cmdline_user_args()
 	var interval:=2 if "--compact" in OS.get_cmdline_user_args() else 1
@@ -5169,12 +5261,16 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 	var socket:Vector3=attachment*StudyHands.Hatchet.GRIP
 	check(socket.distance_to(StudyHands.Hatchet.SOCKET)<.0001,"shaft inside curled fingers")
 	# The study hand has four fingers followed by the thumb. Measure
-	# actual tips against the fitted handle, independent of wrist bend.
+	# the grip against the fitted handle, independent of wrist bend.
 	var points:PackedVector3Array=hand.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	# Seam copies follow the original grip vertices.
 	var thumb_tip:int=yard.character.study_hands.original.surface_get_array_len(0)-1
 	var thumb:=points[thumb_tip]
-	var index:=points[thumb_tip-4*StudyHands.Rest.DIGIT]
+	# The index tip now turns in to the palm. Check the outside of its
+	# middle segment, which must stay between the camera and the wood.
+	var index:=Vector3.ZERO
+	for i in 16:index+=points[thumb_tip+1-5*StudyHands.Rest.DIGIT+8*16+i]/16.
+	var shaft:=(attachment.basis*(StudyHands.Hatchet.UPPER-StudyHands.Hatchet.LOWER)).normalized()
 	var elbow:Node3D=yard.body.parts.ForearmR
 	var shoulder:Node3D=yard.body.parts.UpperArmR
 	for i in 30:
@@ -5187,7 +5283,7 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 	var previous:=Vector3.ZERO
 	var rest:=Vector3.ZERO
 	var frame:=0
-	check_grip_surface(hand,yard.view,yard.character.study_hands)
+	check_grip_surface(hand,tool,yard.view,yard.character.study_hands)
 	# Reading the viewport back every draw can suppress Godot's delayed
 	# GPU timestamps. Profile only the matching run without readback.
 	RenderingServer.viewport_set_measure_render_time(viewport,measure_only)
@@ -5222,7 +5318,7 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 			hi=hi.max(wrist)
 			check(tool.visible and tool.transform.is_equal_approx(attachment) and tool.get_parent()==hand,"fixed grip")
 			var toward_eye:=hand.to_local(yard.view.global_position)-socket
-			toward_eye=toward_eye.slide(Vector3.RIGHT).normalized()
+			toward_eye=toward_eye.slide(shaft).normalized()
 			check((thumb-socket).dot(toward_eye)>.012 and (index-socket).dot(toward_eye)>.012,
 				"thumb and curled index on camera side of shaft")
 			check(hand.global_basis.determinant()>0.99 and hand.global_basis.x.y<-.8,
@@ -5261,6 +5357,7 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 		if mode=="sprint":check((hi-lo).length()>.055,"stronger sprint swing")
 	RenderingServer.viewport_set_measure_render_time(viewport,false)
 	await check_study_belt(yard)
+	await check_hatchet_wrist(yard,hand,tool)
 	if measure_only:return
 	if proof:
 		# A matching high-resolution view of the grip against the yard floor.
@@ -5274,8 +5371,9 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 			yard.advance(HAND_DT,Vector3.ZERO,false,false,false)
 			yard.character.present(1.,HAND_DT)
 		await RenderingServer.frame_post_draw
-		var detail:=stage.get_texture().get_image().get_region(Rect2i(2632,1360,820,660))
+		var detail:=stage.get_texture().get_image().get_region(Rect2i(2496,1250,820,660))
 		media["grip.webp"]=detail.save_webp_to_buffer(true,.95)
+		await wrist_views(stage,yard,hand,tool,media)
 	if not proof:
 		var file:="RIFF".to_ascii_buffer()
 		file.resize(8)

@@ -13,8 +13,11 @@ on the near side of the shaft. Try slot **2**, then **8** for empty hands.
 The [local grip trial](../issues/h01-world-controls/README.md#hatchet-grip-close-up)
 fits the fingers to the oval handle. The [shared thumb skin](../issues/h01-world-controls/README.md#shared-thumb-skin)
 uses the current empty hand's mapping, seam splits and tints for the
-hatchet and standard item grip. Review the nail and thumb base during
-carry and recheck peak memory. The belt adds draw calls and the moving
+hatchet and standard item grip. The local [wrist correction](../issues/h01-world-controls/README.md#hatchet-wrist-alignment)
+seats the shaft diagonally and keeps the hand aligned through full look
+pitch, raising, lowering and third person. Review the thumb and palm
+in motion, measure the first equip again and isolate the small peak
+memory increase before promotion. The belt adds draw calls and the moving
 wrist needs work at idle. Recheck the higher GPU times recorded with
 the corrected grip under matched conditions. Compare the same HUD on
 both paths and check world integration costs before normal play.

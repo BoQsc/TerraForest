@@ -24,7 +24,7 @@ with **P**, first person with **V** and raised hands with **F** if needed.
 (**Alt + 4**), walk with **W**, hold **Shift** to sprint and release both
 to see the wrist settle. The right thumb should cross the camera side
 of the handle. Look down at the yard tiles to compare the
-[thumb and finger contact](../../issues/h01-world-controls/README.md#hatchet-grip-close-up).
+[wrist and finger contact](../../issues/h01-world-controls/README.md#hatchet-wrist-alignment).
 This trial covers carrying the tool.
 
 The study yard mounts the TerraForest belt when the HUD and native
@@ -40,7 +40,9 @@ the rebuilt index and the [corrected thumb](../../issues/h01-world-controls/READ
 Use **F** if the hands are lowered. The hatchet uses a fitted right grip
 and keeps the relaxed left hand. Empty hands, the hatchet and the other
 held items share [one thumb skin](../../issues/h01-world-controls/README.md#shared-thumb-skin).
-Swimming, climbing and third person use their usual poses.
+Lowering the hatchet keeps the fingers around the handle. Third person
+aligns the grip with the world-space forearm. Swimming and climbing
+still stow the tool.
 
 Only [yard.study.tscn](yard.study.tscn) has comparison keys. With an
 empty slot, **O** switches to the legacy pose and back to the latest

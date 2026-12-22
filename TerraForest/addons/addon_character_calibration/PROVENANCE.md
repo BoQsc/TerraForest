@@ -130,7 +130,9 @@ are CC0-1.0. Code and tests are 0BSD.
 TerraForest contributors with OpenAI Codex fitted the [hatchet carry](anatomy/hatchet.gd)
 to the existing rack mesh (item 2), study survivor hand and TerraForest
 toolbelt. The [grip fit](anatomy/hatchet_grip.gd) reshapes the cached
-hand to the shaft. The [shared thumb patch](anatomy/index_fit.gd)
+hand to the shaft. The [wrist study](../../issues/h01-world-controls/README.md#hatchet-wrist-alignment)
+uses original finger curves, palm deformation and elbow placement
+in [the existing rig](mannequin.gd). The [shared thumb patch](anatomy/index_fit.gd)
 reuses the study survivor's corrected 05B mapping and vertex tints on
 the hatchet and the ordinary closed grip. All use the same Bare hands texture.
 Original pose, mapping and movement data are CC0-1.0 and original code

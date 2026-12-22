@@ -126,7 +126,7 @@ with the human in first person and hands raised. Select **2** on the
 TerraForest toolbelt. Walk along **Alt + 4** with **W**, hold **Shift**,
 then release both. Watch the grip and the leading corner of the blade in
 the [six-second playback before the contact refit](../../.build/survivor-anatomy/20261222T204706053092Z/hatchet.webp).
-See the [current close-up](#hatchet-grip-close-up) for the fingers and thumb.
+See the [current close-up](#hatchet-wrist-alignment) for the fingers and thumb.
 The Godot 4.7.2 perspective camera uses 75° vertical FOV at 960 × 540.
 Each phase lasts 90 simulation ticks at 60 Hz. The compact recording
 shows 30 frames per second at normal speed. The loop cuts back to the start
@@ -305,6 +305,76 @@ route took 66.60 and 74.01 ms before, 72.68 and 69.58 ms after.
 Keep this change local while investigating the rendered CPU increase,
 peak memory and transient allocation counts. The additional 1 MiB
 of capture space and 256 KiB for checks apply only to this correction.
+
+##### Hatchet wrist alignment
+
+**Local lab correction, visual review pending.** In the human yard equip
+**2**, look at the horizon, then at your boots. Lower and raise the
+hands with **F** and switch views with **V**. Compare **8** for empty
+hands. The earlier test watched the blade and fingers at −8° pitch.
+The elbow followed a fixed pole while the fist stayed aligned to the
+lens. At −86° the angle between the forearm and hand reached 86.7°.
+Lowering the arm selected the generic tool orientation and bent the
+wrist 74.2°. The same mismatch turned the axe over in third person.
+
+The [arm solve](../../addons/addon_character_calibration/mannequin.gd)
+places the elbow one forearm behind the target and projects it onto
+the upper arm's reach sphere. A 48 mm limit on the directional
+correction over a 260 mm forearm bounds the wrist angle to 10.64°.
+Third person keeps its elbow and aligns the hand to the forearm.
+The [grip](../../addons/addon_character_calibration/anatomy/hatchet_grip.gd)
+cups the palm, seats the shaft diagonally and curls the fingertips
+back into the palm. The [tool](../../addons/addon_character_calibration/anatomy/hatchet.gd)
+and fingers use the same frame. The thumb still uses the shared skin.
+
+| Godot view | Previous | Current |
+|---|---|---|
+| Isolated arm at −8° above and −65° below. Compare the palm and knuckles. The middle view now looks past the axe head. | [Folded wrist](../../.build/survivor-anatomy/20261222T213258201428Z/wrist.webp) | [Aligned wrist](../../.build/survivor-anatomy/20261222T214101220947Z/wrist.webp) |
+| First person looking down at −65° | [Old](../../.build/survivor-anatomy/20261222T213258201428Z/down.webp) | [Current](../../.build/survivor-anatomy/20261222T214101220947Z/down.webp) |
+| Close-up at −22°. Crop follows the new grip. | [Old](../../.build/survivor-anatomy/20261222T213258201428Z/grip.webp) | [Current](../../.build/survivor-anatomy/20261222T214101220947Z/grip.webp) |
+| Standing | [Old](../../.build/survivor-anatomy/20261222T213258201428Z/stand.webp) | [Current](../../.build/survivor-anatomy/20261222T214101220947Z/stand.webp) |
+
+The [intermediate pose](../../.build/survivor-anatomy/20261222T213622249098Z/grip.webp)
+showed too much flat palm. Check the even finger spacing and the thumb
+joint in the [walk](../../.build/survivor-anatomy/20261222T214101220947Z/walk.webp),
+[sprint](../../.build/survivor-anatomy/20261222T214101220947Z/sprint.webp) and
+[stop](../../.build/survivor-anatomy/20261222T214101220947Z/stop.webp).
+The [manifest](../../.build/survivor-anatomy/20261222T214101220947Z/review.json)
+records the sources and image hashes. The approved 1 MiB for captures
+and 256 KiB for checks apply only to this wrist comparison.
+
+Run the hatchet command above with `--proof` for the
+[rendered check](../../reports/checks/20261222T214101220947Z/console.log).
+The 436 samples cover −86° through +83° standing and crouched, full
+lowering, third person, raising and the return to first person. Maximum
+bend was 10.64°. The arm lengths stayed at 300 and 260 mm. The palm
+and four pads were within 0.57 mm of the measured smaller shaft oval.
+The 1,488 thumb corners matched 05B in both grips. A separate headless
+look sweep used 340 ticks each of walking, sprint and crouched travel,
+reversing direction every 40 ticks to stay on the trail. Maximum bend
+was 10.64° there too. An earlier continuous sprint triggered the yard's
+out-of-bounds warp and arm reset. That transition remains unverified.
+
+Use `--no-captures` for the 360 timed ticks before the look sweep.
+The player ended each phase in the same position. Peak wrist travel
+per tick on braking went from 7.94 to 7.59 mm. All four runs used
+46,777 draws, 59,672,826 primitives, zero net objects and 2,232
+retained bytes during the timed route.
+
+| Run | Thread cycles | Elapsed ms | Viewport CPU / GPU ms | Peak bytes |
+|---|---:|---:|---:|---:|
+| [Previous A](../../reports/checks/20261222T213214986717Z/console.log) | 388,052,175 | 156.65 | 123.33 / 470.85 | 198,558,108 |
+| [Previous B](../../reports/checks/20261222T213233234280Z/console.log) | 361,865,857 | 144.70 | 123.13 / 349.98 | 198,553,548 |
+| [Aligned A](../../reports/checks/20261222T213953812396Z/console.log) | 374,715,562 | 151.13 | 117.89 / 390.16 | 198,618,542 |
+| [Aligned B](../../reports/checks/20261222T214018674042Z/console.log) | 379,504,817 | 151.41 | 123.04 / 352.48 | 198,618,542 |
+
+The cached mesh retained 96,536 bytes, one object, 2,170 vertices
+and 12,744 indices in all four headless runs. Initial fitting took
+816 and 1,110 µs before, 2,171 and 981 µs after. Headless playback
+took 61.88 and 65.88 ms before, 62.47 and 60.18 ms after. Keep this
+local until the first-equip outlier, transient allocations, peak
+memory and costs for the added pitch and view changes are isolated.
+The earlier [shared skin](#shared-thumb-skin) checks still apply.
 
 #### Right straight
 

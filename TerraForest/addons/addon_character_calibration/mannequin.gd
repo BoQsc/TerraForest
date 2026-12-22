@@ -728,7 +728,9 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
         eyes=shoulder+head_rotation*Vector3(0,S.EYE-S.SHOULDER,-.018*weight-.030*duck)
     anchors = {"Hip":hip, "Eyes":eyes, "Crown":eyes+Vector3.UP*.12}
     parts.Pelvis.position = hip
-    var holding:=local_view and reach>0.0
+    # Keep the fitted arm on the same solve at zero reach (hands down
+    # or pressed against a wall). The generic tool frame is mirrored.
+    var holding:=local_view and (reach>0.0 or (gripping and carry_pose!=null))
     if holding:
         solve_hands(arm_state,Transform3D(Basis(Vector3.RIGHT,pitch),optical_eye),hip,eyes,true)
     else:
@@ -784,6 +786,11 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
             if reach>0.0:
                 var raised_axis:=Basis(Vector3.RIGHT,clampf(pitch,-.64,.52))*Vector3(-.25*side,.60,-.79)
                 palm=palm.slerp(frame(raised_axis)*Basis(Vector3.UP,-side*.37),reach)
+        elif side>0 and gripping and carry_pose:
+            # Third person keeps the world-space elbow. Put the knuckles
+            # on its continuation, with the back of the right hand out.
+            var fore:=wrist-elbow
+            palm=frame(fore,fore.cross(Vector3.RIGHT))
         elif side>0 and gripping:
             palm=frame(Vector3(.17,.18,-1),TOOL_GRIP)
         else:
@@ -852,12 +859,6 @@ func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=
         # backswing into a downward look. Both endpoints stay exact.
         var path:=relaxed.lerp(goal,amount)
         path.z-=maxf(0.0,path.z-top.z+.22)*4.0*amount*(1.0-amount)
-        var wrist:=top+(path-top).limit_length(S.ARM+S.FOREARM-.001)
-        var pole:=_arm_pole(side,amount) if natural else Vector3(.51*side,-1,.78)
-        if profile:pole=pole.lerp(profile.elbow(side),amount)
-        var elbow:=hinge(top,wrist,pole,S.ARM,S.FOREARM)
-        bone("UpperArm"+tag,top,elbow)
-        bone("Forearm"+tag,elbow,wrist)
         var raised:=optical.basis if profile else frame(Vector3(-.25*side,.60,-.79))*Basis(Vector3.UP,-side*.37)
         if side>0 and gripping and not profile:raised=frame(Vector3(.17,.18,-1),TOOL_GRIP)
         elif swimming:raised=frame(Vector3(0,-.18,-1))
@@ -865,8 +866,31 @@ func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=
         if amount<1.0:
             # Blend look separately so raising across the zenith never
             # changes the side of the quaternion arc between two frames.
-            var down:=_hanging_hand(side,beat) if natural and _relaxed_hands else frame(Vector3(side*.02,-1,-.14))*Basis(Vector3.UP,-side*1.13)
+            var down:Basis
+            if profile and gripping and side>0:
+                down=frame(Vector3(.02,-1,-.14),Vector3.BACK)
+            elif natural and _relaxed_hands:
+                down=_hanging_hand(side,beat)
+            else:
+                down=frame(Vector3(side*.02,-1,-.14))*Basis(Vector3.UP,-side*1.13)
             palm=Basis.IDENTITY.slerp(eye.basis,amount)*down.slerp(raised,amount)
+        var wrist:Vector3
+        var elbow:Vector3
+        if profile and gripping and side>0:
+            # Start one forearm behind the fist. Project that elbow onto
+            # the shoulder's reach sphere, then let the tool follow the
+            # arm when the camera target would force a folded wrist.
+            var straight:=palm.y*S.FOREARM
+            elbow=top+(path-straight-top).normalized()*S.ARM
+            var correction:=(path-elbow-straight).limit_length(.048)
+            wrist=elbow+(straight+correction).normalized()*S.FOREARM
+        else:
+            wrist=top+(path-top).limit_length(S.ARM+S.FOREARM-.001)
+            var pole:=_arm_pole(side,amount) if natural else Vector3(.51*side,-1,.78)
+            if profile:pole=pole.lerp(profile.elbow(side),amount)
+            elbow=hinge(top,wrist,pole,S.ARM,S.FOREARM)
+        bone("UpperArm"+tag,top,elbow)
+        bone("Forearm"+tag,elbow,wrist)
         parts["Hand"+tag].transform=Transform3D(palm,wrist)
         if record:
             anchors["Shoulder"+tag]=top

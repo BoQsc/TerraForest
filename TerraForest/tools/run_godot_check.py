@@ -26,9 +26,9 @@ from maintain_homestead_captures import fixed_simulation_check, gait_frame_check
 def loading_experiment_limits(command):
     if hand_pose_check(command):
         if "--hatchet-study" in command:
-            # Approved thumb correction only. Keep both movie caps unchanged.
+            # Approved wrist comparison only. Keep both movie caps unchanged.
             if "--proof" in command or "--no-captures" in command:
-                return dict(LIMITS, scratch=2232753457 + 13 * 2**20, reports=4299120160 + 768 * 1024)
+                return dict(LIMITS, scratch=2245405047 + 2**20, reports=4299721436 + 256 * 1024)
             return dict(LIMITS, scratch=2232753457 + 12 * 2**20, reports=4299120160 + 512 * 1024)
         if "--punch-study" in command:
             return dict(LIMITS, scratch=2227752471 + 5 * 2**20, reports=4298869079 + 384 * 1024)

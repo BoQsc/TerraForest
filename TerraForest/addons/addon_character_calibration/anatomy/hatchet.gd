@@ -10,11 +10,11 @@ const UPPER:=Vector3(-.034593,-.027980,0)
 const GRIP:=LOWER+(UPPER-LOWER)*.36
 const LENGTH:=.51
 const RACK_SOCKET:=Vector3(0,.086,.023)
-const SOCKET:=Vector3(0,.086,-.023)
-# Rotate the palm around the handle toward the forearm, then counterturn
-# the attachment. Both rotations use the same shaft axis.
-const WRAP:=.26
-var _wrap:=Basis(Vector3.RIGHT,WRAP)
+const Grip=preload("hatchet_grip.gd")
+const SOCKET:=Grip.SOCKET
+# Angle the blade over the index knuckle. Keep the handle's diagonal
+# across the fist instead of rolling the wrist to make the shaft vertical.
+var _wrap:=Basis(Vector3.RIGHT,.41)
 var _wrist_offset:=RACK_SOCKET-_wrap*SOCKET
 
 var _right:Mesh
@@ -30,7 +30,7 @@ func grip_mesh(source:Mesh,skin:RefCounted)->Mesh:
 	var flip:=Transform3D(Basis.FLIP_Z,Vector3.ZERO)
 	arrays[Mesh.ARRAY_VERTEX]=flip*points
 	arrays[Mesh.ARRAY_NORMAL]=flip*normals
-	preload("hatchet_grip.gd").fit(arrays)
+	Grip.fit(arrays)
 	skin.apply(arrays)
 	var indices:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
 	indices.reverse()
@@ -47,7 +47,7 @@ static func attachment(span:float)->Transform3D:
 	var shaft:=(UPPER-LOWER).normalized()
 	var cut:=shaft.cross(Vector3.BACK)
 	var axes:=Basis(Vector3.UP,Vector3.LEFT,Vector3.BACK)*Basis(cut,shaft,Vector3.BACK).transposed()
-	var fitted:=Basis(Vector3.RIGHT,-WRAP)*axes.scaled(Vector3.ONE*LENGTH/span)
+	var fitted:=Grip.seat()*axes.scaled(Vector3.ONE*LENGTH/span)
 	return Transform3D(fitted,SOCKET-fitted*GRIP)
 
 var breath:=0.
@@ -89,11 +89,11 @@ func wrist(side:float,beat:float)->Transform3D:
 	var palm:=Vector3(.281,-.179,-.310)
 	palm+=Vector3(.0011,.0023,-.0012)*inhale
 	palm+=Vector3(.013,-.033,.013)*run+Vector3(-.012,-.037,-.047)*brake
-	palm+=Vector3(-.009,.008,-.014)*drive+Vector3(.003,.010,-.002)*lift
-	var handle:=Vector3(.142+.08*run+.045*lag,1.,.092-.19*run-.073*lag-.24*brake+.012*inhale).normalized()
+	palm+=Vector3(-.010,.009,-.014)*drive+Vector3(.003,.010,-.002)*lift
+	var handle:=Vector3(.22+.08*run+.045*lag,1.,.092-.19*run-.073*lag-.24*brake+.012*inhale).normalized()
 	var edge:=Vector3(-.57+.07*lag-.11*run,0,-1).slide(handle).normalized()
 	var basis:=Basis(-handle,edge,edge.cross(handle))
-	# Move the wrist across the shaft so the blade keeps its existing path.
+	# Aim the socket at the carry target before solving the arm's reach.
 	return Transform3D(basis*_wrap,palm+basis*_wrist_offset)
 
 func elbow(side:float)->Vector3:
