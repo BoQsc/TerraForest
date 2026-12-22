@@ -11,9 +11,10 @@ in `yard.study.tscn` uses the real TerraForest toolbelt and a disposable
 rack inventory. The grip correction puts the thumb and curled fingers
 on the near side of the shaft. Try slot **2**, then **8** for empty hands.
 The [local grip trial](../issues/h01-world-controls/README.md#hatchet-grip-close-up)
-fits the fingers to the oval handle and restores the thumbnail. It costs
-more on first equip. Review the contact, walk, sprint and stop before
-extending it to other items. The belt adds draw calls and the moving
+fits the fingers to the oval handle. The [shared thumb skin](../issues/h01-world-controls/README.md#shared-thumb-skin)
+uses the current empty hand's mapping, seam splits and tints for the
+hatchet and standard item grip. Review the nail and thumb base during
+carry and recheck peak memory. The belt adds draw calls and the moving
 wrist needs work at idle. Recheck the higher GPU times recorded with
 the corrected grip under matched conditions. Compare the same HUD on
 both paths and check world integration costs before normal play.

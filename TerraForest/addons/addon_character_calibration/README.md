@@ -38,8 +38,9 @@ The [study survivor](anatomy/survivor_hands.gd) starts with
 [05B empty hands](../../issues/h01-world-controls/README.md#05b-empty-hands),
 the rebuilt index and the [corrected thumb](../../issues/h01-world-controls/README.md#thumb-texture).
 Use **F** if the hands are lowered. The hatchet uses a fitted right grip
-and keeps the relaxed left hand. Swimming, climbing and third person
-use their usual poses.
+and keeps the relaxed left hand. Empty hands, the hatchet and the other
+held items share [one thumb skin](../../issues/h01-world-controls/README.md#shared-thumb-skin).
+Swimming, climbing and third person use their usual poses.
 
 Only [yard.study.tscn](yard.study.tscn) has comparison keys. With an
 empty slot, **O** switches to the legacy pose and back to the latest

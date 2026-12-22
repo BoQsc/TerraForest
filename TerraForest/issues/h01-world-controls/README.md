@@ -81,8 +81,9 @@ the study source has 2,126. Their finger indices differ.
 Protected headless checks loaded both standalone scenes and mounted
 the player on a separate character body. The empty right hand retained
 vertex and UV hashes 2998750517 and 3928327924 from the previous **U**
-selection. Equipping the hatchet kept the right grip hashes 2234605875
-and 579177334. Only the free left hand changed, from 335961540 to
+selection. Before the [thumb correction](#shared-thumb-skin), equipping
+the hatchet kept the right grip hashes 2234605875 and 579177334.
+Only the free left hand changed in that pass, from 335961540 to
 4035325761. The checks also covered H01, punches and comparison keys.
 The installed component kept its original meshes without the study flag.
 
@@ -220,13 +221,14 @@ world HUD. User feedback on carry height and sprint weight is pending.
 **Local trial awaiting review.** On the human in the study yard, equip
 **2**, look down at the tiles at station 1 and compare these same-camera
 crops at 75° vertical FOV. Use the command above with `--proof`.
+The [shared thumb](#shared-thumb-skin) supersedes the earlier fits below.
 
 | Godot render | Finding |
 |---|---|
 | [Previous grip at 8b2fda1c](../../.build/survivor-anatomy/20261222T205150172170Z/grip.webp) | The thumb has a chevron pattern. Four fingers float clear of the wood. |
 | [First fit](../../.build/survivor-anatomy/20261222T205436319170Z/grip.webp) | Rejected for overlap and grey patches on the thumb. |
 | [Second fit](../../.build/survivor-anatomy/20261222T205619578624Z/grip.webp) | Contact improved. The nail still needed to turn toward the camera. |
-| [Current grip](../../.build/survivor-anatomy/20261222T205937440308Z/grip.webp) | The thumb crosses the curled fingers. The thumbnail and crease use the existing skin atlas. |
+| [Previous independent thumb map](../../.build/survivor-anatomy/20261222T205937440308Z/grip.webp) | The thumb crosses the curled fingers. The thumbnail and crease still differed from the corrected 05B hand. |
 | [Standing](../../.build/survivor-anatomy/20261222T205937440308Z/stand.webp), [walking](../../.build/survivor-anatomy/20261222T205937440308Z/walk.webp), [sprinting](../../.build/survivor-anatomy/20261222T205937440308Z/sprint.webp), [braking](../../.build/survivor-anatomy/20261222T205937440308Z/brake.webp), [settled](../../.build/survivor-anatomy/20261222T205937440308Z/stop.webp) | Same wrist and blade path as the previous carry. Check the palm at gameplay distance. |
 
 [Grip fit](../../addons/addon_character_calibration/anatomy/hatchet_grip.gd)
@@ -260,6 +262,49 @@ before and 77.68 and 61.39 ms after. Peak bytes rose from 212,954,122
 to 213,028,846. Keep the refit uncommitted. Before promotion, measure
 allocation churn, investigate the variable GPU and headless results,
 and compare a baked grip against this first-equip cost.
+
+##### Shared thumb skin
+
+**Study survivor default, visual review pending.** Start empty, equip
+**2**, then **1** and **8**. The first-person hand should keep the same
+skin across the nail, pad and web. The old grip passed its handle and
+texture-density tests even though all 241 thumb UVs differed from 05B.
+
+| Godot close-up | What to compare |
+|---|---|
+| [Previous hatchet](../../.build/survivor-anatomy/20261222T205937440308Z/grip.webp) | The independent mapping wrapped painted lines around the thumb. |
+| [First transfer](../../.build/survivor-anatomy/20261222T212022455251Z/grip.webp) | The nail rolled toward the edge and the web ended in a sharp patch. |
+| [Shared thumb](../../.build/survivor-anatomy/20261222T212311003766Z/grip.webp) | Both sides of the web seam follow 05B. The grip turns the nail toward the camera. |
+| [Standing](../../.build/survivor-anatomy/20261222T212311003766Z/stand.webp), [walking](../../.build/survivor-anatomy/20261222T212311003766Z/walk.webp), [sprinting](../../.build/survivor-anatomy/20261222T212311003766Z/sprint.webp) and [stopped](../../.build/survivor-anatomy/20261222T212311003766Z/stop.webp) | Same first-person carry, wrist path and blade angle. |
+
+[IndexFit](../../addons/addon_character_calibration/anatomy/index_fit.gd)
+keeps the corrected thumb coordinates, tints, seam sources and triangles
+for the two closed grips. The [hatchet fit](../../addons/addon_character_calibration/anatomy/hatchet_grip.gd)
+poses the thumb before splitting seams. The [check](../../reports/checks/20261222T212311003766Z/console.log)
+compares all 1,488 triangle corners against the actual 05B surface in
+both winding directions. Both matched. Clearances stayed within 0.25 mm
+of the measured cross section. Empty-hand hashes stayed unchanged.
+The new grip hashes are 2182154076 and 348731676. See the [manifest](../../.build/survivor-anatomy/20261222T212311003766Z/review.json)
+and [provenance](../../addons/addon_character_calibration/PROVENANCE.md).
+
+Use the hatchet command above with `--no-captures` for the same 360
+ticks without image readback. Each run drew 46,777 batches and 59,672,826
+primitives, with zero net objects during playback.
+
+| Run | Thread cycles | Elapsed ms | Viewport CPU / GPU ms | Retained / peak bytes |
+|---|---:|---:|---:|---:|
+| [Before A](../../reports/checks/20261222T211748079444Z/console.log) | 326,160,052 | 130.69 | 106.69 / 676.27 | 2,232 / 196,481,292 |
+| [Before B](../../reports/checks/20261222T211805557637Z/console.log) | 323,782,957 | 129.97 | 107.09 / 745.24 | 2,232 / 196,481,292 |
+| [Shared A](../../reports/checks/20261222T212235339446Z/console.log) | 381,327,623 | 152.95 | 128.16 / 630.83 | 6,792 / 198,553,548 |
+| [Shared B](../../reports/checks/20261222T212253608238Z/console.log) | 353,871,614 | 139.60 | 110.78 / 383.02 | 2,232 / 198,553,548 |
+
+Headless hatchet fit after human selection took 990 and 1,150 µs
+before and 854 and 938 µs after. One mesh retained 95,128 then 96,536
+bytes. The seam adds 44 vertices, keeping 12,744 indices. The headless
+route took 66.60 and 74.01 ms before, 72.68 and 69.58 ms after.
+Keep this change local while investigating the rendered CPU increase,
+peak memory and transient allocation counts. The additional 1 MiB
+of capture space and 256 KiB for checks apply only to this correction.
 
 #### Right straight
 

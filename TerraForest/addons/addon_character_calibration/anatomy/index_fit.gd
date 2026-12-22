@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: 0BSD
-# Original shape and mapping data CC0-1.0. Local 05B comparison only.
+# Original shape and mapping data CC0-1.0. Shared study survivor skin.
 extends RefCounted
 
 const Rest=preload("hand_rest.gd")
@@ -43,6 +43,74 @@ var anchor:=0
 var start:=0
 var tip:=0
 var centres:=PackedVector3Array()
+
+# GripR shares the open hand's thumb and web layout, but retains the
+# original index and has reversed winding. Keep just the corrected patch
+# from the fit, so changing tools never reads back the player hand.
+class GripSkin:
+	var vertex_count:int
+	var duplicates:=PackedInt32Array()
+	var web:=PackedInt32Array()
+	var web_uv:=PackedVector2Array()
+	var web_tints:=PackedColorArray()
+	var pixels:=PackedVector2Array()
+	var tints:=PackedColorArray()
+	var triangles:PackedInt32Array
+	var _generic:Mesh
+
+	func capture(first:int,band:int,split:int,coords:PackedVector2Array,colors:PackedColorArray,faces:PackedInt32Array)->void:
+		var tip:=first+Rest.DIGIT
+		vertex_count=tip+FREE
+		pixels=coords.slice(first,tip)+coords.slice(split)
+		tints=colors.slice(first,tip)+colors.slice(split)
+		for i in duplicates.size():
+			if duplicates[i]>=first:duplicates[i]+=FREE
+			else:web.append(duplicates[i]) # Original side of the web seam.
+		# Include the saddle between the palm and first free section.
+		triangles=faces.slice(band-ROOT*6,band+14*ROOT*6+ROOT*3)
+		for i in triangles.size():
+			var v:=triangles[i]
+			if v>=split:triangles[i]=vertex_count+v-split
+			elif v>=first:triangles[i]=v+FREE
+			elif not web.has(v):web.append(v)
+		for v in web:
+			web_uv.append(coords[v])
+			web_tints.append(colors[v])
+		triangles.reverse()
+
+	func apply(arrays:Array)->void:
+		var vertices:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+		if vertices.size()!=vertex_count:
+			push_error("Grip and study thumb layouts differ")
+			return
+		var normals:PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
+		var coords:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
+		var colors:PackedColorArray=arrays[Mesh.ARRAY_COLOR]
+		var indices:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+		for v in duplicates:
+			vertices.append(vertices[v])
+			normals.append(normals[v])
+		for i in web.size():
+			coords[web[i]]=web_uv[i]
+			colors[web[i]]=web_tints[i]
+		var base:=vertex_count-Rest.DIGIT
+		arrays[Mesh.ARRAY_VERTEX]=vertices
+		arrays[Mesh.ARRAY_NORMAL]=normals
+		arrays[Mesh.ARRAY_TEX_UV]=coords.slice(0,base)+pixels
+		arrays[Mesh.ARRAY_COLOR]=colors.slice(0,base)+tints
+		arrays[Mesh.ARRAY_INDEX]=indices.slice(0,-triangles.size())+triangles
+		arrays[Mesh.ARRAY_TANGENT]=null
+
+	func generic(source:Mesh)->Mesh:
+		if _generic:return _generic
+		var arrays:=source.surface_get_arrays(0)
+		apply(arrays)
+		_generic=ArrayMesh.new()
+		_generic.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		_generic.surface_set_material(0,source.surface_get_material(0))
+		return _generic
+
+var grip_skin:=GripSkin.new()
 
 # Recover the pose *after* 05B flexion. Interpolate through its centres
 # instead of straightening the finger or applying another curl.
@@ -318,6 +386,7 @@ func thumb_skin(source:Mesh)->Mesh:
 		push_error("Unexpected study thumb layout")
 		return source
 	var chart:=PackedInt32Array()
+	var split_start:=points.size()
 	chart.resize(15*(ROOT+1)+1)
 	for k in Rest.SECTIONS.size():
 		var t:float=Rest.SECTIONS[k]
@@ -329,6 +398,7 @@ func thumb_skin(source:Mesh)->Mesh:
 			if k>7 and j>5 and j<12:continue
 			if k==15 or (k>=7 and j>=5 and j<=12) or (k>0 and j==ROOT):
 				index=points.size()
+				grip_skin.duplicates.append(i)
 				points.append(points[i])
 				normals.append(normals[i])
 				colors.append(colors[i])
@@ -365,6 +435,7 @@ func thumb_skin(source:Mesh)->Mesh:
 				var x:=0 if row==15 else col+int(local%ROOT!=j)
 				faces[slot]=chart[row*(ROOT+1)+x]
 	_thumb_base(first,band)
+	grip_skin.capture(first,band,split_start,uv,colors,faces)
 	return _mesh(source)
 
 # The two strips on either side of the thumb root used to fold the
@@ -393,6 +464,7 @@ func _thumb_base(first:int,band:int)->void:
 			colors[i]=tint
 		else:
 			split[i]=points.size()
+			grip_skin.duplicates.append(i)
 			points.append(points[i])
 			normals.append(normals[i])
 			colors.append(tint)

@@ -5022,6 +5022,7 @@ func check_study_belt(yard:Node)->void:
 			"number selects rack slot %d"%i)
 		check(tool.visible==(expected!=0) and (yard.body.carry_pose!=null)==(expected==2),"hatchet profile scoped to item")
 		check((yard.body.parts.HandR.mesh==fitted)==(expected==2),"only hatchet uses fitted right hand")
+		if expected==1:check_shared_thumb(yard.body.parts.HandR.mesh,yard.character.study_hands,true)
 		if expected==0:check_default_hands(yard)
 	var wheel:=InputEventMouseButton.new()
 	wheel.pressed=true
@@ -5069,7 +5070,38 @@ func check_study_belt(yard:Node)->void:
 	yard.belt_input(digit)
 	check(not yard._punch.active and tool.visible and yard.character.held_item==2,"equip cancels a punch")
 
-func check_grip_surface(hand:MeshInstance3D,eye:Camera3D)->void:
+# Verify the actual rendered triangle corners, including the duplicate
+# vertices at the nail and web. GripR is mirrored, the hatchet undoes it.
+func check_shared_thumb(grip:Mesh,hands:StudyHands,mirrored:bool)->void:
+	var closed:=grip.surface_get_arrays(0)
+	var open:=hands.current.surface_get_arrays(0)
+	var source_count:int=hands.original.surface_get_array_len(0)
+	var old_count:int=hands.index.surface_get_array_len(0)
+	var splits:int=open[Mesh.ARRAY_VERTEX].size()-old_count
+	if closed[Mesh.ARRAY_VERTEX].size()!=source_count+splits:
+		check(false,"same thumb seams as the current empty hand")
+		return
+	const Fit=StudyHands.IndexFit
+	var thumb:=source_count-Fit.Rest.DIGIT
+	var tip:=source_count-Fit.FREE-1
+	var band:int=hands.index.surface_get_arrays(0)[Mesh.ARRAY_INDEX].find(tip)
+	band-=band%3+15*Fit.ROOT*6
+	const CORNERS:=Fit.ROOT*(15*6+3)
+	var faces:PackedInt32Array=closed[Mesh.ARRAY_INDEX]
+	var differences:=0
+	for i in CORNERS:
+		var a:int=open[Mesh.ARRAY_INDEX][band+i]
+		var b:=faces[faces.size()-1-i if mirrored else i]
+		var expected:=a+Fit.FREE if a>=thumb-Fit.FREE else a
+		if a>=old_count:expected=source_count+a-old_count
+		if b!=expected or open[Mesh.ARRAY_TEX_UV][a]!=closed[Mesh.ARRAY_TEX_UV][b] or open[Mesh.ARRAY_COLOR][a]!=closed[Mesh.ARRAY_COLOR][b]:
+			differences+=1
+	print("HATCHET thumb corners=",CORNERS," differences=",differences," mirrored=",mirrored)
+	check(differences==0,"current thumb texture, tint, cuticle and web on the equipped hand")
+
+func check_grip_surface(hand:MeshInstance3D,eye:Camera3D,hands:StudyHands)->void:
+	check_shared_thumb(hand.mesh,hands,false)
+	var source_count:int=hands.original.surface_get_array_len(0)
 	var arrays:=hand.mesh.surface_get_arrays(0)
 	var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
 	var uv:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
@@ -5082,7 +5114,7 @@ func check_grip_surface(hand:MeshInstance3D,eye:Camera3D)->void:
 		Vector2(74.2,-25.5),Vector2(73.2,-19.6)]
 	var gaps:=PackedFloat32Array()
 	for digit in 4:
-		var first:=points.size()-(5-digit)*Rest.DIGIT
+		var first:=source_count-(5-digit)*Rest.DIGIT
 		var nearest:=INF
 		for i in range(first,first+Rest.DIGIT):
 			var p:=1000.*Vector2(points[i].y,points[i].z)
@@ -5097,7 +5129,7 @@ func check_grip_surface(hand:MeshInstance3D,eye:Camera3D)->void:
 	# including the shared ring. Reject grey atlas background on the pad.
 	var texture:Texture2D=hand.mesh.surface_get_material(0).get_shader_parameter("cloth_or_skin")
 	var skin:=texture.get_image()
-	var thumb:=points.size()-Rest.DIGIT
+	var thumb:=source_count-Rest.DIGIT
 	var minimum:=INF
 	var outside:=0
 	var camera:=hand.to_local(eye.global_position)
@@ -5139,8 +5171,10 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 	# The study hand has four fingers followed by the thumb. Measure
 	# actual tips against the fitted handle, independent of wrist bend.
 	var points:PackedVector3Array=hand.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	var thumb:=points[-1]
-	var index:=points[-1-4*StudyHands.Rest.DIGIT]
+	# Seam copies follow the original grip vertices.
+	var thumb_tip:int=yard.character.study_hands.original.surface_get_array_len(0)-1
+	var thumb:=points[thumb_tip]
+	var index:=points[thumb_tip-4*StudyHands.Rest.DIGIT]
 	var elbow:Node3D=yard.body.parts.ForearmR
 	var shoulder:Node3D=yard.body.parts.UpperArmR
 	for i in 30:
@@ -5153,7 +5187,7 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 	var previous:=Vector3.ZERO
 	var rest:=Vector3.ZERO
 	var frame:=0
-	check_grip_surface(hand,yard.view)
+	check_grip_surface(hand,yard.view,yard.character.study_hands)
 	# Reading the viewport back every draw can suppress Godot's delayed
 	# GPU timestamps. Profile only the matching run without readback.
 	RenderingServer.viewport_set_measure_render_time(viewport,measure_only)

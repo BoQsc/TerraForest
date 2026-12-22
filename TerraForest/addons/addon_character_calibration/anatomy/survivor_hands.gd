@@ -21,6 +21,7 @@ func _init(body:Node3D)->void:
 	var fit:=IndexFit.new()
 	index=fit.build(original)
 	current=fit.thumb_skin(index)
+	body.grip_skin=fit.grip_skin
 	select(body,Pose.CURRENT)
 
 func select(body:Node3D,pose:Pose)->void:

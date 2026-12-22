@@ -44,6 +44,10 @@ var empty_pose:RefCounted:
 const UPPER_SHELLS:=["UpperArmL","UpperArmR","ForearmL","ForearmR","HandL","HandR","Torso","Neck"]
 var arm_state:=Vector4.ZERO # crouch, gait, arm swing amplitude, amount raised
 var gripping:=false
+var grip_skin:RefCounted:
+    set(skin):
+        grip_skin=skin
+        if human and gripping:parts.HandR.mesh=_grip_mesh()
 var carry_pose:RefCounted:
     set(profile):
         if carry_pose==profile:return
@@ -351,7 +355,9 @@ func open_right_hand()->Mesh:
     return _survivor.HandR
 
 func _grip_mesh()->Mesh:
-    return carry_pose.grip_mesh(_survivor.GripR) if carry_pose else _survivor.GripR
+    if carry_pose:return carry_pose.grip_mesh(_survivor.GripR,grip_skin)
+    if grip_skin:return grip_skin.generic(_survivor.GripR)
+    return _survivor.GripR
 
 # Item selection can happen between physics ticks. Restore the selected
 # hands immediately so the old open mesh never flashes during a swap.

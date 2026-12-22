@@ -19,7 +19,7 @@ var _wrist_offset:=RACK_SOCKET-_wrap*SOCKET
 
 var _right:Mesh
 
-func grip_mesh(source:Mesh)->Mesh:
+func grip_mesh(source:Mesh,skin:RefCounted)->Mesh:
 	# The study bake reflects GripR in Z to meet the generic +Z socket.
 	# Undo that reflection once so the thumb stays above the curled fingers
 	# and the palm faces inward. Keep the rig and tool transforms right-handed.
@@ -27,14 +27,14 @@ func grip_mesh(source:Mesh)->Mesh:
 	var arrays:=source.surface_get_arrays(0)
 	var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
 	var normals:PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
-	var indices:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
 	var flip:=Transform3D(Basis.FLIP_Z,Vector3.ZERO)
-	indices.reverse()
 	arrays[Mesh.ARRAY_VERTEX]=flip*points
 	arrays[Mesh.ARRAY_NORMAL]=flip*normals
-	arrays[Mesh.ARRAY_TANGENT]=null
-	arrays[Mesh.ARRAY_INDEX]=indices
 	preload("hatchet_grip.gd").fit(arrays)
+	skin.apply(arrays)
+	var indices:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+	indices.reverse()
+	arrays[Mesh.ARRAY_INDEX]=indices
 	var mesh:=ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	mesh.surface_set_material(0,source.surface_get_material(0))
