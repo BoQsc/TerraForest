@@ -251,8 +251,9 @@ link the renders, receipts and reproduction command.
 The isolated character calibration check with `--yard-review --survivor
 --study-survivor --hands-05b` has a study-only allowance of 16 MiB
 above 2,205,490,621 scratch bytes and 512 KiB above 4,297,962,496
-report bytes. Reserve 12 MiB for the 30 fps movie, matched stills and
-manifest, or 1 MiB for `--proof` stills and manifest. Each report reserves
+report bytes. The middle-finger revision uses the remainder of this same
+allowance. Reserve 5.5 MiB for the normal-speed movie, detail, matched
+stills and manifest, or 512 KiB for `--proof`. Each report reserves
 64 KiB. Preserve [the visual review](../issues/h01-world-controls/README.md#05b-empty-hands)
 in `.build/survivor-anatomy/<receipt>` until reviewed and then archive
 with the matching check. No earlier study allowance is transferred.

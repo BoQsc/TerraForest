@@ -121,6 +121,8 @@ with OpenAI ImageGen. The prompt varied the height and finger curl of
 pose 05 on a forest trail, with a lowered right hand and a sliver of left
 knuckles. The top right concept was used as a visual reference only
 (sheet SHA-256 `4464bf401d6cc8daa4e1b213027c781a64c2106e2bd343ad43ba27ec7266b9aa`).
+The thumb and middle-finger revision remaps the existing Bare hands
+texture from the same survivor study onto the fitted hand in memory.
 No image pixels or new external material were imported. Original pose
 parameters and the [yard captures](../../issues/h01-world-controls/README.md#05b-empty-hands)
 are CC0-1.0. Code and tests are 0BSD.

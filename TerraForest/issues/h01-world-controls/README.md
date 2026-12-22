@@ -25,6 +25,49 @@ present. Select the human with **P** if needed, raise empty hands with
 The option is local to the study session. H01, third person, holding an
 item, climbing and swimming use their usual poses.
 
+**Middle finger and thumb revision, local and awaiting review.**
+The requested lift is on the middle finger. All 241 index vertices
+match the original 05B pose with 0 mm maximum displacement. The middle
+tip moves from (726.25, 567.70) to (720.56, 556.66) pixels in the standing
+view. Check the narrow gap between the pad and thumb at both stride extremes.
+The original wrist frames, camera, stride and skin artwork are unchanged.
+
+| Current 05B | Inspection |
+|---|---|
+| [Standing](../../.build/survivor-anatomy/20261222T154458599295Z/standing.webp) and [detail](../../.build/survivor-anatomy/20261222T154458599295Z/detail.webp) | Same lens, with a higher-resolution crop for the thumbnail and middle finger. |
+| [Normal speed](../../.build/survivor-anatomy/20261222T154458599295Z/walk.webp) | Six seconds at 75° vertical FOV. The walk lasts four seconds. The loop resets to the start of the trail. |
+| [Stride A](../../.build/survivor-anatomy/20261222T154458599295Z/frame_037.webp), [stride B](../../.build/survivor-anatomy/20261222T154458599295Z/frame_052.webp), [stop](../../.build/survivor-anatomy/20261222T154458599295Z/frame_179.webp) | Compare with the original below. |
+
+The [index lift](../../.build/survivor-anatomy/20261222T153854449651Z/standing.webp)
+targeted the wrong finger. The [first middle fit](../../.build/survivor-anatomy/20261222T154147751288Z/detail.webp)
+showed stretched skin on the pad and the [next pass](../../.build/survivor-anatomy/20261222T154352304733Z/detail.webp)
+put a fold too close to the tip. The current fit uses the existing skin
+atlas across the pad and follows the thumbnail over the back of the thumb.
+It reads the free sections emitted by [build.py](../../authoring/lab_survivor/build.py)
+once per study session and checks the two tip positions before using this layout.
+
+[Isolated replay](../../reports/checks/20261222T154458599295Z/console.log) and
+[manifest](../../.build/survivor-anatomy/20261222T154458599295Z/review.json) on
+`38897c3e` with local changes. The motor still covers 5.609 m at the same
+1.4 m/s pace. All 180 samples ran. The movie stores 128 frames over 6,000 ms
+with two static holds and every moving sample at 30 fps. The larger
+detail render runs after the timing passes.
+
+First fit used 2.777 ms, 5.45 million cycles, 5,992 retained bytes and
+three net objects. Compare the [previous proof](../../reports/checks/20261222T152735854254Z/console.log)
+and [original loop](../../reports/checks/20261222T152834289299Z/console.log)
+at 2.875 and 2.415 ms, 4.85 and 4.42 million cycles, same retained counts.
+The revised enabled passes took 30.05 and 30.39 million cycles for 1,440
+solves, 12,041 and 12,559 µs elapsed, 160 retained bytes and zero net objects
+each. The 30-frame passes still used 1,590 draws and 5,706,480 primitives.
+CPU render totals were 6.39 and 7.20 ms, GPU 45.74 and 54.58 ms. Static peak
+before encoding was 179,616,130 bytes. Transient allocations are unmeasured.
+GPU time drifted across both modes and the first-fit cycle count was higher.
+Keep this uncommitted in the yard pending repeatable cost checks and visual
+approval. The world integration requirements below still apply.
+
+#### Original 05B comparison
+
 | First person at 75° vertical FOV, 16∶9 | What to check |
 |---|---|
 | [Standard](../../.build/survivor-anatomy/20261222T152834289299Z/standard.webp) and [05B](../../.build/survivor-anatomy/20261222T152834289299Z/standing.webp) | Same lens, position and lighting. Check the thumb opening, palm tilt and left edge. |

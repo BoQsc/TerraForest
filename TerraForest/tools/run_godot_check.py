@@ -301,7 +301,7 @@ def knee_studio_check(command, *, motion=False):
 
 def arm_studio_bytes(command):
     if hand_pose_check(command):
-        return (1 if "--proof" in command else 12) * 2**20
+        return (512 if "--proof" in command else 5632) * 1024
     if anatomy_check(command):
         if "--torso-gaze" in command:
             return (512 if "--proof" in command else 7168) * 1024

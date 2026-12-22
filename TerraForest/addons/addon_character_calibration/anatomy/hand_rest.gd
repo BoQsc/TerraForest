@@ -25,14 +25,83 @@ func wrist(side:float,beat:float)->Transform3D:
 func elbow(side:float)->Vector3:
 	return Vector3(side,-.19 if side>0. else .11,.32)
 
+# build.py emits index, middle, ring, little and thumb in that order,
+# with 15 free sections of 16 vertices and a single tip after each web.
+const SECTIONS:=[.064,.19,.34,.409,.46,.53,.63,.704,.746,.785,.835,.90,.945,.976,.993,1.]
+const DIGIT:=15*16+1
+const ATLAS:=Vector2(1024,1536)
+
+static func _shape(points:PackedVector3Array,normals:PackedVector3Array,uv:PackedVector2Array,
+		colors:PackedColorArray,start:int,thumb:bool)->void:
+	var hinge:=Vector3(-.043,.056,-.014)
+	var dorsal:=Vector3(-.96,.07,.27).normalized()
+	var across:=Vector3(.04,.94,-.32).cross(dorsal).normalized()
+	var prior:=Vector3.ZERO
+	var posed:=Vector3.ZERO
+	var last_bend:=0.
+	for k in SECTIONS.size():
+		var t:float=SECTIONS[k]
+		var first:=start+16*k
+		var count:=1 if t==1. else 16
+		var centre:=Vector3.ZERO
+		for i in range(first,first+count):centre+=points[i]
+		centre/=float(count)
+		var turn:Quaternion
+		var scale:=1.
+		if thumb:
+			var weight:=smoothstep(.19,.835,t)
+			turn=Quaternion.from_euler(Vector3(-.235,.47,.16)*weight)
+			posed=hinge+turn*(centre-hinge)+Vector3.UP*(.008*weight)
+			scale-=.14*smoothstep(.35,.91,t)
+		else:
+			# Tilt whole sections around the three middle-finger joints.
+			var bend:=.29*smoothstep(.04,.31,t)+.38*smoothstep(.31,.60,t)+.065*smoothstep(.68,.84,t)
+			if k==0:posed=centre
+			else:posed+=Quaternion(Vector3.LEFT,.5*(last_bend+bend))*(centre-prior)
+			prior=centre
+			last_bend=bend
+			turn=Quaternion(Vector3.LEFT,bend)
+		for i in range(first,first+count):
+			var radial:=points[i]-centre
+			if thumb:
+				# Keep the oblique nail on the dorsal surface and return
+				# to plain skin across the pad, within the same atlas.
+				var pixel:=Vector2(224,860)+Vector2(-156,-305)*t
+				pixel+=Vector2(.88,-.47)*(radial.dot(across)*4180.)
+				pixel+=Vector2(.46,.86)*(maxf(0.,-radial.dot(dorsal))*9300.)
+				uv[i]=uv[i].lerp(pixel/ATLAS,smoothstep(.19,.51,t))
+				var nail:=smoothstep(.70,.82,t)*smoothstep(.56,.94,radial.normalized().dot(dorsal))
+				colors[i]=colors[i].lerp(Color(1.,.98,.96),.72*nail)
+			else:
+				# The original pad doubles back across the nail at the tip.
+				# Put the transverse crease at the last joint (t=.746),
+				# then wrap the adjacent clear skin over the rounded pad.
+				var pad:=smoothstep(-.88,-.12,radial.normalized().dot(Vector3(-.69,-.55,-.45)))
+				var u:=510.+radial.dot(Vector3(.70,-.53,-.47))*4650.
+				uv[i]=uv[i].lerp(Vector2(u,595.-380.*t)/ATLAS,pad*smoothstep(.31,.63,t))
+			points[i]=posed+turn*radial*scale
+			normals[i]=turn*normals[i]
+
 static func fit(source:Mesh, is_right:bool)->Mesh:
 	var arrays:=source.surface_get_arrays(0)
 	var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
 	var normals:PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
 	var colors:PackedColorArray=arrays[Mesh.ARRAY_COLOR]
+	var uv:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
+	var thumb:=points.size()-DIGIT
+	var middle_start:=points.size()-4*DIGIT
+	if is_right:
+		# Reject a reordered or incompatible bake before editing any sections.
+		if middle_start<0 or points[middle_start+DIGIT-1].distance_to(Vector3(-.008,.1665,-.0458))>.0002 or \
+				points[-1].distance_to(Vector3(-.056,.0998,-.0309))>.0002:
+			push_error("Unexpected study hand layout")
+			return source
+		_shape(points,normals,uv,colors,middle_start,false)
+		_shape(points,normals,uv,colors,thumb,true)
 	for i in points.size():
 		var p:=points[i]
 		if p.y<.054:continue
+		if is_right and (i>=thumb or (i>=middle_start and i<middle_start+DIGIT)):continue
 		# The authoring mesh carries flex weights only on the four digits.
 		# The index stays clear of the thumb. Fold the others in behind it.
 		if colors[i].a<.995:
@@ -47,21 +116,9 @@ static func fit(source:Mesh, is_right:bool)->Mesh:
 			p=middle+q2*(p-middle)
 			points[i]=base+q1*(p-base)
 			normals[i]=q1*(q2*(q3*normals[i]))
-		elif is_right and p.x<-.039:
-			# Turn the thumb at its saddle. Taper around the distal
-			# phalanx and preserve the pad under the nail.
-			var hinge:=Vector3(-.043,.056,-.014)
-			var angle:=smoothstep(.054,.085,p.y)*smoothstep(.039,.046,-p.x)
-			var turn:=Quaternion.from_euler(Vector3(-.235,.47,.16)*angle)
-			var distal:=smoothstep(.067,.093,p.y)
-			var axis:=Vector3(-.056,p.y,-.026-.29*(p.y-.083))
-			var nail:=distal*smoothstep(.57,.89,normals[i].dot(Vector3(-.83,.08,.55)))
-			colors[i]=colors[i].lerp(Color(1.,.99,.98),nail)
-			p=p.lerp(axis,.14*distal)
-			points[i]=hinge+turn*(p-hinge)+Vector3.UP*(.008*angle)
-			normals[i]=turn*normals[i]
 	arrays[Mesh.ARRAY_VERTEX]=points
 	arrays[Mesh.ARRAY_NORMAL]=normals
+	arrays[Mesh.ARRAY_TEX_UV]=uv
 	arrays[Mesh.ARRAY_COLOR]=colors
 	var mesh:=ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)

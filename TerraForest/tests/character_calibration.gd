@@ -4262,6 +4262,52 @@ func hand_extent(yard:Node,tag:String)->Rect2:
 		first=false
 	return bounds
 
+func hand_landmarks(yard:Node,source:Mesh)->void:
+	var hand:MeshInstance3D=yard.body.parts.HandR
+	var raw:=source.surface_get_arrays(0)
+	var fitted:=hand.mesh.surface_get_arrays(0)
+	var rest:PackedVector3Array=raw[Mesh.ARRAY_VERTEX]
+	var posed:PackedVector3Array=fitted[Mesh.ARRAY_VERTEX]
+	var colors:PackedColorArray=raw[Mesh.ARRAY_COLOR]
+	var uv:PackedVector2Array=fitted[Mesh.ARRAY_TEX_UV]
+	var index_count:=0
+	var max_error:=0.
+	var middle_count:=0
+	var nail_count:=0
+	var pad_count:=0
+	var lifted:=false
+	for i in rest.size():
+		var p:=rest[i]
+		if p.y<.054:continue
+		if uv[i]!=raw[Mesh.ARRAY_TEX_UV][i]:
+			if p.x<-.032 and colors[i].a>=.995:nail_count+=1
+			elif p.x>-.0195 and p.x<.002 and colors[i].a<.995:pad_count+=1
+			else:check(false,"only remap thumb and middle")
+		if colors[i].a>=.995 or p.x>=.002:continue
+		# Compare the actual 05B index vertex by vertex, including its web.
+		var curl:=smoothstep(-.021,-.016,p.x)
+		var q1:=Quaternion(Vector3.LEFT,(.22+.055*curl)*smoothstep(.093,.12,p.y))
+		var q2:=Quaternion(Vector3.LEFT,(.03+.36*curl)*smoothstep(.114,.141,p.y))
+		var q3:=Quaternion(Vector3.LEFT,.065*smoothstep(.143,.158,p.y))
+		var tip:=Vector3(0,.15,-.021)
+		var mid:=Vector3(0,.128,-.007)
+		var base:=Vector3(0,.092,0)
+		var old:=base+q1*(mid+q2*(tip+q3*(p-tip)-mid)-base)
+		if p.x<-.0195:
+			index_count+=1
+			max_error=maxf(max_error,posed[i].distance_to(old))
+		else:
+			middle_count+=1
+			if p.distance_to(Vector3(-.008,.1665,-.0458))<.0002:
+				var a:Vector2=yard.view.unproject_position(hand.global_transform*old)
+				var b:Vector2=yard.view.unproject_position(hand.global_transform*posed[i])
+				print("HANDS middle vertex=",i," before=",a," after=",b)
+				lifted=a.y-b.y>7. and a.y-b.y<17.
+	print("HANDS index=",index_count," error_mm=",max_error*1000.," middle=",middle_count," thumb_uv=",nail_count," pad_uv=",pad_count)
+	check(index_count==241 and max_error<.00001,"original index preserved")
+	check(middle_count==241 and lifted,"small middle fingertip lift")
+	check(nail_count>150 and pad_count>90,"middle pad and thumbnail fitted")
+
 func hand_controls(yard:Node)->void:
 	var body:Node3D=yard.body
 	var actor:Node3D=yard.character
@@ -4294,6 +4340,7 @@ func hand_controls(yard:Node)->void:
 	var pitch:float=actor.look_pitch
 	body.pose(0.,0.,still,true,true,pitch,0.,eye.origin)
 	check(hand.mesh==profile.right and left.mesh==profile.left,"apply both poses on a stationary tick")
+	hand_landmarks(yard,right_mesh)
 	var expected:Transform3D=hand.transform
 	check(not normal.is_equal_approx(expected),"05B replaces raised symmetrical wrists")
 	for angle in [-1.4,-.7,0.,.66,1.36]:
@@ -4404,7 +4451,7 @@ func hand_review()->void:
 		yard.character.present(1.)
 	for i in 5:await RenderingServer.frame_post_draw
 	var media:={}
-	media["standard.webp"]=stage.get_texture().get_image().save_webp_to_buffer(true,.92)
+	if not proof:media["standard.webp"]=stage.get_texture().get_image().save_webp_to_buffer(true,.92)
 	print("HANDS standard ",hand_extent(yard,"L")," ",hand_extent(yard,"R"))
 	hand_controls(yard)
 	if failures:
@@ -4448,14 +4495,27 @@ func hand_review()->void:
 			var right:=hand_extent(yard,"R")
 			check(absf(left.position.y-.945)<.018 and left.end.x<.18,"05B left edge")
 			check(absf(right.position.x-.58)<.015 and absf(right.position.y-.725)<.015,"05B right silhouette")
-		if proof and n not in [0,37,52,149,179]:continue
+		if proof and n not in [0,37,52]:continue
+		# Keep every motor sample and coalesce the two stationary holds.
+		if (n>0 and n<30) or (n>156 and n<179):continue
 		await RenderingServer.frame_post_draw
 		var image:=stage.get_texture().get_image()
 		if n in [0,37,52,149,179]:
 			print("HANDS frame=",n," ",hand_extent(yard,"L")," ",hand_extent(yard,"R")," speed=",yard.player.stride_speed)
 			media["standing.webp" if n==0 else "frame_%03d.webp"%n]=image.save_webp_to_buffer(true,.94)
-		if not proof:
-			walk_frame(movie,image.save_webp_to_buffer(true,.9),HAND_SIZE,n,1./30.)
+		if n==0:
+			# Render the same field of view at higher resolution for inspection.
+			stage.size=HAND_SIZE*3
+			for j in 3:await RenderingServer.frame_post_draw
+			var detail:=stage.get_texture().get_image().get_region(Rect2i(640*3,450*3,315*3,178*3))
+			media["detail.webp"]=detail.save_webp_to_buffer(true,.95)
+			stage.size=HAND_SIZE
+			for j in 3:await RenderingServer.frame_post_draw
+		if not proof and n<=156:
+			var encoded:=image.save_webp_to_buffer(true,.86)
+			if n==0:walk_frame(movie,encoded,HAND_SIZE,0,1.)
+			elif n==156:walk_frame(movie,encoded,HAND_SIZE,0,.8)
+			else:walk_frame(movie,encoded,HAND_SIZE,n,1./30.)
 	if not proof:media["walk.webp"]=webp_chunk("RIFF",movie)
 	var bytes:=0
 	for file in media:bytes+=media[file].size()
@@ -4466,7 +4526,7 @@ func hand_review()->void:
 	check(high-low>.004 and max_travel<.006,"05B subtle stride response")
 	check(absf(path_length-5.6)<.2 and yard.body.stride==0.,"four seconds at study pace and stop")
 	check(initial.is_equal_approx(yard.body.parts.HandR.transform),"05B settles back to the original rest")
-	check(bytes<(1 if proof else 12)*1024*1024-4096,"05B media reservation")
+	check(bytes<(512 if proof else 5632)*1024-4096,"05B media reservation")
 	stage.free()
 	if failures:return
 	var folder:="res://.build/survivor-anatomy/".path_join(receipt.replace("\\","/").get_file())
@@ -4474,11 +4534,11 @@ func hand_review()->void:
 		check(false,"unique hand capture folder")
 		return
 	var files:={}
-	for file in media:arm_save(folder,file,media[file],12,files)
+	for file in media:arm_save(folder,file,media[file],6,files)
 	var record:={"run":receipt,"images":files,"proof":proof,"metres":path_length,
 		"fov":75,"size":[HAND_SIZE.x,HAND_SIZE.y],"walk_seconds":4,"physics_hz":60,
 		"study":FileAccess.get_sha256("res://.build/survivor-study.res"),
-		"frames":0 if proof else count,"fps":30,"capture":FileAccess.get_sha256(get_script().resource_path)}
+		"frames":0 if proof else 128,"samples":count,"fps":30,"capture":FileAccess.get_sha256(get_script().resource_path)}
 	for file in ["mannequin","presentation","player_view","yard","motor","anatomy/hand_rest","anatomy/yard_study"]:
 		record[file]=FileAccess.get_sha256(YARD.get_base_dir().path_join(file+".gd"))
 	var manifest:=JSON.stringify(record,"  ").to_utf8_buffer()

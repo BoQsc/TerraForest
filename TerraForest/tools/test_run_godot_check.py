@@ -14,9 +14,9 @@ class CheckLauncherTests(unittest.TestCase):
         study = ["godot", "--script", "res://tests/character_calibration.gd", "--", "--temporary",
                  "--check-evidence-dir=a", "--isolated-render", "--yard-review", "--survivor",
                  "--study-survivor", "--hands-05b"]
-        for flags, mib in (([], 12), (["--proof"], 1)):
+        for flags, kib in (([], 5632), (["--proof"], 512)):
             command = study + flags
-            self.assertEqual(arm_studio_bytes(command), mib * 2**20)
+            self.assertEqual(arm_studio_bytes(command), kib * 1024)
             self.assertEqual(planned_report_bytes(command), 65536)
             self.assertEqual(loading_experiment_limits(command), dict(
                 LIMITS, scratch=2205490621 + 16 * 2**20, reports=4297962496 + 512 * 1024))
