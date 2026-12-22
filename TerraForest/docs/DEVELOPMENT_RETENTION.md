@@ -153,6 +153,24 @@ Adding `--motion-action=walk`, `crouch`, `up` or `down` reserves
 56 KiB of reports and 1,320 KiB for one loop and its manifest.
 Keep the complete set and its reframed descent together through review.
 
+### Anatomy study allowance
+
+The maintainer approved 8 MiB beyond 2 GiB + 21,873,722 bytes of scratch
+and 1 MiB beyond 4 GiB + 521,468 bytes of reports for this study alone.
+These measured starting levels include the preceding gait work. The
+[isolated anatomy check](../issues/h01-world-controls/README.md#anatomy-and-skeleton)
+reserves 96 KiB of reports and up to 3 MiB of scratch for the five
+JPEGs and manifest. `--proof` reserves 1 MiB for half-size inspection.
+`--control-only` reserves no scratch. The [shoulder and hand check](../issues/h01-world-controls/README.md#shoulder-and-hand-fit)
+with `--anatomy-details` reserves 1,280 KiB for two sheets and a manifest,
+or 240 KiB with `--proof`, within the same allowance.
+Each output set lives beneath
+`.build/survivor-anatomy/<receipt>`. The rig is built in memory.
+Preserve the two ordinary ready sets and pinned comparison or failure
+receipts through review. Match the private desktop receipt and manifest
+hashes before archiving older material when archive space allows.
+No gameplay, archive or save limit changed.
+
 ### Survivor gait study allowance
 
 On 2026-12-22 the maintainer approved an additional 32 MiB of scratch
@@ -165,6 +183,14 @@ manifest. Adding `--no-captures` runs the two cost passes without media.
 Keep both control and candidate measurements through review. Preserve
 at most two ready media sets, then verify the receipt and media hashes
 before archiving an older set. No archive or save allowance changed.
+
+The [crouch and stair balance](../issues/h01-world-controls/README.md#crouch-and-stair-balance)
+review uses the same cumulative allowance. The previous gait control
+and three fitting previews have receipt pins for the reported thigh
+curve, exposed waist and inseam comparisons. Keep those pins until
+visual review, then verify the matching manifests and archive by receipt.
+The timing run also compares the baked and fitted trousers on the
+same crouch samples without writing frames.
 
 ## Shared world step, 2026-12-20
 

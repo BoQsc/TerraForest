@@ -10,6 +10,25 @@ from run_godot_check import survivor_study_bake, arm_studio_bytes, loading_exper
 
 
 class CheckLauncherTests(unittest.TestCase):
+    def test_anatomy_allowance(self):
+        command = ["godot", "--script", "res://tests/character_calibration.gd", "--", "--temporary",
+                   "--check-evidence-dir=fixture", "--isolated-render", "--yard-review", "--survivor",
+                   "--t-pose", "--study-survivor", "--anatomy-review"]
+        for extra, mib in (([], 3), (["--proof"], 1), (["--control-only"], 0)):
+            self.assertEqual(arm_studio_bytes(command + extra), mib * 2**20)
+            self.assertEqual(planned_report_bytes(command + extra), 96 * 1024)
+            self.assertEqual(loading_experiment_limits(command + extra),
+                             dict(LIMITS, reports=LIMITS["reports"] + 521468 + 2**20,
+                                  scratch=LIMITS["scratch"] + 21873722 + 8 * 2**20))
+        close = command + ["--anatomy-details"]
+        self.assertEqual(arm_studio_bytes(close), 1280 * 1024)
+        self.assertEqual(arm_studio_bytes(close + ["--proof"]), 240 * 1024)
+        self.assertEqual(loading_experiment_limits(close), loading_experiment_limits(command))
+        for extra in (["--gait-study"], ["--arm-review"], ["--proof", "--control-only"],
+                      ["--anatomy-details", "--control-only"], ["--anatomy-details", "--motion-review"],
+                      ["--proof", "--proof"], ["other.gd"], ["--bake-survivor"]):
+            self.assertIsNone(loading_experiment_limits(command + extra))
+
     def test_isolated_stair_review_budget(self):
         args = ["godot", "--script", "res://tests/character_calibration.gd", "--", "--temporary",
                 "--check-evidence-dir=fixture", "--isolated-render", "--yard-review"]

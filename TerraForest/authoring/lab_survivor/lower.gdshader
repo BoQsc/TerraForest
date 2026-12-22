@@ -47,30 +47,35 @@ void vertex() {
             // Hold the waist and the shared saddle. Increase leg influence
             // from the fly and centre back outwards and below the fork.
             float w = smoothstep(.012,.158,d)*smoothstep(0.,.083,abs(p.x));
-            w = max(w,smoothstep(.158,.235,d));
+            float squat = smoothstep(.38,.93,min(-left_thigh.z,-right_thigh.z));
+            // Release the inseam with the outer panel in deep flexion.
+            // Otherwise a strip of the inner thigh still hangs vertically.
+            w = max(w,smoothstep(.158,mix(.235,.171,squat),d));
             mat3 upper = frame(mix(down,thigh,w));
             VERTEX = hip + upper*(p-hip);
             NORMAL = upper*NORMAL;
-            // In a squat the saddle belongs to both legs. Leaving it
-            // fixed while turning each inseam independently folds the
-            // next ring back through the fabric. Carry the centre seam
-            // on a shared arc and fan out to the two thigh frames.
+            // Fold at the hip, not halfway along the thigh. The first
+            // complete leg ring is 171 mm below the belt in the rest pose.
+            // Keep the seat shared up to the fork, then follow each femur.
             vec3 average = (left_thigh+right_thigh)*.5;
-            float squat = smoothstep(.32,.89,-average.z);
-            if (squat>0. && d>0. && d<.318) {
-                float separate = smoothstep(.008,.113,abs(p.x));
-                vec3 shared_dir = vec3(0.,average.yz);
-                vec3 leg = normalize(mix(shared_dir,thigh,separate));
-                float angle = atan(-leg.z,-leg.y)*min(d/.278,1.);
-                mat2 turn = pitch(angle);
-                vec3 panel = vec3(p.x,turn*p.yz);
+            if (squat>0. && d<.213) {
+                float separate = smoothstep(.004,.09,abs(p.x));
+                vec3 leg = mix(vec3(0.,average.yz),thigh,separate);
+                float arc = clamp(d/.158,0.,1.);
+                mat2 turn = pitch(atan(-leg.z,-leg.y)*arc);
+                vec3 panel = p;
+                if (d>0.) {
+                    panel.x += d*leg.x;
+                    panel.yz = turn*vec2(0.,p.z)
+                        + d*vec2(mix(-.43,leg.y,smoothstep(0.,.155,d)),leg.z);
+                }
+                // Lift the back of the waistband under the tilted vest.
+                float belt = smoothstep(-.05,.10,p.z)*(1.-smoothstep(-.047,.042,d));
+                panel.yz += vec2(.081,-.062)*belt;
                 vec3 rest = transpose(upper)*NORMAL;
-                vec3 panel_normal = vec3(rest.x,turn*rest.yz);
-                float ease = squat*(1.-smoothstep(.212,.318,d))*smoothstep(0.,.052,d);
-                float gusset = 1.-smoothstep(.01,.097,abs(p.x));
-                panel.y -= .024*gusset*smoothstep(.04,.152,d);
+                float ease = squat*(1.-smoothstep(.145,.213,d));
                 VERTEX = mix(VERTEX,panel,ease);
-                NORMAL = normalize(mix(NORMAL,panel_normal,ease));
+                NORMAL = normalize(mix(NORMAL,vec3(rest.x,turn*rest.yz),ease));
             }
         } else {
             vec3 knee = hip + .45*thigh;

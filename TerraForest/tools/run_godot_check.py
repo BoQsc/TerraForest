@@ -24,6 +24,11 @@ from maintain_homestead_captures import fixed_simulation_check, gait_frame_check
 
 
 def loading_experiment_limits(command):
+    if anatomy_check(command):
+        # Approved only for anatomy, relative to the measured starting
+        # usage. The 1 MiB and 8 MiB are cumulative across all its runs.
+        return dict(LIMITS, reports=LIMITS['reports'] + 521468 + 2**20,
+                    scratch=LIMITS['scratch'] + 21873722 + 8 * 2**20)
     # Approved 2026-12-22 for the lab survivor gait review alone. These
     # are cumulative ceilings, independent of the number of captures.
     if "--gait-study" in command and knee_studio_check(command, motion=True):
@@ -126,6 +131,18 @@ def yard_review_check(command):
             and temporary_player_check(command, "res://tests/character_calibration.gd"))
 
 
+def anatomy_check(command):
+    if not yard_review_check(command) or "--" not in command or "--gpu-profile" in command:
+        return False
+    flags = [arg.split("=", 1)[0] for arg in command[command.index("--")+1:]]
+    required = {"--temporary", "--check-evidence-dir", "--isolated-render", "--yard-review",
+                "--survivor", "--t-pose", "--study-survivor", "--anatomy-review"}
+    return (len(flags) == len(set(flags)) and required <= set(flags)
+            and set(flags) - required - {"--world-slot", "--derived-cache"}
+            in (set(), {"--control-only"}, {"--proof"}, {"--anatomy-details"},
+                {"--anatomy-details", "--proof"}))
+
+
 def knee_studio_check(command, *, motion=False):
     if not yard_review_check(command) or "--" not in command or "--gpu-profile" in command:
         return False
@@ -151,6 +168,12 @@ def knee_studio_check(command, *, motion=False):
 
 
 def arm_studio_bytes(command):
+    if anatomy_check(command):
+        if "--control-only" in command:
+            return 0
+        if "--anatomy-details" in command:
+            return (240 if "--proof" in command else 1280) * 1024
+        return (1 if "--proof" in command else 3) * 2**20
     if knee_studio_check(command, motion=True):
         if "--gait-study" in command:
             return 0 if "--no-captures" in command else 12 * 2**20
@@ -177,6 +200,8 @@ def survivor_study_bake(command):
 
 
 def planned_report_bytes(command):
+    if anatomy_check(command):
+        return 96 * 1024
     if knee_studio_check(command, motion=True):
         if "--gait-study" in command:
             return 160 * 1024
@@ -568,7 +593,9 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     raise ValueError("Knee studio requires the isolated study review and no other capture modes")
                 if "--motion-review" in command and not knee_studio_check(command, motion=True):
                     raise ValueError("Full-body motion requires its isolated study review alone")
-                if "--arm-review" in command or "--knee-review" in command or "--motion-review" in command:
+                if "--anatomy-review" in command and not anatomy_check(command):
+                    raise ValueError("Anatomy review requires its isolated study check alone")
+                if any(flag in command for flag in ("--arm-review", "--knee-review", "--motion-review", "--anatomy-review")):
                     extra["scratch_bytes"] = extra.get("scratch_bytes", 0) + arm_studio_bytes(command)
                 result['development_storage'] = admit(ROOT, report_bytes=planned_report_bytes(command), world_bytes=world_bytes, limits=loading_experiment_limits(command), **extra)
             if any(str(arg).startswith('--lab-run-id=') for arg in command) and '--lab-visual-only' not in command and '--lab-wait-idle' not in command:

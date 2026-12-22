@@ -13,6 +13,20 @@ left of H01 while selected. **V** shows the back of the character and
 **F** raises or lowers the hands. Both models use the same eye height,
 camera, movement, collision shape and held item.
 
+Open [anatomy/studio.tscn](anatomy/studio.tscn) with **F6** for the
+[uncapped skeletal human](../../issues/h01-world-controls/README.md#anatomy-and-skeleton).
+Use **T** for the T-pose and **R** for relaxed standing. Up and Down blend
+the poses. Left and Right rotate the view. Use **1** for the body, **2**
+for the arm, **3** for the isolated hand and **4** for the shoulder.
+See the [pose comparisons](../../issues/h01-world-controls/README.md#shoulder-and-hand-fit).
+**L** switches sides. **Space** curls
+or opens the fingers. These controls belong to the fitting studio.
+
+At station **1** in [yard.study.tscn](yard.study.tscn), **K** cycles the
+reference beside H01 through relaxed, T-pose and the earlier display.
+The same local study library is required for both inspections. The
+new rig is a reference figure. **P** still changes the playable model.
+
 Open [yard.study.tscn](yard.study.tscn) with **F6** to try the revised
 face, arms and workwear in this same yard. It uses the local
 [study bake](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear)
@@ -36,6 +50,9 @@ The [walking study](../../issues/h01-world-controls/README.md#survivor-walking-p
 uses a 1.4 m/s human walk and follows the height and depth of the yard steps.
 Use **F6** on `yard.study.tscn`, **P** for the human and **V** for third
 person. Lower the hands with **F** and use the right flight at **3**.
+The [crouch and stair balance study](../../issues/h01-world-controls/README.md#crouch-and-stair-balance)
+folds the trousers at the hips and times the weight shift to the planted
+boot. It reads the local trouser shader when the study human is selected.
 Uncheck **Study Gait** in the study scene for the [previous 5.5 m/s walk](../../issues/h01-world-controls/README.md#normal-speed-full-body-review).
 The cap is omitted in the studio replays only.
 

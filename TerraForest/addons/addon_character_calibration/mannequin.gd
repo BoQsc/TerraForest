@@ -47,13 +47,20 @@ var _tailored_arms:=false
 var _relaxed_hands:=false
 var _trousers:=false
 var plant_boots:=false
-var study_gait:=false
+const STUDY_TROUSERS:="res://authoring/lab_survivor/lower.gdshader"
+var _study_cloth:ShaderMaterial
+var study_gait:=false:
+    set(enabled):
+        study_gait=enabled
+        _can_reuse=false
+        _fit_study_cloth()
 const WALK_PACE:=1.40
 const STRIDE_LENGTH:=1.40
 var _step_pace:=WALK_PACE
 var _step_beat:=0.
 var _step_balance:=0.
 var _step_facing:=0.
+var _step_transfer:=0.
 var on_steps:=false
 var _step_feet:=[Vector3.ZERO,Vector3.ZERO]
 var _step_drop:=0.
@@ -237,11 +244,31 @@ func use_survivor(enabled:bool) -> bool:
     if _tailored_arms:_can_reuse=false
     var skin:=_survivor if human else _reference
     for key in parts:parts[key].mesh=skin[key]
+    _fit_study_cloth()
     _left_eye.visible=human and not local_view
     _right_eye.visible=_left_eye.visible
     if holding:grip(true)
     if human:fit_skin()
     return true
+
+# The study uses the local tailoring source while the baked control stays
+# intact. Keep this override on the instance so H01 can still be selected.
+func _fit_study_cloth() -> void:
+    if not parts.has("Pelvis"):return
+    var pelvis:MeshInstance3D=parts.Pelvis
+    if not (study_gait and human and _trousers and survivor_library==STUDY):
+        if _study_cloth:pelvis.material_override=null
+        return
+    if not _study_cloth:
+        if not FileAccess.file_exists(STUDY_TROUSERS):return
+        var source:=pelvis.mesh.surface_get_material(0) as ShaderMaterial
+        var shader:=Shader.new()
+        shader.code=FileAccess.get_file_as_string(STUDY_TROUSERS)
+        _study_cloth=ShaderMaterial.new()
+        _study_cloth.shader=shader
+        for param in [&"fabric",&"roughness"]:
+            _study_cloth.set_shader_parameter(param,source.get_shader_parameter(param))
+    pelvis.material_override=_study_cloth
 
 # Drive only the visible pose, after interpolation. The elbow markers and
 # palm/tool transforms themselves stay identical when switching to H01.
@@ -512,20 +539,22 @@ func walk_pace() -> float:
 # path backwards naturally reverses the order of lift and placement.
 func place_steps(distance:float,height:float,rise:float,run:float,count:int,facing:float,resting:bool) -> void:
     var q:=distance/run
-    # Transfer the weight between the two ankle positions. On descent
-    # the heel faces the riser and the hips lead the higher foot.
-    var phase_at_feet:=q+(.16 if facing>0 else -.56)
+    var shift:=minf(run*.5-facing*.055,run-(.198 if facing>0 else .087))
+    # At mid-stance the loaded ankle should pass under the pelvis.
+    # The heel and toe need different space at the riser in each direction.
+    var offset:=.5-shift/run if study_gait else (.16 if facing>0 else -.56)
+    var phase_at_feet:=q+offset
     var support:=floori(phase_at_feet)
     var t:=phase_at_feet-support
     var swing:=clampf((t-.085)/.83,0.,1.)
     # Finish the nearest half of a step as the walk cycle winds down.
     if resting:swing=lerpf(roundf(swing),swing,stride)
     var along:=smoothstep(.18,.92,swing)
-    var shift:=minf(run*.5-facing*.055,run-(.198 if facing>0 else .087))
     var last:=count*rise
     # Keep both targets until the trailing boot crosses the landing.
     # Blending a walking lift in earlier raises the loaded sole.
     _step_blend=smoothstep(-2.2,-1.3,q)*(1.-smoothstep(count+.85,count+1.9,q))
+    var progress:=smoothstep(.08,.75,t)
     if study_gait:
         # At mid-stance the pelvis moves towards the supporting foot.
         # At contact the opposite arm leads. Reverse for a downhill gait.
@@ -534,9 +563,12 @@ func place_steps(distance:float,height:float,rise:float,run:float,count:int,faci
         _step_pace=run*(1.92 if facing>0 else 2.08)
         _step_balance=side*sin(PI*t)
         _step_beat=side*facing*cos(PI*t)
-    # Rise over the supporting boot after toe-off. A flat hip trajectory
-    # forces the lifted knee into an exaggerated squat at mid-swing.
-    var surface:=clampf((support+smoothstep(.08,.75,t))*rise,0.,last)
+        # Ease through each transfer without the vertical stop at both
+        # ends of a smoothstep. Use the same cycle for the hip and chest.
+        var wave:=sin(TAU*t)
+        progress=t-.068*wave
+        _step_transfer=facing*wave
+    var surface:=clampf((support+progress)*rise,0.,last)
     _step_drop=height-surface+.044
     for i in 2:
         var planted:bool=(support&1)==i
@@ -608,7 +640,12 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
     # Neither the eye camera nor the collision hull follows these mesh offsets.
     var fp := .125 if local_view else 0.0
     var hip := Vector3(0,S.HIP-duck*.62-load_drop,fp*.60+.205*duck)
-    if walking:hip.x=balance*lerpf(.023,.033,stairs)
+    if walking:
+        # Fold at the hip as well as the knee. At full crouch the hip
+        # stays just above the knee and the thigh has room over the calf.
+        hip.y+=.155*duck
+        hip.z+=.027*duck-stairs*(.012+.019*_step_transfer)*(1.-duck)
+        hip.x=balance*lerpf(.023,.033,stairs)
     if on_steps:
         # Settle the pelvis before solving either leg. Truncating an
         # unreachable ankle target would leave the sole above the step.
@@ -625,7 +662,7 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
     var head_drop:=load_drop*(1.0-reach) if local_view else load_drop
     var eyes := Vector3(0,S.EYE-duck*.68-head_drop,fp-.10*duck)
     var chest:=Basis.IDENTITY
-    var moving_body:=walking and not local_view and stride>0. and duck<1.
+    var moving_body:=walking and not local_view and (stride>0. or duck>0.)
     var head_rotation:=Basis.IDENTITY
     if moving_body:
         var weight:=stride*(1.-duck)
@@ -633,13 +670,13 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
         var downhill:=stairs-uphill
         # Flex around the hips and counter-rotate the shoulders. Keep
         # shoulder span and spinal length constant through the turn.
-        var lean:=(.081+.175*uphill+.050*downhill+.021*step*step)*weight
+        var lean:=(.081+.209*uphill+.078*downhill+.021*step*step+.030*stairs*_step_transfer)*weight+.924*duck
         var twist:=-.106*(step+.12*balance)*(1.-duck)
         chest=Basis(Vector3.BACK,.025*balance)*Basis(Vector3.RIGHT,-lean)*Basis(Vector3.UP,twist)
-        shoulder=hip+chest*(shoulder-Vector3(0,hip.y,hip.z))
-        var nod:=(.04+.045*uphill+.15*downhill+.016*step*step)*weight
-        eyes=shoulder+Basis(Vector3.RIGHT,-nod)*Vector3(0,S.EYE-S.SHOULDER,-.018*weight-.045*duck)
+        shoulder=hip+chest.y*(S.SHOULDER-S.HIP)
+        var nod:=(.04+.045*uphill+.15*downhill+.016*step*step)*weight+.38*duck
         head_rotation=Basis(Vector3.RIGHT,-nod)
+        eyes=shoulder+head_rotation*Vector3(0,S.EYE-S.SHOULDER,-.018*weight-.030*duck)
     anchors = {"Hip":hip, "Eyes":eyes, "Crown":eyes+Vector3.UP*.12}
     parts.Pelvis.position = hip
     var holding:=local_view and reach>0.0
@@ -663,7 +700,8 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
             -beat*forward*(.365 if running else .291)+.032*side*duck-fp*.32)
         if walking:
             var along:float=.25*STRIDE_LENGTH*beat*(.64+.36*beat*beat)
-            foot.z=-along*forward+.032*side*duck-fp*.32
+            foot.x+=side*.036*duck
+            foot.z=-along*forward-fp*.32
             foot.y-=lift*.34
         if not grounded:
             foot += Vector3(0,.095+side*.046,side*.12)
@@ -671,7 +709,8 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
         if swimming: foot=Vector3(side*.12,.24+beat*.09,.36)
         if on_steps:foot=foot.lerp(_step_feet[0 if side<0 else 1],_step_blend)
         foot = root+(foot-root).limit_length(.89995)
-        var knee := hinge(root,foot,Vector3(side*.125,0,-1),.45,.45)
+        var knee_spread:=.125+.04*duck if walking else .125
+        var knee := hinge(root,foot,Vector3(side*knee_spread,0,-1),.45,.45)
         bone("Thigh"+tag,root,knee)
         bone("Shin"+tag,knee,foot)
         parts["Boot"+tag].position = foot

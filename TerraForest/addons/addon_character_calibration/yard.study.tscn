@@ -1,7 +1,8 @@
 [gd_scene load_steps=2 format=3]
 
-[ext_resource type="PackedScene" path="res://addons/addon_character_calibration/yard.tscn" id="1_yard"]
+[ext_resource type="Script" path="res://addons/addon_character_calibration/anatomy/yard_study.gd" id="2_anatomy"]
 
-[node name="SurvivorStudy" instance=ExtResource("1_yard")]
+[node name="SurvivorStudy" type="Node3D"]
+script = ExtResource("2_anatomy")
 survivor_study = true
 study_gait = true

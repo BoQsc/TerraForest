@@ -37,3 +37,16 @@ The additional `survivor.res` is a CC0-1.0 character with embedded
 identifies the original GLB, all four texture inputs, their hashes, the
 user's CC0 design reference, authoring process and build commands.
 The new model shares the lab's pose markers. H01 remains available.
+
+The 2026-12-22 [anatomy trial](anatomy/human.gd) uses the local
+`.build/survivor-study.res` library documented in the
+[source record](../../authoring/lab_survivor/README.md). It reshapes the
+existing CC0 surfaces, reuses their original textures and facial shader
+and binds them in memory. The skeleton, skin weights, poses, shoulder
+and hand geometry, palm and nail shading design,
+[studio scene](anatomy/studio.tscn) and original renders
+in `.build/survivor-anatomy/<receipt>/` are dedicated to CC0-1.0.
+GDScript and shader code are 0BSD. TerraForest contributors with OpenAI
+Codex made this study at the user's request to rebuild the lab human
+and examine both hands, arms and uncapped standing poses. No external
+character model, animation or rig was imported.

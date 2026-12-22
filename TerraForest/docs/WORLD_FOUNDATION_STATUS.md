@@ -7,7 +7,10 @@ guide records local checks, timing evidence and remaining verification
 for travel, multiplayer handoff and exported installations.
 
 The [playable survivor comparison](../issues/h01-world-controls/README.md#playable-survivor)
-includes [the 1.4 m/s human walk and stair trials](../issues/h01-world-controls/README.md#survivor-walking-pace),
+includes [shoulder and hand close-ups](../issues/h01-world-controls/README.md#shoulder-and-hand-fit),
+[the skeletal reference and fitting studio](../issues/h01-world-controls/README.md#anatomy-and-skeleton),
+[crouch and stair balance](../issues/h01-world-controls/README.md#crouch-and-stair-balance),
+[the 1.4 m/s human walk and stair trials](../issues/h01-world-controls/README.md#survivor-walking-pace),
 [the earlier full-body movement at 5.5 m/s](../issues/h01-world-controls/README.md#normal-speed-full-body-review),
 [crouch and stair contact in both directions](../issues/h01-world-controls/README.md#crouch-and-stair-contact),
 [knee close-ups for walking, crouching and stairs](../issues/h01-world-controls/README.md#knee-folds-in-motion),

@@ -1591,7 +1591,9 @@ func plant_clips(prior:bool,scale:float,include_walk:=false,gait:=false) -> Arra
 			check(full.size()==(60 if gait else 53) and absf(measured-pace)<.01,"normal walking pace")
 			print("WALK metres_per_second=",measured)
 		else:check(full[14].stance.x>.99 and full.back().stance.x<.01,"complete crouch")
-		if gait and (walk or stair):check_gait(full,action)
+		if gait:
+			if walk or stair:check_gait(full,action)
+			else:check_squat(full)
 		# Retain a centred four-step section for slower inspection.
 		var first:=maxi(0,full.size()/2-30)
 		clips[action]=full if gait else full.slice(first,first+60)
@@ -1599,12 +1601,30 @@ func plant_clips(prior:bool,scale:float,include_walk:=false,gait:=false) -> Arra
 	yard.free()
 	return clips
 
+func check_squat(clip:Array) -> void:
+	var deepest:=0.
+	var clearance:=INF
+	for frame in clip:
+		deepest=maxf(deepest,rad_to_deg(frame.bend))
+		if frame.stance.x<.999:continue
+		var pose:Dictionary=frame.pose
+		clearance=minf(clearance,pose.Pelvis.origin.y-maxf(pose.ShinL.origin.y,pose.ShinR.origin.y))
+		check(absf(pose.Head.origin.y-1.)<.012,"crouch still meets the 1 m eye line")
+		check(absf(pose.BootL.origin.z-pose.BootR.origin.z)<.005,"level crouch stance")
+		check(pose.BootR.origin.x-pose.BootL.origin.x>.28,"space for both knees")
+	print("SQUAT peak_deg=",deepest," hip_above_knees_mm=",clearance*1000.)
+	check(deepest<120. and clearance>.015,"fold through the hip without trapping the thigh")
+
 func check_gait(clip:Array,action:int) -> void:
 	var min_yaw:=INF
 	var max_yaw:=-INF
 	var lean:=0.
 	var anti_phase:=0
 	var separated:=0
+	var transfers:=0
+	var offset:=0.
+	var previous:=-INF
+	var advances:=true
 	for frame in clip:
 		var chest:Basis=frame.pose.Torso.basis
 		var yaw:=rad_to_deg(atan2(chest.x.z,chest.x.x))
@@ -1614,6 +1634,19 @@ func check_gait(clip:Array,action:int) -> void:
 		var span:float=frame.pose.UpperArmL.origin.distance_to(frame.pose.UpperArmR.origin)
 		check(absf(span-.42)<.001 and chest.is_conformal() and absf(chest.determinant()-1.)<.001,"rigid shoulder span")
 		var boots:float=frame.pose.BootL.origin.z-frame.pose.BootR.origin.z
+		if action!=3:
+			var hip:Vector3=frame.pose.Pelvis.origin
+			var forward:float=(frame.feet.z if action==2 else -frame.feet.z)-hip.z
+			advances=advances and forward>previous
+			previous=forward
+			# As the free ankle passes the supporting one, measure the
+			# hip along the direction of travel, independently of camera.
+			var left:Vector3=frame.pose.BootL.origin
+			var right:Vector3=frame.pose.BootR.origin
+			if absf(boots)<.045 and absf(left.y-right.y)>.10:
+				var support:=left if left.y<right.y else right
+				offset=maxf(offset,absf(hip.z-support.z))
+				transfers+=1
 		var hands:float=frame.pose.HandL.origin.z-frame.pose.HandR.origin.z
 		if absf(boots)>.16:
 			separated+=1
@@ -1623,7 +1656,10 @@ func check_gait(clip:Array,action:int) -> void:
 		" yaw=",min_yaw,"..",max_yaw," opposing=",anti_phase,"/",separated)
 	check(min_yaw< -4. and max_yaw>4. and lean>3.,"gait weight transfer")
 	check(separated>0 and anti_phase>=.94*separated,"opposite arm leads")
-	if action!=3:check(clip.size()>=450 and clip.size()<=590,"stair pace")
+	if action!=3:
+		print("BALANCE crossings=",transfers," max_offset_mm=",offset*1000.," advancing=",advances)
+		check(transfers>=12 and offset<.045 and advances,"hips follow the support foot")
+		check(clip.size()>=450 and clip.size()<=590,"stair pace")
 
 # A slower trip spends more ticks on the flight. Replay identical positions
 # at the same pace to isolate the rig from the motor and tracking camera.
@@ -2017,6 +2053,11 @@ func motion_review(stage:SubViewport,model:Node3D,camera:Camera3D,receipt:String
 	var limit:=(3800 if single.is_empty() else 1320)*1024
 	if gait:limit=12*1024*1024
 	model.study_gait=gait
+	if gait:
+		var cloth:=model.parts.Pelvis.material_override as ShaderMaterial
+		check(cloth!=null and cloth.get_shader_parameter("fabric")!=null,"study trouser material")
+		check(model.use_survivor(false) and model.parts.Pelvis.material_override==null,"remove tailoring on H01")
+		check(model.use_survivor(true) and model.parts.Pelvis.material_override==cloth,"restore study trousers")
 	stage.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	check(Engine.physics_ticks_per_second==60 and model.plant_boots,"60 Hz planted survivor")
 	remove_studio_cap(model)
@@ -2028,7 +2069,26 @@ func motion_review(stage:SubViewport,model:Node3D,camera:Camera3D,receipt:String
 			stage.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 			await knee_cost(stage,model,camera,[poses[3],poses[0],poses[2]],"gait"+str(trial+1))
 			stage.render_target_update_mode=SubViewport.UPDATE_DISABLED
-			if trial==1:compare_gait_rigs(model,poses)
+			if trial==1:
+				compare_gait_rigs(model,poses)
+				# Compare the two trouser materials on identical hip and
+				# knee transforms, including descent, hold and return.
+				var pelvis:MeshInstance3D=model.parts.Pelvis
+				var fitted:=pelvis.material_override
+				var crouch:Array=poses[1]
+				var phases:=[crouch.slice(0,20),crouch.slice(20,40),crouch.slice(40)]
+				stage.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+				# Reverse order on the second pair. Replay the original
+				# shader as an override too, to separate material binding
+				# cost from the change in cloth shape.
+				var original:=pelvis.mesh.surface_get_material(0)
+				for label in ["baked1","fitted1","fitted2","baked2","override1","fitted3","override2","baked3"]:
+					if label.begins_with("override"):pelvis.material_override=original
+					elif label.begins_with("fitted"):pelvis.material_override=fitted
+					else:pelvis.material_override=null
+					await knee_cost(stage,model,camera,phases,label)
+				pelvis.material_override=fitted
+				stage.render_target_update_mode=SubViewport.UPDATE_DISABLED
 		return
 	var clips:=await plant_clips(false,1.,true,gait)
 	if failures:return
@@ -2113,12 +2173,308 @@ func motion_review(stage:SubViewport,model:Node3D,camera:Camera3D,receipt:String
 	if gait:
 		record["walk_m_s"]=model.WALK_PACE
 		record["stride_m"]=model.STRIDE_LENGTH
+		record["trousers_sha256"]=FileAccess.get_sha256(model.STUDY_TROUSERS)
 	else:record["walk_scale"]=1.
 	var manifest:=JSON.stringify(record,"  ").to_utf8_buffer()
 	check(manifest.size()<=16384,"motion manifest limit")
 	if not failures:arm_save(folder,"review.json",manifest,1,{})
 	print("MOTION_REVIEW ",folder," files=",files.size()," encoding=",selected)
 	if gait and not failures:compare_gait_rigs(model,clips)
+
+func anatomy_pose(model:Node3D,rest:bool,control:bool) -> void:
+	if not control:
+		model.set_stance(1. if rest else 0.)
+		model.force_update_all_bone_transforms()
+	elif rest:
+		model.pose(0.,0.,Vector3.ZERO,true,false,0.,0.)
+		model.fit_skin()
+	else:model.t_pose()
+
+func anatomy_cost(stage:SubViewport,model:Node3D,control:bool) -> void:
+	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
+	var viewport:=stage.get_viewport_rid()
+	stage.size=Vector2i(640,640)
+	RenderingServer.viewport_set_measure_render_time(viewport,true)
+	for i in 12:
+		anatomy_pose(model,i%2==1,control)
+		await RenderingServer.frame_post_draw
+	var count:=Performance.get_monitor(Performance.OBJECT_COUNT)
+	var memory:=OS.get_static_memory_usage()
+	var start:PackedInt64Array=meter.thread_work()
+	for i in 600:anatomy_pose(model,i%2==1,control)
+	var end:PackedInt64Array=meter.thread_work()
+	var retained:=OS.get_static_memory_usage()-memory
+	var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)-count
+	var cpu:=0.
+	var gpu:=0.
+	var draws:=0
+	var primitives:=0
+	for i in 48:
+		anatomy_pose(model,i%2==1,control)
+		model.rotation.y=deg_to_rad(float((i/2)%4)*45.)
+		await RenderingServer.frame_post_draw
+		cpu+=RenderingServer.viewport_get_measured_render_time_cpu(viewport)
+		gpu+=RenderingServer.viewport_get_measured_render_time_gpu(viewport)
+		draws+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		primitives+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+	model.rotation.y=0.
+	print("ANATOMY_COST control=",control," poses=600 cycles=",end[0]-start[0]," cpu_us=",end[1]-start[1],
+		" retained=",retained," objects=",objects," frames=48 cpu_ms=",cpu," gpu_ms=",gpu,
+		" draws=",draws," primitives=",primitives," peak=",OS.get_static_memory_peak_usage())
+	check(gpu>0 and draws>0,"measured anatomy review")
+	RenderingServer.viewport_set_measure_render_time(viewport,false)
+
+func anatomy_yard() -> void:
+	var yard=load(YARD.get_base_dir().path_join("yard.study.tscn")).instantiate()
+	root.add_child(yard)
+	yard.set_physics_process(false)
+	yard.set_process(false)
+	await physics_frame
+	yard.warp(0)
+	check(yard.survivor_study and yard.study_gait and not yard.interactive,"isolated study yard")
+	check(yard.character.change_model(true),"mount earlier human in the yard")
+	yard._show_survivor()
+	var player=yard.body
+	var witness=yard.course.witness
+	var camera=yard.view
+	yard.command(KEY_K)
+	check(yard.anatomy!=null and yard.anatomy.visible and not yard.course.survivor_datum.visible,"display anatomy beside H01")
+	if yard.anatomy!=null:
+		check(yard.anatomy.joint_position("Hand_R").y<.96,"relaxed yard reference")
+		yard.command(KEY_K)
+		check(absf(yard.anatomy.joint_position("Hand_R").y-1.45)<.001,"T-pose yard reference")
+		yard.command(KEY_K)
+		check(not yard.anatomy.visible and yard.course.survivor_datum.visible,"restore earlier human")
+		check(yard.body==player and yard.body.human and yard.course.witness==witness and yard.view==camera,"reference leaves player and H01 intact")
+	yard.free()
+
+func anatomy_skin(rig:Skeleton3D) -> void:
+	var mesh:ArrayMesh=rig.geometry
+	var totals:={}
+	for i in mesh.get_surface_count():
+		var data:=mesh.surface_get_arrays(i)
+		var vertices:PackedVector3Array=data[Mesh.ARRAY_VERTEX]
+		var bones:PackedInt32Array=data[Mesh.ARRAY_BONES]
+		var weights:PackedFloat32Array=data[Mesh.ARRAY_WEIGHTS]
+		var valid:=true
+		for v in vertices.size():
+			var total:=0.
+			for j in 4:
+				var slot:=4*v+j
+				total+=weights[slot]
+				if weights[slot]<=0.:continue
+				var name:=rig.get_bone_name(bones[slot])
+				if name.begins_with("Thumb3"):
+					totals[name]=totals.get(name,Vector3.ZERO)+Vector3(absf(vertices[v].x),vertices[v].z,1.)*weights[slot]
+			valid=valid and vertices[v].is_finite() and absf(total-1.)<.0001
+		check(valid,"normalized skin "+mesh.surface_get_name(i))
+	for side in ["_L","_R"]:
+		var tip:Vector3=totals.get("Thumb3"+side,Vector3.ZERO)
+		check(tip.z>1. and tip.y/tip.z<-.05,"forward thumb "+side)
+	for id in range(1,rig.get_bone_count()):
+		var bind:Transform3D=rig.body.skin.get_bind_pose(id)
+		check((rig.get_bone_global_rest(id)*bind).is_equal_approx(Transform3D.IDENTITY),"inverse bind "+str(id))
+
+# Measure the actual weighted surfaces in character space, independent
+# of the output resolution and the camera chosen for the contact sheets.
+func anatomy_fit(rig:Skeleton3D,rest:bool) -> void:
+	var bones:Array[Transform3D]=[]
+	for id in rig.get_bone_count():
+		bones.append(rig.get_bone_global_pose(id)*rig.body.skin.get_bind_pose(id))
+	var mesh:ArrayMesh=rig.geometry
+	for index in mesh.get_surface_count():
+		var part:=mesh.surface_get_name(index)
+		var sleeve:=part.begins_with("UpperArm")
+		if not sleeve and not part.begins_with("Hand"):continue
+		var data:=mesh.surface_get_arrays(index)
+		var positions:PackedVector3Array=data[Mesh.ARRAY_VERTEX]
+		var ids:PackedInt32Array=data[Mesh.ARRAY_BONES]
+		var weights:PackedFloat32Array=data[Mesh.ARRAY_WEIGHTS]
+		var ridge:=0.
+		var outside:=0.
+		var width:=0.
+		var tips:={}
+		var hand:=Transform3D.IDENTITY
+		if not sleeve:
+			var side:=part.get_slice("_",0).right(1)
+			hand=rig.get_bone_global_pose(rig.joints["Hand_"+side]).affine_inverse()
+		for i in positions.size():
+			if not sleeve and absf(data[Mesh.ARRAY_CUSTOM0][4*i+3]-1.)>.0001:continue
+			var point:=Vector3.ZERO
+			for j in 4:
+				var k:=4*i+j
+				point+=(bones[ids[k]]*positions[i])*weights[k]
+			if sleeve:
+				var x:=absf(point.x)
+				if x>.132 and x<.163:ridge=maxf(ridge,point.y)
+				if x>.236 and x<.277:outside=maxf(outside,point.y)
+				if point.y>1.382:width=maxf(width,x)
+			else:
+				var digit:=rig.get_bone_name(ids[4*i+1]).get_slice("3",0)
+				tips[digit]=hand*point
+		if sleeve:
+			print("FIT ",part," relaxed=",rest," outer_mm=" if rest else " slope_mm=",roundi((width if rest else ridge-outside)*1000.))
+			if rest:check(width>.25 and width<.278,"relaxed shoulder width "+part)
+			else:check(ridge-outside>.014 and ridge-outside<.038,"sleeve slope "+part)
+		else:
+			check(tips.size()==4,"four fingertip poles "+part)
+			if tips.size()!=4:continue
+			var span:float=tips.Little.z-tips.Index.z
+			print("FIT ",part," relaxed=",rest," tip_span_mm=",roundi(span*1000.))
+			if rest:
+				check(span>.045 and span<.059 and tips.Little.y<tips.Index.y,"resting cascade "+part)
+			else:
+				check(span>.062 and absf(tips.Middle.x)>absf(tips.Index.x) and absf(tips.Ring.x)>absf(tips.Little.x),"finger arch "+part)
+
+func anatomy_review(stage:SubViewport,figure:Node3D,camera:Camera3D,receipt:String) -> void:
+	remove_studio_cap(figure)
+	figure.study_gait=true
+	if "--control-only" in OS.get_cmdline_user_args():
+		for i in 2:await anatomy_cost(stage,figure,true)
+		return
+	var packed:=load(YARD.get_base_dir().path_join("anatomy/studio.tscn")) as PackedScene
+	if packed==null:
+		check(false,"anatomy studio loads")
+		return
+	var before:=OS.get_static_memory_usage()
+	var start:=Time.get_ticks_usec()
+	var studio=packed.instantiate()
+	stage.add_child(studio)
+	check(studio.get("ready_to_fit")==true,"anatomy rig constructed")
+	if failures:return
+	var rig:Skeleton3D=studio.model
+	print("ANATOMY bones=",rig.get_bone_count()," vertices=",rig.vertex_count," blended=",rig.blended_count,
+		" surfaces=",rig.geometry.get_surface_count()," build_us=",Time.get_ticks_usec()-start," bytes=",OS.get_static_memory_usage()-before)
+	check(rig.body.skin.get_bind_count()==rig.get_bone_count() and rig.get_bone_count()==57,"full hierarchy and inverse binds")
+	check(rig.blended_count>1500 and rig.geometry.get_surface_count()==11,"skinned torso, bare head, arms and legs")
+	for i in range(1,rig.get_bone_count()):
+		check(rig.influences[i]>0,"weighted joint "+rig.get_bone_name(i))
+	anatomy_skin(rig)
+	for side in ["L","R"]:
+		var hand_mesh:ArrayMesh=studio.hand_mesh(side)
+		check(hand_mesh.get_surface_count()==1 and hand_mesh.surface_get_array_len(0)>2000,"isolate hand "+side)
+	if failures:return
+	for t in [0.,.5,1.]:
+		rig.set_stance(t)
+		rig.force_update_all_bone_transforms()
+		if t!=.5:anatomy_fit(rig,t==1.)
+		for suffix in ["_L","_R"]:
+			var top:Vector3=rig.joint_position("UpperArm"+suffix)
+			var elbow:Vector3=rig.joint_position("Forearm"+suffix)
+			var wrist:Vector3=rig.joint_position("Hand"+suffix)
+			check(absf(top.distance_to(elbow)-.3)<.0001 and absf(elbow.distance_to(wrist)-.26)<.0001,"arm span")
+			if t==0.:check(absf(wrist.y-1.45)<.0001,"level T")
+			if t==1.:
+				var hand:Vector3=rig.get_bone_global_pose(rig.joints["Hand"+suffix]).basis.x
+				check(absf(wrist.x)>.216 and absf(wrist.x)<.34 and wrist.y<.96,"relaxed arm beside hip")
+				check(absf(hand.dot((wrist-elbow).normalized()))>.97,"wrist follows forearm")
+	var fixed:Vector3=rig.joint_position("Middle3_L")
+	var extended:Vector3=rig.joint_position("Index3_R")
+	rig.set_bone_pose_rotation(rig.joints.Index1_R,Quaternion(Vector3.BACK,-1.2))
+	rig.force_update_all_bone_transforms()
+	check(extended.distance_to(rig.joint_position("Index3_R"))>.03 and fixed.is_equal_approx(rig.joint_position("Middle3_L")),"independent digits")
+	rig.set_stance(1.,1.)
+	rig.force_update_all_bone_transforms()
+	check(fixed.distance_to(rig.joint_position("Middle3_L"))>.045,"curl the hand")
+	rig.set_stance(1.)
+	rig.force_update_all_bone_transforms()
+	check(fixed.is_equal_approx(rig.joint_position("Middle3_L")),"restore the resting hand")
+	if failures:return
+	var proof:="--proof" in OS.get_cmdline_user_args()
+	var details:="--anatomy-details" in OS.get_cmdline_user_args()
+	if details:
+		figure.visible=false
+		for trial in 2:await anatomy_cost(stage,rig,false)
+	elif not proof:
+		for trial in 2:
+			for baseline in [true,false]:
+				figure.visible=baseline
+				studio.visible=not baseline
+				await anatomy_cost(stage,figure if baseline else rig,baseline)
+	figure.visible=false
+	studio.visible=true
+	var files:={}
+	var media:={}
+	var size:=0
+	var limit:=1048576 if proof else 3145728
+	var sets:=[
+		["t-pose",0,Vector2i(1170,1080),2,[0.,36.,90.,180.],[0.]],
+		["standing",0,Vector2i(580,1160),4,[0.,40.,90.,180.],[1.]],
+		["sleeves",1,Vector2i(1160,510),2,[0.,180.],[0.]],
+		["arms",1,Vector2i(560,1140),4,[15.,66.,110.,154.],[1.]],
+		["hands",2,Vector2i(554,840),4,[0.,-58.,74.,180.],[0.,1.]]]
+	if details:
+		limit=(240 if proof else 1280)*1024
+		sets=[
+			["shoulders",3,Vector2i(804,660),4,[0.,34.,149.,180.],[0.,1.]],
+			["hands",2,Vector2i(636,872),4,[0.,-51.,68.,169.],[0.,1.]]]
+	studio.label.visible=true
+	for spec in sets:
+		var cell:Vector2i=spec[2]
+		if proof:cell=Vector2i(cell*.44) if details else cell/2
+		var columns:int=spec[3]
+		var rows:int=spec[4].size()*spec[5].size()/columns
+		var sheet:=Image.create_empty(columns*(cell.x+6)-6,rows*(cell.y+6)-6,false,Image.FORMAT_RGB8)
+		sheet.fill(Color("101d26"))
+		stage.size=cell
+		studio.label.add_theme_font_size_override("font_size",13 if proof else 20)
+		studio.label.position=Vector2(9,8) if proof else Vector2(18,16)
+		var index:=0
+		for pose in spec[5]:
+			for angle in spec[4]:
+				var left:bool=spec[1]>0 and index%columns>=columns/2
+				studio.frame(camera,spec[1],pose,angle,0.,left)
+				if spec[0]=="sleeves":camera.size=.47
+				var title:="T-pose" if pose==0. else "Relaxed"
+				if spec[1]>0:title+="   L" if left else "   R"
+				if spec[1]==3:
+					if angle==0. or angle==180.:
+						studio.frame(camera,0,pose,angle)
+						camera.size=.586
+						var centre:=Vector3(0,1.394,0)
+						camera.look_at_from_position(centre+Vector3(0,.15,-3.),centre)
+						title="T-pose" if pose==0. else "Relaxed"
+					else:
+						var target:=Vector3(0,.91,0)
+						camera.look_at_from_position(target+Vector3(0,1.68 if angle==34. else .71,-3.),target)
+				studio.label.text="%s   /   %d°"%[title,angle]
+				for wait in 2:await RenderingServer.frame_post_draw
+				var image:=stage.get_texture().get_image()
+				image.convert(Image.FORMAT_RGB8)
+				sheet.blit_rect(image,Rect2i(Vector2i.ZERO,cell),Vector2i(index%columns,index/columns)*(cell+Vector2i(6,6)))
+				index+=1
+		var buffer:=sheet.save_jpg_to_buffer((.81 if proof else .94) if details else (.87 if proof else .95))
+		if details:
+			for quality in ([.75,.65,.55] if proof else [.91,.88,.84]):
+				if buffer.size()<=(limit-4096)/2:break
+				buffer=sheet.save_jpg_to_buffer(quality)
+		size+=buffer.size()
+		media[spec[0]+".jpg"]=buffer
+	print("ANATOMY media_bytes=",size," proof=",proof)
+	check(size<limit-4096,"anatomy media allowance")
+	if failures:return
+	var folder:="res://.build/survivor-anatomy/".path_join(receipt.replace("\\","/").get_file())
+	if DirAccess.dir_exists_absolute(folder) or DirAccess.make_dir_recursive_absolute(folder)!=OK:
+		check(false,"unique anatomy review directory")
+		return
+	for file in media:arm_save(folder,file,media[file],3,files)
+	var record:={"run":receipt,"images":files,"study":FileAccess.get_sha256(rig.LIBRARY),
+		"rig":FileAccess.get_sha256(rig.get_script().resource_path),"bones":rig.get_bone_count(),"cap":false,"proof":proof,"details":details}
+	var manifest:=JSON.stringify(record,"  ").to_utf8_buffer()
+	check(manifest.size()<=4096,"anatomy manifest limit")
+	if not failures:arm_save(folder,"review.json",manifest,1,{})
+	print("ANATOMY_REVIEW ",folder," files=",files.size())
+	studio.open_studio()
+	studio.select_view(KEY_4)
+	check(rig.body.mesh==rig.geometry and studio.camera.size>=.407 and studio.camera.size<.7,"studio shoulder close-up")
+	for key in [KEY_3,KEY_T,KEY_L,KEY_LEFT,KEY_UP,KEY_SPACE]:
+		studio.select_view(key)
+	var span:float=studio.camera.size*minf(1.,float(stage.size.x)/stage.size.y)
+	check(rig.body.mesh==studio.hand_mesh("L") and absf(span-.282*1.12)<.001,"studio isolated left hand")
+	for key in [KEY_SPACE,KEY_2,KEY_R,KEY_1]:
+		studio.select_view(key)
+	check(rig.body.mesh==rig.geometry and studio.camera.size>=1.99,"studio relaxed body")
+	await anatomy_yard()
 
 func mannequin_photo() -> void:
 	var args:=OS.get_cmdline_user_args()
@@ -2172,6 +2528,11 @@ func mannequin_photo() -> void:
 	studio_light(stage,Vector3(3,5,-4),Color("fff3dc"),.88,true)
 	studio_light(stage,Vector3(-3,1,-2),Color("c4dfff"),.21)
 	studio_light(stage,Vector3(-2,2,4),Color("c7ecff"),.82)
+	if human and "--anatomy-review" in args:
+		check("--study-survivor" in args,"anatomy requires the local study")
+		if not failures:await anatomy_review(stage,figure,camera,folder)
+		stage.free()
+		return
 	if human and "--motion-review" in args:
 		check("--study-survivor" in args,"motion requires the local survivor study")
 		if not failures:await motion_review(stage,figure,camera,folder)

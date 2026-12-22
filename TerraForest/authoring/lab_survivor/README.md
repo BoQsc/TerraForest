@@ -110,7 +110,8 @@ verification changes are 0BSD. No new reference assets were imported.
 | `.build/survivor-study.res` | `8c768682bcea637bc7c24275f7effbe4fe8f3cd97a5b67560e5b9c070bcdaa5a` |
 | Foot placement control library | `a0f07fb4b65cdf92d7c651e1392ce08d186d2f00ba487c19449af35b1f780aea` |
 | Knee control library | `4182eec4f600564ade55c7cfc99d83010c41d070ab2fd3c4c78a8bc0b45df2bb` |
-| `lower.gdshader` | `ebea0a7b829d0122bc62d007a3e541d6f6bba772baa6a35eb65fa7a3f7d5c14b` |
+| Lower shader embedded in the study control | `ebea0a7b829d0122bc62d007a3e541d6f6bba772baa6a35eb65fa7a3f7d5c14b` |
+| [Study trouser shader](lower.gdshader) | `9dddf3dce55bb013dd0f04b02d027a296c2be4406b1e62cc1f309755e97f5f22` |
 | Embedded trouser twill PNG | `dc315e70c207b3ab477b47e23cf6bda6e5b36820519b3c670504edbb2c239f8c` |
 | Embedded boot leather PNG | `739a8e84d43ca81a953cb3e362428d7e884d633f3ba3b0e94fbbf8c1b6b87398` |
 | Lower body control GLB | `37fd60c7f08e7fcbba879c5496395205ea4bf4e1eb6f1298797d74eaf612090c` |
@@ -124,6 +125,12 @@ verification changes are 0BSD. No new reference assets were imported.
 | Arm control library, `f9cd39ab` | `4095054bb8214a4d67a7a8f54ee3e97b1c72e4e5cf6870b5acfc225e33fb44cb` |
 | Previous study GLB | `610b8ee11e93165e0282286ded964d99e396acdcb12e47e14341c61073ca2f07` |
 | Previous study library | `7e98d3bbfcfad289487fde6384ed11c16de34d4cb5d8176ed77b6512fe9236e9` |
+
+The [crouch and stair balance trial](../../issues/h01-world-controls/README.md#crouch-and-stair-balance)
+applies the local shader to the study human's pelvis at selection time.
+The study bake above stays unchanged for comparisons. The material uses
+its twill texture and roughness. H01 and the boots keep their own materials.
+The review manifest records both the library and the shader hashes.
 
 The [sideburn and earlobe revision](../../issues/h01-world-controls/README.md#sideburns-and-earlobes)
 uses the fine ends of the existing hair texture. The sideburn tapers toward
