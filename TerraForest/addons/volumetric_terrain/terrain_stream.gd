@@ -1022,31 +1022,52 @@ func _has_paused_preparation(key: Vector3i) -> bool:
 	return false
 
 func _urgent_staging_index() -> int:
-	for i in range(staging.size()):
-		if staging[i].get("kind","")=="mesh" and activation_keys.has(staging[i].key): return i
+	if activation_keys.is_empty():return -1
+	# All staged records carry a tile key. Only inspect the operation
+	# for a requested key, preserving arrival order among ready meshes.
+	for i in staging.size():
+		var data: Dictionary = staging[i]
+		if activation_keys.has(data.key) and data.get("kind") == "mesh":return i
 	return -1
 
 func _select_preparation_work() -> void:
-	# Preserve partially uploaded resources; priority changes must not restart
-	# them. Cap suspended background containers while retaining an edit slot.
-	var urgent:=_urgent_staging_index() if not pending_edit else -1
-	if not preparation.is_empty() and preparation.data.get("kind","")=="mesh":
-		if pending_edit or (urgent>=0 and not activation_keys.has(preparation.data.key) and paused_preparations.size()<4):
+	# Edit work has a dedicated suspension slot. Otherwise a mesh that
+	# already supplies required support can't be displaced by a later reply.
+	if pending_edit:
+		if not preparation.is_empty() and preparation.data.get("kind", "") == "mesh":
 			paused_preparations.append(preparation)
-			preparation={}
-	if not preparation.is_empty() or pending_edit: return
-	for i in range(paused_preparations.size()):
-		if activation_keys.has(paused_preparations[i].data.key):
-			preparation=paused_preparations[i]
-			paused_preparations.remove_at(i)
+			preparation = {}
+		return
+	if paused_preparations.is_empty() and (staging.is_empty() or activation_keys.is_empty()):return
+	var busy := not preparation.is_empty()
+	if busy and (preparation.data.get("kind","") != "mesh" or activation_keys.has(preparation.data.key)):return
+
+	# A reversal can require a suspended mesh without adding a fresh reply.
+	# Exchange its slot with the current upload and preserve the other
+	# owners' order, even when every suspension slot is occupied.
+	for i in paused_preparations.size():
+		var tile: Dictionary = paused_preparations[i]
+		if activation_keys.has(tile.data.key):
+			if busy and i == paused_preparations.size() - 1:
+				paused_preparations[i] = preparation
+			else:
+				paused_preparations.remove_at(i)
+				if busy:paused_preparations.append(preparation)
+			preparation = tile
 			return
-	if urgent>=0:
-		if urgent>0:
-			var data: Dictionary=staging[urgent]
+
+	if busy and paused_preparations.size() >= 4:return
+	var urgent := _urgent_staging_index() if not staging.is_empty() else -1
+	if urgent >= 0:
+		if busy:
+			paused_preparations.append(preparation)
+			preparation = {}
+		if urgent > 0:
+			var data: Dictionary = staging[urgent]
 			staging.remove_at(urgent)
 			staging.push_front(data)
-	elif not paused_preparations.is_empty():
-		preparation=paused_preparations.pop_front()
+	elif not busy and not paused_preparations.is_empty():
+		preparation = paused_preparations.pop_front()
 
 func _drain_staging(allowance_us:int=-1, geometry_only:bool=false) -> void:
 	if allowance_us<0:allowance_us=main_build_budget_us
