@@ -24,13 +24,17 @@ class CheckLauncherTests(unittest.TestCase):
                       [a for a in idle if a != "--isolated-render"]):
             self.assertNotEqual((loading_experiment_limits(other) or LIMITS)["scratch"], 2227050767 + 2**20)
         hatchet = study + ["--hatchet-study"]
-        grip_limits = dict(LIMITS, scratch=2283326399 + 4 * 2**20, reports=4302953952 + 768 * 1024)
-        for extra, kib in (([], 8192), (["--compact"], 4096), (["--proof"], 512), (["--no-captures"], 0)):
+        grip_limits = dict(LIMITS, scratch=2287037038 + 24 * 2**20, reports=4303724251 + 2 * 2**20)
+        for extra, kib in (([], 8192), (["--compact"], 4096), (["--proof"], 512), (["--no-captures"], 0),
+                           (["--compare-05b"], 16384), (["--compare-05b", "--proof"], 1024)):
             self.assertEqual(arm_studio_bytes(hatchet + extra), kib * 1024)
             self.assertEqual(planned_report_bytes(hatchet + extra), 65536)
             self.assertEqual(loading_experiment_limits(hatchet + extra), grip_limits)
         for invalid in (hatchet + ["--punch-study"], hatchet + ["--proof", "--no-captures"],
                         hatchet + ["--compact", "--proof"], hatchet + ["--compact", "--no-captures"],
+                        hatchet + ["--compare-05b", "--compact"], hatchet + ["--compare-05b", "--no-captures"],
+                        study + ["--compare-05b"], study + ["--punch-study", "--compare-05b"],
+                        ["--compare-05b"] + hatchet, hatchet + ["--compare-05b", "--compare-05b"],
                         study + ["--compact"], study + ["--punch-study", "--compact"],
                         hatchet + ["--hatchet-study"], hatchet + ["--thumb-study"],
                         [a for a in hatchet if a != "--isolated-render"], ["--hatchet-study"] + study):

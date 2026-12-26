@@ -123,10 +123,14 @@ static func skin_panel(ref:Image,patch:Image)->Image:
 			var average:=0.
 			for dx in [-7,0,7]:
 				for dy in [-8,-4,0,4,8]:average+=ref.get_pixel(px+dx,py+dy).r/15.
-			var relief:=clampf(.42*(sample.r-average),-.053,.053)
+			# The web folds onto a second part of the same palm crease.
+			# Keep the skin grain, but soften its repeated dark edge.
+			var root:=smoothstep(326.,368.,u)*(1.-smoothstep(392.,415.,u))
+			root*=smoothstep(610.,652.,v)*(1.-smoothstep(695.,725.,v))
+			var relief:=clampf(.42*(sample.r-average),-.053,.053)*(1.-.86*root)
 			var tone:=.91*(.755-average)
 			var layer:=sample+Color(tone+relief,.965*tone+relief,.913*tone+relief,0.)
-			patch.set_pixel(x,y,patch.get_pixel(x,y).lerp(layer,(.88-.295*smoothstep(325.,395.,u))*mask))
+			patch.set_pixel(x,y,patch.get_pixel(x,y).lerp(layer,(.88-.295*smoothstep(325.,395.,u)+.14*root)*mask))
 	var atlas:=Image.create_empty(int(SHEET.x),int(SHEET.y),false,patch.get_format())
 	atlas.blit_rect(patch,Rect2i(Vector2i.ZERO,Vector2i(PALM)),Vector2i.ZERO)
 	thumb_texels(ref,atlas)
@@ -231,21 +235,22 @@ static func shade(points:PackedVector3Array,normals:PackedVector3Array,faces:Pac
 				# Soft fold across the ball of the opposed thumb.
 				var fold:=exp(-pow((wrapf(sector-1.6,-8.,8.)+.74*s)/.87,2.))
 				var top:=1.-smoothstep(2.,4.,s)
-				light*=1.+.314*ink-.175*fold*top
+				light*=1.+.247*ink-.127*fold*top
 			elif thumb:
 				var tx:=clampf(92.+offset*19.,8.,175.)
 				var ty:float=THUMB_Y[s-5]
 				var margin:=thumb_nail(tx-92.,ty).w
 				nail=margin>0.
 				st=(Vector2(tx,356.+ty)+Vector2(.5,.5))/SHEET
-				ink=smoothstep(5.,7.,s)*(1.-smoothstep(12.,15.,s))*(1.-smoothstep(2.2,4.37,arc))*.998
+				# Cover both sides of the open thumb's cuticle seam. The
+				# underlying atlas has different exposure on the two sides.
+				ink=smoothstep(5.,7.,s)*(1.-smoothstep(12.,15.,s))*(1.-smoothstep(2.78,4.46,arc))
 				light*=1.+.08*smoothstep(-6.,9.,margin)
 				var pinch:=exp(-pow((s-8.)/.78,2.))
 				var dome:=exp(-pow((s-5.3)/1.08,2.))
 				light*=1.-.113*pinch*smoothstep(.35,2.8,arc)-.05*dome
 				var bend:=exp(-pow((s-6.85)/1.07,2.))*(1.-smoothstep(1.86,3.98,arc))
-				colors[i]*=Color(1.,1.-.124*bend,1.-.186*bend,1.)
-				light*=1.+ink*(.515+.225*smoothstep(7.,10.,s))+.148*bend
+				light*=1.+ink*(.50+.18*smoothstep(7.,10.,s))+.083*bend
 			else:
 				var plate:=pow(arc/1.63,2.)+pow((s-11.05)/1.94,2.)
 				nail=plate<1.03
@@ -276,5 +281,6 @@ static func shade(points:PackedVector3Array,normals:PackedVector3Array,faces:Pac
 		# vertex shader before interpolating the fractional coordinates.
 		assert(st.x>0. and st.x<1. and st.y>0. and st.y<1.)
 		var data:=st+Vector2(roundf(light*255.),roundf(ink*255.))
+		if i>=first+4*DIGIT and floorf(data.y)>114.:data.x=-data.x
 		if nail:data.y=-data.y
 		secondary[i]=data

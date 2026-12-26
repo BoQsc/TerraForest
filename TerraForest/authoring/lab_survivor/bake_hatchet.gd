@@ -27,38 +27,23 @@ var neighbours:Array[PackedInt32Array]=[]
 const FINGER_SEGMENTS:=[0,0,1,2,3,3,3,4,5,6,7,7,7,7,7]
 const THUMB_SEGMENTS:=[0,0,1,2,2,3,4,5,5,6,6,6,6,6,6]
 const BONES:=[
-	[Vector3(-.042,-.13,-.995),Vector3(.015,-.693,-.72),Vector3(.066,-.955,-.32),
+	[Vector3(.071,-.125,-.995),Vector3(.015,-.693,-.72),Vector3(.066,-.955,-.32),
 		Vector3(.092,-.998,-.042),Vector3(.146,-.944,.34),Vector3(.11,-.75,.66),
-		Vector3(.08,-.547,.864),Vector3(.01,-.043,.999)],
+		Vector3(.08,-.547,.864),Vector3(.080,-.203,.995)],
 	[Vector3(-.044,-.112,-.992),Vector3(-.027,-.698,-.726),Vector3(.028,-.954,-.302),
 		Vector3(.019,-.998,-.025),Vector3(-.053,-.946,.349),Vector3(-.085,-.748,.669),
 		Vector3(-.124,-.604,.86),Vector3(-.153,-.29,.987)],
-	[Vector3(.024,-.197,-.982),Vector3(.025,-.751,-.65),Vector3(-.02,-.947,-.317),
+	[Vector3(-.166,-.164,-.974),Vector3(.025,-.751,-.65),Vector3(-.02,-.947,-.317),
 		Vector3(-.073,-.987,.081),Vector3(-.23,-.937,.305),Vector3(-.264,-.774,.611),
 		Vector3(-.302,-.673,.79),Vector3(-.268,-.336,.978)],
-	[Vector3(.106,-.567,-.817),Vector3(-.039,-.856,-.522),Vector3(-.125,-.969,-.202),
-		Vector3(-.28,-.96,.14),Vector3(-.38,-.8,.534),Vector3(-.37,-.643,.729),
-		Vector3(-.349,-.517,.825),Vector3(-.264,-.37,.955)],
+	[Vector3(-.204,-.441,-.9),Vector3(-.188,-.849,-.56),Vector3(-.23,-.946,-.256),
+		Vector3(-.24,-.97,.10),Vector3(-.38,-.8,.534),Vector3(-.37,-.643,.729),
+		Vector3(-.349,-.517,.825),Vector3(-.254,-.502,.938)],
 	# Thumb. The last link turns in towards the middle finger pad.
 	[Vector3(-.316,.45,-.828),Vector3(-.186,.749,-.64),Vector3(-.12,.885,-.416),
-		Vector3(.337,.93,-.068),Vector3(.563,.797,.169),Vector3(.598,.781,.217),
-		Vector3(.57,.781,.272)]]
-const SEAT:=[Vector3(-32,-3.5,-17.35),Vector3(-9.2,-3.91,-17.71),
-	Vector3(12,-3.85,-17.5),Vector3(30.5,-5.7,-15.64),Vector3(-32.72,-25.5,-33.95)]
-# Half breadth (between neighbours) and thickness (from wood to nail)
-# measured independently at the webs, condyles, flats and distal pads.
-const BREADTH:=[
-	[10.6,10.95,11.35,11.5,11.,10.54,10.38,11.43,11.33,10.3,9.85,9.4,8.35,6.35,3.8],
-	[11.1,11.45,11.68,11.85,11.35,10.95,10.7,10.6,10.65,10.25,9.95,9.6,8.4,6.55,3.9],
-	[9.2,9.3,10.9,11.1,10.7,10.35,10.05,10.2,10.,9.55,9.3,8.9,7.9,6.15,3.65],
-	[9.2,9.72,10.05,9.6,9.15,8.95,8.65,8.7,8.5,8.35,8.25,7.9,7.15,5.55,3.4],
-	[22,19.8,17.1,14.4,12.76,12.15,12.87,12.3,11.06,10.45,10.2,10,9.3,7.27,4.2]]
-const DEPTH:=[
-	[10.9,10.65,10.93,11.5,10.4,8.85,8.78,10.02,10.37,9.43,8.35,8.28,7.05,5.1,2.95],
-	[11.55,11.12,11.55,12.16,11.15,9.4,9.2,10.14,10.52,9.36,8.85,8.36,7.15,5.35,3.2],
-	[10.95,10.27,10.65,11.28,10.3,8.9,8.68,9.3,9.86,8.86,8.13,7.95,6.9,4.92,2.92],
-	[9.8,9.3,9.65,9.5,8.69,7.87,7.65,8.18,8.5,7.9,7.3,7.18,6.1,4.35,2.7],
-	[20,19.6,18.3,15.5,13.3,12.3,12.28,11.2,9.92,9.15,9.4,9.68,8.52,6.45,3.8]]
+		Vector3(.082,.997,.016),Vector3(.375,.926,.135),Vector3(.665,.707,.236),
+		Vector3(.807,.518,.351)]]
+const SEAT:=[Vector3(-28.35,-3.18,-16.31),Vector3(-11.75,-4.05,-17.35),Vector3(4.05,-5.24,-16.44),Vector3(17.66,-5.5,-14.53),Vector3(-31.15,-24.3,-34.24)]
 const ROLL:=[
 	[-10.,-9.,-8.],[-4.,-3.,6.],[1.,8.,14.],[7.,14.,18.]]
 
@@ -177,17 +162,45 @@ const SADDLE:=[Vector3(-17,-62,-22),Vector3(-14,-54,-30),Vector3(-14,-42,-34),
 	Vector3(-36,-58,9),Vector3(-33,-62,3),Vector3(-30,-65,-6),
 	Vector3(-23,-65,-15)]
 
+# Use the actual 05B skin as the bind shape. The corrected index has twice
+# the circumference samples and extra joint bands. Sample it at the same
+# landmarks as the other fingers so the unsplit web and 75 links stay intact.
+var index_fit:Index
+
+func section(d:int,k:int)->PackedVector3Array:
+	var ring:=PackedVector3Array()
+	var first:=ROOT+d*Rest.DIGIT+k*N
+	if d!=0 or k==0:
+		ring=rest.slice(first,first+N)
+	else:
+		var row:=1
+		while row+1<Index.PROFILE.size() and Index.PROFILE[row].x<Rest.SECTIONS[k]:row+=1
+		var weight:=inverse_lerp(Index.PROFILE[row-1].x,Index.PROFILE[row].x,Rest.SECTIONS[k])
+		for j in N:
+			var sector:=((j+N-6)%N)*2
+			var i:=index_fit.start+row*Index.STRIDE+sector
+			ring.append(index_fit.points[i-Index.STRIDE].lerp(index_fit.points[i],weight))
+	var mid:=Vector3.ZERO
+	for v in ring:mid+=v/N
+	# Recover an orthonormal frame from the sides of each section.
+	# This preserves the flatter nail, asymmetric pulp and dorsal tendons.
+	var side:=ring[14].direction_to(ring[6])
+	var back:=(ring[10]-ring[2]).slide(side).normalized()
+	for j in N:
+		var off:=(ring[j]-mid)*1000.
+		ring[j]=Vector3(off.dot(side),off.dot(back),0.)
+	return ring
+
 func shape_digit(d:int)->void:
 	var path:=paths[d]
 	var first:=ROOT+d*Rest.DIGIT
-	var thumb_pad:=d==4
 	for k in 15:
 		var t:float=Rest.SECTIONS[k]
-		var span:=3 if thumb_pad and k<4 else 2
-		var along:=(path[mini(k+span,15)]-path[maxi(k-span,0)]).normalized()
+		var span:=3 if d==4 and k<4 else 2
+		var along:=path[maxi(k-span,0)].direction_to(path[mini(k+span,15)])
 		var width:=Vector3.RIGHT.slide(along).normalized()
 		var dorsal:=width.cross(along)
-		if thumb_pad:
+		if d==4:
 			dorsal=Vector3(-1.,-.51,0.).lerp(Vector3(-.38,-.55,-1.),smoothstep(.10,.65,t)).slide(along).normalized()
 			width=dorsal.cross(along)
 		else:
@@ -195,55 +208,36 @@ func shape_digit(d:int)->void:
 			twist=lerpf(twist,ROLL[d][2],smoothstep(.48,.92,t))
 			width=width.rotated(along,deg_to_rad(twist))
 			dorsal=width.cross(along)
+		var ring:=section(d,k)
 		var mean:=Vector3.ZERO
 		for j in N:
-			var i:=first+k*N+j
-			var a:float=(j-14+lerpf(3.,.31,smoothstep(.17,.715,t)) if thumb_pad else j-10)*TAU/N
-			if thumb_pad:
-				a-=.26*sin(a)*smoothstep(.65,.83,t)
+			var local:=ring[j]
+			var p:=path[k]
+			if d==4:
+				# Rotate the pad to oppose the index. The sixteen shared
+				# vertices at the base stay attached to the thumb saddle.
+				var a:=(4.-lerpf(3.,.31,smoothstep(.17,.715,t)))*TAU/N
+				var uv:=Vector2(local.x,local.y).rotated(-a)
+				# Counter the width lost when the two sides of the web
+				# close. The section settles against the palm below.
+				var support:=1.+.227*exp(-pow((k-3.9)/1.20,2.))
+				p+=(width*(-uv.x)+dorsal*uv.y)*support
+				if k<4:p=p.lerp(SADDLE[j]+path[k]-path[0],1.-smoothstep(0.,3.9,k))
 			else:
-				# Concentrate sections over the outside of the bend.
-				a-=.286*sin(a)*exp(-pow((k-2.7)/1.86,2.))
-			var side:=sin(a)*(1. if thumb_pad else -1.)
-			var h:=cos(a)
-			# The tendons lie close to the back of the joint. The opposing
-			# pulp spreads to either side as it presses onto the handle.
-			var bulge:=smoothstep(.30,.5,t)*(1.-smoothstep(.71,.91,t))
-			side=signf(side)*pow(absf(side),.87-.13*bulge)
-			var dorsal_exponent:=.82 if thumb_pad else .966
-			var depth:=signf(h)*pow(absf(h),dorsal_exponent if h>=0. else .95)
-			var joint:=exp(-pow((k-3.)/.91,2.))+exp(-pow((k-7.9)/.90,2.))
-			if thumb_pad:joint=exp(-pow((k-5.3)/.97,2.))
-			if h>0.:
-				var condyle:=exp(-pow((absf(side)-.48)/.25,2.))
-				var tendon:=exp(-pow((side-.10)/.32,2.))
-				depth+=h*(.065*joint*condyle+.052*(1.-joint)*tendon)
-				var nail:=smoothstep(.755,.856,t)*smoothstep(.28,.65,h)
-				depth=lerpf(depth,1.-.295*side*side,nail)
-				depth+=nail*.082*exp(-pow((absf(side)-.70)/.13,2.))
-				if k==9:depth-=.055*h
-			else:
-				depth*=.82 if thumb_pad and k<6 else (1.14 if thumb_pad else 1.03)
-			var across:float=BREADTH[d][k]*side
-			var out:float=DEPTH[d][k]*depth
-			if not thumb_pad:
-				# Sweep the two knuckles in different directions. The joints
-				# widen outwards, the shaft between them stays much shallower.
-				var ulnar:float=[.23,.41,-.09,-.46][d]
-				var crest:=exp(-pow((k-2.84-side*ulnar)/1.65,2.))
-				var distal:=exp(-pow((k-8.24+side*.28)/1.37,2.))
-				var tendon:=exp(-pow((k-5.3)/1.33,2.))
-				var power:float=[1.19,1.79,1.04,.96][d]
-				var outer:float=pow(maxf(0.,h),1.27)
-				var breadth:float=[1.127,1.116,1.097,1.086][d]
-				across*=lerpf(breadth,1.025,smoothstep(5.,10.,k))*(1.+.08*crest+.128*distal-.022*tendon)
-				out+=power*outer*(5.72*crest+3.64*distal-.64*tendon)
-				out+=outer*side*(1.29*crest-1.18*distal)*power
-			var p:=path[k]+width*across+dorsal*out
-			if thumb_pad and k<4:
-				p=p.lerp(SADDLE[j]+path[k]-path[0],1.-smoothstep(0.,3.9,k))
+				# The sides flatten slightly where neighbouring pads press
+				# together. Fold the skin over each hinge without inflating
+				# whole segments of the digit.
+				var u:=local.x
+				var v:=local.y
+				var ridge:=exp(-pow((k-2.85+.034*u)/1.21,2.))
+				var end:=exp(-pow((k-7.52-.031*u)/1.12,2.))
+				var extensor:=smoothstep(.9,7.,v)
+				var high:=smoothstep(.05,.7,t)
+				var relief:=1.86*ridge+1.11*end-.28*exp(-pow((k-5.)/1.21,2.))
+				var shift:=extensor*(1.52*ridge-.88*end)
+				p+=width*u*(1.+.066*(1.-high))+dorsal*(v+extensor*relief)+along*shift
 			mean+=p/N
-			place(i,p)
+			place(first+k*N+j,p)
 		for j in N:points[first+k*N+j]+=axes*(path[k]-mean)*.001
 	place(first+240,path[-1])
 
@@ -296,6 +290,27 @@ func thenar()->void:
 			var q:Array=row[j]
 			points[origin+j]=Vector3.RIGHT*q[0]+across*q[1]+relief*q[2]
 
+# Follow the open metacarpals into the grasp. Carry the original wrist
+# around the curve of the hand. Allow more motion in the thumb pad than
+# along the little-finger edge, and leave the contact patch to the solver.
+func flex_palm()->void:
+	for i in range(440,787):
+		var raw:=rest[i]*1000.
+		var bent:=OFFSET+axes*points[i]
+		var flex:=smoothstep(-7.,42.,raw.y)
+		var pad:=smoothstep(-4.,19.,-raw.z)
+		var thumb:=smoothstep(-17.,23.,-raw.x)
+		var end:=1.-smoothstep(28.,70.,raw.y)
+		var begin:=smoothstep(-16.,2.,raw.y)
+		var anchor:=raw
+		anchor.y+=raw.z*.156*flex
+		anchor.z-=flex*(16.-10.*pad)
+		var influence:=lerpf(.87,.41-.25*thumb,pad)
+		influence=lerpf(influence,.74,1.-smoothstep(-4.,20.,raw.y))
+		influence*=1.-thumb*smoothstep(12.,32.,raw.y)*(1.-smoothstep(.0,12.,raw.z))*.64
+		bent=bent.lerp(anchor,begin*end*influence)
+		points[i]=axes.transposed()*(bent-OFFSET)
+
 # Fill the first web into the inside of the opposition fold. Let
 # the central rows carry most of the compressed tissue so it joins
 # the heel progressively and thins towards the fingertip.
@@ -312,7 +327,7 @@ func opposed_web()->void:
 func round_thumb()->void:
 	var thumb:=ROOT+4*Rest.DIGIT
 	const ARCH:=[Vector2i(516,521),Vector2i(556,561),Vector2i(595,601),
-		Vector2i(634,640),Vector2i(674,677),Vector2i(711,714),Vector2i(748,751)]
+		Vector2i(634,643),Vector2i(674,677),Vector2i(711,714),Vector2i(748,751)]
 	var sides:=PackedInt32Array()
 	for span in ARCH:
 		for i in range(span.x,span.y):sides.append(i)
@@ -431,7 +446,7 @@ func fit_sample(x:Vector3,palm_faces:Array[Vector3i],targets:Array[Seat])->void:
 	seat.n=delta.normalized()
 	seat.tri=support
 	seat.weights=at
-	seat.goal=seat.n.dot(x)+.214+.035*best
+	seat.goal=seat.n.dot(x)+.173+.028*best
 	targets.append(seat)
 
 func shape_seats(faces:PackedInt32Array,finish:bool=false)->void:
@@ -470,7 +485,7 @@ func shape_seats(faces:PackedInt32Array,finish:bool=false)->void:
 				delta[idx]+=seat.n*(gap*influence)
 				weight[idx]+=influence
 		for i in range(632,812):
-			if finish and not ((i>=685 and i<693) or (i>=722 and i<730) or (i>=760 and i<767)):continue
+			if finish and not ((i>=677 and i<693) or (i>=714 and i<730) or (i>=751 and i<767) or (i>=790 and i<800)):continue
 			var carry:=Vector3.ZERO
 			for b in neighbours[i]:carry+=points[b]-relaxed[b]
 			carry/=neighbours[i].size()
@@ -509,51 +524,6 @@ func ease_palm(faces:PackedInt32Array,planes:Array[Plane])->void:
 			seat_fingers(faces)
 			seat_wood(faces,planes)
 
-# A closed fingertip is an asymmetric pad with a thin, gently convex
-# nail. The nail turns under before the end of the pad. Sculpt a whole
-# section at once so the free edge never becomes a projecting corner.
-func nail_beds()->void:
-	for d in 5:
-		var thumb:=d==4
-		var base:=ROOT+d*Rest.DIGIT
-		var c:=paths[d]
-		var along:=c[10].direction_to(c[15])
-		var across:=Vector3.RIGHT.slide(along).normalized()
-		var outward:=across.cross(along)
-		if thumb:
-			outward=Vector3(-.38,-.55,-1.).slide(along).normalized()
-			across=outward.cross(along)
-		else:
-			across=across.rotated(along,deg_to_rad(ROLL[d][2]))
-			outward=across.cross(along)
-		var unit:float=[.966,1.,.945,.84,.963][d]
-		var centre:=13.68 if thumb else 10.
-		var breadth:Array=[10.64,10.51,10.78,9.7,6.4,3.4] if thumb else [10.5,10.2,9.65,8.38,6.45,3.67]
-		var thickness:Array=[8.13,8.85,9.24,8.23,5.53,3.03] if thumb else [8.71,8.32,7.9,7.13,5.63,3.15]
-		var setback:Array=[0.,.22,.31,.38,.5,.31] if thumb else [0.,.08,.21,.56,.77,.41]
-		for k in range(9,15):
-			var r:=k-9
-			var touch:float=[.47,.78,.96,.985,1.,1.][r] if thumb else [.16,.65,.9,.98,1.,1.][r]
-			for j in N:
-				var arc:=wrapf(j-centre,-8.,8.)
-				var theta:=arc*TAU/N
-				var x:=sin(theta)
-				var h:=cos(theta)
-				var side:=x*(1. if thumb else -1.)
-				var edge:=absf(side)
-				var contour:=1.-smoothstep(.42,.91,edge)
-				var nail:=contour*smoothstep(0.,.35,h)
-				var width:float=breadth[r]*unit
-				var depth:float=thickness[r]*unit
-				# Full lateral pulp, short rounded lip, and shallow cuticle.
-				var u:=side*width*(1.+.065*absf(h))
-				var v:=h*depth*(1.+.12*side*side)
-				v=lerpf(v,depth*(1.-.32*side*side),nail)
-				v+=nail*(.28*exp(-pow((r-2.)/1.61,2.))-.50*exp(-pow((r-.4)/.8,2.)))
-				var back:float=setback[r]*h+.22*edge*edge
-				var i:=base+k*N+j
-				points[i]=points[i].lerp(c[k]+across*u+outward*v-along*back,touch)
-
 # Rings 5..14 run from the knuckle to the terminal pad. Give the
 # compressed pulp and the shallow nail bed separate profiles. U and V
 # trace the 16 sectors of a ring starting beside the nail. The pressure
@@ -561,14 +531,9 @@ func nail_beds()->void:
 func thumb_profile()->void:
 	var path:=paths[4]
 	var first:=ROOT+4*Rest.DIGIT
-	const WIDTH:=[11.5,12.12,11.86,11.69,11.52,10.73,9.53,7.99,5.51,3.24]
-	const DORSAL:=[10.81,10.62,10.54,9.78,8.65,8.73,9.13,10.83,6.93,3.54]
-	const PULP:=[11,10.9,10.55,9.87,9.12,8.44,7.28,5.95,4.59,2.44]
 	# Longitudinal offset of the bed and height of the cuticle margins.
 	const REACH:=[0,0,0,-.08,.22,.71,1.65,2.05,.75,.13]
 	const WALL:=[0,0,0,.04,.55,.49,.42,.18,0,0]
-	const U:=[.773,.944,1.,.865,.582,.242,-.146,-.523,-.828,-.997,-.959,-.795,-.608,-.205,.211,.594]
-	const V:=[.718,.431,.027,-.423,-.791,-1.01,-1.04,-.889,-.582,-.151,.312,.676,.896,.992,.993,.9]
 	# Smooth the ridge where the web passes over the metacarpal.
 	for pass_index in 3:
 		var old:=points.duplicate()
@@ -587,25 +552,35 @@ func thumb_profile()->void:
 		var r:=k-5
 		var along:=path[k-1].direction_to(path[k+1])
 		along=along.lerp(terminal,smoothstep(5.,8.,k)).normalized()
-		var up:=Vector3(-.41,-.66,-1).lerp(Vector3(-.383,-.21,-1),smoothstep(5.,9.,k)).slide(along).normalized()
+		var up:=Vector3(-.41,-.66,-1).lerp(Vector3(-.367,-.28,-1),smoothstep(5.,9.,k)).slide(along).normalized()
 		var across:=up.cross(along)
 		var bed:=smoothstep(7.,9.,k)*(1.-smoothstep(12.,14.,k))
 		var distal:=smoothstep(10.,12.,k)
+		# Oppose the original 05B section in the nail plane. Keep its
+		# width and pulp. Only flatten the top under the cuticle.
+		var profile:=section(4,k)
+		var width:=0.
+		var height:=0.
 		for j in N:
-			var u:float=U[j]
-			var v:float=V[j]
+			var local:=Vector2(profile[j].x,profile[j].y).rotated((10.-GripSkin.THUMB_X)*TAU/N)
+			profile[j]=Vector3(-local.x,local.y,0.)
+			width=maxf(width,absf(local.x))
+			height=maxf(height,local.y)
+		for j in N:
+			var u:=profile[j].x/width
+			var v:=profile[j].y/height
 			var side:=absf(u)
 			var knuckle:=exp(-pow((k-6.64+.37*u)/.96,2.))
 			var fold:=exp(-pow((k-7.91+.28*u)/.63,2.))
 			var ridge:=exp(-pow((side-.69)/.26,2.))
 			var edge:=exp(-pow((side-.80)/.14,2.))
-			var x:float=u*(WIDTH[r]+.32*knuckle-.14*fold)
+			var x:=profile[j].x+u*(.42*knuckle-.14*fold)
 			var h:=maxf(0.,v)
 			var z:=0.
-			var y:float=PULP[r]*v
+			var y:=profile[j].y
 			if v>0.:
 				var nail:=lerpf(v,1.-.13*u*u,smoothstep(.42,.855,v)*bed)
-				y=DORSAL[r]*nail+h*(2.27*knuckle*ridge-.45*fold+WALL[r]*edge)
+				y=height*nail+h*(2.27*knuckle*ridge-.45*fold+WALL[r]*edge)
 				x-=h*bed*.25
 				z=h*(REACH[r]+bed*(.91*pow(1.-side,2.)-.42*side*side))
 			else:
@@ -628,7 +603,7 @@ func thumb_profile()->void:
 				var prev:=first+k*N+(j+N-1)%N
 				var arc:=(old[next]+old[prev])*.5
 				var edge:=(old[i+N]+old[i-N])*.5
-				var weight:=(1.-smoothstep(.48,.91,V[j]))*smoothstep(9.,12.,k)
+				var weight:=(1.-smoothstep(.48,.91,cos((j-GripSkin.THUMB_X)*TAU/N)))*smoothstep(9.,12.,k)
 				points[i]=old[i].lerp(arc.lerp(edge,.56),weight*.54)
 		restore_centres()
 	straighten_folds()
@@ -687,7 +662,7 @@ func knuckles()->void:
 				var i:=first+k*N+j
 				var weight:=exp(-pow((j-10.)/2.5,2.))
 				var bulge:=exp(-pow((k-2.65)/1.01,2.))
-				var offset:float=[2.1,2.54,2.05,1.58][d]*weight
+				var offset:float=[.77,1.14,.91,.62][d]*weight
 				var n:=points[i]-paths[d][k]
 				points[i]+=offset*n.normalized()*(bulge+.91*exp(-pow(k/.75,2.)))
 	# Continue the fifth metacarpal over the ulnar edge. The tendon
@@ -1102,7 +1077,7 @@ func soften_webs()->void:
 # compressed face of a joint. Project onto a dihedral limit, sharing
 # displacement according to how much each of the four vertices
 # contributes to the fold. A large neighbour cannot invert a small one.
-func round_webs(edges:Array[Vector4i],faces:PackedInt32Array,planes:Array[Plane],passes:int=17)->void:
+func round_webs(edges:Array[Vector4i],faces:PackedInt32Array,planes:Array[Plane],passes:int=17,with_seats:=false)->void:
 	for repeat in passes:
 		for e in edges:
 			var edge:=points[e.y]-points[e.x]
@@ -1126,7 +1101,7 @@ func round_webs(edges:Array[Vector4i],faces:PackedInt32Array,planes:Array[Plane]
 			var limit:=-.45 if web else -.73
 			# The outer side of the little finger is exposed.
 			const LITTLE:=ROOT+3*Rest.DIGIT
-			if e.x>=LITTLE+5 and e.x<=LITTLE+11:limit=-.712
+			if e.x>=LITTLE+5 and e.x<=LITTLE+11:limit=-.729
 			if facing<limit:continue
 			var ga:=(right-left*facing)/maxf(.001,u.length())
 			var gb:=(left-right*facing)/maxf(.001,v.length())
@@ -1152,6 +1127,7 @@ func round_webs(edges:Array[Vector4i],faces:PackedInt32Array,planes:Array[Plane]
 					var axis:=contact_axis(a,b,32,32,near[0].direction_to(near[1]))
 					separate_bands(a,b,32,32,axis)
 		settle_pads(true)
+		if with_seats:seat_fingers(faces)
 		seat_wood(faces,planes)
 		restore_centres()
 
@@ -1179,6 +1155,42 @@ func touch_webs(faces:PackedInt32Array)->void:
 				points[i]+=closest.normalized()*minf(.62,dist-.20)*(1.-smoothstep(.85,1.6,dist))
 	restore_centres()
 
+# Let the width of the palm roll over the fifth knuckle and the
+# thumb saddle. Fair only exposed regions, keeping the compressed web
+# and the bone centres fixed when the fingers fold around the wood.
+func fair_rim()->void:
+	var thumb:=ROOT+4*Rest.DIGIT
+	var little:=ROOT+3*Rest.DIGIT
+	var skin:=PackedInt32Array()
+	for span in [Vector2i(516,521),Vector2i(555,561),Vector2i(594,603),
+			Vector2i(634,643),Vector2i(887,895)]:
+		for i in range(span.x,span.y):skin.append(i)
+	for k in 3:
+		for i in range(-6,2):skin.append(thumb+k*N+posmod(i,N))
+		for i in range(5,15):skin.append(little+k*N+i)
+	# Lower the free edge into the web where the skin doubles back
+	# around the fifth knuckle. The palm side stays in contact.
+	for k in 3:
+		for j in range(8,16):
+			var weight:=exp(-pow((j-11.98)/1.5,2.))*exp(-pow(k/1.04,2.))
+			points[little+k*N+j]+=axes.transposed()*Vector3(1.35,-3.15,-.38)*weight
+	# Roll the outside of the first metacarpal into the forearm.
+	for k in 3:
+		for j in range(10,16):
+			var weight:=exp(-pow((j-13.)/1.7,2.))*exp(-pow(k/1.06,2.))
+			points[thumb+k*N+j]+=axes.transposed()*Vector3(4.35,1.56,-.28)*weight
+	restore_centres()
+	var start:=points.duplicate()
+	for it in 5:
+		var old:=points.duplicate()
+		for i in skin:
+			var change:=Vector3.ZERO
+			for b in neighbours[i]:change+=old[b]-old[i]
+			change/=neighbours[i].size()
+			var f:=.31 if i>=thumb or i<887 else .14
+			points[i]+=(change*f+(start[i]-old[i])*.14).limit_length(.8)
+		restore_centres()
+
 # Alternating projection keeps wood clearance and pad compression in balance.
 # Work from the largest changes to the smallest, restoring joint lengths
 # after each pass. The loop counts apply to the study mesh only.
@@ -1194,6 +1206,7 @@ func fit_contact(faces:PackedInt32Array)->bool:
 			points[i].x-=side*(.21 if d>=2 else .12)
 			if d>=2:points[i].z-=side*(0.45 if d==2 else 0.31)
 	thenar()
+	flex_palm()
 	opposed_web()
 	restore_centres()
 	blend_heel()
@@ -1222,7 +1235,6 @@ func fit_contact(faces:PackedInt32Array)->bool:
 		restore_centres()
 	for j in 28:
 		if j in [0,5,12]:roll_joints()
-		if j in [6,12,16,19]:nail_beds()
 		if j in [17,20]:roll_folds(edges)
 		if j in [15,18]:contour()
 		if j<12 or j in [17,19]:pad_pressure(resting)
@@ -1243,6 +1255,7 @@ func fit_contact(faces:PackedInt32Array)->bool:
 	seat_fingers(faces)
 	seat_wood(faces,planes)
 	restore_centres()
+	fair_rim()
 	close_webs()
 	round_webs(edges,faces,planes)
 	shape_seats(faces)
@@ -1263,11 +1276,14 @@ func fit_contact(faces:PackedInt32Array)->bool:
 	seat_wood(faces,planes)
 	restore_centres()
 	# Maintain the open web above the index pad.
-	points[788]+=Vector3(-0.9,-3.1,-0.5)
+	points[788]+=Vector3(-1.6,-5.6,-.72)
 	touch_webs(faces)
 	round_webs(edges,faces,planes)
 	touch_webs(faces)
-	round_webs(edges,faces,planes,5)
+	round_webs(edges,faces,planes,5,true)
+	seat_fingers(faces)
+	seat_wood(faces,planes)
+	restore_centres()
 	for i in points.size():place(i,points[i])
 	return check_folds(edges)
 
@@ -1315,15 +1331,19 @@ func palm_chart()->void:
 		palm_uv[i]=(pixel-origin)/size
 	# Continue the web for four bands. The last carries zero palm weight
 	# but valid coordinates so no transition triangle reads a dummy UV.
-	const ROWS:=[674.,637.,598.,561.,515.,494.,477.,459.,458.,463.,467.,790.,783.,766.,731.,702.]
-	const MASK:=[1.,1.,1.,.98,.75,.30,.05,0.,0.,0.,0.,0.,.23,.69,.97,1.]
-	const EDGE:=[389.,405.,420.,430.,437.]
-	const PRESSURE:=[.98,.93,.80,.46,0.]
+	const ROWS:=[665.,627.,591.,557.,515.,494.,477.,459.,458.,463.,467.,715.,712.,709.,702.,689.]
+	const MASK:=[1.,1.,1.,.98,.75,.30,.05,0.,0.,0.,0.,0.,.12,.47,.86,1.]
+	const EDGE:=[379.,398.,416.,430.,437.]
+	const PRESSURE:=[.98,.88,.57,.17,0.]
 	for k in 5:
 		for j in N:
 			var i:=ROOT+4*Rest.DIGIT+k*N+j
-			var y:float=lerpf(ROWS[j],620.,k*.045)-k*3.
-			palm_uv[i]=(Vector2(EDGE[k],y)-origin)/size
+			# Carry the crease from wrist to thumb in one direction. The
+			# radial side of the web already occupies x=375 on the palm.
+			var radial:=1.-smoothstep(0.,3.8,absf(wrapf(j-13.,-8.,8.)))
+			var y:float=lerpf(ROWS[j],597.,k*.062)-k*3.
+			var x:float=EDGE[k]+radial*(10.-2.5*k)
+			palm_uv[i]=(Vector2(x,y)-origin)/size
 			colors[i].a=1.-PRESSURE[k]*MASK[j]
 
 # Verify the entire baked surface before publishing. Neighbouring
@@ -1399,24 +1419,31 @@ func matches_existing(mesh:ArrayMesh)->bool:
 
 func _initialize()->void:
 	var lib:=load("res://.build/survivor-study.res") as MeshLibrary
-	if not lib or lib.find_item_by_name("HandR")<0 or lib.find_item_by_name("GripR")<0:
-		push_error("Build the study survivor and its two right-hand meshes first.")
+	if not lib or lib.find_item_by_name("HandR")<0:
+		push_error("Build the study survivor and its open right hand first.")
 		quit(1)
 		return
 	var open:=Rest.fit(lib.get_item_mesh(lib.find_item_by_name("HandR")),true)
-	var fit:=Index.new()
-	fit.thumb_skin(fit.build(open))
-	var grip:=lib.get_item_mesh(lib.find_item_by_name("GripR"))
-	var arrays:=grip.surface_get_arrays(0)
-	var source:=open.surface_get_arrays(0)
-	rest=source[Mesh.ARRAY_VERTEX]
-	if rest.size()!=ROOT+5*Rest.DIGIT or arrays[Mesh.ARRAY_VERTEX].size()!=rest.size():
+	index_fit=Index.new()
+	index_fit.thumb_skin(index_fit.build(open))
+	var arrays:=open.surface_get_arrays(0)
+	rest=arrays[Mesh.ARRAY_VERTEX]
+	if rest.size()!=ROOT+5*Rest.DIGIT:
 		push_error("The 05B hand topology has changed. Check the palm landmarks before baking.")
 		quit(1)
 		return
+	# Match the direction expected by the contact solver and the shared
+	# thumb seam. Winding is restored before creating the final mesh.
+	var skin:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+	for i in range(0,skin.size(),3):
+		var a:=skin[i]
+		skin[i]=skin[i+1]
+		skin[i+1]=a
+	arrays[Mesh.ARRAY_INDEX]=skin
 	points=rest.duplicate()
-	normals=source[Mesh.ARRAY_NORMAL]
+	normals=arrays[Mesh.ARRAY_NORMAL]
 	colors=arrays[Mesh.ARRAY_COLOR]
+	for i in range(ROOT,colors.size()):colors[i].a=1.
 	palm_uv.resize(points.size())
 	palm_uv.fill(Vector2(.5,.5))
 	for d in 5:paths.append(digit_path(d))
@@ -1448,8 +1475,15 @@ func _initialize()->void:
 	arrays[Mesh.ARRAY_VERTEX]=points
 	arrays[Mesh.ARRAY_NORMAL]=normals
 	arrays[Mesh.ARRAY_COLOR]=colors
-	fit.grip_skin.apply(arrays)
-	for i in fit.grip_skin.duplicates:palm_uv.append(palm_uv[i])
+	# The open skin has separate exposure corrections on each side of
+	# the cut. Where the palm covers that seam, both copies must use
+	# the same light and tint, as on the thumbnail.
+	for i in index_fit.grip_skin.web:
+		if floorf(palm_uv[i].y)>114.:
+			var exposure:=palm_uv[i].x
+			palm_uv[i].x=-(roundf(floorf(exposure)*.89)+fposmod(exposure,1.))
+	index_fit.grip_skin.apply(arrays)
+	for i in index_fit.grip_skin.duplicates:palm_uv.append(palm_uv[i])
 	arrays[Mesh.ARRAY_TEX_UV2]=palm_uv
 	faces=arrays[Mesh.ARRAY_INDEX]
 	faces.reverse()

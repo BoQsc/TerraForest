@@ -22,15 +22,15 @@ open [yard.study.tscn](yard.study.tscn) with **F6**. Choose the human
 with **P**, first person with **V** and raised hands with **F** if needed.
 **2** equips the existing TerraForest hatchet. On the forest trail
 (**Alt + 4**), walk with **W**, hold **Shift** to sprint and release both
-to see the wrist settle. Look down at the yard tiles to compare the
-[previous and current thumbs](../../issues/h01-world-controls/README.md#hatchet-thumb-tip).
+to see the wrist settle. Look down at the yard tiles to inspect the thumb.
 Look along the handle to see where the four fingertips meet the palm
 and how the thumb crosses the index and middle fingers.
-Press **8** for empty hands, then **2**
-to check the grip again. The carry pose applies automatically.
-The [grip snapshot](../../issues/h01-world-controls/README.md#hatchet-thumb-tip)
-is unfinished. The palm looks small and rectangular and the curled
-fingers look too uniform compared with the empty hand.
+Press **8** for empty hands, then **2** to check the grip again.
+The [05B grip](../../issues/h01-world-controls/README.md#05b-hatchet-grip)
+applies automatically in the study yard. It uses the open hand's finger
+profiles and carries the tool closer to the camera. For the recorded
+comparison use a 77° vertical FOV, 1.65 m eye height and **H** to hide
+the belt and readout. The grip is awaiting visual review.
 
 The study yard mounts the TerraForest belt when the HUD and native
 inventory are installed. **1–0** or the **wheel** selects a slot.

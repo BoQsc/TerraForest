@@ -5448,6 +5448,54 @@ func check_grip_ink(palm:Texture2D,chart:PackedVector2Array,faces:PackedInt32Arr
 	print("HATCHET skin samples=",count," background=",outside)
 	check(count>9000 and outside==0,"palm, digit creases and nail stay inside skin")
 
+# Equivalent diameter from a ring's oriented area. A straight skeleton
+# alone cannot spot an inflated fingertip or a pinched middle phalanx.
+func band_diameter(skin:PackedVector3Array,start:int,sides:int)->float:
+	var area:=Vector3.ZERO
+	for j in range(1,sides-1):
+		area+=(skin[start+j]-skin[start]).cross(skin[start+j+1]-skin[start])
+	return sqrt(2.*area.length()/PI)
+
+func check_grip_profile(hands:StudyHands,posed:PackedVector3Array)->void:
+	const Fit=StudyHands.IndexFit
+	var open:PackedVector3Array=hands.original.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var index:PackedVector3Array=hands.current.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var root:=open.size()-5*Fit.Rest.DIGIT
+	var hi_res:=open.size()-Fit.FREE+Fit.ROOT+1-Fit.STRIDE
+	var ratios:=PackedFloat32Array()
+	for digit in 5:
+		var ratio:=0.
+		var first:=root+digit*Fit.Rest.DIGIT
+		# Compare the two joints, shafts and first half of the nail bed.
+		# Exclude the compressed web and the tiny end loop of each pad.
+		for k in range(3,12):
+			var start:=first+16*k
+			var width:=band_diameter(open,start,16)
+			if digit==0:
+				# Measure the visible, higher-density 05B index directly.
+				var u:float=Fit.Rest.SECTIONS[k]
+				var row:=1
+				while Fit.PROFILE[row].x<u:row+=1
+				var offset:int=hi_res+row*Fit.STRIDE
+				width=lerpf(band_diameter(index,offset-Fit.STRIDE,Fit.SIDES),band_diameter(index,offset,Fit.SIDES),
+					inverse_lerp(Fit.PROFILE[row-1].x,Fit.PROFILE[row].x,u))
+			var relative:=band_diameter(posed,start,16)/width
+			check(relative>.77 and relative<1.17,"05B phalanges retain individual girth under contact")
+			ratio+=relative/9.
+		ratios.append(snappedf(ratio,.001))
+		check(ratio>.885 and ratio<1.11,"05B digit profile follows the open hand")
+	# Width of the wrist and the two heel bands. A rotated palm can
+	# change depth, but its sides should still be those of the same hand.
+	for row in [480,520,560,600]:
+		var before:=AABB(open[row],Vector3.ZERO)
+		var after:=AABB(posed[row],Vector3.ZERO)
+		for j in 40:
+			before=before.expand(open[row+j])
+			after=after.expand(posed[row+j])
+		check(absf(after.size.x-before.size.x)<.006 and after.size.z<before.size.z*1.35,
+			"wrist retains its breadth and the palm curves into the grip")
+	print("HATCHET 05B mean diameter ratios=",ratios)
+
 func check_grip_surface(hand:MeshInstance3D,tool:MeshInstance3D,eye:Camera3D,hands:StudyHands)->void:
 	check_shared_thumb(hand.mesh,hands,false)
 	var source_count:int=hands.original.surface_get_array_len(0)
@@ -5458,6 +5506,7 @@ func check_grip_surface(hand:MeshInstance3D,tool:MeshInstance3D,eye:Camera3D,han
 	var indices:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
 	const Rest=preload("res://addons/addon_character_calibration/anatomy/hand_rest.gd")
 	check_grip_lengths(hands.original.surface_get_arrays(0)[Mesh.ARRAY_VERTEX],points)
+	check_grip_profile(hands,points)
 	var palm:Texture2D=hand.mesh.surface_get_material(0).get_shader_parameter("palm")
 	const POCKET:=Vector2(336,520)
 	const ORIGIN:=Vector2(112,396)
@@ -5493,6 +5542,7 @@ func check_grip_surface(hand:MeshInstance3D,tool:MeshInstance3D,eye:Camera3D,han
 		if shared.has(points[i]):
 			joined+=1
 			if weight>0.:inner+=1
+			check((chart[i].x<0.)==(weight*255.>114.),"opposed palm covers both sides of the open seam")
 		if weight==0.:continue
 		var pixel:=(coord-coord.floor())*ATLAS/INNER*POCKET
 		check((ORIGIN+pixel).distance_to(original)<.012,"palm chart tapers toward the opposed thumb")
@@ -5505,16 +5555,27 @@ func check_grip_surface(hand:MeshInstance3D,tool:MeshInstance3D,eye:Camera3D,han
 	print("HATCHET thumb web=",joined," blended=",inner)
 	check(joined==16 and inner==9,"shared thumb ring retains all nine palm weights")
 	check(samples>60 and weights[686].a<.1,"palm skin covers the inner hand")
-	# The two wood cross sections on either side of the grip differ by
-	# less than 1 mm. Use the smaller oval to bound the finger clearances.
-	# Measured in the rack shaft frame (cutting direction, blade normal).
-	const RIM:=[Vector2(-10.7,5.4),Vector2(-4.1,8.8),Vector2(4.1,8.8),Vector2(10.7,5.4),
-		Vector2(13.3,0),Vector2(10.7,-5.4),Vector2(4.1,-8.8),Vector2(-4.1,-8.8),
-		Vector2(-10.7,-5.4),Vector2(-13.3,0)]
+	# Fit the actual tapered faces either side of the socket. Moving
+	# the hand along the handle changes its radius and local tangent.
 	var origin:=tool.transform*StudyHands.Hatchet.GRIP
 	var along:=(tool.basis*(StudyHands.Hatchet.UPPER-StudyHands.Hatchet.LOWER)).normalized()
 	var blade_normal:=tool.basis.z.normalized()
 	var edge_axis:=along.cross(blade_normal)
+	var planes:Array[Plane]=[]
+	for surf in tool.mesh.get_surface_count():
+		var wood:=tool.mesh.surface_get_arrays(surf)
+		var xyz:PackedVector3Array=wood[Mesh.ARRAY_VERTEX]
+		var ids=wood[Mesh.ARRAY_INDEX]
+		if ids==null or ids.is_empty():ids=range(xyz.size())
+		for i in range(0,ids.size(),3):
+			var a:Vector3=(tool.transform*xyz[ids[i]]-origin)*1000.
+			var b:Vector3=(tool.transform*xyz[ids[i+1]]-origin)*1000.
+			var c:Vector3=(tool.transform*xyz[ids[i+2]]-origin)*1000.
+			var axis:=Vector3(along.dot(a),along.dot(b),along.dot(c))
+			if axis[axis.min_axis_index()]>=0. or axis[axis.max_axis_index()]<=0.:continue
+			var face:=Plane(a,b,c)
+			planes.append(face if face.d>0. else -face)
+	check(planes.size()==20,"ten pairs of actual shaft triangles cross the grip")
 	var gaps:=PackedFloat32Array()
 	check_grip_contacts(points,indices,roots)
 	# Each nail and its contact shadow travel with the original vertex.
@@ -5525,9 +5586,11 @@ func check_grip_surface(hand:MeshInstance3D,tool:MeshInstance3D,eye:Camera3D,han
 		var lit:=true
 		for i in range(first,first+Rest.DIGIT):
 			var data:=chart[i]
-			lit=lit and data.is_finite() and data.x>1. and data.x<512. and absf(data.y)<256.
+			lit=lit and data.is_finite() and absf(data.x)>1. and absf(data.x)<512. and absf(data.y)<256.
 			var at:=(data.abs()-data.abs().floor())*ATLAS
 			var k:=(i-first)/16
+			check((data.x<0.)==(digit==4 and floorf(absf(data.y))>114.),
+				"closed thumb skin keeps a consistent tint across the open UV seam")
 			if digit==4:
 				if k<5:
 					at=at/INNER*POCKET
@@ -5547,14 +5610,11 @@ func check_grip_surface(hand:MeshInstance3D,tool:MeshInstance3D,eye:Camera3D,han
 		var nearest:=INF
 		for i in range(first,end):
 			var radial:=points[i]-origin
-			var p:=1000.*Vector2(radial.dot(edge_axis),radial.dot(blade_normal))
 			var gap:=-INF
-			for j in RIM.size():
-				var edge:Vector2=RIM[(j+1)%RIM.size()]-RIM[j]
-				gap=maxf(gap,edge.normalized().cross(p-RIM[j]))
+			for face in planes:gap=maxf(gap,face.distance_to(radial*1000.))
 			nearest=minf(nearest,gap)
 		gaps.append(nearest)
-		check(nearest>-.8 and nearest<.8,"palm and all four pads contact hatchet shaft")
+		check(nearest>-.05 and nearest<.8,"palm and all four pads contact hatchet shaft")
 		if digit>=0:
 			var tip:=points[end-1]-origin
 			check(tip.dot(edge_axis)<-.014 and tip.dot(blade_normal)>0.,
@@ -5891,7 +5951,10 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 			yard.advance(HAND_DT,Vector3.ZERO,false,false,false)
 			yard.character.present(1.,HAND_DT)
 		await RenderingServer.frame_post_draw
-		var detail:=stage.get_texture().get_image().get_region(Rect2i(2496,1250,820,660))
+		var centre:=Vector2i(yard.view.unproject_position(hand.to_global(socket.lerp(Vector3.ZERO,.32))))
+		var size:=Vector2i(1056,832)
+		var crop:=(centre-size/2).clamp(Vector2i.ZERO,stage.size-size)
+		var detail:=stage.get_texture().get_image().get_region(Rect2i(crop,size))
 		media["grip.webp"]=detail.save_webp_to_buffer(true,.95)
 		await grip_views(hand,tool,media)
 		await wrist_views(stage,yard,hand,tool,media)
@@ -5901,19 +5964,186 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 		file.encode_u32(4,movie.size())
 		file.append_array(movie)
 		media["hatchet.webp"]=file
+	save_hatchet_review(yard,tool,receipt,media,{"fps":60/interval},512 if proof else 8192/interval)
+
+# Two independent physics spaces in the same render frame. Leave player
+# preferences alone and select both poses through the live yard toolbelt.
+func compare_05b(left:SubViewport,empty:Node,receipt:String,proof:bool)->void:
+	const IDLE:=120
+	const FRAMES:=330
+	const SAMPLES:=[78,253]
+	var right:=SubViewport.new()
+	var equipped:=hand_stage(right)
+	# The bottom row is an unscaled crop of these same renders.
+	# Halve the full views once for the top row, with no second camera.
+	var size:=Vector2i(1920,1080) if proof else Vector2i(1792,1008)
+	var half:=size/2
+	var detail:=Vector2i(half.x,456 if proof else 428)
+	var crop:=Rect2i(size-detail,detail)
+	var pair_size:=Vector2i(size.x+4,half.y+4+detail.y)
+	var stages:=[left,right]
+	var labs:=[empty,equipped]
+	var labels:Array[Label]=[]
+	for i in 2:
+		var yard:Node=labs[i]
+		var stage:SubViewport=stages[i]
+		stage.size=size
+		yard.warp(3)
+		yard.character.eye_target=1.65
+		yard.character.vertical_fov=77.
+		yard.view.fov=yard.character.vertical_fov
+		yard.player.reset_at(Vector3(1.35,yard.course.ground(1.35,23.)+.025,23.),PI)
+		yard.mount_belt()
+		if not yard.belt or yard.interactive or not yard.character.settings_path.is_empty():
+			check(false,"matched views need isolated yard toolbelts")
+			right.free()
+			return
+		yard.belt.select_belt_slot(9 if i==0 else 1)
+		yard.belt.visible=false
+		yard.character.reset_pose()
+		var label:=arm_label(stage,30)
+		label.position.y=28.
+		label.add_theme_font_size_override("font_size",34)
+		var bar:=StyleBoxFlat.new()
+		bar.bg_color=Color("0e1e25cf")
+		bar.border_width_left=6
+		bar.border_color=Color("82ddc4" if i==0 else "ffbe69")
+		bar.content_margin_left=22.
+		bar.content_margin_right=20.
+		bar.content_margin_top=8.
+		bar.content_margin_bottom=8.
+		label.add_theme_stylebox_override("normal",bar)
+		labels.append(label)
+	var hand:MeshInstance3D=equipped.body.parts.HandR
+	var tool:MeshInstance3D=equipped.character.held_visual
+	var attachment:=tool.transform
+	var media:={}
+	var pair:=Image.create_empty(pair_size.x,pair_size.y,false,Image.FORMAT_RGB8)
+	pair.fill(Color("13212b"))
+	var full:Image
+	if proof:
+		full=Image.create_empty(2*size.x+4,size.y,false,Image.FORMAT_RGB8)
+		full.fill(Color("13212b"))
+	var movie:=walk_header(pair_size)
+	# Compare the depth of the same palm landmark, allowing the
+	# silhouette to shorten naturally when the fingers fold.
+	const PALM:=Vector3(0.,.043,-.004)
+	var near:=Vector2(INF,INF)
+	var far:=-near
+	var sum:=Vector2.ZERO
+	var depths:=Vector2.ZERO
+	var start:Vector3=empty.player.position
+	var travel:=0.
+	var peak:=0.
+	var lens_error:=0.
+	var lo:=Vector2.INF
+	var hi:=-Vector2.INF
+	var wood:PackedVector3Array=tool.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var blade:=PackedVector3Array()
+	for v in wood:
+		if v.y>.05:blade.append(v)
+	check(not blade.is_empty(),"hatchet head samples")
+	for n in range(-40,FRAMES):
+		await physics_frame
+		var moving:=n>=IDLE
+		for i in 2:
+			var yard:Node=labs[i]
+			if n==-40 or n==IDLE:
+				labels[i].text=("05B empty hand" if i==0 else "Hatchet grip")+"    /    "+("Walking" if moving else "Standing")
+			yard.advance(HAND_DT,Vector3.FORWARD if moving else Vector3.ZERO,false,false,false)
+			yard.character.present(1.,HAND_DT)
+			check(not yard.character.third and yard.body.human and yard.character.hands and is_equal_approx(yard.view.fov,77.),"matched first person")
+			if n<0:continue
+			var wrist:Node3D=yard.body.parts.HandR
+			var pose:Transform3D=yard.view.global_transform.affine_inverse()*wrist.global_transform
+			check(pose.basis.get_scale().is_equal_approx(Vector3.ONE),"unscaled hand")
+			depths[i]=-(pose*PALM).z
+		if n==0:
+			check_default_hands(empty)
+			check(equipped.character.held_item==2 and tool.mesh==equipped.sample_models[2],"paired rack hatchet")
+			check_grip_surface(hand,tool,equipped.view,equipped.character.study_hands)
+		if n>=0:
+			var segment:=int(moving)
+			var ratio:=depths.x/depths.y
+			sum[segment]+=ratio
+			near[segment]=minf(near[segment],ratio)
+			far[segment]=maxf(far[segment],ratio)
+			check(depths.x>0. and depths.y>0. and ratio>.89 and ratio<1.11,"matched palm scale")
+			check(is_equal_approx(empty.player.stride_speed,equipped.player.stride_speed),"same walking speed")
+			if not moving:check(empty.player.stride_speed<.001,"stationary comparison")
+			elif n>=IDLE+30:check(absf(empty.player.stride_speed-1.4)<.13,"ordinary walk")
+			lens_error=maxf(lens_error,empty.view.global_position.distance_to(equipped.view.global_position))
+			check(empty.view.global_transform.is_equal_approx(equipped.view.global_transform) and
+				empty.player.position.is_equal_approx(equipped.player.position),"matched camera and footfalls")
+			check(empty.character.held_item==0 and empty.body.parts.HandR.mesh==empty.character.study_hands.current and
+				equipped.character.held_item==2 and tool.visible and tool.get_parent()==hand and
+				tool.transform.is_equal_approx(attachment),"same two loadouts")
+			peak=maxf(peak,empty.player.stride_speed)
+			if not moving:start=empty.player.position
+			for v in blade:
+				var p:Vector2=equipped.view.unproject_position(tool.to_global(v))/Vector2(size)
+				lo=lo.min(p)
+				hi=hi.max(p)
+		await RenderingServer.frame_post_draw
+		if n<0 or (proof and not n in SAMPLES):continue
+		for i in 2:
+			var image:Image=stages[i].get_texture().get_image()
+			image.convert(Image.FORMAT_RGB8)
+			if proof:full.blit_rect(image,Rect2i(Vector2i.ZERO,size),Vector2i(i*(size.x+4),0))
+			var x:=i*(half.x+4)
+			pair.blit_rect(image,crop,Vector2i(x,half.y+4))
+			image.resize(half.x,half.y,Image.INTERPOLATE_BILINEAR)
+			pair.blit_rect(image,Rect2i(Vector2i.ZERO,half),Vector2i(x,0))
+		if proof:
+			var key:="walk" if moving else "stand"
+			media[key+".webp"]=pair.save_webp_to_buffer(true,.93)
+			media[key+"_full.webp"]=full.save_webp_to_buffer(true,.92)
+		else:
+			# Preserve every 60 Hz frame. Bound the total size by reducing
+			# compression quality on complex views, never the playback rate.
+			var quality:=.72
+			var still:=pair.save_webp_to_buffer(true,quality)
+			var allowance:=(16*1024*1024-8192-movie.size())/(FRAMES-n)-32
+			while still.size()>allowance and quality>.48:
+				quality-=.055
+				still=pair.save_webp_to_buffer(true,quality)
+			walk_frame(movie,still,pair_size,n,HAND_DT)
+	travel=empty.player.position.distance_to(start)
+	var means:=sum/Vector2(IDLE,FRAMES-IDLE)
+	check(absf(means.x-1.)<.06 and absf(means.y-1.)<.06,"05B projected palm scale at rest and in motion")
+	print("MATCHED ticks=",FRAMES," camera_delta_mm=",lens_error*1000.," scale=",near," / ",means," / ",far,
+		" blade=",lo," to ",hi," max_mps=",peak," travel_m=",travel," bytes=",movie.size())
+	check(lens_error<.0001 and travel>4. and peak>1.3 and peak<1.6,"normal lab walking pace")
+	check(lo.x>.57 and lo.y>.005 and hi.x<.995 and hi.y<1.,"hatchet head in frame")
+	if not proof:
+		var file:="RIFF".to_ascii_buffer()
+		file.resize(8)
+		file.encode_u32(4,movie.size())
+		file.append_array(movie)
+		media["comparison.webp"]=file
+	var metadata:={"panes":["05B","hatchet"],"fps":60,"idle":IDLE,"ticks":FRAMES,"eye_m":1.65,
+		"walk_m":travel,"speed_mps":peak,"camera_delta_m":lens_error,"samples":SAMPLES if proof else [],
+		"view_px":[size.x,size.y],"lower_crop_px":[crop.position.x,crop.position.y,detail.x,detail.y],
+		"pitch_deg":rad_to_deg(empty.character.look_pitch),"blade_bounds":[lo.x,lo.y,hi.x,hi.y],
+		"palm_scale_stand":[near.x,means.x,far.x],"palm_scale_walk":[near.y,means.y,far.y]}
+	save_hatchet_review(equipped,tool,receipt,media,metadata,1024 if proof else 16384)
+	right.free()
+
+func save_hatchet_review(yard:Node,tool:MeshInstance3D,receipt:String,media:Dictionary,metadata:Dictionary,kib:int)->void:
 	var bytes:=0
 	for data in media.values():bytes+=data.size()
 	print("HATCHET bytes=",bytes)
-	check(bytes<((512 if proof else 8192/interval)-4)*1024,"hatchet media reservation")
+	check(bytes<(kib-4)*1024,"hatchet media reservation")
 	if failures:return
 	var folder:="res://.build/survivor-anatomy/".path_join(receipt.replace("\\","/").get_file())
 	if DirAccess.dir_exists_absolute(folder) or DirAccess.make_dir_recursive_absolute(folder)!=OK:
 		check(false,"unique hatchet folder")
 		return
 	var files:={}
-	for file in media:arm_save(folder,file,media[file],8,files)
-	var record:={"run":receipt,"images":files,"fps":60/interval,"fov":yard.view.fov,"study":FileAccess.get_sha256(yard.body.STUDY),
+	for file in media:arm_save(folder,file,media[file],ceili(kib/1024.),files)
+	var record:={"run":receipt,"images":files,"fov":yard.view.fov,"study":FileAccess.get_sha256(yard.body.STUDY),
 		"capture":FileAccess.get_sha256(get_script().resource_path),"hatchet":tool.mesh.get_meta("source_model_sha256")}
+	record.merge(metadata)
 	record["hand_mesh"]=FileAccess.get_sha256(StudyHands.Hatchet.Grip.MESH)
 	for file:String in ["bake_hatchet.gd","grip_light.gd","grip.gdshader","hand_reference.png"]:
 		var input:="res://authoring/lab_survivor/"+file
@@ -5924,6 +6154,20 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 	var manifest:=JSON.stringify(record,"  ").to_utf8_buffer()
 	check(manifest.size()<=4096,"hatchet manifest")
 	if not failures:arm_save(folder,"review.json",manifest,1,{})
+
+func hand_stage(stage:SubViewport)->Node:
+	stage.size=HAND_SIZE
+	stage.own_world_3d=true
+	stage.msaa_3d=Viewport.MSAA_4X
+	stage.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	root.add_child(stage)
+	var yard=load(YARD.get_base_dir().path_join("yard.study.tscn")).instantiate()
+	stage.add_child(yard)
+	yard.set_physics_process(false)
+	yard.set_process(false)
+	yard.hud.get_parent().visible=false
+	yard.command(KEY_P)
+	return yard
 
 func hand_review()->void:
 	var args:=OS.get_cmdline_user_args()
@@ -5937,18 +6181,12 @@ func hand_review()->void:
 		check(false,"05B needs the isolated yard runner")
 		return
 	var stage:=SubViewport.new()
-	stage.size=HAND_SIZE
-	stage.own_world_3d=true
-	stage.msaa_3d=Viewport.MSAA_4X
-	stage.render_target_update_mode=SubViewport.UPDATE_ALWAYS
-	root.add_child(stage)
-	var yard=load(YARD.get_base_dir().path_join("yard.study.tscn")).instantiate()
-	stage.add_child(yard)
-	yard.set_physics_process(false)
-	yard.set_process(false)
-	yard.hud.get_parent().visible=false
-	yard.command(KEY_P)
+	var yard:=hand_stage(stage)
 	check_standing_hands(yard.course.survivor_datum)
+	if "--compare-05b" in args and "--hatchet-study" in args:
+		if not failures:await compare_05b(stage,yard,receipt,proof)
+		stage.free()
+		return
 	if "--standing-hands" in args:
 		if not failures:await standing_hands(stage,yard,receipt)
 		stage.free()

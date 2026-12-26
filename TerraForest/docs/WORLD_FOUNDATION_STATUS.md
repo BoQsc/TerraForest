@@ -30,19 +30,21 @@ The [thumb tip study](../issues/h01-world-controls/README.md#hatchet-thumb-tip)
 corrects the outward bend and checks the end clearance and nail orientation
 from both sides of the grip.
 
-The player rejected the first-person grip in the 2026-12-26 playtest.
-Keep this snapshot limited to the study survivor. Compare the small,
-boxy palm and uniform curled fingers with empty hands at a fixed camera
-angle. Check the wrist depth and silhouette in motion with the player.
-The [previous comparison](../issues/h01-world-controls/README.md#hand-rebuild-cost-and-review)
-measured a 25,364-byte saving on first equip. The [palm trials](../issues/h01-world-controls/README.md#palm-fit-cost-comparison)
-retained the same 244,500 bytes for both hands and matched trail motion
-and draw counts. Timing results were mixed. Separate-launch peak memory
-differed. Resolve the peak difference with identical preflight checks and
-repeat first equip and carry in a world with the same HUD before promotion.
-Check the forearm under the sleeve at full downward pitch before sharing
-this pose with other equipment. The grip study leaves strikes and other
-items alone.
+The player rejected the small, boxy grip in the [December 26 snapshot](../issues/h01-world-controls/README.md#hatchet-thumb-tip).
+The [05B rebuild](../issues/h01-world-controls/README.md#05b-hatchet-grip)
+now wraps the open hand's profiles around the original tool in the study
+yard. Its matched first-person views show empty hands and the grip at
+77° during the same walk. The apparent scale at a common palm point is
+within about 1% on average, up from 64% of the empty hand's scale.
+The grip has passed the contact, pose, camera and toolbelt checks.
+Player review of the palm, finger shapes and motion is still open.
+
+Keep this trial in the study yard. Check the first-person GPU cost of
+the larger on-screen hand and measure first equip and carry with the same
+world HUD before considering regular play. Compare memory with identical
+preflight checks. Check the forearm under the sleeve at full downward
+pitch before sharing the pose with other equipment. Strikes and other
+items keep their existing behaviour.
 
 The [right straight](../issues/h01-world-controls/README.md#right-straight)
 is a local first-person motion trial in `yard.study.tscn`. Left-click

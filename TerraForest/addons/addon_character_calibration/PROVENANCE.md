@@ -153,6 +153,14 @@ hand texture, geometry, pose and baked shading data are CC0-1.0. The bake,
 shader and verification code are 0BSD. Other items retain their previous
 materials.
 
+For the [05B carry comparison](../../issues/h01-world-controls/README.md#05b-hatchet-grip),
+TerraForest contributors with OpenAI Codex used the existing survivor's
+open right hand, including the revised index and thumb, for the finger
+profiles, wrist and palm. The fit and skin bake use the same local item 2
+and references above. The new pose and fit data are CC0-1.0. The bake,
+shader and comparison code are 0BSD. The side-by-side previews are Godot
+renders of the lab assets. No new external material was added.
+
 For the [right straight](anatomy/right_straight.gd), TerraForest
 contributors with OpenAI Codex authored the fist shape and motion using
 the same survivor study hands. The first row of the ImageGen punch

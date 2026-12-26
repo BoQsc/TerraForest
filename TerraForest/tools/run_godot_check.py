@@ -26,8 +26,8 @@ from maintain_homestead_captures import fixed_simulation_check, gait_frame_check
 def loading_experiment_limits(command):
     if hand_pose_check(command):
         if "--hatchet-study" in command:
-            # Thumb correction only, including the preserved grip and matched views.
-            return dict(LIMITS, scratch=2283326399 + 4 * 2**20, reports=4302953952 + 768 * 1024)
+            # 05B grip study only. All fits and matched playback share this limit.
+            return dict(LIMITS, scratch=2287037038 + 24 * 2**20, reports=4303724251 + 2 * 2**20)
         if "--punch-study" in command:
             return dict(LIMITS, scratch=2227752471 + 5 * 2**20, reports=4298869079 + 384 * 1024)
         if "--standing-hands" in command:
@@ -202,8 +202,10 @@ def hand_pose_check(command):
                 "--survivor", "--hands-05b"}
     flags = [arg.split("=", 1)[0] for arg in args]
     studies = {"--index-study", "--thumb-study", "--standing-hands", "--punch-study", "--hatchet-study"}
-    optional = studies | {"--proof", "--no-captures", "--compact"}
+    optional = studies | {"--proof", "--no-captures", "--compact", "--compare-05b"}
     return (not set(engine).intersection(required | optional | {"--gpu-profile", "--headless"})
+            and ("--compare-05b" not in flags or ("--hatchet-study" in flags
+                 and not {"--compact", "--no-captures"}.intersection(flags)))
             and ("--compact" not in flags or ("--hatchet-study" in flags
                  and not {"--proof", "--no-captures"}.intersection(flags)))
             and ("--no-captures" not in flags or (
@@ -324,6 +326,8 @@ def knee_studio_check(command, *, motion=False):
 def arm_studio_bytes(command):
     if hand_pose_check(command):
         if "--hatchet-study" in command:
+            if "--compare-05b" in command:
+                return (1 if "--proof" in command else 16) * 2**20
             if "--no-captures" in command:
                 return 0
             if "--compact" in command:
@@ -813,7 +817,7 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     raise ValueError("Full-body motion requires its isolated study review alone")
                 if "--anatomy-review" in command and not anatomy_check(command):
                     raise ValueError("Anatomy review requires its isolated study check alone")
-                if {"--hands-05b", "--index-study", "--thumb-study", "--standing-hands", "--punch-study", "--hatchet-study"}.intersection(command) and not hand_pose_check(command):
+                if {"--hands-05b", "--index-study", "--thumb-study", "--standing-hands", "--punch-study", "--hatchet-study", "--compare-05b"}.intersection(command) and not hand_pose_check(command):
                     raise ValueError("05B requires the isolated human yard review alone")
                 if any(flag in command for flag in ("--arm-review", "--knee-review", "--motion-review", "--anatomy-review", "--hands-05b")):
                     extra["scratch_bytes"] = extra.get("scratch_bytes", 0) + arm_studio_bytes(command)

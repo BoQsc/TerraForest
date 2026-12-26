@@ -23,12 +23,21 @@ survivor and TerraForest item sources retain their original terms.
 The [bake](bake_hatchet.gd) reads `res://.build/survivor-study.res`,
 fits the right hand to the rack hatchet and writes
 [hatchet_hand.res](../../addons/addon_character_calibration/anatomy/hatchet_hand.res).
-It keeps the 75 section lengths from the empty hand. Each bone has a
-straight centre line. The changes of direction occur at the joints.
+It starts with the same `HandR`, `Rest.fit`, revised index and thumb
+mapping as [05B](../../issues/h01-world-controls/README.md#05b-hatchet-grip).
+It measures the shape of all 15 bands of each digit on the open hand.
+For the index it samples the denser surface back onto those bands.
+The posed skin retains its taper, the offset between the pad and the nail,
+and all 75 link lengths. Each bone has a straight centre line. The changes
+of direction occur at the joints.
 The fit works in millimetres along the shaft, towards the blade and
 across the handle. It shapes the palm around the fingertips, closes the
 webs and opposes the thumb against the index and middle fingers.
-The nail beds turn under with the last bone of each finger.
+The nail beds turn under with the last bone of each finger. The fit allows
+local pad compression. The study checks the cross sections against the
+open fingers after contact and checks the breadth of the wrist and palm.
+The grip sits higher on the same 51 cm tool so the hand can move closer
+to the lens while the head of the hatchet stays in frame.
 
 The [palm and fingertip fit](../../issues/h01-world-controls/README.md#hatchet-palm-and-fingertip-contact)
 shapes the heel and ball of the thumb together with the four fingertip
@@ -68,9 +77,18 @@ Each lit vertex samples 160 directions against the hand and the actual
 item 2 mesh at bake time. The [shader](grip.gdshader) reads the whole
 parts of absolute UV2 as light and secondary coverage in units of 1/255.
 The fractional parts give the texture coordinates. A negative V marks
-a nail. Decode these values **before** interpolation and keep UV2 at
+a nail. A negative U selects the same tint on both sides of the covered
+thumb seam. The original 05B colours stay on the vertices.
+Decode these values **before** interpolation and keep UV2 at
 full precision. Equip binds the survivor skin. The original source
 images stay in the ignored authoring directory.
+
+The four curled fingers and most of the thumb move rigidly with the
+tool. Skin below 24 mm on the hand's local Y axis blends into the wrist.
+Beyond 140 mm up the arm, project each skin ring onto the bisector of
+the elbow bend. Only correct points that would approach the opposite
+side within 8% of their rest distance from the joint. This keeps the
+crease from folding through itself as the hand moves closer to the lens.
 
 Changing the grip socket, rack model, hand topology or shader calls for
 a new bake and inspection. The study compares the new mesh against the
@@ -100,8 +118,8 @@ with tempfile.TemporaryDirectory() as work:
 '@ | py -3 -B -
 ```
 
-See the [contact checks and renders](../../issues/h01-world-controls/README.md#hatchet-hand-rebuild)
-for the first-person camera and six matching grey and textured angles.
+See the [matched 05B review](../../issues/h01-world-controls/README.md#05b-hatchet-grip)
+for the first-person comparison, contact checks and six grey and textured angles.
 
 ## Hand reference prompt
 

@@ -249,13 +249,19 @@ link the renders, receipts and reproduction command.
 ### Hatchet carry
 
 Only the isolated 05B command with `--hatchet-study` may use the approved
-thumb correction allowance of 4 MiB above 2,283,326,399 capture bytes
-and 768 KiB above 4,302,953,952 report bytes. All iterations share that cap.
-This covers the preserved comparison mesh and matched views.
+05B grip study allowance of 24 MiB above 2,287,037,038 capture bytes
+and 2 MiB above 4,303,724,251 report bytes. All iterations share that cap.
+This covers the grip comparisons and matched standing and walking playback.
 Preserve prior evidence. Other commands keep their own limits.
 Reserve 512 KiB for a proof or 8 MiB for one six-second loop and stills.
 Use `--compact` for 4 MiB at 30 captured frames per second with all 360
 simulation ticks and grip checks intact.
+Use `--compare-05b` with the hatchet study for a paired view of empty
+hands and the hatchet. Reserve 1 MiB with `--proof` for stills or 16 MiB
+for synchronized playback. These modes share the study allowance above.
+The MP4 playback copy and the earlier mesh used for measurements also
+count against that total. Keep the MP4 and its conversion record with
+the animation receipt and the reference mesh with the first control.
 Each run reserves 64 KiB for checks. With `--no-captures` reserve only the
 checks. Keep each receipt and matching views pinned until review, then
 archive them together under the same lifecycle as the right straight.

@@ -13,28 +13,30 @@ vec3 turn(vec4 q, vec3 point) {
 }
 
 void vertex() {
-    // Match the arm in joint.gdshader. This fixed grip has no trailing digits.
-    vec4 q = joint_turn;
-    if (VERTEX.y < -.222) {
-        vec3 hinge = vec3(0., -.26, 0.);
-        q = normalize(mix(joint_end, joint_turn, smoothstep(-.290, -.222, VERTEX.y)));
-        VERTEX = turn(joint_turn, hinge) + turn(q, VERTEX - hinge);
-    } else {
-        q = normalize(mix(joint_turn, vec4(0.,0.,0.,1.), smoothstep(-.047, .024, VERTEX.y)));
-        VERTEX = turn(q, VERTEX);
+    if (VERTEX.y < .024) {
+        const vec3 up = vec3(0., 1., 0.);
+        vec4 q;
+        if (VERTEX.y < -.14) {
+            q = normalize(mix(joint_end, joint_turn, smoothstep(-.290, -.222, VERTEX.y)));
+            // Keep the inner crease in order along the bend bisector.
+            float t = VERTEX.y + .26;
+            vec3 axis = sign(t) * turn(normalize(joint_end + joint_turn), up);
+            VERTEX = turn(q, VERTEX + up * .26);
+            VERTEX += axis * max(.08 * abs(t) - dot(VERTEX, axis), 0.) - turn(joint_turn, up * .26);
+        } else {
+            q = normalize(mix(joint_turn, vec4(0.,0.,0.,1.), smoothstep(-.047, .024, VERTEX.y)));
+            VERTEX = turn(q, VERTEX);
+        }
+        NORMAL = turn(q, NORMAL);
     }
-    NORMAL = turn(q, NORMAL);
-    // Each seam copy shares the same light, skin coverage and coordinates.
+    // Signed UV2 marks the thumb seam (U) and nails (V).
     plate = float(UV2.y < 0.);
-    vec2 channels = abs(UV2);
-    COLOR.rgb *= floor(channels.x) / 255.;
-    COLOR.a = floor(channels.y) / 255.;
-    UV2 = fract(channels);
+    COLOR = vec4(UV2.x < 0. ? vec3(.85) : COLOR.rgb, 1.) * (floor(abs(UV2)) / 255.).xxxy;
+    UV2 = fract(abs(UV2));
 }
 
 void fragment() {
-    vec3 back = texture(cloth_or_skin, UV).rgb;
-    vec3 inner = texture(palm, UV2).rgb * vec3(.87,.86,.75);
-    ALBEDO = mix(back, inner, COLOR.a) * COLOR.rgb;
+    ALBEDO = mix(texture(cloth_or_skin, UV).rgb,
+                 texture(palm, UV2).rgb * vec3(.87,.86,.75), COLOR.a) * COLOR.rgb;
     ROUGHNESS = mix(.61,.465,plate);
 }

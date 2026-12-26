@@ -870,11 +870,10 @@ targets a wrist depth of 345 mm. The [empty hand](../../addons/addon_character_c
 targets 202 mm. These are camera-space targets before the arm solver
 adjusts reach. The grip also reshapes the palm and finger sections.
 
-For the next comparison, lock the camera and compare the same wrist,
-palm and knuckle landmarks in slots **2** and **8**. Check the palm
-width and taper, stagger of the knuckles and individual finger silhouettes
-at play size. Repeat in motion and get player review before promotion.
-The contacts and bone lengths below do not establish visual acceptance.
+**Historical result.** The next [05B comparison](#05b-hatchet-grip)
+replays this snapshot at the same camera pose as the open hand. The
+contact checks here quantify the older fit. They do not establish visual
+acceptance.
 
 [Matched close-ups](../../.build/survivor-anatomy/20261226T121034199549Z/comparison.webp)
 show the previous fit on the left and the revision on the right. From
@@ -1002,6 +1001,197 @@ objects and −144 retained bytes per sample.
 and peak memory comparisons are mixed. Both direct runs include GPU
 spikes. Repeat under stable load with the same test script, and check
 the world HUD and equipment path before considering promotion.
+
+##### 05B hatchet grip
+
+**Study snapshot, awaiting visual review.** On 2026-12-26 the player
+rejected the [saved grip](#hatchet-thumb-tip) in `be1060d3`. The palm
+looked small and boxy beside 05B. The curled fingers looked uniform
+even where the open fingers had different girth and taper.
+
+[Watch the 5.5 second comparison at normal speed](../../.build/survivor-anatomy/20261226T135659122725Z/05B-hatchet.mp4)
+or [open the original animated WebP](../../.build/survivor-anatomy/20261226T135659122725Z/comparison.webp).
+The left column shows empty 05B. The right column shows the existing
+rack hatchet in the right hand. The lower row shows equal, unscaled
+crops from the same images. The [standing](../../.build/survivor-anatomy/20261226T135525310248Z/stand.webp)
+and [walking](../../.build/survivor-anatomy/20261226T135525310248Z/walk.webp)
+stills also have full-size [standing](../../.build/survivor-anatomy/20261226T135525310248Z/stand_full.webp)
+and [walking](../../.build/survivor-anatomy/20261226T135525310248Z/walk_full.webp)
+views. Inspect the [thumb and palm](../../.build/survivor-anatomy/20261226T135624215655Z/grip.webp)
+and [six textured](../../.build/survivor-anatomy/20261226T135624215655Z/skin.webp)
+or [six grey angles](../../.build/survivor-anatomy/20261226T135624215655Z/clay.webp).
+These are TerraForest Godot captures of the [survivor and existing tool](../../addons/addon_character_calibration/PROVENANCE.md).
+No source image was substituted for a frame.
+
+Use the study yard, slot **2** and an empty slot (**8**, **9** or **0**).
+The [recorded run](../../reports/checks/20261226T135659122725Z/console.log)
+uses two instances of the actual yard with identical inputs. Both
+use a 1.65 m eye, 77° vertical FOV, −8° pitch and hidden HUD. It
+compares 120 stationary and 210 walking ticks at 60 Hz. The camera
+transforms and footfalls matched throughout. The walk covered 4.84 m
+and reached 1.42 m/s. The blade stayed on the right, between 60.1%
+and 94.5% of the viewport width. The hand stays at unit scale and the tool
+keeps its original 51 cm length.
+
+The [bake](../../authoring/lab_survivor/hatchet_reference.md) now
+starts from `HandR` fitted to 05B. It takes the index from the refined
+surface and keeps the corrected thumb seams. It measures the contours of
+the open fingers, rotates each band around its phalanx and compresses the
+pads locally to meet the handle and palm. It uses the knuckle stagger
+and the curve of the palm to seat the fingertips. The [socket](../../addons/addon_character_calibration/anatomy/hatchet.gd)
+moved about 10.6 cm towards the head of the same tool. The right hand
+comes closer to the lens. The left stays down. This affects the study
+survivor with item 2 only.
+
+| Check | Saved grip | 05B rebuild |
+|---|---:|---:|
+| Mean projection scale at the same palm point, standing | 63.9% | 99.2% |
+| Mean projection scale at that point, walking | 64.0% | 98.8% |
+| Index / middle diameter vs open hand | 123 / 117% | 93 / 93% |
+| Ring / little diameter vs open hand | 123 / 146% | 95 / 95% |
+| Thumb diameter vs open hand | 105% | 99% |
+| Depth at the upper heel of the palm | 65.2 mm | 54.6 mm |
+
+Projection is the ratio of empty to equipped depth at the wrist-local
+point (0, 43, −4) mm. It measures apparent scale independently of the
+shorter silhouette that results from closing the fingers. The diameter
+check averages equivalent diameters from nine cross sections on each
+digit. The [regression test](../../tests/character_calibration.gd)
+rejected 34 measurements on the saved grip and passed on the rebuild.
+The bake found no self-intersections or triangle crossings with the
+tool. All 75 link lengths matched within 0.00002 mm. All 1,488 primary
+thumb corners kept the same UVs and vertex colours. Sampled finger
+clearances from the actual shaft faces ranged from 0.13 to 0.27 mm.
+The wrist reached 10.64° across 436 look, stance, height and view samples.
+The largest movement per degree of continuous look was 8.30 mm, up from
+4.47 mm. Inspect low pitch and the thumb-end view in particular.
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 180 --require "CALIBRATION failures=0" -- --yard-review --survivor --study-survivor --hands-05b --hatchet-study --compare-05b
+```
+
+Append `--proof` for the stills. Replace `--compare-05b` with `--proof`
+for the grip angles or `--no-captures` for the timed carry test. The
+[study storage limits](../../docs/DEVELOPMENT_RETENTION.md#hatchet-carry)
+cover the whole comparison, including the rejected versions. Reuse
+the saved views when free space is below the runner reservation.
+
+###### Arm and grip checks
+
+The [fit and ability checks](../../reports/checks/20261226T142913562727Z/fit-checks.json)
+include both elbow blends and the rack, climbing and swimming tests
+on H01, the regular human and the study human. The nearer target
+flexed the elbow further, even with the same 300 mm upper arm and
+260 mm forearm. Replaying the joint uniforms for
+360 carry and 436 view and stance samples produced 765 distinct pairs
+of rotations. An edge against triangle check on moving faces, excluding
+neighbours and duplicate seams, found overlapping forearm faces in
+142 rotations with the snapshot and 707 with the new pose and the old
+elbow blend. All were at least 176 mm up the arm from the wrist.
+
+The [grip shader](../../authoring/lab_survivor/grip.gdshader) keeps the
+rings on opposite sides of the elbow along the bisector of the bent arm.
+It only adjusts the compressed side of the crease. Replaying the same
+rotations found zero crossings with the new blend, including the hand
+against the shaft. Check cuff coverage in third person with the player.
+The finger pads and the end of the thumb were fixed relative to the shaft.
+
+The movie used the first successful close fit
+(`f1f829fa81cc0e985d66e7d71f1ff65ff904bb22dbca3bb28cd4c0bfdffd6847`). The final bake
+(`d92327aca35ee258eddbcdf73f8a29813e2ede0e327b13aae340856f4da97495`) has identical geometry and
+texture bytes. The changed embedded shader decodes the thumb tint,
+protects the elbow and skips joint rotation for the rigid fingers.
+An [isolated replay](../../reports/checks/20261226T142828632300Z/console.log)
+compared the two shaders on the fitted mesh at 1792 × 1008. All 330
+first-person frames matched byte for byte. The carry calculation also
+skips an unused sine for the lowered hand. Its standing and walking
+transforms matched. The largest sprint difference in the input replay
+was below 0.00002 mm.
+
+Earlier trials include the [overexposed thumb seam](../../.build/survivor-anatomy/20261226T125231916048Z/grip.webp),
+[smaller first fit](../../.build/survivor-anatomy/20261226T130424137652Z/stand.webp)
+and [intermediate carry](../../.build/survivor-anatomy/20261226T133926138671Z/stand.webp).
+The [shaft trial](../../reports/checks/20261226T124901765342Z/console.log)
+failed during stop and exposed a check that assumed indexed triangles.
+The [first seam check](../../reports/checks/20261226T130045031882Z/console.log)
+did not decode the signed secondary UV. Both checks were corrected
+before the final runs.
+
+###### 05B grip cost
+
+The two controls preceded the edits. All four isolated routes used
+Godot 4.7.2, the same native libraries and 90 ticks each standing,
+walking, sprinting and stopping. They ended at the same positions and
+issued 46,769 draws and 59,663,642 primitives each. All retained 2,232
+bytes and zero net objects. Peaks include the test and preflight.
+
+| Route | Thread Mcycles | Elapsed ms | Viewport CPU / GPU ms | Godot peak B | Working set / private / dedicated GPU peak MiB |
+|---|---:|---:|---:|---:|---:|
+| [Saved 1](../../reports/checks/20261226T123530240052Z/console.log) | 380.04 | 149.96 | 114.24 / 762.26 | 206,778,466 | 826.67 / 1,486.25 / 631.36 |
+| [Saved 2](../../reports/checks/20261226T123555911834Z/console.log) | 318.60 | 124.93 | 99.02 / 572.24 | 206,778,498 | 828.77 / 1,484.27 / 631.36 |
+| [05B 1](../../reports/checks/20261226T142913562727Z/console.log) | 309.59 | 122.04 | 94.59 / 713.53 | 208,517,644 | 836.35 / 1,508.02 / 648.28 |
+| [05B 2](../../reports/checks/20261226T142938595124Z/console.log) | 342.36 | 136.52 | 111.16 / 524.75 | 208,517,644 | 829.81 / 1,499.00 / 648.28 |
+
+To control for different preflight work, [ABBA](../../reports/checks/20261226T143009684925Z/console.log)
+and [BAAB](../../reports/checks/20261226T143048485391Z/console.log)
+replayed the complete routes with both grip resources, attachment
+transforms and carry scripts in each process. The saved and new grips
+respectively averaged 325.11 / 322.81 million cycles, 129.33 / 127.15 ms
+elapsed, 101.88 / 101.61 ms viewport CPU and 801.27 / 705.31 ms viewport
+GPU. Both retained a mean 1,305 bytes and zero objects. The two combined
+static peaks differed by 64 bytes. GPU timing varied widely between routes.
+The first two attempts at this temporary experiment failed to parse an
+inferred shaft type ([first](../../reports/checks/20261226T141157192215Z/console.log),
+[repeat](../../reports/checks/20261226T141211213126Z/console.log)).
+The measurements use an explicit vector type.
+
+Both assets have 2,170 vertices, 4,248 triangles and one 288 × 512
+secondary texture. The [earlier shader](../../reports/checks/20261226T142913562727Z/elbow-control.gdshader.txt)
+[preserved the hand colours](../../reports/checks/20261226T140917283600Z/console.log)
+and saved 1,756 retained bytes against the snapshot before the elbow fix.
+[Skipping texture samples](../../reports/checks/20261226T141741309330Z/console.log)
+changed skin pixels and gave no reliable saving, so the final shader
+keeps both samples. A [scale check](../../reports/checks/20261226T141901509916Z/console.log)
+with the tool hidden before the elbow fix found +0.2 µs per GPU frame
+at equal depth. Bringing the same hand closer cost +17.0 µs. A repeat
+with identical views differed by −0.9 µs.
+
+Each grip retained five objects on first load in a fresh headless
+process. The final skinning correction changed the memory cost. Four
+loads per version retained 244,484 bytes on the snapshot and 249,968
+bytes on the final grip, a 5,484-byte increase. Alternating 32 uncached
+loads per version in one process took a median 1,308 / 1,482 µs and
+3.27 / 3.70 million cycles. The median for 36,000 motion updates with both
+wrists over 16 batches was 201.64 / 199.59 million cycles and 81.02 /
+81.73 ms. No bytes or objects were retained during those updates. The
+combined static peak was 215,776,335 bytes. These are net allocations.
+The runner does not count transient allocations or individual mesh GPU
+memory.
+
+The [direct render](../../reports/checks/20261226T143136432536Z/console.log)
+and [reverse order](../../reports/checks/20261226T143241741739Z/console.log)
+swapped the old and new hand with their respective hatchets between
+two lit 960 × 540 viewports. Each of twelve 36-frame samples per view
+drew 72 times and processed 166,608 primitives per viewport. Both
+processes peaked at 208,627,812 static bytes. The sampling windows
+retained zero net objects and bytes.
+
+| View | Mean CPU ms per sample, saved / new | Mean GPU ms per sample, saved / new |
+|---|---:|---:|
+| First person | 3.32 / 3.34 | 19.99 / 22.22 |
+| First person, reversed | 3.00 / 2.93 | 15.34 / 17.43 |
+| Palm | 3.12 / 3.11 | 21.95 / 20.54 |
+| Palm, reversed | 3.23 / 3.23 | 19.35 / 16.14 |
+| Thumb end | 3.20 / 3.16 | 18.13 / 18.74 |
+| Thumb end, reversed | 3.24 / 3.27 | 21.52 / 19.65 |
+
+**Keep this player-requested snapshot in the study yard.** The larger
+first-person presentation added 0.062 and 0.058 ms of GPU time per frame
+in isolation.
+The whole-route GPU results varied and independent process memory peaks
+increased. Repeat with matched HUD and equip work before promotion.
+The next player check is whether the knuckle stagger, little finger,
+thumb crease and heel of the palm read naturally in motion.
 
 #### Right straight
 
