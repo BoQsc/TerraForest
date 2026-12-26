@@ -140,10 +140,65 @@ func generation_input_benchmark()->void:
 	print("GENERATION_INPUT_BENCHMARK ",JSON.stringify({"reference":reference,"authoring_ms":authoring_ms,"all_inputs_ms":total_ms,"authoring_count":resources.authoring_count,"presentation_count":resources.independent_completed,"source_paths_sha256":"\n".join(paths).sha256_text(),"overlap_completed":resources.independent_completed_during_authoring,"peak_pending":resources.peak_pending}))
 	owner.free();print("GENERATION_INPUT_BENCHMARK failures=",failures);quit(1 if failures else 0)
 
+class CountedWindow extends "res://addons/world_runtime/startup_resources.gd":
+	var model_visits := 0
+
+	func _exclusive_model(path: String) -> bool:
+		model_visits += 1
+		return super._exclusive_model(path)
+
+func check_model_window(owner: Node, sources: Array[Resource]) -> void:
+	var paths: Array[String] = []
+	for model in sources:
+		paths.append(model.resource_path)
+	# Exercise a real alias, retaining the requested position and identity.
+	paths.append(paths[0])
+	var warm := CountedWindow.new()
+	var ok := await warm._prepare_ordered(owner, paths, Callable())
+	check(ok and warm.retained == sources + [sources[0]], "a second owner receives the same models in order, aliases included")
+	check(warm.model_visits == paths.size() and warm.peak_pending == 0, "one scan of the warm catalog without worker requests")
+
+	# The shader stays on the main thread. The script is a hard barrier,
+	# even with spare slots. Only earlier models may be held before it.
+	var mixed: Array[String] = [paths[0], "res://addons/world_ecosystem/filtered_grass.gdshader",
+			paths[1], "res://addons/world_ecosystem/ground_catalog.gd", paths[2]]
+	var pending := {}
+	var cached := {}
+	var next := warm._prefetch(mixed, 0, pending, cached)
+	check(next == 3 and pending.is_empty() and cached == {0:sources[0], 2:sources[1]}, "prefetch skips shaders but cannot cross a script")
+	await warm._drain(owner, pending)
+
+	# The submitting scope is gone. Keep its weakly cached model until the
+	# next UI frame, then abandon the window without a file or a live lease.
+	cached.clear()
+	var lease: WeakRef = borrow_model(warm, pending, cached)
+	await process_frame
+	check(model_alive(lease), "a cached model survives the gap before ordered delivery")
+	await warm._drain(owner, pending)
+	cached.clear()
+	check(not model_alive(lease), "abandoning the window releases its lease")
+
+# Do not keep a temporary strong reference across the release check.
+func model_alive(lease: WeakRef) -> bool:
+	return lease.get_ref() != null
+
+func borrow_model(window: CountedWindow, pending: Dictionary, cached: Dictionary) -> WeakRef:
+	var model := Resource.new()
+	var path := "user://window_lease_%d.tres" % model.get_instance_id()
+	model.take_over_path(path)
+	var paths: Array[String] = [path]
+	var next := window._prefetch(paths, 0, pending, cached)
+	check(next == 1 and pending.is_empty() and not FileAccess.file_exists(path), "borrow a cached input without creating a file or a job")
+	return weakref(model)
+
 func render_preparation_probe()->void:
 	var owner:=Node.new();root.add_child(owner)
 	var resources=preload("res://addons/world_runtime/startup_resources.gd").new()
 	check(await resources.prepare_authoring(owner),"render preparation retains source inputs before planning")
+	if resources.retained.size() >= 3:
+		await check_model_window(owner, resources.retained)
+	else:
+		check(false, "expected at least three registered model sources")
 	resources.begin_render_preparation()
 	var originals:Array=[]
 	for mesh:Mesh in resources.render_sources:

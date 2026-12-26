@@ -144,11 +144,20 @@ func prepare(owner:Node,path:String,report:Callable=Callable(),assets_only:bool=
 	return await _prepare_ordered(owner,ordered,report)
 
 func _prepare_ordered(owner:Node,ordered:Array[String],report:Callable)->bool:
-	var pending:Dictionary={}
+	# Keep submission separate from ordered delivery. A cached model is a
+	# weak reference in ResourceLoader. Hold it until its turn, including
+	# across a UI yield, then transfer ownership to retained.
+	var pending := {}
+	var cached := {}
+	var cursor := 0
 	var deadline:=Time.get_ticks_usec()+8000
 	for index in ordered.size():
-		if cancelled or not advance_independent(pending.size()) or not _prefetch(ordered,index,pending):
+		if cancelled or not advance_independent(pending.size()):
 			await _drain(owner,pending);return false
+		if cursor < ordered.size():
+			cursor = _prefetch(ordered, maxi(index, cursor), pending, cached)
+			if cursor < 0:
+				await _drain(owner,pending);return false
 		var started:=Time.get_ticks_usec()
 		var resource:Resource
 		var target:=ordered[index]
@@ -161,6 +170,9 @@ func _prepare_ordered(owner:Node,ordered:Array[String],report:Callable)->bool:
 				await _drain(owner,pending);return false
 			resource=ResourceLoader.load_threaded_get(target)
 			pending.erase(target)
+		elif cached.has(index):
+			resource = cached[index]
+			cached.erase(index)
 		else:resource=load(target)
 		if resource==null:await _drain(owner,pending);return false
 		var elapsed:=(Time.get_ticks_usec()-started)/1000.0
@@ -176,23 +188,34 @@ func _prepare_ordered(owner:Node,ordered:Array[String],report:Callable)->bool:
 	if report.is_valid():report.call(ordered.size(),ordered.size())
 	return not cancelled
 
-func _prefetch(ordered:Array[String],index:int,pending:Dictionary)->bool:
-	# Keep imported resources in flight while the preceding resource is consumed.
-	# Script compilation remains on the main thread after its indexed dependencies.
-	for cursor in range(index,ordered.size()):
-		if pending.size()+independent_pending.size()>=PREFETCH_LIMIT:break
-		var target:=ordered[cursor]
-		if target.ends_with(".gd"):break
-		# Godot 4.7.2 leaks a RefCounted when a worker resolves a
-		# cold shader include. Resolve small shader sources in the ordered
-		# main-thread load while still prefetching the next assets.
-		if target.ends_with(".gdshader") or target.ends_with(".gdshaderinc"):continue
-		if _exclusive_model(target) and not pending.is_empty():break
-		if pending.has(target) or ResourceLoader.has_cached(target):continue
-		if ResourceLoader.load_threaded_request(target,"",parallel_decode and target.get_extension().to_lower() in ["glb","res"])!=OK:return false
-		pending[target]=Time.get_ticks_usec()
-	peak_pending=maxi(peak_pending,pending.size()+independent_pending.size())
-	return true
+## Return the first unexamined entry, or -1 on submission failure. The
+## cursor stops at a dependency barrier or a full worker window. Cached
+## entries and shader sources never make us rescan the tail of the catalog.
+func _prefetch(ordered: Array[String], cursor: int, pending: Dictionary, cached: Dictionary) -> int:
+	while cursor < ordered.size() and pending.size() + independent_pending.size() < PREFETCH_LIMIT:
+		var target := ordered[cursor]
+		# Script compilation follows its indexed dependencies on the main thread.
+		if target.ends_with(".gd"):
+			break
+		# Resolving cold shader includes on a Godot 4.7.2 worker leaks a
+		# RefCounted. Keep these on the main thread, with later assets in flight.
+		if target.ends_with(".gdshader") or target.ends_with(".gdshaderinc"):
+			cursor += 1
+			continue
+		if _exclusive_model(target) and not pending.is_empty():
+			break
+		if not pending.has(target):
+			var resource := ResourceLoader.get_cached_ref(target)
+			if resource != null:
+				cached[cursor] = resource
+			else:
+				var threaded := parallel_decode and target.get_extension().to_lower() in ["glb", "res"]
+				if ResourceLoader.load_threaded_request(target, "", threaded) != OK:
+					return -1
+				pending[target] = Time.get_ticks_usec()
+		cursor += 1
+	peak_pending = maxi(peak_pending, pending.size() + independent_pending.size())
+	return cursor
 
 func _drain(owner:Node,pending:Dictionary)->bool:
 	# Godot requests have no cancel operation. Consume every submitted handle
