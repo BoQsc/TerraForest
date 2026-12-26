@@ -248,8 +248,11 @@ link the renders, receipts and reproduction command.
 
 ### Hatchet carry
 
-Only the isolated 05B command with `--hatchet-study` may use 12 MiB above
-2,232,753,457 capture bytes and 512 KiB above 4,299,120,160 report bytes.
+Only the isolated 05B command with `--hatchet-study` may use the approved
+thumb correction allowance of 4 MiB above 2,283,326,399 capture bytes
+and 768 KiB above 4,302,953,952 report bytes. All iterations share that cap.
+This covers the preserved comparison mesh and matched views.
+Preserve prior evidence. Other commands keep their own limits.
 Reserve 512 KiB for a proof or 8 MiB for one six-second loop and stills.
 Use `--compact` for 4 MiB at 30 captured frames per second with all 360
 simulation ticks and grip checks intact.

@@ -15,12 +15,34 @@ fits the fingers to the oval handle. The [shared thumb skin](../issues/h01-world
 uses the current empty hand's mapping, seam splits and tints for the
 hatchet and standard item grip. The local [wrist correction](../issues/h01-world-controls/README.md#hatchet-wrist-alignment)
 seats the shaft diagonally and keeps the hand aligned through full look
-pitch, raising, lowering and third person. Review the thumb and palm
-in motion, measure the first equip again and isolate the small peak
-memory increase before promotion. The belt adds draw calls and the moving
-wrist needs work at idle. Recheck the higher GPU times recorded with
-the corrected grip under matched conditions. Compare the same HUD on
-both paths and check world integration costs before normal play.
+pitch, raising, lowering and third person. The [one-handed study](../issues/h01-world-controls/README.md#one-handed-hatchet)
+restores finger lengths and gives the palm its own texture. The
+[thumb and finger rebuild](../issues/h01-world-controls/README.md#thumb-and-finger-rebuild)
+checks triangle crossings. The [contact study](../issues/h01-world-controls/README.md#grip-pressure-and-thumb-contact)
+preserves the previous fit. The [hatchet hand rebuild](../issues/h01-world-controls/README.md#hatchet-hand-rebuild)
+keeps the finger bones straight between joints, closes the webs and
+restores the palm texture at the base of the thumb. Its first-person
+preview uses the same rack tool and carry motion. The primary thumb
+mapping is shared with 05B. The [palm and fingertip fit](../issues/h01-world-controls/README.md#hatchet-palm-and-fingertip-contact)
+seats the finger pads against the palm and rounds the thumb under the nail.
+Its checks cover pad area, finger thickness and creases across the webs.
+The [thumb tip study](../issues/h01-world-controls/README.md#hatchet-thumb-tip)
+corrects the outward bend and checks the end clearance and nail orientation
+from both sides of the grip.
+
+The player rejected the first-person grip in the 2026-12-26 playtest.
+Keep this snapshot limited to the study survivor. Compare the small,
+boxy palm and uniform curled fingers with empty hands at a fixed camera
+angle. Check the wrist depth and silhouette in motion with the player.
+The [previous comparison](../issues/h01-world-controls/README.md#hand-rebuild-cost-and-review)
+measured a 25,364-byte saving on first equip. The [palm trials](../issues/h01-world-controls/README.md#palm-fit-cost-comparison)
+retained the same 244,500 bytes for both hands and matched trail motion
+and draw counts. Timing results were mixed. Separate-launch peak memory
+differed. Resolve the peak difference with identical preflight checks and
+repeat first equip and carry in a world with the same HUD before promotion.
+Check the forearm under the sleeve at full downward pitch before sharing
+this pose with other equipment. The grip study leaves strikes and other
+items alone.
 
 The [right straight](../issues/h01-world-controls/README.md#right-straight)
 is a local first-person motion trial in `yard.study.tscn`. Left-click

@@ -5,6 +5,13 @@ corresponding `addons/addon_character_calibration/survivor.res` are
 dedicated to the public domain under CC0-1.0 by the TerraForest contributors.
 Original generator and integration code are 0BSD.
 
+The study yard also uses a [one-handed grip](hatchet_reference.md).
+The [bake instructions](hatchet_reference.md#regenerate-the-grip) cover
+the finger joints, thumb saddle, palm texture and contact shading for the
+existing TerraForest hatchet. After changing the hand or handle, recheck
+the [pad contact and trail](../../issues/h01-world-controls/README.md#hatchet-palm-and-fingertip-contact)
+and [thumb tip in grey and first person](../../issues/h01-world-controls/README.md#hatchet-thumb-tip).
+
 The moving eyes revision uses new original CC0-1.0 globe and eyelid
 geometry and motion authored for this survivor by TerraForest contributors
 with OpenAI Codex. The procedural iris uses the existing portrait as a

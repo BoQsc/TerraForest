@@ -5099,14 +5099,412 @@ func check_shared_thumb(grip:Mesh,hands:StudyHands,mirrored:bool)->void:
 	print("HATCHET thumb corners=",CORNERS," differences=",differences," mirrored=",mirrored)
 	check(differences==0,"current thumb texture, tint, cuticle and web on the equipped hand")
 
+# Measure every link along the five digits. The 05B base mesh precedes
+# the extra index and thumb seam vertices, so both hands use the same
+# 15 bands and tip even though their exposed topology differs.
+func check_grip_lengths(rest:PackedVector3Array,posed:PackedVector3Array)->void:
+	var worst:=0.
+	var lengths:=PackedFloat32Array()
+	var centres:=PackedVector3Array()
+	var deviation:=0.
+	var shaft_error:=0.
+	for digit in 5:
+		var first:=rest.size()-(5-digit)*StudyHands.Rest.DIGIT
+		var previous:=Vector3.ZERO
+		var original:=Vector3.ZERO
+		var length:=0.
+		for k in 16:
+			var a:=Vector3.ZERO
+			var b:=Vector3.ZERO
+			var count:=1 if k==15 else 16
+			for i in range(first+k*16,first+k*16+count):
+				a+=rest[i]/count
+				b+=posed[i]/count
+			if k:
+				var segment:=previous.distance_to(b)
+				length+=segment
+				worst=maxf(worst,absf(original.distance_to(a)-segment))
+			if k<15:centres.append(b)
+			previous=b
+			original=a
+		lengths.append(snappedf(length*1000.,.01))
+		# Preserving length still permits a rubbery arc. Sample the shafts
+		# between the knuckle transitions, including each distal nail bed.
+		const SHAFTS:=[Vector2i(0,2),Vector2i(4,7),Vector2i(10,15)]
+		const THUMB:=[Vector2i(0,2),Vector2i(3,5),Vector2i(7,9),Vector2i(9,15)]
+		for run:Vector2i in (THUMB if digit==4 else SHAFTS):
+			var start:=centres[digit*15+run.x]
+			var end:=previous if run.y==15 else centres[digit*15+run.y]
+			var axis:=start.direction_to(end)
+			for j in range(run.x+1,run.y):
+				var error:=(centres[digit*15+j]-start).slide(axis).length()
+				if run.y==15:deviation=maxf(deviation,error)
+				else:shaft_error=maxf(shaft_error,error)
+	print("LENGTH closed_mm=",lengths," max_link_error_mm=",worst*1000.,
+		" shaft_deviation_mm=",shaft_error*1000.," tip_deviation_mm=",deviation*1000.)
+	check(deviation<.00005 and shaft_error<.00005,"grip bends at the joints and keeps the shafts and nail beds straight")
+	check(worst<.00005,"all 75 grip links keep their 05B lengths")
+	# Wood clearance alone misses fingers clipping one another. Project
+	# each pair of pad sections onto the line joining their centres.
+	var root_index:=rest.size()-5*StudyHands.Rest.DIGIT
+	var closest:=INF
+	var thumb_gap:=INF
+	for a in 75:
+		for b in range((a/15+1)*15,75):
+			var axis:=centres[a].direction_to(centres[b])
+			var start_a:=root_index+a*16+a/15
+			var start_b:=root_index+b*16+b/15
+			var high:=-INF
+			var low:=INF
+			for j in 16:
+				high=maxf(high,axis.dot(posed[start_a+j]))
+				low=minf(low,axis.dot(posed[start_b+j]))
+			closest=minf(closest,low-high)
+			if b>=60:thumb_gap=minf(thumb_gap,low-high)
+	print("HATCHET nearest_pad_mm=",closest*1000.," thumb_gap_mm=",thumb_gap*1000.)
+	check(closest>-.00005 and thumb_gap<.0005,"separate finger pads with thumb resting on fingers")
+
+# A pair of vertices can touch while almost the entire pad floats.
+# Estimate the area of skin within 0.7 mm using equal-area triangle
+# samples. These are geometric measurements, not pressure estimates.
+const PAD_CLEARANCE_MM:=.7
+
+func grip_face_distance(p:Vector3,a:Vector3,b:Vector3,c:Vector3)->float:
+	var projected:=Plane(a,b,c).project(p)
+	var w:=Geometry3D.get_triangle_barycentric_coords(projected,a,b,c)
+	if w.x>=0. and w.y>=0. and w.z>=0.:
+		return p.distance_to(projected)
+	return minf(p.distance_to(Geometry3D.get_closest_point_to_segment(p,a,b)),
+		minf(p.distance_to(Geometry3D.get_closest_point_to_segment(p,b,c)),
+			p.distance_to(Geometry3D.get_closest_point_to_segment(p,c,a))))
+
+func touches_grip_face(p:Vector3,a:Vector3,b:Vector3,c:Vector3)->bool:
+	return grip_face_distance(p,a,b,c)<PAD_CLEARANCE_MM
+
+func grip_pad_area(mm:PackedVector3Array,faces:PackedInt32Array,first:int,digit:int,other:int)->float:
+	const STEP:=StudyHands.Rest.DIGIT
+	const DIV:=4
+	var start:=520 if other<0 else first+other*STEP
+	var end:=first+(other+1)*STEP
+	var pad:=first+digit*STEP+(7 if digit==4 else 9)*16
+	var tip:=first+(digit+1)*STEP
+	var support:Array[Vector3i]=[]
+	var boxes:Array[AABB]=[]
+	var skin:Array[Vector3i]=[]
+	for f in range(0,faces.size(),3):
+		var a:=faces[f]
+		var b:=faces[f+1]
+		var c:=faces[f+2]
+		var low:=mini(a,mini(b,c))
+		var high:=maxi(a,maxi(b,c))
+		if low>=start and high<end:
+			support.append(Vector3i(a,b,c))
+			boxes.append(AABB(mm[a],Vector3.ZERO).expand(mm[b]).expand(mm[c]).grow(PAD_CLEARANCE_MM))
+		if low>=pad and high<tip:skin.append(Vector3i(a,b,c))
+	var area:=0.
+	for face in skin:
+		var a:=mm[face.x]
+		var b:=mm[face.y]
+		var c:=mm[face.z]
+		var box:=AABB(a,Vector3.ZERO).expand(b).expand(c)
+		var adjacent:=PackedInt32Array()
+		for j in support.size():
+			if boxes[j].intersects(box):adjacent.append(j)
+		if adjacent.is_empty():continue
+		var cell:=(b-a).cross(c-a).length()/(2.*DIV*DIV)
+		for i in DIV:
+			for j in DIV:
+				var uv:=(Vector2(i,j)+Vector2.ONE/3.)/DIV
+				if uv.x+uv.y>1.:uv=Vector2.ONE-uv
+				var sample:=a+(b-a)*uv.x+(c-a)*uv.y
+				for index in adjacent:
+					if not boxes[index].has_point(sample):continue
+					var t:=support[index]
+					if touches_grip_face(sample,mm[t.x],mm[t.y],mm[t.z]):
+						area+=cell
+						break
+	return area
+
+# The skin can cave in under the tool even with straight, correctly
+# sized bones. Measure each ring normal to the local bone direction.
+func grip_cross_section(mm:PackedVector3Array,origin:int,k:int)->float:
+	var area:=Vector3.ZERO
+	var axis:=Vector3.ZERO
+	var start:=origin+k*16
+	var base:=mm[start]
+	for j in 16:
+		area+=(mm[start+j]-base).cross(mm[start+(j+1)%16]-base)
+		axis+=mm[start+j+16]-mm[start+j-(16 if k>0 else 0)]
+	return .5*absf(area.dot(axis.normalized()))
+
+# Thumb and palm UV seams have coincident copies outside the original
+# vertex ranges. Include their triangles in area and surface checks.
+func grip_skin_indices(points:PackedVector3Array,faces:PackedInt32Array,first:int)->PackedInt32Array:
+	var count:=first+5*StudyHands.Rest.DIGIT
+	var welded:=faces.duplicate()
+	for j in welded.size():
+		if welded[j]<count:continue
+		var shared:=points.find(points[welded[j]])
+		check(shared>=0 and shared<count,"UV seam joins the original skin")
+		welded[j]=shared
+	return welded
+
+func check_grip_hinges(mm:PackedVector3Array,faces:PackedInt32Array,first:int)->void:
+	var adjacent:Dictionary[Vector2i,Vector3]={}
+	var maximum:=0.
+	var palm:=0.
+	var nail:=0.
+	var thumb:=first+4*StudyHands.Rest.DIGIT
+	for i in range(0,faces.size(),3):
+		var a:=mm[faces[i]]
+		var direction:=(mm[faces[i+1]]-a).cross(mm[faces[i+2]]-a).normalized()
+		for j in 3:
+			var u:=faces[i+j]
+			var v:=faces[i+(j+1)%3]
+			if mini(u,v)<520:continue
+			var edge:=Vector2i(mini(u,v),maxi(u,v))
+			if not adjacent.has(edge):
+				adjacent[edge]=direction
+				continue
+			var bend:=rad_to_deg(direction.angle_to(adjacent[edge]))
+			maximum=maxf(maximum,bend)
+			if edge.y<770:palm=maxf(palm,bend)
+			if edge.x>=thumb+11*16:nail=maxf(nail,bend)
+	print("HATCHET surface max turn degrees=",maximum," palm=",palm," thumb tip=",nail)
+	check(maximum<80.,"no acute skin folds at the closed finger webs")
+	check(palm<55. and nail<50.,"no sharp ledge across the thumb pad or nail tip")
+
+# A broad patch can touch both fingers while the tip still hooks away.
+# Check the end of the thumb independently, then the nail bed in both
+# opposing views. Winding is clockwise on the skin.
+const GRIP_PALM_VIEW:=Vector3(-.12,-.64,-.77)
+const GRIP_THUMB_VIEW:=Vector3(-.26,1.,-.59)
+
+func check_thumb_tip(mm:PackedVector3Array,faces:PackedInt32Array,first:int)->void:
+	var frame:=StudyHands.Hatchet.Grip.seat()
+	var middle:=first+StudyHands.Rest.DIGIT
+	var thumb:=first+4*StudyHands.Rest.DIGIT
+	var tip:=mm[thumb+240]
+	var joint:=Vector3.ZERO
+	for j in 16:joint+=mm[thumb+9*16+j]/16.
+	var turn:=(tip-joint).dot(frame.z)
+	var gap:=INF
+	var plate:=Vector3.ZERO
+	var area:=0.
+	for i in range(0,faces.size(),3):
+		var a:=faces[i]
+		var b:=faces[i+1]
+		var c:=faces[i+2]
+		var lo:=mini(a,mini(b,c))
+		var hi:=maxi(a,maxi(b,c))
+		if lo>=middle and hi<middle+StudyHands.Rest.DIGIT:
+			gap=minf(gap,grip_face_distance(tip,mm[a],mm[b],mm[c]))
+		if lo<thumb+9*16 or hi>=thumb+13*16:continue
+		if mini((a-thumb)%16,mini((b-thumb)%16,(c-thumb)%16))<12:continue
+		var normal:=(mm[c]-mm[a]).cross(mm[b]-mm[a])
+		plate+=normal
+		area+=normal.length()
+	var palm:=plate.dot(frame*GRIP_PALM_VIEW.normalized())/maxf(area,.0001)
+	var end:=plate.dot(frame*GRIP_THUMB_VIEW.normalized())/maxf(area,.0001)
+	print("HATCHET thumb end mm inward=",snappedf(turn,.01)," nearest middle=",snappedf(gap,.01),
+		" nail projected fractions palm / end=",Vector2(palm,end))
+	check(turn>.5,"terminal thumb bone inclines towards supporting fingers")
+	check(gap<=5.5,"thumb end stays close to the middle finger")
+	check(minf(palm,end)>.42,"nail bed faces both palm and thumb-end views")
+	var section:=grip_cross_section(mm,thumb,7)
+	for k in range(8,14):
+		var next:=grip_cross_section(mm,thumb,k)
+		check(next<=section*1.015,"thumb tapers from joint to nail edge")
+		section=next
+
+func check_grip_support(mm:PackedVector3Array,indices:PackedInt32Array,first:int)->void:
+	var faces:=grip_skin_indices(mm,indices,first)
+	check_grip_hinges(mm,faces,first)
+	check_thumb_tip(mm,faces,first)
+	var areas:=PackedFloat64Array()
+	var roots:=PackedFloat64Array()
+	for digit in 4:
+		var area:=grip_pad_area(mm,faces,first,digit,-1)
+		areas.append(snappedf(area,.1))
+		check(area>=20.,"each fingertip has a palm seat broader than isolated points")
+		var ring_start:=first+digit*StudyHands.Rest.DIGIT
+		var narrow:=minf(grip_cross_section(mm,ring_start,0),grip_cross_section(mm,ring_start,1))
+		var ratio:=narrow/grip_cross_section(mm,ring_start,2)
+		roots.append(snappedf(ratio,.01))
+		check(ratio>=.55,"no collapsed finger base between knuckle and shaft")
+		if digit==0:
+			var middle:=minf(grip_cross_section(mm,ring_start,7),grip_cross_section(mm,ring_start,8))
+			check(middle>.6*grip_cross_section(mm,ring_start,5),"index keeps its thickness under the thumb")
+	# Compare the last complete section before the cap to the nail
+	# bed. A cut-off cylinder and a pointed tip can both pass the
+	# dihedral test with an otherwise smooth surface.
+	var thumb:=first+4*StudyHands.Rest.DIGIT
+	var taper:=grip_cross_section(mm,thumb,13)/grip_cross_section(mm,thumb,11)
+	check(taper>.22 and taper<.45,"thumb pulp rounds away below the nail")
+	for other in 2:
+		var area:=grip_pad_area(mm,faces,first,4,other)
+		areas.append(snappedf(area,.1))
+		check(area>=30.,"thumb pad bears on both fingers over an area")
+	print("HATCHET near area mm2 fingertips then thumb=",areas," base ratios=",roots," tip ratio=",snappedf(taper,.01))
+
+# Verify actual skin contact, including the space between section planes.
+# Work in mm. Only measure the surfaces facing each other.
+func grip_contact_count(mm:PackedVector3Array,faces:PackedInt32Array,first:int,digit:int,other:int,
+		proximal:bool=false)->int:
+	const STEP:=StudyHands.Rest.DIGIT
+	var begin:=first+digit*STEP
+	var start:=520 if other<0 else first+other*STEP
+	var end:=first+(other+1)*STEP
+	# Distal pads toward palm, opposed thumb, or middle phalanges side by side.
+	var band:=begin+(9 if other<0 else (7 if digit==4 else 3))*16
+	var limit:=begin+(STEP if other<0 or digit==4 else 11*16)
+	if proximal:
+		band=begin+16
+		limit=begin+3*16
+	var hits:={}
+	for f in range(0,faces.size(),3):
+		var i:=faces[f]
+		var j:=faces[f+1]
+		var k:=faces[f+2]
+		if mini(i,mini(j,k))<start or maxi(i,maxi(j,k))>=end:continue
+		var a:=mm[i]
+		var b:=mm[j]
+		var c:=mm[k]
+		var box:=AABB(a,Vector3.ZERO).expand(b).expand(c).grow(PAD_CLEARANCE_MM)
+		for v in range(band,limit):
+			var p:=mm[v]
+			if not box.has_point(p) or hits.has(v):continue
+			if touches_grip_face(p,a,b,c):hits[v]=true
+	return hits.size()
+
+func check_grip_contacts(points:PackedVector3Array,faces:PackedInt32Array,first:int)->void:
+	var mm:=points.duplicate()
+	for i in mm.size():mm[i]*=1000.
+	var adjacent:=PackedInt32Array()
+	var proximal:=PackedInt32Array()
+	var tips:=PackedInt32Array()
+	for digit in 4:
+		tips.append(grip_contact_count(mm,faces,first,digit,-1))
+		if digit<3:
+			adjacent.append(grip_contact_count(mm,faces,first,digit,digit+1))
+			proximal.append(grip_contact_count(mm,faces,first,digit,digit+1,true))
+	var index:=grip_contact_count(mm,faces,first,4,0)
+	var middle:=grip_contact_count(mm,faces,first,4,1)
+	print("HATCHET contact samples within 0.7 mm tips=",tips," adjacent=",adjacent,
+		" proximal=",proximal," thumb=",index,",",middle)
+	for count in proximal:check(count>=2,"each pair touches near the web as well as over the shaft")
+	for count in tips:check(count>=2,"each fingertip seats against the palm")
+	for count in adjacent:check(count>=10,"pads close against adjacent fingers")
+	check(index>=4 and middle>=4,"thumb rests on both index and middle")
+	check_grip_support(mm,faces,first)
+
+# Verify the published winding, independent of how the authoring
+# surface and its seam copies are traversed.
+func check_grip_normals(arrays:Array)->void:
+	var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+	var normals:PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
+	var faces:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+	var flipped:=0
+	var worst:=1.
+	for i in range(0,faces.size(),3):
+		var a:=faces[i]
+		var b:=faces[i+1]
+		var c:=faces[i+2]
+		if mini(a,mini(b,c))<440:continue
+		var face:=(points[c]-points[a]).cross(points[b]-points[a]).normalized()
+		var alignment:=face.dot((normals[a]+normals[b]+normals[c]).normalized())
+		if alignment<=0.:flipped+=1
+		worst=minf(worst,alignment)
+	print("HATCHET inward faces=",flipped," min_normal_dot=",worst)
+	check(flipped==0,"palm, fingertips and wrist normals point outwards")
+
+# Probe the interpolated chart, including the interiors of the triangles.
+# The same warmth check as the primary thumb catches grey background.
+func check_grip_ink(palm:Texture2D,chart:PackedVector2Array,faces:PackedInt32Array)->void:
+	var skin:=palm.get_image()
+	if skin.is_compressed():skin.decompress()
+	var coords:=chart.duplicate()
+	var weight:=PackedFloat32Array()
+	for i in coords.size():
+		var st:=coords[i].abs()
+		coords[i]=(st-st.floor())*Vector2(skin.get_size())
+		weight.append(floorf(st.y)/255.)
+	var count:=0
+	var outside:=0
+	const SAMPLES:=[Vector3.RIGHT,Vector3.UP,Vector3.BACK,Vector3(.34,.33,.33),
+		Vector3(.5,.5,0),Vector3(.5,0,.5),Vector3(0,.5,.5)]
+	for f in range(0,faces.size(),3):
+		var a:=faces[f]
+		var b:=faces[f+1]
+		var c:=faces[f+2]
+		var amount:=Vector3(weight[a],weight[b],weight[c])
+		if amount==Vector3.ZERO:continue
+		for t:Vector3 in SAMPLES:
+			if t.dot(amount)<.01:continue
+			var sample:=coords[a]*t.x+coords[b]*t.y+coords[c]*t.z
+			var color:=skin.get_pixelv(Vector2i(sample))
+			if color.r-color.b<.11:outside+=1
+			count+=1
+	print("HATCHET skin samples=",count," background=",outside)
+	check(count>9000 and outside==0,"palm, digit creases and nail stay inside skin")
+
 func check_grip_surface(hand:MeshInstance3D,tool:MeshInstance3D,eye:Camera3D,hands:StudyHands)->void:
 	check_shared_thumb(hand.mesh,hands,false)
 	var source_count:int=hands.original.surface_get_array_len(0)
 	var arrays:=hand.mesh.surface_get_arrays(0)
+	check_grip_normals(arrays)
 	var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
 	var uv:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
 	var indices:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
 	const Rest=preload("res://addons/addon_character_calibration/anatomy/hand_rest.gd")
+	check_grip_lengths(hands.original.surface_get_arrays(0)[Mesh.ARRAY_VERTEX],points)
+	var palm:Texture2D=hand.mesh.surface_get_material(0).get_shader_parameter("palm")
+	const POCKET:=Vector2(336,520)
+	const ORIGIN:=Vector2(112,396)
+	const ATLAS:=Vector2(288,512)
+	const INNER:=Vector2(288,356)
+	check(palm!=null and palm.get_size()==ATLAS,"dedicated inner palm and thumbnail texture")
+	var weights:PackedColorArray=arrays[Mesh.ARRAY_COLOR]
+	var chart:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV2]
+	check_grip_ink(palm,chart,indices)
+	var samples:=0
+	var joined:=0
+	var inner:=0
+	var source:PackedVector3Array=hands.original.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var shared:={}
+	# Derive the palm side of the thumb hole from the original indices.
+	var original_indices:PackedInt32Array=hands.original.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+	var roots:=source_count-5*Rest.DIGIT
+	var thumb:=source_count-Rest.DIGIT
+	for j in range(0,original_indices.size(),3):
+		if maxi(original_indices[j],maxi(original_indices[j+1],original_indices[j+2]))<thumb:continue
+		for h in 3:
+			var i:=original_indices[j+h]
+			if i<roots:shared[points[i]]=chart[i]
+	for i in range(400,roots):
+		var coord:=chart[i].abs()
+		var weight:=floorf(coord.y)/255.
+		var original:=Vector2(clampf(279.-source[i].x*3860.,121.,437.),
+			clampf(784.-source[i].y*4180.,406.,897.))
+		original.x-=55.*smoothstep(269.,434.,original.x)*(1.-smoothstep(686.,768.,original.y))
+		var expected:=smoothstep(-2.,14.,-source[i].z*1000.)*smoothstep(-33.,4.,source[i].y*1000.)
+		expected*=1.-.5*smoothstep(710.4,846.4,original.y)
+		check(absf(weight-expected)<.002,"grip keeps palm coverage after the 05B seam split")
+		if shared.has(points[i]):
+			joined+=1
+			if weight>0.:inner+=1
+		if weight==0.:continue
+		var pixel:=(coord-coord.floor())*ATLAS/INNER*POCKET
+		check((ORIGIN+pixel).distance_to(original)<.012,"palm chart tapers toward the opposed thumb")
+		check(pixel.x>8. and pixel.y>8. and pixel.x<POCKET.x-8. and pixel.y<POCKET.y-8.,"palm chart bounds")
+		if weight>.8 and i>=520:samples+=1
+	for i in range(thumb,thumb+5*16):
+		shared[points[i]]=chart[i]
+	for i in range(source_count,points.size()):
+		if shared.has(points[i]):check(shared[points[i]]==chart[i],"continuous light and palm on both sides of the UV seam")
+	print("HATCHET thumb web=",joined," blended=",inner)
+	check(joined==16 and inner==9,"shared thumb ring retains all nine palm weights")
+	check(samples>60 and weights[686].a<.1,"palm skin covers the inner hand")
 	# The two wood cross sections on either side of the grip differ by
 	# less than 1 mm. Use the smaller oval to bound the finger clearances.
 	# Measured in the rack shaft frame (cutting direction, blade normal).
@@ -5118,7 +5516,31 @@ func check_grip_surface(hand:MeshInstance3D,tool:MeshInstance3D,eye:Camera3D,han
 	var blade_normal:=tool.basis.z.normalized()
 	var edge_axis:=along.cross(blade_normal)
 	var gaps:=PackedFloat32Array()
-	var roots:=source_count-5*Rest.DIGIT
+	check_grip_contacts(points,indices,roots)
+	# Each nail and its contact shadow travel with the original vertex.
+	# UV splits for the shared 05B thumb are checked separately above.
+	for digit in 5:
+		var first:=roots+digit*Rest.DIGIT
+		var nail_vertices:=0
+		var lit:=true
+		for i in range(first,first+Rest.DIGIT):
+			var data:=chart[i]
+			lit=lit and data.is_finite() and data.x>1. and data.x<512. and absf(data.y)<256.
+			var at:=(data.abs()-data.abs().floor())*ATLAS
+			var k:=(i-first)/16
+			if digit==4:
+				if k<5:
+					at=at/INNER*POCKET
+					check(at.x>8. and at.y>8. and at.x<POCKET.x-8. and at.y<POCKET.y-8.,"thumb chart stays inside skin")
+					if k==4:check(floorf(data.y)==0.,"complete blend before leaving the palm chart")
+					elif (i-first)%16==1:check(floorf(data.y)>21.,"palm continues onto the thumb base")
+				else:
+					check(at.x>5. and at.x<177. and at.y>366. and at.y<508.,"thumbnail keeps a filtering margin")
+					if k==5:check(floorf(data.y)==0.,"no blended samples between the two skin islands")
+			if data.y<0.:
+				nail_vertices+=1
+				check(i>=first+9*16 and i<first+15*16,"nail stays beyond last knuckle")
+		check(lit and nail_vertices>=6,"baked contact light and nail bed on digit "+str(digit))
 	for digit in range(-1,4):
 		var first:=roots+digit*Rest.DIGIT if digit>=0 else 520
 		var end:=first+Rest.DIGIT if digit>=0 else roots
@@ -5141,7 +5563,10 @@ func check_grip_surface(hand:MeshInstance3D,tool:MeshInstance3D,eye:Camera3D,han
 	# including the shared ring. Reject grey atlas background on the pad.
 	var texture:Texture2D=hand.mesh.surface_get_material(0).get_shader_parameter("cloth_or_skin")
 	var skin:=texture.get_image()
-	var thumb:=source_count-Rest.DIGIT
+	if skin.is_compressed():skin.decompress()
+	var bad_fingers:=0
+	var finger_samples:=0
+	const PROBES:=[Vector3.RIGHT,Vector3(.5,.5,0),Vector3(.34,.33,.33),Vector3(.5,0,.5)]
 	var minimum:=INF
 	var outside:=0
 	var camera:=hand.to_local(eye.global_position)
@@ -5149,7 +5574,18 @@ func check_grip_surface(hand:MeshInstance3D,tool:MeshInstance3D,eye:Camera3D,han
 		var a:=indices[i]
 		var b:=indices[i+1]
 		var c:=indices[i+2]
-		if maxi(a,maxi(b,c))<thumb:continue
+		var furthest:=maxi(a,maxi(b,c))
+		if furthest<roots:continue
+		if furthest<thumb:
+			# The narrow white edge of a nail is lighter than the surrounding skin.
+			var distal:=(furthest-roots)%Rest.DIGIT>=12*16
+			for t:Vector3 in PROBES:
+				var pos:=(uv[a]*t.x+uv[b]*t.y+uv[c]*t.z)*Rest.ATLAS
+				var col:=skin.get_pixelv(Vector2i(pos))
+				var edge:=distal and col.r>.75 and col.r-col.b>.075
+				if col.r-col.b<.11 and not edge:bad_fingers+=1
+				finger_samples+=1
+			continue
 		var normal:Vector3=(points[c]-points[a]).cross(points[b]-points[a])
 		var pixel:=uv[a]*Rest.ATLAS
 		var u:=uv[b]*Rest.ATLAS-pixel
@@ -5160,6 +5596,8 @@ func check_grip_surface(hand:MeshInstance3D,tool:MeshInstance3D,eye:Camera3D,han
 		if normal.normalized().dot((camera-points[a]).normalized())>.28:
 			minimum=minf(minimum,absf(u.cross(v))/(normal.length()*1e6))
 	print("HATCHET grip clearance_mm=",gaps," min_visible_texels_per_mm2=",minimum," outside=",outside)
+	print("HATCHET finger skin samples=",finger_samples," background=",bad_fingers)
+	check(finger_samples>=7900 and bad_fingers==0,"four curled fingers stay inside the skin artwork")
 	check(minimum>1. and outside==0,"continuous skin on the visible thumb and web")
 
 func check_hatchet_wrist(yard:Node,hand:MeshInstance3D,tool:MeshInstance3D)->void:
@@ -5241,6 +5679,88 @@ func wrist_views(stage:SubViewport,yard:Node,hand:MeshInstance3D,tool:MeshInstan
 		yard.view.make_current()
 	lens.free()
 	media["wrist.webp"]=sheet.save_webp_to_buffer(true,.89)
+
+# Show the equipped mesh with the same vertex shader and joint inputs.
+# A separate studio keeps its lighting and surface overrides out of play.
+func grip_views(hand:MeshInstance3D,tool:MeshInstance3D,media:Dictionary)->void:
+	const SIZE:=Vector2i(700,574)
+	var stage:=SubViewport.new()
+	stage.own_world_3d=true
+	stage.size=SIZE
+	stage.msaa_3d=Viewport.MSAA_4X
+	stage.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	root.add_child(stage)
+	var camera:=Camera3D.new()
+	stage.add_child(camera)
+	var env:=Environment.new()
+	env.background_mode=Environment.BG_COLOR
+	env.background_color=Color("34383d")
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color=Color.WHITE
+	env.ambient_light_energy=.21
+	env.ssao_enabled=true
+	env.ssao_radius=.031
+	env.ssao_intensity=2.2
+	camera.environment=env
+	camera.make_current()
+	var skin:=MeshInstance3D.new()
+	skin.mesh=hand.mesh
+	stage.add_child(skin)
+	var mat:=ShaderMaterial.new()
+	mat.shader=Shader.new()
+	var source:=hand.mesh.surface_get_material(0) as ShaderMaterial
+	mat.shader.code=source.shader.code.get_slice("void fragment()",0)+"""
+void fragment() {
+	ALBEDO = vec3(.33);
+	ROUGHNESS = .65;
+}
+"""
+	skin.material_override=mat
+	for joint in [&"joint_turn",&"joint_end"]:
+		skin.set_instance_shader_parameter(joint,hand.get_instance_shader_parameter(joint))
+	var wood:=MeshInstance3D.new()
+	wood.mesh=tool.mesh
+	wood.transform=tool.transform
+	stage.add_child(wood)
+	var grey:=StandardMaterial3D.new()
+	grey.albedo_color=Color("737373")
+	grey.roughness=.8
+	wood.material_override=grey
+	var key:=DirectionalLight3D.new()
+	key.light_energy=1.23
+	# Shadow maps at hand scale leave dotted patterns over the knuckles.
+	# Ambient occlusion shows the contact creases without that aliasing.
+	stage.add_child(key)
+	var rim:=DirectionalLight3D.new()
+	rim.light_energy=.6
+	stage.add_child(rim)
+	var frame:=StudyHands.Hatchet.Grip.seat()
+	var centre:=StudyHands.Hatchet.SOCKET+frame*Vector3(0,-.013,-.006)
+	var sheet:=Image.create_empty(SIZE.x*3+8,SIZE.y*2+4,false,Image.FORMAT_RGBA8)
+	sheet.fill(Color("191b1d"))
+	var directions:=[GRIP_PALM_VIEW,Vector3(-.63,-.52,-.72),Vector3(.1,.27,-1.),
+		Vector3(.44,-.64,-.76),GRIP_THUMB_VIEW,Vector3(-.2,.88,.72)]
+	# Switch only the materials. Use the same posed hand, lens, light and
+	# tool transform for each pair, separate from the live first-person crop.
+	for textured in [false,true]:
+		if textured:
+			skin.material_override=null
+			wood.material_override=null
+		for i in directions.size():
+			var dir:Vector3=frame*directions[i].normalized()
+			var target:=centre
+			if i==1:target+=frame*Vector3(-.015,-.002,-.009)
+			camera.set_orthogonal(.124 if i==1 else .141,.01,.71)
+			camera.look_at_from_position(target+dir*.39,target,-frame.x)
+			key.basis=camera.basis*Basis.from_euler(Vector3(-.77,-.67,0.))
+			rim.basis=camera.basis*Basis.from_euler(Vector3(-.48,2.1,0.))
+			await RenderingServer.frame_post_draw
+			var view:=stage.get_texture().get_image()
+			view.convert(sheet.get_format())
+			sheet.blit_rect(view,Rect2i(Vector2i.ZERO,SIZE),Vector2i(i%3,i/3)*(SIZE+Vector2i(4,4)))
+		if textured:media["skin.webp"]=sheet.save_webp_to_buffer(true,.82)
+		else:media["clay.webp"]=sheet.save_webp_to_buffer(true,.90)
+	stage.free()
 
 func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 	var measure_only:bool="--no-captures" in OS.get_cmdline_user_args()
@@ -5373,6 +5893,7 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 		await RenderingServer.frame_post_draw
 		var detail:=stage.get_texture().get_image().get_region(Rect2i(2496,1250,820,660))
 		media["grip.webp"]=detail.save_webp_to_buffer(true,.95)
+		await grip_views(hand,tool,media)
 		await wrist_views(stage,yard,hand,tool,media)
 	if not proof:
 		var file:="RIFF".to_ascii_buffer()
@@ -5393,6 +5914,10 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 	for file in media:arm_save(folder,file,media[file],8,files)
 	var record:={"run":receipt,"images":files,"fps":60/interval,"fov":yard.view.fov,"study":FileAccess.get_sha256(yard.body.STUDY),
 		"capture":FileAccess.get_sha256(get_script().resource_path),"hatchet":tool.mesh.get_meta("source_model_sha256")}
+	record["hand_mesh"]=FileAccess.get_sha256(StudyHands.Hatchet.Grip.MESH)
+	for file:String in ["bake_hatchet.gd","grip_light.gd","grip.gdshader","hand_reference.png"]:
+		var input:="res://authoring/lab_survivor/"+file
+		if FileAccess.file_exists(input):record[file]=FileAccess.get_sha256(input)
 	for file in ["mannequin","presentation","player_view","anatomy/yard_study","anatomy/survivor_hands","anatomy/hand_rest","anatomy/index_fit","anatomy/hatchet","anatomy/hatchet_grip","anatomy/study_belt"]:
 		var path:=YARD.get_base_dir().path_join(file+".gd")
 		if FileAccess.file_exists(path):record[file]=FileAccess.get_sha256(path)

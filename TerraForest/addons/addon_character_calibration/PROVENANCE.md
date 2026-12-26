@@ -129,16 +129,29 @@ are CC0-1.0. Code and tests are 0BSD.
 
 TerraForest contributors with OpenAI Codex fitted the [hatchet carry](anatomy/hatchet.gd)
 to the existing rack mesh (item 2), study survivor hand and TerraForest
-toolbelt. The [grip fit](anatomy/hatchet_grip.gd) reshapes the cached
-hand to the shaft. The [wrist study](../../issues/h01-world-controls/README.md#hatchet-wrist-alignment)
+toolbelt. The [grip socket](anatomy/hatchet_grip.gd) locates the
+hand on the shaft. The [wrist study](../../issues/h01-world-controls/README.md#hatchet-wrist-alignment)
 uses original finger curves, palm deformation and elbow placement
 in [the existing rig](mannequin.gd). The [shared thumb patch](anatomy/index_fit.gd)
 reuses the study survivor's corrected 05B mapping and vertex tints on
 the hatchet and the ordinary closed grip. All use the same Bare hands texture.
 Original pose, mapping and movement data are CC0-1.0 and original code
 and tests are 0BSD. The [in-engine previews](../../issues/h01-world-controls/README.md#hatchet-carry)
-show those existing resources with their original terms. No new tool,
-texture, icon or third-party animation was imported.
+show those existing resources with their original terms.
+
+The [right-hand study](anatomy/hatchet_hand.res) adds a dedicated palm,
+thumbnail and curled finger texture to the hatchet. TerraForest contributors with OpenAI
+Codex and ImageGen created the [source images](../../authoring/lab_survivor/hatchet_reference.md)
+and offline pose. That record identifies the exact inputs, hashes, prompts
+and sampled regions. The [contact shading](../../authoring/lab_survivor/grip_light.gd)
+uses the posed hand and the existing item 2 shaft. The revised palm and
+finger folds use the same source sheet with additional procedural creases
+along the curled joints. The [thumb revision](../../issues/h01-world-controls/README.md#hatchet-thumb-tip)
+uses that sheet for the knuckle and nail, with an authored cross section
+and procedural nail outline on the existing hand. Original references,
+hand texture, geometry, pose and baked shading data are CC0-1.0. The bake,
+shader and verification code are 0BSD. Other items retain their previous
+materials.
 
 For the [right straight](anatomy/right_straight.gd), TerraForest
 contributors with OpenAI Codex authored the fist shape and motion using

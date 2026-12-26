@@ -22,10 +22,15 @@ open [yard.study.tscn](yard.study.tscn) with **F6**. Choose the human
 with **P**, first person with **V** and raised hands with **F** if needed.
 **2** equips the existing TerraForest hatchet. On the forest trail
 (**Alt + 4**), walk with **W**, hold **Shift** to sprint and release both
-to see the wrist settle. The right thumb should cross the camera side
-of the handle. Look down at the yard tiles to compare the
-[wrist and finger contact](../../issues/h01-world-controls/README.md#hatchet-wrist-alignment).
-This trial covers carrying the tool.
+to see the wrist settle. Look down at the yard tiles to compare the
+[previous and current thumbs](../../issues/h01-world-controls/README.md#hatchet-thumb-tip).
+Look along the handle to see where the four fingertips meet the palm
+and how the thumb crosses the index and middle fingers.
+Press **8** for empty hands, then **2**
+to check the grip again. The carry pose applies automatically.
+The [grip snapshot](../../issues/h01-world-controls/README.md#hatchet-thumb-tip)
+is unfinished. The palm looks small and rectangular and the curled
+fingers look too uniform compared with the empty hand.
 
 The study yard mounts the TerraForest belt when the HUD and native
 inventory are installed. **1–0** or the **wheel** selects a slot.
@@ -37,9 +42,11 @@ lasts only for the session. The regular yard keeps the shortcuts below.
 The [study survivor](anatomy/survivor_hands.gd) starts with
 [05B empty hands](../../issues/h01-world-controls/README.md#05b-empty-hands),
 the rebuilt index and the [corrected thumb](../../issues/h01-world-controls/README.md#thumb-texture).
-Use **F** if the hands are lowered. The hatchet uses a fitted right grip
-and keeps the relaxed left hand. Empty hands, the hatchet and the other
-held items share [one thumb skin](../../issues/h01-world-controls/README.md#shared-thumb-skin).
+Use **F** if the hands are lowered. Only the right hand grips the hatchet.
+The thumb crosses the curled fingers and a separate skin texture covers
+the inner palm. The left arm stays down. Empty hands, the hatchet and the other
+held items share [the underlying thumb mapping](../../issues/h01-world-controls/README.md#shared-thumb-skin).
+The hatchet adds a second texture for the nail and folded skin.
 Lowering the hatchet keeps the fingers around the handle. Third person
 aligns the grip with the world-space forearm. Swimming and climbing
 still stow the tool.

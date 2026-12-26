@@ -14,30 +14,19 @@ const Grip=preload("hatchet_grip.gd")
 const SOCKET:=Grip.SOCKET
 # Angle the blade over the index knuckle. Keep the handle's diagonal
 # across the fist instead of rolling the wrist to make the shaft vertical.
-var _wrap:=Basis(Vector3.RIGHT,.41)
+var _wrap:=Basis(Vector3.RIGHT,.22)
 var _wrist_offset:=RACK_SOCKET-_wrap*SOCKET
 
 var _right:Mesh
 
-func grip_mesh(source:Mesh,skin:RefCounted)->Mesh:
-	# The study bake reflects GripR in Z to meet the generic +Z socket.
-	# Undo that reflection once so the thumb stays above the curled fingers
-	# and the palm faces inward. Keep the rig and tool transforms right-handed.
+func grip_mesh(source:Mesh,_skin:RefCounted)->Mesh:
 	if _right:return _right
-	var arrays:=source.surface_get_arrays(0)
-	var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
-	var normals:PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
-	var flip:=Transform3D(Basis.FLIP_Z,Vector3.ZERO)
-	arrays[Mesh.ARRAY_VERTEX]=flip*points
-	arrays[Mesh.ARRAY_NORMAL]=flip*normals
-	Grip.fit(arrays)
-	skin.apply(arrays)
-	var indices:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
-	indices.reverse()
-	arrays[Mesh.ARRAY_INDEX]=indices
-	var mesh:=ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-	mesh.surface_set_material(0,source.surface_get_material(0))
+	# The authoring rig fits the open hand once. Bind the survivor's
+	# existing skin at runtime so the bake contains only the palm patch.
+	# Each survivor owns its material. Do not rebind another player's skin.
+	var mesh:=ResourceLoader.load(Grip.MESH,"ArrayMesh",ResourceLoader.CACHE_MODE_IGNORE_DEEP) as ArrayMesh
+	var material:=mesh.surface_get_material(0) as ShaderMaterial
+	material.set_shader_parameter("cloth_or_skin",source.surface_get_material(0).get_shader_parameter("cloth_or_skin"))
 	_right=mesh
 	return _right
 
@@ -80,7 +69,7 @@ func advance(dt:float,speed:float,step:float)->void:
 func wrist(side:float,beat:float)->Transform3D:
 	var inhale:=sin(breath)
 	if side<0.:
-		var low:=Vector3(-.313,-.175,-.166)+Vector3(.013,.035,-.028)*beat*(.4+run)
+		var low:=Vector3(-.313,-.305,-.114)+Vector3(.013,.035,-.028)*beat*(.4+run)
 		var fingers:=Vector3(-.07,-.32+.08*beat,-.94).normalized()
 		var across:=Vector3(.74,.29,.29).slide(fingers).normalized()
 		return Transform3D(Basis(across,fingers,across.cross(fingers)),low)
