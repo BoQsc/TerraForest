@@ -28,6 +28,37 @@ func _initialize() -> void:
 	stream.activation_keys.clear()
 	stream._select_preparation_work()
 	check(stream.preparation.data.key==old and stream.preparation.piece_at==17,"background resumes without rebuilding completed pieces")
-	stream.preparation={};stream.paused_preparations.clear();stream.staging.clear()
+	# Turn back while work on another mesh is in progress. No new reply
+	# will arrive for the required mesh because it is already suspended.
+	var returning := {"data":{"kind":"mesh","key":target},"piece_at":2}
+	stream.paused_preparations.append(returning)
+	stream.activation_keys[target]=true
+	stream._select_preparation_work()
+	check(is_same(stream.preparation,returning) and stream.preparation.piece_at==2,"turning back resumes the required mesh without a new reply")
+	check(stream.paused_preparations.size()==1 and is_same(stream.paused_preparations[0],background),"displaced owner keeps its partial upload")
+	stream.preparation=background
+	stream.paused_preparations.clear()
+	var older:Array[Dictionary]=[]
+	for i in 3:
+		older.append({"data":{"kind":"mesh","key":Vector3i(i*64,64,64)},"piece_at":4+i})
+	stream.paused_preparations.assign(older)
+	stream.paused_preparations.insert(1,returning)
+	stream._select_preparation_work()
+	check(is_same(stream.preparation,returning) and stream.paused_preparations.size()==4,"a full suspension queue can exchange owners in place")
+	stream.activation_keys.clear()
+	older.append(background)
+	for expected in older:
+		stream.preparation={}
+		stream._select_preparation_work()
+		check(is_same(stream.preparation,expected),"background FIFO and progress survive the exchange")
+	stream.preparation={}
+	stream.staging.assign([{"kind":"relight","key":target},{"kind":"mesh","key":old},
+		{"kind":"partition_child","key":target},{"kind":"mesh","key":target}])
+	check(stream._urgent_staging_index()==-1,"without activation the original staging order stands")
+	stream.activation_keys[target]=true
+	check(stream._urgent_staging_index()==3,"only a mesh reply satisfies an activation")
+	stream.activation_keys[old]=true
+	check(stream._urgent_staging_index()==1,"eligible mesh replies keep their arrival order")
+	stream.staging.clear()
 	stream.free()
 	quit(1 if failures else 0)
