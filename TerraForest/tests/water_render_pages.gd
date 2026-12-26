@@ -54,6 +54,20 @@ func run()->void:
 	var pages:=Pages.new();stage.add_child(pages)
 	var a:=owner(stage,Vector3i.ZERO,first);var b:=owner(stage,Vector3i(1,0,0),second)
 	pages.commit({Vector3i.ZERO:{"node":a,"arrays":first},Vector3i(1,0,0):{"node":b,"arrays":second}})
+	# A streamed page can leave and return between dispatch and delivery.
+	# Its coordinate alone does not identify which owners the worker merged.
+	pages.step()
+	check(pages.task>=0,"Initial page is in flight before retirement")
+	pages.commit({Vector3i.ZERO:{},Vector3i(1,0,0):{}})
+	a.hide();b.hide()
+	var incoming:=owner(stage,Vector3i.ZERO,arrays(1.25))
+	pages.commit({Vector3i.ZERO:{"node":incoming,"arrays":arrays(1.25)},Vector3i(1,0,0):{"node":b,"arrays":second}})
+	var until:=Time.get_ticks_msec()+10000
+	while pages.task>=0 and not WorkerThreadPool.is_task_completed(pages.task) and Time.get_ticks_msec()<until:
+		await process_frame
+	pages.step()
+	check(pages.statistics().stale==1 and pages.statistics().active==0 and incoming.visible and b.visible,"A late page cannot hide new owners at the same coordinate")
+	a=incoming
 	await settle(pages)
 	check(pages.statistics().active==1 and not a.visible and not b.visible,"Published page replaces exactly its current owners")
 	pages.set_draw_pages(false)
@@ -63,14 +77,15 @@ func run()->void:
 	var replacement:=owner(stage,Vector3i.ZERO,arrays(.75));a.hide()
 	pages.commit({Vector3i.ZERO:{"node":replacement,"arrays":arrays(.75)}})
 	check(pages.statistics().active==0 and replacement.visible and b.visible and not a.visible,"Edit exposes current owners immediately without reviving the old mesh")
+	var stale_before:int=pages.stale
 	pages.step() # A snapshot is in flight when the same owner changes again.
 	var latest:=owner(stage,Vector3i.ZERO,arrays(1.0));replacement.hide()
 	pages.commit({Vector3i.ZERO:{"node":latest,"arrays":arrays(1.0)}})
 	await settle(pages)
-	check(pages.statistics().stale==1 and pages.statistics().active==1,"Late render result is rejected by revision and rebuilt")
+	check(pages.statistics().stale==stale_before+1 and pages.statistics().active==1,"Late render result is rejected by revision and rebuilt")
 	check(not latest.visible and not b.visible and not replacement.visible,"Replacement page has no duplicate old owner")
 	latest.hide();pages.commit({Vector3i.ZERO:{}})
-	check(b.visible and not latest.visible and pages.statistics().active==0,"Removal restores the remaining owner in the same commit")
+	check(b.visible and not latest.visible and pages.statistics().active==0 and pages.dirty.is_empty(),"Removal restores the remaining owner in the same commit")
 	await settle(pages)
 	check(pages.statistics().owners==1 and pages.statistics().active==0,"A single owner stays unbatched")
 	pages.commit({Vector3i.ZERO:{"node":latest,"arrays":arrays(1.0)}});pages.step();pages.clear()
@@ -79,5 +94,13 @@ func run()->void:
 	pages.commit({Vector3i.ZERO:{"node":latest,"arrays":arrays(1.0)},Vector3i(1,0,0):{"node":b,"arrays":second}})
 	await settle(pages);pages.enabled=false
 	check(pages.statistics().active==0 and pages.statistics().retained_bytes==0 and latest.visible and b.visible,"Disabling consolidation safely restores current individual owners")
+	pages.enabled=true
+	var orphan:=owner(stage,Vector3i.ZERO,first)
+	pages.commit({Vector3i.ZERO:{"node":orphan,"arrays":first},Vector3i(1,0,0):{"node":b,"arrays":second}})
+	pages.step()
+	orphan.free()
+	await settle(pages)
+	check(pages.statistics().active==0 and b.visible and pages.statistics().fallback==1,"Missing scene owner rejects the entire page without hiding live neighbors")
+	pages.clear()
 	stage.free();await process_frame
 	print("WATER_RENDER_PAGES failures=",failures);quit(failures)

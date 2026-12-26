@@ -164,7 +164,7 @@ func water_render_coverage()->void:
 		var indices:=0
 		for coordinate:Vector3i in page.members:
 			var member:Dictionary=page.members[coordinate]
-			var node:MeshInstance3D=member.node.get_ref()
+			var node:=instance_from_id(member.source_id) as MeshInstance3D
 			valid=valid and is_instance_valid(node) and node==game.lakes._meshes.get(coordinate) and not node.visible and not covered.has(coordinate)
 			covered[coordinate]=true;indices+=member.arrays[Mesh.ARRAY_INDEX].size()
 		valid=valid and page.node.mesh.surface_get_array_index_len(0)==indices

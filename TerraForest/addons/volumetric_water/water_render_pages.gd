@@ -23,15 +23,21 @@ var published:=0
 var stale:=0
 var fallback:=0
 var worker_us:=0
+# A key can disappear and be recreated while its previous job is in flight.
+# Issue revisions from the owner, never from a recyclable page.
+var _revision:=0
 
 static func page_key(owner:Vector3i)->Vector3i:
 	return Vector3i(floori(owner.x/4.0),floori(owner.y/4.0),floori(owner.z/4.0))
 
 func _unbatch(page:Dictionary)->void:
+	# New owners were just exposed by commit(). Only a published page
+	# can have hidden older members.
+	if not page.get("ready",false):return
 	page.ready=false
-	if page.node!=null:page.node.hide()
+	page.node.hide()
 	for member:Dictionary in page.members.values():
-		var node:MeshInstance3D=member.node.get_ref()
+		var node:=instance_from_id(member.source_id) as MeshInstance3D
 		if is_instance_valid(node) and not node.is_queued_for_deletion():node.show()
 
 func set_draw_pages(value:bool)->void:
@@ -40,13 +46,15 @@ func set_draw_pages(value:bool)->void:
 		if not page.get("ready",false):continue
 		page.node.visible=value
 		for member:Dictionary in page.members.values():
-			var node:MeshInstance3D=member.node.get_ref()
+			var node:=instance_from_id(member.source_id) as MeshInstance3D
 			if is_instance_valid(node):node.visible=not value
 
 func commit(changes:Dictionary)->void:
 	if not enabled:return
 	# This runs in the same main-thread call as the water/query commit. Remove
 	# obsolete membership before restoring visibility, including a deleted owner.
+	if changes.is_empty():return
+	_revision+=1
 	var touched:Dictionary={}
 	for coordinate:Vector3i in changes:
 		var key:=page_key(coordinate)
@@ -60,16 +68,22 @@ func commit(changes:Dictionary)->void:
 			var arrays:Array=next.arrays
 			var size:int=arrays[Mesh.ARRAY_VERTEX].size()*48+arrays[Mesh.ARRAY_INDEX].size()*4
 			if size>0 and retained_bytes+size<=CACHE_BYTES and size<=PAGE_BYTES:
-				page.members[coordinate]={"node":weakref(next.node),"arrays":arrays,"bytes":size}
+				# One record per source. Only geometry and its offset are copied by
+				# native configure(). The scene ID stays on this thread.
+				page.members[coordinate]={"source_id":next.node.get_instance_id(),"arrays":arrays,
+					"bytes":size,"offset":Vector3(coordinate*4-key*16)}
 				retained_bytes+=size;page.bytes+=size
 			else:fallback+=1
 		touched[key]=true
 	for key:Vector3i in touched:
-		var page:Dictionary=pages[key];page.revision+=1;_unbatch(page)
+		var page:Dictionary=pages[key];page.revision=_revision;_unbatch(page)
 		if page.members.is_empty():
 			if page.node!=null:page.node.queue_free()
 			pages.erase(key);dirty.erase(key)
-		else:dirty[key]=true
+		elif page.members.size()>=2 and page.bytes<=PAGE_BYTES:
+			dirty[key]=true
+		else:
+			dirty.erase(key)
 
 func step()->void:
 	if task>=0:
@@ -81,10 +95,12 @@ func step()->void:
 			if not pages.has(ticket.key) or pages[ticket.key].revision!=ticket.revision:stale+=1;continue
 			var page:Dictionary=pages[ticket.key]
 			if index>=meshes.size() or meshes[index]==null:fallback+=1;continue
+			var sources:Array=page.members.values()
 			var valid:=true
-			for member:Dictionary in page.members.values():
-				var source:MeshInstance3D=member.node.get_ref()
-				if not is_instance_valid(source) or source.is_queued_for_deletion():valid=false;break
+			for i in sources.size():
+				var source:=instance_from_id(sources[i].source_id) as MeshInstance3D
+				if source==null or source.is_queued_for_deletion():valid=false;break
+				sources[i]=source
 			if not valid:fallback+=1;continue
 			if page.node==null:
 				var node:=MeshInstance3D.new();node.name="WaterRenderPage"
@@ -92,21 +108,20 @@ func step()->void:
 				node.material_override=material;node.position=Vector3(ticket.key)*16
 				add_child(node);page.node=node
 			page.node.mesh=meshes[index]
-			for member:Dictionary in page.members.values():member.node.get_ref().visible=not draw_pages
+			for source:MeshInstance3D in sources:source.visible=not draw_pages
 			page.ready=true;page.node.visible=draw_pages;published+=1
 		job=null;tickets.clear()
 	if not enabled or dirty.is_empty():return
 	var input:Array=[];var bytes:=0
-	for key:Vector3i in dirty.keys():
+	# Inspect one packet. Copying all waiting keys on every submission
+	# makes the cost of a small packet depend on the entire shoreline.
+	for key:Vector3i in dirty:
 		var page:Dictionary=pages[key]
-		if page.members.size()<2 or page.bytes>PAGE_BYTES:dirty.erase(key);continue
 		if input.size()>=16 or bytes+page.bytes>JOB_BYTES:break
-		var members:Array=[]
-		for coordinate:Vector3i in page.members:
-			members.append({"arrays":page.members[coordinate].arrays,"offset":Vector3(coordinate*4-key*16)})
-		input.append(members);bytes+=page.bytes
-		tickets.append({"key":key,"revision":page.revision});dirty.erase(key)
+		input.append(page.members.values());bytes+=page.bytes
+		tickets.append({"key":key,"revision":page.revision})
 	if input.is_empty():return
+	for ticket:Dictionary in tickets:dirty.erase(ticket.key)
 	job=ClassDB.instantiate("NativeWaterRenderPages")
 	if not job.configure(input):fallback+=tickets.size();tickets.clear();job=null;return
 	task=WorkerThreadPool.add_task(job.prepare,false,"Consolidate water render pages")
