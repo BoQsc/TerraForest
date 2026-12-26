@@ -1,25 +1,18 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
+const Surfaces = preload("res://addons/tf_runtime/engine/model_surfaces.gd")
 # Shared startup-only far details. Authored near geometry, shadows and materials
 # stay intact; no new textures, per-instance CPU updates or temporal buffers.
 static func split(mesh: ArrayMesh,saved: Dictionary,arrays: Array,indices: PackedInt32Array,flags: int,material: ShaderMaterial,far_error: float,seamless:bool=false) -> ShaderMaterial:
 	if seamless:
 		var base:=indices.duplicate();base.append_array(PackedInt32Array([0,0,0]));arrays[Mesh.ARRAY_INDEX]=base
 	var opaque_lods: Dictionary=saved.lods.duplicate();opaque_lods[far_error]=PackedInt32Array([0,0,0])
-	var near_only := ArrayMesh.new();near_only.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,saved.arrays,[],opaque_lods)
-	near_only.surface_set_material(0,saved.material);near_only.custom_aabb=saved.bounds
-	var shadow_lods: Dictionary=saved.lods.duplicate();shadow_lods[far_error]=saved.lods.values()[0]
-	var near_shadow := ArrayMesh.new();near_shadow.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,saved.arrays,[],shadow_lods)
-	near_shadow.custom_aabb=saved.bounds;near_only.shadow_mesh=near_shadow
-	mesh.clear_surfaces();mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,saved.arrays,[],opaque_lods)
-	mesh.surface_set_material(0,saved.material)
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{far_error:indices},flags);mesh.surface_set_material(1,material)
-	var far_only := ArrayMesh.new();far_only.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{far_error:indices},flags)
-	far_only.surface_set_material(0,material);far_only.custom_aabb=saved.bounds
-	mesh.set_meta("surface_lod_near",near_only);mesh.set_meta("surface_lod_far",far_only);mesh.set_meta("surface_lod_error",far_error)
-	var shadow := ArrayMesh.new();shadow.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,saved.arrays,[],shadow_lods);shadow.custom_aabb=saved.bounds
-	var empty := [];empty.resize(Mesh.ARRAY_MAX);empty[Mesh.ARRAY_VERTEX]=PackedVector3Array([Vector3.ZERO,Vector3.ZERO,Vector3.ZERO])
-	shadow.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,empty);mesh.shadow_mesh=shadow
+	Surfaces.publish(mesh, Surfaces.Layer.new(saved.arrays, opaque_lods, saved.material),
+			Surfaces.Layer.new(arrays, {far_error:indices}, material, flags), far_error)
+	if saved.get("build_shadows", true):
+		var shadow_lods: Dictionary = saved.lods.duplicate()
+		shadow_lods[far_error] = saved.lods.values()[0]
+		Surfaces.shadows(mesh, saved.arrays, shadow_lods)
 	for parameter in ["stone_color","stone_normal","distance_fade_start","distance_fade_end","cover_eye","cover_clock","wind_strength","distant_self_shade"]:
 		var value: Variant=saved.material.get_shader_parameter(parameter)
 		if value!=null:material.set_shader_parameter(parameter,value)
@@ -113,6 +106,6 @@ static func install_flower(mesh: ArrayMesh,saved: Dictionary,seamless:bool=false
 	material.set_shader_parameter("filter_area_vectors",groups.normal_areas)
 	return split(mesh,saved,arrays,indices,flags,material,0.04,seamless)
 
-static func apply(mesh: ArrayMesh,authored: Array,lods: Dictionary,source_material: ShaderMaterial,species: int,seamless:bool=false) -> ShaderMaterial:
-	var saved := {"arrays":authored,"lods":lods,"material":source_material,"bounds":mesh.custom_aabb}
+static func apply(mesh: ArrayMesh,authored: Array,lods: Dictionary,source_material: ShaderMaterial,species: int,seamless:bool=false,build_shadows:=true) -> ShaderMaterial:
+	var saved := {"arrays":authored,"lods":lods,"material":source_material,"build_shadows":build_shadows}
 	return install_stone(mesh,saved,seamless) if species==0 else install_flower(mesh,saved,seamless)

@@ -306,7 +306,7 @@ static func build(species: int,with_lod: bool=true,extended_lod: bool=true,low_o
 	var fade_other:bool=near_fade and species!=2 and with_lod and not low_only
 	var fade_second:bool=(species in [6,7,8] or (species==1 and not filtered_far)) and extended_lod
 	if fade_other:preload("res://addons/world_ecosystem/opaque_lod_fade.gd").prepare(arrays,lods,fade_second)
-	var mesh:=ArrayMesh.new();mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],lods)
+	var mesh:=ArrayMesh.new()
 	mesh.custom_aabb=AABB(Vector3(-0.4,-0.2 if species==0 else 0,-0.4),Vector3(0.8,0.4 if species==0 else (1.1 if species==8 else 0.75),0.8))
 	if species == 0 and boulders != null and with_lod and not low_only:
 		boulders.prepare(original_arrays, full_count, mesh.custom_aabb)
@@ -319,13 +319,18 @@ static func build(species: int,with_lod: bool=true,extended_lod: bool=true,low_o
 			if image.load_png_from_buffer(FileAccess.get_file_as_bytes("res://addons/world_ecosystem/art/stone_"+channel+".trtex"))!=OK:return null
 			image.generate_mipmaps(channel=="normal")
 			material.set_shader_parameter("stone_"+channel,ImageTexture.create_from_image(image))
-	mesh.surface_set_material(0,material)
-	if filtered_far and with_lod and not low_only and species==2:
+	# A split builder owns its final color surfaces. If opaque fading is
+	# enabled, finish() owns the original shadow levels for both variants.
+	var split := filtered_far and with_lod and not low_only
+	if split and species == 2:
 		preload("res://addons/world_ecosystem/filtered_grass.gd").apply(mesh,arrays,lods,material,0.045,0.10,near_fade,seamless)
-	if filtered_far and with_lod and extended_lod and not low_only and species==1:
-		preload("res://addons/world_ecosystem/filtered_fern.gd").apply(mesh,arrays,lods,material,0.04,seamless)
-	if filtered_far and with_lod and not low_only and species in [0,3,4,5]:
-		preload("res://addons/world_ecosystem/filtered_detail.gd").apply(mesh,arrays,lods,material,species,seamless)
+	elif split and extended_lod and species == 1:
+		preload("res://addons/world_ecosystem/filtered_fern.gd").apply(mesh,arrays,lods,material,0.04,seamless,not fade_other)
+	elif split and species in [0,3,4,5]:
+		preload("res://addons/world_ecosystem/filtered_detail.gd").apply(mesh,arrays,lods,material,species,seamless,not fade_other)
+	else:
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],lods)
+		mesh.surface_set_material(0,material)
 	if fade_other:preload("res://addons/world_ecosystem/opaque_lod_fade.gd").finish(mesh,original_arrays,original_lods,material,fade_second)
 	if seamless:preload("res://addons/world_ecosystem/representation_fade.gd").apply(mesh,species)
 	return mesh

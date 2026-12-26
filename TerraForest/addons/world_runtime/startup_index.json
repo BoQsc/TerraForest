@@ -626,6 +626,7 @@
   "res://addons/tf_runtime/api/state_provider.gd": [],
   "res://addons/tf_runtime/api/world_queries.gd": [],
   "res://addons/tf_runtime/engine/model_bake.gd": [],
+  "res://addons/tf_runtime/engine/model_surfaces.gd": [],
   "res://addons/tf_runtime/engine/package_host.gd": [],
   "res://addons/tf_runtime/engine/package_manifest.gd": [],
   "res://addons/tf_runtime/engine/save_store.gd": [],
@@ -738,24 +739,27 @@
     "res://addons/world_runtime/coverage_window.gd"
   ],
   "res://addons/world_ecosystem/filtered_detail.gd": [
+    "res://addons/tf_runtime/engine/model_surfaces.gd",
     "res://addons/world_ecosystem/filtered_stone.gdshader",
     "res://addons/world_ecosystem/filtered_fern.gd",
     "res://addons/world_ecosystem/filtered_grass.gd",
     "res://addons/world_ecosystem/filtered_fern.gdshader"
   ],
   "res://addons/world_ecosystem/filtered_fern.gd": [
+    "res://addons/tf_runtime/engine/model_surfaces.gd",
     "res://addons/world_ecosystem/filtered_grass.gd",
     "res://addons/world_ecosystem/filtered_fern.gdshader"
   ],
   "res://addons/world_ecosystem/filtered_grass.gd": [
+    "res://addons/tf_runtime/engine/model_surfaces.gd",
     "res://addons/world_ecosystem/filtered_grass.gdshader"
   ],
   "res://addons/world_ecosystem/ground_catalog.gd": [],
   "res://addons/world_ecosystem/ground_cover.gd": [
+    "res://addons/tf_runtime/engine/model_surfaces.gd",
     "res://addons/world_ecosystem/woodland_mesh.gd",
     "res://addons/world_ecosystem/ground_catalog.gd",
     "res://addons/volumetric_terrain/surface_tokens.gd",
-    "res://addons/world_ecosystem/filtered_grass.gd",
     "res://addons/world_ecosystem/boulder_material.tres",
     "res://addons/world_ecosystem/boulder_horizon.gd"
   ],
@@ -763,7 +767,9 @@
     "res://addons/world_ecosystem/ground_catalog.gd"
   ],
   "res://addons/world_ecosystem/ground_preview.gd": [],
-  "res://addons/world_ecosystem/opaque_lod_fade.gd": [],
+  "res://addons/world_ecosystem/opaque_lod_fade.gd": [
+    "res://addons/tf_runtime/engine/model_surfaces.gd"
+  ],
   "res://addons/world_ecosystem/representation_fade.gd": [],
   "res://addons/world_ecosystem/woodland_authoring.gd": [
     "res://addons/volumetric_terrain/surface_tokens.gd",

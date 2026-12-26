@@ -3,6 +3,7 @@ extends Node3D
 signal obstacles_changed(bounds:AABB)
 signal edits_changed(bounds:AABB,natural_ids:PackedInt64Array)
 signal boulder_struck(id:int,hit_from:Vector3,damage:int)
+const Surfaces = preload("res://addons/tf_runtime/engine/model_surfaces.gd")
 const Woodland = preload("res://addons/world_ecosystem/woodland_mesh.gd")
 const Catalog=preload("res://addons/world_ecosystem/ground_catalog.gd")
 const Tokens=preload("res://addons/volumetric_terrain/surface_tokens.gd")
@@ -159,7 +160,7 @@ func _prepare_surfaces() -> bool:
 			push_error("Ground cover render partition initialization failed");return false
 		batch.set_casts_shadows(true)
 		batch.set_shadow_distance(24.0 if species==2 else 48.0)
-		if species in [0,1,2,3,4,5] and not preload("res://addons/world_ecosystem/filtered_grass.gd").configure_batch(batch,geometry):
+		if geometry.has_meta("surface_lod_error") and not Surfaces.configure_batch(batch, geometry):
 			push_error("Foliage surface LOD initialization failed");return false
 		batches.append(batch)
 	fractures=ClassDB.instantiate("NativeBoulderFracture");add_child(fractures)
@@ -199,12 +200,12 @@ func _prepare_collision_only()->void:
 	_bind_environment()
 
 func _mesh(species: int, boulders: Woodland.BoulderSources = null) -> Mesh:
-	var mesh:=Woodland.build(species,true,true,false,species in [0,1,2,3,4,5],true,true,boulders)
+	var mesh:=Woodland.build(species,true,true,false,true,true,true,boulders)
 	var material:ShaderMaterial=mesh.surface_get_material(0)
 	material.set_shader_parameter("distance_fade_end",124.0)
 	material.set_shader_parameter("distance_fade_start",124.0-DISTANCE_FADE_WIDTH)
 	foliage_materials.append(material)
-	if species in [0,1,2,3,4,5]:
+	if mesh.has_meta("surface_lod_error"):
 		var far_material: ShaderMaterial=mesh.surface_get_material(1)
 		far_material.set_shader_parameter("distance_fade_start",124.0-DISTANCE_FADE_WIDTH)
 		far_material.set_shader_parameter("distance_fade_end",124.0)

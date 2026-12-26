@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
+const Surfaces = preload("res://addons/tf_runtime/engine/model_surfaces.gd")
 # Startup-only far-fern representation. Shared seven-frond geometry and area
 # vectors; no texture atlas, temporal history or per-instance CPU updates.
 # The near/low geometry, authored colors and existing woodland lighting remain.
@@ -56,15 +57,10 @@ static func frond_proxies(saved: Dictionary) -> Dictionary:
 		normal_areas.append_array(bins)
 	return {"proxies":proxies,"normal_areas":normal_areas}
 
-static func apply(mesh: ArrayMesh,authored: Array,lods: Dictionary,source_material: ShaderMaterial,far_error := FAR_ERROR,seamless := false) -> ShaderMaterial:
+static func apply(mesh: ArrayMesh,authored: Array,lods: Dictionary,source_material: ShaderMaterial,far_error := FAR_ERROR,seamless := false,build_shadows := true) -> ShaderMaterial:
 	var saved := {"arrays":authored,"lods":lods,"material":source_material,"bounds":mesh.custom_aabb}
 	var inactive := PackedInt32Array([0,0,0])
 	var opaque_lods := {0.025:saved.lods[0.025],far_error:inactive}
-	var near_only := ArrayMesh.new()
-	near_only.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,saved.arrays,[],saved.lods)
-	near_only.surface_set_material(0,saved.material);near_only.custom_aabb=saved.bounds
-	mesh.clear_surfaces();mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,saved.arrays,[],opaque_lods)
-	mesh.surface_set_material(0,saved.material)
 	var vertices := PackedVector3Array();var normals := PackedVector3Array();var colors := PackedColorArray()
 	var uvs := PackedVector2Array();var source_uvs := PackedVector2Array()
 	var custom := [PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array()]
@@ -86,16 +82,12 @@ static func apply(mesh: ArrayMesh,authored: Array,lods: Dictionary,source_materi
 	arrays[Mesh.ARRAY_INDEX]=empty_base
 	arrays[Mesh.ARRAY_CUSTOM0]=custom[0];arrays[Mesh.ARRAY_CUSTOM1]=custom[1];arrays[Mesh.ARRAY_CUSTOM2]=custom[2]
 	var flags := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)|(Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)|(Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{far_error:indices},flags)
 	var material := ShaderMaterial.new()
 	material.shader=preload("res://addons/world_ecosystem/filtered_grass.gd").coverage_shader(preload("res://addons/world_ecosystem/filtered_fern.gdshader"))
 	material.set_shader_parameter("filter_area_vectors",groups.normal_areas)
 	for parameter in ["distance_fade_start","distance_fade_end","wind_strength","distant_self_shade","cover_eye","cover_clock"]:material.set_shader_parameter(parameter,saved.material.get_shader_parameter(parameter))
-	mesh.surface_set_material(1,material)
-	var far_only := ArrayMesh.new();far_only.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{far_error:indices},flags)
-	far_only.surface_set_material(0,material);far_only.custom_aabb=saved.bounds
-	mesh.set_meta("surface_lod_near",near_only);mesh.set_meta("surface_lod_far",far_only);mesh.set_meta("surface_lod_error",far_error)
-	var shadow := ArrayMesh.new();shadow.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,saved.arrays,[],saved.lods);shadow.custom_aabb=saved.bounds
-	var empty_shadow := [];empty_shadow.resize(Mesh.ARRAY_MAX);empty_shadow[Mesh.ARRAY_VERTEX]=PackedVector3Array([Vector3.ZERO,Vector3.ZERO,Vector3.ZERO])
-	shadow.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,empty_shadow);mesh.shadow_mesh=shadow
+	Surfaces.publish(mesh, Surfaces.Layer.new(authored, opaque_lods, source_material),
+			Surfaces.Layer.new(arrays, {far_error:indices}, material, flags), far_error, lods)
+	if build_shadows:
+		Surfaces.shadows(mesh, authored, lods, false)
 	return material

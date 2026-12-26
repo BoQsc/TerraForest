@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
+const Surfaces = preload("res://addons/tf_runtime/engine/model_surfaces.gd")
 # Startup-only construction. Each original index cutoff still retires its costly
 # representation. Only the adjacent tier is added, on the same opaque surface.
 static var shaders:Dictionary={}
@@ -30,11 +31,5 @@ static func finish(mesh:ArrayMesh,authored:Array,lods:Dictionary,material:Shader
 	var first:float=keys[0]
 	var next:float=keys[1] if second else 10000.0
 	material.set_shader_parameter("cover_lod_edges",Vector4(first-.00275,first-.0002,next-.0055,next-.0002))
-	var shadow:=ArrayMesh.new();shadow.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,authored,[],lods);shadow.custom_aabb=mesh.custom_aabb
-	if mesh.has_meta("surface_lod_near"):mesh.get_meta("surface_lod_near").shadow_mesh=shadow
-	if mesh.get_surface_count()==2:
-		var combined:=ArrayMesh.new();combined.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,authored,[],lods);combined.custom_aabb=mesh.custom_aabb
-		var empty:=[];empty.resize(Mesh.ARRAY_MAX);empty[Mesh.ARRAY_VERTEX]=PackedVector3Array([Vector3.ZERO,Vector3.ZERO,Vector3.ZERO])
-		combined.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,empty);mesh.shadow_mesh=combined
-	else:mesh.shadow_mesh=shadow
+	Surfaces.shadows(mesh, authored, lods)
 	mesh.set_meta("opaque_lod_fade",true)

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 extends SceneTree
+const Surfaces = preload("res://addons/tf_runtime/engine/model_surfaces.gd")
 var failures:=0
 func check(ok:bool,label:String)->void:
 	if not ok:failures+=1
@@ -35,10 +36,12 @@ func moving_cover(camera:Camera3D,full:ArrayMesh,near:ArrayMesh,far:ArrayMesh)->
 			ids.append(ids.size()+1)
 			poses.append(Transform3D(Basis.IDENTITY,Vector3(x*16+8,1,z*16+8)))
 	full.set_meta("surface_lod_begin",.024)
+	full.set_meta("surface_lod_error",.046)
 	for batch in batches:
 		root.add_child(batch)
 		check(batch.configure_appearance_fade() and batch.configure_asset("cover/fixture",full) and batch.configure_render_streaming(true,256,256,65536,64,65536) and batch.configure_render_partitions(2,.05),"partitioned cover")
-		check(batch.configure_surface_lod(near,far,.046) and batch.set_shadow_distance(48),"overlapping tiers with shadows")
+		var bound: bool = Surfaces.configure_batch(batch, full) if batch == batches[0] else batch.configure_surface_lod(near,far,.046)
+		check(bound and batch.set_shadow_distance(48),"overlapping tiers with shadows")
 		batch.set_render_focus(Vector3.ZERO)
 		check(batch.upsert_transforms(ids,poses),"populate partitioned cover")
 	await settle()
@@ -78,13 +81,28 @@ func run()->void:
 	if DisplayServer.get_name()=="headless":push_error("Rendered buffer verification required");quit(1);return
 	var camera:=Camera3D.new();root.add_child(camera);camera.current=true;camera.position=Vector3(2,2,5)
 	var prototype:=BoxMesh.new();var arrays:=prototype.get_mesh_arrays()
-	var full:=ArrayMesh.new();var near:=ArrayMesh.new();var far:=ArrayMesh.new()
-	for mesh:ArrayMesh in [full,near,far]:
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays);mesh.custom_aabb=prototype.get_aabb()
-	full.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	var full := ArrayMesh.new()
+	var opaque := Surfaces.Layer.new(arrays, {}, StandardMaterial3D.new())
+	var proxy := Surfaces.Layer.new(QuadMesh.new().get_mesh_arrays(), {}, StandardMaterial3D.new())
+	Surfaces.publish(full, opaque, proxy, .03)
+	Surfaces.shadows(full, arrays, {})
+	var near: ArrayMesh = full.get_meta("surface_lod_near")
+	var far: ArrayMesh = full.get_meta("surface_lod_far")
+	check(full.custom_aabb == prototype.get_aabb() and near.custom_aabb == full.custom_aabb and far.custom_aabb == full.custom_aabb, "page bounds come from the opaque model")
+	check(near.surface_get_material(0) == opaque.material and far.surface_get_material(0) == proxy.material and full.surface_get_material(1) == proxy.material, "both single tiers share the corresponding live material")
+	check(near.shadow_mesh.get_surface_count() == 1 and full.shadow_mesh.get_surface_count() == 2 and far.shadow_mesh == null, "only the authored caster survives the overlap")
 	var batch=ClassDB.instantiate("NativeStaticBatch");root.add_child(batch)
 	check(batch.configure_asset("cache/fixture",full) and batch.configure_appearance_fade() and batch.configure_render_streaming(true,96,8,4096,2,1024),"bounded native fade batch")
-	check(batch.configure_surface_lod(near,far,.03),"native surface LOD enabled before allocation")
+	full.remove_meta("surface_lod_far")
+	check(not Surfaces.configure_batch(batch, full), "missing impostor cannot replace a model")
+	full.set_meta("surface_lod_far", far)
+	far.custom_aabb = full.custom_aabb.grow(1)
+	check(not Surfaces.configure_batch(batch, full), "a different culling envelope cannot be streamed")
+	far.custom_aabb = full.custom_aabb
+	full.set_meta("surface_lod_begin", .04)
+	check(not Surfaces.configure_batch(batch, full), "a reversed overlap is rejected")
+	full.remove_meta("surface_lod_begin")
+	check(Surfaces.configure_batch(batch, full), "native surface LOD enabled before allocation")
 	batch.set_casts_shadows(false);batch.set_render_focus(Vector3(2,0,0))
 	var poses:Array[Transform3D]=[Transform3D(Basis.IDENTITY,Vector3(1,0,0)),Transform3D(Basis.IDENTITY,Vector3(2,0,0))]
 	check(batch.upsert_transforms(PackedInt64Array([1,2]),poses),"initial authoritative transforms")

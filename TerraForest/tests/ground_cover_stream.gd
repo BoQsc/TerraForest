@@ -61,6 +61,17 @@ func run() -> void:
 	var initial: PackedByteArray=cover.removed.capture_storage_snapshot()
 	check(cover.set_grass_texture(false) and not cover.grass_texture_enabled and cover.set_grass_texture(true) and cover.removed.capture_storage_snapshot()==initial,"texture toggle preserves world records")
 	check(cover.batches.size()==9,"nine native species render collections initialized")
+	for species in 9:
+		var mesh: ArrayMesh = cover.preview_meshes[species]
+		var split := species < 6
+		check(mesh.get_surface_count() == (2 if split else 1) and mesh.has_meta("surface_lod_error") == split, "species %d publishes its final tier layout" % species)
+		if not split:
+			continue
+		var near: ArrayMesh = mesh.get_meta("surface_lod_near")
+		var far: ArrayMesh = mesh.get_meta("surface_lod_far")
+		check(mesh.get_meta("surface_lod_begin") < mesh.get_meta("surface_lod_error") and near.custom_aabb == mesh.custom_aabb and far.custom_aabb == mesh.custom_aabb, "species %d has a common envelope and overlap" % species)
+		check(near.surface_get_arrays(0) == mesh.surface_get_arrays(0) and far.surface_get_arrays(0) == mesh.surface_get_arrays(1), "species %d changes page tier without changing geometry" % species)
+		check(mesh.shadow_mesh.get_surface_count() == 2 and mesh.shadow_mesh.surface_get_arrays(0) == near.shadow_mesh.surface_get_arrays(0) and far.shadow_mesh == null, "species %d retains original casters once" % species)
 	var render_settings:Dictionary=cover.batches[2].render_stats()
 	check(render_settings.page_capacity==1024 and render_settings.bytes_per_tick==65536 and render_settings.byte_limit==7000000,"whole-owner draw pages retain the existing grass residency ceiling")
 	var owner_count:int=cover.native.wanted_view(camera.position,Vector3.FORWARD,75,16.0/9.0,true).cells.size()
