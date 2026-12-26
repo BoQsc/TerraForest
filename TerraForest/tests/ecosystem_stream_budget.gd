@@ -18,6 +18,8 @@ class Terrain extends Node3D:
 class Forest extends Node3D:
 	var ready_to_render:=true
 	var removed: Array=[]
+	func placement_bounds() -> AABB:
+		return preload("res://addons/vegetation/vegetation_world.gd").TRUNK_BOUNDS
 	func upsert_chunk(_owner: String,ids: PackedInt64Array,poses: Array[Transform3D]) -> bool:
 		return ids.is_empty() and poses.is_empty()
 	func remove_chunk(owner: String) -> void: removed.append(owner)
@@ -54,6 +56,13 @@ func run() -> void:
 	var refreshes:int=world.refreshes
 	for frame in 120:world._step(1.0/60)
 	check(world.refreshes==refreshes,"settled forest does not rebuild identical residency every half second")
+	# An admission regression should report a failure, not index an empty
+	# list and strand the runner before it can return an exit code.
+	if world.resident.is_empty():
+		check(false, "a settled resident is available for reconciliation")
+		world.free();terrain.free();forest.free();camera.free()
+		quit(1)
+		return
 	var owner:Vector2i=world.resident.keys()[0]
 	var publications:int=world.publications
 	world._reconcile[owner]=true
