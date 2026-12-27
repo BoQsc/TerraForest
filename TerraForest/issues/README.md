@@ -1,4 +1,4 @@
-[Supply grips](h01-world-controls/README.md#supply-grips) · Compare the study survivor's 05B empty hand and fitted axe with the original inventory items. Berry hold and performance review remain open.
+[Supply grips](h01-world-controls/README.md#supply-grips) · Compare 05B, the fitted axe and the [outer palm study](h01-world-controls/README.md#outer-palm-and-book-support). Manual, berry hold and performance review remain open.
 
 [World hand actions](h01-world-controls/README.md#world-hand-actions) · Local trial. Chop a real tree with **2** and compare the eight supplies with **Tab** in the study yard. Read the [controls](../docs/PLAYER_VIEWS.md#world-hand-actions) first. Visual review and performance comparisons remain open.
 

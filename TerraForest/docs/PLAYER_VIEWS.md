@@ -85,6 +85,30 @@ select **5** for dried berries. The right hand holds the edge of the
 original tray while the left takes a portion. Use **9** for the 05B
 empty hand and **Tab** then **2** to compare the fitted hatchet grip.
 
+### Supply hand checks
+
+Launch the [study yard](../addons/addon_character_calibration/yard.study.tscn)
+with `-- --rest-grip` to try the [outer palm and book support](../issues/h01-world-controls/README.md#outer-palm-and-book-support).
+Compare **6** (manual) and **8** (journal) with **9** (empty) on the
+supplies rack. The thumb should brace the front cover, three fingertips
+should contact the back, and the little finger should support the bottom.
+
+For a new [grip](../addons/addon_character_calibration/anatomy/hand_standard.gd),
+keep the stock object. Choose contact points before setting its
+[attachment](../addons/addon_character_calibration/anatomy/palm_item.gd).
+Review these together in the [replay](../issues/h01-world-controls/README.md#supply-grips).
+
+1. Compare 05B against the unbent survivor. Measure fingertip thickness
+   across the finger axis and check the palm outline from wrist to little
+   knuckle. Comparing poses with each other can miss a crushed reference.
+2. Keep the 05B section widths, joint lengths and texture seams when
+   rotating the fingers. Use the fitted axe as the closed-hand reference.
+3. Check contact against the intended surfaces and sightlines. Touching
+   the back of a book does not establish support from below.
+4. Review the palm, outer edge and back with the item hidden in the
+   observer camera. Check the equipped view at rest, in use and on return.
+   Switch through an empty slot and check the returning item's material.
+
 ### Shared graphics preference
 
 **Esc → Graphics → Lock vertical field of view (FOV)** optionally holds

@@ -129,15 +129,22 @@ func fit(visual:MeshInstance3D,span:float,action:String,draw:bool,id:int)->void:
 		# Tilt the page against curled fingertips. The thumb pad overlaps
 		# the near corner while the other hand can reach the free edge.
 		page_frame=Basis(Vector3.BACK,.12)*Basis(Vector3.LEFT,.32)
+		var book_trial:=id!=215 and OS.get_cmdline_user_args().has("--rest-grip")
+		if book_trial:page_frame=Basis(Vector3.BACK,.12)*Basis(Vector3.LEFT,.35055)*Basis(Vector3.BACK,.68)
 		axes=page_frame*FACE
 		if id!=215:axes.y*=.016/(scale*bounds.size.y)
 		page_size=bounds.size*scale
 		page_size.y*=axes.y.length()
 		var corner:=Vector3(-.034,.068,-.01572)
+		if book_trial:corner=Vector3(-.02611,.07352,-.01442)
 		hold=corner+axes*(bounds.size*scale*.5)
 		_rest_position=Vector3(.191,-.151,-.228)
 		_rest_axis=Vector3(-.52,.40,-.84)
 		roll=1.16 if id==215 else 1.06
+		if book_trial:
+			_rest_position=Vector3(.235,-.123,-.219)
+			_rest_axis=Vector3(-.6565,-.0121,-.7542)
+			roll=1.2334
 	elif STEMS.has(id):
 		form=Hand.Form.STEM
 		axes=UPRIGHT

@@ -23,6 +23,51 @@ var _worst_delta:=0.
 var _labels:={}
 const Standard=preload("res://addons/addon_character_calibration/anatomy/hand_standard.gd")
 
+# A posed grip can preserve every radius of a damaged rest pose. Check the
+# narrow dimension of the pad against the unbent survivor as well. Project
+# across the finger so a sheared ring cannot pass by growing lengthwise.
+func _pad_width(v:PackedVector3Array,start:int)->float:
+	var axis:=Vector3.ZERO
+	for j in Fit.ROOT:
+		axis+=v[start+Fit.ROOT+j]-v[start-Fit.ROOT+j]
+	axis=axis.normalized()
+	var width:=INF
+	for j in Fit.ROOT/2:
+		var chord:=v[start+j]-v[start+j+Fit.ROOT/2]
+		width=minf(width,chord.slide(axis).length())
+	return width*1000.
+
+func check_outer_hand()->void:
+	var source:PackedVector3Array=c.body.open_right_hand().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var empty:PackedVector3Array=c.study_hands.current.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var at:=source.size()-2*Rest.DIGIT+11*Fit.ROOT
+	var neutral:=_pad_width(source,at)
+	var opened:=_pad_width(empty,at-Fit.FREE)
+	# Outermost points at the wrist, palm pad and little knuckle. Expanding
+	# the entire wrist or scaling the mesh is not a palm correction.
+	var width:=(empty[695].x-empty[538].x)*1000.
+	var relief:=(empty[695].x-empty[849].x)*1000.
+	print("OUTER_HAND mm neutral=",neutral," 05B=",opened," flare=",width," relief=",relief)
+	test.check(neutral>11. and absf(opened-neutral)<.3,"retain little pad across 05B curl")
+	test.check(width>13. and width<18. and relief>2. and relief<6.,"round outer palm into the little knuckle")
+	test.check(empty[498]==source[498] and empty[849]==source[849],"preserve wrist and web")
+
+func check_book_support(id:int,pts:PackedVector3Array,end:int,shell:Array[Plane])->void:
+	# Local +Y is the front cover and -Z is the bottom edge. A finger
+	# touching only the back cover used to pass the six contact tests.
+	var tip:=pts[end-Rest.DIGIT-1]
+	var under:=shell[5].distance_to(tip*1000.)
+	var front:=shell[2].distance_to(tip*1000.)
+	var local:=item.transform.affine_inverse()
+	var eye_local:=local*right.to_local(eye.global_position)
+	var clear:=item.mesh.get_aabb().intersects_segment(eye_local,local*tip)==null
+	print("BOOK_SUPPORT ",id," mm below=",under," forward=",front," uncovered=",clear)
+	test.check(under>3. and under<13. and front>2. and clear,"little finger visible below cover "+str(id))
+	var index_tip:=end+Fit.ROOT+1+Fit.STRIDE*(Fit.PROFILE.size()-1)
+	for digit in 3:
+		var p:=pts[index_tip if digit==0 else end-(4-digit)*Rest.DIGIT-1]
+		test.check(shell[3].distance_to(p*1000.)>0. and shell[5].distance_to(p*1000.)<0.,"back cover support %d digit %d"%[id,digit])
+
 func check_standard(id:int)->void:
 	var opened:Mesh=c.study_hands.current
 	var fitted:Mesh=c.study_hands.hatchet.grip_mesh(opened,null)
@@ -64,6 +109,9 @@ func check_standard(id:int)->void:
 			mismatch+=1
 	test.check(painted>0 and mismatch==0,"shared palm and thumb saddle %d (%d mismatches)"%[id,mismatch])
 	var end:=count-Fit.FREE
+	if "--rest-grip" in test.args:
+		var pad:=_pad_width(points,end-2*Rest.DIGIT+11*Fit.ROOT)
+		test.check(pad>11. and pad<13.,"little pad thickness %d at %.2f mm"%[id,pad])
 	var worst:=0.
 	for finger in 5:
 		var step:=Fit.STRIDE if finger==0 else Fit.ROOT
@@ -125,6 +173,7 @@ func run(suite:SceneTree,yard:Node)->void:
 	cost.meter=ClassDB.instantiate("NativeResourceUsage")
 	clock=test.folder.is_empty()
 	RenderingServer.viewport_set_measure_render_time(cost.viewport,true)
+	if "--rest-grip" in test.args:check_outer_hand()
 	var rev:int=lab.belt.inventory.get_revision()
 	var skin:Mesh=c.study_hands.current
 
@@ -151,6 +200,8 @@ func run(suite:SceneTree,yard:Node)->void:
 	else:
 		await compare_grips()
 		await capture()
+		if "--rest-grip" in test.args:await compare_palms()
+	if "--rest-grip" in test.args:await check_requip()
 	await resources()
 	test.check(rev==lab.belt.inventory.get_revision(),"no rack debit")
 	RenderingServer.viewport_set_measure_render_time(cost.viewport,false)
@@ -198,11 +249,11 @@ func _sheet()->Image:
 	result.fill(Color("132023"))
 	return result
 
-func _tile(dst:Image,row:int,col:int,focus:Vector3,observer:bool,offset:=Vector3(-.26,.092,.29),size:=TILE)->void:
+func _tile(dst:Image,row:int,col:int,focus:Vector3,observer:bool,offset:=Vector3(-.26,.092,.29),size:=TILE,up:=Vector3.UP)->void:
 	var camera:=side if observer else eye
 	if observer:
 		side.global_position=focus+eye.global_basis*offset
-		side.look_at(focus)
+		side.look_at(focus,up)
 		side.make_current()
 	for i in 2:await RenderingServer.frame_post_draw
 	var screen:=test.root.get_texture().get_image()
@@ -277,6 +328,7 @@ func contact(id:int)->void:
 		if tint.a<1.:loose+=1
 	test.check(loose==0,"no additional shader curl "+str(id))
 	var end:int=c.body.open_right_hand().surface_get_array_len(0)-Fit.FREE
+	if "--rest-grip" in test.args and id in [214,216]:check_book_support(id,pts,end,shell)
 	var labels:=""
 	var tips:=""
 	for digit in 6:
@@ -304,6 +356,75 @@ func contact(id:int)->void:
 		if digit!=5:tips+=str(Vector3i((pts[first+count-1]*1000.).round()))+" "
 	print("GRIP_PAD ",id," ",labels)
 	print("GRIP_TIPS ",id," ",tips)
+
+# An empty slot has to reach the renderer between equips. Otherwise the
+# previous mesh's foreground material can survive unnoticed on the next one.
+func check_requip()->void:
+	for slot:int in [1,9,6,5]:
+		test.rack_key(lab,KEY_1+(slot-1))
+		test.rack_ticks(c,65)
+		await RenderingServer.frame_post_draw
+		if slot==9:
+			test.check(c.held_item==0 and not item.visible and c._held_source==null,"empty hand hides attachment")
+			continue
+		if not test.check(item.visible and item.mesh==c._held_source and c.held_item==lab.belt.SAMPLES[slot-1],"equip after empty "+str(slot)):continue
+		var depth=lab._foreground.depth
+		for surface in item.mesh.get_surface_count():
+			var base:=item.mesh.surface_get_material(surface)
+			test.check(depth.active and item.get_active_material(surface)==depth.materials.get(base,base),
+				"foreground belongs to slot %d surface %d"%[slot,surface])
+
+# Observe the same live hands from fixed wrist-relative angles. Exclude
+# the item in this camera only. Removing it would change the grip.
+func compare_palms()->void:
+	const LAYER:=1<<17
+	var sheet:=_sheet()
+	var sky:=Environment.new()
+	sky.background_mode=Environment.BG_COLOR
+	sky.background_color=Color("2c3944")
+	sky.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	sky.ambient_light_energy=.68
+	var mask:=side.cull_mask
+	side.environment=sky
+	side.cull_mask=LAYER
+	var key:=DirectionalLight3D.new()
+	key.layers=LAYER
+	key.light_cull_mask=LAYER
+	key.light_energy=.85
+	side.add_child(key)
+	key.rotation_degrees=Vector3(-48,-34,0)
+	var overlay:=CanvasLayer.new()
+	overlay.layer=100
+	lab.add_child(overlay)
+	var label:=Label.new()
+	label.position=(Vector2(test.root.get_texture().get_size())-Vector2(1320,880))*.5+Vector2(28,16)
+	label.add_theme_font_size_override("font_size",40)
+	overlay.add_child(label)
+	for row in 4:
+		if row!=1:
+			test.rack_key(lab,[KEY_9,KEY_9,KEY_6,KEY_5][row])
+			test.rack_ticks(c,65)
+		lab.belt.strip.hide()
+		var node:MeshInstance3D=c.body.parts.HandL if row==1 else right
+		test.check(node.visible and c.held_item==[0,0,214,219][row],"live review hand "+str(row))
+		var layers:=node.layers
+		node.layers|=LAYER
+		var focus:=node.to_global(Vector3(0.,.077,-.020))
+		var wrist:=node.global_basis
+		var little:=1. if row!=1 else -1.
+		for view in 3:
+			label.text=["Empty R","Empty L","Manual","Berries"][row]+"   /   "+["Palm","Outer side","Back"][view]
+			var axis:Vector3=[Vector3.FORWARD,Vector3(little,.04,-.30).normalized(),Vector3.BACK][view]
+			var up:=Vector3.FORWARD if view==1 else Vector3.UP
+			var offset:=eye.global_basis.inverse()*(wrist*axis*.55)
+			await _tile(sheet,row,view,focus,true,offset,TILE,wrist*up)
+		node.layers=layers
+	lab.belt.strip.show()
+	overlay.free()
+	key.free()
+	side.cull_mask=mask
+	side.environment=null
+	_save(sheet,"palms")
 
 func compare_grips()->void:
 	var sheet:=_sheet()
@@ -382,6 +503,7 @@ func resources()->void:
 			if not base or not base.shader.resource_path.ends_with("/woodland.gdshader"):continue
 			woodland+=1
 			var mat:=item.get_active_material(surface) as ShaderMaterial
+			if not test.check(mat!=null,"retained woodland shader "+str(id)):continue
 			test.check(base!=mat and not base.shader.code.contains("first_person_depth_scale"),"unchanged pickup material "+str(id))
 			test.check(mat.get_shader_parameter("stone")==base.get_shader_parameter("stone") and
 				mat.get_shader_parameter("stone_color")==base.get_shader_parameter("stone_color"),"retain woodland art "+str(id))

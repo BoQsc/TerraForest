@@ -61,7 +61,10 @@ func hold_item(id:int,model:Mesh=null,span_in_hand:=0.,verb:="") -> void:
         held_visual=MeshInstance3D.new()
         held_visual.name="HeldItem"
         body.parts.HandR.add_child(held_visual)
-    held_visual.mesh=model
+    # Keep the hidden attachment's surfaces available for foreground depth to
+    # restore. Clearing its mesh first strands the previous item's overrides.
+    if model!=null or not OS.get_cmdline_user_args().has("--rest-grip"):
+        held_visual.mesh=model
     if model!=null:
         var bounds:=model.get_aabb()
         var span:=bounds.get_longest_axis_size()

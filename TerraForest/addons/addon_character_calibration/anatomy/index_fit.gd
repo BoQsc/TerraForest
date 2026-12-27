@@ -50,6 +50,8 @@ var centres:=PackedVector3Array()
 class GripSkin:
 	var vertex_count:int
 	var duplicates:=PackedInt32Array()
+	# Source vertices for the open hand's index UV splits, in append order.
+	var index_sources:=PackedInt32Array()
 	var web:=PackedInt32Array()
 	var web_uv:=PackedVector2Array()
 	var web_tints:=PackedColorArray()
@@ -245,6 +247,7 @@ func _back()->PackedInt32Array:
 		for j in range(NAIL_L,NAIL_R+1):
 			var i:=start+k*STRIDE+j
 			if j==NAIL_L or j==NAIL_R or k==CUTICLE or k==EDGE:
+				grip_skin.index_sources.append(i)
 				points.append(points[i])
 				normals.append(normals[i])
 				uv.append(uv[i])

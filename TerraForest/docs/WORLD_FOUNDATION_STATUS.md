@@ -61,7 +61,12 @@ The [supply grip checkpoint](../issues/h01-world-controls/README.md#supply-grips
 uses 05B and the fitted axe as the right-hand references. Review the
 free fingers in the berry pose and repeat the CPU, allocation and GPU
 comparison before promotion. Equipping was cheaper in the last replay,
-but the 864-tick action sequence used more CPU cycles.
+but the 864-tick action sequence used more CPU cycles. The opt-in
+[outer palm study](../issues/h01-world-controls/README.md#outer-palm-and-book-support)
+checks fingertip thickness against the unbent hand and support under
+the book. Empty-slot switches now keep the intended materials. Review
+the berry and bread silhouettes, isolate startup memory and confirm
+the GPU cost of the restored materials before enabling the study.
 
 The [world hand trial](../issues/h01-world-controls/README.md#world-hand-actions)
 connects the local study survivor to real tool use, harvests, placement,

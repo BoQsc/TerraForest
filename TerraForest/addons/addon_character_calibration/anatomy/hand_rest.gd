@@ -29,10 +29,34 @@ func elbow(side:float)->Vector3:
 # with 15 free sections of 16 vertices and a single tip after each web.
 const SECTIONS:=[.064,.19,.34,.409,.46,.53,.63,.704,.746,.785,.835,.90,.945,.976,.993,1.]
 const DIGIT:=15*16+1
+enum Digit { MIDDLE, LITTLE, THUMB }
 const ATLAS:=Vector2(1024,1536)
 
+# Ulnar edge of the 05B palm. Each row centre is the outermost vertex
+# between the heel and little knuckle. Rows shorten at the thumb opening.
+const EDGE_ROW:=[498,538,578,618,658,695,732,769,809,849]
+# Offsets in millimetres. Fade out at the wrist, finger webs and back.
+const WIDTH:=[0.,.48,2.31,4.14,6.18,6.38,4.86,2.44,1.,0.]
+const PAD:=[0.,.52,1.92,3.42,5.25,4.89,2.94,1.31,.39,0.]
+const SIDE:=[.01,.07,.17,.36,.57,.79,.96,1.,.89,.59,.32,.11,.015]
+const INNER:=[.07,.27,.54,.79,.96,1.,.82,.50,.23,.09,.04,.01,0.]
+
+static func _outer_palm(points:PackedVector3Array,normals:PackedVector3Array)->void:
+	for row in range(1,EDGE_ROW.size()-1):
+		for col in SIDE.size():
+			var i:int=EDGE_ROW[row]+col-7
+			points[i]+=Vector3(WIDTH[row]*SIDE[col],0.,-PAD[row]*INNER[col])*.001
+	for row in range(1,EDGE_ROW.size()-1):
+		for col in SIDE.size():
+			var j:=col-7
+			var i:int=EDGE_ROW[row]+j
+			var lengthwise:=points[EDGE_ROW[row+1]+j]-points[EDGE_ROW[row-1]+j]
+			var across:=points[i+1]-points[i-1]
+			normals[i]=lengthwise.cross(across).normalized()
+
 static func _shape(points:PackedVector3Array,normals:PackedVector3Array,uv:PackedVector2Array,
-		colors:PackedColorArray,start:int,thumb:bool)->void:
+		colors:PackedColorArray,start:int,digit:Digit)->void:
+	var thumb:=digit==Digit.THUMB
 	var hinge:=Vector3(-.043,.056,-.014)
 	var dorsal:=Vector3(-.96,.07,.27).normalized()
 	var across:=Vector3(.04,.94,-.32).cross(dorsal).normalized()
@@ -54,8 +78,12 @@ static func _shape(points:PackedVector3Array,normals:PackedVector3Array,uv:Packe
 			posed=hinge+turn*(centre-hinge)+Vector3.UP*(.008*weight)
 			scale-=.14*smoothstep(.35,.91,t)
 		else:
-			# Tilt whole sections around the three middle-finger joints.
-			var bend:=.29*smoothstep(.04,.31,t)+.38*smoothstep(.31,.60,t)+.065*smoothstep(.68,.84,t)
+			# Tilt whole sections around the three finger joints.
+			var bend:float
+			if digit==Digit.LITTLE:
+				bend=.37*smoothstep(.04,.31,t)+.34*smoothstep(.31,.77,t)+.06*smoothstep(.68,.92,t)
+			else:
+				bend=.29*smoothstep(.04,.31,t)+.38*smoothstep(.31,.60,t)+.065*smoothstep(.68,.84,t)
 			if k==0:posed=centre
 			else:posed+=Quaternion(Vector3.LEFT,.5*(last_bend+bend))*(centre-prior)
 			prior=centre
@@ -72,7 +100,7 @@ static func _shape(points:PackedVector3Array,normals:PackedVector3Array,uv:Packe
 				uv[i]=uv[i].lerp(pixel/ATLAS,smoothstep(.19,.51,t))
 				var nail:=smoothstep(.70,.82,t)*smoothstep(.56,.94,radial.normalized().dot(dorsal))
 				colors[i]=colors[i].lerp(Color(1.,.98,.96),.72*nail)
-			else:
+			elif digit==Digit.MIDDLE:
 				# The original pad doubles back across the nail at the tip.
 				# Put the transverse crease at the last joint (t=.746),
 				# then wrap the adjacent clear skin over the rounded pad.
@@ -90,18 +118,24 @@ static func fit(source:Mesh, is_right:bool)->Mesh:
 	var uv:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
 	var thumb:=points.size()-DIGIT
 	var middle_start:=points.size()-4*DIGIT
+	var study:=is_right and OS.get_cmdline_user_args().has("--rest-grip")
 	if is_right:
 		# Reject a reordered or incompatible bake before editing any sections.
-		if middle_start<0 or points[middle_start+DIGIT-1].distance_to(Vector3(-.008,.1665,-.0458))>.0002 or \
+		if middle_start!=1162 or points[695].distance_to(Vector3(.0395,.043,-.00369))>.0002 or \
+				points[middle_start+DIGIT-1].distance_to(Vector3(-.008,.1665,-.0458))>.0002 or \
 				points[-1].distance_to(Vector3(-.056,.0998,-.0309))>.0002:
 			push_error("Unexpected study hand layout")
 			return source
-		_shape(points,normals,uv,colors,middle_start,false)
-		_shape(points,normals,uv,colors,thumb,true)
-	for i in points.size():
+		_shape(points,normals,uv,colors,middle_start,Digit.MIDDLE)
+		_shape(points,normals,uv,colors,thumb,Digit.THUMB)
+		if study:
+			_outer_palm(points,normals)
+			_shape(points,normals,uv,colors,thumb-DIGIT,Digit.LITTLE)
+	var end:=thumb-DIGIT if study else thumb
+	for i in range(thumb-4*DIGIT if is_right else 0,end if is_right else points.size()):
 		var p:=points[i]
 		if p.y<.054:continue
-		if is_right and (i>=thumb or (i>=middle_start and i<middle_start+DIGIT)):continue
+		if is_right and i>=middle_start and i<middle_start+DIGIT:continue
 		# The authoring mesh carries flex weights only on the four digits.
 		# The index stays clear of the thumb. Fold the others in behind it.
 		if colors[i].a<.995:
