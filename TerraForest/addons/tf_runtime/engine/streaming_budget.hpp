@@ -54,6 +54,16 @@ public:
         return true;
     }
 
+    // A loader handoff or a change of presentation policy invalidates
+    // predictions, never work already charged to this submission. Hold the
+    // remaining time until a complete draw can price the new context.
+    bool invalidate_estimates() {
+        if (phase == DRAW || active >= 0) return false;
+        reserved = TARGET_US;
+        draw_estimate = process_estimate = -1;
+        return true;
+    }
+
     // Godot can run multiple process turns as well as catch-up physics
     // before submitting a draw. Refill only after the previous submission.
     // Headless hosts can instead open explicit service periods with start().
