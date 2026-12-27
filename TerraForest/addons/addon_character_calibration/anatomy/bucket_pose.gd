@@ -5,6 +5,7 @@ extends RefCounted
 
 const Straight=preload("right_straight.gd")
 const Hatchet=preload("hatchet.gd")
+const S=preload("../scale.gd")
 const SOURCE:="res://addons/volumetric_water/bucket_model.gd"
 # In the held meshes the grip is the origin. Both ears sit on this axis.
 const HINGE:=Vector3(0.,-.220,0.)
@@ -25,7 +26,7 @@ var _saved_left:Mesh
 var _open:ArrayMesh
 var _pad:=0.
 var _target:Transform3D
-var _raise:=0.
+var lift:=0.
 
 func prepare(c:Node)->bool:
 	if pail:return true
@@ -70,12 +71,12 @@ func end(c:Node,completed:bool)->void:
 	_rest_left=null
 	_saved_left=null
 
-func advance(c:Node,t:float)->void:
+func advance(c:Node,t:float,third:=false)->void:
 	# Lift the handle with the right arm, then let the shell swing about
 	# the ears while the other palm lifts the floor. Tip away from the face.
 	var release:=2.08 if pouring else 1.65
 	var finish:=2.8 if pouring else 2.4
-	_raise=smoothstep(0.,.54,t)*(1.-smoothstep(release,finish,t))
+	lift=smoothstep(0.,.54,t)*(1.-smoothstep(release,finish,t))
 	weight=smoothstep(.04,.51,t)*(1.-smoothstep(release,finish-.09,t))
 	var lean:=0.
 	var handle:=Vector3(.071,.030,-.337)
@@ -87,23 +88,43 @@ func advance(c:Node,t:float)->void:
 		lean=smoothstep(.53,.97,t)*(1.-smoothstep(1.13,1.72,t))
 		tip=deg_to_rad(75.)*lean
 		handle=handle.lerp(Vector3(.044,-.039,-.380),lean)
-	var angle:=-.11*_raise-(.03 if pouring else .20)*lean
-	var shell:=Basis(Vector3.RIGHT,tip-angle)
+	var angle:=-.11*lift-(.03 if pouring else .20)*lean
+	if third:angle=-.79-.09*tip/deg_to_rad(100.)
+	var shell:=Basis(Vector3.RIGHT,tip-(angle*lift if third else angle))
 	pail.transform=Transform3D(shell,HINGE-shell*HINGE)
-	var orientation:=Basis(Vector3.UP,PI+.31)*Basis(Vector3.RIGHT,angle)*_from_grip
+	var orientation:=Basis(Vector3.UP,PI+(.39 if third else .31))*Basis(Vector3.RIGHT,angle)*_from_grip
 	_target=Transform3D(orientation,handle-orientation*Hatchet.SOCKET)
 	c.body.parts.HandL.set_blend_shape_value(0,smoothstep(.02,.39,t)*(1.-smoothstep(release+.1,finish,t)))
 
 func wrist(base:Transform3D)->Transform3D:
-	return base.interpolate_with(_target,_raise)
+	return base.interpolate_with(_target,lift)
+
+func grip_basis()->Basis:
+	return _target.basis
 
 # Evaluate after the primary wrist so the supporting palm follows the real
 # grip even where the right elbow solver has limited the requested reach.
-func off_hand(base:Transform3D,right:Transform3D)->Transform3D:
+func off_hand(base:Transform3D,right:Transform3D,shoulder:=Vector3.INF)->Transform3D:
 	var shell:=right*bail.transform*pail.transform
 	var axes:=shell.basis.orthonormalized()
 	var aim:=(-axes.x*.97+axes.z*.24).normalized()
 	var down:=-axes.y
+	if shoulder!=Vector3.INF:
+		# The hand can rotate in the plane of the bottom without losing
+		# contact. Solve shoulder–elbow–pad as two links when possible.
+		var delta:=shell*FLOOR+down*_pad-shoulder
+		var flat:=delta.slide(down)
+		var span:=S.FOREARM+REACH
+		var along:=(delta.length_squared()+span*span-S.ARM*S.ARM)/(2.*span)
+		if flat.length_squared()>.0001:
+			var dir:=flat.normalized()
+			var cosine:=clampf(along/flat.length(),0.,1.)
+			# Always use the left elbow solution. Selecting the nearest
+			# tangent can flip to the opposite side halfway through a pour.
+			var tangent:=down.cross(dir)
+			var sine:=sqrt(1.-cosine*cosine)
+			var target:=(dir*cosine+tangent*sine*smoothstep(0.,.20,sine)).normalized()
+			aim=aim.slerp(target,.76).normalized()
 	var hold:=Transform3D(Basis(aim.cross(down),aim,down),shell*FLOOR-aim*REACH+down*_pad)
 	var pose:=base.interpolate_with(hold,weight)
 	pose.origin.y-=.057*4.*weight*(1.-weight)

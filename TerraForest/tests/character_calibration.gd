@@ -6731,6 +6731,15 @@ func hand_review()->void:
 
 
 func run() -> void:
+	if "--third-actions" in OS.get_cmdline_user_args():
+		var third_review=load("res://tests/third_person_actions.gd")
+		if third_review and third_review.can_instantiate():
+			await third_review.new().run(self)
+		else:
+			check(false,"third-person actions could not load")
+		print("CALIBRATION failures=", failures)
+		quit(1 if failures else 0)
+		return
 	if "--crouch-study" in OS.get_cmdline_user_args():
 		await load("res://tests/crouch_study.gd").new().run(self)
 		print("CALIBRATION failures=", failures)

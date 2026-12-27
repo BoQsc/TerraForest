@@ -306,7 +306,7 @@ func _fit_study_cloth() -> void:
 
 # Drive only the visible pose, after interpolation. The elbow markers and
 # palm/tool transforms themselves stay identical when switching to H01.
-func fit_skin(lead:=Transform3D.IDENTITY) -> void:
+func fit_skin(lead:=Transform3D.IDENTITY,upper_only:=false) -> void:
     # Anchor the base of the survivor's continuous head mesh to the actual
     # vest after interpolation, including the first-person shoulder offset.
     var torso:Transform3D=parts.Torso.transform
@@ -330,7 +330,7 @@ func fit_skin(lead:=Transform3D.IDENTITY) -> void:
         var half:=lead.basis.x*(S.SPAN*.5)
         _fit_seam(parts.UpperArmL,centre-half)
         _fit_seam(parts.UpperArmR,centre+half)
-    if _trousers:
+    if _trousers and not upper_only:
         var cloth:MeshInstance3D=parts.Pelvis
         cloth.set_instance_shader_parameter(&"left_thigh",parts.ThighL.basis.y)
         cloth.set_instance_shader_parameter(&"right_thigh",parts.ThighR.basis.y)
@@ -379,6 +379,9 @@ func _fit_arm(sleeve:MeshInstance3D,elbow:Node3D,hand:MeshInstance3D,out:Vector3
     sleeve.set_instance_shader_parameter(&"joint_turn",Vector4(cuff.x,cuff.y,cuff.z,cuff.w))
     sleeve.set_instance_shader_parameter(&"joint_end",Vector4(end.x,end.y,end.z,end.w))
     hand.set_instance_shader_parameter(&"joint_turn",Vector4(fore.x,fore.y,fore.z,fore.w))
+
+func open_left_hand()->Mesh:
+    return _survivor.HandL
 
 func open_right_hand()->Mesh:
     return _survivor.HandR
@@ -566,6 +569,7 @@ func first_person(value:bool) -> void:
         parts.UpperArmL.set_instance_shader_parameter(&"sleeve_root",0.)
         parts.UpperArmR.set_instance_shader_parameter(&"sleeve_root",0.)
     if human:
+        if not value and empty_pose:_sync_open_hands()
         if value:_reset_neck()
         _left_eye.visible=not value
         _right_eye.visible=not value
@@ -703,7 +707,9 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
     pose_reused=still and _can_reuse and grounded==_old_ground and local_view==_old_local and duck==_old_duck and pitch==_old_pitch and reach==_old_reach and (not local_view or reach==0.0 or optical_eye==_old_eye) and foot_y[0]==_old_left and foot_y[1]==_old_right
     if on_steps or (low and crouch_pose._swing>=0):pose_reused=false
     if pose_reused: return
-    if empty_pose and human:_sync_open_hands()
+    # Third person restores the regular hand once on the view cut. Avoid
+    # replacing an active fist or supporting palm on every walking tick.
+    if local_view and empty_pose and human:_sync_open_hands()
     _can_reuse=still
     if still:
         _old_local=local_view
@@ -811,6 +817,9 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
         anchors["Sole"+tag] = foot-Vector3.UP*.09
         if holding: continue
         var top:Vector3=shoulder+chest.x*(side*S.SPAN*.5)
+        if crouch_pose and human and not local_view and not special and (gripping or reach>0.):
+            crouch_pose.standing_arm(self,side,top,beat,pitch)
+            continue
         var relaxed := top+(_swing(side,beat,arm_state.z,duck) if natural else
             Vector3(side*.085,-.522+.068*absf(beat)+.14*duck,-.079+beat*arm_state.z-.235*duck))
         if moving_body and natural:

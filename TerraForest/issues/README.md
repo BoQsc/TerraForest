@@ -1,3 +1,5 @@
+[Third-person actions](h01-world-controls/README.md#third-person-actions) · In the study yard use **V**, then left-click with **8** for a punch or **2** for a hatchet swing. Select **7** and click twice to scoop and pour. Visual and performance review remains open.
+
 [Third-person crouch](h01-world-controls/README.md#third-person-crouch) · Compare empty hands on **8** with the hatchet on **2** while holding **Ctrl**. Check the [rolled sleeves](h01-world-controls/README.md#crouch-sleeve-alignment) as each elbow swings.
 
 [Study yard tool poses](h01-world-controls/README.md#shared-tool-poses) · Slot **2** swings the hatchet. The other tools use its fitted hand. Try **L** on **8** for pointing, **right-click** at the bench for placement and **7** for scoop and pour. Local animation review and cost comparison remain open.

@@ -1958,6 +1958,113 @@ The additional movement replay took 2.86 µs per sleeve update. GPU
 clocks differed and the direct timings varied. This checkpoint is limited
 to the study yard. Repeat the comparison at matched load before promotion.
 
+#### Third-person actions
+
+**Study yard snapshot, pending visual and cost review.** On 27 December 2026,
+left-click in the study yard only started a punch or tool action when
+the first-person arms were raised. Both the input check and the tool's
+update rejected the chase camera. The arm motion seen in third person
+came from the gait. The HUD still named the first-person hand profile.
+
+In [yard.study.tscn](../../addons/addon_character_calibration/yard.study.tscn)
+use **P** for the study survivor and **V** for the chase camera. Give
+the camera room to follow. Try the following while stationary, moving
+and holding **Ctrl**. A click starts one action even with the hands down.
+The original stance returns after recovery.
+
+| Input | Check |
+|---|---|
+| **8** then left-click | The right hand closes, the chest turns into a straight punch and the free hand comes up. Hold **L** to point instead. |
+| **2** then left-click | The hatchet travels outside the shoulder on the lift, comes forward and follows through. Try the other tools on **1** and **3–6**. The assembly tool uses a short tap. |
+| **7** then two separate left-clicks | Scoop, settle, pour. The bucket hangs below the grip and pivots on the bail with the other palm under its base. |
+| **Alt + 6** then right-click | An accepted placement points with the free hand while keeping the tool in the right hand. **Z** undoes the block. Left-click does not damage blocks. |
+| During a stroke | Try switching slots, camera or character. Check for a stuck hand, floating tool or unintended follow-up action. Climbing and swimming interrupt use. |
+
+[Camera and second angle at normal speed](../../.build/survivor-actions/20261227T122731232467Z/third-person-actions.mp4)
+shows 587 samples at 30 Hz, with the chase frame cropped around the
+character. The second camera follows the same actor in the same tick.
+The torso can obscure the fist at full extension. See the [strike poses](../../.build/survivor-actions/20261227T122731232467Z/actions.webp),
+[tool and scoop poses](../../.build/survivor-actions/20261227T122731232467Z/tools.webp)
+and [pour, point and low poses](../../.build/survivor-actions/20261227T122731232467Z/low.webp).
+Columns show rest, preparation, contact and follow-through. The
+[initial comparison](../../.build/survivor-actions/20261227T121329065844Z/low.webp)
+shows the previous sideways bucket and elevated hands. Local captures
+stay with their [receipt](../../reports/checks/20261227T122731232467Z/run.json)
+and conversion record per [retention](../../docs/DEVELOPMENT_RETENTION.md#third-person-action-study).
+
+[Study input](../../addons/addon_character_calibration/anatomy/yard_study.gd)
+selects the [shared action clock](../../addons/addon_character_calibration/anatomy/tool_motion.gd).
+The [full-body pose](../../addons/addon_character_calibration/anatomy/third_person.gd)
+works on the interpolated torso and arms. The existing fitted hand,
+item meshes, timing, gait, camera, toolbelt and block edits stay independent.
+The empty-hand gesture blends use the actual study hands. The bucket
+solves the supporting palm along its base, keeping the left elbow on
+the same side through the pour. Original new code is 0BSD and new
+authored pose data is CC0-1.0. No new art or external clips. These are
+yard animations only. Damage, water transfer and multiplayer events
+remain outside this study.
+
+Run [the isolated replay](../../tests/third_person_actions.gd) from TerraForest.
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 280 --require "CALIBRATION failures=0" -- --yard-review --survivor --study-survivor --third-actions --no-captures
+```
+
+Append `--first-actions` to check the original first-person actions. For
+capture, replace `--no-captures` with `--proof` for the sheets or omit it
+for the movie if storage admission permits. The two unchanged controls
+used `--no-captures --expect-blocked` before the animation edits. That
+assertion is expected to fail with the fix installed.
+
+Both unchanged runs returned zero active ticks. Both revised runs
+registered all 12 action markers over 873 active ticks. All four had the
+same 1,173 samples of player, pelvis and camera positions (trace hash
+`3947220852`), 237,597 draws and 700,045,660 primitives. The launch
+receipts record the dirty shared checkout, native hashes, engine version
+and isolated desktop. The replay used the 1.65 m eye, 77° vertical FOV,
+a 960 × 540 viewport and 60 Hz simulation. Timing covers input, physics
+and presentation. It excludes readback, capture and assertion code.
+
+| Run | Thread cycles, M | Thread CPU, ms | Elapsed per tick, µs | Viewport CPU / GPU, ms total | Max draw gap, ms |
+|---|---:|---:|---:|---:|---:|
+| [Blocked A](../../reports/checks/20261227T120556843291Z/console.log) | 766.17 | 218.75 | 258.10 | 437.6 / 5207.2 | 31.81 |
+| [Blocked B](../../reports/checks/20261227T120658508948Z/console.log) | 779.30 | 296.88 | 262.44 | 469.0 / 3878.6 | 33.03 |
+| [Actions A](../../reports/checks/20261227T123302403371Z/console.log) | 870.94 | 250.00 | 292.00 | 490.0 / 5094.0 | 20.45 |
+| [Actions B](../../reports/checks/20261227T123356875871Z/console.log) | 875.72 | 484.38 | 294.27 | 497.1 / 3507.0 | 21.37 |
+
+Each replay retained 112 additional objects including rack and trace
+setup. Static memory growth was 6,901,999 bytes before and 7,015,126
+after. Engine peak rose from 220,183,037 to 220,582,685 bytes. These
+measurements show retained objects and bytes. They do not count every allocation. Each log
+retains 1,161 within-action frame intervals. CPU cycles and elapsed time
+increased with the new motions. Viewport timings varied. **Keep these
+actions in the study yard.** Before promotion, isolate the remaining
+pose and skin updates, repeat paired checks including allocation events
+and matched GPU clocks, then verify the actual host and user feedback.
+
+Additional checks cover input interruption, returning to 05B, selecting
+H01, cycling tools, pausing, a real bench edit, undo and rejection.
+The 396 intermediate draws at −66°, 0° and 26° produced contact wrist
+heights of 1.119, 1.351 and 1.560 m. During the walk into crouch, the
+supporting wrist reached 19.74° with less than 0.002 mm of palm error
+over 325 fully supported samples. The sleeve endpoint stayed within
+0.001 mm of the elbow through the timed sequence.
+
+Earlier evidence includes the [initial script error](../../reports/checks/20261227T121201352464Z/console.log),
+[steep gripping wrist](../../reports/checks/20261227T121245378969Z/console.log),
+[42° support bend](../../reports/checks/20261227T122110569103Z/console.log),
+[wrong elbow branch during the pour](../../reports/checks/20261227T122347450648Z/console.log)
+and a [stale variable after renaming](../../reports/checks/20261227T123230443941Z/console.log).
+The last two successful runs include continuity checks and confirm
+the corrected script loads. The [first-person suite](../../reports/checks/20261227T121841109640Z/console.log)
+also exercises the original item and hand controls. The [final first-person
+replay](../../reports/checks/20261227T123441912813Z/console.log) passed after the HUD and interpolation edits.
+The [final views](../../.build/survivor-actions/20261227T123738393335Z/review.json)
+repeat all 12 markers with the same travel hash as the recording. The
+tool sheet matched exactly. Across the four sheets, 241 of 5,464,368
+pixels changed by more than four levels in any 8-bit RGB channel.
+The largest channel difference was 16.
+
 #### Shared tool poses
 
 **Lab checkpoint, awaiting visual and performance review.** The previous

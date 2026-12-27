@@ -24,6 +24,8 @@ from maintain_homestead_captures import fixed_simulation_check, gait_frame_check
 
 
 def loading_experiment_limits(command):
+    if third_actions_check(command):
+        return dict(LIMITS, scratch=2407651580 + 18 * 2**20, reports=4313550255 + 2 * 2**20)
     if crouch_study_check(command):
         # Shared ceiling for the third-person comparison, including controls.
         return dict(LIMITS, scratch=2383201570 + 24 * 2**20, reports=4312434905 + 2 * 2**20)
@@ -206,6 +208,22 @@ def yard_review_check(command):
             and temporary_player_check(command, "res://tests/character_calibration.gd"))
 
 
+def third_actions_check(command):
+    if "--third-actions" not in command or "--" not in command or not yard_review_check(command):
+        return False
+    engine, args = command[:command.index("--")], command[command.index("--")+1:]
+    required = {"--temporary", "--isolated-render", "--yard-review", "--study-survivor",
+                "--survivor", "--third-actions"}
+    optional = {"--no-captures", "--proof", "--first-actions", "--expect-blocked"}
+    flags = [arg.split("=", 1)[0] for arg in args]
+    return (not set(engine).intersection(required | optional | {"--gpu-profile", "--headless"})
+            and len(flags) == len(set(flags)) and required <= set(args)
+            and set(flags).intersection(optional) in (set(), {"--proof"}, {"--no-captures"},
+                    {"--no-captures", "--first-actions"}, {"--no-captures", "--expect-blocked"})
+            and set(args) - {arg for arg in args if arg.startswith(
+                ("--world-slot=", "--derived-cache=", "--check-evidence-dir="))} <= required | optional)
+
+
 def crouch_study_check(command):
     if "--crouch-study" not in command or "--" not in command or not yard_review_check(command):
         return False
@@ -359,6 +377,10 @@ def knee_studio_check(command, *, motion=False):
 
 
 def arm_studio_bytes(command):
+    if third_actions_check(command):
+        if "--no-captures" in command:
+            return 0
+        return (1 if "--proof" in command else 10) * 2**20
     if crouch_study_check(command):
         if "--cuff-review" in command:
             return 256 * 1024
@@ -453,6 +475,8 @@ def survivor_study_bake(command):
 
 
 def planned_report_bytes(command):
+    if third_actions_check(command):
+        return 128 * 1024
     if crouch_study_check(command):
         return 96 * 1024
     if hand_pose_check(command):
@@ -870,7 +894,9 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     raise ValueError("05B requires the isolated human yard review alone")
                 if {"--crouch-study", "--original-crouch", "--gait-regression", "--cuff-review"}.intersection(command) and not crouch_study_check(command):
                     raise ValueError("Third-person crouch requires its isolated study review alone")
-                if any(flag in command for flag in ("--arm-review", "--knee-review", "--motion-review", "--anatomy-review", "--hands-05b", "--crouch-study")):
+                if {"--third-actions", "--first-actions", "--expect-blocked"}.intersection(command) and not third_actions_check(command):
+                    raise ValueError("Third-person actions require their isolated study review alone")
+                if any(flag in command for flag in ("--arm-review", "--knee-review", "--motion-review", "--anatomy-review", "--hands-05b", "--crouch-study", "--third-actions")):
                     extra["scratch_bytes"] = extra.get("scratch_bytes", 0) + arm_studio_bytes(command)
                 result['development_storage'] = admit(ROOT, report_bytes=planned_report_bytes(command), world_bytes=world_bytes, limits=loading_experiment_limits(command), **extra)
             if any(str(arg).startswith('--lab-run-id=') for arg in command) and '--lab-visual-only' not in command and '--lab-wait-idle' not in command:
@@ -1110,7 +1136,7 @@ def main(argv=None):
     details["isolated_render"] = args.isolated_render
     options = {}
     if ((args.test == "zombie_pressure" and "--crowd-timeline" in command)
-            or (crouch_study_check(command) and "--no-captures" in command)):
+            or ((crouch_study_check(command) or third_actions_check(command)) and "--no-captures" in command)):
         from performance_lab import ClockSamples
         options["process_observer"] = ClockSamples
     isolation = None if args.headless else args.isolated_render

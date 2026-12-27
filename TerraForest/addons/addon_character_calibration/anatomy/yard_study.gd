@@ -81,8 +81,12 @@ func _input(event:InputEvent)->void:
 
 func _can_use()->bool:
 	return body.human and character.study_hands and character.study_hands.shared_carry \
-		and body.local_view and not character.third and character.hands and body.reach>=.999 \
+		and (third_ready() or (body.local_view and not character.third and character.hands and body.reach>=.999)) \
 		and not player.climbing and not player.swimming and not _punch.active
+
+func third_ready()->bool:
+	# Wait for the chase camera to clear an obstruction or finish switching.
+	return character.third and not body.local_view and body.study_gait
 
 func warp(index:int)->void:
 	_motion.cancel(character)
@@ -107,14 +111,18 @@ func _can_punch()->bool:
 
 func request_straight()->void:
 	if paused or _punch.active or _motion.active:return
-	if _can_punch():
+	if third_ready() and _can_use() and not body.gripping and not character.held_item:
+		_motion.start(character,false)
+	elif _can_punch():
 		_punch.start(body)
-	elif character.held_item:
-		say("Y   Cycle to empty hands")
+	elif not body.human:
+		say("P   Select the study survivor")
+	elif player.climbing or player.swimming:
+		say("Climb out or leave the ladder to use your hands")
+	elif character.third:
+		say("Give the chase camera room to follow")
 	elif not character.hands:
-		say("F   Raise hands to punch")
-	elif not body.human or character.third:
-		say("Right straight   /   P for human, V for first person")
+		say("F   Raise hands")
 	elif body.reach<.999:
 		say("Right straight   /   Give your arm room to extend")
 
@@ -135,10 +143,13 @@ func animate_hands(dt:float)->void:
 func command(key:int) -> void:
 	if key==KEY_L and not paused:
 		if _can_use() and character.held_item==0:_motion.start(character,true,keys.has(KEY_L))
-		else:say("L   Point with raised empty hands in first person")
+		else:say("L   Point with empty hands")
 		return
 	if key==KEY_DELETE and not paused and bench.enabled:
 		action="remove"
+		return
+	if character.third and not paused and key in [KEY_O,KEY_N,KEY_U]:
+		say("V   Compare 05B hands in first person")
 		return
 	if (_motion.active or _punch.active) and ((key>=KEY_0 and key<=KEY_9) or (not paused and
 			key in [KEY_O,KEY_N,KEY_U,KEY_F,KEY_V,KEY_P,KEY_Y,KEY_T,KEY_C])):
@@ -185,6 +196,14 @@ func _show_survivor() -> void:
 	if fitting!=0 and course.survivor_datum!=null:course.survivor_datum.hide()
 
 func _hand_name()->String:
+	if character.third:
+		match _motion.kind:
+			Motion.Action.PUNCH:return "Third person   /   Right straight"
+			Motion.Action.POINT:return "Third person   /   Point"
+			Motion.Action.STRIKE:return "Third person   /   "+sample_names[sample_index]+(" tap" if character.held_item==4 else " swing")
+			Motion.Action.BUCKET:return "Third person   /   "+("Pour" if _motion.bucket.pouring else "Scoop")
+		if character.held_item:return "Third person   /   "+sample_names[sample_index]
+		return "Third person   /   "+("Hands ready" if character.hands else "Hands lowered")
 	if _punch.active:return "Right straight"
 	if _motion.kind==Motion.Action.POINT:return "Point"
 	if body.carry_pose:return sample_names[sample_index]+"   /   Fitted grip"
@@ -204,10 +223,10 @@ func refresh_readouts() -> void:
 	if body.human and body.survivor_library==body.STUDY:
 		hud.text+="\n"+_hand_name()
 		if not character.held_item:
-			hud.text+="     O   Legacy / current     N   Compare index     U   Compare thumb"
-			hud.text+="\nLeft click   Punch     L   Point with raised empty hands"
+			if not character.third:hud.text+="     O   Legacy / current     N   Compare index     U   Compare thumb"
+			hud.text+="\nLeft click   Punch     Hold L   Point"
 		elif body.carry_pose and Motion.SWING.has(character.held_item):
-			hud.text+="     Left click   Swing"
+			hud.text+="     Left click   "+("Tap" if character.held_item==4 else "Swing")
 		elif body.carry_pose and character.held_item==401:
 			hud.text+="     Left click   "+("Pour" if _motion.bucket.next_pour else "Scoop")+" pose"
 	if zone()==0 and course.sample==null:hud.text+="\nK   Anatomy reference   /   Relaxed, T-pose, restore"
