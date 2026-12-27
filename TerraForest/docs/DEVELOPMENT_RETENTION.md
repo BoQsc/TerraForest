@@ -277,6 +277,18 @@ Each run reserves 64 KiB for checks. With `--no-captures` reserve only the
 checks. Keep each receipt and matching views pinned until review, then
 archive them together under the same lifecycle as the right straight.
 
+### Third-person action study
+
+The [study survivor action check](../issues/h01-world-controls/README.md#third-person-actions)
+uses one allowance across all isolated runs. The approved ceiling is
+18 MiB above 2,407,651,580 scratch bytes and 2 MiB above 4,313,550,255
+report bytes. Reserve 128 KiB for checks per run and 10 MiB for a full
+capture, 1 MiB for `--proof` or no media for `--no-captures`. Include the
+MP4 and its conversion record in the same allowance. Pin the views in
+`.build/survivor-actions/<receipt>/` and the matching
+`reports/checks/<receipt>/` until review. Archive each pair together.
+Keep earlier studies intact.
+
 ### Third-person crouch study
 
 The [isolated crouch comparison](../issues/h01-world-controls/README.md#third-person-crouch)

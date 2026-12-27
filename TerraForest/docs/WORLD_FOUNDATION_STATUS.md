@@ -57,6 +57,13 @@ follow both forearms as the chest turns. Keep the existing gameplay player
 and H01 unchanged. Before promotion, confirm the silhouette in play and repeat
 the cost comparison in the intended host with matched rendering conditions.
 
+The [third-person actions](../issues/h01-world-controls/README.md#third-person-actions)
+in the study yard use the existing action timing with separate poses for
+the survivor's arms, shoulders and torso. Compare left-click with empty
+hands, each tool and the bucket. Check the chase camera, crouch and
+mid-action view changes. This snapshot stays in the study yard while
+the added animation cost and the visual result are under review.
+
 The [yard tool poses](../issues/h01-world-controls/README.md#shared-tool-poses)
 now reuse the fitted hatchet grip for all seven rack items. In the study
 yard, check the swing on **2**, point with **L** on **8** and place a block

@@ -10,6 +10,21 @@ from run_godot_check import survivor_study_bake, arm_studio_bytes, loading_exper
 
 
 class CheckLauncherTests(unittest.TestCase):
+    def test_third_actions(self):
+        study = ["godot", "--script", "res://tests/character_calibration.gd", "--", "--temporary",
+                 "--check-evidence-dir=a", "--isolated-render", "--yard-review", "--survivor",
+                 "--study-survivor", "--third-actions"]
+        allowed = dict(LIMITS, scratch=2407651580 + 18 * 2**20, reports=4313550255 + 2 * 2**20)
+        for flags, size in (([], 10), (["--proof"], 1), (["--no-captures"], 0),
+                            (["--no-captures", "--first-actions"], 0), (["--no-captures", "--expect-blocked"], 0)):
+            self.assertEqual(arm_studio_bytes(study + flags), size * 2**20)
+            self.assertEqual(planned_report_bytes(study + flags), 128 * 1024)
+            self.assertEqual(loading_experiment_limits(study + flags), allowed)
+        for invalid in (["--headless"] + study, study + ["--crouch-study"], study + ["--no-captures", "--proof"],
+                        study + ["--first-actions"], study + ["--expect-blocked"], study + ["--proof", "--proof"],
+                        [a for a in study if a != "--isolated-render"]):
+            self.assertNotEqual(loading_experiment_limits(invalid), allowed)
+
     def test_crouch_study(self):
         study = ["godot", "--script", "res://tests/character_calibration.gd", "--", "--temporary",
                  "--check-evidence-dir=a", "--isolated-render", "--yard-review", "--survivor",

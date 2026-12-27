@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: 0BSD
-# Original pose data CC0-1.0. Presentation only in the first-person study.
+# Original pose data CC0-1.0. Both lab views share timing and item state.
 extends RefCounted
 
 const Hatchet=preload("hatchet.gd")
 const Straight=preload("right_straight.gd")
 const Bucket=preload("bucket_pose.gd")
+const Third=preload("third_person.gd")
 
 # Contact and return marks in sixtieths of a second. Match the actions
 # already used by the game. One motion, fitted by the carried handle.
@@ -15,7 +16,9 @@ const SWING:={
 const PLACE:=Vector2(26,54) # FP_Place_Relaxed
 const SCOOP:=Vector2(58.2,144)
 const POUR:=Vector2(73.2,168)
-enum Action { NONE, STRIKE, POINT, BUCKET }
+enum Action { NONE, STRIKE, POINT, BUCKET, PUNCH }
+var _third:=Third.new()
+var _full_body:=false
 var bucket:=Bucket.new()
 var support:Bucket
 var kind:=Action.NONE
@@ -55,6 +58,7 @@ func prepare(c:Node)->void:
 	if c.study_hands==null or c.study_hands.current==_source:return
 	_source=c.study_hands.current
 	rest=c.study_hands.rest
+	_third.prepare(c.body)
 	_gesture=Straight.make_gesture(_source,c.body.open_right_hand().surface_get_array_len(0),Straight.Shape.POINT)
 
 func release()->void:
@@ -63,12 +67,17 @@ func release()->void:
 func start(c:Node,point:bool,hold:=false)->void:
 	if active:return
 	item=c.held_item
+	_full_body=c.third and not c.body.local_view
 	var marks:Vector2
 	if point:
 		kind=Action.POINT
 		marks=PLACE
-		_saved=c.body.parts.HandR.mesh
-		prepare(c)
+		if not _full_body:
+			_saved=c.body.parts.HandR.mesh
+			prepare(c)
+	elif _full_body and item==0:
+		kind=Action.PUNCH
+		marks=Vector2(Straight.CONTACT,Straight.DURATION)*60.
 	elif item==401 and bucket.prepare(c):
 		kind=Action.BUCKET
 		support=bucket
@@ -82,11 +91,15 @@ func start(c:Node,point:bool,hold:=false)->void:
 	contact=marks.x/60.
 	duration=marks.y/60.
 	_hold=hold
+	if _full_body:
+		if point or kind==Action.PUNCH:_third.begin(c.body,point,item!=0)
 	c.presentation.gesture=self
 	c.presentation.invalidate_pose()
 
 func cancel(c:Node,completed:=false)->void:
 	if not active:return
+	if _full_body:_third.end()
+	_full_body=false
 	if support:
 		support.end(c,completed)
 		support=null
@@ -105,16 +118,16 @@ func cancel(c:Node,completed:=false)->void:
 func advance(c:Node,dt:float)->void:
 	elapsed+=dt
 	if _hold:elapsed=minf(elapsed,contact)
-	if item!=c.held_item or not c.body.human or not c.body.local_view \
-			or c.third or not c.hands or c.body.reach<.999 or c.player.swimming or c.player.climbing:
+	if item!=c.held_item or not c.body.human or _full_body!=c.third or _full_body==c.body.local_view \
+			or (not _full_body and (not c.hands or c.body.reach<.999)) or c.player.swimming or c.player.climbing:
 		cancel(c)
 		return
 	if elapsed>=duration-.000001:
 		cancel(c,true)
 		return
 	grip=item!=0
-	if support:support.advance(c,elapsed)
-	if kind==Action.POINT:
+	if support:support.advance(c,elapsed,_full_body)
+	if kind==Action.POINT and not _full_body:
 		var hand:MeshInstance3D=c.body.parts.HandR
 		grip=item!=0 and (elapsed<.115 or elapsed>.785)
 		if grip:
@@ -130,6 +143,14 @@ func advance(c:Node,dt:float)->void:
 			if hand.mesh!=_gesture:hand.mesh=_gesture
 			hand.set_blend_shape_value(0,smoothstep(.045,.31,elapsed)*(1.-smoothstep(.57,.84,elapsed)))
 	c.presentation.invalidate_pose()
+
+func pose_third(rig:Node3D,pitch:float)->void:
+	if not _full_body:return
+	match kind:
+		Action.STRIKE:_third.swing(rig,pitch,elapsed,contact,duration,item)
+		Action.PUNCH:_third.punch(rig,pitch,elapsed)
+		Action.POINT:_third.point(rig,pitch,elapsed,item!=0)
+		Action.BUCKET:_third.lift(rig,support)
 
 func wrist(base:Transform3D,beat:float,centre:Vector3,offset:Vector3)->Transform3D:
 	var target:Transform3D

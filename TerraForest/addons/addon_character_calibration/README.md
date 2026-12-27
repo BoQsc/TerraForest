@@ -71,13 +71,20 @@ with the study human in first person and hands raised. Start with **2**
 and **left-click** once. The hatchet draws back, cuts across the reticle
 and returns to the current walking or standing pose.
 
+In [yard.study.tscn](yard.study.tscn), use **V** to see the
+[third-person actions](../../issues/h01-world-controls/README.md#third-person-actions).
+The survivor can start with lowered hands and will return to that stance.
+Try the same clicks while standing, walking or holding **Ctrl**. A change
+of view, model or tool interrupts the motion. If the chase camera has
+pulled in against a wall, move clear before starting a new action.
+
 | Study belt | Action |
 |---|---|
 | **1** pickaxe, **2** hatchet, **3** hammer, **5** shovel, **6** torch | Left-click to swing. All use the fitted hatchet hand and the selected tool's timing. |
 | **4** assembly tool | Left-click for a short working tap. |
 | **7** bucket | Left-click to scoop. Click again after it settles to pour. The left palm supports the pail. |
 | **8**, **9**, **0** empty | Hold **L** to point. Release to relax. Left-click to punch. |
-| **Alt + 6** building bench | Right-click to place. A successful placement briefly lowers the tool and points, then restores the selected slot. |
+| **Alt + 6** building bench | Right-click to place. In first person the tool briefly lowers. In third person the free hand points while the other hand keeps the tool. |
 
 These are yard rehearsals. Swings cause no damage and the bucket moves
 no water. The bench still places real test blocks. Changing slots cancels

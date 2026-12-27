@@ -26,9 +26,11 @@ var _yaw:=0.0
 var _pitch:=0.0
 const Figure=preload("mannequin.gd")
 var _figure:Figure
-# An optional client-side pose acts on the interpolated wrist only.
+# An optional lab action works on the interpolated pose, never the history.
 var gesture:RefCounted
 var _lower:=PackedInt32Array()
+var _upper:=PackedInt32Array()
+var _legs_settled:=false
 var _older_arm:=Vector4.ZERO
 var _previous_arm:=Vector4.ZERO
 var _current_arm:=Vector4.ZERO
@@ -68,6 +70,7 @@ func setup(parts:Dictionary,figure:Figure=null) -> void:
     physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
     for key in parts:
         if key not in Figure.UPPER_SHELLS: _lower.append(shells.size())
+        if key in Figure.UPPER_SHELLS or key=="Head": _upper.append(shells.size())
         shells.append(parts[key])
         older_parts.append(Transform3D.IDENTITY)
         previous_parts.append(Transform3D.IDENTITY)
@@ -95,6 +98,7 @@ func record(at:Vector3,camera:Transform3D,local:bool,reset_id:int,reuse:=false) 
     # Do not read an interpolated shell back into the physics history.
     var reused:=reuse and epoch>=0
     _three_equal=reused and (_still or cut)
+    if cut or not reused:_legs_settled=false
     if cut or not reused or not _still:
         var spare:=older_parts
         older_parts=previous_parts
@@ -141,6 +145,7 @@ func show_frame(alpha:float,yaw:float,pitch:float,cam:Camera3D) -> void:
     var a:=older_parts if prior_pair else previous_parts
     var b:=previous_parts if prior_pair else current_parts
     var arm:=Vector4.ZERO
+    var upper_only:=false
     if is_local and _figure:
         arm=_older_arm.lerp(_previous_arm,weight) if prior_pair else _previous_arm.lerp(_current_arm,weight)
     if arm.w>0.0:
@@ -149,9 +154,18 @@ func show_frame(alpha:float,yaw:float,pitch:float,cam:Camera3D) -> void:
                 shells[i].transform=a[i].interpolate_with(b[i],weight)
         _figure.solve_hands(arm,local,_figure.parts.Pelvis.position,_figure.parts.Head.position,false,gesture)
     elif update:
-        for i in shells.size():
-            shells[i].transform=a[i].interpolate_with(b[i],weight)
+        # A study action can change every draw even when the character
+        # has stopped. Restore the nine moving parts without resampling
+        # stationary legs. Motion and view cuts still fit the entire rig.
+        upper_only=_legs_settled and _three_equal and not is_local
+        if upper_only:
+            for i in _upper:shells[i].transform=b[i]
+        else:
+            for i in shells.size():
+                shells[i].transform=a[i].interpolate_with(b[i],weight)
+        _legs_settled=not is_local and _still and _figure and _figure.crouch_pose!=null
+        if gesture and not is_local:gesture.pose_third(_figure,pitch)
     if _figure and _figure.human:
         if gesture and arm.w>=.999:_figure.fit_skin(gesture.twist)
-        else:_figure.fit_skin()
+        else:_figure.fit_skin(Transform3D.IDENTITY,upper_only)
     _applied=_still and not prior_pair

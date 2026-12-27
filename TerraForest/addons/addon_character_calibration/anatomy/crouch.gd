@@ -199,48 +199,80 @@ func solve(rig:Figure,dt:float,travel:Vector3,pitch:float)->void:
 		limb.shin.transform=Transform3D(Figure.frame(leg-knee),knee)
 		limb.boot.transform=Transform3D(Basis(Vector3.UP,-side*toe),leg)
 		anchors[limb.sole_key]=leg-Vector3.UP*.09
-		_arm(rig,limb,side,shoulder+chest.x*(side*S.SPAN*.5),eyes,knee,beat*side,pitch)
+		_arm(rig,limb,side,shoulder+chest.x*(side*S.SPAN*.5),beat*side,pitch,w,knee)
 
-func _arm(rig:Figure,limb:Limb,side:float,top:Vector3,eyes:Vector3,knee:Vector3,beat:float,pitch:float)->void:
+# Use the same carry at the top of a crouch as in the standing gait.
+# Keep the free arm moving while a tool is equipped. With empty hands the
+# left hand leads a little, palms in and elbows down by the ribs.
+func standing_arm(rig:Figure,side:float,top:Vector3,beat:float,pitch:float)->void:
+	_arm(rig,_limbs[1 if side>0. else 0],side,top,beat,pitch,0.,Vector3.ZERO)
+
+func _arm(rig:Figure,limb:Limb,side:float,top:Vector3,beat:float,pitch:float,w:float,knee:Vector3)->void:
 	var tool:=side>0. and rig.gripping
 	var lead:=side<0.
 	var raise:=rig.reach
-	# Lead with the elbow. Track the outside of the moving knee and let the
-	# forearm swing about that elbow instead of reaching for a fixed point.
-	var space:=clampf(side*(knee.x-top.x)+.132,.101,.153)
-	var back:=.041 if tool else (.061 if not lead else -.030)
-	back+=beat*(.059 if tool else .104)
-	var elbow:=top+Vector3(side*space,-sqrt(S.ARM*S.ARM-back*back-space*space),back)
-	var up:=.014 if tool else lerpf(-.067,.068 if lead else .012,raise)
-	up=maxf(up-.04*beat,clampf(knee.y+.128-elbow.y,-.087,.119))
-	var inward:=(-.032 if tool else (.066 if lead else .026))*raise
-	var wrist:=elbow+Vector3(-side*inward,up,-sqrt(S.FOREARM*S.FOREARM-up*up-inward*inward))
-	var view:=Basis.IDENTITY
-	if amount<1.:
-		view=Basis(Vector3.RIGHT,clampf(pitch,-.64,.52))
-		var relaxed:=rig._swing(side,beat,.164,0.) if not rig.gripping else Vector3(side*.085,-.522+.068*absf(beat),-.079+beat*.164)
-		var high:=eyes-top+view*Vector3(.18*side,-.226,-.393)
-		var reach:=relaxed.lerp(high,raise).limit_length(S.ARM+S.FOREARM-.001)
-		var high_elbow:=Figure.hinge(top,top+reach,rig._arm_pole(side,raise),S.ARM,S.FOREARM)
-		# Interpolate bone directions, preserving both segment lengths.
-		var lower:=(top+reach-high_elbow).slerp(wrist-elbow,amount)
-		elbow=top+(high_elbow-top).slerp(elbow-top,amount)
-		wrist=elbow+lower
-	var fore:=wrist-elbow
-	limb.upper.transform=Transform3D(Figure.frame(elbow-top),top)
-	limb.lower.transform=Transform3D(Figure.frame(fore),elbow)
-	var hand:Basis
-	if tool:
-		hand=Basis(Vector3.RIGHT,-.144*amount)*Figure.frame(fore,fore.cross(Vector3.RIGHT))
-	else:
-		var fingers:=fore.normalized()+Vector3(-.085*side,-.18,-.04)
-		hand=Figure.frame(fingers)*Basis(Vector3.UP,side*1.22)
-		if amount<1.:
-			var raised_axis:=view*Vector3(-.25*side,.60,-.79)
-			var high:=rig._hanging_hand(side,beat).slerp(Figure.frame(raised_axis)*Basis(Vector3.UP,-side*.37),raise)
-			hand=high.slerp(hand,amount)
-	limb.hand.transform=Transform3D(hand,wrist)
+	var bucket:bool=tool and rig.carry_pose!=null and rig.carry_pose.bail
+	var upper:=Vector3.ZERO
+	var fore:=Vector3.ZERO
+	var palm:=Basis.IDENTITY
+	if w<1.:
+		var elevation:=clampf(pitch,-.64,.52)
+		if tool:
+			var back:=lerpf(.18,-.21,raise)+.19*beat
+			var tilt:=lerpf(-.54,.37,raise)+.30*elevation-.12*beat
+			if bucket:
+				back=.12+.13*beat-.24*raise
+				tilt=-.17+.21*raise-.055*beat
+			upper=Vector3(.32,-1.,back).normalized()
+			fore=Vector3(.17 if bucket else -.11,tilt,-1.).normalized()
+		else:
+			var ready:=0. if rig.gripping else raise
+			if ready<1.:
+				var relaxed:=rig._swing(side,beat,rig.arm_state.z,0.).limit_length(S.ARM+S.FOREARM-.001)
+				var elbow:=Figure.hinge(Vector3.ZERO,relaxed,rig._arm_pole(side,0.),S.ARM,S.FOREARM)
+				upper=elbow.normalized()
+				fore=(relaxed-elbow).normalized()
+				palm=rig._hanging_hand(side,beat)
+			if ready>0.:
+				var up:=Vector3(side*.22,-1.,(-.33 if lead else -.025)+.17*beat).normalized()
+				var low:=Vector3(-side*.29,(.48 if lead else .37)+.33*elevation-.08*beat,-.94).normalized()
+				var high:=Figure.frame(low,low.cross(Vector3.RIGHT)*side)*Basis(Vector3.UP,-.48*side)
+				if ready==1.:
+					upper=up
+					fore=low
+					palm=high
+				else:
+					upper=upper.slerp(up,ready)
+					fore=fore.slerp(low,ready)
+					palm=palm.slerp(high,ready)
+	if w>0.:
+		# Track the outside of the moving knee and let the forearm swing
+		# about the elbow. Blend directions, preserving both segment lengths.
+		var space:=clampf(side*(knee.x-top.x)+.132,.101,.153)
+		var back:=.041 if tool else (.061 if not lead else -.030)
+		back+=beat*(.059 if tool else .104)
+		var elbow:=Vector3(side*space,-sqrt(S.ARM*S.ARM-back*back-space*space),back)
+		var up:=.014 if tool else lerpf(-.067,.068 if lead else .012,raise)
+		up=maxf(up-.04*beat,clampf(knee.y+.128-top.y-elbow.y,-.087,.119))
+		var inward:=(-.032 if tool else (.066 if lead else .026))*raise
+		var lower:=Vector3(-side*inward,up,-sqrt(S.FOREARM*S.FOREARM-up*up-inward*inward))
+		upper=elbow/S.ARM if w==1. else upper.slerp(elbow/S.ARM,w)
+		fore=lower/S.FOREARM if w==1. else fore.slerp(lower/S.FOREARM,w)
+		if not tool:
+			var fingers:=fore+Vector3(-.085*side,-.18,-.04)
+			var hand:=Figure.frame(fingers)*Basis(Vector3.UP,side*1.22)
+			palm=hand if w==1. else palm.slerp(hand,w)
+	if bucket:
+		# The bail is transverse, so the back of the hand faces up.
+		palm=Figure.frame(fore.slide(Vector3.UP),fore.cross(Vector3.UP))
+	elif tool:
+		palm=Basis(Vector3.RIGHT,-.144*w)*Figure.frame(fore,fore.cross(Vector3.RIGHT))
+	var joint:=top+upper*S.ARM
+	var wrist:=joint+fore*S.FOREARM
+	limb.upper.transform=Transform3D(Figure.frame(upper),top)
+	limb.lower.transform=Transform3D(Figure.frame(fore),joint)
+	limb.hand.transform=Transform3D(palm,wrist)
 	var anchors:=rig.anchors
 	anchors[limb.shoulder_key]=top
-	anchors[limb.elbow_key]=elbow
+	anchors[limb.elbow_key]=joint
 	anchors[limb.wrist_key]=wrist
