@@ -28,7 +28,7 @@ public:
 
     // Also used for explicit service periods on hosts without a draw.
     bool start(Time now, Time reserve) {
-        if (active >= 0 || now < 0 || now < opened) return false;
+        if (phase != READY || active >= 0 || now < 0 || now < opened) return false;
         ++serial;
         opened = now;
         reserved = std::clamp<Time>(reserve, 0, TARGET_US);
@@ -48,20 +48,22 @@ public:
         return true;
     }
 
-    // Only the first tick of a catch-up sequence opens a period. Until the
-    // process callback, the outstanding simulation cost is not known.
+    // Godot can run multiple process turns as well as catch-up physics
+    // before submitting a draw. Refill only after the previous submission.
+    // Headless hosts can instead open explicit service periods with start().
     void physics_turn(Time now) {
-        if (!physics && start(now, TARGET_US)) physics = true;
+        if (start(now, TARGET_US)) phase = PHYSICS;
     }
     void process_turn(Time now) {
-        if (!physics && !start(now, TARGET_US)) return;
-        physics = false;
+        if (phase != PHYSICS && !start(now, TARGET_US)) return;
+        phase = PROCESS;
         process_start = now;
         at_process = spent_us;
         if (draw_estimate >= 0) reserved = draw_estimate + process_estimate;
     }
     bool before_draw(Time now) {
-        if (process_start < 0 || draw_start >= 0 || active >= 0 || now < process_start) return false;
+        if (phase != PROCESS || active >= 0 || now < process_start) return false;
+        phase = DRAW;
         draw_start = now;
         const Time required = std::max<Time>(0, now - process_start - (spent_us - at_process));
         process_estimate = estimate(process_estimate, required);
@@ -69,7 +71,8 @@ public:
         return true;
     }
     bool after_draw(Time now) {
-        if (draw_start < 0 || now < draw_start) return false;
+        if (phase != DRAW || now < draw_start) return false;
+        phase = READY;
         draw_estimate = estimate(draw_estimate, now - draw_start);
         draw_start = -1;
         reserved = 0;
@@ -79,7 +82,7 @@ public:
     // A grant is the time available for one batch. Reserve the next queue's
     // share of the usable interval even when the host leaves less than 1 ms.
     Time request(int kind, Time local, Time estimate_us, int64_t bytes, Time now) {
-        if (kind < 0 || kind >= COVER_NATIVE || active >= 0 || opened < 0 ||
+        if (kind < 0 || kind >= COUNT || active >= 0 || phase == DRAW || opened < 0 ||
             now < opened || estimate_us <= 0 || bytes < 0) return 0;
         auto &d = demand[kind];
         const unsigned mask = bit(kind);
@@ -130,8 +133,8 @@ public:
         return true;
     }
 
-    // Existing cover callbacks complete independently. Import their exclusive
-    // measured stages before any post-draw release is admitted.
+    // Observe older cover callbacks only when they did not request a grant.
+    // Never import a stage already accounted for by finish().
     bool account_native_cover(Time usec, int64_t batches) {
         if (active >= 0 || opened < 0 || usec < 0 || batches < 0) return false;
         charge(COVER_NATIVE, usec, batches);
@@ -151,7 +154,7 @@ private:
     int turn = -1, active = -1;
     unsigned pending = 0, offered = 0;
     int64_t held_bytes = 0, held_slot = 0;
-    bool physics = false;
+    enum Phase { READY, PHYSICS, PROCESS, DRAW } phase = READY;
     Time opened = -1, began = 0, reserved = 0, at_process = 0;
     Time process_start = -1, draw_start = -1, draw_estimate = -1, process_estimate = -1;
 

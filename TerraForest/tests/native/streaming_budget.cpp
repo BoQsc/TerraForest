@@ -103,9 +103,75 @@ static void pressure() {
     check(b.spent_us == 1350 && b.oversize_draws == 1 && b.totals[Budget::OCEAN].delayed == 1, "count misses in observe mode");
 }
 
+static void skipped_draws() {
+    Budget s;
+    s.process_turn(0);
+    check(s.before_draw(1500) && s.after_draw(6500), "warm host");
+    s.physics_turn(10000);
+    s.process_turn(11000);
+    check(s.request(Budget::TERRAIN, 1000, 100, 0, 11000) == 1000, "one grant before a suppressed draw");
+    check(s.claim_upload(1024) && s.finish(true, 1, 11600), "first tick spends 600 us");
+    s.physics_turn(11650);
+    s.physics_turn(11700);
+    s.process_turn(11800);
+    s.process_turn(11850);
+    check(s.serial == 2 && s.spent_us == 600 && s.uploads == 1 && s.submitted_bytes == 1024,
+          "extra process and physics turns without presentation cannot refill the budget");
+    check(!s.start(11875, 0), "manual service cannot reset an unfinished draw");
+    check(!s.request(Budget::WATER_SHOW, 800, 401, 0, 11900), "late worker result sees the first tick's cost");
+    check(s.request(Budget::COVER_NATIVE, 900, 400, 0, 12000) == 400, "native work uses the remaining grant");
+    check(s.finish(false, 2, 12400) && s.before_draw(13500), "draw begins once");
+    check(!s.request(Budget::SURFACES, 200, 1, 0, 13510), "no admission during submission");
+    s.process_turn(13600);
+    s.physics_turn(13610);
+    check(s.serial == 2 && s.after_draw(18500), "only a completed draw allows another period");
+    s.process_turn(20000);
+    check(s.serial == 3 && !s.spent_us && !s.uploads && !s.submitted_bytes,
+          "new draw replenishes all limits together");
+    check(s.before_draw(21500), "submit a draw with its allowance intact");
+    check(!s.request(Budget::WATER_SHOW, 500, 100, 0, 21600), "cannot attach while drawing");
+    check(s.after_draw(26500) && s.request(Budget::WATER_RELEASE, 150, 100, 0, 26500) == 150,
+          "post-draw reclamation still uses the open draw");
+    check(s.finish(false, 1, 26600) && s.spent_us == 100, "post-draw accounting");
+}
+
+static void burst() {
+    Budget s;
+    constexpr int n = Budget::COUNT;
+    int queue[n]{}, offered = 0, served = 0, blocked = 0;
+    for (int i = 0; i < n; ++i) {
+        queue[i] = 4 + (i % 3);
+        offered += queue[i];
+    }
+    int draws = 0;
+    for (; draws < 64 && served < offered; ++draws) {
+        // Mandatory work fills alternate periods. Leave the eight short
+        // opportunities and later recovery draws available to all owners.
+        const int64_t reserve = draws % 2 ? 10000 : (draws < 16 ? 9650 : 8000);
+        int64_t now = draws * 10000;
+        check(s.start(now, reserve), "start a pressure period");
+        for (int k = 0; k < n; ++k) {
+            if (!queue[k]) continue;
+            const int64_t unit = 60 + (k*53)%237;
+            const auto time = s.request(k, 720, unit, 0, now);
+            if (!time) { ++blocked; continue; }
+            check(time >= unit && s.claim_upload(k * 8), "bounded unit fits");
+            --queue[k];
+            ++served;
+            now += unit;
+            check(s.finish(queue[k] > 0, 1, now), "finish only admitted work");
+        }
+        check(s.spent_us <= 1000 && s.spent_us + reserve <= 10000, "honor both ceilings on every turn");
+    }
+    check(served == offered && blocked > 0 && !s.pending_mask() && !s.oversize_draws, "finite burst drains across all owners");
+    check(s.worst_age < 64 && draws < 64, "finite queue age");
+}
+
 int main() {
     periods();
+    skipped_draws();
     capacity();
     pressure();
+    burst();
     std::printf("STREAMING_BUDGET checks=%d failures=0 bytes=%zu\n", checks, sizeof(Budget));
 }
