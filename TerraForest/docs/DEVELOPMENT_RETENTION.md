@@ -312,6 +312,14 @@ ceiling and retention. With `--world-frames` reserve 2 MiB for the
 yard comparison of empty, holding and unobstructed hands, 4 MiB for
 the yard movie or 1 MiB for the world sequence.
 
+For the 05B bread thumb only, the approved ceiling is 10 MiB above
+2,486,824,519 bytes of captures and 2 MiB above 4,324,895,524 report
+bytes. All attempts share those limits. The isolated temporary
+`world_player_actions` check requires `--supply-grip --rest-grip --bread-grip`
+and exactly one of `--yard-only` or `--items-only`. With `--world-frames`
+the yard reserves 2 MiB and the world reserves 1 MiB. Keep matched
+captures and receipts together for review. Movies are excluded.
+
 ### Third-person action study
 
 The [study survivor action check](../issues/h01-world-controls/README.md#third-person-actions)

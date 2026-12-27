@@ -25,6 +25,9 @@ from maintain_homestead_captures import fixed_simulation_check, gait_frame_check
 
 def loading_experiment_limits(command):
     if world_hands_check(command):
+        if "--bread-grip" in command:
+            # Fixed intake for the isolated 05B bread mount and its matching control.
+            return dict(LIMITS, scratch=2486824519 + 10 * 2**20, reports=4324895524 + 2 * 2**20)
         # The right-hand grip review shares the original reports ceiling.
         capture_limit = 60 if "--rest-grip" in command else 44 if "--supply-grip" in command else 32
         return dict(LIMITS, scratch=2424276047 + capture_limit * 2**20, reports=4314629325 + 12 * 2**20)
@@ -219,7 +222,7 @@ def world_hands_check(command):
     if "--world-hands" not in command or "--" not in command:
         return False
     engine, args = command[:command.index("--")], command[command.index("--")+1:]
-    if "--world-hands" in engine or "--gpu-profile" in command:
+    if "--world-hands" in engine or "--bread-grip" in engine or "--gpu-profile" in command:
         return False
     flags = [arg.split("=", 1)[0] for arg in args]
     if len(flags) != len(set(flags)):
@@ -243,6 +246,10 @@ def world_hands_check(command):
     if not base <= modes:
         return False
     extra = modes - base
+    if "--bread-grip" in extra:
+        required_grip = {"--supply-grip", "--rest-grip", "--bread-grip"}
+        return (required_grip <= extra and
+                extra - required_grip - {"--world-frames"} in ({"--yard-only"}, {"--items-only"}))
     if "--supply-grip" in extra:
         extra.discard("--rest-grip")
         if "--grip-movie" in extra:

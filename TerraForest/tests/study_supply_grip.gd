@@ -197,7 +197,12 @@ func run(suite:SceneTree,yard:Node)->void:
 		test.rack_ticks(c,42)
 	for frame in 6:await RenderingServer.frame_post_draw
 	if clock:await time_supply()
-	else:
+	if "--bread-grip" in test.args:
+		test.rack_key(lab,KEY_3)
+		test.rack_ticks(c,65)
+		var prior:=bread_comparison()
+		if not clock:await bread_views(prior)
+	elif not clock:
 		await compare_grips()
 		await capture()
 		if "--rest-grip" in test.args:await compare_palms()
@@ -359,6 +364,155 @@ func contact(id:int)->void:
 
 # An empty slot has to reach the renderer between equips. Otherwise the
 # previous mesh's foreground material can survive unnoticed on the next one.
+# The palm UVs duplicate the seam. Weld indices for the diagnostic only
+# so neighbouring faces sharing an edge cannot count as a skin crossing.
+func _crosses(a:PackedVector3Array,b:PackedVector3Array)->bool:
+	for k in 3:
+		if Geometry3D.segment_intersects_triangle(a[k],a[(k+1)%3],b[0],b[1],b[2])!=null:return true
+		if Geometry3D.segment_intersects_triangle(b[k],b[(k+1)%3],a[0],a[1],a[2])!=null:return true
+	return false
+
+# Closest surface point on a triangle in hand-local millimetres.
+func on_face(p:Vector3,a:Vector3,b:Vector3,d:Vector3)->Vector3:
+	var x:=b-a
+	var y:=d-a
+	var n:=x.cross(y)
+	var q:=p-a
+	var z:=n.length_squared()
+	if z>1e-8:
+		var s:=q.cross(y).dot(n)
+		var t:=x.cross(q).dot(n)
+		if minf(s,t)>=0. and s+t<=z:return p-n*(n.dot(q)/z)
+	var ab:=Geometry3D.get_closest_point_to_segment(p,a,b)
+	var bd:=Geometry3D.get_closest_point_to_segment(p,b,d)
+	var da:=Geometry3D.get_closest_point_to_segment(p,d,a)
+	var pt:=ab if ab.distance_squared_to(p)<bd.distance_squared_to(p) else bd
+	return pt if pt.distance_squared_to(p)<da.distance_squared_to(p) else da
+
+func _distance(a:PackedVector3Array,b:PackedVector3Array)->float:
+	var best:=INF
+	for k in 3:
+		best=minf(best,a[k].distance_squared_to(on_face(a[k],b[0],b[1],b[2])))
+		best=minf(best,b[k].distance_squared_to(on_face(b[k],a[0],a[1],a[2])))
+		for u in 3:
+			var e:=Geometry3D.get_closest_points_between_segments(a[k],a[(k+1)%3],b[u],b[(u+1)%3])
+			best=minf(best,e[0].distance_squared_to(e[1]))
+	return sqrt(best)
+
+func _bounds(p:PackedVector3Array)->AABB:
+	return AABB(p[0],Vector3.ZERO).expand(p[1]).expand(p[2])
+
+# Bread's convex support planes include empty space between crusts. Inspect
+# the actual rendered surfaces, including the saddle joining the thumb.
+func _bread_contacts(mesh:Mesh,start:int,loaf:Array[PackedVector3Array],bounds:Array[AABB])->Vector4:
+	var a:=mesh.surface_get_arrays(0)
+	var pts:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
+	var ids:PackedInt32Array=a[Mesh.ARRAY_INDEX]
+	var bind:PackedVector3Array=c.study_hands.current.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var copies:PackedInt32Array=c.study_hands.right_hand()._splits
+	var source:={}
+	for j in range(0,copies.size(),2):source[copies[j]]=copies[j+1]
+	var folds:=0
+	var clips:=0
+	var pad:=INF
+	var patch:=0
+	var cells:Array[PackedVector3Array]=[]
+	var boxes:Array[AABB]=[]
+	var keys:Array[PackedInt32Array]=[]
+	var end:=start+Rest.DIGIT
+	var total:=0
+	for j in range(0,ids.size(),3):
+		var face:=PackedInt32Array()
+		var thumb:=false
+		var palm:=false
+		for k in 3:
+			var id:int=source.get(ids[j+k],ids[j+k])
+			face.append(id)
+			if id>=start and id<end:thumb=true
+			elif id<start+Fit.FREE-4*Rest.DIGIT and bind[id].x<-.008 and bind[id].y>.005:palm=true
+		if not thumb and not palm:continue
+		var p:=PackedVector3Array([pts[face[0]]*1000.,pts[face[1]]*1000.,pts[face[2]]*1000.])
+		var box:=_bounds(p)
+		for k in cells.size():
+			if not boxes[k].intersects(box):continue
+			if face[0] in keys[k] or face[1] in keys[k] or face[2] in keys[k]:continue
+			if _crosses(p,cells[k]):folds+=1
+		cells.append(p)
+		boxes.append(box)
+		keys.append(face)
+		if not thumb:continue
+		total+=1
+		var distal:=face[0]>=start+9*Fit.ROOT and face[1]>=start+9*Fit.ROOT and face[2]>=start+9*Fit.ROOT
+		var close:=box.grow(2.) if distal else box
+		var nearest:=INF
+		for k in bounds.size():
+			if not close.intersects(bounds[k]):continue
+			if _crosses(p,loaf[k]):
+				clips+=1
+				break
+			if distal:nearest=minf(nearest,_distance(p,loaf[k]))
+		pad=minf(pad,nearest)
+		if nearest<1.:patch+=1
+	test.check(total==496,"entire thumb and seam examined")
+	print("BREAD_CONTACT thumb=",total," skin=",cells.size()," bread=",loaf.size(),
+		" folds=",folds," clips=",clips," pad_mm=",pad," pad_faces=",patch)
+	return Vector4(folds,clips,pad,patch)
+
+func bread_comparison()->Mesh:
+	var standard=c.study_hands.right_hand()
+	var reference:=Standard.new(standard.empty,standard.axe,c.body.grip_skin)
+	reference._bread=false
+	var prior:=reference.posed(Standard.Form.WIDE)
+	var active:=right.mesh
+	var bread:=item.mesh.get_faces()
+	var loaf:Array[PackedVector3Array]=[]
+	var bounds:Array[AABB]=[]
+	for i in range(0,bread.size(),3):
+		var p:=PackedVector3Array()
+		for k in 3:p.append((item.transform*bread[i+k])*1000.)
+		loaf.append(p)
+		bounds.append(_bounds(p))
+	var start:int=c.body.open_right_hand().surface_get_array_len(0)-Fit.FREE-Rest.DIGIT
+	var before:=_bread_contacts(prior,start,loaf,bounds)
+	var after:=_bread_contacts(active,start,loaf,bounds)
+	test.check(before.x>0. and before.y>0. and before.z>1. and before.w==0.,"reproduce the old wide-grip fold, penetration and pad gap")
+	test.check(after.x==0. and after.y==0. and after.z>0. and after.z<.35 and after.w>=12.,"smooth junction and contact on the pad")
+	var a:=active.surface_get_arrays(0)
+	var b:=prior.surface_get_arrays(0)
+	for stream in [Mesh.ARRAY_INDEX,Mesh.ARRAY_TEX_UV,Mesh.ARRAY_TEX_UV2,Mesh.ARRAY_COLOR]:
+		test.check(a[stream]==b[stream],"retain 05B bread hand stream "+str(stream))
+	var excluded:=0
+	var end:=start+Rest.DIGIT
+	var pts:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
+	var src:PackedVector3Array=b[Mesh.ARRAY_VERTEX]
+	# Height of the thumb root as seen from the actual wrist orientation.
+	# Use camera-space mm to keep the check independent of render resolution.
+	var up:=(right.global_basis.inverse()*eye.global_basis.y).normalized()
+	var old_peak:=-INF
+	var new_peak:=-INF
+	for i in range(start,start+5*Fit.ROOT):
+		old_peak=maxf(old_peak,src[i].dot(up))
+		new_peak=maxf(new_peak,pts[i].dot(up))
+	var drop:=(old_peak-new_peak)*1000.
+	# A pad touching the loaf can still point down towards the heel. Check
+	# opposition to the index and nail roll independently of contact depth.
+	var index_tip:=end+Fit.ROOT+1+Fit.STRIDE*(Fit.PROFILE.size()-1)
+	var spread:=pts[end-1].distance_to(pts[index_tip])*1000.
+	var old_spread:=src[end-1].distance_to(src[index_tip])*1000.
+	var nail:=start+11*Fit.ROOT
+	var out:=(pts[nail+12]+pts[nail+13]-pts[nail+4]-pts[nail+5]).normalized()
+	print("BREAD_ROOT drop_mm=",drop," before_mm=",old_spread," span_mm=",spread," nail=",out)
+	test.check(drop>3. and drop<14.,"retain low thumb base")
+	test.check(spread<53. and spread>42. and old_spread-spread>7.,"oppose index across the stock loaf")
+	test.check(absf(out.y)<.22 and out.x<-.5 and out.z<-.4,"thumbnail faces out from the crust")
+	var splits:PackedInt32Array=standard._splits
+	var main:=pts.size()-splits.size()/2
+	for k in main:
+		if pts[k]==src[k] or (k>=start and k<end):continue
+		if k>=start+Fit.FREE-4*Rest.DIGIT or src[k].x>-.008 or src[k].y<.003 or src[k].y>.08:excluded+=1
+	test.check(excluded==0,"keep fingertips, wrist and outer palm fixed")
+	return prior
+
 func check_requip()->void:
 	for slot:int in [1,9,6,5]:
 		test.rack_key(lab,KEY_1+(slot-1))
@@ -426,6 +580,95 @@ func compare_palms()->void:
 	side.environment=null
 	_save(sheet,"palms")
 
+# Observe one equip without advancing the idle, the item or the wrist.
+func bread_views(prior:Mesh)->void:
+	c.eye_target=1.65
+	c.set_fov_override(77)
+	c.look_pitch=deg_to_rad(-21.)
+	c.look_yaw=deg_to_rad(-45.)
+	c.reset_pose()
+	test.rack_key(lab,KEY_3)
+	test.rack_ticks(c,65)
+	eye.make_current()
+	for i in 3:await RenderingServer.frame_post_draw
+	if not test.check(c.held_item==218 and item.mesh==c._held_source and right.visible,"equipped trail bread"):return
+	var active:=right.mesh
+	var standard=c.study_hands.right_hand()
+	var screen:=test.root.get_texture().get_image()
+	print("BREAD_SCREEN ",screen.get_size()," fov=",eye.fov," height=",c.eye_target," camera=",eye.global_transform)
+	_save(screen,"bread-first-person")
+	lab.belt.strip.hide()
+	lab.hud.get_parent().hide()
+	var detail:=Image.create_empty(1446,480,false,Image.FORMAT_RGBA8)
+	detail.fill(Color("132023"))
+	var aim:=right.to_global(Vector3(-.018,.062,-.035))
+	for row in 2:
+		right.mesh=prior if row==0 else active
+		await _tile(detail,0,row,aim,false,Vector3.ZERO,Vector2i(721,480))
+	_save(detail,"bread-match")
+	# The observer only changes the camera. The unoccluded view excludes the
+	# loaf with a layer mask so no animation or re-equipping is involved.
+	const HAND:=1<<17
+	const FOOD:=1<<18
+	const SIZE:=Vector2i(684,456)
+	var sheet:=Image.create_empty(SIZE.x*3+8,SIZE.y*2+4,false,Image.FORMAT_RGBA8)
+	var sky:=Environment.new()
+	sky.background_mode=Environment.BG_COLOR
+	sky.background_color=Color("31414b")
+	sky.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	sky.ambient_light_color=Color("e4edf9")
+	sky.ambient_light_energy=.62
+	side.environment=sky
+	var key:=DirectionalLight3D.new()
+	key.layers=HAND|FOOD
+	key.light_cull_mask=HAND|FOOD
+	key.light_energy=.94
+	side.add_child(key)
+	key.rotation_degrees=Vector3(-42,-33,0)
+	var layers:=right.layers
+	var prop_layers:=item.layers
+	var wrist:=right.global_basis
+	var axes:=eye.global_basis.inverse()*wrist
+	right.layers|=HAND
+	item.layers|=FOOD
+	var canvas:=CanvasLayer.new()
+	canvas.layer=100
+	lab.add_child(canvas)
+	var label:=Label.new()
+	label.position=(Vector2(screen.get_size())-Vector2(1320,880))*.5+Vector2(26,18)
+	var plate:=StyleBoxFlat.new()
+	plate.bg_color=Color("14232ded")
+	plate.content_margin_left=15
+	plate.content_margin_right=15
+	plate.content_margin_top=5
+	plate.content_margin_bottom=5
+	label.add_theme_stylebox_override("normal",plate)
+	label.add_theme_font_size_override("font_size",33)
+	canvas.add_child(label)
+	var focus:=right.to_global(Vector3(-.024,.058,-.037))
+	for set_id in 2:
+		sheet.fill(Color("172329"))
+		for row in 2:
+			right.mesh=prior if row==0 else active
+			for view in 3:
+				var slot:=set_id*3+view
+				side.cull_mask=HAND|FOOD if slot<4 else HAND
+				var axis:Vector3=[Vector3(-.34,-.6,-1.),Vector3(-1.,-.3,-.24),Vector3(.41,-1.,-.44),
+					Vector3(-1.,-.08,-.14),Vector3(.23,-.33,-1.),Vector3(-1.,.52,.17)][slot]
+				var up:=Vector3.FORWARD if slot==2 else Vector3.UP
+				label.text=("Before" if row==0 else "Revised")+"    /    "+["Palm","Thumb side","Wrist","Edge","Palm, uncovered","Web, uncovered"][slot]
+				await _tile(sheet,row,view,focus,true,axes*(axis.normalized()*(.339 if slot<3 or slot==4 else .293)),SIZE,wrist*up)
+		_save(sheet,"bread-grip" if set_id==0 else "bread-web")
+	canvas.free()
+	right.mesh=active
+	right.layers=layers
+	item.layers=prop_layers
+	lab.hud.get_parent().show()
+	lab.belt.strip.show()
+	key.free()
+	side.environment=null
+	test.check(right.mesh==standard.posed(Standard.Form.WIDE) and item.mesh==c._held_source,"return to live bread grip")
+
 func compare_grips()->void:
 	var sheet:=_sheet()
 	for i in 8:
@@ -481,7 +724,7 @@ func resources()->void:
 	const IDS:=[201,202,203,204,205,206,210,211,213,220,221,222,224,225,226,227,228,301,302,306,601,209,212,304,207,208,223,303,305]
 	const MINI:=Vector2i(344,230)
 	var sheet:Image
-	if not clock:
+	if not clock and "--bread-grip" not in test.args:
 		sheet=Image.create_empty(4*(MINI.x+4)-4,6*(MINI.y+4)-4,false,Image.FORMAT_RGBA8)
 		sheet.fill(Color("132023"))
 	var woodland:=0
