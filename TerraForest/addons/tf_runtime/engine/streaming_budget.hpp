@@ -14,8 +14,12 @@ public:
     using Time = int64_t;
     enum Kind {
         SURFACES, TERRAIN, TERRAIN_RELEASE, COVER_RELEASE, WATER_BUILD,
-        WATER_SHOW, WATER_RELEASE, OCEAN, COVER_NATIVE, COUNT
+        WATER_SHOW, WATER_RELEASE, OCEAN, COVER_NATIVE,
+        // A single kind in the cost report, with independent producers
+        // submitting in a fixed order (one per native cover batch).
+        COUNT = COVER_NATIVE + 9
     };
+    static constexpr int KINDS = COVER_NATIVE + 1;
     static constexpr Time LIMIT_US = 1000, TARGET_US = 10000;
     static constexpr int64_t MAX_BYTES = 4 * 1024 * 1024, MAX_UPLOADS = 16;
     struct Totals { Time elapsed = 0; int64_t completed = 0, delayed = 0; };
@@ -24,7 +28,7 @@ public:
     int64_t serial = 0, submitted_bytes = 0, uploads = 0, oversize_draws = 0;
     int64_t refused = 0, worst_age = 0;
     Time spent_us = 0, peak_us = 0;
-    std::array<Totals, COUNT> totals{};
+    std::array<Totals, KINDS> totals{};
 
     // Also used for explicit service periods on hosts without a draw.
     bool start(Time now, Time reserve) {
@@ -37,13 +41,15 @@ public:
         // A cancelled queue loses its place after one absent period.
         pending &= offered;
         offered = 0;
-        held_bytes = held_slot = 0;
+        held = {};
         if (!pending) {
             turn = -1;
         } else {
-            do { turn = (turn + 1) % COUNT; } while (!(pending & bit(turn)));
-            held_bytes = demand[turn].bytes;
-            held_slot = demand[turn].slot;
+            // Find the next waiting producer in the mask and wrap once.
+            // A sparse queue must not scan every unused batch on every draw.
+            const unsigned later = pending & (~0u << (turn + 1));
+            turn = first_set(later ? later : pending);
+            held = demand[turn].next;
         }
         return true;
     }
@@ -84,12 +90,12 @@ public:
     Time request(int kind, Time local, Time estimate_us, int64_t bytes, Time now) {
         if (kind < 0 || kind >= COUNT || active >= 0 || phase == DRAW || opened < 0 ||
             now < opened || estimate_us <= 0 || bytes < 0) return 0;
-        auto &d = demand[kind];
+        auto &d = demand[kind].next;
         const unsigned mask = bit(kind);
-        if (pending & mask) worst_age = std::max(worst_age, serial - d.first);
+        if (pending & mask) worst_age = std::max(worst_age, serial - demand[kind].first);
         else d = {};
         offered |= mask;
-        if (turn == kind) held_bytes = held_slot = 0;
+        if (turn == kind) held = {};
         Time reserve = reserved;
         if (process_start >= 0 && draw_estimate >= 0) {
             const Time done = now - process_start - (spent_us - at_process);
@@ -97,28 +103,28 @@ public:
         }
         Time available = std::min(LIMIT_US - spent_us, TARGET_US - (now - opened) - reserve);
         const unsigned waiting = pending & ~offered;
-        if (turn >= 0 && (waiting & bit(turn))) available -= demand[turn].cost;
+        if (held.cost) available -= held.cost;
         else if (turn != kind && !(mask & RELEASES) && (waiting & RELEASES)) available -= CLEANUP_US;
         available = std::min(local, available);
         if (available < estimate_us || bytes > available_bytes()) {
             delay(kind);
             if (!observe_only) {
                 if (estimate_us <= LIMIT_US && bytes <= MAX_BYTES) {
-                    d.cost = estimate_us;
-                    d.bytes = std::max(d.bytes, bytes);
+                    d.cost = uint16_t(estimate_us);
+                    d.bytes = std::max(d.bytes, uint32_t(bytes));
                     backlog(kind);
                 }
                 return 0;
             }
         }
-        d.cost = std::min(estimate_us, LIMIT_US);
+        d.cost = uint16_t(std::min(estimate_us, LIMIT_US));
         d.bytes = d.slot = 0;
         active = kind;
         began = now;
         return observe_only ? std::max<Time>(1, local) : available;
     }
 
-    int64_t available_bytes() const { return std::max<int64_t>(0, MAX_BYTES - submitted_bytes - held_bytes); }
+    int64_t available_bytes() const { return std::max<int64_t>(0, MAX_BYTES - submitted_bytes - held.bytes); }
     // Reserve before a dispatch or attachment. A mesh already charged to a
     // packet needs only an attachment slot when its worker returns.
     bool claim_packet(int64_t bytes) { return claim(bytes, 0); }
@@ -147,13 +153,30 @@ public:
 
 private:
     static constexpr unsigned bit(int n) { return 1u << n; }
+    // Called with a nonempty mask. Keep a portable C++17 fallback.
+    static int first_set(unsigned mask) {
+#if defined(__clang__) || defined(__GNUC__)
+        return __builtin_ctz(mask);
+#else
+        int i = 0;
+        while (!(mask & bit(i))) ++i;
+        return i;
+#endif
+    }
     static constexpr unsigned RELEASES = (1u << TERRAIN_RELEASE) | (1u << COVER_RELEASE) | (1u << WATER_RELEASE);
     static constexpr Time CLEANUP_US = 240;
-    struct Demand { int64_t first = 0, cost = 0, bytes = 0, slot = 0; };
+    // Only validated, bounded reservations are retained. The accounting
+    // and oldest outstanding serial remain full width, including overruns.
+    static_assert(COUNT < 32 && LIMIT_US <= UINT16_MAX && MAX_BYTES <= UINT32_MAX);
+    struct Reservation {
+        uint32_t bytes = 0;
+        uint16_t cost = 0, slot = 0;
+    };
+    struct Demand { int64_t first = 0; Reservation next; };
     std::array<Demand, COUNT> demand{};
     int turn = -1, active = -1;
     unsigned pending = 0, offered = 0;
-    int64_t held_bytes = 0, held_slot = 0;
+    Reservation held;
     enum Phase { READY, PHYSICS, PROCESS, DRAW } phase = READY;
     Time opened = -1, began = 0, reserved = 0, at_process = 0;
     Time process_start = -1, draw_start = -1, draw_estimate = -1, process_estimate = -1;
@@ -163,19 +186,20 @@ private:
         // per cheaper draw. No future samples enter admission.
         return previous < sample ? sample : previous - (previous - sample + 3) / 4;
     }
-    void delay(int kind) { ++refused; ++totals[kind].delayed; }
+    Totals &metrics(int owner) { return totals[owner < COVER_NATIVE ? owner : COVER_NATIVE]; }
+    void delay(int kind) { ++refused; ++metrics(kind).delayed; }
     void backlog(int kind) {
         if (!(pending & bit(kind))) demand[kind].first = serial;
         pending |= bit(kind);
     }
     bool claim(int64_t bytes, int64_t slot) {
         if (active < 0 || bytes < 0) return false;
-        if (uploads + slot > MAX_UPLOADS - held_slot || bytes > available_bytes()) {
+        if (uploads + slot > MAX_UPLOADS - held.slot || bytes > available_bytes()) {
             delay(active);
             if (!observe_only) {
                 if (bytes <= MAX_BYTES) {
-                    demand[active].bytes = bytes;
-                    demand[active].slot = slot;
+                    demand[active].next.bytes = uint32_t(bytes);
+                    demand[active].next.slot = uint16_t(slot);
                 }
                 return false;
             }
@@ -190,8 +214,9 @@ private:
         if (spent_us <= LIMIT_US && spent_us + cost > LIMIT_US) ++oversize_draws;
         spent_us += cost;
         peak_us = std::max(peak_us, spent_us);
-        totals[kind].elapsed += cost;
-        totals[kind].completed += units;
+        auto &row = metrics(kind);
+        row.elapsed += cost;
+        row.completed += units;
     }
 };
 } // namespace terraforest
