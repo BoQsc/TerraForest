@@ -69,6 +69,7 @@ const STUDY_TROUSERS:="res://authoring/lab_survivor/lower.gdshader"
 var _study_cloth:ShaderMaterial
 const STUDY_JOINT:="res://authoring/lab_survivor/joint.gdshader"
 var _view_sleeve:=false
+var crouch_pose:RefCounted
 var study_gait:=false:
     set(enabled):
         study_gait=enabled
@@ -335,18 +336,25 @@ func fit_skin(lead:=Transform3D.IDENTITY) -> void:
         cloth.set_instance_shader_parameter(&"right_thigh",parts.ThighR.basis.y)
         var neutral:=.04 if local_view else 0.0
         var weight:=0.0 if climbing or swimming else 1.0-arm_state.x
-        cloth.set_instance_shader_parameter(&"left_calf",_fit_boot(parts.BootL,parts.ShinL.basis.y,foot_y[0],neutral,weight,on_steps))
-        cloth.set_instance_shader_parameter(&"right_calf",_fit_boot(parts.BootR,parts.ShinR.basis.y,foot_y[1],neutral,weight,on_steps))
+        var low:float=crouch_pose.amount if crouch_pose and not local_view else 0.
+        cloth.set_instance_shader_parameter(&"left_calf",_fit_boot(parts.BootL,parts.ShinL.basis.y,foot_y[0],neutral,weight,on_steps,low))
+        cloth.set_instance_shader_parameter(&"right_calf",_fit_boot(parts.BootR,parts.ShinR.basis.y,foot_y[1],neutral,weight,on_steps,low))
 
 # Keep the foot targets, stair probes and H01 transforms untouched. On
 # the ground rock about the tread. In swing point the toe down with the
 # shin, limiting the angle by available clearance above the local floor.
-static func _fit_boot(boot:MeshInstance3D,shin:Vector3,floor_y:float,neutral:float,weight:float,stairs:bool) -> Vector4:
+static func _fit_boot(boot:MeshInstance3D,shin:Vector3,floor_y:float,neutral:float,weight:float,stairs:bool,low:=0.) -> Vector4:
     var offset:=boot.position.z+neutral
     var roll:=0. if stairs else smoothstep(.055,.29,absf(offset))*(-.19 if offset>0 else .14)
     var lift:=maxf(0.0,boot.position.y-.09-floor_y)
     var swing:=-weight*minf((4.6 if stairs else 3.35)*lift,.42*smoothstep(.06,.68,shin.z))
-    boot.set_instance_shader_parameter(&"foot_angles",Vector2(roll*weight,swing))
+    # The trailing knee can advance over the ball of the foot without
+    # flattening the heel or swinging the toe through the ground.
+    var rock:=roll*weight
+    if low>0. and not stairs:
+        rock-=low*.285*smoothstep(.01,.17,offset)*(1.-smoothstep(.0,.034,lift))
+        swing-=low*lift*2.35
+    boot.set_instance_shader_parameter(&"foot_angles",Vector2(rock,swing))
     return Vector4(shin.x,shin.y,shin.z,swing)
 
 static func _fit_seam(sleeve:MeshInstance3D,origin:Vector3) -> void:
@@ -677,12 +685,20 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
     phase = fmod(phase+dt*TAU*frequency,TAU)
     if stride<=.001:
         phase = 0.0
+    var low:=false
+    if crouch_pose and (duck>0. or crouch_pose.amount>0.):
+        if walking and not local_view and grounded:
+            if crouch_pose.amount==0.:_can_reuse=false
+            duck=crouch_pose.blend(dt,duck,reach)
+            low=duck>0.
+        elif crouch_pose.amount>0.:
+            crouch_pose.clear()
     # Reuse a fully settled pose only. The ground queries and controls
     # run first so moving platforms, crouch, hands and look changes propagate.
     var still:=not special and not _special_pose and speed==0.0 and stride==0.0
     _special_pose=special
     pose_reused=still and _can_reuse and grounded==_old_ground and local_view==_old_local and duck==_old_duck and pitch==_old_pitch and reach==_old_reach and (not local_view or reach==0.0 or optical_eye==_old_eye) and foot_y[0]==_old_left and foot_y[1]==_old_right
-    if on_steps:pose_reused=false
+    if on_steps or (low and crouch_pose._swing>=0):pose_reused=false
     if pose_reused: return
     if empty_pose and human:_sync_open_hands()
     _can_reuse=still
@@ -695,6 +711,9 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
         _old_eye=optical_eye
         _old_left=foot_y[0]
         _old_right=foot_y[1]
+    if low:
+        crouch_pose.solve(self,dt,travel,pitch)
+        return
     var step := sin(stroke) if special else sin(phase)*stride
     var load_drop := absf(step)*(.079 if running else .048)
     var stairs:=_step_blend if walking and on_steps else 0.

@@ -1805,6 +1805,104 @@ pitch tests with matched GPU clocks, load and preflight checks. Verify
 the visible seam while lowering near a wall and get player feedback on
 the framing before considering normal play.
 
+#### Third-person crouch
+
+The old human crouch extended both arms in front of the face, put both
+feet on the same line and kept an upright walk's 1.4 m stride. On a
+two-metre crouch walk the knees rose 121 mm above the hips. The torso
+stopped turning and a planted boot moved 107 mm in a single tick.
+
+The [study pose](../../addons/addon_character_calibration/anatomy/crouch.gd)
+only runs for the grounded study human in third person. The torso hinges
+at the hip, the neck brings the face back up and the free arm balances
+the tool side. The elbow tracks the outside of its knee. The feet take
+short alternating steps, transfer weight and roll the rear heel. A turn
+can interrupt a swing. The free boot lands before a new step starts.
+The motor, collider, view transform, FOV and first-person targets are
+unchanged. No new model, tool or animation library is required.
+
+Use the [study yard controls](../../addons/addon_character_calibration/README.md)
+and the existing [study bake](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear).
+Select the human, **V** to third person and **8** for empty hands. Hold
+**Ctrl** while still, walk, reverse and stop without releasing crouch.
+Compare **2** for the hatchet. Press **F** to lower the arms while still.
+Review the body from the side as well as over the shoulder.
+
+Run the [comparison](../../tests/crouch_study.gd) from the Godot project
+within the [study allowance](../../docs/DEVELOPMENT_RETENTION.md#third-person-crouch-study).
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 210 --require "CALIBRATION failures=0" -- --yard-review --survivor --study-survivor --crouch-study --no-captures --gait-regression
+```
+
+Omit `--gait-regression` for the timed yard and joint checks alone.
+Append `--original-crouch` to that shorter command for the control.
+Replace `--no-captures` with `--proof` for stills or remove it for 30 fps
+videos. The two five-second shots use the same 60 Hz simulation, 1.65 m
+standing eye setting and 77° lens. Three additional perspective cameras
+capture the front quarter, side and rear quarter outside timing runs.
+The actual chase camera runs in all cases.
+
+Local captures are under `.build/survivor-gait/<receipt>/`. The control
+is `20261227T111519787848Z` and the rebuilt motion is
+`20261227T113650103758Z`. Compare the previous and rebuilt rows in
+`crouch-comparison.mp4` or see the larger `poses.webp` and `sequence.webp`.
+`review.json` identifies the model and recordings. `conversion.json`
+identifies the playback copy, the three review frames and the incomplete
+first encode, which was rejected at the size limit.
+
+The [test](../../tests/crouch_study.gd) uses the floor below each ankle to
+classify contact. On the flat forward walk the largest displacement in
+consecutive contact samples was 0.36 mm. Peak knee flexion fell from
+136.8° to 118.7°. The hips remained at least 11.5 mm above the knees and
+the torso turned through 12°. The recorded motor and stance-height trace
+had the same hash `381221844` for both poses and both equipment states.
+These are joint and contact measurements. A centreline clearance check
+does not guarantee separation of every fabric or finger vertex.
+
+The direction sweep originally found a 45 mm crossover on a lateral
+reversal. After correcting that, the diagonal test still found only 94 mm
+between ankles. The sweep in `reports/checks/20261227T113524484536Z/`
+kept at least 181 mm between ankle centres across 3,000 samples. It also
+checked constant bone lengths, rest, switching views, the 436-sample
+first-person wrist sweep and the earlier upright walking and stair cases.
+The stair checks cover the established upright gait. Visual acceptance
+of the new low stance in play remains with the player.
+
+The requested lab snapshot preserves this pose before the sleeve repair.
+During the third-person crouch review the player reported the shirt
+entering the arm mesh. Check the moving cuff against the skinned arm
+through both phases of the walk. The joint checks above do not test it.
+
+**Timing remains open.** The two unchanged yard runs
+`20261227T111351691942Z` and `20261227T111413229299Z` took 490.3 and
+422.7 million thread cycles for 600 ticks. The table gives subsequent
+alternating controls and trials. Each row combines 300 empty and 300
+hatchet ticks. The final column measures the pose alone over 3,600
+additional ticks, including settling and reuse.
+
+| Private desktop receipt | Pose | Yard cycles, millions | Yard elapsed, ms | Viewport CPU / GPU, ms | Pose only, µs/tick |
+|---|---|---:|---:|---:|---:|
+| 20261227T113847998439Z | Original | 580.2 | 239.1 | 227.9 / 1789.8 | 12.31 |
+| 20261227T113908648460Z | Rebuilt | 442.2 | 173.5 | 190.6 / 1112.6 | 11.94 |
+| 20261227T113928951751Z | Original | 459.0 | 180.8 | 197.3 / 1370.1 | 12.44 |
+| 20261227T114119514998Z | Rebuilt | 428.2 | 167.2 | 202.1 / 1626.0 | 14.64 |
+
+The longer transitions required 2,290 solves against 2,098 before.
+Both pose loops retained 160 bytes and zero additional objects. Their
+static memory peaks were within 136 bytes of each other. Peak dedicated
+GPU memory was 662,003,712 bytes in all four runs. The empty view kept
+48,507 draws. The changed hatchet silhouette reduced the total in that
+view by five draws and 21,240 primitives. Post-draw p99 intervals across
+the 600 ticks were 19.45, 17.53, 19.99 and 17.66 ms in table order.
+The runner recorded clocks from 450 to 2,130 MHz. Pose time and viewport
+GPU time varied in both directions. Keep this in the study yard pending
+visual review and paired runs at comparable clocks and load in the target
+host. These samples cannot establish cost parity for gameplay.
+The final regression replay `20261227T114253922577Z` repeated the contact
+and separation results with zero failures. Its unpaired joint loop took
+18.34 µs per tick, outside the paired range above.
+
 #### Shared tool poses
 
 **Lab checkpoint, awaiting visual and performance review.** The previous
