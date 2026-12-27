@@ -149,6 +149,41 @@ public:
         return true;
     }
 
+    // The cover owner sees all its queues together. Lend it the *remaining*
+    // capacity of this draw, excluding the next producer's reservation. No
+    // other request can open until the owner returns its actual usage.
+    struct CoverWindow {
+        Time usec = 0;
+        int64_t slots = 0, bytes = 0;
+    };
+    CoverWindow request_cover(Time estimate_us, Time now) {
+        // In observation mode each producer must retain its original limits.
+        if (observe_only) return {};
+        const auto us = request(COVER_NATIVE, LIMIT_US, estimate_us, 0, now);
+        if (!us) return {};
+        return {us, MAX_UPLOADS - uploads - held.slot, available_bytes()};
+    }
+
+    // One checked settlement replaces a crossing per page. A rejected
+    // settlement is atomic and can be corrected while the grant is open.
+    // Keep at most the next indivisible upload, never a whole group's quota.
+    bool finish_cover(bool more, int64_t units, int64_t pages, int64_t bytes,
+                      int64_t next_bytes, Time now) {
+        if (active != COVER_NATIVE || now < began || pages < 0 || units < pages ||
+            pages > MAX_UPLOADS - uploads - held.slot || bytes < 0 || bytes > available_bytes() ||
+            ((pages == 0) != (bytes == 0)) || next_bytes < 0 || next_bytes > MAX_BYTES ||
+            (next_bytes && !more)) return false;
+        uploads += pages;
+        submitted_bytes += bytes;
+        if (next_bytes && (uploads == MAX_UPLOADS - held.slot || next_bytes > available_bytes())) {
+            auto &next = demand[COVER_NATIVE].next;
+            next.slot = 1;
+            next.bytes = uint32_t(next_bytes);
+            delay(COVER_NATIVE);
+        }
+        return finish(more, units, now);
+    }
+
     // Observe older cover callbacks only when they did not request a grant.
     // Never import a stage already accounted for by finish().
     bool account_native_cover(Time usec, int64_t batches) {

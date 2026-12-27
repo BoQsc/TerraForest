@@ -232,7 +232,55 @@ static void handoff() {
     check(s.totals[Budget::SURFACES].elapsed == 500 && !s.oversize_draws, "retain all delivered work");
 }
 
+static void cover_window() {
+    Budget s;
+    check(s.start(0, 0), "open shared period");
+    check(s.request(Budget::TERRAIN, 800, 100, 0, 0) == 800, "terrain goes first");
+    for (int i = 0; i < 4; ++i) check(s.claim_upload(1024), "prior upload");
+    check(!s.finish_cover(false, 0, 0, 0, 0, 1), "cannot close another owner");
+    check(s.finish(false, 4, 200), "publish terrain");
+    const auto grant = s.request_cover(120, 200);
+    check(grant.usec == 800 && grant.slots == 12 && grant.bytes == Budget::MAX_BYTES - 4096,
+          "share remaining draw time, slots and bytes");
+    check(!s.request_cover(120, 200).usec && !s.start(200, 0), "one active owner");
+    check(!s.finish_cover(false, 13, 13, 128, 0, 500) &&
+          !s.finish_cover(false, 12, 12, grant.bytes + 1, 0, 500) &&
+          !s.finish_cover(false, 11, 12, 128, 0, 500) &&
+          !s.finish_cover(false, 0, 0, 1, 0, 500) &&
+          !s.finish_cover(false, 1, 1, 0, 0, 500) &&
+          !s.finish_cover(true, 0, -1, 0, 0, 500) &&
+          !s.finish_cover(false, 0, 0, 0, 1, 500) &&
+          !s.finish_cover(true, 0, 0, 0, INT64_MAX, 500) &&
+          !s.finish_cover(true, 4, 4, 128, 0, 199), "reject malformed usage before charging");
+    check(s.uploads == 4 && s.submitted_bytes == 4096 && s.spent_us == 200,
+          "failed settlement is atomic");
+    check(s.finish_cover(true, 13, 12, grant.bytes, 128, 1000), "charge exactly once");
+    check(!s.finish_cover(false, 0, 0, 0, 0, 1000) && !s.request_cover(1, 1000).usec,
+          "no duplicate settlement or spare time");
+    check(s.uploads == 16 && s.spent_us == 1000 && !s.available_bytes() && !s.oversize_draws,
+          "both owners reach all limits without exceeding them");
+    check(s.start(10000, 0), "carry demand across draws");
+    check(s.request(Budget::WATER_SHOW, 1000, 120, 0, 10000) > 0, "another producer can run first");
+    check(s.available_bytes() == Budget::MAX_BYTES - 128, "reserve next page bytes only");
+    for (int i = 0; i < 15; ++i) check(s.claim_upload(8), "other producer keeps its fair share");
+    check(!s.claim_upload(8) && s.finish(true, 15, 10300), "reserve the last slot");
+    auto next = s.request_cover(120, 10300);
+    check(next.usec == 700 && next.slots == 1 && next.bytes == Budget::MAX_BYTES - 120,
+          "grant the reserved slot to cover");
+    check(s.finish_cover(false, 1, 1, 128, 0, 11100) && s.oversize_draws == 1 &&
+          s.spent_us == 1100, "a late engine call remains visible");
+    const auto &totals = s.totals[Budget::COVER_NATIVE];
+    check(totals.elapsed == 1600 && totals.completed == 14, "actual elapsed and completed, across draws");
+    check(s.start(20000, 0) && s.request_cover(120, 20000).slots == 15,
+          "cover respects another producer's slot");
+    check(s.finish_cover(false, 0, 0, 0, 0, 20030), "a cancelled view uploads nothing");
+    s.observe_only = true;
+    check(!s.request_cover(1, 20030).usec && s.start(30000, 0),
+          "observation leaves independent producer requests intact");
+}
+
 int main() {
+    cover_window();
     handoff();
     periods();
     skipped_draws();
