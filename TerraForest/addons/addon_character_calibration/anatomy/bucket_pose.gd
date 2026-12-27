@@ -46,7 +46,7 @@ func prepare(c:Node)->bool:
 	pail.hide()
 	bail.add_child(pail)
 	var left:Mesh=c.study_hands.rest.left
-	_open=Straight.make_gesture(left,left.surface_get_array_len(0),Straight.Shape.SUPPORT)
+	_open=Straight.make_gesture(left,c.body.open_left_hand().surface_get_array_len(0),Straight.Shape.SUPPORT,Straight.support_trial)
 	# Measure the padded underside contact on the actual opened hand.
 	var points:PackedVector3Array=_open.surface_get_blend_shape_arrays(0)[0][Mesh.ARRAY_VERTEX]
 	for p in points:

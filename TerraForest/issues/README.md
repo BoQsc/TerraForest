@@ -1,3 +1,5 @@
+[Left hand support](h01-world-controls/README.md#left-hand-support) · User approved the mirrored 05B hand and revised arm motion for the opt-in bucket and food study.
+
 [Paired hand review](h01-world-controls/README.md#paired-hand-review) · Both little pads retain their source thickness in the opt-in study. Support review remains open.
 
 [Supply grips](h01-world-controls/README.md#supply-grips) · The user approved the [bread thumb placement](h01-world-controls/README.md#bread-thumb-placement) in first person. Manual, berry hold and performance review remain open. See the [outer palm study](h01-world-controls/README.md#outer-palm-and-book-support).

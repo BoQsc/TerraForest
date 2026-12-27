@@ -60,7 +60,8 @@ func fit(visual:MeshInstance3D,left:Node3D,kind:String)->void:
 		mesh.surface_set_material(0,food)
 		_art[kind]=mesh
 	_portion.mesh=_art[kind]
-	_portion.position=Fit.PORTION
+	_portion.position=(Fit.BEAN if beans else Fit.BERRY) if Fit.support_trial else Fit.PORTION
+	if Fit.Rest.mirror_trial and Fit.support_trial:_portion.position.y+=.0023 if beans else .003
 	if beans:
 		if not _art.has("stew"):_art.stew=_contents(food)
 		_top.mesh=_art.stew

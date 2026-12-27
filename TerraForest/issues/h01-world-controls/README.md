@@ -5,6 +5,118 @@
 that changed field of view during gameplay and a mannequin that could
 not walk up stairs. The exact building in the report is unknown.
 
+## Left hand support
+
+### Mirrored 05B arm and hand
+
+**Visually approved by the user, 2026-12-27.** Compare the [previous lift](../../.build/survivor-anatomy/20261227T195647357614Z/219-40.webp)
+with the [new lift](../../.build/survivor-anatomy/20261227T200144263846Z/219-40.webp).
+The trial reflects the complete right wrist-space skin and normals,
+reverses triangle winding and keeps the index and thumb seams. It changes
+the first-person reach and roll, ending the bite farther from the lens.
+The [first attempt](../../.build/survivor-anatomy/20261227T195807263109Z/219-47.webp)
+cut into the wrist. The [revised sequence](../../.build/survivor-anatomy/20261227T200033741363Z/219.webp)
+shows nine samples from approach through recovery. At tick 40 the wrist
+bend fell from 39.16 to 12.88 degrees. Review the [bean](../../.build/survivor-anatomy/20261227T200144263846Z/217-40.webp)
+and [pour](../../.build/survivor-anatomy/20261227T200144263846Z/pour-84.webp) too.
+
+Use the isolated paired proof below with TF_PAIRED_HANDS, TF_SUPPORT_REVIEW,
+TF_SUPPORT_FIT and TF_LEFT_05B all set to 1. Set TF_ARM_REVIEW to 1 for
+eye stills, 2 for sequences or 0 for [contact views](../../.build/survivor-anatomy/20261227T200128815801Z/219-40.webp).
+Use 3 for the timing run without captures. The [contact check](../../reports/checks/20261227T200128815801Z/console.log)
+compares each chain with its reflected bind shape. The bean overlaps
+the thumb by about 0.62 mm. The first [oversize sheet](../../reports/checks/20261227T195612389091Z/console.log)
+was rejected before saving. A [storage refusal](../../reports/checks/20261227T200047205522Z/run.json)
+preceded the final per-review accounting. The [count](../../reports/checks/20261227T200413078646Z/console.log)
+and [shape](../../reports/checks/20261227T200730077953Z/console.log) benchmark
+parse errors were fixed with explicit integer types.
+
+The [first alternating test](../../reports/checks/20261227T200750338842Z/console.log)
+showed extra setup work for 3,087 left vertices versus 2,126. The revised
+fit shares the reflected arrays across gesture builds and uses the right
+hand's recorded seam indices. Keep the study opt-in until other gestures
+and normal gameplay have been reviewed.
+
+The final isolated runs alternated [control A](../../reports/checks/20261227T201247236746Z/console.log),
+[mirror A](../../reports/checks/20261227T201313010132Z/console.log),
+[mirror B](../../reports/checks/20261227T201344635373Z/console.log) and
+[control B](../../reports/checks/20261227T201417081528Z/console.log).
+Each also timed both setups in alternating batches of 12 pairs and 36
+gestures. Median setup cycles in millions were 100/99, 101/96, 167/133
+and 148/131 respectively, control first. The food and bucket actions
+covered 532 ticks per run with the forearm held at 26 cm. Peak berry
+wrist bend fell from 50.10 to 24.83 degrees. The left mesh returned to
+rest and inventory revisions were unchanged.
+
+| Total per run | Control A / B | Mirror A / B |
+|---|---|---|
+| Sample and present, million thread cycles | 254 / 286 | 239 / 293 |
+| Viewport CPU, ms | 224.9 / 225.5 | 214.7 / 227.5 |
+| Viewport GPU, ms | 1930 / 1880 | 1376 / 1700 |
+| Draw calls | 33,296 | 33,296 |
+| Primitives | 79,156,444 | 80,006,496 |
+| Net objects | 8 | 8 |
+| Retained bytes | 474,071 / 474,071 | 474,023 / 474,039 |
+| Process peak bytes including both setup variants | 231,178,110 | 231,178,110 |
+
+The denser mesh adds 1.07% more primitives. Mean CPU and GPU totals
+did not rise. The 32 million cycle control spread limits detection of
+small changes to individual ticks. GPU times varied with load. These
+results cover the isolated study only.
+
+The final [first-person lift](../../.build/survivor-anatomy/20261227T201450563345Z/219-40.webp),
+[contact sheet](../../.build/survivor-anatomy/20261227T201509249788Z/219-40.webp)
+and [sequence](../../.build/survivor-anatomy/20261227T201527067496Z/219.webp)
+retain the approved pose. All 24 frame, fingertip and fit log lines match
+the approved run. The renders have minor pixel differences. Across 18
+images the largest per-channel mean absolute difference was 0.665 out
+of 255. Original study code is 0BSD and pose data is CC0-1.0, developed
+with OpenAI Codex using the existing TerraForest survivor.
+
+### Previous contact study
+
+**Rejected by the user, 2026-12-27.** The contact changes left larger
+visible problems unresolved. Keep the comparison disabled. Review the
+whole hand, including the palm texture, finger silhouettes and dark
+fingertips, before proposing another fit.
+
+The bucket used one point for the palm and
+left daylight beneath the fingers. The food pinch lengthened the thumb
+centreline from 61.97 to 82.34 mm. The [new poses](../../addons/addon_character_calibration/anatomy/right_straight.gd)
+keep each section length and seat the two existing portions independently.
+Only the loaded fingers on the cached target mesh lose passive flex.
+The [first trial](../../reports/checks/20261227T193324844306Z/console.log)
+still let the wrist shader pull the middle pad 4.03 mm away in a scoop
+and push the ring pad 2.55 mm through the floor in a pour.
+
+Each row links isolated Godot views of the back, thumb side, little side,
+fingertips, palm and first-person camera. Close-ups use wrist-space
+copies at the indicated tick. The last panel includes the original scene.
+
+| Action | Original | Trial |
+|---|---|---|
+| Scoop 63 | [Before](../../.build/survivor-anatomy/20261227T192853903297Z/scoop-63.webp) | [Support](../../.build/survivor-anatomy/20261227T193521841183Z/scoop-63.webp) |
+| Pour 84 | [Before](../../.build/survivor-anatomy/20261227T192853903297Z/pour-84.webp) | [Support](../../.build/survivor-anatomy/20261227T193521841183Z/pour-84.webp) |
+| Bean 28 and 40 | [Take](../../.build/survivor-anatomy/20261227T192853903297Z/217-28.webp), [lift](../../.build/survivor-anatomy/20261227T192853903297Z/217-40.webp) | [Take](../../.build/survivor-anatomy/20261227T193521841183Z/217-28.webp), [lift](../../.build/survivor-anatomy/20261227T193521841183Z/217-40.webp) |
+| Berry 28 and 40 | [Take](../../.build/survivor-anatomy/20261227T192853903297Z/219-28.webp), [lift](../../.build/survivor-anatomy/20261227T192853903297Z/219-40.webp) | [Take](../../.build/survivor-anatomy/20261227T193521841183Z/219-28.webp), [lift](../../.build/survivor-anatomy/20261227T193521841183Z/219-40.webp) |
+
+With the paired proof command below, set `TF_PAIRED_HANDS=1`,
+`TF_SUPPORT_REVIEW=1` and compare `TF_SUPPORT_FIT=0` with `1` in a
+fresh process. Use the protected runner with storage admission. The
+one-time allowance was 10 MiB of captures and 2 MiB of reports. Retain
+by receipt until visual review and then archive together.
+The [final check](../../reports/checks/20261227T193521841183Z/console.log)
+estimated pad separation after shader flex from hand vertices against
+the floor or convex food face planes. At the sampled frames the bucket
+range was 0 to 0.44 mm, bean −0.21 to −0.18 mm and berry 0.30 to 0.43 mm.
+Negative values indicate slight overlap. Inventory revisions and the
+restored left mesh passed. These samples do not certify every transition.
+The [first](../../reports/checks/20261227T192944342824Z/console.log) and
+[second](../../reports/checks/20261227T193000194126Z/console.log) setup
+timings varied substantially. Before committing, review release motion,
+check for a pop when flex weights switch, and compare paired setup, CPU,
+GPU and memory costs under matched load.
+
 ## Paired hand review
 
 **Approved geometry preview, 2026-12-27.** Isolated Godot checks reproduced

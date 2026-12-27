@@ -27,11 +27,12 @@ func right_hand()->HandStandard:
 	return _standard
 
 func _init(body:Node3D)->void:
-	rest=Rest.new(body.parts.HandL.mesh,body.open_right_hand())
+	rest=Rest.new(body.parts.HandL.mesh,body.open_right_hand(),Rest.paired_review(),Rest.mirror_trial)
 	original=rest.right
 	var fit:=IndexFit.new()
 	index=fit.build(original)
 	current=fit.thumb_skin(index)
+	if Rest.mirror_trial:rest.use_reflected_skin(current,fit.grip_skin)
 	_layout=fit.grip_skin
 	body.grip_skin=_layout
 	select(body,Pose.CURRENT)
