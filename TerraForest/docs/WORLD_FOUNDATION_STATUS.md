@@ -1,9 +1,11 @@
 ## 2026-12-21 - First-person view comparison
 
 The [paired hand review](../issues/h01-world-controls/README.md#paired-hand-review)
-restored both little pads to 12.43 mm in the isolated study. Keep the
-approved comparison opt-in pending in-game visual review of support
-contacts, including the bucket and food transfer, before normal play.
+restored both little pads to 12.43 mm in the isolated study. The user
+approved the [mirrored left hand and revised arm motion](../issues/h01-world-controls/README.md#left-hand-support)
+for the bucket and food comparison. At the sampled berry lift the wrist
+bend fell from 39.16 to 12.88 degrees. Keep this study opt-in while
+other gestures and normal gameplay remain unverified.
 
 The [player addon trial](PLAYER_VIEWS.md) keeps Original as the default.
 The lab toggle mounts the yard's H01 character, camera and standalone

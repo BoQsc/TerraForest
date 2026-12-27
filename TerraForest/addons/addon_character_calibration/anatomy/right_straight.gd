@@ -11,6 +11,26 @@ enum Shape { FIST, POINT, SUPPORT, PINCH }
 # Centre of a small portion between the left index and thumb pads.
 const PORTION:=Vector3(.039,.116,-.053)
 
+# Study only. Advance each ring by its original centreline distance.
+# The two foods use the same pinch but have different radii.
+static var support_trial:=OS.get_environment("TF_SUPPORT_FIT")=="1" and ("--hands-05b" in OS.get_cmdline_user_args() or "--rest-grip" in OS.get_cmdline_user_args())
+const BEAN:=Vector3(.03914,.10457,-.03864)
+const BERRY:=Vector3(.04511,.10565,-.0398)
+const CRADLE:=[Vector3(.09,1,-.18),Vector3(.035,1,-.16),Vector3(-.02,1,-.181),Vector3(-.075,1,-.21),Vector3(.48,1,-.14)]
+const MIRROR_CRADLE:=[Vector3(.09,1,-.187),Vector3(.035,1,-.183),Vector3(-.02,1,-.188),Vector3(-.075,1,-.21),Vector3(.48,1,-.17)]
+const INDEX_ARC:=[
+	Vector3(.2241,.9695,-.0993),Vector3(.2115,.9483,-.2367),Vector3(.1988,.8133,-.5469),
+	Vector3(.186,.6494,-.7374),Vector3(.1731,.3814,-.9081),Vector3(.1601,.0612,-.9852),
+	Vector3(.147,-.1842,-.9718),Vector3(.1338,-.3298,-.9345),Vector3(.1205,-.4588,-.8803),
+	Vector3(.1072,-.6107,-.7846),Vector3(.0939,-.7216,-.6859),Vector3(.0805,-.7669,-.6367),
+	Vector3(.067,-.7963,-.6012),Vector3(.0535,-.812,-.5813),Vector3(.04,-.8185,-.5731)]
+const THUMB_ARC:=[
+	Vector3(.347,.7845,-.514),Vector3(.2961,.7499,-.5916),Vector3(.2425,.7426,-.6242),
+	Vector3(.1867,.7504,-.6341),Vector3(.1289,.7552,-.6427),Vector3(.0698,.7564,-.6504),
+	Vector3(.01,.7558,-.6547),Vector3(-.0499,.7573,-.6512),Vector3(-.1093,.7703,-.6283),
+	Vector3(-.1676,.7843,-.5974),Vector3(-.2241,.8001,-.5564),Vector3(-.2785,.8046,-.5245),
+	Vector3(-.3304,.8012,-.499),Vector3(-.3794,.7909,-.4802),Vector3(-.4254,.7758,-.4661)]
+
 var active:=false
 var elapsed:=0.
 var _open:Mesh
@@ -36,20 +56,32 @@ static func _path(root:Vector3,t:float,finger:int)->Vector3:
 	return root+size*offset
 
 static func _pose_digit(points:PackedVector3Array,normals:PackedVector3Array,
-		start:int,finger:int,rebuilt:bool,edges:Dictionary,pose:Shape)->void:
+		start:int,finger:int,rebuilt:bool,edges:Variant,pose:Shape,cradle:bool)->void:
 	var stride:=Fit.STRIDE if rebuilt else Fit.ROOT
 	var rings:=Fit.PROFILE.size()-1 if rebuilt else Rest.SECTIONS.size()-1
 	var t0:float=Fit.PROFILE[1].x if rebuilt else Rest.SECTIONS[0]
 	var centres:=PackedVector3Array()
 	var goals:=PackedVector3Array()
-	for k in rings+1:
+	for k:int in rings+1:
 		var count:=1 if k==rings else (Fit.SIDES if rebuilt else stride)
 		var centre:=Vector3.ZERO
-		for i in count:centre+=points[start+k*stride+i]
+		for i:int in count:centre+=points[start+k*stride+i]
 		centres.append(centre/float(count))
 		var t:float=1. if k==rings else (Fit.PROFILE[k+1].x if rebuilt else Rest.SECTIONS[k])
 		var u:float=(t-t0)/(1.-t0)
-		if pose==Shape.PINCH:
+		if cradle or (support_trial and pose==Shape.PINCH):
+			if k==0:goals.append(centres[0])
+			else:
+				var direction:Vector3
+				if cradle:direction=MIRROR_CRADLE[finger] if Rest.mirror_trial else CRADLE[finger]
+				elif rebuilt:
+					var section:=1
+					while Rest.SECTIONS[section]<t:section+=1
+					var blend:=inverse_lerp(Rest.SECTIONS[section-1],Rest.SECTIONS[section],t)
+					direction=INDEX_ARC[maxi(0,section-2)].lerp(INDEX_ARC[section-1],blend)
+				else:direction=THUMB_ARC[k-1] if finger==4 else INDEX_ARC[k-1]
+				goals.append(goals[k-1]+direction.normalized()*centres[k-1].distance_to(centres[k]))
+		elif pose==Shape.PINCH:
 			# Curl the index from its own web and oppose the thumb pad.
 			# The other three fingers retain the relaxed 05B silhouette.
 			if finger==4:
@@ -71,35 +103,65 @@ static func _pose_digit(points:PackedVector3Array,normals:PackedVector3Array,
 		else:
 			var full:=_path(centres[0],u,finger)
 			goals.append(centres[k].lerp(full,.36+.045*finger) if pose==Shape.POINT else full)
-	for k in rings+1:
+	for k:int in rings+1:
 		var lo:=maxi(0,k-1)
 		var hi:=mini(k+1,rings)
 		var from:Vector3=(centres[hi]-centres[lo]).normalized()
 		var to:Vector3=(goals[hi]-goals[lo]).normalized()
 		var q:=Quaternion(from,to)
 		if k==0:q=Quaternion.IDENTITY.slerp(q,.38)
-		for j in (1 if k==rings else stride):
+		var length:=1 if k==rings else stride
+		var origin:=centres[k]
+		var target:=goals[k]
+		for j:int in length:
 			var i:=start+k*stride+j
-			if rebuilt or finger==4:edges[points[i]]=i
-			points[i]=goals[k]+q*(points[i]-centres[k])
+			if edges!=null and (rebuilt or finger==4):edges[points[i]]=i
+			points[i]=target+q*(points[i]-origin)
 			normals[i]=q*normals[i]
 
 # One cached blend target. Match split nail and UV vertices by their
 # original positions so the seams stay welded as the fist closes.
-static func make_gesture(source:Mesh,rest_count:int,pose:Shape)->ArrayMesh:
-	var a:=source.surface_get_arrays(0)
+static func make_gesture(source:Mesh,rest_count:int,pose:Shape,cradle:=false)->ArrayMesh:
+	# Use the original reflected arrays for all three targets. Each pose
+	# replaces its own array slots without reading the uploaded mesh back.
+	var a:Array=source.get_meta(&"reflected_arrays").duplicate() if source.has_meta(&"reflected_arrays") else source.surface_get_arrays(0)
 	var points:PackedVector3Array=a[Mesh.ARRAY_VERTEX].duplicate()
 	var normals:PackedVector3Array=a[Mesh.ARRAY_NORMAL].duplicate()
 	var revised:=points.size()!=rest_count
 	var first:=rest_count-5*Rest.DIGIT
+	# The forearm shader trails the free fingers by up to 0.1 radian.
+	# Only lock the fingers that are bearing weight on this cached mesh.
+	if cradle or (support_trial and pose==Shape.PINCH):
+		var colors:PackedColorArray=a[Mesh.ARRAY_COLOR]
+		var index_end:=first+Rest.DIGIT*(4 if cradle else 1)
+		if revised:index_end-=Fit.FREE
+		for i:int in range(first,index_end):colors[i]=Color(colors[i],1.)
+		if revised:
+			for i:int in range(rest_count-Fit.FREE,rest_count-Fit.FREE+Fit.ROOT+1+Fit.STRIDE*(Fit.PROFILE.size()-1)+1):
+				colors[i]=Color(colors[i],1.)
+		a[Mesh.ARRAY_COLOR]=colors
 	var end:=rest_count-Fit.FREE if revised else rest_count
-	var edges:={}
+	var layout:Fit.GripSkin=source.get_meta(&"reflected_layout",null) if source.has_meta(&"reflected_layout") else null
+	var edges:Variant=null if layout or not revised else {}
 	for digit in (4 if pose==Shape.POINT else 5): # Keep the 05B thumb relaxed when pointing.
 		if pose==Shape.PINCH and digit>0 and digit<4:continue
 		var start:=first+digit*Rest.DIGIT
 		if revised:start=end+Fit.ROOT+1 if digit==0 else start-Fit.FREE
-		_pose_digit(points,normals,start,digit,revised and digit==0,edges,pose)
-	if revised:
+		_pose_digit(points,normals,start,digit,revised and digit==0,edges,pose,cradle)
+	if layout:
+		# The fit already records the seam sources in append order.
+		# Thumb indices in GripSkin include the extra free grip rings.
+		var at:=end+Fit.ROOT+1+Fit.STRIDE*(Fit.PROFILE.size()-1)+1
+		for v:int in layout.index_sources:
+			points[at]=points[v]
+			normals[at]=normals[v]
+			at+=1
+		for v:int in layout.duplicates:
+			var src:=v-Fit.FREE if v>=rest_count-Rest.DIGIT else v
+			points[at]=points[src]
+			normals[at]=normals[src]
+			at+=1
+	elif revised:
 		var tip:=end+Fit.ROOT+1+Fit.STRIDE*(Fit.PROFILE.size()-1)
 		for i in range(tip+1,points.size()):
 			var match_id:int=edges.get(points[i],-1)

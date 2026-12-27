@@ -37,14 +37,14 @@ var active:bool:
 func prepare(c:Node)->void:
 	rest=c.study_hands.rest
 	carry.prepare(c)
-	if not _reach:_reach=Straight.make_gesture(rest.left,rest.left.surface_get_array_len(0),Straight.Shape.SUPPORT)
+	if not _reach:_reach=Straight.make_gesture(rest.left,c.body.open_left_hand().surface_get_array_len(0),Straight.Shape.SUPPORT)
 
 func fit(c:Node,span:float,action:String)->void:
 	_book=action=="book"
 	var verb:=action
 	if action in ["tin","berries"]:
 		verb="serve"
-		if not _pinch:_pinch=Straight.make_gesture(rest.left,rest.left.surface_get_array_len(0),Straight.Shape.PINCH)
+		if not _pinch:_pinch=Straight.make_gesture(rest.left,c.body.open_left_hand().surface_get_array_len(0),Straight.Shape.PINCH)
 	elif action=="book":verb="read"
 	carry.fit(c.held_visual,span,verb,c.body.local_view and c.body.reach>=.999,c.held_item)
 	details.fit(c.held_visual,c.body.parts.HandL,action)
@@ -153,12 +153,18 @@ func _serve(base:Transform3D,right:Transform3D,mouth:Vector3)->Transform3D:
 	var t:=_elapsed/_duration
 	var take:=smoothstep(.02,.33,t)*(1.-smoothstep(.71,.99,t))
 	var eat:=smoothstep(.34,.62,t)
-	var reach:=Vector3(.91,.16,-.42).normalized().slerp(Vector3(.73,.63,.24).normalized(),eat)
+	var aligned:=Straight.Rest.mirror_trial and not _full_body
+	var start:=Vector3(.68,.21,-.70) if aligned else Vector3(.91,.16,-.42)
+	var finish:=Vector3(.78,.60,-.18) if aligned else Vector3(.73,.63,.24)
+	var reach:=start.normalized().slerp(finish.normalized(),eat)
 	var side:=reach.cross(Vector3.UP).normalized()
 	var pose:=Basis(side,reach,side.cross(reach))
+	if aligned:
+		pose*=Basis(Vector3.UP,.39)
+		mouth.z=-.194
 	var pinch:=right*carry.rim+Vector3(-.012,.010,0.)
 	var tip:=pinch.lerp(mouth,eat)+Vector3(-.025,.038,0.)*4.*eat*(1.-eat)
-	var wrist:=tip-pose*Straight.PORTION
+	var wrist:=tip-pose*details._portion.position
 	return base.interpolate_with(Transform3D(pose,wrist),take)
 
 func off_hand(base:Transform3D,right:Transform3D)->Transform3D:

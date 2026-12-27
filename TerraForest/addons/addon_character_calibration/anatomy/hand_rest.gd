@@ -6,12 +6,32 @@ extends RefCounted
 var left:Mesh
 var right:Mesh
 
+static var mirror_trial:=OS.get_environment("TF_LEFT_05B")=="1" and OS.get_environment("TF_SUPPORT_FIT")=="1" and paired_review()
+
+# The source GLB has mirrored wrist frames. Reflect the completed skin,
+# including the fine index sections, nail splits and thumb atlas.
+func use_reflected_skin(source:Mesh,layout:RefCounted)->void:
+	var arrays:=source.surface_get_arrays(0)
+	for slot in [Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL]:
+		var data:PackedVector3Array=arrays[slot]
+		arrays[slot]=Transform3D.FLIP_X*data
+	var faces:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+	# All triangles share one opaque surface, so reverse winding in bulk.
+	faces.reverse()
+	arrays[Mesh.ARRAY_INDEX]=faces
+	var result:=ArrayMesh.new()
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	result.surface_set_material(0,left.surface_get_material(0))
+	result.set_meta(&"reflected_layout",layout)
+	result.set_meta(&"reflected_arrays",arrays)
+	left=result
+
 static func paired_review()->bool:
 	var args:=OS.get_cmdline_user_args()
 	return ("--hands-05b" in args or "--rest-grip" in args) and OS.get_environment("TF_PAIRED_HANDS")=="1"
 
-func _init(left_hand:Mesh,right_hand:Mesh,paired:=paired_review())->void:
-	left=fit(left_hand,false,paired)
+func _init(left_hand:Mesh,right_hand:Mesh,paired:=paired_review(),reflect_left:=false)->void:
+	left=left_hand if reflect_left else fit(left_hand,false,paired)
 	right=fit(right_hand,true,paired)
 
 # Wrist frames in metres relative to the optical camera. +Y follows the

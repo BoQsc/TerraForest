@@ -4794,7 +4794,7 @@ func paired_studio(yard:Node,media:Dictionary)->void:
 		var posed:PackedVector3Array=hand.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		var first:=raw.size()-2*IndexStudy.Rest.DIGIT
 		var neutral:=little_pad_mm(raw,first)
-		var width:=little_pad_mm(posed,first if row==0 else first-IndexStudy.FREE)
+		var width:=little_pad_mm(posed,first if row==0 and not IndexStudy.Rest.mirror_trial else first-IndexStudy.FREE)
 		var flare:=side*(posed[695].x-posed[538].x)*1000.
 		var relief:=side*(posed[695].x-posed[849].x)*1000.
 		print("HAND_PAIR ",hand.name," trial=",paired," pad_mm=",width," source_mm=",neutral," flare=",flare," relief=",relief)
@@ -6700,6 +6700,292 @@ func hand_stage(stage:SubViewport)->Node:
 	yard.command(KEY_P)
 	return yard
 
+# Rehearse on the disposable yard belt. Observe copies in wrist space so
+# the camera cannot drive the solver or disturb first-person depth.
+func support_fit(hand:MeshInstance3D,part:MeshInstance3D,bucket:bool)->void:
+	var v:PackedVector3Array=hand.mesh.surface_get_blend_shape_arrays(0)[0][Mesh.ARRAY_VERTEX]
+	var local:=part.global_transform.affine_inverse()*hand.global_transform
+	var half:=part.mesh.get_aabb().size*.5
+	var gaps:=[]
+	var lengths:=[]
+	var colors:PackedColorArray=hand.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var bind:PackedVector3Array=hand.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var turn:Vector4=hand.get_instance_shader_parameter(&"joint_turn")
+	var trail:=absf((Quaternion(turn.x,turn.y,turn.z,turn.w)*Vector3.UP).x)
+	var drift:=clampf((.235-trail)*.26,-.05,.05)
+	var painted:=[]
+	var planes:Array[Plane]=[]
+	if not bucket:
+		var faces:=part.mesh.get_faces()
+		for i in range(0,faces.size(),3):
+			var plane:=Plane(faces[i],faces[i+1],faces[i+2])
+			if plane.normal.length_squared()>.99:planes.append(plane if plane.d>=0. else -plane)
+	for digit in 5:
+		var count:=2126-IndexStudy.FREE if IndexStudy.Rest.mirror_trial else v.size()
+		var rebuilt:=IndexStudy.Rest.mirror_trial and digit==0
+		var first:=count+IndexStudy.ROOT+1 if rebuilt else count-(5-digit)*241
+		var rings:=IndexStudy.PROFILE.size()-1 if rebuilt else 15
+		var stride:=IndexStudy.STRIDE if rebuilt else 16
+		var distance:=INF
+		var shown:=INF
+		var length:=0.
+		var reference:=0.
+		var previous:=Vector3.ZERO
+		var prior:=Vector3.ZERO
+		for k in rings+1:
+			var n:=1 if k==rings else (IndexStudy.SIDES if rebuilt else 16)
+			var centre:=Vector3.ZERO
+			var original:=Vector3.ZERO
+			for j in n:
+				var p:=v[first+stride*k+j]
+				original+=bind[first+stride*k+j]
+				centre+=p
+				var q:=local*p
+				var after:=p
+				if colors[first+stride*k+j].a<1. and p.y>.08:
+					var half_angle:=drift*(1.-colors[first+stride*k+j].a)
+					var hinge:=Vector3(0,.092,0)
+					after=hinge+Quaternion(half_angle,0,0,1).normalized()*(p-hinge)
+				var actual:=local*after
+				if bucket:
+					if Vector2(q.x,q.z).length()<.103:distance=minf(distance,(-.437-q.y)/local.basis.y.length())
+					if Vector2(actual.x,actual.z).length()<.103:shown=minf(shown,(-.437-actual.y)/local.basis.y.length())
+				else:
+					distance=minf(distance,((q/half).length()-1.)*half.x)
+					if digit in [0,4]:
+						var outside:=-INF
+						for plane in planes:outside=maxf(outside,plane.distance_to(actual))
+						shown=minf(shown,outside)
+			centre/=float(n)
+			original/=float(n)
+			if k:reference+=previous.distance_to(original)
+			previous=original
+			if k:length+=centre.distance_to(prior)
+			prior=centre
+		if IndexStudy.Rest.mirror_trial:check(absf(length-reference)<.0001,"left digit length "+str(digit))
+		gaps.append(snappedf(distance*1000.,.01))
+		painted.append(snappedf(shown*1000.,.01) if is_finite(shown) else null)
+		lengths.append(snappedf(length*1000.,.01))
+		if digit in [0,4]:print("LEFT_TIP ",digit," ",prior)
+	print("LEFT_FIT ",part.name," gap_mm=",gaps," shader_mm=",painted," lengths_mm=",lengths," drift=",drift)
+	if OS.get_environment("TF_SUPPORT_FIT")=="1":
+		if not IndexStudy.Rest.mirror_trial:check(absf(lengths[4]-61.97)<.1 and absf(lengths[0]-77.66)<.1,"preserve left thumb and index lengths")
+		for gap in painted:
+			if gap!=null:check(absf(gap)<.8,"support surface within 0.8 mm "+str(gap))
+
+func support_sheet(stage:SubViewport,yard:Node,part:MeshInstance3D,bucket:bool)->PackedByteArray:
+	var hand:MeshInstance3D=yard.body.parts.HandL
+	support_fit(hand,part,bucket)
+	var size:=Vector2i(444,330)
+	var sheet:=Image.create(size.x*3,size.y*2,false,Image.FORMAT_RGB8)
+	var view:=SubViewport.new()
+	view.own_world_3d=true
+	view.size=size
+	view.msaa_3d=Viewport.MSAA_4X
+	view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var camera:=Camera3D.new()
+	view.add_child(camera)
+	camera.near=.002
+	camera.far=2.
+	camera.fov=27.
+	var env:=Environment.new()
+	env.background_mode=Environment.BG_COLOR
+	env.background_color=Color("31424d")
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_energy=.55
+	camera.environment=env
+	studio_light(camera,Vector3(-.6,.9,.7),Color(1.,.945,.89),1.1)
+	studio_light(camera,Vector3(.9,.2,.4),Color(.77,.86,1.),.55)
+	var model:=MeshInstance3D.new()
+	view.add_child(model)
+	model.mesh=hand.mesh
+	model.set_blend_shape_value(0,hand.get_blend_shape_value(0))
+	for key in [&"joint_turn",&"joint_end"]:model.set_instance_shader_parameter(key,hand.get_instance_shader_parameter(key))
+	var object:=MeshInstance3D.new()
+	view.add_child(object)
+	object.mesh=part.mesh
+	object.transform=hand.global_transform.affine_inverse()*part.global_transform
+	var centre:=Vector3(0,.098,-.018) if bucket else Vector3(.012,.098,-.026)
+	var dirs:=[Vector3.BACK,Vector3(.98,.12,.20),Vector3(-.98,.12,.20),Vector3(.1,1,.22),Vector3.FORWARD]
+	for i in 5:
+		object.visible=not bucket or i!=4
+		var focus:=centre if i!=3 or bucket else object.position
+		var dist:=.44 if bucket else (.18 if i==3 else .37)
+		camera.look_at_from_position(focus+dirs[i].normalized()*dist,focus,Vector3.BACK if i==3 else Vector3.UP)
+		for j in 3:await RenderingServer.frame_post_draw
+		var frame:=view.get_texture().get_image()
+		frame.convert(Image.FORMAT_RGB8)
+		sheet.blit_rect(frame,Rect2i(Vector2i.ZERO,size),Vector2i(i%3,i/3)*size)
+	var eye:=stage.get_texture().get_image()
+	eye.convert(Image.FORMAT_RGB8)
+	eye.resize(size.x,250,Image.INTERPOLATE_LANCZOS)
+	sheet.blit_rect(eye,Rect2i(Vector2i.ZERO,eye.get_size()),Vector2i(size.x*2,size.y+40))
+	view.free()
+	return sheet.save_webp_to_buffer(true,.92)
+
+func support_review(stage:SubViewport,yard:Node,receipt:String)->void:
+	var c=yard.character
+	yard.mount_belt()
+	yard.warp(0)
+	c.third=false
+	c.hands=true
+	c.look_pitch=deg_to_rad(-12.)
+	c.reset_pose()
+	var media:={}
+	var timing:=OS.get_environment("TF_ARM_REVIEW")=="3"
+	var sequence:=OS.get_environment("TF_ARM_REVIEW")=="2"
+	var eye_review:=timing or sequence or OS.get_environment("TF_ARM_REVIEW")=="1"
+	if eye_review:
+		yard.hud.hide()
+		yard.belt.hide()
+	var left:Mesh=c.study_hands.rest.left
+	if IndexStudy.Rest.mirror_trial:
+		var l:=left.surface_get_arrays(0)
+		var r:Array=c.study_hands.current.surface_get_arrays(0)
+		check(l[Mesh.ARRAY_TEX_UV]==r[Mesh.ARRAY_TEX_UV] and l[Mesh.ARRAY_COLOR]==r[Mesh.ARRAY_COLOR],"same hand atlas and weights")
+		var error:=0.
+		for i in l[Mesh.ARRAY_VERTEX].size():
+			var point:Vector3=r[Mesh.ARRAY_VERTEX][i]
+			error=maxf(error,point.distance_to(l[Mesh.ARRAY_VERTEX][i]*Vector3(-1,1,1)))
+		check(error<.00001,"left skin reflects the current right")
+	var straight=preload("res://addons/addon_character_calibration/anatomy/right_straight.gd")
+	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
+	var viewport:=stage.get_viewport_rid()
+	if timing:
+		RenderingServer.viewport_set_measure_render_time(viewport,true)
+		var raw:Mesh=c.body.open_left_hand()
+		var other:Mesh=c.body.open_right_hand()
+		var count:int=raw.surface_get_array_len(0)
+		var saved_support:bool=straight.support_trial
+		var saved_mirror:bool=IndexStudy.Rest.mirror_trial
+		for variant in [false,true,true,false,true,false,false,true]:
+			straight.support_trial=variant
+			IndexStudy.Rest.mirror_trial=variant
+			var start:PackedInt64Array=meter.thread_work()
+			for j in 12:
+				var rest:=IndexStudy.Rest.new(raw,other,true,IndexStudy.Rest.mirror_trial)
+				if IndexStudy.Rest.mirror_trial:rest.use_reflected_skin(c.study_hands.current,c.body.grip_skin)
+				for gesture in 3:
+					var shape:int=straight.Shape.PINCH if gesture==1 else straight.Shape.SUPPORT
+					var sample:Mesh=straight.make_gesture(rest.left,count,shape,straight.support_trial and gesture==2)
+					check(sample.get_blend_shape_count()==1,"support shape built")
+			var end:PackedInt64Array=meter.thread_work()
+			print("SUPPORT_SETUP mirror=",variant," pairs=12 gestures=36 cycles=",end[0]-start[0]," cpu_us=",end[1]-start[1])
+			await RenderingServer.frame_post_draw
+		straight.support_trial=saved_support
+		IndexStudy.Rest.mirror_trial=saved_mirror
+		print("SUPPORT_RIG mirror=",saved_mirror," vertices=",left.surface_get_array_len(0))
+	for shape in ([] if eye_review else [straight.Shape.SUPPORT,straight.Shape.PINCH]):
+		for batch in 3:
+			var memory:=OS.get_static_memory_usage()
+			var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)
+			var start:PackedInt64Array=meter.thread_work()
+			for k in 32:
+				var sample:Mesh=straight.make_gesture(left,c.body.open_left_hand().surface_get_array_len(0),shape,straight.support_trial and shape==straight.Shape.SUPPORT)
+				if sample.get_blend_shape_count()!=1:check(false,"gesture target")
+			var end:PackedInt64Array=meter.thread_work()
+			print("LEFT_BUILD ",shape," batches=32 cycles=",end[0]-start[0]," cpu_us=",end[1]-start[1]," objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects," bytes=",OS.get_static_memory_usage()-memory," peak=",OS.get_static_memory_peak_usage())
+			await RenderingServer.frame_post_draw
+	for slot in [6,6,3,4]:
+		var bucket:bool=not yard.supplies
+		yard.belt.select_belt_slot(slot)
+		for n in 55:
+			c.sample(HAND_DT)
+			c.present(1.,HAND_DT)
+		var rev:int=yard.belt.inventory.get_revision()
+		var move=yard._motion.bucket
+		var label:String=("pour" if move.next_pour else "scoop") if bucket else str(c.held_item)
+		var frames:=[1,16,30,50,80,105,127,144,169] if bucket else [1,12,22,28,40,47,55,66,79]
+		var strip:=Image.create(960,540,false,Image.FORMAT_RGB8) if sequence else null
+		if bucket:yard._motion.start(c,false)
+		else:check(c.action_presenter().begin_use(1,c.held_item),"serve "+label)
+		if failures:return
+		var cycles:=0
+		var gpu:=0.
+		var cpu:=0.
+		var draws:=0
+		var primitives:=0
+		var peak_bend:=0.
+		var step:=0.
+		var last:Vector3=c.body.parts.HandL.position
+		var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)
+		var bytes_start:=OS.get_static_memory_usage()
+		for n in range(1,176 if bucket else 92):
+			var t0:PackedInt64Array=meter.thread_work() if timing else PackedInt64Array()
+			c.sample(HAND_DT)
+			c.present(1.,HAND_DT)
+			if timing:
+				cycles+=meter.thread_work()[0]-t0[0]
+				var h:Node3D=c.body.parts.HandL
+				var fore:Vector3=h.position-c.body.parts.ForearmL.position
+				check(absf(fore.length()-.26)<.0002 and h.transform.is_finite(),"fixed left forearm "+label)
+				peak_bend=maxf(peak_bend,rad_to_deg(fore.angle_to(h.basis.y)))
+				step=maxf(step,last.distance_to(h.position))
+				last=h.position
+				await RenderingServer.frame_post_draw
+				gpu+=RenderingServer.viewport_get_measured_render_time_gpu(viewport)
+				cpu+=RenderingServer.viewport_get_measured_render_time_cpu(viewport)
+				draws+=stage.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+				primitives+=stage.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)
+				continue
+			if eye_review:
+				if sequence:
+					if n in frames:
+						for j in 3:await RenderingServer.frame_post_draw
+						var snap:=stage.get_texture().get_image()
+						snap.convert(Image.FORMAT_RGB8)
+						snap.resize(320,180,Image.INTERPOLATE_LANCZOS)
+						var idx:=frames.find(n)
+						strip.blit_rect(snap,Rect2i(0,0,320,180),Vector2i(idx%3*320,idx/3*180))
+					continue
+				if (bucket and n==(84 if move.pouring else 63)) or (not bucket and n in [28,40,47]):
+					var palm:MeshInstance3D=c.body.parts.HandL
+					var elbow:Node3D=c.body.parts.ForearmL
+					var fore:Vector3=(palm.global_position-elbow.global_position).normalized()
+					var optical:Transform3D=yard.view.global_transform.affine_inverse()
+					print("LEFT_ARM ",label," tick=",n," bend=",rad_to_deg(fore.angle_to(palm.global_basis.y))," fore=",optical.basis*fore," aim=",optical.basis*palm.global_basis.y," wrist=",optical*palm.global_position," elbow=",optical*elbow.global_position)
+					for j in 3:await RenderingServer.frame_post_draw
+					var image:=stage.get_texture().get_image()
+					image.resize(960,540,Image.INTERPOLATE_LANCZOS)
+					media[label+"-"+str(n)+".webp"]=image.save_webp_to_buffer(true,.83)
+				continue
+			if (bucket and n==(84 if move.pouring else 63)) or (not bucket and n in [28,40]):
+				var part:MeshInstance3D=move.pail if bucket else c.action_presenter().supplies.details._portion
+				check(part!=null and part.is_visible_in_tree() and c.body.parts.HandL.mesh.get_blend_shape_count()==1,"support visible "+label)
+				if failures:return
+				print("LEFT_FRAME ",label," tick=",n)
+				media[label+"-"+str(n)+".webp"]=await support_sheet(stage,yard,part,bucket)
+		if timing:
+			print("SUPPORT_ACTION ",label," ticks=",175 if bucket else 91," cycles=",cycles," cpu_ms=",cpu," gpu_ms=",gpu," draws=",draws," primitives=",primitives," max_bend_deg=",peak_bend," step_mm=",step*1000.," retained=",OS.get_static_memory_usage()-bytes_start," objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects," peak=",OS.get_static_memory_peak_usage())
+			check(draws>0 and gpu>0. and step<.05,"continuous support "+label)
+		if sequence:media[label+".webp"]=strip.save_webp_to_buffer(true,.84)
+		check(c.study_hands.rest.left==left and c.body.parts.HandL.mesh==left,"left restored "+label)
+		check(rev==yard.belt.inventory.get_revision(),"unchanged belt "+label)
+		if label=="pour":yard.switch_rack()
+	if timing:
+		RenderingServer.viewport_set_measure_render_time(viewport,false)
+		return
+	check(media.size()==(4 if sequence else (8 if eye_review else 6)),"support review coverage")
+	var bytes:=0
+	for file in media:bytes+=media[file].size()
+	print("LEFT_REVIEW bytes=",bytes," peak=",OS.get_static_memory_peak_usage())
+	check(bytes<508*1024,"support proof budget")
+	if failures:return
+	var folder:="res://.build/survivor-anatomy/".path_join(receipt.replace("\\","/").get_file())
+	if DirAccess.dir_exists_absolute(folder) or DirAccess.make_dir_recursive_absolute(folder)!=OK:
+		check(false,"unique support proof folder")
+		return
+	var files:={}
+	for file in media:arm_save(folder,file,media[file],1,files)
+	var record:={"run":receipt,"images":files,"capture":FileAccess.get_sha256(get_script().resource_path)}
+	record["support_fit"]=straight.support_trial
+	record["mirrored"]=IndexStudy.Rest.mirror_trial
+	record["camera"]=OS.get_environment("TF_ARM_REVIEW")
+	for file in ["right_straight","bucket_pose","item_gesture","supply_details","hand_rest"]:
+		record[file]=FileAccess.get_sha256(YARD.get_base_dir().path_join("anatomy/"+file+".gd"))
+	arm_save(folder,"review.json",JSON.stringify(record,"  ").to_utf8_buffer(),1,{})
+
 func hand_review()->void:
 	var args:=OS.get_cmdline_user_args()
 	var receipt:=""
@@ -6750,6 +7036,10 @@ func hand_review()->void:
 		return
 	check_default_hands(yard)
 	var media:={}
+	if proof and not index_review and OS.get_environment("TF_SUPPORT_REVIEW")=="1":
+		await support_review(stage,yard,receipt)
+		stage.free()
+		return
 	if proof and not index_review:
 		media["current_eye.webp"]=stage.get_texture().get_image().save_webp_to_buffer(true,.88)
 		await paired_studio(yard,media)
