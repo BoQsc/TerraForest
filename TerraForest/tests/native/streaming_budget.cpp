@@ -200,7 +200,40 @@ static void burst() {
     check(s.worst_age < 64 && draws < 64, "finite queue age");
 }
 
+static void handoff() {
+    Budget s;
+    s.process_turn(1000);
+    check(s.before_draw(7000) && s.after_draw(23500), "slow loading context");
+    check(s.invalidate_estimates(), "enter a new presentation context");
+    s.physics_turn(24000);
+    s.process_turn(25000);
+    check(!s.request(Budget::SURFACES, 850, 200, 0, 25001), "cold first opportunity is reserved");
+    check(s.before_draw(26000) && s.after_draw(30000), "first new submission");
+    check(s.process_reserve() == 1000 && s.draw_reserve() == 4000, "discard stale loading work");
+    s.process_turn(31000);
+    check(s.request(Budget::SURFACES, 850, 200, 0, 31000) == 850, "use the new price immediately");
+    check(s.claim_upload(4096), "charge the first upload");
+    check(!s.invalidate_estimates(), "never split a producer's grant");
+    check(s.finish(true, 1, 31500), "account completed work");
+    const auto waiting = s.pending_mask();
+    const auto serial = s.serial;
+    check(waiting && s.invalidate_estimates(), "a switch during an open period is safe");
+    s.physics_turn(31600);
+    s.process_turn(31700);
+    check(s.serial == serial && s.pending_mask() == waiting && s.spent_us == 500 &&
+          s.submitted_bytes == 4096 && s.uploads == 1, "preserve age, elapsed time, bytes and slots");
+    check(!s.request(Budget::TERRAIN, 500, 300, 0, 31800), "cheap prior view cannot admit a late unit");
+    check(s.before_draw(33000) && !s.invalidate_estimates(), "cannot reprice a draw in flight");
+    check(s.after_draw(44500) && s.draw_reserve() == 11500, "keep full engine completion cost");
+    s.process_turn(45000);
+    check(!s.request(Budget::WATER_SHOW, 800, 100, 0, 45000), "new expensive view blocks admission");
+    check(s.before_draw(46000) && s.after_draw(49000), "resume feedback");
+    check(s.draw_reserve() == 9375, "normal release still applies within the new context");
+    check(s.totals[Budget::SURFACES].elapsed == 500 && !s.oversize_draws, "retain all delivered work");
+}
+
 int main() {
+    handoff();
     periods();
     skipped_draws();
     capacity();
