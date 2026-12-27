@@ -1140,6 +1140,69 @@ func test_traversal(origin:Vector3)->void:
 	c.simulate(DT,Vector3.ZERO,false,false)
 	settle()
 	check(not c.player.swimming and c.held_visual.visible,"leaving lake restores tool")
+	if folder.is_empty():await test_land_gait(origin+Vector3.UP*14.)
+
+func test_land_gait(start:Vector3)->void:
+	# Keep the world motor and presenter, but take terrain grade out of the comparison.
+	var floor_body:=StaticBody3D.new()
+	var floor_shape:=CollisionShape3D.new()
+	var box:=BoxShape3D.new()
+	box.size=Vector3(8.,1.,32.)
+	floor_shape.shape=box
+	floor_body.add_child(floor_shape)
+	floor_body.position=start+Vector3(0.,-.5,-10.)
+	root.add_child(floor_body)
+	var c=game.character_driver
+	game.yaw=0.
+	game.pitch=-.35
+	for mode in ["walk","crouch","sprint","third","third_low","empty"]:
+		var low:bool=mode in ["crouch","third_low"]
+		var fast:bool=mode=="sprint"
+		c.third=mode in ["third","third_low"]
+		if mode=="empty":c.hold_item(0)
+		c.player.reset_at(start+Vector3.UP*.02,0.)
+		c.reset_pose()
+		for i in 48:
+			await physics_frame
+			c.simulate(DT,Vector3.FORWARD if i>=24 else Vector3.ZERO,fast,low)
+			tick()
+		var pos:Vector3=c.player.position
+		var turns:=0.
+		var hand:Vector3=c.body.parts.HandR.position
+		var foot:Vector3=c.body.parts.BootR.position
+		var hand_path:=0.
+		var foot_path:=0.
+		var supported:=0
+		cost.start_cost()
+		for i in 60:
+			await physics_frame
+			var phase:float=c.body.phase
+			cost.begin_tick()
+			c.simulate(DT,Vector3.FORWARD,fast,low)
+			tick()
+			cost.end_tick()
+			supported+=int(c.player.supported)
+			turns+=angle_difference(phase,c.body.phase)/TAU
+			hand_path+=hand.distance_to(c.body.parts.HandR.position)
+			foot_path+=foot.distance_to(c.body.parts.BootR.position)
+			hand=c.body.parts.HandR.position
+			foot=c.body.parts.BootR.position
+			await RenderingServer.frame_post_draw
+			cost.sample_draw()
+		cost.log_cost("GAIT_COST "+mode)
+		var metres:float=pos.z-c.player.position.z
+		var run:float=c.body.carry_pose.run if c.body.carry_pose else 0.
+		print("WORLD_GAIT ",mode," metres=",metres," cycles=",turns," run=",run," hand=",hand_path," boot=",foot_path," supported=",supported)
+		check(supported==60 and absf(metres-(2.6 if low else (9.9 if fast else 5.5)))<.01,"unchanged travel "+mode)
+		check(absf(turns-(.80/1.40 if low else (1.55 if fast else 1.)))<.01,"survivor cadence "+mode)
+		check(hand_path>.001 and foot_path>.1,"both limbs animate "+mode)
+		if not c.third and mode!="empty":check(run>.95 if fast else run<.01,"tool sprint blend "+mode)
+		for i in 24:
+			await physics_frame
+			c.simulate(DT,Vector3.ZERO,false,false)
+			tick()
+		check(c.body.stride==0. and c.body.phase==0.,"gait settles "+mode)
+	floor_body.free()
 
 func rack_key(yard:Node,key:int)->void:
 	var event:=InputEventKey.new()

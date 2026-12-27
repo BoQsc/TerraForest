@@ -1,5 +1,10 @@
 ## 2026-12-21 - First-person view comparison
 
+The [survivor walking check](../issues/h01-world-controls/README.md#survivor-walking-in-terraforest)
+keeps TerraForest travel speed while matching the lab walk and crouch
+cadence. Check for visible foot sliding during third-person play before
+revisiting the stride length. The standalone yard retains its own speed.
+
 The [paired hand review](../issues/h01-world-controls/README.md#paired-hand-review)
 restored both little pads to 12.43 mm in the isolated study. The user
 approved the [mirrored left hand and revised arm motion](../issues/h01-world-controls/README.md#left-hand-support)

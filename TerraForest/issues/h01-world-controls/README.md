@@ -5,6 +5,55 @@
 that changed field of view during gameplay and a mannequin that could
 not walk up stairs. The exact building in the report is unknown.
 
+## Survivor walking in TerraForest
+
+**2026-12-27.** With the lab enabled in Last World, hold W with the
+hatchet, release, then repeat with empty hands, Ctrl and Shift. Compare
+the tool and visible legs in first person and the full body in third.
+The motor travelled 5.5 m/s while the pose solver counted a full stride
+every 1.4 metres. This produced 3.93 cycles a second, faster than sprinting
+at 1.55. The hatchet also blended halfway into its sprint pose.
+
+The [world player view](../../addons/addon_character_calibration/player_view.gd)
+now applies the [survivor's walking scale](../../addons/addon_character_calibration/mannequin.gd)
+once to the animation velocity and the matching carry speed. The yard
+already applies the same scale to its motor. Keep motion queries, player
+velocity, action clocks, sprint, ladder and swimming timing independent.
+
+| Input | World m/s | Yard m/s | Animation cycles/s in both |
+|---|---:|---:|---:|
+| W | 5.5 | 1.4 | 1.00 |
+| Ctrl + W | 2.6 | 0.8 | 0.57 |
+| Shift + W | 9.9 | 9.9 | 1.55 |
+
+These are full left-right cycles. The world intentionally covers more
+ground than the animated stride, so a planted boot can slide in third
+person. Review that tradeoff in play before changing foot placement.
+The checks measure timing and joint motion. Visual acceptance remains open.
+
+Use the protected `world_player_actions` check with `--isolated-render`
+and `--world-hands --addon-defaults --traversal-only` after the separator.
+The temporary test measures 60 moving ticks per case after settling,
+including stops, empty hands, the hatchet and both camera modes.
+The [standalone yard check](../../reports/checks/20261227T221255804672Z/console.log)
+measured 1.40 m and 0.80 m in one second.
+
+On the integration checkout, [before 1](../../reports/checks/20261227T220832242232Z/console.log)
+and [before 2](../../reports/checks/20261227T220942433195Z/console.log) failed
+six checks each. [After 1](../../reports/checks/20261227T221047770993Z/console.log),
+[after 2](../../reports/checks/20261227T221157045107Z/console.log) and
+[after 3](../../reports/checks/20261227T221332625183Z/console.log) passed
+79/79 each. The walking hatchet sprint weight fell from 0.50 to zero.
+Across the six land cases, 360 ticks used 352–378 million thread cycles
+before and 359–369 million after. Elapsed work measured 143–149 vs
+143–148 ms. Sampled thread CPU was coarse at 125–172 vs 109–188 ms.
+Viewport CPU used 497–537 vs 495–543 ms and GPU 1,941–2,016 vs
+1,814–1,994 ms. Different poses changed visibility by 15 draws and
+4,140 primitives out of 331,270 draws and 1,075,737,383 primitives.
+Both versions retained zero net objects, with net memory changes under
+30 KiB and peak engine static memory between 664 and 668 MB. Concurrent
+hand checks limit render timing comparisons. No speedup is claimed.
+
 ## Left hand support
 
 ### Mirrored 05B arm and hand

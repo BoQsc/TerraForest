@@ -77,6 +77,8 @@ var study_gait:=false:
         _can_reuse=false
         _fit_study_cloth()
 const WALK_PACE:=1.40
+const CROUCH_PACE:=.80
+const RUN_THRESHOLD:=6.5
 const STRIDE_LENGTH:=1.40
 var _step_pace:=WALK_PACE
 var _step_beat:=0.
@@ -625,6 +627,11 @@ static func _hanging_hand(side:float,beat:float) -> Basis:
 func walk_pace() -> float:
     return lerpf(WALK_PACE,_step_pace,_step_blend) if on_steps else WALK_PACE
 
+# The yard applies this ratio to travel. TerraForest applies it to the pose only.
+func walk_scale(low:bool) -> float:
+    var pace:=walk_pace()
+    return minf(CROUCH_PACE,pace)/S.DUCK if low else pace/S.WALK
+
 # Phase is distance along the flight. The supporting boot stays at one
 # world point while its partner clears two risers. Traversing the same
 # path backwards naturally reverses the order of lift and placement.
@@ -690,7 +697,7 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
         stroke=fmod(stroke+dt*(6.0 if swimming else 5.0)*minf(travel.length(),1.7),TAU)
     else: stroke=0.0
     var speed := travel.length()
-    var running := speed>6.5
+    var running := speed>RUN_THRESHOLD
     var gate := clampf(speed/.7,0,1) if grounded else 0.0
     stride = move_toward(stride,gate,dt*6.5)
     reach = move_toward(reach,(1.0-wall) if raised else 0.0,dt*5.5)
