@@ -1869,10 +1869,8 @@ first-person wrist sweep and the earlier upright walking and stair cases.
 The stair checks cover the established upright gait. Visual acceptance
 of the new low stance in play remains with the player.
 
-The requested lab snapshot preserves this pose before the sleeve repair.
-During the third-person crouch review the player reported the shirt
-entering the arm mesh. Check the moving cuff against the skinned arm
-through both phases of the walk. The joint checks above do not test it.
+The [crouch snapshot](https://github.com/BoQsc/TerraForest/commit/ca0f85355b4a9ba0dc1bd77647075fb0f7c45309)
+preserves the reported [sleeve overlap](#crouch-sleeve-alignment).
 
 **Timing remains open.** The two unchanged yard runs
 `20261227T111351691942Z` and `20261227T111413229299Z` took 490.3 and
@@ -1902,6 +1900,63 @@ host. These samples cannot establish cost parity for gameplay.
 The final regression replay `20261227T114253922577Z` repeated the contact
 and separation results with zero failures. Its unpaired joint loop took
 18.34 µs per tick, outside the paired range above.
+
+#### Crouch sleeve alignment
+
+The shirt cut into the arm when the crouched survivor turned his chest.
+The sleeve began in the rotated shoulder frame but bent from a fixed
+T-pose axis at the cuff. [Arm fitting](../../addons/addon_character_calibration/mannequin.gd)
+now derives both rotations from the same shoulder frame in sleeve space.
+The mesh, wrist and grip transforms, animation timing and camera are unchanged.
+
+Hold **Ctrl** and walk with **V** set to third person in the study yard.
+Watch the right elbow from behind, then the left as it swings forward.
+Compare empty hands on **8** with the hatchet on **2**. To capture the
+same close-ups in an isolated yard, run this from the Godot project.
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 210 --require "CALIBRATION failures=0" -- --yard-review --survivor --study-survivor --crouch-study --cuff-review
+```
+
+In `.build/survivor-gait/<receipt>/cuffs.webp` the top row shows empty
+hands and the bottom row shows the hatchet. Left to right, the views
+show the right arm at rest and the left and right arms in motion.
+The local captures use the study survivor and the lab's own cameras.
+The matching `review.json` identifies the mesh, scripts and image hash.
+
+| Godot receipt | Cuff centre offset, maximum | Least projected cloth clearance |
+|---|---:|---:|
+| 20261227T115253035780Z, reproduced | 58.25 mm | −22.67 mm |
+| 20261227T115624951033Z, corrected | <0.001 mm | 7.31 mm |
+
+The [check](../../tests/crouch_study.gd) follows the two shader axes
+43 mm above each elbow for 300 ticks with each loadout. Halfway between
+physics samples the largest offset was 1.96 mm or less. At the six
+photographed poses it also projects actual arm and cuff vertices onto
+the sleeve cross section. This checks the rolled edge. Inspect the
+surrounding folds and motion in play before accepting the appearance.
+
+The movement replay `20261227T115735390050Z` passed 3,000 direction
+samples, including reversals and lowered arms. Maximum cuff drift was
+below 0.001 mm. The existing wrist, squat, walking and stair checks passed.
+
+Run the same command with `--no-captures` in place of `--cuff-review`
+for the yard and 9,600 direct sleeve updates. The control used the
+snapshot's `_fit_arm` with the same test. Both variants retained zero
+bytes and zero additional objects in the sleeve loop. Each yard run
+produced 98,209 draws and 272,089,980 primitives over 600 ticks. All
+four peaked at 662,003,712 bytes of dedicated GPU memory.
+
+| Private desktop receipt | Sleeve fit | Sleeve cycles, millions | µs/update | Viewport CPU / GPU, ms |
+|---|---|---:|---:|---:|
+| 20261227T115541038911Z | Original | 50.76 | 2.12 | 192.6 / 1776.3 |
+| 20261227T115603586730Z | Original | 59.20 | 2.48 | 190.1 / 1561.3 |
+| 20261227T115652889342Z | Corrected | 48.18 | 2.01 | 185.6 / 1807.6 |
+| 20261227T115714211008Z | Corrected | 48.86 | 2.11 | 190.9 / 1291.0 |
+
+The additional movement replay took 2.86 µs per sleeve update. GPU
+clocks differed and the direct timings varied. This checkpoint is limited
+to the study yard. Repeat the comparison at matched load before promotion.
 
 #### Shared tool poses
 

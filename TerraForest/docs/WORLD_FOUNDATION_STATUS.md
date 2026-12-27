@@ -52,8 +52,9 @@ and spacing at rest and in motion.
 
 The [third-person crouch](../issues/h01-world-controls/README.md#third-person-crouch)
 is a study survivor animation. Inspect the staggered stance, bent elbows,
-trailing heel and turn in the yard. Keep the existing gameplay player and
-H01 unchanged. Before promotion, confirm the silhouette in play and repeat
+trailing heel and turn in the yard. Check that the [rolled sleeves](../issues/h01-world-controls/README.md#crouch-sleeve-alignment)
+follow both forearms as the chest turns. Keep the existing gameplay player
+and H01 unchanged. Before promotion, confirm the silhouette in play and repeat
 the cost comparison in the intended host with matched rendering conditions.
 
 The [yard tool poses](../issues/h01-world-controls/README.md#shared-tool-poses)

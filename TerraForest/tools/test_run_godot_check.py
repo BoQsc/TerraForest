@@ -21,7 +21,11 @@ class CheckLauncherTests(unittest.TestCase):
                 self.assertEqual(arm_studio_bytes(command), size * 2**20)
                 self.assertEqual(planned_report_bytes(command), 96 * 1024)
                 self.assertEqual(loading_experiment_limits(command), allowed)
-        for invalid in (["--headless"] + study, study + ["--hands-05b"], study + ["--proof", "--no-captures"],
+        cuffs = study + ["--cuff-review"]
+        self.assertEqual(arm_studio_bytes(cuffs), 256 * 1024)
+        self.assertEqual(loading_experiment_limits(cuffs), allowed)
+        for invalid in (cuffs + ["--proof"], cuffs + ["--no-captures"], cuffs + ["--original-crouch"],
+                        ["--headless"] + study, study + ["--hands-05b"], study + ["--proof", "--no-captures"],
                         study + ["--proof", "--proof"], study + ["--gait-regression"], study[:-1],
                         [a for a in study if a != "--isolated-render"]):
             self.assertNotEqual(loading_experiment_limits(invalid), allowed)

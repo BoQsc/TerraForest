@@ -365,8 +365,11 @@ func _fit_arm(sleeve:MeshInstance3D,elbow:Node3D,hand:MeshInstance3D,out:Vector3
     # the T-pose on each side so both cuff seams keep facing down.
     var socket:=Basis(Vector3.BACK*out.x,out,Vector3.UP)
     if study_gait and not local_view:socket=chest*socket
-    var cuff:=(sleeve.basis.transposed()*socket).get_rotation_quaternion()
-    var end:=Quaternion(out*sleeve.basis,Vector3.UP)*cuff
+    # Use the same chest-relative frame for the shoulder and the cuff.
+    # Bending from the T-pose axis lets the sleeve drift when the chest turns.
+    var shoulder:=sleeve.basis.transposed()*socket
+    var cuff:=shoulder.get_rotation_quaternion()
+    var end:=Quaternion(shoulder.y,Vector3.UP)*cuff
     var lower:=(hand.position-elbow.position).normalized()*hand.basis
     var fore:=Quaternion(Vector3.UP,lower)
     if _tailored_arms:

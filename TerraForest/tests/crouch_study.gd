@@ -56,6 +56,10 @@ func run(tree:SceneTree)->void:
 	yard.character.hands=true
 	yard.character.interpolate_motion=false
 	print("CROUCH control=",control," rig=",FileAccess.get_sha256(yard.body.STUDY))
+	if "--cuff-review" in args:
+		await cuff_review(receipt)
+		stage.free()
+		return
 	# Time the full play view separately from the additional inspection cameras.
 	cost=load("res://tests/study_tool_actions.gd").new()
 	cost.suite=suite
@@ -67,7 +71,9 @@ func run(tree:SceneTree)->void:
 	for slot in [0,2]:
 		await review(slot)
 	if not measure and not suite.failures:save(receipt)
-	if measure:pose_cost()
+	if measure:
+		pose_cost()
+		cuff_cost()
 	if "--gait-regression" in args:await check_stance()
 	for view in views:view.free()
 	stage.free()
@@ -311,6 +317,7 @@ func check_stance()->void:
 	var r=yard.body
 	var p:Dictionary=r.parts
 	var side_gap:=INF
+	var seam:=0.
 	var foot_max:=0.
 	var knee_max:=0.
 	var elbow_gap:=INF
@@ -337,6 +344,8 @@ func check_stance()->void:
 				r.pose(DT,1.,dir*.8 if active else Vector3.ZERO,true,raised,0.,0.)
 				if t<15:continue
 				cases+=1
+				r.fit_skin()
+				seam=maxf(seam,maxf(cuff_drift("L"),cuff_drift("R")))
 				var left:Vector3=p.BootL.position
 				var right:Vector3=p.BootR.position
 				if right.x-left.x<side_gap:
@@ -365,6 +374,8 @@ func check_stance()->void:
 			suite.check(soles[0].is_equal_approx(p.BootL.position) and soles[1].is_equal_approx(p.BootR.position),"hands independent of stance")
 	print("CROUCH directional ticks=",cases," length_error=",error," ankle_gap_mm=",side_gap*1000.," case=",worst,
 		" elbow_mm=",elbow_gap*1000.," knee_deg=",rad_to_deg(knee_max)," radius_mm=",foot_max*1000.," foot_tick_mm=",swing_jump*1000.," hip_margin_mm=",min_above*1000.)
+	print("CUFF direction_sweep=",cases," offset_mm=",seam*1000.)
+	suite.check(seam<.0002,"rolled cuffs follow both arms through turns and reversals")
 	suite.check(error<.0001,"arm and leg segment lengths")
 	suite.check(side_gap>.14 and foot_max<.4 and swing_jump<.065,"no foot crossing or overshoot on reversal")
 	suite.check(elbow_gap>.125 and min_above>=0. and rad_to_deg(knee_max)<121.,"clearance with raised and lowered arms")
@@ -378,15 +389,148 @@ func check_stance()->void:
 	yard.character.reset_pose()
 	await suite.check_hatchet_wrist(yard,p.HandR,yard.character.held_visual)
 
+# Isolate the two sleeve updates from the motor and draw waits. Hold the
+# elbows in a crouch and replay the recorded torso rotations on both sides.
+func cuff_cost()->void:
+	var r=yard.body
+	var p:Dictionary=r.parts
+	var chests:Array[Basis]=[]
+	yard.character.reset_pose()
+	r.first_person(false)
+	for t in END:
+		r.pose(DT,1.,Vector3.FORWARD*.8 if t>=WALK and t<STOP else Vector3.ZERO,true,true,0.,0.)
+		chests.append(p.Torso.basis)
+	const LOOPS:=16
+	var memory:=OS.get_static_memory_usage()
+	var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)
+	cost.start_cost()
+	for batch in LOOPS:
+		cost.begin_tick()
+		for chest in chests:
+			r._fit_arm(p.UpperArmL,p.ForearmL,p.HandL,Vector3.LEFT,chest)
+			r._fit_arm(p.UpperArmR,p.ForearmR,p.HandR,Vector3.RIGHT,chest)
+		cost.end_tick()
+	print("CUFF updates=",2*LOOPS*END," cycles=",cost.cycles," elapsed_us=",cost.elapsed,
+		" cpu_us=",cost.cpu_us," retained=",OS.get_static_memory_usage()-memory,
+		" objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects," peak=",OS.get_static_memory_peak_usage())
+
+# At the turned edge (43 mm above the elbow), both materials have
+# finished their bend. Compare the rendered axes, not the pose markers.
+func cuff_drift(tag:String)->float:
+	var limb:MeshInstance3D=yard.body.parts["UpperArm"+tag]
+	var hand:MeshInstance3D=yard.body.parts["Hand"+tag]
+	var edge:Vector4=limb.get_instance_shader_parameter(&"joint_end")
+	var upper:Vector4=hand.get_instance_shader_parameter(&"joint_end")
+	var lower:Vector4=hand.get_instance_shader_parameter(&"joint_turn")
+	var sleeve:=Quaternion(edge.x,edge.y,edge.z,edge.w)*Vector3.UP
+	var arm:=Quaternion(upper.x,upper.y,upper.z,upper.w)*Vector3.UP
+	var fore:=Quaternion(lower.x,lower.y,lower.z,lower.w)*Vector3.UP
+	return (limb.transform*(sleeve*.257)).distance_to(hand.transform*(-.26*fore-.043*arm))
+
+# Project actual skin and rolled plaid vertices onto the cuff plane.
+# Negative clearance means the arm protrudes beyond the outer cloth.
+func cuff_clearance(tag:String)->float:
+	var sleeve:MeshInstance3D=yard.body.parts["UpperArm"+tag]
+	var hand:MeshInstance3D=yard.body.parts["Hand"+tag]
+	var edge:Vector4=sleeve.get_instance_shader_parameter(&"joint_end")
+	var upper:Vector4=hand.get_instance_shader_parameter(&"joint_end")
+	var lower:Vector4=hand.get_instance_shader_parameter(&"joint_turn")
+	var cloth:=sleeve.transform*Transform3D(Basis(Quaternion(edge.x,edge.y,edge.z,edge.w)),Vector3.ZERO)
+	var fore:=Quaternion(lower.x,lower.y,lower.z,lower.w)*Vector3.UP
+	var skin:=cloth.affine_inverse()*hand.transform*Transform3D(Basis(Quaternion(upper.x,upper.y,upper.z,upper.w)),-.26*fore)
+	var opening:=PackedVector2Array()
+	var ring:=PackedVector2Array()
+	var cloth_vertices:PackedVector3Array=sleeve.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var skin_vertices:PackedVector3Array=hand.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for v in cloth_vertices:
+		if v.y>.246:opening.append(Vector2(v.x,v.z))
+	for v in skin_vertices:
+		if absf(v.y+.303)<.001:
+			var at:=skin*(v+Vector3.UP*.26)
+			ring.append(Vector2(at.x,at.z))
+	suite.check(opening.size()>=24 and ring.size()>=24,"rolled cloth and arm edge loops present "+tag)
+	var margin:=INF
+	for i in 48:
+		var axis:=Vector2.from_angle(i*TAU/48.)
+		var fabric:=-INF
+		var muscle:=-INF
+		for point in opening:fabric=maxf(fabric,axis.dot(point))
+		for point in ring:muscle=maxf(muscle,axis.dot(point))
+		margin=minf(margin,fabric-muscle)
+	return margin
+
+func cuff_review(receipt:String)->void:
+	const SIZE:=Vector2i(394,336)
+	const TICKS:=[48,93,119]
+	var sheet:=Image.create_empty(3*SIZE.x,2*SIZE.y,false,Image.FORMAT_RGBA8)
+	var v:=SubViewport.new()
+	v.size=SIZE
+	v.world_3d=stage.find_world_3d()
+	v.msaa_3d=Viewport.MSAA_4X
+	v.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	suite.root.add_child(v)
+	var camera:=Camera3D.new()
+	camera.fov=30.
+	v.add_child(camera)
+	camera.make_current()
+	var peak:=0.
+	var clearance:=INF
+	var midpoint:=0.
+	for slot in [0,2]:
+		await suite.physics_frame
+		yard.warp(2)
+		yard.character.look_yaw=0.
+		yard.character.look_pitch=0.
+		yard.player.reset_at(Vector3(9,0,8),0.)
+		yard.character.reset_pose()
+		yard._select_sample(slot)
+		var drift:=Vector2.ZERO
+		for t in range(-10,END):
+			await suite.physics_frame
+			yard.advance(DT,Vector3.FORWARD if t>=WALK and t<STOP else Vector3.ZERO,false,false,t>=BEGIN and t<RISE)
+			if not yard.body.pose_reused:
+				yard.presentation.show_frame(.5,yard.character.look_yaw,yard.character.look_pitch,yard.view)
+				midpoint=maxf(midpoint,maxf(cuff_drift("L"),cuff_drift("R")))
+			yard.character.present(1.,DT)
+			if t<0:continue
+			drift.x=maxf(drift.x,cuff_drift("L"))
+			drift.y=maxf(drift.y,cuff_drift("R"))
+			if t not in TICKS:continue
+			var col:=TICKS.find(t)
+			var tag:="L" if col==1 else "R"
+			var centre:Vector3=yard.body.parts["Forearm"+tag].global_position+Vector3(0,.045,-.045)
+			var offset:Vector3=[Vector3(.66,.09,.38),Vector3(-.72,.12,.19),Vector3(.70,-.06,-.29)][col]
+			camera.look_at_from_position(centre+offset,centre)
+			v.render_target_update_mode=SubViewport.UPDATE_ONCE
+			await RenderingServer.frame_post_draw
+			var shot:=v.get_texture().get_image()
+			shot.convert(Image.FORMAT_RGBA8)
+			sheet.blit_rect(shot,Rect2i(Vector2i.ZERO,SIZE),Vector2i(col*SIZE.x,(0 if slot==0 else SIZE.y)))
+			var gap:=minf(cuff_clearance("L"),cuff_clearance("R"))
+			clearance=minf(clearance,gap)
+			print("CUFF slot=",slot," tick=",t," margin_mm=",gap*1000.," drift_mm=",Vector2(cuff_drift("L"),cuff_drift("R"))*1000.)
+		peak=maxf(peak,maxf(drift.x,drift.y))
+		print("CUFF slot=",slot," max_drift_mm=",drift*1000.)
+	v.free()
+	media["cuffs.webp"]=sheet.save_webp_to_buffer(true,.93)
+	write_media(receipt,256*1024)
+	print("CUFF midframe_mm=",midpoint*1000.)
+	suite.check(midpoint<.006,"interpolated cuff stays within the rolled edge")
+	suite.check(peak<.0002,"cuff axis follows the forearm throughout the step")
+	suite.check(clearance>=0.,"the rolled edge covers the proximal arm")
+
 func save(receipt:String)->void:
 	media["poses.webp"]=poses.save_webp_to_buffer(true,.92)
 	media["sequence.webp"]=phases.save_webp_to_buffer(true,.86)
 	media["chase.webp"]=chase.save_webp_to_buffer(true,.90)
+	write_media(receipt,(2 if proof else 8)*1024*1024)
+
+func write_media(receipt:String,limit_bytes:int)->void:
 	var total:=8192
 	for file in media:total+=media[file].size()
 	print("CROUCH bytes=",total)
-	var limit:=2 if proof else 8
-	if total>limit*1024*1024:
+	var limit:=maxi(1,limit_bytes>>20)
+	if total>limit_bytes:
 		suite.check(false,"bounded crouch study")
 		return
 	var folder:="res://.build/survivor-gait/".path_join(receipt.replace("\\","/").get_file())
@@ -398,6 +542,9 @@ func save(receipt:String)->void:
 	var record:={"files":files,"ticks":END,"physics_hz":60,"display_hz":30,"angles":ANGLES,
 		"control":control,"motion_ticks":[BEGIN,WALK,STOP,RISE],"walk_m_s":.80,"eye_m":1.65,
 		"source":FileAccess.get_sha256(get_script().resource_path),"model":FileAccess.get_sha256(yard.body.STUDY)}
+	if media.has("cuffs.webp"):
+		record.erase("angles")
+		record["cuff_ticks"]=[48,93,119]
 	for path in ["mannequin.gd","player_view.gd","anatomy/crouch.gd"]:
 		if FileAccess.file_exists(LAB+path):record[path]=FileAccess.get_sha256(LAB+path)
 	suite.arm_save(folder,"review.json",JSON.stringify(record,"  ").to_utf8_buffer(),1,{})

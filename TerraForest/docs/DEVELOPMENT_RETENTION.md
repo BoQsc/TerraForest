@@ -283,7 +283,8 @@ The [isolated crouch comparison](../issues/h01-world-controls/README.md#third-pe
 shares one allowance across all runs. The approved ceiling is 24 MiB above
 2,383,201,570 scratch bytes and 2 MiB above 4,312,434,905 report bytes.
 Reserve 96 KiB for checks and 8 MiB for a full capture, 2 MiB for
-`--proof` or no media for `--no-captures`. The control uses the same limits.
+`--proof`, 256 KiB for `--cuff-review` or no media for `--no-captures`.
+The close-ups of the rolled sleeves share the existing crouch allowance.
 Include the playback copy and its conversion manifest in the same allowance.
 Keep the views in `.build/survivor-gait/<receipt>/` with their checks in
 `reports/checks/<receipt>/`. Pin until visual review, then archive by receipt.
