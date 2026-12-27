@@ -12,17 +12,12 @@ effects and ambience** on the Audio page. Volume and mute preferences
 carry over. No save conversion is needed. A running world keeps its audio
 host until the next session.
 
-For comparison, pass `-- --legacy-audio` to Godot to run the earlier
-NOX/Kaino and PX9 system. Old shortcuts with `--stillwood` still work.
-`--no-audio` takes priority over both. Legacy pack assignments and
-audition overrides only apply in legacy mode.
-
-The session makes one playback choice for the world and combat. With
-Stillwood selected, gunshots, reloads, hits and blasts use the same voice
-budget as other events. Blasts follow the barrel simulation distance.
-The legacy weapon players, decoding, selection
-file and event log are skipped. The shared [observer](../world_runtime/sound_observer.gd)
+The session attaches one mixer for world and combat sounds. Blasts follow
+the barrel simulation distance. The [observer](../world_runtime/sound_observer.gd)
 samples surfaces and nearby sources and supplies the volume controls.
+The mine's procedural shift bell shares Stillwood's spatial voices and Effects
+volume. It is generated on site and adds no recording to the library.
+The game no longer reads external audio pack selections or audition files.
 The mute control stops active sounds. Starting with `--no-audio` or the
 project audio switch off skips both world audio and combat audio.
 
@@ -162,15 +157,12 @@ py -3 -B tools/run_godot_check.py stillwood --headless --require "STILLWOOD fail
 py -3 -B tools/run_godot_check.py grass_pickup_priority --headless --require "failures=0"
 py -3 -B tools/run_godot_check.py player_survival --headless --require "PLAYER_SURVIVAL"
 py -3 -B tools/run_godot_check.py stillwood_activity --headless --require "plays=1100 drops=0"
-py -3 -B tools/run_godot_check.py audio_runtime --headless --require "AUDIO_RUNTIME checks=52 failures=0"
-py -3 -B tools/run_godot_check.py audio_pack_paths --headless --require "AUDIO_PACK_PATHS failures=0"
+py -3 -B tools/run_godot_check.py audio_runtime --headless --require "AUDIO_RUNTIME checks=8 failures=0"
 py -3 -B tools/run_godot_check.py stillwood_cost --headless --require "voices=7000 updates=1000 drops=0"
-py -3 -B tools/run_godot_check.py stillwood_cost --headless --require "voices=7000 updates=1000 drops=0" -- --legacy-audio
 py -3 -B tools/run_godot_check.py stillwood_session_cost --headless --require "SESSION actions=86 updates=72 drops=0" -- --sustained
 ```
 
-Run the legacy cost test twice before alternating versions.
-Use the [populated island and weapon comparison](../../docs/AUDIO_STATUS.md#populated-island-comparison)
+Use the [populated island check](../../docs/STILLWOOD_VALIDATION.md#reproduce-stillwood-playback)
 to measure playback that continues across frames. See
 [measurements and remaining checks](../../docs/AUDIO_STATUS.md) for the
 current evidence and limitations. The [notice](NOTICE.txt) covers

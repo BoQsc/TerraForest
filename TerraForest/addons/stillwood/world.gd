@@ -5,7 +5,6 @@ extends "res://addons/world_runtime/sound_observer.gd"
 const Stage = preload("res://addons/stillwood/mixer.gd")
 const DoorTarget = preload("res://addons/characters/runtime/obstacle_target.gd")
 const SHORE_PROBES := [Vector3.LEFT,Vector3.FORWARD,Vector3.RIGHT,Vector3.BACK]
-const FEEDBACK := {"zombie.vocal.idle":"infected/rest","flesh.hit":"fight/strike"}
 const HANDGUN := {"magazine_out":"gun/release","magazine_seated":"gun/seat",
 	"slide_release":"gun/rack","case_eject":"gun/brass","dry_fire":"gun/empty"}
 const CONTACT := {"metal":"work/metal","iron":"work/metal","wood":"work/hammer",
@@ -134,6 +133,17 @@ func _confirmed_contact(target: Dictionary) -> void:
 	elif target.get("destroyed",false) and target.get("kind") in ["cover","block","model"]:
 		if stone: _play("work/rubble",target.get("position",audio.listener),false)
 		elif target.get("material")=="wood": _play("work/snap",target.get("position",audio.listener),false)
+
+# The quest owns the strike and AI hearing. Warm the original procedural
+# chime when the mine becomes resident, outside the contact path.
+func prepare_shift_bell() -> void:
+	if audio: audio.prepare_shift_bell()
+
+func shift_bell(point: Vector3) -> void:
+	if not _audible(): return
+	# A player can load inside the mine before the session attaches audio.
+	audio.prepare_shift_bell()
+	_play("shelter/bell",point,false)
 
 func _door(point: Vector3, opening: bool) -> void:
 	if game.quests.at_shift_gate(point):
@@ -388,24 +398,24 @@ func _play(key: String, point: Vector3, local: bool) -> void:
 	if local: audio.near(key)
 	else: audio.at(key,point)
 
-func play_event(id: String, point: Vector3, local := true) -> void:
-	if not audio or not FEEDBACK.has(id): return
-	var key: String = FEEDBACK[id]
-	if key == "infected/rest":
-		# An actual nearby actor can be heard breathing. Never invent a threat.
-		var distance: float = audio.listener.distance_squared_to(point)
-		if distance < 8*8 and _idle_key != "infected/breath":
-			key = "infected/breath"
-		elif distance < 18*18 and _idle_key != "infected/cough" and audio.random.randf() < .28:
-			key = "infected/cough"
-		_idle_key = key
-	_play(key,point,local)
+func infected_idle(point: Vector3) -> void:
+	if not audio: return
+	var key := "infected/rest"
+	# An actual nearby actor can be heard breathing. Never invent a threat.
+	var distance: float = audio.listener.distance_squared_to(point)
+	if distance < 8*8 and _idle_key != "infected/breath":
+		key = "infected/breath"
+	elif distance < 18*18 and _idle_key != "infected/cough" and audio.random.randf() < .28:
+		key = "infected/cough"
+	_idle_key = key
+	_play(key,point,false)
 
-func stop_sound(id: String) -> void:
-	if not audio or not FEEDBACK.has(id): return
-	if id == "zombie.vocal.idle":
-		for key in ["infected/breath","infected/cough","infected/rest"]: audio.stop_sound(key)
-	else: audio.stop_sound(FEEDBACK[id])
+func stop_infected_idle() -> void:
+	if not audio: return
+	for key in ["infected/breath","infected/cough","infected/rest"]: audio.stop_sound(key)
+
+func flesh_hit(point: Vector3, local: bool) -> void:
+	_play("fight/strike",point,local)
 
 func gunshot(point: Vector3, weapon: int, local: bool) -> void:
 	var key := "gun/sidearm" if weapon==9 else ("gun/automatic" if weapon==8 else "gun/rifle")

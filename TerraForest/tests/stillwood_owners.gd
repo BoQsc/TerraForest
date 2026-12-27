@@ -24,7 +24,7 @@ func check_remote(game: Node, adapter: Node, verify: Callable) -> void:
 	activity.present_action(["tool",guest.principal,0,point,rock])
 	verify.call(adapter.audio.played==start+1 and Capture.spatial_handle(adapter,"work/pick",point)>0,"remote mining is positional and ignores self echo")
 	activity.present_action(["shot",1,9,point,Vector3.FORWARD])
-	verify.call(Capture.spatial_handle(adapter,"gun/sidearm",point)>0 and game.combat.audio_pool.is_empty(),"remote shot uses the shared mixer")
+	verify.call(Capture.spatial_handle(adapter,"gun/sidearm",point)>0 and adapter.audio.played==start+2,"remote shot uses the shared mixer")
 	activity.present_action(["impact",0,0,point,{"kind":"block","material":"wood","normal":Vector3.UP,"mark":false}])
 	verify.call(Capture.spatial_handle(adapter,"strike/pine",point)>0,"remote wood hit at surface")
 	activity.present_action(["groan",0,0,point,true])
@@ -33,6 +33,20 @@ func check_remote(game: Node, adapter: Node, verify: Callable) -> void:
 	verify.call(Capture.spatial_handle(adapter,"infected/",point)==0,"remote voice interrupted")
 	activity.present_action(["shot",1,9,Vector3.RIGHT*100,Vector3.FORWARD])
 	verify.call(adapter.audio.played==start+4,"out-of-interest shot remains silent")
+	var avatar = preload("res://addons/characters/runtime/remote_avatar.gd").new()
+	game.add_child(avatar)
+	avatar.bind_world_feedback(game)
+	avatar.global_position = point
+	avatar.present_carried(9,0,0)
+	avatar.human.handgun_event.emit("magazine_out",{})
+	verify.call(adapter.audio.played==start+5 and Capture.spatial_handle(adapter,"gun/release",avatar.view.global_position)>0,"remote magazine release uses the moving rig")
+	avatar.global_position += Vector3.RIGHT
+	avatar.human.handgun_event.emit("magazine_seated",{})
+	verify.call(adapter.audio.played==start+6 and Capture.spatial_handle(adapter,"gun/seat",avatar.view.global_position)>0,"one seat sound at the new location")
+	avatar.hide()
+	avatar.human.handgun_event.emit("magazine_out",{})
+	verify.call(adapter.audio.played==start+6,"hidden rigs emit no reload cues")
+	avatar.free()
 
 class TestHud extends "res://addons/player_runtime/player_hud.gd":
 	func refresh() -> void: state = inventory.snapshot()
@@ -127,3 +141,39 @@ func run(root: Window, verify: Callable) -> void:
 	row.get_child(1).button_pressed = false
 	verify.call(not adapter._night and adapter._rain,"rain preview independent")
 	host.free()
+
+func check_bell(game: Node, adapter: Node, verify: Callable) -> void:
+	const Blackridge = preload("res://addons/exploration/coal_mine.gd")
+	var quests = preload("res://addons/player_runtime/quest_world.gd").new()
+	quests.game = game
+	game.add_child(quests)
+	quests._mine = {"layout":Blackridge.ID,"origin":Vector3i.ZERO,"rotation":0,"residents":range(Blackridge.LAST_SHIFT_COUNT)}
+	var probe = ClassDB.instantiate("NativeResourceUsage")
+	var before := OS.get_static_memory_usage()
+	var objects := Performance.get_monitor(Performance.OBJECT_COUNT)
+	var cpu: PackedInt64Array = probe.thread_work()
+	var shift := Blackridge.Shift.new()
+	game.add_child(shift)
+	shift.prepare(quests._mine)
+	quests._shift = shift
+	adapter.prepare_shift_bell()
+	var ready: PackedInt64Array = probe.thread_work()
+	var point := Vector3(10,-6,50.5)
+	var previous: Vector3 = adapter.audio.listener
+	adapter.audio.listener = point
+	var played: int = adapter.audio.played
+	quests.ring_shift_bell(point,false)
+	quests.ring_shift_bell(point,false)
+	var done: PackedInt64Array = probe.thread_work()
+	print("CHECK bell setup_cycles=",ready[0]-cpu[0]," contact_cycles=",done[0]-ready[0]," objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects," bytes=",OS.get_static_memory_usage()-before)
+	verify.call(shift.last_ring>0,"mine gate rings the physical bell")
+	adapter.audio.listener = previous
+	var slot = adapter.audio._channels[adapter.audio.CLOSE]
+	verify.call(adapter.audio.played==played+1 and slot.key=="shelter/bell" and slot.node.bus=="TerraForestEffects" and slot.node.global_position==shift.bell.global_position,"one spatial bell on Effects, including cooldown")
+	adapter.audio.set_enabled(false)
+	shift.last_ring = -10000
+	quests.ring_shift_bell(point,false)
+	verify.call(not slot.handle and adapter.audio.played==played+1 and shift.last_ring>0,"mute stops the chime while the physical bell still swings")
+	adapter.audio.set_enabled(true)
+	shift.queue_free()
+	quests.free()

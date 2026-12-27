@@ -143,10 +143,10 @@ class HostDomain extends ActionDomain:
 	func native_owner()->RefCounted:return _players
 class SoundCount extends Node:
 	var hits:=0
-	var last_event:=""
+	var last_kind:=""
 	var positional:=false
-	func play_event(event:String,_at:Vector3,local:bool)->void:
-		hits+=1;last_event=event;positional=not local
+	func tool_contact(target:Dictionary,_at:Vector3,local:bool)->void:
+		hits+=1;last_kind=target.kind;positional=not local
 class ObserverLink extends "res://addons/addon_game_session/session_service.gd":
 	var observer:RefCounted
 	var frames:Array=[]
@@ -209,7 +209,7 @@ func listen_host_contacts(schema:RefCounted)->void:
 	check(world.zombies.heard.size()==8 and world.zombies.heard.back()==attack.aimed.position and other.zombies.heard.is_empty(),"each accepted shared hit alerts nearby zombies once, only on the authority")
 	var ticket:String=host._feedback.reserve(1)
 	host._feedback.complete(1,ticket,true,"",{},{"kind":"zombie","position":Vector3.UP,"normal":Vector3.RIGHT,"attacker_origin":Vector3.BACK,"local_hit":true})
-	check(heard.hits==3 and heard.last_event=="flesh.hit" and heard.positional and other.impact_effects.emitted_events==3 and other.impact_effects.last_event.material=="flesh","observer hears and sees one host zombie contact at the shared position")
+	check(heard.hits==3 and heard.last_kind=="zombie" and heard.positional and other.impact_effects.emitted_events==3 and other.impact_effects.last_event.material=="flesh","observer hears and sees one host zombie contact at the shared position")
 	check(session.frames.size()==3 and not session.frames.back()[4].has("attacker_origin") and not session.frames.back()[4].has("local_hit"),"the attacker's private context stays on the server")
 	host.end()
 	check(not host._server and not host.ready(),"closing host play releases the local authority role")

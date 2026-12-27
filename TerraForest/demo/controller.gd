@@ -823,22 +823,12 @@ func _apply_brush_hit(contact: Dictionary, add: bool, pressed: bool, continuous:
 				_consume_stroke()
 				if not add: _break_sound(center)
 
-## Developer removal uses the sampled ground material, then the selected one.
+## Use the same sampled ground contact as digging in the survival world.
 func _break_sound(point: Vector3) -> void:
 	var adapter := get_node_or_null("WorldAudio")
-	if adapter == null or not adapter.has_method("play_event"): return
-	if adapter.has_method("prime_material"): adapter.prime_material(point)
-	var surface: String = str(adapter.material_at(point)) if adapter.has_method("material_at") else ""
-	var id := ""
-	match surface:
-		"dirt", "soil": id = "world.break.dirt"
-		"grass", "leaves", "vegetation": id = "world.break.vegetation"
-		"wood": id = "world.break.wood"
-		"metal": id = "world.break.metal"
-		"rock", "stone": id = "world.break.stone"
-	if id.is_empty():
-		id = ["world.break.stone", "world.break.wood", "world.break.metal"][clampi(material_id - 1, 0, 2)]
-	adapter.play_event(id, point)
+	if adapter == null: return
+	adapter.prime_material(point)
+	adapter.tool_contact({"kind":"terrain"},point,true)
 
 func _brush_overlaps_player(center: Vector3, r: float) -> bool:
 	var nearest := Vector3(player.position.x, clampf(center.y, player.position.y + 0.34, player.position.y + 1.46), player.position.z)

@@ -5,21 +5,12 @@ func _initialize() -> void:
 	run.call_deferred()
 
 func run() -> void:
-	var fresh := "--legacy-audio" not in OS.get_cmdline_user_args()
 	var start := Time.get_ticks_usec()
 	var before := OS.get_static_memory_usage()
 	var objects := Performance.get_monitor(Performance.OBJECT_COUNT)
-	var mixer: Node3D
-	if fresh:
-		mixer = load("res://addons/stillwood/mixer.gd").new()
-	else:
-		mixer = load("res://addons/audio_runtime/audio_runtime.gd").new()
+	var mixer: Node3D = load("res://addons/stillwood/mixer.gd").new()
 	root.add_child(mixer)
-	var ok: bool
-	if fresh:
-		ok = mixer.prepare()
-	else:
-		ok = mixer.prepare(mixer.Catalog.enabled_paths("user://stillwood_absent_config.cfg"))
+	var ok: bool = mixer.prepare()
 	if not ok:
 		push_error("Audio preparation failed")
 		quit(1)
@@ -27,9 +18,6 @@ func run() -> void:
 	mixer.random.seed = 44017
 	print("prepare_us=",Time.get_ticks_usec()-start," heap=",OS.get_static_memory_usage()-before," objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects)
 	var point := Vector3(1,0,-1)
-	var context := {"position":point,"surface":"wood","gait":"walk"}
-	var ground := {"position":point,"surface":"grass","gait":"run"}
-	var where := {"position":point}
 	var count := 0
 	var loops := 0
 	await process_frame
@@ -49,29 +37,13 @@ func run() -> void:
 			loops = 0
 			before = OS.get_static_memory_usage()
 			start = Time.get_ticks_usec()
-		var a: int
-		var b: int
-		var c: int
-		var d: int
-		var e: int
-		var f: int
-		var g: int
-		if fresh:
-			a = mixer.step("wood",point,false,false)
-			b = mixer.step("grass",point,true,false)
-			c = mixer.at("infected/rest",point)
-			d = mixer.at("fight/strike",point)
-			e = mixer.at("work/chop",point)
-			f = mixer.at("work/pick",point)
-			g = mixer.at("camp/fire",point)
-		else:
-			a = mixer.emit_event("movement.footstep",context)
-			b = mixer.emit_event("movement.footstep",ground)
-			c = mixer.emit_event("zombie.vocal.idle",where)
-			d = mixer.emit_event("flesh.hit",where)
-			e = mixer.emit_event("world.break.wood",where)
-			f = mixer.emit_event("world.break.stone",where)
-			g = mixer.start_loop("fire.burn",where)
+		var a: int = mixer.step("wood",point,false,false)
+		var b: int = mixer.step("grass",point,true,false)
+		var c: int = mixer.at("infected/rest",point)
+		var d: int = mixer.at("fight/strike",point)
+		var e: int = mixer.at("work/chop",point)
+		var f: int = mixer.at("work/pick",point)
+		var g: int = mixer.at("camp/fire",point)
 		if mixer.update_loop(g,point,-3): loops += 1
 		for handle: int in [a,b,c,d,e,f,g]:
 			if mixer.stop(handle): count += 1

@@ -36,6 +36,8 @@ func _update_shift()->void:
 	var nearby:bool=_mine.bounds.grow(12).has_point(game.player.global_position)
 	if nearby and _shift==null:
 		_shift=Blackridge.Shift.new();add_child(_shift);_shift.prepare(_mine)
+		var stage:=game.get_node_or_null("WorldAudio")
+		if stage!=null:stage.prepare_shift_bell()
 	if _shift!=null:
 		_shift.visible=nearby
 		if nearby:_shift.refresh(game.structures.blocks)
@@ -47,7 +49,9 @@ func at_shift_gate(point:Vector3)->bool:
 
 func ring_shift_bell(point:Vector3,authority:bool)->void:
 	if not at_shift_gate(point):return
-	if is_instance_valid(_shift) and _shift.visible:_shift.ring()
+	if is_instance_valid(_shift) and _shift.visible and _shift.ring():
+		var stage:=game.get_node_or_null("WorldAudio")
+		if stage!=null:stage.shift_bell(_shift.bell.global_position)
 	if authority:game.zombies.hear_noise(point,30.0)
 
 func _exit_tree()->void:

@@ -138,7 +138,6 @@
     "res://addons/player_runtime/pistol_trial.gd",
     "res://addons/player_runtime/combat_barrel.gd",
     "res://addons/player_runtime/durability_catalog.gd",
-    "res://addons/world_runtime/session_options.gd",
     "res://addons/player_runtime/destruction_effects.gd",
     "res://addons/player_runtime/structural_integrity.gd",
     "res://addons/player_runtime/destruction_trace.gd",

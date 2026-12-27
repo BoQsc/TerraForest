@@ -76,8 +76,6 @@ static func independent_asset(path:String)->bool:
 		return extension in ["res","png","svg","trtex"]
 	if path.begins_with("res://addons/characters/runtime/assets/"):
 		return extension in ["res","png"]
-	if path.begins_with("res://addons/audio_runtime/packs/"):
-		return extension in ["wav","ogg","mp3"]
 	return path=="res://addons/volumetric_water/textures/water_ripples_normal.png" or path=="res://addons/world_ecosystem/art/boulder_granite_v1.png"
 
 func _exclusive_model(path:String)->bool:

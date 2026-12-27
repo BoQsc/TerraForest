@@ -4,8 +4,7 @@ extends SceneTree
 ## Uses a stand-in live actor so the anatomy physics is not required.
 
 const ZombieWorld = preload("res://addons/characters/runtime/zombie_world.gd")
-const Runtime = preload("res://addons/audio_runtime/audio_runtime.gd")
-const Catalog = preload("res://addons/audio_runtime/catalog.gd")
+const Adapter = preload("res://addons/stillwood/world.gd")
 
 var failures := 0
 func check(ok: bool, label: String) -> void:
@@ -31,11 +30,13 @@ func _init() -> void:
 	run.call_deferred()
 
 func run() -> void:
-	var runtime: Node3D = Runtime.new()
-	runtime.name = "WorldAudio"
-	root.add_child(runtime)
-	check(runtime.prepare(Catalog.enabled_paths("user://missing_enabled.cfg")), "shipped packs prepare")
-	runtime.listener = Vector3.ZERO
+	var adapter := Adapter.new()
+	adapter.name = "WorldAudio"
+	root.add_child(adapter)
+	var runtime := Adapter.Stage.new()
+	adapter.audio = runtime
+	adapter.add_child(runtime)
+	check(runtime.prepare(), "Stillwood ready")
 
 	var world = ZombieWorld.new()
 	world.name = "Zombies"
@@ -49,7 +50,8 @@ func run() -> void:
 	var id: int = actor.get_instance_id()
 
 	# Start a real groan, then land a real hit on that same resident.
-	check(runtime.emit_event("zombie.vocal.idle", {"position": Vector3(2, 0, 0)}) > 0, "groan is playing before the hit")
+	world._groan(id, actor, 10.0, Vector3.ZERO)
+	check(runtime.played==1 and adapter._idle_key=="infected/breath", "nearby zombie vocal is playing before the hit")
 	var hit := {"zombie": actor, "part": "torso", "position": actor.global_position + Vector3.UP}
 	# Report each guard so a rejected hit is diagnosable rather than opaque.
 	print("DIAG impact_ok=", "melee" in ["unarmed","melee","cutting","heavy","firearm"],
@@ -57,20 +59,19 @@ func run() -> void:
 		" pos_finite=", hit.position.is_finite())
 	check(world.apply_hit(hit, 10.0, Vector3.FORWARD, "melee"), "apply_hit accepts a valid hit")
 	check(actor.received == 1, "the hit reached the actor")
-	var playing := 0
-	for voice in runtime.voices:
-		if voice.node.playing: playing += 1
-	check(playing == 0, "the groan stops when the zombie is hit")
+	check(not runtime._channels.any(func(slot):return slot.handle and slot.key.begins_with("infected/")), "a hit interrupts the same zombie")
+	check(runtime.played==2 and runtime._channels[0].key=="fight/strike", "one close melee impact")
+	check(world.apply_hit(hit, 10.0, Vector3.FORWARD, "firearm") and runtime.played==2, "firearm feedback stays with the projectile")
 	check(absf(float(world._groan_clock[id]) - 14.0) < 0.01, "that zombie is held back after the hit, got %.1f s" % world._groan_clock[id])
 
 	# An invalid hit must not silence anything.
-	runtime.emit_event("zombie.vocal.idle", {"position": Vector3(2, 0, 0)})
+	world._groan_wait = 0.0
 	world._groan_clock[id] = 0.0
+	world._groan(id, actor, 1.0, Vector3.ZERO)
 	check(not world.apply_hit({"zombie": actor, "part": "tail", "position": Vector3.UP}, 10.0, Vector3.FORWARD, "melee"), "an unknown body part is rejected")
-	var after := 0
-	for voice in runtime.voices:
-		if voice.node.playing: after += 1
-	check(after == 1, "a rejected hit leaves the groan playing")
-	world.queue_free(); runtime.queue_free()
+	check(runtime._channels.any(func(slot):return slot.handle and slot.key.begins_with("infected/")), "a rejected hit leaves the groan playing")
+	runtime.clear()
+	world.queue_free(); adapter.queue_free()
+	await create_timer(.2).timeout
 	print("ZOMBIE_HIT_PATH failures=%d" % failures)
 	quit(1 if failures > 0 else 0)

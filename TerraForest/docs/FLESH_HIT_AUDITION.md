@@ -1,4 +1,8 @@
-# Flesh hit audition log
+# Flesh hit audition log (retired)
+
+Historical listening record for the former mixer. The tools and selections
+below no longer ship. See [Stillwood](../addons/stillwood/README.md) for
+the current sounds and playback workflow.
 
 Running record of every sound auditioned for the **flesh hit** (`flesh.hit`), so nothing
 declined is proposed again. Add a row whenever a candidate is heard; only the user's

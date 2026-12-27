@@ -9,16 +9,21 @@ func check(ok:bool,label:String)->void:
     print(("PASS " if ok else "FAIL ")+label)
 func _initialize()->void:run.call_deferred()
 func run()->void:
-    # This fixture asserts the separate legacy impact pool and its reset behavior.
-    var options=preload("res://addons/world_runtime/session_options.gd")
-    options.set_arguments(options.arguments()+PackedStringArray(["--legacy-audio"]),true)
     ProjectSettings.set_setting("terraforest/impact_effects_settings_path","")
     game=load("res://demo/world.tscn").instantiate();game.temporary_world=true;game.background_fps=60
     game.terrain.backend.disk_cache.enabled=false;root.add_child(game)
+    current_scene=game
+    root.get_node("WorldSession")._attach_optional_audio()
+    var stage:Node=game.get_node("WorldAudio")
     var deadline:=Time.get_ticks_msec()+90000
-    while (game.loading_active or game.needs_floor_spawn) and Time.get_ticks_msec()<deadline:await process_frame
+    while (game.loading_active or game.needs_floor_spawn or not stage.initialized) and Time.get_ticks_msec()<deadline:await process_frame
     check(not game.loading_active and not game.needs_floor_spawn,"temporary world ready")
-    if game.loading_active or game.needs_floor_spawn:quit(1);return
+    if game.loading_active or game.needs_floor_spawn or not stage.initialized:quit(1);return
+    check(stage==game.combat.sound_stage and stage.audio!=null,"combat uses Stillwood")
+    stage.timer.stop()
+    stage.reset_world()
+    stage.suspended=false
+    stage.audio.listener=game.camera.global_position
     game.set_physics_process(false);game.combat.set_physics_process(false);game.player_view.set_process(false);game._clear_motion()
     game.player_view.entry.finish();game.app_focused=true
     if game.session_menu.developer:game.session_menu.toggle_developer()
@@ -31,6 +36,7 @@ func run()->void:
     if DisplayServer.get_name()!="headless":DirAccess.make_dir_recursive_absolute(folder)
     var base:=Vector3i(game.player.global_position.floor())+Vector3i(0,6,0)
     var materials:=["brick","wood","concrete","metal"]
+    const Capture=preload("res://tests/coop_capture.gd")
     var shots_before:int=combat.shots
     for i in 4:
         var cell:Vector3i=base+Vector3i(i*2,0,0)
@@ -42,9 +48,11 @@ func run()->void:
         if hit.is_empty():continue
         hit.collider=game.structures.blocks
         var before:int=fx.emitted_events
+        var cue:String=["strike/chip","strike/pine","strike/chip","strike/iron"][i]
+        var prior:=Capture.spatial_handle(stage,cue)
         combat.impact(hit,Vector3.FORWARD,28,10)
         check(fx.emitted_events==before+1 and fx.last_event.material==materials[i] and fx.last_event.firearm,"confirmed block hit emits one correctly classified compact burst: "+materials[i])
-        check(fx.last_event.count<10 and combat.impact_audio.last_material==materials[i],"small fragment budget and matching spatial audio: "+materials[i])
+        check(fx.last_event.count<10 and Capture.spatial_handle(stage,cue)>prior,"small fragment budget and matching spatial audio: "+materials[i])
         check(game.world_attack.durability.damage(game.world_attack.block_key(cell),[90,60,120,180][i])==10,"feedback preserves single block damage: "+materials[i])
         if DisplayServer.get_name()!="headless":
             game.camera.global_position=centre+Vector3(.25,.20,1.7);game.camera.look_at(centre)
@@ -53,15 +61,17 @@ func run()->void:
         fx.clear_emitters()
     check(combat.holes.holes.size()==4 and combat.holes.holes[0].node.material_override is ShaderMaterial,"hard surfaces receive irregular shader marks")
     var count:int=combat.holes.holes.size()
+    var soil_before:=Capture.spatial_handle(stage,"strike/chip")
     combat.resolve_impact_feedback({"kind":"terrain","position":Vector3(base)+Vector3.UP*2,"normal":Vector3.UP})
-    check(combat.holes.holes.size()==count+1 and combat.impact_audio.last_material=="soil" and combat.holes.holes.back().node.scale.x>1,"soft ground leaves a wider scuff with the soil puff")
+    check(combat.holes.holes.size()==count+1 and Capture.spatial_handle(stage,"strike/chip")>soil_before and combat.holes.holes.back().node.scale.x>1,"soft ground leaves a wider scuff with the soil puff")
     count=combat.holes.holes.size()
     for kind in ["model","vehicle","tree"]:
         combat.resolve_impact_feedback({"kind":kind,"asset":"wood_door","position":Vector3(base),"normal":Vector3.FORWARD})
     check(combat.holes.holes.size()==count,"doors, vehicles and trees never acquire floating marks")
     fx.clear_emitters();fx.set_enabled(false,false)
+    var pine_before:=Capture.spatial_handle(stage,"strike/pine")
     combat.resolve_impact_feedback({"kind":"block","material_id":1,"position":Vector3(base),"normal":Vector3.BACK})
-    check(fx.pool.is_empty() and combat.impact_audio.last_material=="wood","particle toggle suppresses particles while preserving impact sound")
+    check(fx.pool.is_empty() and Capture.spatial_handle(stage,"strike/pine")>pine_before,"particle toggle suppresses particles while preserving impact sound")
     fx.set_enabled(true,false)
     count=combat.holes.holes.size()
     var zombie:Node3D
@@ -75,13 +85,13 @@ func run()->void:
         var point:=mesh.get_aabb().get_center()
         var health:float=zombie.health
         var emitted:int=fx.emitted_events
-        var previous_audio:int=combat.impact_audio.played
+        # A living zombie can also vocalize. Count only the contact voice.
+        stage.audio.clear()
         check(combat.launch(point+Vector3.BACK*.6,Vector3.FORWARD,9),"native projectile launches at the visible torso")
         check(combat.projectiles.back().weapon==9,"in-flight projectile keeps its pistol feedback identity")
         combat.step_projectiles(.01)
         check(zombie.health<health and fx.emitted_events==emitted+1 and fx.last_event.material=="flesh","projectile damages actual zombie and emits one entrance burst")
-        print("FLESH_AUDIO before=",previous_audio," after=",combat.impact_audio.played," material=",combat.impact_audio.last_material," voices=",combat.impact_audio.pool.size()," holes=",combat.holes.holes.size()," expected=",count)
-        check(combat.impact_audio.played==previous_audio+1 and combat.impact_audio.last_material=="flesh" and combat.holes.holes.size()==count,"flesh impact sounds once and never leaves a floating bullet mark")
+        check(stage.audio._channels.filter(func(slot):return slot.handle and slot.key=="fight/strike").size()==1 and Capture.spatial_handle(stage,"fight/strike")>0 and combat.holes.holes.size()==count,"flesh impact sounds once and never leaves a floating bullet mark")
         for option:String in ["blood","reaction","animation"]:combat.pistol_trial.set_option(option,false,false)
         zombie.hit_reaction.clear();zombie._hit_timer=0
         health=zombie.health;emitted=fx.emitted_events
@@ -94,11 +104,12 @@ func run()->void:
             root.get_texture().get_image().save_png(folder.path_join("flesh.png"))
     check(combat.shots==shots_before,"impact cosmetics do not invent trigger shots")
     for i in 16:combat.resolve_impact_feedback({"kind":"block","material_id":3,"position":Vector3(base),"normal":Vector3.BACK})
-    check(fx.pool.size()<=8 and combat.impact_audio.pool.size()<=8,"rapid hits retain bounded particle and audio pools")
+    check(fx.pool.size()<=8 and stage.audio._channels.size()==stage.audio.CAP,"rapid hits retain bounded particle and audio pools")
     combat.clear_transients()
+    stage.reset_world()
     check(combat.holes.holes.is_empty() and combat.projectiles.is_empty(),"world reset clears marks and projectiles")
     var stopped:=true
-    for voice in combat.impact_audio.pool:stopped=stopped and not voice.playing
+    for slot in stage.audio._channels:stopped=stopped and not slot.handle and not slot.node.playing
     check(stopped,"world reset stops transient impact voices")
     game.shutdown_requested=true;check(await game.terrain.shutdown_after_edits(),"temporary world shuts down safely")
     game.free();await process_frame;await process_frame

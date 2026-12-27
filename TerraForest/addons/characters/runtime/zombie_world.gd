@@ -351,8 +351,8 @@ func _groan(id: int, zombie: Node3D, delta: float, focus: Vector3) -> void:
 	_vocal_id = id
 	_vocal_point = at + Vector3.UP * 1.5
 	vocal_changed.emit(_vocal_point, true)
-	if adapter != null and adapter.has_method("play_event"):
-		adapter.play_event("zombie.vocal.idle", _vocal_point, false)
+	if adapter != null and adapter.has_method("infected_idle"):
+		adapter.infected_idle(_vocal_point)
 	_groan_wait = GROAN_GROUP_GAP
 
 func _groan_first() -> float:
@@ -370,8 +370,8 @@ func _hush_groan(id: int) -> void:
 	vocal_changed.emit(_vocal_point, false)
 	var host: Node = get_parent()
 	var adapter: Node = host.get_node_or_null("WorldAudio") if host != null else null
-	if adapter == null or not adapter.has_method("stop_sound"): return
-	adapter.stop_sound("zombie.vocal.idle")
+	if adapter == null or not adapter.has_method("stop_infected_idle"): return
+	adapter.stop_infected_idle()
 
 ## Flesh impact for melee, cutting and heavy hits. Gunfire already plays its own
 ## flesh impact, so only non-firearm hits come here. Only the player who
@@ -386,8 +386,8 @@ func _flesh_hit(point: Vector3, impact: String, local: bool = true) -> void:
 	_flesh_ms = now
 	var host: Node = get_parent()
 	var adapter: Node = host.get_node_or_null("WorldAudio") if host != null else null
-	if adapter == null or not adapter.has_method("play_event"): return
-	adapter.play_event("flesh.hit", point, local)
+	if adapter == null or not adapter.has_method("flesh_hit"): return
+	adapter.flesh_hit(point, local)
 
 # Spacing sees one ordered roster after planning. Include non-pursuing
 # peers and keep dead slots in place for the centre-line passing rule.

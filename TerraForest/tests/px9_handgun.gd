@@ -132,7 +132,6 @@ func run()->void:
   tools.equip(1);human._process(1);await process_frame
   check(human.current==1 and human.px9==null and human.body_mesh.mesh==human.original_body_mesh and human.prepared_handgun==prepared,"each holster restores the body while retaining the same weapon")
  check(events.size()>=event_count and completed.size()==1,"re-equipping grants no additional reload completion")
- check(preload("res://addons/audio_runtime/wav_decoder.gd").decode("res://addons/audio_runtime/packs/Kaino/1/Pistol Shot 1 - Kaino.wav")!=null,"existing pistol recording decodes")
  split.dispose()
  tools.free();await process_frame
  print("PX9_HANDGUN checks=",checks," failures=",failures);quit(1 if failures else 0)

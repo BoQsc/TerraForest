@@ -2,6 +2,67 @@
 
 27 December 2026 · [audio status](AUDIO_STATUS.md#populated-island-comparison)
 
+The comparison tables below describe the two systems available at
+`bd63305e`. Only Stillwood remains in the project. The [current check](#reproduce-stillwood-playback)
+runs the same workloads on Stillwood.
+
+## Removal of the former system
+
+The headless workload below ran unchanged in normal Stillwood mode before
+removal and again with only Stillwood available. Run it with the
+[protected command](#reproduce-stillwood-playback) and
+`test = "stillwood_session_cost"`. The bank did not change.
+Every accepted run completed 86 starts and 72 loop updates, dropped zero
+and drained to zero additional objects. Setup registered 353 objects and
+retained 336 in 5,439,738 bytes. Play registered 809 objects including the
+fixture. These counts do not measure raw allocation calls.
+
+| 720 ticks per run | Before removal | After removal |
+| --- | --- | --- |
+| Dispatch, million thread cycles | 117.60, 100.91, 120.42 | 106.20, 96.04, 100.60, 98.60, 92.70 |
+| Process, million cycles through play interval | 2253, 2267, 2278 | 2343, 2243, 2284, 2381, 2226 |
+| Process CPU during play, ms | 391, 672, 625 | 656, 672, 609, 484, 359 |
+| Peak working set through play, MiB | 151.5–151.6 | 149.9–151.1 |
+| Net engine bytes during play | 81,120–108,056 | 81,916–109,208 |
+| Peak engine bytes through play | 90,581,891 | 89,437,317–89,446,797 |
+
+Median dispatch was 118 versus 99 million cycles. The 17 million cycle
+difference in median process cost is within the 25 million cycle spread
+of the unchanged runs. There is no claim of faster whole-game playback.
+One initial run with a competing Godot job mixed only 479,232 frames and
+failed the minimum-duration check. It is excluded above. Two intermediate
+checks with a competing process passed with 86 starts and zero drops.
+
+The mine had an independent player that bypassed mute. The Stillwood owner
+test prepares the shift, rings it twice within the cooldown and checks
+one spatial start at the actual bell, followed by a muted strike. Preparing
+and ringing the shift took 43.1–44.4 million cycles with the original
+player and 38.5–39.9 million on the shared mixer. It retained 156 versus
+160 extra objects and used 15,520 fewer bytes. In isolation the two ring
+requests took 0.26–0.36 million cycles instead of 0.15–0.17 million.
+The new path includes shared priority, range and volume handling.
+The native waveform, cooldown, physical swing and AI hearing are unchanged.
+
+The repeated M05 route matched both position and actor hashes. All 32
+paced requests played and the second pass captured 262,144 stereo frames
+with peak 0.464 and zero lost frames. No GPU or rendered travel comparison
+was performed. World playback, suppression at launch, PX9 actions and
+firearm impacts passed 16, 3, 47 and 38 checks respectively. The inventory,
+remote avatar, mine and bank checks passed together (2,255 assertions).
+The first impact test counted the zombie's reaction as another strike.
+It now counts the strike cue separately. The reload test compares each
+magazine change to its own starting counts. Short tests allow stopped
+voices to drain at exit.
+
+A separate `combat_remote_blast` run failed before sound dispatch both with
+the earlier combat files from `bd63305e` and with the cleanup. The fixture
+expects standard chains to advance while terrain rejects excavation. The
+combat owner defers that blast. The console run also lacked the fixture's
+isolated settings directory. Reconcile the crater contract and use the
+admitted settings fixture before treating that test as passing. This work
+did not change detonation rules. Stillwood's direct blast checks cover the
+simulation radius and culling.
+
 ## Sustained playback before changing the default
 
 The first comparison used total process CPU from launch to exit. To
@@ -170,12 +231,9 @@ actions in memory. They do not launch a live network session.
 
 ## Populated island comparison
 
-Launch normally for Stillwood. The earlier tables label the legacy
-comparison “Production”. Use `-- --legacy-audio` to select it. Both the
-combat owner and the session use [the same choice](../addons/world_runtime/session_options.gd).
-Legacy combat decoding and its separate player pools are skipped on this
-path. The two systems share world observations, including contact sampling
-and cadence. Only production loads the audition map and event logger.
+“Production” labels the former mixer in these historical tables. The two
+versions shared surface observations and cadence. Only the former mixer
+loaded the audition map and event logger and prepared separate weapon pools.
 Local steps and loops reserve a channel until the scene queue starts
 playback. Reset, priority replacement and mute invalidate queued handles.
 No delayed start is used for the axe.
@@ -324,7 +382,7 @@ The stationary fixture completed 24,000 ticks with 1,100 admissions,
 1,500 water checks and zero drops in 73.824, 96.048 and 80.554 ms.
 It retained 2,659,244 bytes against the previous 10,514,444 bytes.
 
-## Reproduce the comparison
+## Reproduce Stillwood playback
 
 Run in TerraForest on Windows with the pinned fixture available. The
 command emits the intervals and resource counters to the console.
@@ -358,12 +416,10 @@ def verify_fixture():
                 if k.startswith(prefix)} == expected
 verify_fixture()
 try:
-    for trial in [False, False, True, False, True, False, True]:
+    for run in range(2):
         args = [engine, "--headless", "--log-file", "NUL", "--path", ".",
                 "--max-fps", "60", "--quit-after", "11400", "--script",
                 "res://tests/" + test + ".gd", "--"]
-        if not trial:
-            args.append("--legacy-audio")
         if test == "stillwood_session_cost":
             args.append("--sustained")
         # For the settled island pair add args.append("--settled-audio") here.

@@ -278,47 +278,12 @@ func apply_target(t: Dictionary,context:RefCounted=null) -> bool:
 	if locked and result.get("opened",false):actor.notice("Lock broken · E open chest")
 	if door_lock!=null and result.get("opened",false):actor.notice("Reinforcement broken · E open door")
 	return true
-## Breakage is material specific: stone, wood, metal, dirt and vegetation each
-## get their own event so a note written for rock never plays over soil.
-func break_event(t: Dictionary) -> String:
-	var material := str(t.get("material", ""))
-	if str(t.get("surface", "")) == "dirt": return "world.break.dirt"
-	match str(t.kind):
-		"tree": return "world.break.wood"
-		"actor","zombie": return "flesh.hit"
-		"terrain":
-			var surface := str(_sampled_material(t.get("position", Vector3.ZERO)))
-			match surface:
-				"dirt", "soil", "grass": return "world.break.dirt"
-				"leaves", "vegetation": return "world.break.vegetation"
-				"wood": return "world.break.wood"
-				"metal": return "world.break.metal"
-				"rock", "stone": return "world.break.stone"
-			# A missing/stale sample says nothing about the developer brush
-			# palette. Natural ground keeps its soil impact until sampled.
-			return "world.break.dirt"
-		"cover":
-			return "world.break.stone" if material == "stone" else "world.break.vegetation"
-		"block":
-			return "world.break.wood" if material == "wood" else "world.break.stone"
-	if material == "stone": return "world.break.stone"
-	if material == "wood": return "world.break.wood"
-	if material == "metal": return "world.break.metal"
-	return "world.break.block"
-
-func _sampled_material(point: Vector3) -> String:
-	var adapter: Node = game.get_node_or_null("WorldAudio")
-	if adapter == null or not adapter.has_method("material_at"): return ""
-	return str(adapter.material_at(point))
 
 func break_sound(t: Dictionary, local: bool = true,origin:Vector3=Vector3.ZERO) -> void:
 	var audio: Node = game.get_node_or_null("WorldAudio")
-	if audio == null or not audio.has_method("play_event"): return
+	if audio == null or not audio.has_method("tool_contact"): return
 	var point:Vector3=t.get("position", origin if not "camera" in game else game.camera.global_position)
-	if audio.has_method("tool_contact"):
-		audio.tool_contact(t,point,local)
-	else:
-		audio.play_event(break_event(t),point,local)
+	audio.tool_contact(t,point,local)
 
 func destroy(t: Dictionary,context:RefCounted=null) -> bool:
 	var actor:RefCounted=ActionContext.local(game) if context==null else context

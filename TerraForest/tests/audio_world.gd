@@ -28,7 +28,7 @@ func run() -> void:
 	var omitted := "--no-audio" in OS.get_cmdline_user_args()
 	check(game.has_node("WorldAudio") != omitted, "session host honors optional module flag")
 	if omitted:
-		check(game.combat.sound_stage==null and game.combat.pistol_sounds==null and game.combat.impact_audio==null,"no combat players when audio is disabled")
+		check(game.combat.sound_stage==null and game.combat.find_children("*","AudioStreamPlayer3D",true,false).is_empty(),"no combat players when audio is disabled")
 		await finish()
 		return
 	var adapter: Node3D = game.get_node("WorldAudio")

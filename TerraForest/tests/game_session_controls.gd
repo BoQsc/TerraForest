@@ -381,7 +381,7 @@ func observe_actions(guest:RefCounted)->void:
 	guest._client_control(["action_fx",["zombie",0,9,point,Vector3.UP]])
 	check(Capture.spatial_handle(audio,"fight/strike",point)>0 and effects.emitted_events==bursts and combat.holes.holes.size()==total,"guest respects local effects preferences for a replicated zombie contact")
 	combat.pistol_trial.set_option("blood",blood,false)
-	audio.stop_sound("zombie.vocal.idle")
+	audio.stop_infected_idle()
 	var voices:=Capture.begin_shot_capture("TerraForestVoices")
 	guest._client_control(["action_fx",["groan",0,0,point,true]])
 	for i in 24:await physics_frame
@@ -1125,13 +1125,23 @@ func remote_items(provider:RefCounted,session:RefCounted)->void:
 		var pose:Dictionary=provider.reload_pose(state.profile,slot,9,revision,true)
 		view.node.present_carried(9,0,0)
 		check(pose.ok and avatar.human.px9!=null and avatar.human.px9.motion.current_action=="reload_empty" and state.combat.get_rounds(9)==0,"host sees the guest reload before ammo is spent")
+		var stage:Node=game.get_node("WorldAudio")
+		var prior_release:=Capture.spatial_handle(stage,"gun/release")
+		var prior_seat:=Capture.spatial_handle(stage,"gun/seat")
 		var capture:=Capture.begin_shot_capture()
-		for i in 30:await physics_frame
+		var heard:=false
+		for i in 60:
+			await physics_frame
+			if Capture.spatial_handle(stage,"gun/release",view.node.global_position,.5)>prior_release:
+				heard=true
+				break
+		for i in 8:await physics_frame
 		var peak:=Capture.finish_shot_capture(capture)
-		check(peak>.00001 and is_instance_valid(avatar._reload_audio) and is_instance_valid(avatar._reload_audio.reload_voice) and avatar._reload_audio.reload_voice.get_parent()==view.node,"remote reload plays at the visible actor, mixer peak "+str(peak))
+		check(heard and peak>.00001,"remote magazine release plays at the visible actor, mixer peak "+str(peak))
 		var stop:Dictionary=provider.reload_pose(state.profile,slot,9,revision,false)
 		check(stop.ok and avatar.human.px9!=null and avatar.human.px9.motion.current_action not in ["reload","reload_empty"],"interruption ends the observer reload")
-		check(is_instance_valid(avatar._reload_audio) and is_instance_valid(avatar._reload_audio.reload_voice) and not avatar._reload_audio.reload_voice.playing,"interruption stops the observer reload audio")
+		for i in 75:await physics_frame
+		check(Capture.spatial_handle(stage,"gun/seat")<=prior_seat,"interruption cancels the later remote magazine cue")
 	var result:Dictionary=provider.reload_item(state.profile,slot,9,revision)
 	check(result.ok and result.get("loaded9")==15 and original==game.player_hud.inventory.snapshot().revision,"guest reload debits only the private profile · "+str(result.get("reason","")))
 	check(not provider.reload_item(state.profile,slot,9,revision).ok,"stale guest reload cannot double spend")
@@ -1339,7 +1349,6 @@ func ram_sample(stage:String)->void:
 
 func run()->void:
 	ProjectSettings.set_setting("terraforest/impact_effects_settings_path","")
-	ProjectSettings.set_setting("terraforest/px9_audio_settings_path","")
 	var options=preload("res://addons/world_runtime/session_options.gd")
 	options.set_arguments(options.arguments()+PackedStringArray(["--ground-cover"]))
 	game=load("res://demo/world.tscn").instantiate();game.temporary_world=true;root.add_child(game)

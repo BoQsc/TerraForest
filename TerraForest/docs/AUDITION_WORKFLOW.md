@@ -1,4 +1,8 @@
-# Live sound audition workflow
+# Live sound audition workflow (retired)
+
+Historical listening record for the former mixer. The tools and selections
+below no longer ship. See [Stillwood](../addons/stillwood/README.md) for
+the current sounds and playback workflow.
 
 How we choose and tune game sounds by ear, while the game is running, without
 relaunching for every candidate. Written from the code path that actually runs

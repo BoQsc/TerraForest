@@ -1,20 +1,34 @@
+# SPDX-License-Identifier: 0BSD
 extends SceneTree
-## Flesh material must sound for living entities, not only zombies. A melee hit
-## on a human actor previously fell through to world.break.block, which is a
-## masonry sound. Drive the real break_event so the mapping is what ships.
-
+# Confirm the exact local cue from the gameplay contact path.
 const Attack = preload("res://addons/player_runtime/world_attack.gd")
+const Adapter = preload("res://addons/stillwood/world.gd")
 
-var failures := 0
-func check(ok: bool, label: String) -> void:
-	if ok: print("PASS ", label)
-	else: failures += 1; print("FAIL ", label)
+func _initialize() -> void: run.call_deferred()
 
-func _init() -> void:
-	var attack = Attack.new()
-	check(attack.break_event({"kind": "actor", "material": "other"}) == "flesh.hit", "a struck actor routes to the flesh event")
-	check(attack.break_event({"kind": "tree"}) == "world.break.wood", "trees still break as wood")
-	check(attack.break_event({"kind": "cover", "material": "stone"}) == "world.break.stone", "stone cover still breaks as stone")
-	check(attack.break_event({"kind": "block", "material": "wood"}) == "world.break.wood", "wood blocks still break as wood")
-	print("ACTOR_FLESH_MATERIAL failures=%d" % failures)
-	quit(1 if failures > 0 else 0)
+func run() -> void:
+	var adapter := Adapter.new()
+	adapter.name = "WorldAudio"
+	root.add_child(adapter)
+	adapter.audio = Adapter.Stage.new()
+	adapter.add_child(adapter.audio)
+	if not adapter.audio.prepare():
+		quit(1)
+		return
+	var attack := Attack.new()
+	attack.game = root
+	var failures := 0
+	for row in [["actor","other","fight/strike"],["zombie","other","fight/strike"],
+			["tree","wood","work/chop"],["cover","stone","work/pick"],
+			["block","wood","work/hammer"],["model","metal","work/metal"]]:
+		adapter.audio.clear()
+		attack.break_sound({"kind":row[0],"material":row[1]})
+		var first = adapter.audio._channels[0]
+		if not first.handle or first.key!=row[2]:
+			failures += 1
+			printerr("FAIL contact ",row[0]," expected ",row[2]," got ",first.key)
+	adapter.audio.clear()
+	adapter.queue_free()
+	await create_timer(.2).timeout
+	print("ACTOR_FLESH_MATERIAL failures=",failures)
+	quit(1 if failures else 0)

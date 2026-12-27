@@ -2,72 +2,58 @@
 
 ## Stillwood, 27 December 2026
 
-[Stillwood](../addons/stillwood/README.md) is the independent survival sound
-library and default playback system. Its 78 actions use 189 one-shots and seven
-loops. The axe contacts are provisionally accepted. The tree fall is approved.
-Both come from Dry Timber and stay lossless in the engine. The rest of the
-library awaits listening feedback. A separate blade slash was omitted.
+[Stillwood](../addons/stillwood/README.md) is the only gameplay audio system.
+Its library holds 196 edits for 78 actions, including 189 one-shots and
+seven loops. The axe cuts are provisionally accepted and the tree fall is
+approved. The rest of the library still needs listening feedback. Night and
+rain are manual audio previews until the world supplies those conditions.
 
-Start a world normally for Stillwood. The [guide](../addons/stillwood/README.md)
-covers the actions and manual ambience previews. Use `-- --legacy-audio`
-for a comparison with the old system or `-- --no-audio` for silence.
-The rejected TerraSound trial, its switch,
-media, source files and credit entry have been removed.
+### Starting a session
 
-### Verification and cost
+Enter a world normally. The Audio page preserves volume and mute preferences.
+`--no-audio` or `terraforest/audio=false` skips the mixer entirely.
+No save migration is needed. The game ignores old pack assignments.
 
-The Stillwood test passed 2,252 checks. All 196 streams were selected for
-playback. The second integration pass added 23 actions with 52 variants.
-In total, 76 actions with 194 clips follow gameplay or environmental inputs.
-Night and rain are audio-only choices in the Audio page and default off.
-The game does not currently supply weather or day/night state. Link these
-controls to real conditions if those systems arrive.
+The former addon, pack loader, audition tools, example mod, separate
+weapon players, recordings, archive and comparison switch were removed.
+The footstep timing helper moved with its Godot resource identity to
+[world runtime](../addons/world_runtime/footstep_cadence.gd). [Historical
+evidence and notices](evidence/audio_runtime/README.md) stay outside exports.
 
-Checks used an in-memory host plus native inventory, pickup, crafting and
-consumption transactions. Water transfer results used a test double.
-The tests cover independent ambience controls, interrupted actions,
-remote inventory isolation, material responses, voice selection, loop
-limits and resets. The ground pickup fixture originally lacked the current
-boulder and ownership interfaces. After adding them, all 31 checks passed,
-including the successful hand pickup signal. Player survival passed 31.
-The production audio test passed 52, player life passed 19 and door
-component reported no failures.
+Close actions, remote players and infected actors share one voice budget.
+The mine's shift bell keeps its native waveform. Stillwood prepares it when
+the mine becomes resident and plays it on Effects. The bell animation and
+AI hearing remain gameplay events even if the player mutes the game.
 
 ### Populated island comparison
 
-One session choice controls world audio and combat. Normal play skips
-the original weapon banks and the old audition logger. The two paths
-share world observations and volume settings. No save format changed.
+After removal the protected read-only M05 test followed the same 48
+positions (hash 3085495804) and actor states (4098102462). Six zombies
+were active after resuming simulation. All 200 accelerated starts and
+32 paced actions played. The first pass captured 266,240 stereo frames
+with peak 0.468, zero drops and no lost frames. The world integration
+test passed 16 checks and the silent launch passed three. All 4,265
+fixture files matched their expected hashes before and after the tests.
 
-On the read-only M05 island, six zombies were active. The matched runs
-covered movement, material sampling, ambience, fire updates, actor calls,
-tree strikes, gunfire and stone hits. The engine mixed sound with no lost
-capture frames or dropped requests. The test stopped normal player
-physics to replay identical positions, then resumed the live world.
-The normal world passed all 16 audio checks, and `--no-audio` passed
-three silence checks. The blast range now tracks the simulation slider.
+The [validation record](STILLWOOD_VALIDATION.md) includes the reproduction
+procedure and the measurements from the earlier default change. The
+historical comparisons below predate removal of the earlier mixer.
 
-The earlier short tests mixed startup and teardown into the CPU figure.
-Seven timed 12-second runs now isolate the playback interval, including
-engine mixing and deferred starts. Median process cycles fell **4.5%**
-and synchronous dispatch cycles fell **28.4%**. The larger bank kept
-119 more live objects at setup but created 211 fewer objects overall
-during setup and used 1,078,197 fewer bytes. Playback created 809
-objects versus 821. Every run served 86 sounds and 72 loop updates.
+The [retirement checks](STILLWOOD_VALIDATION.md#removal-of-the-former-system)
+include the separate, pre-existing barrel-chain fixture failure. Return to
+that fixture when reconciling the standard chain and crater admission rules.
 
-Headless physics intervals varied in both modes. A separate trace
-through the scene queue measured Stillwood's median work at 114–120 µs
-per tick and at most 491 µs before any interval over 20 ms. The source
-of the longer waits remains open. Check pacing during the rendered
-travel pass before drawing conclusions about presentation.
+### Remaining checks
 
-See [measurements and reproduction](STILLWOOD_VALIDATION.md). These are
-audio and headless simulation results. No rendering, streaming or graphics
-settings changed. The development report and scratch budgets remain
-saturated. Record a full-quality travel pass when space is available.
-Packaged playback, end-to-end multiplayer and listening on a physical
-device still need separate checks. The comparisons below document earlier
-iterations and their limitations.
+- Confirm levels, foot placement, surface transitions, loop seams and
+  distance by ear during first-person play. Keep the approved fall.
+- Check full-quality travel on target hardware, dense fire sources,
+  multiplayer and packaged playback when storage admission permits.
+  Headless measurements here cover audio and simulation only.
+- Revisit shoreline materials, obstruction, caves and weather as the
+  game exposes better environment information. Check candidate fairness
+  in dense settlements before changing emitter budgets. Measure memory
+  and decode time again before expanding the resident sound library.
 
 ### Earlier world adapter comparison
 
@@ -188,70 +174,3 @@ bytes. Dispatch took 547/415 ms with 27,644/33,716 net bytes. Whole process
 CPU was 1,625 ms in each, peak working set 150.94/150.29 MB. No GPU work
 was under test. Timing varied across pairs. Total allocation counts, sustained
 mixing, full-world costs, export and listening acceptance remain unverified.
-
-## Legacy audio foundation and first playable slice — 2026-11-03
-
-The following pack, configuration and voice limits apply to `--legacy-audio`.
-
-The optional addon, versioned data-only packs, curated NOX content, surface
-footsteps, forest bed and physical fire loops are implemented. This closes the
-first two stages of the audio proposal within the boundaries below. The full
-world soundscape and listening/performance acceptance remain open.
-
-See the [addon/API/content guide](../addons/audio_runtime/README.md),
-[replacement example](../mods/example_audio/README.md) and
-[engineering evidence](evidence/audio_runtime/README.md).
-
-## Implemented scope
-
-- Optional session attachment; no world-save component or migration.
-- Stable semantic events and caller-owned loop handles; fixed 32+4 voice pools,
-  eight positional-loop cap, priority admission and cancellation-safe beds.
-- Explicit startup configuration, dependencies, replacements, context selection,
-  fallback, repeat avoidance, input limits and atomic external-set rejection.
-- 82 NOX recordings/derivatives, 23 definitions, 4,500,376 encoded bytes; archive,
-  source-member and derivative hashes plus retained CC0 evidence and credits.
-- One-player actual-distance steps with floor/material lookup, bounded native
-  terrain queries, fallback and pause/flight/swim/drive/teleport suppression.
-- Onset correction: 0.15 m lead-in sampled at 60 Hz; material lookup updates a
-  cache without delaying playback. See [footstep delay](../issues/footstep-delay/README.md).
-- Forest-cell/roof-based ambience and bounded existing nearby fire placements,
-  plus visible held torch sound. Mixer controls for addon playback.
-- Held torch level reduced by 6 dB on 2026-11-04, on creation and moving-loop
-  updates; placed-fire levels retain their pack settings. User listening review
-  of the revised mix remains open in the existing listening-acceptance row below.
-
-## Required follow-up
-
-| Requirement | Current limit and reason | Return trigger / evidence needed |
-| --- | --- | --- |
-| Listening acceptance | Levels, cadence, randomization and loop seams have engineering checks but no user listening approval | Play walk/run routes across materials and approach/leave fires; accept or revise recordings and mix |
-| Foot-plant alignment | First slice uses actual distance; authored gait contacts vary across tools | Establish common locomotion/contact events; record synchronized first/third-person walk/run/crouch/landing evidence |
-| Full terrain mapping | Natural surface fallback is grass/rock with explicit materials, water and high-altitude snow; sand/gravel/leaves need richer context | Expose existing authoritative biome/cover context without new per-frame world sampling; verify representative shores, underground and painted terrain |
-| Environment transitions | Forest occupancy uses 128 m renderer cells and one roof probe, so edges/interiors are coarse | Add authoritative environment zones/time/weather context; listening evidence for edge, cave and indoor transitions |
-| Other world adapters | River/stream geometry, vehicle RPM/load, character vocals, doors, tools and combat are later stage work | Connect their existing authoritative events/state to the shared API; verify activation/retirement, repetition, priority and mute |
-| Existing combat mixer | Synthesized combat retains its original pool; the new Audio page currently controls addon playback | Route combat through semantic events with an explicit synthesized fallback; preserve AI hearing and damage timing |
-| Dense emitter scheduling | First slice reuses native collision residency, caps fire candidates at 128 and keeps at most eight loops; candidate ordering is not a globally nearest guarantee | Native region/emitter descriptors and fair bounded selection; demonstrate dense settlements and high-speed travel without whole-world scans or starvation |
-| Obstruction and acoustics | Roof probe only, without wall occlusion or room reverb | Add budgeted cached obstruction/environment policy; compare audible transitions and runtime cost |
-| Larger content libraries | Startup-loaded encoded content has a 48 MiB limit; no streaming cache/eviction | A measured larger library requires it; validate memory, decode load and hitch-free prefetch/retirement |
-| Representative performance | Scoped headless and graphical correctness are not old-laptop or populated travel qualification | Record audio CPU, heap, drops and frame-time deltas on target hardware with dense sources and travel |
-
-Tests do not authorize broad claims about world acoustics or human acceptance.
-Executable/native mods retain the existing explicit trust model; audio data packs
-do not install scripts or native libraries.
-
-## Kaino export boundary — 2026-11-09
-
-The already admitted Kaino WAVs are consumed by the existing custom decoder;
-Godot's WAV importer rejects 211 of their original headers. Their import mode is
-now [Keep File (exported as is)](https://docs.godotengine.org/en/stable/tutorials/assets_pipeline/import_process.html),
-including existing split recordings. All 277 WAV source bytes and inherited
-notices remain unchanged. The selection JSON and CC0 legal text are exported.
-Resource paths remain `res://` through FileAccess so decoding works inside the
-PCK as well as source; loose user paths remain supported.
-
-Export passes with the existing engine and fourteen matching native libraries.
-`reports/performance_changes/pack_contracts_20261109T091454Z/audio_pack_paths`
-passes all five selected sounds in the actual executable; decoded PCM hashes,
-sample rates and channels equal the source check `reports/checks/20261109T085551679602Z`.
-This repairs delivery, not mixing/listening acceptance or new sound adapters.

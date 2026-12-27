@@ -86,6 +86,15 @@ func near(key: String, trim := 0.0) -> int:
 func at(key: String, point: Vector3, trim := 0.0) -> int:
 	return _start(key,point,false,trim,1.0)
 
+func prepare_shift_bell() -> void:
+	if _cues.has("shelter/bell"): return
+	var tone := AudioStreamWAV.new()
+	tone.format = AudioStreamWAV.FORMAT_16_BITS
+	tone.mix_rate = 22050
+	tone.data = ClassDB.instantiate("NativeBlackridge").chime()
+	_cues["shelter/bell"] = {"bus":&"TerraForestEffects","choices":[tone],"last":-1,
+		"db":0.0,"reach":38.0,"priority":85,"loop":false}
+
 func set_blast_reach(metres: float) -> void:
 	# Only new voices inherit the current barrel simulation radius.
 	if is_finite(metres) and metres>0 and _cues.has("fight/blast"):

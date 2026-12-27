@@ -32,8 +32,7 @@ class Host extends Node:
 	var lakes:Dictionary={"water":ClassDB.instantiate("NativeRegionalWater")}
 	var player:=Node3D.new()
 	func _actor_collision_ready(_bounds:AABB)->bool:return false
-class Combat extends "res://addons/player_runtime/combat_world.gd":
-	func play_sound(_point:Vector3,_stream:AudioStream,_gain_db:float=0.0)->void:pass
+const Combat = preload("res://addons/player_runtime/combat_world.gd")
 var failures:=0
 func check(ok:bool,label:String)->void:
 	if not ok:failures+=1

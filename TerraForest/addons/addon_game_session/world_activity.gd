@@ -68,8 +68,8 @@ func present_action(event:Array)->void:
 		if session._server or event[1]!=0 or event[2]!=0 or not event[4] is bool:return
 		var audio:=game.get_node_or_null("WorldAudio")
 		if audio!=null:
-			if event[4]:audio.play_event("zombie.vocal.idle",event[3],false)
-			else:audio.stop_sound("zombie.vocal.idle")
+			if event[4]:audio.infected_idle(event[3])
+			else:audio.stop_infected_idle()
 		return
 	# Only the host knows where the projectile landed. The firing guest
 	# needs this confirmation too, even if it has no remote avatar.

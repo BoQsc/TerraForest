@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: 0BSD
 @abstract
 extends Node3D
-## World observations shared by the two playback implementations.
+## World observations and session controls for Stillwood.
 ## No bank, decoder or mapping file is loaded here.
 const BUSES := ["Effects","Weapons","Ambience","Voices","UI"]
 const DEFAULT_WEAPONS_VOLUME := .37
-const Cadence = preload("res://addons/audio_runtime/footstep_cadence.gd")
+const Cadence = preload("res://addons/world_runtime/footstep_cadence.gd")
 const HELD_TORCH_GAIN_DB := -6.0
 var cadence := Cadence.new()
 var _avatars: Dictionary = {}

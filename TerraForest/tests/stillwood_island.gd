@@ -11,12 +11,6 @@ var probe: RefCounted
 var failed := false
 var fingerprint := ""
 var start := 0
-var fresh := false
-
-class Production extends "res://addons/audio_runtime/world_audio.gd":
-	# Isolate playback from per-user audition overrides and file logging.
-	func reload_mapping(_force := false) -> int: return 0
-	func note(_text: String) -> void: pass
 
 func _initialize() -> void: run.call_deferred()
 
@@ -36,16 +30,14 @@ func run() -> void:
 		printerr("ISLAND expected the pinned M05 root")
 		quit(1)
 		return
-	fresh = "--legacy-audio" not in OS.get_cmdline_user_args()
 	var args := PackedStringArray(["--world-slot="+SLOT,"--snapshot-readonly","--temporary","--no-derived-cache","--ground-cover","--gameplay-construction","--actors","--vehicle-fleet","--zombies"])
-	if not fresh: args.append("--legacy-audio")
 	Options.set_arguments(args,true)
-	if not expect(Options.audio_path()==(ADAPTER if fresh else Options.LEGACY_AUDIO),"session selection"):
+	if not expect(Options.audio_path()==ADAPTER,"session selection"):
 		quit(1)
 		return
 	seed(44017)
 	start = Time.get_ticks_msec()
-	print("ISLAND begin fresh=",fresh," fixture=",fingerprint)
+	print("ISLAND begin fixture=",fingerprint)
 	game = load("res://demo/world.tscn").instantiate()
 	game.temporary_world = true
 	game.background_fps = 60
@@ -65,18 +57,12 @@ func run() -> void:
 		await finish()
 		return
 	var mark := measure()
-	if fresh:
-		current_scene = game
-		root.get_node("WorldSession")._attach_optional_audio()
-		adapter = game.get_node_or_null("WorldAudio")
-		if not expect(adapter!=null and adapter.get_script().resource_path==ADAPTER,"game session selected Stillwood"):
-			await finish()
-			return
-		expect(game.combat.pistol_sounds==null and game.combat.impact_audio==null and game.combat.blast_audio==null,"no legacy combat bank")
-	else:
-		adapter = Production.new()
-		game.add_child(adapter)
-		adapter.attach(game)
+	current_scene = game
+	root.get_node("WorldSession")._attach_optional_audio()
+	adapter = game.get_node_or_null("WorldAudio")
+	if not expect(adapter!=null and adapter.get_script().resource_path==ADAPTER,"game session selected Stillwood"):
+		await finish()
+		return
 	adapter.timer.stop()
 	adapter.initialize()
 	report("prepare",mark)
@@ -95,7 +81,7 @@ func run() -> void:
 		if game.zombies.residents.size()>=6: break
 		var around := center+Vector3.RIGHT.rotated(Vector3.UP,float(i%16)*TAU/16.0)*(7.0+floori(i/16.0)*3)
 		if game.zombies.spawn_at(around)!=null: extra+=1
-	print("ISLAND live=",game.zombies.residents.size()," added=",extra," point=",center," terrain=",game.terrain.epoch," combat=",is_instance_valid(game.combat.pistol_sounds))
+	print("ISLAND live=",game.zombies.residents.size()," added=",extra," point=",center," terrain=",game.terrain.epoch," combat=",game.combat.sound_stage==adapter)
 	if expect(game.zombies.residents.size()>=3,"populated encounter"):
 		await exercise(center)
 	await finish()
@@ -126,7 +112,7 @@ func exercise(center: Vector3) -> void:
 		if not ground.is_empty(): route.append(ground.position+Vector3.UP*.025)
 	print("ISLAND route=",route.size()," positions=",hash(route)," actors=",hash(targets)," eye=",eye)
 	if not expect(route.size()==48 and hash(route)==3085495804 and hash(targets)==4098102462,"matching published collision and residents"): return
-	# Settle the trailing startup and streaming work before either comparison.
+	# Let startup and streaming settle before measuring the route.
 	var settle_ticks := 1170 if "--settled-audio" in OS.get_cmdline_user_args() else 270
 	for i in settle_ticks:
 		game.app_focused = true
@@ -199,7 +185,7 @@ func exercise(center: Vector3) -> void:
 		if tick%90==20:
 			var source := p.direction_to(targets[(tick/90)%targets.size()])
 			# Project the actual direction to a fixed audible range across versions.
-			adapter.play_event("zombie.vocal.idle",p+source*9,false)
+			adapter.infected_idle(p+source*9)
 			act+=1
 		if tick%90==44:
 			var before: int = m.played
@@ -209,7 +195,7 @@ func exercise(center: Vector3) -> void:
 			game.combat._shot_sound(p,9)
 			game.combat._present_impact({"position":p+Vector3.FORWARD*3,"normal":Vector3.UP},"stone",false)
 			shot_count+=1
-		if tick%90==70: adapter.stop_sound("zombie.vocal.idle")
+		if tick%90==70: adapter.stop_infected_idle()
 		dispatch[tick] = Time.get_ticks_usec()-began
 		cost += dispatch[tick]
 		var after_cycles: PackedInt64Array = probe.thread_work()
@@ -235,15 +221,12 @@ func exercise(center: Vector3) -> void:
 	dispatch.sort()
 	print("ISLAND direct_max_us=",dispatch[-1]," late_tick_interval_dispatch=",late)
 	times.sort()
-	print("ISLAND playback_cycles=",thread_cycles," chops=",hit_count," host_pistol_pool=",game.combat.audio_pool.size()," ready_objects=",Performance.get_monitor(Performance.OBJECT_COUNT))
+	print("ISLAND playback_cycles=",thread_cycles," chops=",hit_count," ready_objects=",Performance.get_monitor(Performance.OBJECT_COUNT))
 	print("ISLAND mix frames=",frames," signal=",audible," peak=",peak," dispatch_us=",cost," steps=",steps," calls=",act," shots=",shot_count," host_plays=",m.played-starts," drops=",m.dropped-drops," p95_us=",times[341]," max_us=",times[-1]," capture_loss=",capture.get_discarded_frames())
 	AudioServer.remove_bus_effect(0,effect)
 	expect(steps==15 and hit_count==4 and m.dropped==drops,"paced floor and admissions")
-	expect(m.played-starts==(32 if fresh else 24) and shot_count==4 and act==4,"paced action count")
-	if fresh:
-		expect(game.combat.audio_pool.is_empty(),"no legacy combat pool")
-	else:
-		expect(game.combat.impact_audio.played==4 and not game.combat.audio_pool.is_empty(),"separate legacy combat mix")
+	expect(m.played-starts==32 and shot_count==4 and act==4,"paced action count")
+	expect(game.combat.sound_stage==adapter and game.combat.find_children("*","AudioStreamPlayer3D",true,false).is_empty(),"combat uses only the world mixer")
 	expect(frames>0 and audible>0 and is_finite(peak),"nonempty mixer output")
 	game.player.global_position = center
 	game.camera.global_position = center+eye

@@ -141,7 +141,6 @@ static func on_foot(game:Node,entry:Dictionary)->bool:
 # Local dressing is rebuilt from the authoritative journal. Physical supports
 # and the door are ordinary persisted blocks and placements.
 class Shift extends Node3D:
-	var chime:AudioStreamPlayer3D
 	var bell:Node3D
 	var house:Node3D
 	var entry:Dictionary
@@ -227,22 +226,17 @@ class Shift extends Node3D:
 		_box(bell,Vector3(.12,.1,.5),Vector3(0,.29,-.13),Color("714022"))
 		_label(bell,Vector3(1,.81,-.19),"SHIFT BELL   /   WAY OUT",0)
 		_lamp(bell,Vector3(2,.33,.15),Color("ffc162"))
-		chime=AudioStreamPlayer3D.new()
-		var tone:=AudioStreamWAV.new();tone.format=AudioStreamWAV.FORMAT_16_BITS;tone.mix_rate=22050
-		tone.data=ClassDB.instantiate("NativeBlackridge").chime()
-		chime.stream=tone;chime.max_distance=38;chime.unit_size=8
-		if AudioServer.get_bus_index("SFX")>=0:chime.bus="SFX"
-		bell.add_child(chime)
 
 	func refresh(blocks:Node)->void:
 		house.visible=blocks.get_cell(Vector3i(to_global(Vector3(-11.5,1.5,23.5)).floor()))!=0
 		bell.visible=blocks.get_cell(Vector3i(to_global(Vector3(9.5,-4.5,50.5)).floor()))!=0
 
-	func ring()->void:
-		if Time.get_ticks_msec()-last_ring<1200:return
-		last_ring=Time.get_ticks_msec();chime.play()
+	func ring()->bool:
+		if Time.get_ticks_msec()-last_ring<1200:return false
+		last_ring=Time.get_ticks_msec()
 		var motion:=create_tween()
 		motion.tween_property(bell,"rotation:z",.25,.12)
 		motion.tween_property(bell,"rotation:z",-.17,.2)
 		motion.tween_property(bell,"rotation:z",.08,.22)
 		motion.tween_property(bell,"rotation:z",0.,.24)
+		return true

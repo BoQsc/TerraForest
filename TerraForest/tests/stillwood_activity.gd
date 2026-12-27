@@ -32,7 +32,7 @@ func activity() -> void:
 			if tick==80: host.tool_contact({"kind":"tree"},Vector3.ZERO,true)
 			if tick==110: game.player_hud.menu_changed.emit(true)
 			if tick==180: game.player_hud.menu_changed.emit(false)
-			if tick==200: host.play_event("zombie.vocal.idle",Vector3(20,0,0),false)
+			if tick==200: host.infected_idle(Vector3(20,0,0))
 		host.reset_world()
 	print("ACTIVITY frames=24000 us=",Time.get_ticks_usec()-start," net=",OS.get_static_memory_usage()-heap," peak=",OS.get_static_memory_peak_usage()," samples=",game.lakes.samples," plays=",stage.played," drops=",stage.dropped)
 	var passed: bool = stage.played==1100 and stage.dropped==0

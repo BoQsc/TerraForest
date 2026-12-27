@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: 0BSD
 extends Node3D
 signal firearm_impact(target:Dictionary)
-var impact_audio:Node3D
 var sound_stage:Node
 var pistol_trial=preload("res://addons/player_runtime/pistol_trial.gd").new()
 var pistol_reticle:Control
 var sever_random:=RandomNumberGenerator.new()
 const Barrel=preload("res://addons/player_runtime/combat_barrel.gd")
 const Durability=preload("res://addons/player_runtime/durability_catalog.gd")
-const SessionOptions=preload("res://addons/world_runtime/session_options.gd")
 const RIFLE:=7
 const AMMO:=221
 const WEAPONS={9:{"title":"PX9 ECLIPSE","ammo":228,"capacity":15,"interval":.22,"speed":170.0,"damage":28,"block_damage":10},7:{"title":"CARBINE","ammo":221,"interval":.4,"speed":180.0,"damage":35,"block_damage":18},8:{"title":"RANGER AR","ammo":223,"interval":.10,"speed":240.0,"damage":24,"block_damage":12}}
@@ -65,28 +63,7 @@ var explosions:=0
 var destroyed_blocks:=0
 var ammo_label:Control
 var integrity_toggle:CheckButton
-var audio_pool:Array[AudioStreamPlayer3D]=[]
-var shot_audio:AudioStreamWAV
-var blast_audio:AudioStreamWAV
-var assault_audio:AudioStreamWAV
-var pistol_sounds:Node3D
-var pistol_audio:AudioStreamWAV
-var reload_audio:AudioStreamWAV
 var restored_support_pending:=true
-func _prepare_original_sounds()->void:
-	impact_audio=load("res://addons/player_runtime/firearm_impact_audio.gd").new()
-	add_child(impact_audio)
-	pistol_sounds=load("res://addons/player_runtime/pistol_sound_trial.gd").new();pistol_sounds.follow_target=game.camera;add_child(pistol_sounds)
-	pistol_sounds.mode_changed.connect(func(_original:bool):
-		for voice in audio_pool:
-			if voice.stream in [pistol_audio,reload_audio,pistol_sounds.SHOT]:voice.stop())
-	var decoder=load("res://addons/audio_runtime/wav_decoder.gd")
-	pistol_audio=decoder.decode("res://addons/audio_runtime/packs/Kaino/1/Pistol Shot 1 - Kaino.wav")
-	reload_audio=decoder.decode("res://addons/audio_runtime/packs/Kaino/1/Magazine Reload 1 - Kaino.wav")
-	game.tool_view.human.handgun_event.connect(func(event:String,_details:Dictionary):
-		if not is_instance_valid(sound_stage) and reload_slot>=0 and pistol_sounds.use_original and event=="magazine_out":pistol_sounds.original_reload(reload_audio,game.camera.global_position))
-	shot_audio=sound(.18,72);blast_audio=sound(.65,38);assault_audio=sound(.13,110)
-
 func prepare(host:Node)->bool:
 	game=host;state=ClassDB.instantiate("NativeCombatState")
 	if game.temporary_world or ProjectSettings.get_setting("terraforest/offscreen_session",false):
@@ -108,8 +85,6 @@ func prepare(host:Node)->bool:
 	holes=preload("res://addons/player_runtime/bullet_holes.gd").new();add_child(holes)
 	game.tool_view.human.rifle_reload_finished.connect(finish_reload)
 	shot_random.randomize()
-	if SessionOptions.audio_path()==SessionOptions.LEGACY_AUDIO:
-		_prepare_original_sounds()
 	var components:Array[Dictionary]=[
 		{"name":"combat","capture":capture,"restore":restore,"validator":state,"empty":state.capture_storage_snapshot()},
 		{"name":"barrel_craters_v1","capture":craters.capture_snapshot,"restore":craters.restore_snapshot,"validator":craters,"empty":PackedByteArray()}
@@ -129,12 +104,6 @@ func restore(bytes:PackedByteArray)->bool:
 	return true
 func add_pistol_controls(menu:CanvasLayer,parent:Node)->void:
 	pistol_trial.add_controls(menu,parent)
-	if not is_instance_valid(pistol_sounds):return
-	var original_sounds:=CheckButton.new();original_sounds.text="PX9 sounds: use original recordings"
-	original_sounds.tooltip_text="Off: new shot 2 and reload 7. On: previous pistol and reload recordings."
-	original_sounds.button_pressed=pistol_sounds.use_original
-	original_sounds.toggled.connect(pistol_sounds.set_original);parent.add_child(original_sounds)
-	pistol_sounds.mode_changed.connect(func(value:bool):original_sounds.set_pressed_no_signal(value))
 func add_controls(menu:CanvasLayer,parent:Node)->void:
 	var chains:=CheckButton.new()
 	chains.name="FastBarrelChains"
@@ -252,9 +221,6 @@ func _local_fire_feedback(weapon:int)->void:
 func _shot_sound(origin:Vector3,weapon:int,local:=true)->void:
 	if is_instance_valid(sound_stage):
 		sound_stage.gunshot(origin,weapon,local)
-		return
-	if not is_instance_valid(pistol_sounds):return
-	play_sound(origin,pistol_sounds.shot(pistol_audio) if weapon==9 else (assault_audio if weapon==8 else shot_audio),pistol_sounds.TRIAL_GAIN_DB if weapon==9 and not pistol_sounds.use_original else 0.0)
 
 func cancel_session_input()->void:
 	_held_slot=-1;_held_item=-1;_aim_held=false
@@ -321,7 +287,7 @@ func present_session_effect(event:Array)->void:
 		"shot":
 			if WEAPONS.has(event[2]):_shot_sound(point,event[2],false)
 		"blast":
-			effects.explosion(point);play_sound(point,blast_audio)
+			effects.explosion(point);_blast_sound(point)
 		"impact":
 			if not event[4] is Dictionary:return
 			var data:Dictionary=event[4]
@@ -347,7 +313,6 @@ func reload()->bool:
 	if not game.tool_view.human.rifle_action("Reload"):return false
 	reload_slot=game.player_hud.active_slot;reload_epoch=game.terrain.epoch;reload_weapon=weapon
 	if session_reload_pose.is_valid():session_reload_pose.call(reload_slot,weapon,reload_revision,true)
-	if weapon==9 and is_instance_valid(pistol_sounds) and not is_instance_valid(sound_stage):pistol_sounds.start_reload(game.camera.global_position)
 	if weapon!=9 and is_instance_valid(sound_stage):sound_stage.reload_action(false)
 	return true
 func finish_reload()->void:
@@ -367,12 +332,10 @@ func finish_reload()->void:
 		if reload_weapon!=9 and is_instance_valid(sound_stage):sound_stage.reload_action(true)
 		if reload_weapon==9:game.tool_view.human.handgun_empty=false
 		game.terrain.changed_since_save=true;game.player_hud.refresh()
-	if is_instance_valid(pistol_sounds):pistol_sounds.stop_reload()
 	reload_slot=-1;reload_weapon=-1
 func cancel_reload(interrupted:bool=true)->void:
 	if interrupted and reload_slot>=0 and session_reload_pose.is_valid():
 		session_reload_pose.call(reload_slot,reload_weapon,reload_revision,false)
-	if is_instance_valid(pistol_sounds):pistol_sounds.stop_reload()
 	reload_slot=-1;reload_weapon=-1
 	if game!=null:game.tool_view.human.cancel_rifle_reload()
 func launch(origin:Vector3,direction:Vector3,weapon:int=RIFLE)->bool:
@@ -466,7 +429,6 @@ func resolve_impact_feedback(target:Dictionary)->void:
 
 func _present_impact(target:Dictionary,material:String,mark:bool)->void:
 	if is_instance_valid(sound_stage):sound_stage.impact(target.position,material)
-	elif is_instance_valid(impact_audio):impact_audio.impact(target.position,material)
 	target.resolved_material=material
 	firearm_impact.emit(target)
 	if holes!=null and mark:
@@ -572,7 +534,7 @@ func _detonate(id:int)->bool:
 		game.zombie_target.receive_zombie_attack(damage);game._show_lake_notice("Blast hit · %d damage"%roundi(damage))
 	game.terrain._record_stage("blast nearby actors",(Time.get_ticks_usec()-measured)/1000.0)
 	measured=Time.get_ticks_usec()
-	effects.explosion(center);play_sound(center,blast_audio);game.zombies.hear_noise(center,96)
+	effects.explosion(center);_blast_sound(center);game.zombies.hear_noise(center,96)
 	game.terrain._record_stage("blast presentation",(Time.get_ticks_usec()-measured)/1000.0)
 	explosions+=1;game.terrain.changed_since_save=true;return true
 
@@ -711,7 +673,6 @@ func clear_transients()->void:
 	destruction_trace.reset()
 	for bullet in projectiles:bullet.view.queue_free()
 	projectiles.clear();detonations.clear();blast_jobs.clear();effects.clear()
-	if is_instance_valid(impact_audio):impact_audio.clear()
 	if holes!=null:holes.clear()
 func _physics_process(delta:float)->void:
 	if game==null:return
@@ -788,24 +749,5 @@ func recover_ignited_barrels()->void:
 	for id:int in barrels.get_ids(true):
 		if game.world_attack.durability.damage("model:%s:%d"%[Barrel.KEY,id],50)>=50 and id not in detonations and detonations.size()<256:detonations.append(id)
 
-func sound(duration:float,frequency:float)->AudioStreamWAV:
-	var stream:=AudioStreamWAV.new();stream.format=AudioStreamWAV.FORMAT_16_BITS;stream.mix_rate=22050
-	var data:=PackedByteArray();data.resize(int(duration*22050)*2);var random:=RandomNumberGenerator.new();random.seed=57
-	for index in data.size()/2:
-		var t:float=index/22050.0;var envelope:=pow(1-t/duration,3)
-		var sample:float=(random.randf_range(-1,1)*.65+sin(t*TAU*frequency)*.35)*envelope*.6
-		data.encode_s16(index*2,int(sample*32767))
-	stream.data=data;return stream
-func play_sound(point:Vector3,stream:AudioStream,gain_db:float=0.0)->void:
-	if stream==blast_audio and is_instance_valid(sound_stage):
-		sound_stage.explosion(point)
-		return
-	if stream==null:return
-	var player:AudioStreamPlayer3D
-	for candidate in audio_pool:
-		if not candidate.playing:player=candidate;break
-	if player==null:
-		if audio_pool.size()>=8:return
-		player=AudioStreamPlayer3D.new();player.bus="TerraForestWeapons";add_child(player);audio_pool.append(player)
-	player.max_distance=barrel_distance if stream==blast_audio else 96
-	player.volume_db=gain_db;player.global_position=point;player.stream=stream;player.play()
+func _blast_sound(point:Vector3)->void:
+	if is_instance_valid(sound_stage):sound_stage.explosion(point)

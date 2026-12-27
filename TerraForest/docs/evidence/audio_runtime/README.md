@@ -1,6 +1,14 @@
 # Audio foundation verification — 2026-11-03
 
-Godot 4.7.2 stable, Windows x86-64. All checks use the real engine.
+Historical evidence only. These checks used Godot 4.7.2 stable on Windows
+x86-64. The recordings, example mod, audition tools and playback code were
+removed after `bd63305e`. [Stillwood](../../AUDIO_STATUS.md) owns playback.
+
+[Retired notices and provenance](retired/) retain the original terms, source
+hashes and edit records. The Kaino library source was
+[the author's collection](https://kaino.dev/library/sfx). File names and
+paths in these records describe the former checkout. The records contain
+no playable media and are excluded from game exports.
 
 - Source catalog/runtime: **41 checks, zero failures**, including cancellation
   before background playback, normal background playback, replacement/removal,
@@ -34,7 +42,7 @@ cancellable handle; pending slots count toward capacity. The regression tests
 cover cancellation before start and normal playback after start. Leak warnings
 fail the check tool. The passing final logs contain no leak warnings.
 
-Run source and PCK checks:
+Commands used for the original source and PCK checks at that revision
 
 ```text
 python tools/check_audio.py --godot <engine-executable>
