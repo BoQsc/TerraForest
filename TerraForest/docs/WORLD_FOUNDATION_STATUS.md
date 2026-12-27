@@ -1,5 +1,10 @@
 ## 2026-12-21 - First-person view comparison
 
+The [stair and held tool checks](../issues/h01-world-controls/README.md#diagonal-stair-entry-and-held-tools)
+cover oblique cottage entry, held chopping and repeated terrain edits with
+the lab active. The exact exterior stair from the report still needs a
+location for a saved-world comparison.
+
 The [paired hand review](../issues/h01-world-controls/README.md#paired-hand-review)
 restored both little pads to 12.43 mm in the isolated study. The user
 approved the [mirrored left hand and revised arm motion](../issues/h01-world-controls/README.md#left-hand-support)

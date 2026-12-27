@@ -9,6 +9,108 @@ func check(ok: bool, label: String) -> void:
 		printerr("FAIL ", label)
 
 func _initialize() -> void:
+	run.call_deferred()
+
+func solid(at:Vector3, size:Vector3)->StaticBody3D:
+	var body:=StaticBody3D.new()
+	var collider:=CollisionShape3D.new()
+	var shape:=BoxShape3D.new()
+	shape.size=size
+	collider.shape=shape
+	body.position=at
+	body.add_child(collider)
+	root.add_child(body)
+	return body
+
+func check_entry(scene:PackedScene)->void:
+	var player:=CharacterBody3D.new()
+	var native:Object=ClassDB.instantiate("NativePlayerMovement")
+	native.configure_body(player)
+	player.collision_mask=15
+	root.add_child(player)
+	var lab=scene.instantiate()
+	lab.mount(player,false,15)
+	check(player.native==null,"mounted lab owns the world capsule")
+	var world:Node=ClassDB.instantiate("NativeBlockWorld")
+	root.add_child(world)
+	world.set_collision_radius(48)
+	world.set_cells(load("res://addons/structures/prefabs/brick_cottage.tres").get_records())
+	world.flush_bakes()
+	var ground:=solid(Vector3(0,-.5,2),Vector3(26,1,24))
+	var rate:=Engine.physics_ticks_per_second
+	Engine.physics_ticks_per_second=60
+	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
+	# Aim across the middle of the first edge, varying the phase at which
+	# the capsule reaches it. A straight walk alone misses side contacts.
+	for offset in [0.,-.045]:
+		ground.position=Vector3(0,offset-.5,2)
+		for i in 3:await physics_frame
+		for deg in [0,30,45,-45,60]:
+			var dir:=Vector3.FORWARD.rotated(Vector3.UP,deg_to_rad(deg))
+			var passed:=0
+			var finish:=Vector3.ZERO
+			var ticks:=ceili(1.38*60./(-dir.z*5.5))+6
+			var moving:=0
+			var start:PackedInt64Array=meter.thread_work()
+			var mem:=OS.get_static_memory_usage()
+			var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)
+			for run in 40:
+				var distance:=.96+.01*(run%10)
+				player.reset_at(Vector3(.5+distance*dir.x/dir.z,offset+.015,7.+distance),0)
+				for t in ticks:
+					player.simulate(1./60.,dir if t>=6 else Vector3.ZERO,false,false,false)
+					moving+=int(player.tread)
+				finish=player.position
+				passed+=int(finish.y>.21 and finish.z<6.9 and player.supported)
+			var end:PackedInt64Array=meter.thread_work()
+			print("ENTRY ",offset," ",deg," pass=",passed," end=",finish," ticks=",ticks*40," treads=",moving,
+				" cycles=",end[0]-start[0]," cpu=",end[1]-start[1]," net=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects,
+				" bytes=",OS.get_static_memory_usage()-mem," peak=",OS.get_static_memory_peak_usage())
+			check(passed==40,"enter first tread at %d degrees from %.3f m"%[deg,offset])
+	# Tilt the approach around the foot of the stairs, as on a graded lot.
+	for grade in [-3.,3.]:
+		ground.rotation.x=deg_to_rad(grade)
+		ground.position=Vector3(0,0,7)-ground.basis.y*.5
+		for i in 2:await physics_frame
+		player.reset_at(Vector3(1.5,.08,8.),0)
+		for tick in 35:
+			player.simulate(1./60.,Vector3(-1,0,-1).normalized() if tick>=12 else Vector3.ZERO,false,false,false)
+		check(player.position.y>.21 and player.position.z<6.9 and player.supported,"enter from %.1f degree grade"%grade)
+	ground.rotation.x=0.
+	ground.position=Vector3(0,-.5,2)
+	var high:=solid(Vector3(8,.16,5),Vector3(4,.32,2))
+	var step:=solid(Vector3(-8,.125,5),Vector3(4,.25,2))
+	var ceiling:=solid(Vector3(-8,2.05,5.5),Vector3(4,.2,3))
+	for hz in [60,120]:
+		Engine.physics_ticks_per_second=hz
+		await process_frame
+		for i in 2:await physics_frame
+		check(is_equal_approx(player.get_physics_process_delta_time(),1./hz),"matching sweep and slide timestep")
+		for x in [8.,-8.]:
+			player.reset_at(Vector3(x,.015,7.),0)
+			for tick in hz/2:
+				await physics_frame
+				player.simulate(1./hz,Vector3(-1,0,-1).normalized() if tick>=6 else Vector3.ZERO,false,false,false)
+			print("GUARD ",hz," x=",x," end=",player.position)
+			check(player.position.z>6. and player.position.y<.05,"oblique 32 cm step or ceiling blocks passage")
+		for mode in ["walk","crouch","sprint"]:
+			var speed:=2.6 if mode=="crouch" else (9.9 if mode=="sprint" else 5.5)
+			player.reset_at(Vector3(1.5,.015,8.),0)
+			for tick in 6+ceili(1.9*hz/speed):
+				await physics_frame
+				player.simulate(1./hz,Vector3(-1,0,-1).normalized() if tick>=6 else Vector3.ZERO,mode=="sprint",false,mode=="crouch")
+			print("MODE ",hz," ",mode," end=",player.position)
+			check(player.position.y>.21 and player.position.z<6.9 and player.supported,"diagonal entry %s %d"%[mode,hz])
+	Engine.physics_ticks_per_second=rate
+	ceiling.free()
+	step.free()
+	high.free()
+	lab.unmount()
+	player.free()
+	world.free()
+	ground.free()
+
+func run() -> void:
 	var folder := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--check-evidence-dir="): folder = arg.trim_prefix("--check-evidence-dir=")
@@ -68,6 +170,7 @@ func _initialize() -> void:
 			check(selection.open(PackedStringArray(["--player-view=" + id]), path) == null, "reject explicit missing view " + id)
 	if "lab" in selection.installed:
 		var scene:=selection.create("lab").character_scene
+		if "--world-hands" in OS.get_cmdline_user_args():await check_entry(scene)
 		var lab=scene.instantiate()
 		lab.settings_path=path
 		lab.survivor=true

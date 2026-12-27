@@ -154,9 +154,9 @@ func ray(a:Vector3,b:Vector3) -> Dictionary:
     return get_world_3d().direct_space_state.intersect_ray(_ray)
 
 # The swept capsule can touch a steep corner even on level stairs. Ascending
-# requires a flat tread under the leading rim on that same static body.
+# requires a flat tread at the contacted edge on that same static body.
 # Descending requires a nearby landing just beyond the contacted edge.
-func _world_step(contact:int, end:Vector3, displacement:Vector3, dy:float) -> bool:
+func _world_step(contact:int, end:Vector3, displacement:Vector3, dy:float, hit_normal:Vector3) -> bool:
     if displacement.length_squared()>.25: return false
     var rid:=_bump.get_collider_rid(contact)
     if not rid.is_valid() or PhysicsServer3D.body_get_mode(rid)!=PhysicsServer3D.BODY_MODE_STATIC: return false
@@ -169,7 +169,15 @@ func _world_step(contact:int, end:Vector3, displacement:Vector3, dy:float) -> bo
         var landing:=ray(top,top-Vector3.UP*(S.STEP+margin*3.0))
         return not landing.is_empty() and landing.normal.y>=.999 and landing.position.y<=end.y+margin \
             and PhysicsServer3D.body_get_mode(landing.rid)==PhysicsServer3D.BODY_MODE_STATIC
-    var rim:=end+displacement.normalized()*S.RADIUS
+    # At an oblique approach the leading rim can still be over the
+    # ground when the side of the capsule hits the riser. Probe just
+    # inside that edge on the body we actually swept.
+    var inward:=Vector3(-hit_normal.x,0,-hit_normal.z)
+    var rim:Vector3
+    if inward.dot(displacement)>0.0:
+        rim=_bump.get_position(contact)+inward.normalized()*.02
+    else:
+        rim=end+displacement.normalized()*S.RADIUS
     rim.y=base+S.STEP+margin
     var hit:=ray(rim,rim-Vector3.UP*(S.STEP+margin))
     if hit.is_empty() or hit.rid!=rid or hit.normal.y<.999: return false
@@ -211,7 +219,7 @@ func _follow_tread(displacement:Vector3) -> bool:
     var world_step:=false
     if not tagged and (not was_tread or _step_body.is_valid() or best<.999 or dy>.008):
         if absf(dy)<=margin*2 and best>=.999: return false
-        if not _world_step(contact,end,displacement,dy): return false
+        if not _world_step(contact,end,displacement,dy,hit_normal): return false
         world_step=true
     # Check clearance only for candidates that actually reached a tread.
     if test_move(initial,rise,null,margin): return false

@@ -1,3 +1,5 @@
+[Lab stairs and held tools](h01-world-controls/README.md#diagonal-stair-entry-and-held-tools) · Diagonal cottage entry and sustained chopping and digging pass. The reported building remains unidentified.
+
 [Left hand support](h01-world-controls/README.md#left-hand-support) · User approved the mirrored 05B hand and revised arm motion for the opt-in bucket and food study.
 
 [Paired hand review](h01-world-controls/README.md#paired-hand-review) · Both little pads retain their source thickness in the opt-in study. Support review remains open.

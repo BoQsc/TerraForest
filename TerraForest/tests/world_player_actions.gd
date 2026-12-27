@@ -253,6 +253,76 @@ func test_tree(id:String)->void:
 	shot(id+"-felled")
 	if lab and not folder.is_empty() and "--tree-only" in args:save_clip("harvest",70)
 
+func hold_button(down:bool)->void:
+	var button:=InputEventMouseButton.new()
+	button.button_index=MOUSE_BUTTON_LEFT
+	button.pressed=down
+	button.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
+	Input.parse_input_event(button)
+	Input.flush_buffered_events()
+	check(Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)==down,"in-engine hold state")
+
+# One press through the real world physics loop. Release during the final
+# swing, then wait through another full recovery to detect buffered repeats.
+func sustained_use(item:int, count:int, origin:Vector3)->void:
+	if not check(equip(item),"held tool"):return
+	var attack=game.world_attack
+	var tree:Dictionary={}
+	game.player.global_position=origin
+	if item==2:
+		tree=live_tree()
+		if not check(not tree.is_empty(),"hold on a resident trunk"):return
+	else:
+		orient(origin+Vector3.UP*1.64,origin+Vector3.FORWARD*.94)
+	settle()
+	if not check(attack.target().get("kind")==("tree" if item==2 else "terrain"),"aim before hold"):return
+	var used:=wear()
+	var reward:=amount(102)
+	var rev:int=game.terrain.native_revision
+	var first:int=attack.sequence
+	var hits:=results
+	var events:=contacts
+	var at:Transform3D=game.player.global_transform
+	var camera:Transform3D=game.camera.transform
+	attack.next_attack=0
+	game.app_focused=true
+	hold_button(true)
+	check(attack.sequence==first+1,"one press starts one swing")
+	var released:=false
+	var ticks:=0
+	var last_draw:=Engine.get_frames_drawn()
+	cost.start_cost()
+	for frame in (count+1)*90:
+		# The world package clock rejects calls outside a physics frame.
+		await physics_frame
+		game.app_focused=true
+		# Keep the original aim while the real terrain below it is excavated.
+		game.player.global_transform=at
+		game.player.velocity=Vector3.ZERO
+		game.camera.transform=camera
+		game.physics_cpu_ms=-1.
+		cost.begin_tick()
+		game._physics_process(DT)
+		tick()
+		cost.end_tick()
+		ticks+=int(game.physics_cpu_ms>=0.)
+		if not released and (attack.sequence>=first+count or frame==count*90):
+			hold_button(false)
+			released=true
+		if Engine.get_frames_drawn()!=last_draw:
+			last_draw=Engine.get_frames_drawn()
+			cost.sample_draw()
+	check(ticks==(count+1)*90,"world processed every held input tick")
+	cost.log_cost("WORLD_HELD_COST "+str(item))
+	print("WORLD_HELD tool=",item," ticks=",ticks," starts=",attack.sequence-first," contacts=",contacts-events,
+		" hits=",results-hits," wear=",wear()-used," wood=",amount(102)-reward," edits=",game.terrain.native_revision-rev)
+	check(attack.sequence-first==count and contacts-events==count and attack.pending.is_empty() and not attack.queued_click,"hold repeats and release stops tool "+str(item))
+	check(results-hits==count and wear()-used==count,"one impact and wear per held swing "+str(item))
+	if item==2:
+		check(game.ecosystem.harvest_state.contains(tree.id) and amount(102)-reward==8,"one hold fells a tree")
+	else:
+		check(game.terrain.native_revision-rev>=count and not game.has_waiting_mining_strike(),"held shovel commits both edits")
+
 func settle(count:=40)->void:
 	game.app_focused=true
 	game.player_view.set_process(false)
@@ -1563,6 +1633,10 @@ func run()->void:
 			await test_tree("original")
 			game.player.global_position=origin
 			await test_tree("lab")
+			if not blocked and not failures and folder.is_empty():
+				await sustained_use(2,3,origin)
+				await sustained_use(5,2,origin)
+				game.player.global_position=origin
 			if not blocked and "--tree-only" not in args and not failures:
 				await exercise_tools(origin)
 				await dig(origin)

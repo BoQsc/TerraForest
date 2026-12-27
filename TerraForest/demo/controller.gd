@@ -661,11 +661,11 @@ func _physics_process(delta: float) -> void:
 		if not floor_hit.is_empty():
 			player.position.y = floor_hit["position"].y + 0.08
 			needs_floor_spawn = false
-	var input: Vector3 = controls.direction() if app_focused and _movement_input_available() else Vector3.ZERO
+	var moving:=app_focused and _movement_input_available()
+	var input: Vector3 = controls.direction() if moving else Vector3.ZERO
 	input_vector = input
 	if character_driver!=null and not fly:
 		var before:=player.position
-		var moving:=app_focused and _movement_input_available()
 		var delta_path:Vector3=character_driver.travel(input,controls.sprint())
 		terrain.travel_velocity=delta_path
 		var ahead:=before+delta_path.normalized()*maxf(2.0,delta_path.length()*delta)
@@ -683,6 +683,10 @@ func _physics_process(delta: float) -> void:
 			crouched=character_driver.crouching()
 			player.position=player.position.clamp(Vector3(2,1.1,2),Vector3(1998,600,1998))
 		planar_speed=Vector2(player.position.x-before.x,player.position.z-before.z).length()/maxf(delta,.000001)
+		# A mounted motor replaces movement only. The world still owns
+		# held tools, swing recovery and queued terrain contacts.
+		if (moving and Input.get_mouse_button_mask()!=0) or not preparing_stroke.is_empty() or not stroke_buffer.samples.is_empty():
+			_update_edit(delta)
 		physics_cpu_ms=float(Time.get_ticks_usec()-physics_begin)/1000.0
 		return
 	var speed: float = 9.9 if controls.sprint() else 5.5

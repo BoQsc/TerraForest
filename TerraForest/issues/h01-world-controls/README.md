@@ -5,6 +5,53 @@
 that changed field of view during gameplay and a mannequin that could
 not walk up stairs. The exact building in the report is unknown.
 
+## Diagonal stair entry and held tools
+
+**Reproduced and verified in a temporary world and the cottage fixture,
+2026-12-27.** The player screenshot showed a hatchet at an exterior
+stone stair. The building and terrain coordinates are unknown. No personal
+save was opened. Confirmation at that exact entrance remains open.
+
+* Walk diagonally into the first riser with the lab selected. The capsule
+  can touch the edge at its side while the ray along the travel direction
+  still sees the ground. The [motor](../../addons/addon_character_calibration/motor.gd)
+  now checks 2 cm inside the contacted edge on the same static body. The
+  30 cm rise, overhead clearance and forward sweep still apply.
+* Hold left mouse on a tree with the hatchet or on soil with the shovel.
+  The mounted [controller](../../demo/controller.gd) used to return before
+  the world polled the held button. It now runs the same tool update for
+  held input and outstanding terrain strokes. Only fresh presses can
+  buffer a click. Release lets the active swing finish.
+
+Use the protected runner with `--world-hands --addon-defaults` after
+the argument separator. Run `player_view_selection` headless and
+`world_player_actions` with `--isolated-render`, requiring `failures=0`.
+These are log-only checks. The gameplay and camera require no test flags.
+
+* [Before 1](../../reports/checks/20261227T212412668474Z/console.log) and
+  [before 2](../../reports/checks/20261227T212440770904Z/console.log)
+  cleared 148/400 approaches each. [After 1](../../reports/checks/20261227T212738737324Z/console.log)
+  and [after 2](../../reports/checks/20261227T213329377069Z/console.log)
+  cleared 400/400 with 1.18–1.27 billion thread cycles for 11,120 ticks,
+  down from 2.58–2.76 billion. The [extended check](../../reports/checks/20261227T213514585673Z/console.log)
+  covers both grades, walk, sprint, crouch, 60 and 120 Hz, a low ceiling
+  and a 32 cm obstacle. The [earlier timing error](../../reports/checks/20261227T213229695468Z/console.log)
+  mixed a 120 Hz sweep with a 60 Hz slide. The test now verifies the engine timestep.
+* [Before 1](../../reports/checks/20261227T213004331377Z/console.log) and
+  [before 2](../../reports/checks/20261227T213053551019Z/console.log)
+  registered one impact per hold. [After 1](../../reports/checks/20261227T213204547922Z/console.log)
+  and [after 2](../../reports/checks/20261227T213340639197Z/console.log)
+  delivered three hatchet contacts, eight wood and two shovel edits.
+  Releasing during the final windup left no queued hit. Across 630 ticks
+  the combined runs took 764–790 million cycles and 2.97–2.99 s of GPU time
+  within the original ranges of 710–924 million and 2.61–3.28 s.
+  Both versions retained 266 net objects and peaked near 689–691 MB.
+  Extra contacts change scene work. Timings describe the whole replay.
+  A [final full replay](../../reports/checks/20261227T213543179724Z/console.log)
+  also passed all 192 checks, including single presses and view switches.
+  The [first test draft](../../reports/checks/20261227T212903723651Z/console.log)
+  called the world outside physics and is excluded from the comparison.
+
 ## Left hand support
 
 ### Mirrored 05B arm and hand
