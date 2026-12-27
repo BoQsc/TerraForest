@@ -6731,6 +6731,11 @@ func hand_review()->void:
 
 
 func run() -> void:
+	if "--crouch-study" in OS.get_cmdline_user_args():
+		await load("res://tests/crouch_study.gd").new().run(self)
+		print("CALIBRATION failures=", failures)
+		quit(1 if failures else 0)
+		return
 	if "--hands-05b" in OS.get_cmdline_user_args():
 		await hand_review()
 		print("CALIBRATION failures=", failures)

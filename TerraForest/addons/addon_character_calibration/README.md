@@ -195,6 +195,13 @@ boot. It reads the local trouser shader when the study human is selected.
 Uncheck **Study Gait** in the study scene for the [previous 5.5 m/s walk](../../issues/h01-world-controls/README.md#normal-speed-full-body-review).
 The cap is omitted in the studio replays only.
 
+For the [third-person crouch study](../../issues/h01-world-controls/README.md#third-person-crouch),
+run `yard.study.tscn` with **Study Gait** enabled and the study survivor
+selected. Use **V** for third person and hold **Ctrl**. Check the stance
+with empty hands on **8** and with the hatchet on **2**. Take a few short
+steps, reverse, release movement while staying low, then stand. **F**
+lowers the arms. The study leaves the motor and camera settings alone.
+
 Approach the survivor at station **1** and step to either side. His
 eyes follow you within a limited angle, with short glances and blinks.
 The playable survivor uses the same eyes in third person. In first

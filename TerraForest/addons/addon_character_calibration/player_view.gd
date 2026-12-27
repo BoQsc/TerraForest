@@ -266,6 +266,7 @@ func reset_pose() -> void:
     # A station warp already raises both arms. Don't replay the previous
     # station's equip, stop or landing on top of that transition.
     if body.carry_pose:body.carry_pose.reset(held_item)
+    if body.crouch_pose:body.crouch_pose.clear()
     body.stride=0.0
     body.reach=0.0
     body.foot_y=[0.0,0.0]

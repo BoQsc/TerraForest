@@ -50,6 +50,12 @@ then raises the knuckle and angles the thumb across the index and middle
 fingers. All four finger positions stay fixed. Review the new profile
 and spacing at rest and in motion.
 
+The [third-person crouch](../issues/h01-world-controls/README.md#third-person-crouch)
+is a study survivor animation. Inspect the staggered stance, bent elbows,
+trailing heel and turn in the yard. Keep the existing gameplay player and
+H01 unchanged. Before promotion, confirm the silhouette in play and repeat
+the cost comparison in the intended host with matched rendering conditions.
+
 The [yard tool poses](../issues/h01-world-controls/README.md#shared-tool-poses)
 now reuse the fitted hatchet grip for all seven rack items. In the study
 yard, check the swing on **2**, point with **L** on **8** and place a block

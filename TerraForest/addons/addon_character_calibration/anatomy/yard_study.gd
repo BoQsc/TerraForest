@@ -13,6 +13,7 @@ var belt:CanvasLayer
 
 func _ready()->void:
 	super._ready()
+	if study_gait:body.crouch_pose=preload("crouch.gd").new(body.parts)
 	if interactive:mount_belt()
 
 func mount_belt()->void:
