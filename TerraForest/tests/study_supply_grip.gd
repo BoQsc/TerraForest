@@ -77,14 +77,15 @@ func check_standard(id:int)->void:
 	_labels[id]=pose
 	test.check(rig.posed(Standard.Form.EMPTY)==opened and rig.posed(Standard.Form.AXE)==fitted,"exact 05B and axe references")
 	test.check(item.mesh==c._held_source,"stock mesh "+str(id))
-	test.check(hand==rig.posed(pose),"cached pose "+str(id))
+	test.check(hand==rig.posed(pose,id),"cached pose "+str(id))
 	if id in [230,205,210]:
 		test.check(hand==fitted,"identical axe grip "+str(id))
 		return
-	if _seen.has(pose):
-		test.check(hand==_seen[pose],"reuse pose "+str(id))
+	var cache_key:int=pose|(rig.contact_id(id,pose)<<8)
+	if _seen.has(cache_key):
+		test.check(hand==_seen[cache_key],"reuse pose "+str(id))
 		return
-	_seen[pose]=hand
+	_seen[cache_key]=hand
 	var mat:=hand.surface_get_material(0) as ShaderMaterial
 	test.check(mat==fitted.surface_get_material(0) and mat.get_shader_parameter("palm")!=null,"axe palm material "+str(id))
 	var rest:=opened.surface_get_arrays(0)
@@ -201,7 +202,9 @@ func run(suite:SceneTree,yard:Node)->void:
 		test.rack_key(lab,KEY_3)
 		test.rack_ticks(c,65)
 		var prior:=bread_comparison()
-		if not clock:await bread_views(prior)
+		if not clock:
+			if "--grip-review" in test.args:await review_grips()
+			else:await bread_views(prior)
 	elif not clock:
 		await compare_grips()
 		await capture()
@@ -362,8 +365,6 @@ func contact(id:int)->void:
 	print("GRIP_PAD ",id," ",labels)
 	print("GRIP_TIPS ",id," ",tips)
 
-# An empty slot has to reach the renderer between equips. Otherwise the
-# previous mesh's foreground material can survive unnoticed on the next one.
 # The palm UVs duplicate the seam. Weld indices for the diagnostic only
 # so neighbouring faces sharing an edge cannot count as a skin crossing.
 func _crosses(a:PackedVector3Array,b:PackedVector3Array)->bool:
@@ -402,17 +403,23 @@ func _distance(a:PackedVector3Array,b:PackedVector3Array)->float:
 func _bounds(p:PackedVector3Array)->AABB:
 	return AABB(p[0],Vector3.ZERO).expand(p[1]).expand(p[2])
 
-# Bread's convex support planes include empty space between crusts. Inspect
+# Convex support planes include empty space between features. Inspect
 # the actual rendered surfaces, including the saddle joining the thumb.
-func _bread_contacts(mesh:Mesh,start:int,loaf:Array[PackedVector3Array],bounds:Array[AABB])->Vector4:
+func _thumb_contacts(mesh:Mesh,start:int,surface:Array[PackedVector3Array],bounds:Array[AABB],item_id:=0)->Vector4:
 	var a:=mesh.surface_get_arrays(0)
 	var pts:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
 	var ids:PackedInt32Array=a[Mesh.ARRAY_INDEX]
 	var bind:PackedVector3Array=c.study_hands.current.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var copies:PackedInt32Array=c.study_hands.right_hand()._splits
 	var source:={}
-	for j in range(0,copies.size(),2):source[copies[j]]=copies[j+1]
+	var closed:bool=mesh==c.study_hands.right_hand().axe
+	if closed:
+		var seams:PackedInt32Array=c.body.grip_skin.duplicates
+		for i in seams.size():source[start+Rest.DIGIT+i]=seams[i]
+	else:
+		for j in range(0,copies.size(),2):source[copies[j]]=copies[j+1]
 	var folds:=0
+	var finger_clips:=0
 	var clips:=0
 	var pad:=INF
 	var patch:=0
@@ -425,14 +432,23 @@ func _bread_contacts(mesh:Mesh,start:int,loaf:Array[PackedVector3Array],bounds:A
 		var face:=PackedInt32Array()
 		var thumb:=false
 		var palm:=false
+		var finger:=false
 		for k in 3:
 			var id:int=source.get(ids[j+k],ids[j+k])
 			face.append(id)
 			if id>=start and id<end:thumb=true
-			elif id<start+Fit.FREE-4*Rest.DIGIT and bind[id].x<-.008 and bind[id].y>.005:palm=true
-		if not thumb and not palm:continue
+			elif id<c.body.grip_skin.vertex_count-5*Rest.DIGIT and bind[id].x<-.008 and bind[id].y>.005:palm=true
+			if not closed and item_id and item_id!=218 and (id>=end+Fit.ROOT+1 or (id>=start-3*Rest.DIGIT and id<start)):
+				finger=true
+		if not thumb and not palm and not finger:continue
 		var p:=PackedVector3Array([pts[face[0]]*1000.,pts[face[1]]*1000.,pts[face[2]]*1000.])
 		var box:=_bounds(p)
+		if finger:
+			for k in bounds.size():
+				if box.intersects(bounds[k]) and _crosses(p,surface[k]):
+					finger_clips+=1
+					break
+			if not palm and not thumb:continue
 		for k in cells.size():
 			if not boxes[k].intersects(box):continue
 			if face[0] in keys[k] or face[1] in keys[k] or face[2] in keys[k]:continue
@@ -447,14 +463,16 @@ func _bread_contacts(mesh:Mesh,start:int,loaf:Array[PackedVector3Array],bounds:A
 		var nearest:=INF
 		for k in bounds.size():
 			if not close.intersects(bounds[k]):continue
-			if _crosses(p,loaf[k]):
+			if _crosses(p,surface[k]):
 				clips+=1
 				break
-			if distal:nearest=minf(nearest,_distance(p,loaf[k]))
+			if distal:nearest=minf(nearest,_distance(p,surface[k]))
 		pad=minf(pad,nearest)
 		if nearest<1.:patch+=1
 	test.check(total==496,"entire thumb and seam examined")
-	print("BREAD_CONTACT thumb=",total," skin=",cells.size()," bread=",loaf.size(),
+	if not closed and item_id and item_id!=218:
+		test.check(finger_clips==0,"four supporting fingers clear %d (%d faces)"%[item_id,finger_clips])
+	print("BREAD_CONTACT" if not item_id else "THUMB_CHECK "+str(item_id)," thumb=",total," skin=",cells.size()," surface=",surface.size(),
 		" folds=",folds," clips=",clips," pad_mm=",pad," pad_faces=",patch)
 	return Vector4(folds,clips,pad,patch)
 
@@ -473,8 +491,8 @@ func bread_comparison()->Mesh:
 		loaf.append(p)
 		bounds.append(_bounds(p))
 	var start:int=c.body.open_right_hand().surface_get_array_len(0)-Fit.FREE-Rest.DIGIT
-	var before:=_bread_contacts(prior,start,loaf,bounds)
-	var after:=_bread_contacts(active,start,loaf,bounds)
+	var before:=_thumb_contacts(prior,start,loaf,bounds)
+	var after:=_thumb_contacts(active,start,loaf,bounds)
 	test.check(before.x>0. and before.y>0. and before.z>1. and before.w==0.,"reproduce the old wide-grip fold, penetration and pad gap")
 	test.check(after.x==0. and after.y==0. and after.z>0. and after.z<.35 and after.w>=12.,"smooth junction and contact on the pad")
 	var a:=active.surface_get_arrays(0)
@@ -513,6 +531,8 @@ func bread_comparison()->Mesh:
 	test.check(excluded==0,"keep fingertips, wrist and outer palm fixed")
 	return prior
 
+# An empty slot has to reach the renderer between equips. Otherwise the
+# previous mesh's foreground material can survive unnoticed on the next one.
 func check_requip()->void:
 	for slot:int in [1,9,6,5]:
 		test.rack_key(lab,KEY_1+(slot-1))
@@ -766,3 +786,241 @@ func resources()->void:
 	test.check(woodland==9,"stone and eight plant types")
 	print("HAND_STANDARD items=",_labels.size()," poses=",_seen.size()," max_section_change_mm=",_worst_delta*1000.)
 	print("GRIP_RESOURCES count=",IDS.size()," woodland=",woodland," peak=",peak)
+
+# A single equip drives all six projections. The observer changes its mask,
+# never the animation, to uncover the thumb and web.
+const REVIEW_GROUPS:=[
+	[218,229,217,219],[214,215,216,230],[201,202,203,211],
+	[204,206,207,208],[209,212,205,210],[213,220,224,225],
+	[226,227,301,302],[221,222,223,228],[303,304,305,306],
+	[601,1,2,3],[4,5,6,401]]
+const ANGLES:=[Vector3(.1,-.28,-1),Vector3(-1,.37,-.13),Vector3(-.08,.12,1),
+	Vector3(1,.05,-.2),Vector3(-.15,1,-.31)]
+const REVIEW_SIZE:=Vector2i(336,224)
+
+func _grid(cols:int,rows:int,size:Vector2i)->Image:
+	var page:=Image.create_empty(cols*(size.x+4)-4,rows*(size.y+4)-4,false,Image.FORMAT_RGBA8)
+	page.fill(Color("132023"))
+	return page
+
+func _review_equip(id:int)->void:
+	if id<=6 or id==401:
+		if lab.supplies:lab.switch_rack()
+		lab.belt.select_belt_slot(6 if id==401 else id-1)
+	else:
+		if not lab.supplies:lab.switch_rack()
+		if id in lab.belt.SAMPLES:lab.belt.select_belt_slot(lab.belt.SAMPLES.find(id))
+		else:lab.belt.show_item(c.action_presenter(),id)
+	test.rack_ticks(c,65)
+	test.check(c.held_item==id and c.body.gripping and item.visible and item.mesh==c._held_source,"stock attachment "+str(id))
+
+# Verify the real attachment after the wrist has settled. Convex support
+# planes cannot distinguish a strap, a stalk and the gap beside it.
+func check_thumb(id:int)->void:
+	var rig=c.study_hands.right_hand()
+	var handle:bool=right.mesh==rig.axe
+	var start:int=c.body.grip_skin.vertex_count-Rest.DIGIT
+	if not handle:
+		start-=Fit.FREE
+		test.check(id==218 or rig.contact_id(id)!=0,"registered thumb placement "+str(id))
+	var points:PackedVector3Array=right.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var area:=AABB(points[start]*1000.,Vector3.ZERO)
+	for i in range(start,start+Rest.DIGIT):area=area.expand(points[i]*1000.)
+	area=area.grow(18.)
+	if not handle and id!=218:
+		for i in range(start-3*Rest.DIGIT,points.size()):area=area.expand(points[i]*1000.)
+	var faces:=item.transform*item.mesh.get_faces()
+	var surface:Array[PackedVector3Array]=[]
+	var boxes:Array[AABB]=[]
+	for j in range(0,faces.size(),3):
+		var tri:=PackedVector3Array([faces[j]*1000.,faces[j+1]*1000.,faces[j+2]*1000.])
+		var box:=_bounds(tri)
+		if not area.intersects(box):continue
+		surface.append(tri)
+		boxes.append(box)
+	var contact:=_thumb_contacts(right.mesh,start,surface,boxes,id)
+	test.check(contact.x==0. and contact.y==0.,"thumb web and object clear "+str(id))
+	if handle:
+		# The thumb locks over the fingers, with no direct pad requirement.
+		test.check(right.mesh==rig.axe,"retain fitted closed hand "+str(id))
+		return
+	var pad:=INF
+	var nail:=INF
+	# Sectors 2–8 carry the pad. Opposite sectors 10–15 face the nail.
+	for ring in range(9,15):
+		for sector in range(2,16):
+			if sector==9:continue
+			var p:=points[start+Fit.ROOT*ring+sector]*1000.
+			for k in boxes.size():
+				if not boxes[k].grow(2.).has_point(p):continue
+				var t:=surface[k]
+				var d:=p.distance_to(on_face(p,t[0],t[1],t[2]))
+				if sector<=8:pad=minf(pad,d)
+				else:nail=minf(nail,d)
+	print("PAD_SIDE ",id," mm=",pad," nail_clear=",nail>1.5)
+	test.check(pad<1. and nail>1.5 and contact.w>0.,"pad, not nail, against "+str(id))
+
+# Recreate the previous pose on the very same wrist and item attachment.
+# The observer hides the item for the last two columns.
+func compare_opposition(skin:int)->void:
+	var rows:=[229,217,219,214,215,201,204,213]
+	var rig=c.study_hands.right_hand()
+	var page:=_grid(4,4,TILE)
+	var layers:=right.layers
+	for j in rows.size():
+		var id:int=rows[j]
+		_review_equip(id)
+		var now:=right.mesh
+		var form:int=c.action_presenter().supplies.carry.form
+		var focus:=right.to_global(Vector3(0,.085,-.033))
+		var wrist:=eye.global_basis.inverse()*right.global_basis
+		right.layers|=skin
+		side.cull_mask=skin
+		for col in 2:
+			right.mesh=now if col else rig.posed(form)
+			await _tile(page,j%4,col,focus,false)
+			var offset:=wrist*Vector3(-1.,.46,.13).normalized()*.358
+			await _tile(page,j%4,col+2,focus,true,offset,TILE,right.global_basis.y)
+		right.layers=layers
+		if j%4==3:_save(page,"thumb-match-"+str(1+j/4))
+
+# Use the live click route and the actual player camera. Keep the whole
+# viewport so that the supporting hand and near-camera parts stay visible.
+func review_actions(skin:int,prop:int)->void:
+	const SIZE:=Vector2i(448,252)
+	var page:=_grid(4,8,SIZE)
+	var open:=_grid(4,8,REVIEW_SIZE)
+	var support:=_grid(4,6,REVIEW_SIZE)
+	const PAIRED:=[2,3,4,5,14,15]
+	var building:bool=lab.bench.enabled
+	lab.bench.enabled=false
+	for j in 16:
+		var id:int=[218,229,217,219,214,215,216,230,1,2,3,4,5,6,401,401][j]
+		if j!=15:_review_equip(id)
+		var mesh:=right.mesh
+		var marks:=[0,18,36,90]
+		for col in 4:
+			if col==1:
+				test.rack_click(lab,MOUSE_BUTTON_RIGHT if j==15 else MOUSE_BUTTON_LEFT)
+				if j>=8:
+					var peak:=roundi(lab._motion.contact*60.)
+					marks=[0,roundi(peak*.6),peak,roundi(lab._motion.duration*60.)+15]
+				test.check(c.action_presenter().active if j<8 else lab._motion.active,"action begins "+str(id))
+			if col:test.rack_ticks(c,marks[col]-marks[col-1])
+			test.check(c.held_item==id and right.mesh==mesh,"same hand through action %d frame %d"%[id,col])
+			for frame in 2:await RenderingServer.frame_post_draw
+			var screen:=test.root.get_texture().get_image()
+			screen.convert(Image.FORMAT_RGBA8)
+			screen.resize(SIZE.x,SIZE.y,Image.INTERPOLATE_LANCZOS)
+			page.blit_rect(screen,Rect2i(Vector2i.ZERO,SIZE),Vector2i(col,j%8)*(SIZE+Vector2i(4,4)))
+			# Look across the web without the item, with the same pose and timing.
+			var layers:=right.layers
+			right.layers|=skin
+			side.cull_mask=skin
+			var axis:=eye.global_basis.inverse()*right.global_basis
+			await _tile(open,j%8,col,right.to_global(Vector3(0,.085,-.033)),true,
+				axis*Vector3(-.25,-.16,-.285),REVIEW_SIZE,right.global_basis.y)
+			right.layers=layers
+			if col==2 and j in PAIRED:await support_views(support,PAIRED.find(j),skin,prop)
+		test.check(not lab._motion.active and not c.action_presenter().active,"return to carry "+str(id))
+		if j%8==7:
+			_save(page,"supplies-use" if j==7 else "tools-use")
+			_save(open,"supplies-hand" if j==7 else "tools-hand")
+	_save(support,"support")
+	lab.bench.enabled=building
+
+func support_views(page:Image,row:int,skin:int,prop:int)->void:
+	var left:MeshInstance3D=c.body.parts.HandL
+	var saved:={}
+	for part in [left,right,item]+item.find_children("*","MeshInstance3D",true,false)+left.find_children("*","MeshInstance3D",true,false):
+		saved[part]=part.layers
+		part.layers|=skin if part==left or part==right else prop
+	var axis:=eye.global_basis.inverse()*left.global_basis
+	var centre_l:=left.to_global(Vector3(0,.085,-.033))
+	for col in 4:
+		side.cull_mask=skin|prop if col%2==0 else skin
+		var offset:=Vector3(.34,-.15,-.26) if col<2 else Vector3(-.36,.1,-.28)
+		await _tile(page,row,col,centre_l,true,axis*offset,REVIEW_SIZE,left.global_basis.y)
+	for part in saved:part.layers=saved[part]
+
+func review_grips()->void:
+	const SKIN:=1<<17
+	const PROP:=1<<18
+	var sky:=Environment.new()
+	sky.background_mode=Environment.BG_COLOR
+	sky.background_color=Color("31414b")
+	sky.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	sky.ambient_light_color=Color("e4edf9")
+	sky.ambient_light_energy=.62
+	side.environment=sky
+	var key:=DirectionalLight3D.new()
+	key.layers=SKIN|PROP
+	key.light_cull_mask=SKIN|PROP
+	key.light_energy=.94
+	side.add_child(key)
+	key.rotation_degrees=Vector3(-42,-33,0)
+	var mask:=side.cull_mask
+	var layers:=right.layers
+	var prop_layers:=item.layers
+	if Standard.fitted:
+		var hand=c.study_hands.right_hand()
+		for form in Standard.FAMILY_CONTACT.size():
+			var base:int=Standard.FAMILY_CONTACT[form]
+			if base:test.check(hand.contact_id(100000,form)==base,"family contact "+str(form))
+	var hand_meshes:={}
+	lab.belt.strip.hide()
+	lab.hud.get_parent().hide()
+	c.eye_target=1.65
+	c.set_fov_override(77)
+	c.look_pitch=deg_to_rad(-21.)
+	c.look_yaw=deg_to_rad(-45.)
+	c.reset_pose()
+	eye.make_current()
+	var current:=0
+	var open:=_grid(5,6,REVIEW_SIZE)
+	var views:=_grid(4,REVIEW_GROUPS.size(),REVIEW_SIZE)
+	for group in REVIEW_GROUPS.size():
+		var sheet:=_grid(5,4,REVIEW_SIZE)
+		var names:=PackedStringArray()
+		for row in 4:
+			var id:int=REVIEW_GROUPS[group][row]
+			names.append(str(id))
+			_review_equip(id)
+			if Standard.fitted:check_thumb(id)
+			right.layers|=SKIN
+			item.layers|=PROP
+			var axis:=eye.global_basis.inverse()*right.global_basis
+			var focus:=right.to_global(Vector3(0,.085,-.033))
+			await _tile(views,group,row,focus,false,Vector3.ZERO,REVIEW_SIZE)
+			var fresh:=not hand_meshes.has(right.mesh)
+			for angle in ANGLES.size():
+				var up:=right.global_basis*(Vector3.FORWARD if angle==4 else Vector3.UP)
+				var offset:Vector3=axis*(ANGLES[angle].normalized()*.398)
+				side.cull_mask=SKIN|PROP
+				await _tile(sheet,row,angle,focus,true,offset,REVIEW_SIZE,up)
+				if fresh:
+					side.cull_mask=SKIN
+					await _tile(open,current%6,angle,focus,true,offset,REVIEW_SIZE,up)
+			if fresh:
+				hand_meshes[right.mesh]=id
+				print("HAND_ROW ",current," item=",id)
+				current+=1
+				if current%6==0:
+					_save(open,"uncovered-"+str(current/6))
+					open.fill(Color("132023"))
+			right.layers=layers
+			item.layers=prop_layers
+		_save(sheet,"held-"+"-".join(names))
+	if current%6:_save(open,"uncovered-"+str(1+current/6))
+	_save(views,"eye-all")
+	if Standard.fitted:await compare_opposition(SKIN)
+	await review_actions(SKIN,PROP)
+	key.free()
+	side.environment=null
+	side.cull_mask=mask
+	lab.belt.strip.show()
+	lab.hud.get_parent().show()
+	if not lab.supplies:lab.switch_rack()
+	test.rack_key(lab,KEY_9)
+	test.rack_ticks(c,65)
+	test.check(c.held_item==0 and not item.visible and right.mesh==c.study_hands.current,"restore empty 05B after all grips")

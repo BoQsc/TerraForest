@@ -2319,6 +2319,117 @@ one loaf took 78 ticks, one debit and 720000 nutrition. Bread used 98.4,
 objects. Concurrent work and varying clocks limit attribution. Keep this
 opt-in until a quiet matched rerun rules out a cost regression.
 
+##### Held item thumb review
+
+Opt-in snapshot, pending cost review and player feedback. The previous
+[supply poses](../../.build/world-hands/20261227T193758333125Z/eye-all.webp)
+kept rotating the thumb from the old palm even after the bread fix.
+The approved bread hand and the fitted hatchet still serve as the controls.
+Use the [study yard](../../addons/addon_character_calibration/yard.study.tscn)
+with `-- --rest-grip --grip-fit`, then **Tab** for supplies. For the control
+replace `--grip-fit` with `--bread-grip`. The user approved bread only.
+
+The [right-hand rig](../../addons/addon_character_calibration/anatomy/hand_standard.gd)
+reuses the 05B loops, textures and bread web. It rotates successive thumb
+sections about their own centres. Shared contacts reuse the same mesh.
+[Item mounts](../../addons/addon_character_calibration/anatomy/palm_item.gd)
+seat the bottle, nails, sheet pieces and rods. The [tool mount](../../addons/addon_character_calibration/anatomy/survivor_hands.gd)
+clears the assembly handle. Original joint and mount data are CC0-1.0,
+fitted with Codex and local numerical measurements of the existing game
+meshes. New code is 0BSD. No new food, tool or character art.
+
+Compare the previous and fitted grips in columns one and two, then the
+same pair with the item hidden in columns three and four.
+[Apple, tin, berries, manual](../../.build/world-hands/20261227T200152535385Z/thumb-match-1.webp) and
+[letter, stone, plant, nails](../../.build/world-hands/20261227T200152535385Z/thumb-match-2.webp) use the same
+camera and current item attachment for both poses. See the [complete
+first-person set](../../.build/world-hands/20261227T200152535385Z/eye-all.webp) in the following row order.
+Each link shows palm, thumb edge, back, little edge and fingertips.
+
+| Held items in row order | IDs |
+| --- | --- |
+| [Bread, apple, tin, berries](../../.build/world-hands/20261227T200152535385Z/held-218-229-217-219.webp) | 218, 229, 217, 219 |
+| [Manual, letter, journal, bottle](../../.build/world-hands/20261227T200152535385Z/held-214-215-216-230.webp) | 214, 215, 216, 230 |
+| [Minerals](../../.build/world-hands/20261227T200152535385Z/held-201-202-203-211.webp) | 201, 202, 203, 211 |
+| [Stems and flowers](../../.build/world-hands/20261227T200152535385Z/held-204-206-207-208.webp) | 204, 206, 207, 208 |
+| [Bushes, grass and twigs](../../.build/world-hands/20261227T200152535385Z/held-209-212-205-210.webp) | 209, 212, 205, 210 |
+| [Nails and loose supplies](../../.build/world-hands/20261227T200152535385Z/held-213-220-224-225.webp) | 213, 220, 224, 225 |
+| [Coil, rods and equipment](../../.build/world-hands/20261227T200152535385Z/held-226-227-301-302.webp) | 226, 227, 301, 302 |
+| [Bags](../../.build/world-hands/20261227T200152535385Z/held-221-222-223-228.webp) | 221, 222, 223, 228 |
+| [Wearable items](../../.build/world-hands/20261227T200152535385Z/held-303-304-305-306.webp) | 303–306 |
+| [Coins, pickaxe, hatchet, hammer](../../.build/world-hands/20261227T200152535385Z/held-601-1-2-3.webp) | 601, 1, 2, 3 |
+| [Assembly tool, shovel, torch, bucket](../../.build/world-hands/20261227T200152535385Z/held-4-5-6-401.webp) | 4, 5, 6, 401 |
+
+The 27 distinct hands without props appear once per pose, in first-use order.
+[218 through 215](../../.build/world-hands/20261227T200152535385Z/uncovered-1.webp),
+[230 through 209](../../.build/world-hands/20261227T200152535385Z/uncovered-2.webp),
+[212 through 226](../../.build/world-hands/20261227T200152535385Z/uncovered-3.webp),
+[227 through 304](../../.build/world-hands/20261227T200152535385Z/uncovered-4.webp) and
+[305, 306, 601](../../.build/world-hands/20261227T200152535385Z/uncovered-5.webp) use the same five viewpoints.
+The log gives exact IDs under `HAND_ROW`.
+
+Read left to right for carry, approach, use and return. Compare
+[supplies](../../.build/world-hands/20261227T200152535385Z/supplies-use.webp) with the [uncovered hand](../../.build/world-hands/20261227T200152535385Z/supplies-hand.webp),
+then [tools](../../.build/world-hands/20261227T200152535385Z/tools-use.webp) with the [uncovered fist](../../.build/world-hands/20261227T200152535385Z/tools-hand.webp).
+The [supporting hand](../../.build/world-hands/20261227T200152535385Z/support.webp) shows two angles, each with
+and without the item, for tin, berries, manual, letter, scoop and pour.
+This pass changes only the carrying hand. See the separate
+[left-hand review](#left-hand-support) for the stiff open supporting palm.
+
+```powershell
+py -3 -B tools/run_godot_check.py world_player_actions --isolated-render --timeout 235 --require "failures=0" -- --world-hands --lab-study-survivor --supply-grip --rest-grip --bread-grip --grip-review --grip-fit --yard-only --world-frames
+```
+
+Omit `--world-frames` for timing, omit `--grip-fit` for the control,
+and substitute `--items-only` for `--yard-only` for world use.
+The [first fit](../../reports/checks/20261227T194541121796Z/console.log)
+missed tin and letter support. The [later trial](../../reports/checks/20261227T200029266714Z/console.log)
+caught one ring finger triangle in the rods. Moving the bundle 0.35 mm
+toward the wrist cleared it. The [final yard](../../reports/checks/20261227T200152535385Z/console.log)
+passed 1,032 checks. The [replay](../../tests/study_supply_grip.gd)
+checked 496 thumb triangles per item. All 44 cleared the tested thumb and
+web crossings. On 34 open holds the nearest sampled pad was within 0.915 mm
+and the tested nail side cleared 1.5 mm. All 33 revised open grips also
+cleared the other four fingers against the attached item at rest. Section
+change was under 0.00005 mm. The ten closed holds reused the axe fist.
+These checks do not certify every internal palm contact or the finger
+interiors of the unchanged bread and handle grips. Multi-part pickups
+such as rods and wearable pairs still move as one stock mesh.
+
+The two controls and two fitted [yard replays](../../tests/study_supply_grip.gd)
+each cover eight equips, eight uses, 864 ticks and camera hash 1089153544.
+The first two runs used 11 open shapes. The last two used 26 over
+the full 37-item rack and resource check. Each rack retained 63,052
+bytes and 17 net objects on equip, then 150,415 bytes and eight net
+objects during use. These are allocation deltas, not transient totals.
+
+| Run | Equip M cycles | Use M cycles | Thread CPU ms | Viewport CPU / GPU ms | Static peak MB | Private / GPU peak MB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Control 1](../../reports/checks/20261227T193548303999Z/console.log) | 20.92 | 421.53 | 109.4 | 294 / 2849 | 219.21 | 1694 / 680 |
+| [Control 2](../../reports/checks/20261227T193732166393Z/console.log) | 22.31 | 504.15 | 140.6 | 357 / 2988 | 219.21 | 1684 / 680 |
+| [Fit 1](../../reports/checks/20261227T200252763245Z/console.log) | 33.20 | 521.87 | 234.4 | 329 / 3664 | 219.46 | 1685 / 662 |
+| [Fit 2](../../reports/checks/20261227T200322403186Z/console.log) | 21.85 | 506.51 | 109.4 | 333 / 3639 | 219.46 | 1680 / 662 |
+
+Yard submissions changed from 143,040 draws and 430,271,292 primitives
+to 143,036 and 430,247,900. The geometry is posed once per cached shape.
+GPU time rose on both replays. The inputs match but concurrent rendering
+and small visibility differences limit attribution. The user requested
+this checkpoint after the higher GPU times were reported. Keep it
+disabled by default pending a quiet interleaved comparison and cache
+measurement.
+
+World manual and bread use took 195.57, 195.71 and 169.60 million cycles
+in [control 1](../../reports/checks/20261227T194743488092Z/console.log),
+[control 2](../../reports/checks/20261227T194827959173Z/console.log) and
+[the candidate](../../reports/checks/20261227T200350978592Z/console.log).
+Thread CPU was 93.75, 140.63 and 140.63 ms, viewport CPU 309, 283 and
+275 ms and GPU 1353, 1352 and 1023 ms. All three drew 171,944 calls and
+596,956,988 primitives. Net objects stayed at zero with 17,628, 12,164
+and 11,996 retained bytes. Static peaks reached 690.82, 690.91 and
+690.97 MB. The candidate passed 184 checks including one debit per use,
+25 XP for reading, nutrition, water and pickup. The existing direct image
+load warning for `general_world.png` still limits export conclusions.
+
 #### World hand actions
 
 **Local editor trial, 27 December 2026.** Original remains the normal

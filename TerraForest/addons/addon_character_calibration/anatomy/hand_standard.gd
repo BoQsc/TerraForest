@@ -42,7 +42,8 @@ const BASE:=[Vector2(21.94,39.14),Vector2(25.61,29),Vector2(6.79,49.8),
 const ROLL:=[-14.,-7.25,-16.75,-30.,-39.]
 const HEEL:=Vector3(-.035,.036,-.004)
 var _study:=OS.get_cmdline_user_args().has("--rest-grip")
-var _bread:=_study and OS.get_cmdline_user_args().has("--bread-grip")
+static var fitted:="--rest-grip" in OS.get_cmdline_user_args() and "--grip-fit" in OS.get_cmdline_user_args()
+var _bread:=fitted or (_study and OS.get_cmdline_user_args().has("--bread-grip"))
 var _web:=PackedInt32Array()
 var _weights:=PackedFloat32Array()
 
@@ -257,7 +258,75 @@ const SADDLE_SKIN:=[
 	Vector3(-.9606,-.1285,.2462),Vector3(-.9105,-.4049,.084),Vector3(-.7121,-.6777,-.1832),
 	Vector3(-.3807,-.8058,-.4535),Vector3(.079,-.7708,-.6322)]
 
-func _seat_thumb(pts:PackedVector3Array,normals:PackedVector3Array)->void:
+# The fingers define the family, the thumb opposes the actual surface.
+# Each row is a change from the bread grip in degrees. Rotation vectors
+# in wrist space follow the metacarpal, proximal and distal sections.
+# Entries that contact the same geometry share the cached hand.
+const SAME_CONTACT:={202:201,203:201,211:201,208:207,216:214,222:221,223:221,228:221}
+const CONTACT:={
+	201:[Vector3(-14.352,-6.705,-1.417),Vector3(-2.558,-9.876,-0.066),Vector3(-6.406,8.6,3.662)],
+	204:[Vector3(31.277,-10.325,8.239),Vector3(-5.614,-0.795,7.068),Vector3(-33.869,5.637,5.733)],
+	206:[Vector3(12.957,-7.917,7.076),Vector3(-7.811,-1.921,5.829),Vector3(-27.045,1.549,4.267)],
+	207:[Vector3(13.294,-7.749,7.072),Vector3(-7.958,-1.978,5.745),Vector3(-27.664,1.187,4.092)],
+	209:[Vector3(20.937,-8.834,8.114),Vector3(-5.243,-1.838,6.745),Vector3(-30.109,3.605,5.363)],
+	212:[Vector3(26.557,-8.713,8.66),Vector3(-7.459,-1.525,6.857),Vector3(-36.555,3.233,4.664)],
+	213:[Vector3(32.868,-4.851,8.223),Vector3(35.505,-5.618,4.926),Vector3(-26.18,5.56,1.74)],
+	214:[Vector3(35.335,-17.046,8.771),Vector3(3.431,-2.87,0.815),Vector3(-25.564,8.471,2.487)],
+	215:[Vector3(43.715,-29.996,16.737),Vector3(5.013,-8.011,-3.542),Vector3(-35.254,11.322,1.661)],
+	217:[Vector3(-10.114,-14.012,-2.905),Vector3(-9.759,0.155,-0.043),Vector3(-11.1,6.401,1.524)],
+	219:[Vector3(40.329,-13.271,10.854),Vector3(-5.174,-0.137,1.087),Vector3(-37.442,7.734,0.842)],
+	220:[Vector3(-15.338,-8.036,-1.031),Vector3(-7.919,-3.401,0.419),Vector3(-4.417,6.763,2.764)],
+	221:[Vector3(-16.553,-6.665,-1.076),Vector3(-8.498,-2.84,0.246),Vector3(-3.727,5.602,2.338)],
+	224:[Vector3(-7.098,17.024,-0.97),Vector3(17.104,-11.259,-5.188),Vector3(4.515,2.942,-0.363)],
+	225:[Vector3(-0.696,-5.667,-3.222),Vector3(-8.754,1.689,-2.12),Vector3(-16.849,3.286,-2.927)],
+	226:[Vector3(-11.349,-6.568,-1.166),Vector3(-2.516,-4.745,-0.041),Vector3(-0.734,4.784,2.304)],
+	227:[Vector3(32.405,34.535,9.652),Vector3(4.292,-11.836,-9.816),Vector3(-12.371,-5.067,1.618)],
+	229:[Vector3(-7.812,0.523,4.134),Vector3(-3.289,-1.541,3.072),Vector3(-5.557,0.054,2.629)],
+	301:[Vector3(-15.864,-5.452,-2.722),Vector3(-10.942,0.798,-1.215),Vector3(-9.955,6.442,-0.078)],
+	302:[Vector3(-15.988,-6.302,-0.033),Vector3(-5.285,-6.166,0.825),Vector3(-1.231,5.651,3.511)],
+	303:[Vector3(-7.272,-6.927,3.568),Vector3(-6.011,-6.759,3.112),Vector3(-13.386,3.538,3.802)],
+	304:[Vector3(-27.557,-8.557,-2.915),Vector3(17.47,-27.762,2.192),Vector3(-11.088,12.735,5.17)],
+	305:[Vector3(-7.785,-10.076,-1.367),Vector3(-4.376,-2.642,0.387),Vector3(-5.127,7.2,2.416)],
+	306:[Vector3(-2.069,0.067,7.447),Vector3(-11.026,1.577,5.78),Vector3(-19.765,-3.823,3.052)],
+	601:[Vector3(0.97,7.971,-0.015),Vector3(5.505,3.757,-0.774),Vector3(4.226,2.504,-1.215)],
+}
+
+# Keep the pad on the opposing side of the same surface. Only override
+# fingers that would enter the item. These use the four JOINTS angles.
+const PAD_ANGLES:={
+	201:{1:Vector4(-0.13,8.88,14.1,-0.35)},
+	206:{0:Vector4(30.97,32.9,32.73,1.4)},
+	207:{0:Vector4(30.8,32.69,32.83,1.48)},
+	209:{0:Vector4(30.31,31.9,33.15,1.7)},
+	212:{0:Vector4(30.75,32.71,33.01,1.41)},
+	214:{0:Vector4(-4.33,-13.21,7.3,-2.91),1:Vector4(-16.26,-30.17,16.1,-0.84),2:Vector4(-28.44,-36.1,21.81,2.82),3:Vector4(4.86,-5.24,7.84,0.05)},
+	215:{0:Vector4(-4.33,-13.21,7.3,-2.91),1:Vector4(-16.29,-30.18,16.13,-0.83),2:Vector4(-28.28,-35.99,21.7,2.77),3:Vector4(-24.15,-44.1,17.11,4.23)},
+	219:{0:Vector4(-4.3,-13.19,7.28,-2.92),1:Vector4(-16.26,-30.17,16.11,-0.84)},
+	220:{2:Vector4(-11.14,2.84,12.09,-1.91)},
+	225:{1:Vector4(1.56,10.44,15.33,-0.24)},
+	226:{1:Vector4(1.19,9.84,15.85,-0.13),2:Vector4(-0.72,4.6,3.52,1.77)},
+	229:{0:Vector4(-1.09,20.04,13.68,1.85),1:Vector4(-0.46,-0.38,-11.2,-0.87)},
+	301:{1:Vector4(-6.29,9.03,18.67,-0.62)},
+	303:{0:Vector4(16.86,24.89,20.97,-3.49),1:Vector4(-0.91,10.56,16.78,0.38)},
+	304:{0:Vector4(9.66,20.26,22.69,0.32),2:Vector4(-12.53,1.32,13.5,-1.22)},
+	601:{2:Vector4(10.95,4.48,11.1,1.65)},
+}
+# New item IDs start from the matching grip family until their surface is
+# measured. ID zero requests the old hand for matched comparisons.
+const FAMILY_CONTACT:=[217,229,0,214,215,224,201,213,225,204,0,0,219]
+
+func contact_id(id:int,form:=Form.EMPTY)->int:
+	if not fitted or id==0:return 0
+	var slot:int=SAME_CONTACT.get(id,id)
+	return slot if CONTACT.has(slot) else FAMILY_CONTACT[form]
+
+static func _opposition(turns:Array,t:float)->Basis:
+	var spin:Vector3=turns[0]*smoothstep(0.,3.4,t)+turns[1]*smoothstep(2.4,6.8,t)+turns[2]*smoothstep(7.,10.5,t)
+	var degrees:=spin.length()
+	return Basis(spin/degrees,deg_to_rad(degrees)) if degrees>.00001 else Basis.IDENTITY
+
+func _seat_thumb(pts:PackedVector3Array,normals:PackedVector3Array,contact:int)->void:
+	var turns:Array=CONTACT[contact] if contact else []
 	for j in SADDLE.size():
 		var vertex:int=SADDLE[j]
 		pts[vertex]+=SADDLE_OFFSET[j]*.001
@@ -265,13 +334,20 @@ func _seat_thumb(pts:PackedVector3Array,normals:PackedVector3Array)->void:
 	var digit:=_digits[4]
 	var joint:Vector3=digit.pivot[0]+THUMB_LINK[0]*.001
 	for k in THUMB_LINK.size():
-		if k:joint+=THUMB_LINK[k]*digit.pivot[k].distance_to(digit.pivot[k-1])
+		if k:
+			# Integrate the centreline at half steps. A section only rotates
+			# about its own centre, so the fingertip cannot stretch.
+			var link:Vector3=THUMB_LINK[k]
+			if contact:link=_opposition(turns,k-.5)*link
+			joint+=link*digit.pivot[k].distance_to(digit.pivot[k-1])
 		var offset:=digit.start+k*digit.step
 		if k==THUMB_LINK.size()-1:
 			pts[offset]=joint
 			normals[offset]=Basis(THUMB_TURN[k-1])*normals[offset]
+			if contact:normals[offset]=_opposition(turns,k)*normals[offset]
 			break
 		var frame:=Basis(THUMB_TURN[k])
+		if contact:frame=_opposition(turns,k)*frame
 		for i in range(offset,offset+digit.step):
 			pts[i]=joint+frame*(pts[i]-digit.pivot[k])
 			if k>=10:normals[i]=frame*normals[i]
@@ -279,6 +355,10 @@ func _seat_thumb(pts:PackedVector3Array,normals:PackedVector3Array)->void:
 	# The first two loops share averaged normals with the palm. Farther up,
 	# derive normals from the adjacent sections until the nail begins.
 	for j in SADDLE_SKIN.size():normals[digit.start+j]=SADDLE_SKIN[j]
+	if contact:
+		var root:=_opposition(turns,1.)
+		for j in range(digit.start+digit.step,digit.start+2*digit.step):
+			normals[j]=root*normals[j]
 	for k in range(2,10):
 		var first:=digit.start+k*digit.step
 		for j in digit.step:
@@ -287,11 +367,12 @@ func _seat_thumb(pts:PackedVector3Array,normals:PackedVector3Array)->void:
 			var across:=pts[first+(j+1)%digit.step]-pts[first+(j+digit.step-1)%digit.step]
 			normals[i]=(pts[i+digit.step]-pts[prev]).cross(across).normalized()
 
-func posed(form:Form)->Mesh:
+func posed(form:Form,id:=0)->Mesh:
 	if form==Form.EMPTY:return empty
 	if form==Form.AXE:return axe
-	if _cache.has(form):return _cache[form]
-	var key:=form
+	var contact:=contact_id(id,form)
+	var key:=int(form)|(contact<<8)
+	if _cache.has(key):return _cache[key]
 	# A corner hold uses the edge pinch with two free fingers. Leave their
 	# original 05B positions intact, including the nails and fingertip pads.
 	var corner:=form==Form.CORNER
@@ -300,9 +381,9 @@ func posed(form:Form)->Mesh:
 	var pts:PackedVector3Array=_arrays[Mesh.ARRAY_VERTEX].duplicate()
 	var normals:PackedVector3Array=_arrays[Mesh.ARRAY_NORMAL].duplicate()
 	var base:=Vector2.ZERO
-	var seat:=form==Form.WIDE and _bread
+	var seat:=(form==Form.WIDE and _bread) or contact!=0
 	if seat:
-		_seat_thumb(pts,normals)
+		_seat_thumb(pts,normals,contact)
 	elif form<BASE.size():
 		base=BASE[form]*(PI/180.)
 		var root:=_digits[4].pivot[0]
@@ -314,6 +395,7 @@ func posed(form:Form)->Mesh:
 			pts[i]=pts[i].lerp(root+delta+axis*(pts[i]-root),w)
 			normals[i]=normals[i].lerp(axis*normals[i],w).normalized()
 	var twist:=deg_to_rad(ROLL[form]) if form<ROLL.size() else 0.
+	var pads:Variant=PAD_ANGLES.get(contact)
 	for i in (2 if corner else 4):
 		var angle:Vector4=JOINTS[form][i]
 		if _study and i==3:
@@ -321,6 +403,7 @@ func posed(form:Form)->Mesh:
 			if form==Form.WIDE:angle.x-=5.
 			if form==Form.THICK_EDGE:angle=Vector4(4,-6,9,0)
 			if form==Form.THIN_EDGE:angle=Vector4(-24,-44,17,4.19)
+		if pads!=null and pads.has(i):angle=pads[i]
 		_digits[i].bend(angle*(PI/180.),pts,normals)
 	if not seat:_digits[4].bend(JOINTS[form][4]*(PI/180.),pts,normals,base,twist)
 	for i in range(0,_splits.size(),2):

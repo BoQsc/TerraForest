@@ -320,6 +320,15 @@ and exactly one of `--yard-only` or `--items-only`. With `--world-frames`
 the yard reserves 2 MiB and the world reserves 1 MiB. Keep matched
 captures and receipts together for review. Movies are excluded.
 
+The full held-item review shares a single approved allowance for controls,
+rejected fits and follow-ups. Its ceilings are 48 MiB above 2,498,117,452
+capture bytes and 8 MiB above 4,326,652,459 report bytes. Add
+`--grip-review` to the isolated bread replay above, with `--grip-fit` for
+the candidate. Reserve 512 KiB per report. With `--world-frames` the yard
+reserves 12 MiB and the world reserves 1 MiB. Keep captures with their
+check receipts for the [visual review](../issues/h01-world-controls/README.md#held-item-thumb-review).
+These limits do not apply to ordinary launches or movies.
+
 ### Third-person action study
 
 The [study survivor action check](../issues/h01-world-controls/README.md#third-person-actions)
