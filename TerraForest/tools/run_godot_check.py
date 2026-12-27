@@ -212,11 +212,12 @@ def crouch_study_check(command):
     engine, args = command[:command.index("--")], command[command.index("--")+1:]
     required = {"--temporary", "--isolated-render", "--yard-review", "--study-survivor",
                 "--survivor", "--crouch-study"}
-    optional = {"--proof", "--no-captures", "--original-crouch", "--gait-regression"}
+    optional = {"--proof", "--no-captures", "--original-crouch", "--gait-regression", "--cuff-review"}
     flags = [arg.split("=", 1)[0] for arg in args]
     return (not set(engine).intersection(required | optional | {"--gpu-profile", "--headless"})
             and len(flags) == len(set(flags)) and required <= set(args)
             and not {"--proof", "--no-captures"} <= set(flags)
+            and ("--cuff-review" not in flags or set(flags).intersection(optional) == {"--cuff-review"})
             and ("--gait-regression" not in flags or
                  ("--no-captures" in flags and "--original-crouch" not in flags))
             and set(args) - {arg for arg in args if arg.startswith(
@@ -359,6 +360,8 @@ def knee_studio_check(command, *, motion=False):
 
 def arm_studio_bytes(command):
     if crouch_study_check(command):
+        if "--cuff-review" in command:
+            return 256 * 1024
         if "--no-captures" in command:
             return 0
         return (2 if "--proof" in command else 8) * 2**20
@@ -865,7 +868,7 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     raise ValueError("Anatomy review requires its isolated study check alone")
                 if {"--hands-05b", "--index-study", "--thumb-study", "--standing-hands", "--punch-study", "--hatchet-study", "--compare-05b", "--pitch-study", "--tool-study", "--carry-only"}.intersection(command) and not hand_pose_check(command):
                     raise ValueError("05B requires the isolated human yard review alone")
-                if {"--crouch-study", "--original-crouch", "--gait-regression"}.intersection(command) and not crouch_study_check(command):
+                if {"--crouch-study", "--original-crouch", "--gait-regression", "--cuff-review"}.intersection(command) and not crouch_study_check(command):
                     raise ValueError("Third-person crouch requires its isolated study review alone")
                 if any(flag in command for flag in ("--arm-review", "--knee-review", "--motion-review", "--anatomy-review", "--hands-05b", "--crouch-study")):
                     extra["scratch_bytes"] = extra.get("scratch_bytes", 0) + arm_studio_bytes(command)

@@ -1,4 +1,4 @@
-[Third-person crouch](h01-world-controls/README.md#third-person-crouch) · The study survivor takes shorter steps and balances with bent arms. Compare empty hands on **8** with the hatchet on **2** while holding **Ctrl**.
+[Third-person crouch](h01-world-controls/README.md#third-person-crouch) · Compare empty hands on **8** with the hatchet on **2** while holding **Ctrl**. Check the [rolled sleeves](h01-world-controls/README.md#crouch-sleeve-alignment) as each elbow swings.
 
 [Study yard tool poses](h01-world-controls/README.md#shared-tool-poses) · Slot **2** swings the hatchet. The other tools use its fitted hand. Try **L** on **8** for pointing, **right-click** at the bench for placement and **7** for scoop and pour. Local animation review and cost comparison remain open.
 
