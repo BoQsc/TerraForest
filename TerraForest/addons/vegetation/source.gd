@@ -1,4 +1,5 @@
 extends RefCounted
+const Buffers = preload("res://addons/tf_runtime/engine/model_buffers.gd")
 var arrays: Array[Array] = []
 var maps: Dictionary = {}
 var source_triangles: int = 0
@@ -12,8 +13,12 @@ const CONSTANT_NEEDLES_ORM_SHA: String = "45b13ba55ff895d5d2069996a4736425e376db
 var constant_needles_orm: bool = false
 
 func map_variant(compact: bool,cpu_only:bool=false)->Dictionary:
-	var cache: Dictionary=maps_compact if compact else maps_reference
-	if not cache.is_empty():return cache
+	var ready: Dictionary = maps_compact if compact else maps_reference
+	if not ready.is_empty():
+		return ready
+	# Keep in-progress images private until every channel is available.
+	var cache := {}
+	var verified := false
 	var info: Dictionary={};var total: int=0
 	for prefix in ["Bark","Needles"]:
 		for channel in ["BaseColor","Normal","ORM"]:
@@ -29,7 +34,7 @@ func map_variant(compact: bool,cpu_only:bool=false)->Dictionary:
 			if image==null:return {}
 			var original_size: Vector2i=image.get_size()
 			var constant: bool=prefix=="Needles" and channel=="ORM" and FileAccess.get_sha256(path)==CONSTANT_NEEDLES_ORM_SHA
-			if constant:constant_needles_orm=true
+			if constant:verified=true
 			if compact and constant:
 				image=Image.create(1,1,false,Image.FORMAT_RGB8)
 				image.fill(Color(1.0,194.0/255.0,0.0,1.0))
@@ -43,6 +48,13 @@ func map_variant(compact: bool,cpu_only:bool=false)->Dictionary:
 			info[key]={"format":image.get_format(),"size":[image.get_width(),image.get_height()],"original_size":[original_size.x,original_size.y],"mipmaps":image.get_mipmap_count(),"bytes":bytes,"constant_verified":constant,"consumed_channels":"RG" if channel!="BaseColor" else "RGBA"}
 			total+=bytes
 			cache[key]=image if cpu_only else ImageTexture.create_from_image(image)
+			if cache[key] == null:
+				return {}
+	if compact:
+		maps_compact = cache
+	else:
+		maps_reference = cache
+	constant_needles_orm = verified
 	source_map_info["compact" if compact else "reference"]=info
 	source_map_info["compact_bytes" if compact else "reference_bytes"]=total
 	return cache
@@ -63,32 +75,32 @@ func publish_maps()->bool:
 			if cache[key] is Image:cache[key]=ImageTexture.create_from_image(cache[key])
 	return maps.size()==6
 
-func open(cpu_only:bool=false) -> bool:
-	var f: FileAccess = FileAccess.open("res://addons/vegetation/data/source.bin",FileAccess.READ)
-	if f==null or f.get_buffer(4).get_string_from_ascii()!="F11M": return false
-	var count: int=f.get_32()
-	if count!=2:return false
-	for part in range(count):
-		var n: int=f.get_32();var ni: int=f.get_32();var material_index: int=f.get_32()
-		if n<1 or n>100000 or ni<3 or ni>1000000 or ni%3!=0 or material_index!=part: return false
-		if f.get_length()-f.get_position()<n*64+ni*4:return false
-		var p: PackedFloat32Array=f.get_buffer(n*12).to_float32_array()
-		var nr: PackedFloat32Array=f.get_buffer(n*12).to_float32_array()
-		var tangent: PackedFloat32Array=f.get_buffer(n*16).to_float32_array()
-		var u: PackedFloat32Array=f.get_buffer(n*8).to_float32_array()
-		var co: PackedFloat32Array=f.get_buffer(n*16).to_float32_array()
-		var ix: PackedInt32Array=f.get_buffer(ni*4).to_int32_array()
-		var positions: PackedVector3Array=PackedVector3Array();var normals: PackedVector3Array=PackedVector3Array();var uv: PackedVector2Array=PackedVector2Array();var colors: PackedColorArray=PackedColorArray()
-		positions.resize(n);normals.resize(n);uv.resize(n);colors.resize(n)
-		for k in range(n):
-			positions[k]=Vector3(p[k*3],p[k*3+1],p[k*3+2]);normals[k]=Vector3(nr[k*3],nr[k*3+1],nr[k*3+2]);uv[k]=Vector2(u[k*2],u[k*2+1]);colors[k]=Color(co[k*4],co[k*4+1],co[k*4+2],co[k*4+3])
-		var a: Array=[];a.resize(Mesh.ARRAY_MAX);a[Mesh.ARRAY_VERTEX]=positions;a[Mesh.ARRAY_NORMAL]=normals;a[Mesh.ARRAY_TANGENT]=tangent;a[Mesh.ARRAY_TEX_UV]=uv;a[Mesh.ARRAY_COLOR]=colors;a[Mesh.ARRAY_INDEX]=ix
-		for index in ix:
-			if index<0 or index>=n:return false
-		arrays.append(a);source_triangles+=ni/3
-	f.close()
-	if not set_compact_source(compact_source,cpu_only):return false
-	return arrays.size()==2 and source_triangles==6592
+func open(cpu_only := false) -> bool:
+	var file := FileAccess.open("res://addons/vegetation/data/source.bin", FileAccess.READ)
+	if file == null or file.get_buffer(4).get_string_from_ascii() != "F11M" or file.get_32() != 2:
+		return false
+	var parts: Array[Array] = []
+	var triangles := 0
+	for part in 2:
+		if file.get_length() - file.get_position() < 12:
+			return false
+		var vertices := file.get_32()
+		var indices := file.get_32()
+		if vertices > 100000 or indices > 1000000 or file.get_32() != part:
+			return false
+		var channels := Buffers.surface(file, vertices, indices)
+		if channels.is_empty():
+			return false
+		parts.append(channels)
+		triangles += indices / 3
+	if triangles != 6592 or file.get_position() != file.get_length():
+		return false
+	file.close()
+	if not set_compact_source(compact_source, cpu_only):
+		return false
+	arrays = parts
+	source_triangles = triangles
+	return true
 
 func mesh(materials: Array[ShaderMaterial]) -> ArrayMesh:
 	var result: ArrayMesh=ArrayMesh.new()

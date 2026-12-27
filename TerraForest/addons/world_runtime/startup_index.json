@@ -626,6 +626,7 @@
   "res://addons/tf_runtime/api/state_provider.gd": [],
   "res://addons/tf_runtime/api/world_queries.gd": [],
   "res://addons/tf_runtime/engine/model_bake.gd": [],
+  "res://addons/tf_runtime/engine/model_buffers.gd": [],
   "res://addons/tf_runtime/engine/model_geometry.gd": [],
   "res://addons/tf_runtime/engine/model_surfaces.gd": [],
   "res://addons/tf_runtime/engine/package_host.gd": [],
@@ -662,11 +663,14 @@
     "res://addons/world_runtime/loading_background.gd"
   ],
   "res://addons/vegetation/assets.gd": [
+    "res://addons/tf_runtime/engine/model_buffers.gd",
     "res://addons/vegetation/source.gd"
   ],
   "res://addons/vegetation/canopy_shadows.gd": [],
   "res://addons/vegetation/forest.gd": [],
-  "res://addons/vegetation/source.gd": [],
+  "res://addons/vegetation/source.gd": [
+    "res://addons/tf_runtime/engine/model_buffers.gd"
+  ],
   "res://addons/vegetation/startup_preparation.gd": [
     "res://addons/vegetation/assets.gd"
   ],
