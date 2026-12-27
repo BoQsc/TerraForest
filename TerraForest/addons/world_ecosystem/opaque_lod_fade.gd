@@ -3,7 +3,6 @@ extends RefCounted
 const Surfaces = preload("res://addons/tf_runtime/engine/model_surfaces.gd")
 # Startup-only construction. Each original index cutoff still retires its costly
 # representation. Only the adjacent tier is added, on the same opaque surface.
-static var shaders:Dictionary={}
 
 static func prepare(arrays:Array,lods:Dictionary,second:bool) -> void:
 	var keys:=lods.keys();keys.sort()
@@ -21,12 +20,6 @@ static func prepare(arrays:Array,lods:Dictionary,second:bool) -> void:
 	arrays[Mesh.ARRAY_TEX_UV2]=tiers
 
 static func finish(mesh:ArrayMesh,authored:Array,lods:Dictionary,material:ShaderMaterial,second:bool) -> void:
-	if not shaders.has(second):
-		var shader:=Shader.new()
-		shader.code=material.shader.code.replace("const bool cover_lod_transition = false;","const bool cover_lod_transition = true;")
-		if second:shader.code=shader.code.replace("const bool cover_lod_far_transition = false;","const bool cover_lod_far_transition = true;")
-		shaders[second]=shader
-	material.shader=shaders[second]
 	var keys:=lods.keys();keys.sort()
 	var first:float=keys[0]
 	var next:float=keys[1] if second else 10000.0

@@ -77,8 +77,143 @@ func moving_cover(camera:Camera3D,full:ArrayMesh,near:ArrayMesh,far:ArrayMesh)->
 	print("COVER_PAGE_US ",JSON.stringify(elapsed)," changes=",changed," modes=",counts.size())
 	for batch in batches:batch.free()
 
+func geometry_stream() -> void:
+	const Geometry = preload("res://addons/tf_runtime/engine/model_geometry.gd")
+	const Impostors = preload("res://addons/tf_runtime/engine/triangle_impostors.gd")
+	var geometry := Geometry.new()
+	var proxies := Impostors.new(true)
+	var levels := {}
+	var base := PackedInt32Array()
+	for i in 2:
+		var a := Vector3.RIGHT * i
+		var b := a + Vector3.RIGHT
+		var c := a + Vector3.UP
+		geometry.triangle(a, b, c, Color.WHITE, Vector2.ZERO, Vector2.RIGHT, Vector2.UP)
+		var indices := geometry.finish_level()
+		if i == 0:
+			base = indices
+		check(indices == PackedInt32Array([3*i, 3*i+1, 3*i+2]), "a level owns only its new triangles")
+		proxies.add(a, b, c, Vector3.BACK, Color.WHITE, Vector3.ONE * i, Vector2.ONE)
+		levels[0.04 if i == 0 else 0.10] = proxies.finish_level()
+	var authored := geometry.channels(base)
+	check(authored[Mesh.ARRAY_VERTEX][1] == Vector3.UP and authored[Mesh.ARRAY_TANGENT].size() == 24,
+			"winding and tangent channels survive both levels")
+	var arrays := proxies.channels()
+	var plain := Surfaces.impostor_layer(arrays, levels, null, false, Impostors.FLAGS)
+	var blend := Surfaces.impostor_layer(arrays, levels, null, true, Impostors.FLAGS)
+	check(plain.arrays[Mesh.ARRAY_INDEX].count(0) == 9 and blend.arrays[Mesh.ARRAY_INDEX].size() == 15
+			and blend.lods[0.04] == levels[0.04] + levels[0.10] and levels[0.04].size() == 6
+			and arrays[Mesh.ARRAY_INDEX] == null, "overlap keeps authored indices and the non-blended variant intact")
+	check(arrays[Mesh.ARRAY_CUSTOM0][19] == 1.0 and arrays[Mesh.ARRAY_TEX_UV2].size() == 8,
+			"the second level keeps its payload and source coordinates")
+	var fit := Impostors.Fit.new()
+	fit.include(Vector3.ZERO, Vector3.UP, Vector3.UP)
+	check(fit.points().is_empty(), "a degenerate group cannot replace the original geometry")
+	fit.include(Vector3.ZERO, Vector3.UP, Vector3.RIGHT)
+	var triangle := fit.points()
+	check((triangle[0] + triangle[1] + triangle[2]).is_equal_approx(Vector3.UP + Vector3.RIGHT),
+			"a fitted proxy preserves the source centroid")
+
+	fit = Impostors.Fit.new()
+	fit.include(Vector3.ZERO, Vector3.RIGHT * 4.0, Vector3.UP)
+	for seed: Vector3 in [Vector3.ZERO, Vector3.FORWARD]:
+		triangle = fit.points(seed)
+		check(triangle.size() == 3 and not (triangle[1] - triangle[0]).cross(triangle[2] - triangle[0]).is_zero_approx(),
+				"a planar model keeps area when a trial axis lies outside its plane")
+	const Detail = preload("res://addons/world_ecosystem/filtered_detail.gd")
+	var mesh := ArrayMesh.new()
+	check(Detail.install_stone(mesh, {"arrays": authored, "lods": {0.03: base}}) == null
+			and mesh.get_surface_count() == 0, "an incompatible shader layout leaves the model to its provider")
+
+func replacement() -> void:
+	var model := ArrayMesh.new()
+	var shape := BoxMesh.new()
+	var opaque := Surfaces.Layer.new(shape.get_mesh_arrays(), {}, StandardMaterial3D.new())
+	var proxy := Surfaces.Layer.new(QuadMesh.new().get_mesh_arrays(), {}, StandardMaterial3D.new())
+	Surfaces.publish(model, opaque, proxy, .045)
+	Surfaces.shadows(model, opaque.arrays, {})
+	model.set_meta("surface_lod_begin", .037)
+	model.set_meta("representation_fade", true)
+	shape.size = Vector3(3, 2, 10)
+	opaque.arrays = shape.get_mesh_arrays()
+	Surfaces.publish(model, opaque, proxy, .06)
+	check(model.custom_aabb == shape.get_aabb() and model.shadow_mesh == null
+			and not model.has_meta("surface_lod_begin") and not model.has_meta("representation_fade"),
+			"a replacement derives fresh bounds and discards the old caster and transition")
+	var bounds := shape.get_aabb().grow(.32)
+	model.custom_aabb = bounds
+	Surfaces.publish(model, opaque, proxy, .07)
+	check(model.custom_aabb == bounds, "a caller can supply explicit replacement bounds")
+	# Revising the same input resource must update every fade feature.
+	const Fade = preload("res://addons/world_ecosystem/opaque_lod_fade.gd")
+	const Transition = preload("res://addons/world_ecosystem/representation_fade.gd")
+	var source := Shader.new()
+	for revision in 2:
+		var marker := "// model %d" % revision
+		source.code = preload("res://addons/world_ecosystem/woodland.gdshader").code + "\n" + marker + "\n"
+		var material := ShaderMaterial.new()
+		material.shader = source
+		var test_mesh := ArrayMesh.new()
+		var levels := {.01: PackedInt32Array([0, 2, 1])}
+		Surfaces.Layer.new(opaque.arrays, levels, material).append_to(test_mesh, levels)
+		Fade.finish(test_mesh, opaque.arrays, levels, material, false)
+		Transition.apply(test_mesh, 3)
+		check(material.shader.code.contains(marker)
+				and material.shader.code.contains("const bool cover_lod_transition = true;"),
+				"combined fade uses the current model source")
+
+func independent_views() -> void:
+	const Woodland = preload("res://addons/world_ecosystem/woodland_mesh.gd")
+	var views: Array[SubViewport] = []
+	var batches: Array[Node] = []
+	var models: Array[ArrayMesh] = []
+	var poses: Array[Transform3D] = [Transform3D.IDENTITY]
+	for i in 2:
+		var view := SubViewport.new()
+		view.size = Vector2i(960, 540)
+		view.own_world_3d = true
+		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		root.add_child(view)
+		views.append(view)
+		var camera := Camera3D.new()
+		view.add_child(camera)
+		camera.current = true
+		var model := Woodland.build(2, true, true, false, true, true, true)
+		models.append(model)
+		var batch: Node = ClassDB.instantiate("NativeStaticBatch")
+		view.add_child(batch)
+		batches.append(batch)
+		check(batch.configure_appearance_fade() and batch.configure_asset("views/fixture", model)
+				and batch.configure_render_streaming(true, 96, 8, 4096, 2, 1024)
+				and Surfaces.configure_batch(batch, model), "each view binds a complete prepared model")
+		batch.set_casts_shadows(false)
+		batch.set_render_focus(Vector3.ZERO)
+		check(batch.upsert_transforms(PackedInt64Array([1]), poses), "both cameras observe the same placement")
+	await settle()
+	var a: ShaderMaterial = models[0].surface_get_material(0)
+	var b: ShaderMaterial = models[1].surface_get_material(0)
+	check(a != b and a.shader == b.shader, "shared program with independent viewer parameters")
+	var snapshot: PackedByteArray = batches[0].capture_snapshot()
+	for step in 3:
+		for i in 2:
+			var near := (i + step) % 2 == 0
+			var camera := views[i].get_camera_3d()
+			camera.position = Vector3(0, .2, 3 if near else 250)
+			models[i].surface_get_material(0).set_shader_parameter("cover_eye", camera.position)
+			batches[i].update_surface_lod()
+			var expected: ArrayMesh = models[i].get_meta("surface_lod_near" if near else "surface_lod_far")
+			check(page_modes(batches[i]) == [expected.get_instance_id()] and batches[i].capture_snapshot() == snapshot,
+					"opposite camera choices preserve the same authoritative snapshot")
+		check(a.get_shader_parameter("cover_eye") != b.get_shader_parameter("cover_eye"), "one camera cannot move the other")
+		await settle()
+	for view in views:
+		view.free()
+
 func run()->void:
 	if DisplayServer.get_name()=="headless":push_error("Rendered buffer verification required");quit(1);return
+	geometry_stream()
+	replacement()
+	await independent_views()
 	var camera:=Camera3D.new();root.add_child(camera);camera.current=true;camera.position=Vector3(2,2,5)
 	var prototype:=BoxMesh.new();var arrays:=prototype.get_mesh_arrays()
 	var full := ArrayMesh.new()

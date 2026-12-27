@@ -17,9 +17,12 @@ func run() -> void:
 	var transforms: Array[Transform3D]=[]
 	for p in [Vector3(4,0,-25),Vector3(4,0,25),Vector3(4,0,0),Vector3(200,0,0)]: transforms.append(Transform3D(Basis.IDENTITY,p))
 	var near:=Vector2i.ZERO;var far:=Vector2i(3,0)
-	ecosystem._samples[near]={"ids":PackedInt64Array([1,2,3]),"transforms":transforms.slice(0,3),"active":PackedInt64Array(),"published":false}
-	ecosystem._samples[far]={"ids":PackedInt64Array([4]),"transforms":transforms.slice(3,4),"active":PackedInt64Array(),"published":false}
-	ecosystem._publish_samples(near);ecosystem._publish_samples(far)
+	# Use the same placement bounds as a streamed owner. Raw samples without
+	# bounds deliberately invalidate every owner on a construction edit.
+	ecosystem._replace_samples(near, PackedInt64Array([1, 2, 3]), transforms.slice(0, 3))
+	ecosystem._replace_samples(far, PackedInt64Array([4]), transforms.slice(3, 4))
+	check(ecosystem._samples[near].has("exclusion_bounds") and ecosystem._samples[far].has("exclusion_bounds"),
+			"both owners prepared their exclusion bounds")
 	check(vegetation.renderer.roots.size()==4 and vegetation.trunk_collision.get_ids().size()==4,"initial renderer and physics roots agree")
 	var untouched: Transform3D=vegetation.renderer.roots[4].t
 	var empty: PackedByteArray=structures.blocks.capture_snapshot()

@@ -68,6 +68,7 @@ func initialize(prepared_assets:RefCounted=null) -> Error:
 	if not ClassDB.class_exists("NativeTreeFall"):GDExtensionManager.load_extension("res://addons/vegetation_runtime/vegetation_runtime.gdextension")
 	falling_trees=ClassDB.instantiate("NativeTreeFall");add_child(falling_trees)
 	if not falling_trees.configure(assets.meshes[0]):return ERR_CANT_CREATE
+	assets.release_upload_geometry()
 	renderer.shadow_reach = shadow_distance
 	ready_to_render = true
 	set_process(true)

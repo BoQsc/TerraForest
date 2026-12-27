@@ -1,4 +1,5 @@
 extends RefCounted
+const Buffers = preload("res://addons/tf_runtime/engine/model_buffers.gd")
 const Source=preload("res://addons/vegetation/source.gd")
 var source=Source.new()
 var meshes: Array[ArrayMesh]=[]
@@ -53,24 +54,53 @@ func material_path()->String:
 func material_payload()->Dictionary:
 	return {"path":material_path(),"source_map_bytes":source.source_payload_bytes,"view_array_bytes":bytes_views,"source_map_info":source.source_map_info,"scope":"Image payload, not measured driver VRAM, frame bandwidth, or watts. Both source variants stay resident during A/B only."}
 
-func array_images(path: String) -> Array[Image]:
-	var f: FileAccess=FileAccess.open(path,FileAccess.READ)
-	if f==null:return []
-	var magic: String=f.get_buffer(4).get_string_from_ascii()
-	if magic!="F11V" and magic!="F11N":return []
-	var w: int=f.get_32();var h: int=f.get_32();var count: int=f.get_32();var stride: int=f.get_32()
-	if w!=128 or h!=256 or count!=320 or stride!=(174764 if magic=="F11N" else 43728) or f.get_length()!=20+count*stride:return []
-	var images: Array[Image]=[]
-	for i in range(count):images.append(Image.create_from_data(w,h,true,Image.FORMAT_RGBA8 if magic=="F11N" else Image.FORMAT_DXT5,f.get_buffer(stride)))
-	f.close();bytes_views+=count*stride;return images
+# All three channels address the same view. Bytes include authored mips.
+const VIEW_SIZE := Vector2i(128, 256)
+const VIEW_COUNT := 320
+const VIEWS := {
+	"color": ["views.color.bin", "F11V", 43728, true, Image.FORMAT_DXT5],
+	"normal": ["views.normals.565", "F12N", 87382, true, Image.FORMAT_RGB565],
+	"depth": ["views.depth.r8", "F12D", 32768, false, Image.FORMAT_R8],
+}
+const DATA := "res://addons/vegetation/data/"
+var prepared_images: Dictionary = {}
 
-static func texture_array(images:Array[Image])->Texture2DArray:
-	if images.is_empty():return null
-	var texture:=Texture2DArray.new()
-	return texture if texture.create_from_images(images)==OK else null
+static func _outline() -> Image:
+	var file := FileAccess.open(DATA + "views.outline.bin", FileAccess.READ)
+	var bytes := 13 * VIEW_COUNT * 16
+	if file == null or file.get_length() != 12 + bytes or file.get_buffer(4).get_string_from_ascii() != "F11E":
+		return null
+	if file.get_32() != 13 or file.get_32() != VIEW_COUNT:
+		return null
+	var pixels := file.get_buffer(bytes)
+	if pixels.size() != bytes:
+		return null
+	return Image.create_from_data(13, VIEW_COUNT, false, Image.FORMAT_RGBAF, pixels)
 
-func array_file(path: String) -> Texture2DArray:
-	return texture_array(array_images(path))
+# Both startup paths use the same schema. The worker keeps CPU images
+# private until take(). Synchronous loading uploads one channel at a time.
+func _read_views(deferred: bool) -> Dictionary:
+	var packet := {}
+	var payload := 0
+	for key: String in VIEWS:
+		var spec: Array = VIEWS[key]
+		var file := FileAccess.open(DATA + spec[0], FileAccess.READ)
+		var images := Buffers.views(file, spec[1], VIEW_SIZE, VIEW_COUNT, spec[2], spec[3], spec[4])
+		if images.is_empty():
+			return {}
+		payload += VIEW_COUNT * int(spec[2])
+		if deferred:
+			packet[key] = images
+		else:
+			packet[key] = Buffers.upload(images)
+			if packet[key] == null:
+				return {}
+	var profile := _outline()
+	if profile == null:
+		return {}
+	packet.outline = profile if deferred else ImageTexture.create_from_image(profile)
+	bytes_views = payload
+	return packet
 
 static func grid() -> Array:
 	var v: PackedVector3Array=PackedVector3Array();var normals: PackedVector3Array=PackedVector3Array();var ix: PackedInt32Array=PackedInt32Array()
@@ -87,74 +117,92 @@ static func polygon() -> Array:
 	for i in range(12):ix.append_array(PackedInt32Array([12,(i+1)%12,i]))
 	var a: Array=[];a.resize(Mesh.ARRAY_MAX);a[Mesh.ARRAY_VERTEX]=v;a[Mesh.ARRAY_NORMAL]=n;a[Mesh.ARRAY_INDEX]=ix;return a
 
-func packed_images12(path: String, magic_expected: String, format: Image.Format, mips: bool, stride_expected: int) -> Array[Image]:
-	var f: FileAccess=FileAccess.open(path,FileAccess.READ)
-	if f==null:return []
-	var magic: String=f.get_buffer(4).get_string_from_ascii()
-	var w: int=f.get_32();var h: int=f.get_32();var count: int=f.get_32();var stride: int=f.get_32()
-	if magic!=magic_expected or w!=128 or h!=256 or count!=320 or stride!=stride_expected or f.get_length()!=20+count*stride:return []
-	var images: Array[Image]=[]
-	for i in range(count):
-		var image: Image=Image.create_from_data(w,h,mips,format,f.get_buffer(stride))
-		if image==null:return []
-		images.append(image)
-	f.close()
-	bytes_views+=count*stride
-	return images
+func prepare_data() -> bool:
+	if not prepared_images.is_empty() or not meshes.is_empty() or not source.open(true):
+		return false
+	prepared_images = _read_views(true)
+	if prepared_images.is_empty():
+		# A synchronous retry must not see the abandoned CPU-only maps.
+		source = Source.new()
+		return false
+	return true
 
-func packed_array12(path: String, magic_expected: String, format: Image.Format, mips: bool, stride_expected: int) -> Texture2DArray:
-	return texture_array(packed_images12(path,magic_expected,format,mips,stride_expected))
-
-var prepared_images:Dictionary={}
-func prepare_data()->bool:
-	# No ResourceLoader, GPU resource creation or live scene access on this path.
-	if not source.open(true):return false
-	prepared_images.color=array_images("res://addons/vegetation/data/views.color.bin")
-	prepared_images.normal=packed_images12("res://addons/vegetation/data/views.normals.565","F12N",Image.FORMAT_RGB565,true,87382)
-	prepared_images.depth=packed_images12("res://addons/vegetation/data/views.depth.r8","F12D",Image.FORMAT_R8,false,32768)
-	if prepared_images.color.is_empty() or prepared_images.normal.is_empty() or prepared_images.depth.is_empty():return false
-	var file:=FileAccess.open("res://addons/vegetation/data/views.outline.bin",FileAccess.READ)
-	if file==null or file.get_buffer(4).get_string_from_ascii()!="F11E" or file.get_32()!=13 or file.get_32()!=320:return false
-	prepared_images.outline=Image.create_from_data(13,320,false,Image.FORMAT_RGBAF,file.get_buffer(13*320*16))
-	return prepared_images.outline!=null
-
-func publish_data()->bool:
-	if prepared_images.size()!=4 or not source.publish_maps():return false
-	color_views=texture_array(prepared_images.color)
-	normal_views=texture_array(prepared_images.normal)
-	depth_views=texture_array(prepared_images.depth)
-	outline=ImageTexture.create_from_image(prepared_images.outline)
-	prepared_images.clear()
-	return color_views!=null and normal_views!=null and depth_views!=null and outline!=null and build_models()
+func publish_data() -> bool:
+	if prepared_images.is_empty():
+		return false
+	var packet := prepared_images
+	prepared_images = {}
+	if not source.publish_maps():
+		return false
+	for key in VIEWS:
+		packet[key] = Buffers.upload(packet[key])
+		if packet[key] == null:
+			return false
+	packet.outline = ImageTexture.create_from_image(packet.outline)
+	return _install(packet)
 
 func set_previous(value: bool)->bool:
 	# Legacy comparison assets are intentionally excluded from the runtime package.
 	return not value
 
 func build() -> bool:
-	if not source.open():return false
-	color_views=array_file("res://addons/vegetation/data/views.color.bin")
-	normal_views=packed_array12("res://addons/vegetation/data/views.normals.565","F12N",Image.FORMAT_RGB565,true,87382)
-	depth_views=packed_array12("res://addons/vegetation/data/views.depth.r8","F12D",Image.FORMAT_R8,false,32768)
-	if color_views==null or normal_views==null or depth_views==null:return false
-	var f: FileAccess=FileAccess.open("res://addons/vegetation/data/views.outline.bin",FileAccess.READ)
-	if f==null or f.get_buffer(4).get_string_from_ascii()!="F11E" or f.get_32()!=13 or f.get_32()!=320:return false
-	outline=ImageTexture.create_from_image(Image.create_from_data(13,320,false,Image.FORMAT_RGBAF,f.get_buffer(13*320*16)));f.close()
-	return build_models()
+	if not meshes.is_empty() or not prepared_images.is_empty() or not source.open():
+		return false
+	return _install(_read_views(false))
 
-func build_models()->bool:
-	for kind in range(5):
+func _install(packet: Dictionary) -> bool:
+	if packet.is_empty() or packet.outline == null:
+		return false
+	color_views = packet.color
+	normal_views = packet.normal
+	depth_views = packet.depth
+	outline = packet.outline
+	# Choose the final material before binding maps or constructing surfaces.
+	# RC4 and GPU5 still use the explicit comparison switches above.
+	if compact_materials != source.compact_source and not source.set_compact_source(compact_materials):
+		return false
+	var needles: String = RC4_SHADERS[1]
+	if compact_materials and source.constant_needles_orm:
+		needles = "res://addons/vegetation/surface6.gdshader"
+	var proxy_shader := load(RC4_SHADERS[2]) as Shader
+	if proxy_shader == null:
+		return false
+	var silhouette := polygon()
+	for kind in 5:
 		var mesh: ArrayMesh
-		if kind==0 or kind==3:
-			var ms: Array[ShaderMaterial]=[source.material("res://addons/vegetation/bark.gdshader",0),source.material("res://addons/vegetation/surface.gdshader",1)]
-			for m in ms:m.set_shader_parameter("shadow_only",kind==3);materials.append(m)
-			mesh=source.mesh(ms)
+		if kind == 0 or kind == 3:
+			var parts: Array[ShaderMaterial] = [source.material(RC4_SHADERS[0], 0), source.material(needles, 1)]
+			for part in parts:
+				if part.shader == null:
+					return false
+				part.set_shader_parameter("shadow_only", kind == 3)
+				materials.append(part)
+			mesh = source.mesh(parts)
 		else:
-			var m: ShaderMaterial=ShaderMaterial.new();m.shader=load("res://addons/vegetation/proxy.gdshader") as Shader;m.set_shader_parameter("color_views",color_views);m.set_shader_parameter("normal_depth_views",normal_views);m.set_shader_parameter("depth_views",depth_views);m.set_shader_parameter("outline_texture",outline);m.set_shader_parameter("depth_shape",kind==1);m.set_shader_parameter("distant",kind==2);m.set_shader_parameter("shadow_only",kind==4)
-			materials.append(m);proxy_materials.append(m);mesh=ArrayMesh.new();mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,grid() if kind==1 else polygon());mesh.surface_set_material(0,m)
-			mesh.custom_aabb=AABB(Vector3(-13,-4,-13),Vector3(26,28,26))
+			var m := ShaderMaterial.new()
+			m.shader = proxy_shader
+			m.set_shader_parameter("color_views", color_views)
+			m.set_shader_parameter("normal_depth_views", normal_views)
+			m.set_shader_parameter("depth_views", depth_views)
+			m.set_shader_parameter("outline_texture", outline)
+			m.set_shader_parameter("depth_shape", kind == 1)
+			m.set_shader_parameter("distant", kind == 2)
+			m.set_shader_parameter("shadow_only", kind == 4)
+			materials.append(m)
+			proxy_materials.append(m)
+			mesh = ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, grid() if kind == 1 else silhouette)
+			mesh.surface_set_material(0, m)
+			mesh.custom_aabb = AABB(Vector3(-13, -4, -13), Vector3(26, 28, 26))
 		meshes.append(mesh)
-	return set_compact_materials(compact_materials)
+	return true
+
+## The renderer and falling trees keep their meshes. Once both accept
+## them, only the material maps are needed for later shader changes.
+func release_upload_geometry() -> void:
+	if meshes.size() == 5:
+		var empty: Array[Array] = []
+		source.arrays = empty
 
 var _uniform_cache: Dictionary={}
 var uniform_writes: int=0

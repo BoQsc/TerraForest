@@ -21,13 +21,42 @@ class Layer:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], levels, flags)
 		mesh.surface_set_material(index, material)
 
+## Godot needs each LOD index list to be shorter than its base. An
+## inactive base emits no fragments. For a seamless handoff, the first
+## list is also live in the base and each tier includes its next neighbor.
+static func impostor_layer(arrays: Array, levels: Dictionary, material: Material,
+		seamless: bool, flags := 0) -> Layer:
+	var keys := levels.keys()
+	keys.sort()
+	var lods := levels.duplicate()
+	if seamless:
+		for i in range(keys.size() - 1):
+			var overlap: PackedInt32Array = levels[keys[i]].duplicate()
+			overlap.append_array(levels[keys[i + 1]])
+			lods[keys[i]] = overlap
+	var first: PackedInt32Array = lods[keys[0]]
+	var base := first.duplicate() if seamless else PackedInt32Array()
+	base.resize(first.size() + 3)
+	var geometry := arrays.duplicate()
+	geometry[Mesh.ARRAY_INDEX] = base
+	return Layer.new(geometry, lods, material, flags)
+
 ## Install only final surfaces. A separate near index schedule can retain
 ## authored shadow cutoffs even after the color layer switches to a proxy.
 static func publish(mesh: ArrayMesh, opaque: Layer, impostor: Layer, cutoff: float, near_lods: Dictionary = {}) -> void:
-	if mesh.get_surface_count():
+	# The old near tier already records the previous opaque bounds.
+	# Invalidate a derived box on reuse, preserving any explicit override.
+	if mesh.has_meta("surface_lod_near"):
+		var previous: Variant = mesh.get_meta("surface_lod_near")
+		if previous is ArrayMesh and mesh.custom_aabb == previous.custom_aabb \
+				and previous.custom_aabb == previous.get_aabb():
+			mesh.custom_aabb = AABB()
+	if mesh.has_meta("surface_lod_error") or mesh.get_surface_count():
+		mesh.shadow_mesh = null
+		for key in ["surface_lod_begin", "near_lod_transition", "opaque_lod_fade", "representation_fade"]:
+			if mesh.has_meta(key):
+				mesh.remove_meta(key)
 		mesh.clear_surfaces()
-		if mesh.has_meta("surface_lod_begin"):
-			mesh.remove_meta("surface_lod_begin")
 	opaque.append_to(mesh, opaque.lods)
 	if mesh.custom_aabb == AABB():
 		mesh.custom_aabb = mesh.get_aabb()
