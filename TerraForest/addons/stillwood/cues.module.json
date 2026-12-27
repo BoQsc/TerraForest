@@ -1,0 +1,1181 @@
+{
+  "format": 1,
+  "name": "Stillwood",
+  "license": "CC0-1.0",
+  "cues": {
+    "sole/needles": {
+      "source": "duff",
+      "bus": "Effects",
+      "db": -7,
+      "reach": 22,
+      "loop": false,
+      "priority": 40,
+      "files": [
+        "audio/sole/needles-01.wav",
+        "audio/sole/needles-02.wav",
+        "audio/sole/needles-03.wav",
+        "audio/sole/needles-04.wav",
+        "audio/sole/needles-05.wav"
+      ]
+    },
+    "sole/track": {
+      "source": "trail",
+      "bus": "Effects",
+      "db": -7,
+      "reach": 23,
+      "loop": false,
+      "priority": 40,
+      "files": [
+        "audio/sole/track-01.wav",
+        "audio/sole/track-02.wav",
+        "audio/sole/track-03.wav",
+        "audio/sole/track-04.wav",
+        "audio/sole/track-05.wav",
+        "audio/sole/track-06.wav"
+      ]
+    },
+    "sole/boards": {
+      "source": "plank",
+      "bus": "Effects",
+      "db": -6,
+      "reach": 28,
+      "loop": false,
+      "priority": 40,
+      "files": [
+        "audio/sole/boards-01.wav",
+        "audio/sole/boards-02.wav",
+        "audio/sole/boards-03.wav"
+      ]
+    },
+    "sole/stone": {
+      "source": "stone",
+      "bus": "Effects",
+      "db": -7,
+      "reach": 26,
+      "loop": false,
+      "priority": 40,
+      "files": [
+        "audio/sole/stone-01.wav",
+        "audio/sole/stone-02.wav",
+        "audio/sole/stone-03.wav",
+        "audio/sole/stone-04.wav",
+        "audio/sole/stone-05.wav"
+      ]
+    },
+    "sole/wade": {
+      "source": "shallows",
+      "bus": "Effects",
+      "db": -6,
+      "reach": 30,
+      "loop": false,
+      "priority": 40,
+      "files": [
+        "audio/sole/wade-01.wav",
+        "audio/sole/wade-02.wav",
+        "audio/sole/wade-03.wav",
+        "audio/sole/wade-04.wav",
+        "audio/sole/wade-05.wav"
+      ]
+    },
+    "sole/grate": {
+      "source": "steel",
+      "bus": "Effects",
+      "db": -7,
+      "reach": 33,
+      "loop": false,
+      "priority": 40,
+      "files": [
+        "audio/sole/grate-01.wav",
+        "audio/sole/grate-02.wav",
+        "audio/sole/grate-03.wav",
+        "audio/sole/grate-04.wav"
+      ]
+    },
+    "sole/snow": {
+      "source": "snow",
+      "bus": "Effects",
+      "db": -8,
+      "reach": 19,
+      "loop": false,
+      "priority": 40,
+      "files": [
+        "audio/sole/snow-01.wav",
+        "audio/sole/snow-02.wav",
+        "audio/sole/snow-03.wav",
+        "audio/sole/snow-04.wav",
+        "audio/sole/snow-05.wav"
+      ]
+    },
+    "sole/mire": {
+      "source": "mud",
+      "bus": "Effects",
+      "db": -8,
+      "reach": 21,
+      "loop": false,
+      "priority": 40,
+      "files": [
+        "audio/sole/mire-01.wav",
+        "audio/sole/mire-02.wav",
+        "audio/sole/mire-03.wav",
+        "audio/sole/mire-04.wav",
+        "audio/sole/mire-05.wav"
+      ]
+    },
+    "sole/landing": {
+      "source": "land",
+      "bus": "Effects",
+      "db": -2,
+      "reach": 39,
+      "loop": false,
+      "priority": 40,
+      "files": [
+        "audio/sole/landing-01.wav",
+        "audio/sole/landing-02.wav",
+        "audio/sole/landing-03.wav"
+      ]
+    },
+    "carry/brush": {
+      "source": "brush",
+      "bus": "Effects",
+      "db": -7,
+      "reach": 19,
+      "loop": false,
+      "priority": 20,
+      "files": [
+        "audio/carry/brush-01.wav",
+        "audio/carry/brush-02.wav",
+        "audio/carry/brush-03.wav"
+      ]
+    },
+    "carry/straps": {
+      "source": "pack",
+      "bus": "Effects",
+      "db": -13,
+      "reach": 12,
+      "loop": false,
+      "priority": 20,
+      "files": [
+        "audio/carry/straps-01.wav",
+        "audio/carry/straps-02.wav",
+        "audio/carry/straps-03.wav"
+      ]
+    },
+    "carry/sleeve": {
+      "source": "coat",
+      "bus": "Effects",
+      "db": -12,
+      "reach": 9,
+      "loop": false,
+      "priority": 20,
+      "files": [
+        "audio/carry/sleeve-01.wav",
+        "audio/carry/sleeve-02.wav",
+        "audio/carry/sleeve-03.wav",
+        "audio/carry/sleeve-04.wav"
+      ]
+    },
+    "work/miss": {
+      "source": "axe_air",
+      "bus": "Effects",
+      "db": -6,
+      "reach": 11,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/work/miss-01.wav",
+        "audio/work/miss-02.wav"
+      ]
+    },
+    "work/pick": {
+      "source": "pick",
+      "bus": "Effects",
+      "db": -2,
+      "reach": 69,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/work/pick-01.wav",
+        "audio/work/pick-02.wav"
+      ]
+    },
+    "work/dig": {
+      "source": "dig",
+      "bus": "Effects",
+      "db": -4,
+      "reach": 31,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/work/dig-01.wav",
+        "audio/work/dig-02.wav"
+      ]
+    },
+    "work/scoop": {
+      "source": "dig",
+      "bus": "Effects",
+      "db": -8,
+      "reach": 18,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/work/scoop-01.wav",
+        "audio/work/scoop-02.wav"
+      ]
+    },
+    "work/hammer": {
+      "source": "nail",
+      "bus": "Effects",
+      "db": -4,
+      "reach": 54,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/work/hammer-01.wav",
+        "audio/work/hammer-02.wav",
+        "audio/work/hammer-03.wav",
+        "audio/work/hammer-04.wav"
+      ]
+    },
+    "work/beam": {
+      "source": "stack",
+      "bus": "Effects",
+      "db": -5,
+      "reach": 33,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/work/beam-01.wav",
+        "audio/work/beam-02.wav"
+      ]
+    },
+    "work/stone": {
+      "source": "brick",
+      "bus": "Effects",
+      "db": -4,
+      "reach": 38,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/work/stone-01.wav",
+        "audio/work/stone-02.wav"
+      ]
+    },
+    "work/drag": {
+      "source": "brick",
+      "bus": "Effects",
+      "db": -7,
+      "reach": 21,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/work/drag-01.wav"
+      ]
+    },
+    "work/rubble": {
+      "source": "collapse",
+      "bus": "Effects",
+      "db": -3,
+      "reach": 55,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/work/rubble-01.wav",
+        "audio/work/rubble-02.wav",
+        "audio/work/rubble-03.wav"
+      ]
+    },
+    "work/shatter": {
+      "source": "glass",
+      "bus": "Effects",
+      "db": -3,
+      "reach": 64,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/work/shatter-01.wav",
+        "audio/work/shatter-02.wav"
+      ]
+    },
+    "shelter/door": {
+      "source": "door",
+      "bus": "Effects",
+      "db": -5,
+      "reach": 36,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/shelter/door-01.wav",
+        "audio/shelter/door-02.wav"
+      ]
+    },
+    "shelter/latch": {
+      "source": "door",
+      "bus": "Effects",
+      "db": -8,
+      "reach": 15,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/shelter/latch-01.wav"
+      ]
+    },
+    "shelter/chain": {
+      "source": "gate",
+      "bus": "Effects",
+      "db": -6,
+      "reach": 28,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/shelter/chain-01.wav"
+      ]
+    },
+    "shelter/gate": {
+      "source": "gate",
+      "bus": "Effects",
+      "db": -3,
+      "reach": 49,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/shelter/gate-01.wav"
+      ]
+    },
+    "shelter/drawer": {
+      "source": "drawer",
+      "bus": "Effects",
+      "db": -7,
+      "reach": 21,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/shelter/drawer-01.wav",
+        "audio/shelter/drawer-02.wav"
+      ]
+    },
+    "cache/search": {
+      "source": "bag",
+      "bus": "Effects",
+      "db": -9,
+      "reach": 14,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/cache/search-01.wav",
+        "audio/cache/search-02.wav",
+        "audio/cache/search-03.wav"
+      ]
+    },
+    "cache/zip": {
+      "source": "bag",
+      "bus": "Effects",
+      "db": -7,
+      "reach": 17,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/cache/zip-01.wav"
+      ]
+    },
+    "cache/take": {
+      "source": "loot",
+      "bus": "Effects",
+      "db": -9,
+      "reach": 11,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/cache/take-01.wav",
+        "audio/cache/take-02.wav",
+        "audio/cache/take-03.wav"
+      ]
+    },
+    "care/dressing": {
+      "source": "wrap",
+      "bus": "Effects",
+      "db": -8,
+      "reach": 10,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/care/dressing-01.wav",
+        "audio/care/dressing-02.wav"
+      ]
+    },
+    "care/swallow": {
+      "source": "drink",
+      "bus": "Effects",
+      "db": -7,
+      "reach": 9,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/care/swallow-01.wav",
+        "audio/care/swallow-02.wav"
+      ]
+    },
+    "care/flask": {
+      "source": "drink",
+      "bus": "Effects",
+      "db": -9,
+      "reach": 13,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/care/flask-01.wav"
+      ]
+    },
+    "care/bite": {
+      "source": "eat",
+      "bus": "Effects",
+      "db": -7,
+      "reach": 14,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/care/bite-01.wav",
+        "audio/care/bite-02.wav",
+        "audio/care/bite-03.wav"
+      ]
+    },
+    "infected/breath": {
+      "source": "rattle",
+      "bus": "Voices",
+      "db": -8,
+      "reach": 18,
+      "loop": false,
+      "priority": 75,
+      "files": [
+        "audio/infected/breath-01.wav",
+        "audio/infected/breath-02.wav",
+        "audio/infected/breath-03.wav",
+        "audio/infected/breath-04.wav",
+        "audio/infected/breath-05.wav"
+      ]
+    },
+    "infected/rest": {
+      "source": "moan",
+      "bus": "Voices",
+      "db": -5,
+      "reach": 40,
+      "loop": false,
+      "priority": 75,
+      "files": [
+        "audio/infected/rest-01.wav",
+        "audio/infected/rest-02.wav"
+      ]
+    },
+    "infected/cough": {
+      "source": "moan",
+      "bus": "Voices",
+      "db": -5,
+      "reach": 32,
+      "loop": false,
+      "priority": 75,
+      "files": [
+        "audio/infected/cough-01.wav"
+      ]
+    },
+    "infected/rush": {
+      "source": "lunge",
+      "bus": "Voices",
+      "db": -3,
+      "reach": 35,
+      "loop": false,
+      "priority": 75,
+      "files": [
+        "audio/infected/rush-01.wav",
+        "audio/infected/rush-02.wav",
+        "audio/infected/rush-03.wav",
+        "audio/infected/rush-04.wav",
+        "audio/infected/rush-05.wav"
+      ]
+    },
+    "infected/hurt": {
+      "source": "wound",
+      "bus": "Voices",
+      "db": -4,
+      "reach": 27,
+      "loop": false,
+      "priority": 75,
+      "files": [
+        "audio/infected/hurt-01.wav",
+        "audio/infected/hurt-02.wav",
+        "audio/infected/hurt-03.wav",
+        "audio/infected/hurt-04.wav",
+        "audio/infected/hurt-05.wav"
+      ]
+    },
+    "infected/last": {
+      "source": "expire",
+      "bus": "Voices",
+      "db": -5,
+      "reach": 26,
+      "loop": false,
+      "priority": 75,
+      "files": [
+        "audio/infected/last-01.wav",
+        "audio/infected/last-02.wav"
+      ]
+    },
+    "infected/drag": {
+      "source": "scuff",
+      "bus": "Voices",
+      "db": -7,
+      "reach": 24,
+      "loop": false,
+      "priority": 75,
+      "files": [
+        "audio/infected/drag-01.wav",
+        "audio/infected/drag-02.wav",
+        "audio/infected/drag-03.wav",
+        "audio/infected/drag-04.wav",
+        "audio/infected/drag-05.wav"
+      ]
+    },
+    "infected/breach": {
+      "source": "pound",
+      "bus": "Voices",
+      "db": -3,
+      "reach": 46,
+      "loop": false,
+      "priority": 75,
+      "files": [
+        "audio/infected/breach-01.wav",
+        "audio/infected/breach-02.wav",
+        "audio/infected/breach-03.wav",
+        "audio/infected/breach-04.wav"
+      ]
+    },
+    "body/winded": {
+      "source": "lungs",
+      "bus": "Voices",
+      "db": -10,
+      "reach": 12,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/body/winded-01.wav",
+        "audio/body/winded-02.wav"
+      ]
+    },
+    "body/pulse": {
+      "source": "pulse",
+      "bus": "Voices",
+      "db": -9,
+      "reach": 5,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/body/pulse-01.wav",
+        "audio/body/pulse-02.wav",
+        "audio/body/pulse-03.wav",
+        "audio/body/pulse-04.wav",
+        "audio/body/pulse-05.wav"
+      ]
+    },
+    "body/effort": {
+      "source": "injury",
+      "bus": "Voices",
+      "db": -9,
+      "reach": 14,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/body/effort-01.wav",
+        "audio/body/effort-02.wav",
+        "audio/body/effort-03.wav"
+      ]
+    },
+    "body/fall": {
+      "source": "fallbody",
+      "bus": "Voices",
+      "db": -5,
+      "reach": 32,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/body/fall-01.wav"
+      ]
+    },
+    "air/conifers": {
+      "source": "bed_fir",
+      "bus": "Ambience",
+      "db": -14,
+      "reach": 0,
+      "loop": true,
+      "priority": 10,
+      "files": [
+        "audio/air/conifers-01.ogg"
+      ]
+    },
+    "air/night": {
+      "source": "bed_dark",
+      "bus": "Ambience",
+      "db": -19,
+      "reach": 0,
+      "loop": true,
+      "priority": 10,
+      "files": [
+        "audio/air/night-01.ogg"
+      ]
+    },
+    "air/interior": {
+      "source": "bed_room",
+      "bus": "Ambience",
+      "db": -19,
+      "reach": 0,
+      "loop": true,
+      "priority": 10,
+      "files": [
+        "audio/air/interior-01.ogg"
+      ]
+    },
+    "air/rain": {
+      "source": "bed_rain",
+      "bus": "Ambience",
+      "db": -13,
+      "reach": 0,
+      "loop": true,
+      "priority": 10,
+      "files": [
+        "audio/air/rain-01.ogg"
+      ]
+    },
+    "air/shore": {
+      "source": "bed_shore",
+      "bus": "Ambience",
+      "db": -12,
+      "reach": 0,
+      "loop": true,
+      "priority": 10,
+      "files": [
+        "audio/air/shore-01.ogg"
+      ]
+    },
+    "camp/fire": {
+      "source": "bed_flame",
+      "bus": "Effects",
+      "db": -9,
+      "reach": 18,
+      "loop": true,
+      "priority": 55,
+      "files": [
+        "audio/camp/fire-01.ogg"
+      ]
+    },
+    "vehicle/idle": {
+      "source": "bed_engine",
+      "bus": "Effects",
+      "db": -9,
+      "reach": 64,
+      "loop": true,
+      "priority": 55,
+      "files": [
+        "audio/vehicle/idle-01.ogg"
+      ]
+    },
+    "vehicle/door": {
+      "source": "motor",
+      "bus": "Effects",
+      "db": -5,
+      "reach": 32,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/vehicle/door-01.wav",
+        "audio/vehicle/door-02.wav",
+        "audio/vehicle/door-03.wav",
+        "audio/vehicle/door-04.wav"
+      ]
+    },
+    "camp/strike": {
+      "source": "spark",
+      "bus": "Effects",
+      "db": -7,
+      "reach": 11,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/camp/strike-01.wav",
+        "audio/camp/strike-02.wav"
+      ]
+    },
+    "gun/sidearm": {
+      "source": "sidearm",
+      "bus": "Weapons",
+      "db": 0,
+      "reach": 122,
+      "loop": false,
+      "priority": 90,
+      "files": [
+        "audio/gun/sidearm-01.wav",
+        "audio/gun/sidearm-02.wav"
+      ]
+    },
+    "gun/rifle": {
+      "source": "longgun",
+      "bus": "Weapons",
+      "db": 0,
+      "reach": 149,
+      "loop": false,
+      "priority": 90,
+      "files": [
+        "audio/gun/rifle-01.wav"
+      ]
+    },
+    "gun/automatic": {
+      "source": "auto",
+      "bus": "Weapons",
+      "db": -2,
+      "reach": 125,
+      "loop": false,
+      "priority": 90,
+      "files": [
+        "audio/gun/automatic-01.wav"
+      ]
+    },
+    "gun/release": {
+      "source": "mag",
+      "bus": "Weapons",
+      "db": -4,
+      "reach": 15,
+      "loop": false,
+      "priority": 90,
+      "files": [
+        "audio/gun/release-01.wav"
+      ]
+    },
+    "gun/seat": {
+      "source": "mag",
+      "bus": "Weapons",
+      "db": -4,
+      "reach": 14,
+      "loop": false,
+      "priority": 90,
+      "files": [
+        "audio/gun/seat-01.wav"
+      ]
+    },
+    "gun/rack": {
+      "source": "mag",
+      "bus": "Weapons",
+      "db": -4,
+      "reach": 17,
+      "loop": false,
+      "priority": 90,
+      "files": [
+        "audio/gun/rack-01.wav"
+      ]
+    },
+    "gun/brass": {
+      "source": "case",
+      "bus": "Weapons",
+      "db": -10,
+      "reach": 16,
+      "loop": false,
+      "priority": 90,
+      "files": [
+        "audio/gun/brass-01.wav",
+        "audio/gun/brass-02.wav"
+      ]
+    },
+    "gun/empty": {
+      "source": "dryfire",
+      "bus": "Weapons",
+      "db": -6,
+      "reach": 12,
+      "loop": false,
+      "priority": 90,
+      "files": [
+        "audio/gun/empty-01.wav",
+        "audio/gun/empty-02.wav",
+        "audio/gun/empty-03.wav"
+      ]
+    },
+    "fight/blast": {
+      "source": "boom",
+      "bus": "Effects",
+      "db": 0,
+      "reach": 175,
+      "loop": false,
+      "priority": 85,
+      "files": [
+        "audio/fight/blast-01.wav"
+      ]
+    },
+    "strike/iron": {
+      "source": "ricochet",
+      "bus": "Effects",
+      "db": -6,
+      "reach": 43,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/strike/iron-01.wav",
+        "audio/strike/iron-02.wav"
+      ]
+    },
+    "strike/pine": {
+      "source": "splinter",
+      "bus": "Effects",
+      "db": -5,
+      "reach": 39,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/strike/pine-01.wav"
+      ]
+    },
+    "strike/chip": {
+      "source": "grit",
+      "bus": "Effects",
+      "db": -6,
+      "reach": 36,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/strike/chip-01.wav",
+        "audio/strike/chip-02.wav"
+      ]
+    },
+    "fight/strike": {
+      "source": "strike",
+      "bus": "Effects",
+      "db": -3,
+      "reach": 24,
+      "loop": false,
+      "priority": 85,
+      "files": [
+        "audio/fight/strike-01.wav",
+        "audio/fight/strike-02.wav",
+        "audio/fight/strike-03.wav",
+        "audio/fight/strike-04.wav"
+      ]
+    },
+    "gun/valley": {
+      "source": "farshots",
+      "bus": "Weapons",
+      "db": -8,
+      "reach": 250,
+      "loop": false,
+      "priority": 90,
+      "files": [
+        "audio/gun/valley-01.wav"
+      ]
+    },
+    "kit/press": {
+      "source": "toggle",
+      "bus": "UI",
+      "db": -11,
+      "reach": 4,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/kit/press-01.wav",
+        "audio/kit/press-02.wav",
+        "audio/kit/press-03.wav",
+        "audio/kit/press-04.wav"
+      ]
+    },
+    "kit/release": {
+      "source": "toggle",
+      "bus": "UI",
+      "db": -13,
+      "reach": 4,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/kit/release-01.wav",
+        "audio/kit/release-02.wav",
+        "audio/kit/release-03.wav",
+        "audio/kit/release-04.wav"
+      ]
+    },
+    "kit/unfold": {
+      "source": "map",
+      "bus": "UI",
+      "db": -8,
+      "reach": 9,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/kit/unfold-01.wav"
+      ]
+    },
+    "kit/fold": {
+      "source": "map",
+      "bus": "UI",
+      "db": -8,
+      "reach": 9,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/kit/fold-01.wav"
+      ]
+    },
+    "work/hone": {
+      "source": "bench",
+      "bus": "Effects",
+      "db": -8,
+      "reach": 15,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/work/hone-01.wav",
+        "audio/work/hone-02.wav",
+        "audio/work/hone-03.wav",
+        "audio/work/hone-04.wav",
+        "audio/work/hone-05.wav"
+      ]
+    },
+    "work/snap": {
+      "source": "kindling",
+      "bus": "Effects",
+      "db": -5,
+      "reach": 29,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/work/snap-01.wav",
+        "audio/work/snap-02.wav",
+        "audio/work/snap-03.wav",
+        "audio/work/snap-04.wav"
+      ]
+    },
+    "work/metal": {
+      "source": "block",
+      "bus": "Effects",
+      "db": -5,
+      "reach": 49,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/work/metal-01.wav",
+        "audio/work/metal-02.wav"
+      ]
+    },
+    "work/chop": {
+      "source": "felling",
+      "bus": "Effects",
+      "db": 0,
+      "reach": 58,
+      "loop": false,
+      "priority": 95,
+      "files": [
+        "audio/work/chop-01.wav",
+        "audio/work/chop-02.wav",
+        "audio/work/chop-03.wav"
+      ]
+    },
+    "work/fall": {
+      "source": "felling",
+      "bus": "Effects",
+      "db": 0,
+      "reach": 135,
+      "loop": false,
+      "priority": 95,
+      "files": [
+        "audio/work/fall-01.wav"
+      ]
+    }
+  },
+  "sha256": {
+    "audio/sole/needles-01.wav": "71c29020576df95c54ec83d702700b77a7ca7b8e8772e173d4a156e8294c6f10",
+    "audio/sole/needles-02.wav": "3e03f70ec0e82e7534b27765f251c4b7361de9ea7798256f04b25aaa9e094c78",
+    "audio/sole/needles-03.wav": "d27a636d32fc819dd2f8ec8eb6ee832bcabb074eaeb3fdb15792f1e83edbf75f",
+    "audio/sole/needles-04.wav": "64bbe86c916c309c2d099a42fee6e151d27d39c11932824681231f3f27404ebe",
+    "audio/sole/needles-05.wav": "745c5fb7597940fcf412b94de34b39f9d33fca00f40f1456f45e8ddede8467c4",
+    "audio/sole/track-01.wav": "503d2b76b88d29faa7b5ce059774aecf6af41bc6abf4e51e74e3f3130d3ab132",
+    "audio/sole/track-02.wav": "0ae8f3c5d5cad15be612408b1c707a78def15d079d6dbe0714eff2c1e1bbb131",
+    "audio/sole/track-03.wav": "5cbd27cbe8283a5ebc77c907d8a1571ffdd78f87a3b5698fc2a0abe68334f79a",
+    "audio/sole/track-04.wav": "f7a1df3fe5a16137cba3e97668f08adba6e8c565b99a56a3fb4fd566d1834657",
+    "audio/sole/track-05.wav": "b19b2f9a692bef8edc5d397913fb4980325a479ee33ed1456ee750497ab5deeb",
+    "audio/sole/track-06.wav": "af41c1a8da6b7b5509429e7baa4ed486153aee48e042ece65b02445254fe9398",
+    "audio/sole/boards-01.wav": "90fbf5a456ccc6542eb070cd0155830a8d524b279c5a33b3c6a3bbd70353da4f",
+    "audio/sole/boards-02.wav": "d6d7e487c0561104569182f31c52e63cfe56a2e5b9fde13e6531ff021deaa051",
+    "audio/sole/boards-03.wav": "47f73b6fb4a231553580b59ff5e1b970bcda5ba2f6f3320cf0337ab37b032f2c",
+    "audio/sole/stone-01.wav": "077c4d1a6a8fa6599f9e6d76c01998a36cf1c10d561a7dfa637ea0d6205e8e92",
+    "audio/sole/stone-02.wav": "45692e45d0b5c6eb42fa2cec6f9dffe31b5044e4f7ee9c2616ef7d7d9051805c",
+    "audio/sole/stone-03.wav": "d25fcadda659cce30685fd3d0d7d0dd8cc06c922e0c08619444d28e5995a69ef",
+    "audio/sole/stone-04.wav": "4c4cc2f1b5219f8850aa3684c555f0b3b6bd7ba67bc95a5e5b6a5c7c2fe84b74",
+    "audio/sole/stone-05.wav": "a4b95e89e1e6105095159736bf9cebb13f4bcb18dd06ca71a256891e0f969342",
+    "audio/sole/wade-01.wav": "cd3af207a4e1b677346dd72b7009fa7a1f61a13e55fa39ca94708fdafc57d817",
+    "audio/sole/wade-02.wav": "092597628dd45a42a5027dee2215523ededfbaca69ca24e38ecd9f91936905de",
+    "audio/sole/wade-03.wav": "e810443df8ad19baf9d5cda4d1de00166960053ae4310c69a6a6f33857f6b78f",
+    "audio/sole/wade-04.wav": "4afb3d5fd9e0d77a86b8376f4c0d7d78af44b8021c0a0cdaf3aebe41560b01a9",
+    "audio/sole/wade-05.wav": "e214caa0b1292aa3dc3256c9a48ceb098408b89111a6564216759ab2e40e8dbe",
+    "audio/sole/grate-01.wav": "cd76cf26687c1f714bf75f5e9f7d6b9eac53da211b896b27b0cf256727c7d6f1",
+    "audio/sole/grate-02.wav": "7c90cda0c9a8816a2710d86c3bb03dcfbca9ae6f7d72a5ae68856d1b7d61bb1d",
+    "audio/sole/grate-03.wav": "95192bb5f09715e49fe9f9b73a0ec3d0bfa326e129732cf6f1d4ae14254fdf2a",
+    "audio/sole/grate-04.wav": "cb4f59d93541c6933f2e68f6b703ecf2dd012c6dfd002a4225f3b4d8e4570c56",
+    "audio/sole/snow-01.wav": "61116c5379d0cd505e30771970157ef69bb074694db39933d23763b8b65f7767",
+    "audio/sole/snow-02.wav": "7ba459dd8d86c81f2df0f661e068e152d3c65e8ef0799354dd829b31e6e6aa20",
+    "audio/sole/snow-03.wav": "b63d0233c752570ff2bbbff598bc0ffafd9907f6749c815dc4d6c608dbaac8a7",
+    "audio/sole/snow-04.wav": "71fad6bf4a5306739f5732487ff88dcaaf0402b63837bc156fb8b3e02dc58f77",
+    "audio/sole/snow-05.wav": "a93b773864546883e7003105390a07eaa608689cc44b74687721a8d192513391",
+    "audio/sole/mire-01.wav": "2beb1fa006b856cd277f8c80e83b0192c824ac5f2f0cb31eb503974ba30f5549",
+    "audio/sole/mire-02.wav": "06c0258a65f1750b2a53557d54cadcab76721bfb763a59e487690e0ef9be36c1",
+    "audio/sole/mire-03.wav": "7bd78ad559a22914c32ed3fddd5637fa630a87187efc525215d82997876e4474",
+    "audio/sole/mire-04.wav": "b5efcbb7ffcc2614249b6982cd8bc43e911088aed8b1d4e158dbaa59082186a7",
+    "audio/sole/mire-05.wav": "9de3b6d9c1b1d359d39a22f7ef8e13c2311445a48568fbc00b10089350768891",
+    "audio/sole/landing-01.wav": "9d395eea5c8c038af9d56575fdf1d56e69affb3c93a6c72b5d0e6bb77344b528",
+    "audio/sole/landing-02.wav": "66c9630b88b48605cfe02100af5c885a37aa7544f07f571dd656d546d0731a2b",
+    "audio/sole/landing-03.wav": "86fcda11b4393c7f22734b0326758b5654135789fea44afd089446bcaddd2872",
+    "audio/carry/brush-01.wav": "6155c55848dd7729c847066d78cc18fdc272a94c0710e3e05a804ac5f0ad761e",
+    "audio/carry/brush-02.wav": "3f5a3e529ac8c577b0da8a4331a115eaad07f37a87b8dfed4f29c3ad1f387db2",
+    "audio/carry/brush-03.wav": "e323e265757d3f629419283c96b018af1d392958a7182b9e9483a9095ca7f189",
+    "audio/carry/straps-01.wav": "8450b5435daffb17e550a9f8e35805a233700287426ac481164965ec78152473",
+    "audio/carry/straps-02.wav": "5f690297b9e60b27eac36b1b913979b138a3c08e2588efd033ee78ca8d57223a",
+    "audio/carry/straps-03.wav": "c67fdc629ac4236db54a020b528ce9704c6e4a9909cda268293325fb29ffe820",
+    "audio/carry/sleeve-01.wav": "3e58d3cf43972c468636347b4b047c75d554fe7c0a382807ce3b332bc9415085",
+    "audio/carry/sleeve-02.wav": "e17da9ea6581e66cb00381f8933b4d126e16f964674997ad22c0a8b265f461d6",
+    "audio/carry/sleeve-03.wav": "7ee4f88df670166a1de57b4366a44b27b5afc2c9c5c0491407491da1f0df56af",
+    "audio/carry/sleeve-04.wav": "8ac2710962466310213d049d9c7cfb360e1ae65597df8e8068807534c6289875",
+    "audio/work/miss-01.wav": "a25e47753a0e6c8c9928039788a1c1694a571c8cb327e2ad54a92db2398b5834",
+    "audio/work/miss-02.wav": "8a0244f9a75e18fcf345f290215a810ea5e56e30af451846b27ac2d4df020fba",
+    "audio/work/pick-01.wav": "330e81d0abdcdbaa214f6397817b7dde943a68c4708fbc0a4df98ca49576b364",
+    "audio/work/pick-02.wav": "acc5566e18339d632d057c3ae32b505c028fdceb1f941ba70e24525864afbb13",
+    "audio/work/dig-01.wav": "c8d43bc8674232802b9886fa7f28059f4169ca4e15a0dd62c20ff8ff053c266a",
+    "audio/work/dig-02.wav": "cf6b3f5c817cde052e8d77c117a1c8ac145da7931ba6f7a70b37757d8ada7cd5",
+    "audio/work/scoop-01.wav": "8b669b79b28738907d1aba17a7c97c4cd162d92c89a1dfb85eebb9363bc91f2e",
+    "audio/work/scoop-02.wav": "6f1a7bf851c9c115652299e4f8b8a6e485711a01a3ca9fbdf6a9bd84c789d2e2",
+    "audio/work/hammer-01.wav": "135008187c00eb590c6998e1c19e20c1db6797f9413f9829bb099f8622a67cdb",
+    "audio/work/hammer-02.wav": "9c28e157ac0adbbf2e117a081e6288d09cecdaacfcb0a4d72cd3e8dc500d006a",
+    "audio/work/hammer-03.wav": "4dca96b38e9b57514b160e467d7b55c05a4f61339f47e7f99aeb5491ec25fb18",
+    "audio/work/hammer-04.wav": "532cd98b2da4c7d41575072632f08c290ece6d940dd39770cda199bfd991b73c",
+    "audio/work/beam-01.wav": "c7950fcf185ceda0b8d8d055d1cb50e578a811effc34fef72d49c9e03d618d1b",
+    "audio/work/beam-02.wav": "cdf9ec4d2662eb6b13f559ad04c9be9980360b3921b7f809af394715558761ca",
+    "audio/work/stone-01.wav": "54a79369f7e7e8342edd348ef882806489ca64a869aa32a77d387f4ad793a72d",
+    "audio/work/stone-02.wav": "56795ad71066231f2f08810ced7e3712a7f767107ab533286712448d77b20540",
+    "audio/work/drag-01.wav": "ddba1c578fa276133e56b0d17dc3ae7828fa7cdf7e04b11d927d6ebd6710a5cd",
+    "audio/work/rubble-01.wav": "00ed23cb6d1d2df1e41419cf5a409e24c486dd4e516385fc786d5b801644929d",
+    "audio/work/rubble-02.wav": "c5849a0309dda3efc11c454dd1d7a4197dfc45b51da4df8c58641e97523c6830",
+    "audio/work/rubble-03.wav": "4b488e7ddd7736152e22cd2d4bffeb643d232db73310c025bd781996852aba23",
+    "audio/work/shatter-01.wav": "c01d2155be960045b0745571aa3c35c56385997ac7c86416ff3093be2602ef9a",
+    "audio/work/shatter-02.wav": "93f63d59b754e594aac753e7b4fb1227e88a0d42233cabda423e08eab3d43a16",
+    "audio/shelter/door-01.wav": "4fa5d97989886a33221f1653f4ec62826f011093679a63017084d2cdf6165343",
+    "audio/shelter/door-02.wav": "7f39abf874001511942702c51029f7e7d066d7c14d1cc646fa516805db4636b0",
+    "audio/shelter/latch-01.wav": "516f277d0d7d5826027d35c3b440bfc480a7e4b6054965972ec8c3c1458c2d18",
+    "audio/shelter/chain-01.wav": "5796ce9516fa96d207aa1f511389f391f81fc46bc9b7350e8631cc7c4a3342b1",
+    "audio/shelter/gate-01.wav": "e52099aad43428a21fa9df5afd0ac0380b67ed696bfe40f820cf1f194c847e48",
+    "audio/shelter/drawer-01.wav": "967d563a0adfd40ef3f37c311720adc154c034a4364277cfeb968e93bc1217e2",
+    "audio/shelter/drawer-02.wav": "0b32e8bc3ad235d8a93f9f223890428a8f5b9bd9756625edeca17e16521a88fc",
+    "audio/cache/search-01.wav": "8204ca943096d1819bd3dd0ccf9ace29a6307c4d002f1ad3894bba0f11177030",
+    "audio/cache/search-02.wav": "0bb44e7a6572d522960a7c36b83669062e6637dd344c9df526cbefe49b5d0f6f",
+    "audio/cache/search-03.wav": "9ea671730dc5be8e9c58fac3e5755138283890fd617df7757c0558d41e02374b",
+    "audio/cache/zip-01.wav": "3d95c768ad7dde30a0ba065bb7335b69ad4c4da336dfd2905d0b927a81c22138",
+    "audio/cache/take-01.wav": "e59ae3156f9d695f1b95108590c628fb5dde6c729829f3bdcb76a6e2bfa6fe97",
+    "audio/cache/take-02.wav": "87eb11624857e465144d57c7945a1cd2e56385441c0aff94348d3173671d7021",
+    "audio/cache/take-03.wav": "38f18c0f9270c47767c7cf4087335d73a52bcd405554858b32b9b0feced9cac7",
+    "audio/care/dressing-01.wav": "c2d786e9184b97d01f6927a83df7d5b35f31170cbcf364079a795e15184b8f58",
+    "audio/care/dressing-02.wav": "06e89650f13b01c169d0da711e8a3fb3d0d4f5d8c788a9472667c0ffbb6d6e9d",
+    "audio/care/swallow-01.wav": "84eeb9ac80ab54933c273ca48f0c23e90a1b1c1e7041573ccf25af2ff60b464f",
+    "audio/care/swallow-02.wav": "1d533e846c1d7191c3434c0a49a07f60056b89ccd88a74a6d0c28599869e3257",
+    "audio/care/flask-01.wav": "70ab707491f85a1fdc1a3995d8e96249ca81cab1c323481b7ef515041b807237",
+    "audio/care/bite-01.wav": "8e1ef306d0b2f29e8f5c49a26d8f6a0c5fef4d0da44289443ff2fb5ed2ba5c33",
+    "audio/care/bite-02.wav": "0616248780ce3524c65cc177fdee25bbebea17cb9a2f0b0d885d2b6cc17a22f2",
+    "audio/care/bite-03.wav": "33682444b467800ee02c7b9c35bbd5756a8de4be6681fe0c1a54fb8a16245813",
+    "audio/infected/breath-01.wav": "81378e67ac94c11cb8a290ec638ccaf6a9f26e9c00660a781d90965431993e5d",
+    "audio/infected/breath-02.wav": "9103aa8e57c5b15738833bf635110acfffb9f737e56353777c09789a9358e061",
+    "audio/infected/breath-03.wav": "993a6d3b7000b71283e0219cd3e986231121ff849e7a01998969d057e449e0fd",
+    "audio/infected/breath-04.wav": "56dba1ee7707fcdbc5c21c79467bc15ca32c2ba0f965b06c76e56a80dd61b67d",
+    "audio/infected/breath-05.wav": "f6526fec09a044fe496b6bc27a057a8f893dcc3990bd82dbe29b62c550740414",
+    "audio/infected/rest-01.wav": "5d0e68501e9021300e4e5b4260c26b38733670727ebd43cd7a07b07aabf2e1e0",
+    "audio/infected/rest-02.wav": "0056aef3f6ed04a95860583cf1a7d0c8e1d4df6314403811b73240c08ddddc4b",
+    "audio/infected/cough-01.wav": "c8ee3748c541cf1c57f1fd37c29e362416e9c7e04fa08b2488278f3ab75b9491",
+    "audio/infected/rush-01.wav": "1ec7d54d4bd972115f20724c5158230dd88bb9484f14a0e2b7ab6f3dfff11475",
+    "audio/infected/rush-02.wav": "0fd2ec00a408bee66e49538bffda5bf9b00efda4103c5276b1c92b9aeeaf8b9e",
+    "audio/infected/rush-03.wav": "55cf00241423a288e3365bb71283bd339ccb4e3b4819152500c1674649569d91",
+    "audio/infected/rush-04.wav": "26cfb67cf7d42f5c263f975d7c19e81fc64a26c34c2f5d10c92d5185f8b9cda1",
+    "audio/infected/rush-05.wav": "78f7750f78bf18b80216ce728fc2dfe4cf7add5dedfbed38a317f34d6fda96d7",
+    "audio/infected/hurt-01.wav": "4bc6c7f341fd27db27518a3f8081505be78658acd39e98ac9c48f37dc7d3d04f",
+    "audio/infected/hurt-02.wav": "5a81321db120409f1596054dfddeab68b044aa666d03682e613f96638086408a",
+    "audio/infected/hurt-03.wav": "c1e5bd96fd80064ff9e578e23d2870ae7016d846bad737bd6aedf2b5275b00d8",
+    "audio/infected/hurt-04.wav": "3db09dcc7da7f29f974b3198abbe039b1b639763457738ae34424c6fab746e42",
+    "audio/infected/hurt-05.wav": "548e1e7cb911c5bed0f9201aade006e8efc29d059396ec375d56748cab4178b8",
+    "audio/infected/last-01.wav": "9aeb63b3e02600a859eab24ec6038dec9ce0e3c588edc4200dbfc6710932a61f",
+    "audio/infected/last-02.wav": "0fbdab371c59f1e0757959498c19034840cef5a23be6081c846894e82321f034",
+    "audio/infected/drag-01.wav": "f896f8629eafd300887a406d408c923899377b314fa88a31e29b79c7c4dee564",
+    "audio/infected/drag-02.wav": "2aac5b48dbc93e3b26bbda2c7626d7f8afcc36c8d5ea9555de53c8e747c1b052",
+    "audio/infected/drag-03.wav": "250c69e10bb4420c6946e0b29eee88a365c36379e53c0df3c39be1c1ea55f53c",
+    "audio/infected/drag-04.wav": "1dcd585393e23758abe62f23e1035f0fd27b8e792df64983e2c90d1b5039fb96",
+    "audio/infected/drag-05.wav": "958a5960be4ed8e7808e8ada7d4b38221dc0820f7e8e2926ff1cf40a95906433",
+    "audio/infected/breach-01.wav": "281997b852c69ef3429cc532cad11b04930090ca1cd8b6e7f91dd2b07c13a63c",
+    "audio/infected/breach-02.wav": "5ee5b7c3846f6b0ad9370e34b61da0ec4a9e5fa5437dc0115b96b2c3090fd008",
+    "audio/infected/breach-03.wav": "72815cf11b9ae4cfe2fecdf26fedb165c4c6149d308b0413d3a0ba08a15a3f85",
+    "audio/infected/breach-04.wav": "b7c3208cb9900c0fe028db17985d1f022241c18788111ac0aea5432b5009b155",
+    "audio/body/winded-01.wav": "ec4bd8991e11bd0d4567eb6ef84ae8d3ae3157fcabb609cc8ef3f538cfe0d7f3",
+    "audio/body/winded-02.wav": "e4fdae8188dc75e759c8a333b07f255ddb6ebb0378ef857e015246f3c3847545",
+    "audio/body/pulse-01.wav": "61d29ae393579abf9e1ebc55a7402b547c5694f1572fafebe23cfb2f8d9f778d",
+    "audio/body/pulse-02.wav": "dd93f104bfccd935a22f7cbb5d74e1a529e544348dc83c90b4a97f580034b8ec",
+    "audio/body/pulse-03.wav": "ce3efee770fe44b391259305fad5203fb8d0eb0bcdc808c481fc451cf79f2a72",
+    "audio/body/pulse-04.wav": "877966abbb5758a19a8eb1381eba982caac8e9c714c11f76471f4a4aca80c738",
+    "audio/body/pulse-05.wav": "c926f344bef46ccecb157b4c677368df8be983e1fb039595c168399c4218439c",
+    "audio/body/effort-01.wav": "4725bb0f0c6179d2509aaaa4a10b1df56427a6dd95954f8d4667ba3d56f0df9b",
+    "audio/body/effort-02.wav": "e18d57c4aec6c571f9a73a9aa390ec2c142812df3a28fe018d17b47359c12101",
+    "audio/body/effort-03.wav": "aed057959d8917e2696613a36f4e3f56cc0b49669fbe926fb05d10fdb24764df",
+    "audio/body/fall-01.wav": "0e34198a5749c4f7fef131757845531985573c3599c527d22fad00b0cb70bfad",
+    "audio/air/conifers-01.ogg": "bbc80cc37f1d93e1e5fc170afcb2821c82433e35aeae9974396a52a6f113394c",
+    "audio/air/night-01.ogg": "d6fd33d9d329faafce2ce91f49ebf37df1e341f71db6922261b13d0de58790d2",
+    "audio/air/interior-01.ogg": "843674da30b143a92bdbd2e71c3934f10e193f746ab81464e02e1a44b3a7b6f3",
+    "audio/air/rain-01.ogg": "be5ad4c8291b69c87dc142721003719e09a7096576c3a111408517b6413e652c",
+    "audio/air/shore-01.ogg": "d3967b60978fd16eeb570f4c7435ca89a338622c716390bfbb0f31fa4a52ecd5",
+    "audio/camp/fire-01.ogg": "27998477b525debc80bc820ab2c212cc67f1aad1762912ea6e98868d48af60e2",
+    "audio/vehicle/idle-01.ogg": "542c50ee56194a952520f0777d09b2b91d0ed210245896f5ba9e0635530fbe97",
+    "audio/vehicle/door-01.wav": "bc382a8450513eacf8044a548f132e3d9703ea5080f8da8da1d73b6ee30b7df3",
+    "audio/vehicle/door-02.wav": "ad3fff69bc86df762d1238be2462299dfce2ccdc5217cb7bf416eb1a94c3b9d4",
+    "audio/vehicle/door-03.wav": "e62e8301f8acd0994016a8cc68537e1d1d773a7128098e9b26f88c59bdc3e288",
+    "audio/vehicle/door-04.wav": "e73e61c44084bd690be313c69f91ada424bc556d58996558a5a5160532681cde",
+    "audio/camp/strike-01.wav": "4d836203a07b995156f31c7e8e9b6bc4d512b8070e908392b1ff033d45ba5404",
+    "audio/camp/strike-02.wav": "30c7db2720e4001c47c537a0ebc55daadf50f02c26f816c132f1519e5fb742b1",
+    "audio/gun/sidearm-01.wav": "fc5dc4e01c8fcc9f88b2d5b204ab31ebb803a5e1df3b177cfc01178ec52b1f8f",
+    "audio/gun/sidearm-02.wav": "429d8363faaeb1465d1673c094fddc2b0cac9e9fe874d097210d4206a6a20872",
+    "audio/gun/rifle-01.wav": "494fc2e2db4e220d1f08774a8aefa3e270fe0ac1209b18f4615ad4dcfbbc7267",
+    "audio/gun/automatic-01.wav": "073e2248f0f9538a16160691ba3475c2e22eef9ce1ffbd302e4ad3afb3a6c12e",
+    "audio/gun/release-01.wav": "e07a226fec382df74adf843f5878b6265e9764afa752058836f7a67e6e6395ea",
+    "audio/gun/seat-01.wav": "2720f5a836a48ea7614a460e85aaa7a5f4b626c81ae813c5779e6eaef21eae68",
+    "audio/gun/rack-01.wav": "de10c826ad76ce2be1fc875699d0e12d78426aac6c5f73bfd28e0829d93b84e3",
+    "audio/gun/brass-01.wav": "fa54cf4251e9ae1c71c80091268254fbc8e390212a5dfd51375d5a130d705340",
+    "audio/gun/brass-02.wav": "ffe488107315b48fb2017ba5161475544e6367bd0e319a3bf4caca205bfb11cf",
+    "audio/gun/empty-01.wav": "ee4100d784fede38f782f3304eb4ddf32f504c779bcf36d95a5faa6997717eca",
+    "audio/gun/empty-02.wav": "61668d17b91c6827ffc407fab1c9a3f920603d90ef12e1f1b51f9e9c8a09505c",
+    "audio/gun/empty-03.wav": "fa8da3e123dca9e93858a8022a9825908169180adb66f753814f8be0711fe35f",
+    "audio/fight/blast-01.wav": "dc93f3c46c0699d761c040cb6fe4e7775035a7494c98b91aa78749ead6052432",
+    "audio/strike/iron-01.wav": "71c953476aac50dc29991e688f8fa864f21ab1c16c4144f83adb568c58151436",
+    "audio/strike/iron-02.wav": "d0527264497aea8b479a80ba38489bf03bfbd0e55e320371b4142e21154b4102",
+    "audio/strike/pine-01.wav": "83a35b619b8e192965f03229c7fa1c9aab3ea6f0d3f90fd2481104a03ad3639f",
+    "audio/strike/chip-01.wav": "149f52e88819a9b0430408b932f9d31edc0198cfeb326f9a1c73ab0d35a8bb31",
+    "audio/strike/chip-02.wav": "2af324675cfa6545044022bdbc646a65b23d80cf2ca5cad2e5a817935c23c3da",
+    "audio/fight/strike-01.wav": "fda14dcbc72732365052d0d853c11015d3dd3f7bd43dcb92cc2060249d20ecde",
+    "audio/fight/strike-02.wav": "68d6e6c30baee1d7e73f418286063f24a0fa36ac0f7dbf25eac9ef17d3184c7e",
+    "audio/fight/strike-03.wav": "31df044adf31427f257ec7b9dae55ba16d10cb50ecce490da22c878cd40664ff",
+    "audio/fight/strike-04.wav": "891c7724dedbbd77aa4be6100862f6e5f30d12013d56c2987520c7ac3a614429",
+    "audio/gun/valley-01.wav": "9071daf93c9a887af40de726b7e253c95a47fdc2186de5906818bed3a2391070",
+    "audio/kit/press-01.wav": "349b1dc287cbca97911d6fe9d151aed0b3962e7188edcce69bb2a0df6a90ac7d",
+    "audio/kit/press-02.wav": "7a8296f0e8d784cbed499b3c143e8a89122ade42c1513fe73309a8bd54c567a5",
+    "audio/kit/press-03.wav": "eb812d3b911a8f76a9389e30f60227ee9d4d437c5f048fa6651e44315bf5b280",
+    "audio/kit/press-04.wav": "33db02a5e5c6db11e2ac26bd1d832f52c2661cdec733ce7d1dfa7bcae05f9a6f",
+    "audio/kit/release-01.wav": "e25aadb1f5ed353bb67be8fc65dd9418433765ce8d07f3a1d94eed037a062942",
+    "audio/kit/release-02.wav": "92052f67eeb4a76f55977d87c95392d0ee09abe28679e7214818c7afbabfc044",
+    "audio/kit/release-03.wav": "c17fc464babd7e7ac5a77e02186a35f1e962071457d8b6ef74e67358fc7e5c0e",
+    "audio/kit/release-04.wav": "5ccbfdd2f4df96ac749147fd8c9f49c483c0e993c2852c704bffd81a97b91012",
+    "audio/kit/unfold-01.wav": "58851b2e2fb5a03abd6969d422ff19ae553ed35487044f54f238836f08493f38",
+    "audio/kit/fold-01.wav": "69d1091f31652b15c15c5a9065ad2c372d9e0cf6010035395bbf2cf509cd81a6",
+    "audio/work/hone-01.wav": "bf4a1d6ac6645a15e807d6c32bb41fa3e48a0bf691fd37a6c7607f12e776c7a8",
+    "audio/work/hone-02.wav": "dcfa1805507a4d54389171dcd6166eddcfe2ce16158ec18c468136db64e35772",
+    "audio/work/hone-03.wav": "b85c71d512f9e3fbc814c8ce840d476a7d97df2d66f1f9d5600f36174bcde19d",
+    "audio/work/hone-04.wav": "7421fdba7f9834684151fdcc6fbcc73aa6fda0cd7a8c5f4f8ef38a968e959677",
+    "audio/work/hone-05.wav": "6e1010a5862b7e29f488374e1cd2d3c9cfb45a47ae6658cf7792980060bac7f6",
+    "audio/work/snap-01.wav": "3bcc8c26ce314d84749ab2099302ff39e84056a49a8c6f6d82f9f6d23012afb1",
+    "audio/work/snap-02.wav": "e7c2cdb4a16a20c9df6a300dc31c7313245f2e76479a0d884899affdb7048df3",
+    "audio/work/snap-03.wav": "8cccf16a228eec7b003e44f0a3a1d0db85b65cbefa2ab7a8a1e3d959e7b170f6",
+    "audio/work/snap-04.wav": "9d03672b22474b2efbdc7830f584bcf220811a4c9fdd6b8021588b7cfe59c8dc",
+    "audio/work/metal-01.wav": "46e896ccc7198b3d85e442debe1cb2429c7a5fd75709cb4e685ea46cfd28ac54",
+    "audio/work/metal-02.wav": "7213aa69afdcd1253c19a357b6a2873d67e79da42713ddbcd01392743761e198",
+    "audio/work/chop-01.wav": "5851e2382a0e9c35a0fa08787fabad8fba20ae6c8e76bc1c05338f75056b996e",
+    "audio/work/chop-02.wav": "cfc6bc8f1b3a7e079163868b0cf07ee3b4afcbc957c907d014938bdbe2d4bb02",
+    "audio/work/chop-03.wav": "1c10e943e009517f9e6ffb374c3f931dd4892a6723eebba9e94ce9f86e866b45",
+    "audio/work/fall-01.wav": "14270153f6cd2b2702d6d7157154486b506ab1578eddb16d58998444295076e0"
+  }
+}

@@ -31,6 +31,8 @@ NOTICES = [
      "Original held-item baseline, mount data and neutral fallback geometry. Existing character, consumable meshes and locomotion retain their separate provenance; the first version remains selected after comparison with revision 02."),
     ("torch_attack", "Original torch strike animation", "CC0 1.0 motion / 0BSD code", "addons/characters/runtime/assets/Human.torch_attack.LICENSE.txt",
      "Original torch strike motion with retained inherited rig/carry provenance. First-person integration accepted; third-person presentation remains unfinished."),
+    ("stillwood", "Stillwood survival sounds", "CC0 1.0 audio / 0BSD code", "addons/stillwood/NOTICE.txt",
+     "Original AI-assisted effects and environmental loops by TerraForest contributors. The listening library includes dry first-person axe cuts and the approved tree fall."),
     ("nox_audio", "NOX Essentials sound recordings", "CC0 1.0", "addons/audio_runtime/packs/nox/NOTICE.txt",
      "Selected footsteps, forest ambience and a small-fire loop by Nox_Sound_Design. The retained notice records the source, CC0 evidence, archive identity and runtime conversions."),
     ("px9_sound_trial", "Happy Soul pistol sound trial", "CC0 1.0", "addons/audio_runtime/packs/happysoul_px9_trial/SOURCE_NOTES.txt",

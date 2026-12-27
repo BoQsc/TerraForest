@@ -27,18 +27,21 @@ func run() -> void:
 	if not check(await wait_for(func(): return not game.loading_active and not game.needs_floor_spawn, 75), "temporary real world reaches play"): await finish(); return
 	var omitted := "--no-audio" in OS.get_cmdline_user_args()
 	check(game.has_node("WorldAudio") != omitted, "session host honors optional module flag")
-	if omitted: await finish(); return
+	if omitted:
+		check(game.combat.sound_stage==null and game.combat.pistol_sounds==null and game.combat.impact_audio==null,"no combat players when audio is disabled")
+		await finish()
+		return
 	var adapter: Node3D = game.get_node("WorldAudio")
 	if not check(await wait_for(func(): return adapter.initialized), "session host attaches audio after startup"): await finish(); return
 	game.set_physics_process(false); game._clear_motion(); adapter.timer.stop()
 	game.session_menu.set_open(false); game.player_view.entry.finish()
-	check(game.session_menu.pages.has("Audio") and adapter.audio.catalog.packs == ["nox.essentials.v1"], "real menu exposes sound controls and bundled pack")
+	check(game.session_menu.pages.has("Audio") and adapter.audio.name=="Stillwood" and game.combat.sound_stage==adapter, "world and combat share the default Stillwood mixer")
 	var ground: Dictionary = game.structures.blocks.raycast_scene(game.player.global_position + Vector3.UP * 2, game.player.global_position - Vector3.UP * 3, 7, [game.player.get_rid()])
 	if check(not ground.is_empty(), "spawn has actual floor collision for onset check"):
 		adapter.audio.listener = game.camera.global_position
 		var immediate_before: int = adapter.audio.played
 		adapter.footstep(ground.position + Vector3.UP * .02, "walk")
-		check(adapter.audio.played == immediate_before + 1, "floor step starts synchronously without waiting for material worker")
+		check(adapter.audio.played == immediate_before + 1, "floor step admitted without waiting for material worker")
 		if not adapter.pending.is_empty():
 			var query: Dictionary = adapter.pending.duplicate()
 			adapter.receive_surface({"token": adapter.sample_token, "epoch": adapter.epoch, "revision": game.terrain.native_revision, "status": "hit", "position": query.position, "normal": Vector3.UP, "surface_material": 3})
@@ -54,13 +57,13 @@ func run() -> void:
 		adapter.footstep(point, "walk")
 		check(adapter.last_surface == "wood" and adapter.audio.played == before + 1, "real ground hit selects wood footstep")
 		adapter.audio.set_enabled(false); adapter.footstep(point, "run")
-		check(adapter.audio.played == before + 1 and adapter.audio.statistics().active == 0, "muting stops presentation without touching the floor")
+		check(adapter.audio.played == before + 1 and silent(adapter.audio), "muting stops presentation without touching the floor")
 		check(game.structures.blocks.get_cell(cell) == 33, "audio does not mutate gameplay data")
 		adapter.audio.set_enabled(true)
-	var handle: int = adapter.audio.start_loop("fire.burn", {"position": adapter.audio.listener})
+	var handle: int = adapter.audio.at("camp/fire",adapter.audio.listener)
 	check(handle > 0, "real world supports spatial fire loop")
 	adapter.reset_world()
-	check(adapter.audio.statistics().active == 0 and adapter.pending.is_empty() and adapter.fire_handles.is_empty(), "epoch reset retires voices and pending queries")
+	check(silent(adapter.audio) and adapter.pending.is_empty() and adapter.fire_handles.is_empty(), "epoch reset retires voices and pending queries")
 	adapter.audio.listener = game.camera.global_position
 	game.tool_view.human.equip(6)
 	adapter.soundscape()
@@ -69,13 +72,16 @@ func run() -> void:
 	adapter.soundscape()
 	check(not adapter.fire_handles.has("held-torch"), "putting away torch retires its fire sound")
 	game.session_menu.set_open(true); adapter.tick()
-	check(adapter.audio.statistics().active == 0, "paused menu suppresses world sound")
+	check(silent(adapter.audio), "paused menu suppresses world sound")
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--audio-screenshot=") and DisplayServer.get_name() != "headless":
 			game.session_menu.show_page("Audio")
 			await process_frame; await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(argument.trim_prefix("--audio-screenshot="))
 	await finish()
+
+func silent(mixer: Node) -> bool:
+	return not mixer._channels.any(func(slot): return slot.pending or slot.node.playing)
 
 func finish() -> void:
 	if is_instance_valid(game):

@@ -14,7 +14,7 @@ func check(ok: bool, label: String) -> void:
 
 func _initialize() -> void:
 	ProjectSettings.set_setting("terraforest/session_arguments", PackedStringArray([
-		"--world-slot=Crystal_Creek", "--no-zombies", "--max-fps=60", "--temporary",
+		"--world-slot=Crystal_Creek", "--no-zombies", "--max-fps=60", "--temporary", "--legacy-audio",
 	]))
 	var game = load("res://demo/world.tscn").instantiate()
 	root.add_child(game)

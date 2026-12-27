@@ -71,20 +71,27 @@ func _stop_reload_audio()->void:
 
 func _start_reload_audio()->void:
 	if not is_instance_valid(_world) or _world.get("combat")==null:return
+	if is_instance_valid(_world.combat.get("sound_stage")):
+		if not human.handgun_event.is_connected(_handgun_event):human.handgun_event.connect(_handgun_event)
+		return
 	var local:Node3D=_world.combat.pistol_sounds
 	if not is_instance_valid(local):return
 	if not is_instance_valid(_reload_audio):
-		_reload_audio=preload("res://addons/player_runtime/pistol_sound_trial.gd").new()
+		_reload_audio=load("res://addons/player_runtime/pistol_sound_trial.gd").new()
 		_reload_audio.settings_path="";_reload_audio.follow_target=view
 		add_child(_reload_audio)
 		local.mode_changed.connect(_reload_audio.set_original)
-		human.handgun_event.connect(_handgun_event)
+		if not human.handgun_event.is_connected(_handgun_event):human.handgun_event.connect(_handgun_event)
 		human.rifle_reload_finished.connect(_stop_reload_audio)
 	_reload_audio.use_original=local.use_original
 	_reload_audio.start_reload(view.global_position)
 
 func _handgun_event(event:String,_details:Dictionary)->void:
-	if event=="magazine_out" and _item==9 and _reload_audio.use_original and is_visible_in_tree() and is_instance_valid(_world):
+	if _item!=9 or not is_visible_in_tree() or not is_instance_valid(_world):return
+	if is_instance_valid(_world.combat.get("sound_stage")):
+		_world.combat.sound_stage.remote_reload(view.global_position,event)
+		return
+	if event=="magazine_out" and is_instance_valid(_reload_audio) and _reload_audio.use_original:
 		_reload_audio.original_reload(_world.combat.reload_audio,view.global_position)
 
 func present_weapon(kind:String,item:int,empty:bool)->void:

@@ -2,11 +2,13 @@
 extends Node3D
 signal firearm_impact(target:Dictionary)
 var impact_audio:Node3D
+var sound_stage:Node
 var pistol_trial=preload("res://addons/player_runtime/pistol_trial.gd").new()
 var pistol_reticle:Control
 var sever_random:=RandomNumberGenerator.new()
 const Barrel=preload("res://addons/player_runtime/combat_barrel.gd")
 const Durability=preload("res://addons/player_runtime/durability_catalog.gd")
+const SessionOptions=preload("res://addons/world_runtime/session_options.gd")
 const RIFLE:=7
 const AMMO:=221
 const WEAPONS={9:{"title":"PX9 ECLIPSE","ammo":228,"capacity":15,"interval":.22,"speed":170.0,"damage":28,"block_damage":10},7:{"title":"CARBINE","ammo":221,"interval":.4,"speed":180.0,"damage":35,"block_damage":18},8:{"title":"RANGER AR","ammo":223,"interval":.10,"speed":240.0,"damage":24,"block_damage":12}}
@@ -71,6 +73,20 @@ var pistol_sounds:Node3D
 var pistol_audio:AudioStreamWAV
 var reload_audio:AudioStreamWAV
 var restored_support_pending:=true
+func _prepare_original_sounds()->void:
+	impact_audio=load("res://addons/player_runtime/firearm_impact_audio.gd").new()
+	add_child(impact_audio)
+	pistol_sounds=load("res://addons/player_runtime/pistol_sound_trial.gd").new();pistol_sounds.follow_target=game.camera;add_child(pistol_sounds)
+	pistol_sounds.mode_changed.connect(func(_original:bool):
+		for voice in audio_pool:
+			if voice.stream in [pistol_audio,reload_audio,pistol_sounds.SHOT]:voice.stop())
+	var decoder=load("res://addons/audio_runtime/wav_decoder.gd")
+	pistol_audio=decoder.decode("res://addons/audio_runtime/packs/Kaino/1/Pistol Shot 1 - Kaino.wav")
+	reload_audio=decoder.decode("res://addons/audio_runtime/packs/Kaino/1/Magazine Reload 1 - Kaino.wav")
+	game.tool_view.human.handgun_event.connect(func(event:String,_details:Dictionary):
+		if not is_instance_valid(sound_stage) and reload_slot>=0 and pistol_sounds.use_original and event=="magazine_out":pistol_sounds.original_reload(reload_audio,game.camera.global_position))
+	shot_audio=sound(.18,72);blast_audio=sound(.65,38);assault_audio=sound(.13,110)
+
 func prepare(host:Node)->bool:
 	game=host;state=ClassDB.instantiate("NativeCombatState")
 	if game.temporary_world or ProjectSettings.get_setting("terraforest/offscreen_session",false):
@@ -88,20 +104,12 @@ func prepare(host:Node)->bool:
 	game.terrain.edit_resolved.connect(_crater_resolved)
 	game.lakes.settling_enabled=func()->bool:return blast_water_settling
 	game.lakes.settling_active=func()->bool:return blast_water_settling and active()
-	impact_audio=preload("res://addons/player_runtime/firearm_impact_audio.gd").new()
-	add_child(impact_audio);add_child(effects);effects.blocks=game.structures.blocks;integrity.attach(game,self)
+	add_child(effects);effects.blocks=game.structures.blocks;integrity.attach(game,self)
 	holes=preload("res://addons/player_runtime/bullet_holes.gd").new();add_child(holes)
 	game.tool_view.human.rifle_reload_finished.connect(finish_reload)
-	pistol_sounds=preload("res://addons/player_runtime/pistol_sound_trial.gd").new();pistol_sounds.follow_target=game.camera;add_child(pistol_sounds)
-	pistol_sounds.mode_changed.connect(func(_original:bool):
-		for voice in audio_pool:
-			if voice.stream in [pistol_audio,reload_audio,pistol_sounds.SHOT]:voice.stop())
-	var decoder=preload("res://addons/audio_runtime/wav_decoder.gd")
-	pistol_audio=decoder.decode("res://addons/audio_runtime/packs/Kaino/1/Pistol Shot 1 - Kaino.wav")
-	reload_audio=decoder.decode("res://addons/audio_runtime/packs/Kaino/1/Magazine Reload 1 - Kaino.wav")
-	game.tool_view.human.handgun_event.connect(func(event:String,_details:Dictionary):
-		if reload_slot>=0 and pistol_sounds.use_original and event=="magazine_out":pistol_sounds.original_reload(reload_audio,game.camera.global_position))
-	shot_audio=sound(.18,72);blast_audio=sound(.65,38);assault_audio=sound(.13,110);shot_random.randomize()
+	shot_random.randomize()
+	if SessionOptions.audio_path()==SessionOptions.LEGACY_AUDIO:
+		_prepare_original_sounds()
 	var components:Array[Dictionary]=[
 		{"name":"combat","capture":capture,"restore":restore,"validator":state,"empty":state.capture_storage_snapshot()},
 		{"name":"barrel_craters_v1","capture":craters.capture_snapshot,"restore":craters.restore_snapshot,"validator":craters,"empty":PackedByteArray()}
@@ -121,6 +129,7 @@ func restore(bytes:PackedByteArray)->bool:
 	return true
 func add_pistol_controls(menu:CanvasLayer,parent:Node)->void:
 	pistol_trial.add_controls(menu,parent)
+	if not is_instance_valid(pistol_sounds):return
 	var original_sounds:=CheckButton.new();original_sounds.text="PX9 sounds: use original recordings"
 	original_sounds.tooltip_text="Off: new shot 2 and reload 7. On: previous pistol and reload recordings."
 	original_sounds.button_pressed=pistol_sounds.use_original
@@ -240,7 +249,11 @@ func _local_fire_feedback(weapon:int)->void:
 		human.flash_handgun() # Only confirmed shots produce light/gas.
 		if pistol_reticle!=null:pistol_reticle.shot()
 	game.player_view.shot_feedback()
-func _shot_sound(origin:Vector3,weapon:int)->void:
+func _shot_sound(origin:Vector3,weapon:int,local:=true)->void:
+	if is_instance_valid(sound_stage):
+		sound_stage.gunshot(origin,weapon,local)
+		return
+	if not is_instance_valid(pistol_sounds):return
 	play_sound(origin,pistol_sounds.shot(pistol_audio) if weapon==9 else (assault_audio if weapon==8 else shot_audio),pistol_sounds.TRIAL_GAIN_DB if weapon==9 and not pistol_sounds.use_original else 0.0)
 
 func cancel_session_input()->void:
@@ -299,14 +312,14 @@ func launch_shared(context:RefCounted,owner:RefCounted,principal:int,aiming:bool
 	var projectile:Dictionary=projectiles.back()
 	projectile.actor=context;projectile.principal=principal;projectile.omit=context.body.get_rid()
 	shots+=1;game.terrain.changed_since_save=true
-	game.zombies.hear_noise(context.origin,64);_shot_sound(context.origin,item)
+	game.zombies.hear_noise(context.origin,64);_shot_sound(context.origin,item,context.body==game.player)
 	session_effect.call(["shot",principal,item,context.origin,direction])
 	return true
 func present_session_effect(event:Array)->void:
 	var point:Vector3=event[3]
 	match event[0]:
 		"shot":
-			if WEAPONS.has(event[2]):_shot_sound(point,event[2])
+			if WEAPONS.has(event[2]):_shot_sound(point,event[2],false)
 		"blast":
 			effects.explosion(point);play_sound(point,blast_audio)
 		"impact":
@@ -334,7 +347,8 @@ func reload()->bool:
 	if not game.tool_view.human.rifle_action("Reload"):return false
 	reload_slot=game.player_hud.active_slot;reload_epoch=game.terrain.epoch;reload_weapon=weapon
 	if session_reload_pose.is_valid():session_reload_pose.call(reload_slot,weapon,reload_revision,true)
-	if weapon==9:pistol_sounds.start_reload(game.camera.global_position)
+	if weapon==9 and is_instance_valid(pistol_sounds) and not is_instance_valid(sound_stage):pistol_sounds.start_reload(game.camera.global_position)
+	if weapon!=9 and is_instance_valid(sound_stage):sound_stage.reload_action(false)
 	return true
 func finish_reload()->void:
 	if reload_slot<0:return
@@ -350,6 +364,7 @@ func finish_reload()->void:
 	var inventory:RefCounted=game.player_hud.inventory
 	if count>0 and inventory.consume_items(PackedInt64Array([WEAPONS[reload_weapon].ammo,count]),inventory.snapshot().revision).ok:
 		state.load_rounds(count,reload_weapon);
+		if reload_weapon!=9 and is_instance_valid(sound_stage):sound_stage.reload_action(true)
 		if reload_weapon==9:game.tool_view.human.handgun_empty=false
 		game.terrain.changed_since_save=true;game.player_hud.refresh()
 	if is_instance_valid(pistol_sounds):pistol_sounds.stop_reload()
@@ -450,7 +465,8 @@ func resolve_impact_feedback(target:Dictionary)->void:
 	_present_impact(target,material,mark)
 
 func _present_impact(target:Dictionary,material:String,mark:bool)->void:
-	if is_instance_valid(impact_audio):impact_audio.impact(target.position,material)
+	if is_instance_valid(sound_stage):sound_stage.impact(target.position,material)
+	elif is_instance_valid(impact_audio):impact_audio.impact(target.position,material)
 	target.resolved_material=material
 	firearm_impact.emit(target)
 	if holes!=null and mark:
@@ -781,6 +797,10 @@ func sound(duration:float,frequency:float)->AudioStreamWAV:
 		data.encode_s16(index*2,int(sample*32767))
 	stream.data=data;return stream
 func play_sound(point:Vector3,stream:AudioStream,gain_db:float=0.0)->void:
+	if stream==blast_audio and is_instance_valid(sound_stage):
+		sound_stage.explosion(point)
+		return
+	if stream==null:return
 	var player:AudioStreamPlayer3D
 	for candidate in audio_pool:
 		if not candidate.playing:player=candidate;break

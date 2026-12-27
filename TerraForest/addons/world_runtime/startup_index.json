@@ -1,5 +1,4 @@
 {
-  "res://addons/audio_runtime/wav_decoder.gd": [],
   "res://addons/characters/runtime/held_item.gd": [
     "res://addons/player_runtime/held_supplies.gd",
     "res://addons/player_runtime/item_models.gd",
@@ -139,14 +138,12 @@
     "res://addons/player_runtime/pistol_trial.gd",
     "res://addons/player_runtime/combat_barrel.gd",
     "res://addons/player_runtime/durability_catalog.gd",
+    "res://addons/world_runtime/session_options.gd",
     "res://addons/player_runtime/destruction_effects.gd",
     "res://addons/player_runtime/structural_integrity.gd",
     "res://addons/player_runtime/destruction_trace.gd",
     "res://addons/player_runtime/pistol_crosshair.gd",
-    "res://addons/player_runtime/firearm_impact_audio.gd",
     "res://addons/player_runtime/bullet_holes.gd",
-    "res://addons/player_runtime/pistol_sound_trial.gd",
-    "res://addons/audio_runtime/wav_decoder.gd",
     "res://addons/player_runtime/world_mutations.gd"
   ],
   "res://addons/player_runtime/compass.gd": [],
@@ -204,9 +201,6 @@
   ],
   "res://addons/player_runtime/escape_policy.gd": [
     "res://addons/world_runtime/mouse_ownership.gd"
-  ],
-  "res://addons/player_runtime/firearm_impact_audio.gd": [
-    "res://addons/audio_runtime/wav_decoder.gd"
   ],
   "res://addons/player_runtime/first_person_depth.gd": [],
   "res://addons/player_runtime/first_person_meshes.gd": [
@@ -299,10 +293,6 @@
   ],
   "res://addons/player_runtime/package_panel.gd": [],
   "res://addons/player_runtime/pistol_crosshair.gd": [],
-  "res://addons/player_runtime/pistol_sound_trial.gd": [
-    "res://addons/audio_runtime/packs/happysoul_px9_trial/shot.mp3",
-    "res://addons/audio_runtime/packs/happysoul_px9_trial/reload.mp3"
-  ],
   "res://addons/player_runtime/pistol_trial.gd": [],
   "res://addons/player_runtime/player_actions.gd": [
     "res://addons/world_runtime/mouse_ownership.gd"

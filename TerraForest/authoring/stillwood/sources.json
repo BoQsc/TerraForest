@@ -1,0 +1,901 @@
+{
+  "author": "TerraForest contributors, AI-assisted",
+  "license": "CC0-1.0 to extent held, see addons/stillwood/NOTICE.txt",
+  "tool": "OpenAI Sound, text only",
+  "terms": "https://openai.com/policies/terms-of-use/",
+  "converter": "ffmpeg version 9.0.2-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+  "scope": "Input masters in authoring/stillwood/source only. Rendered assets listed in addons/stillwood/cues.module.json. Only rendered media and notices needed at runtime.",
+  "inputs": {
+    "duff": {
+      "source": "source/duff.flac",
+      "original_sha256": "f30336ccc37c260eb473effc1ef2b76340c68382f0f8eefd26cb785b04373840",
+      "request": {
+        "seconds": 5.2,
+        "caption": {
+          "description": "Five evenly spaced footsteps. Heavy hiking boots settling into a forest floor of damp pine needles and dead leaves. Firm heel with a soft papery shuffle. Quiet gaps between the steps. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "204f92dea4c6a57082cf5313b997616befbc1ca99e320909490f5fe289dcd5d6"
+    },
+    "trail": {
+      "source": "source/trail.flac",
+      "original_sha256": "2c134d7c9c15733e60b1d39ffd729a6e31452535644a7bb39757499fdd306e9e",
+      "request": {
+        "seconds": 4.8,
+        "caption": {
+          "description": "One person in heavy work boots walking deliberately on a hard packed dirt path with a few small stones. Six distinct solid steps. Very crisp gritty scuff at the toe and weight in the heel. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "5624a868caa8405c702ba8f4d17a92402fad2b578ddf62f02ba8964aad28f677"
+    },
+    "plank": {
+      "source": "source/plank.flac",
+      "original_sha256": "0e0050172a71cb78198801d70175d945a7601edc0fcd93286a3bf53444844dc2",
+      "request": {
+        "seconds": 4.9,
+        "caption": {
+          "description": "Five individual boot footsteps on heavy weathered floorboards of a cabin. Short woody resonance, bass-rich sole impact, tiny flex with each foot plant. Spaced apart. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "bf7f8691008d168119b5bcbb0796f19ef9e591cbb546b7e856dc02697aae76ab"
+    },
+    "stone": {
+      "source": "source/stone.flac",
+      "original_sha256": "4bf766897f5fe8250873bd11f4f49f4661b2565d5a3dfdbd8d2c7aaea430912e",
+      "request": {
+        "seconds": 4.9,
+        "caption": {
+          "description": "Six heavy footfalls. Walking in leather combat boots over rough dry concrete. Hard and weighty foot plants, gritty toe scrapes. Audible silence between steps. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "b5014a880e75427be620c1b34885ef5347bdfdeaf95a5e6c9a9d6d15fe4e563c"
+    },
+    "shallows": {
+      "source": "source/shallows.flac",
+      "original_sha256": "191ea985c40c50819ab22aba2c5a15399baaa25728274afb74a912932fe180ee",
+      "request": {
+        "seconds": 5.3,
+        "caption": {
+          "description": "Five slow deliberate steps through ankle deep water in heavy boots. Each foot lands with a defined wet splash and pulls free. Clear quiet gaps. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "d4c87f9addb73dfff00efb5735c4a4d9d9dab0f23326f30808a988b1080d3cf0"
+    },
+    "steel": {
+      "source": "source/steel.flac",
+      "original_sha256": "76a826b2b20ecc870d6b40aab97927ade631c0543a744be0f22b65ce90602819",
+      "request": {
+        "seconds": 5,
+        "caption": {
+          "description": "Five slow heavy boot steps on a sheet steel gantry, slight hollow metallic vibration after the thick rubber sole lands, no squeaking. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "05253b96f04bcbf69a9bcae0c2f9cd4f65720b20ec5996e936cf159780ca5b8e"
+    },
+    "snow": {
+      "source": "source/snow.flac",
+      "original_sha256": "9a56e36b8b1cd5f8449a213b30cc4924c482f1c069659d629b892d4ef11a4bbb",
+      "request": {
+        "seconds": 5,
+        "caption": {
+          "description": "Five deliberate steps in deep packed snow wearing heavy boots, short distinctive squeaking snow compaction with a muffled low footfall. Each step isolated. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "9e464f2a1976c7655d0cb3a8db7aab965a709c03ac2f41050070e3cd3ec3d54d"
+    },
+    "mud": {
+      "source": "source/mud.flac",
+      "original_sha256": "47eb3541244ad79498761a3ff94f3e8473b5eaeb428f02a004be54c967390e12",
+      "request": {
+        "seconds": 4.9,
+        "caption": {
+          "description": "Five slow heavy boots walking in wet muddy ground. Each thick wet step ends with a soft sticky lift. No standing water. Clear gaps. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "03f38dd08f5dee8be9495f066d4af82363fe79f5d774220310f0f42c8beeff9d"
+    },
+    "land": {
+      "source": "source/land.flac",
+      "original_sha256": "f4356fe6416bbd1e61a5564d906ffec1c123a277f9a6bd7b0768ef3635ca1842",
+      "request": {
+        "seconds": 5.6,
+        "caption": {
+          "description": "Three distinct heavy jumps landing with both feet into loose earth, low huge weighty double foot thump followed by a short gritty skid. Pauses between. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "326e5349ad2531082345d8812974d34e13c6d9fd1d576f53d6346b3b0ab4dd8d"
+    },
+    "brush": {
+      "source": "source/brush.flac",
+      "original_sha256": "a2e88041708c3551726c06ba5c900628095e3e99a4647003e2d94a6b6a87c025",
+      "request": {
+        "seconds": 5.5,
+        "caption": {
+          "description": "Four separated bursts of pushing through bushes. Thick leaves and soft branches brushing against a waxed canvas jacket as the person passes. Short sharp brush strokes, silence in between. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "4cca8d405ad4051ec79aac8a2711e0accbc9fd1af5dad258d203af8a3632b47a"
+    },
+    "pack": {
+      "source": "source/pack.flac",
+      "original_sha256": "ca3f49368cb1b245ef5dfad5a8933fdcb382797ff6a673a0e981643632b804a0",
+      "request": {
+        "seconds": 5.2,
+        "caption": {
+          "description": "Sequence of five separate little jolts of a heavy backpack carried on the back. Canvas straps shifting, low leather friction, faint rattle of metal buckles. Quiet gaps, only equipment movement. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "0c3368659d15dd24f01b40168f45bd86b8828d125e41419101097f05674f7cb1"
+    },
+    "coat": {
+      "source": "source/coat.flac",
+      "original_sha256": "94bea379908c97758f5c8327b35bfdfad43f45a90f9a3f4cc8d4d6bbc92bc8b7",
+      "request": {
+        "seconds": 4.8,
+        "caption": {
+          "description": "Five short separated cloth swishes of a heavy canvas jacket as the wearer moves their arms, reaches and turns. Thick textured fabric folds, close up soft movement. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "1bcd32d7d9668c8fb8f5ac4ff0493c1ebe232ea90c8a344a36c3202aa2c5cb2f"
+    },
+    "axe_air": {
+      "source": "source/axe_air.flac",
+      "original_sha256": "03cc1026fc730e72e3d393f72af7f2c5bc777aedd7def92339bafe63dc3b2e8c",
+      "request": {
+        "seconds": 4.6,
+        "caption": {
+          "description": "Three short powerful isolated swings of a full sized axe through the air right by the ear. Fast low close whooshes, the steel head never hits a target. Silence between. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "3816f40c7fb03e266ab00db80cd1a694bee3c688f4f30ff3a0729b9b33af7bb0"
+    },
+    "pick": {
+      "source": "source/pick.flac",
+      "original_sha256": "baa39d2fa6b6f60f378db38ec1b6a263d813b8a57509dbcdaa0808ba70733f35",
+      "request": {
+        "seconds": 5.3,
+        "caption": {
+          "description": "Three separated strikes of a heavy steel pickaxe into dense granite. Sharp metallic bite, solid cracking rock with small stone fragments trickling down, short damped steel vibration. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "15220dc757268b0121e901b386e677c12a68fcc506aa7aeee9a4171a792b701e"
+    },
+    "dig": {
+      "source": "source/dig.flac",
+      "original_sha256": "57e990fcb73e5b5f279c56592e9804a70a2a60ecb998a350bcf937e18bbeb243",
+      "request": {
+        "seconds": 6.5,
+        "caption": {
+          "description": "Three distinct shovel digs. A steel spade stabs into firm dirt and lifts out a load of earth which spills away. Heavy earthy rough friction. Pause after each dig. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "f70258388fe0324bb1c07235b923b3938fb1965f66fec42bc4226bc2ccc512c5"
+    },
+    "nail": {
+      "source": "source/nail.flac",
+      "original_sha256": "c70a0ce8e2ce8105f414daa407063c02524725cc565da46865d747aa9a462695",
+      "request": {
+        "seconds": 4.4,
+        "caption": {
+          "description": "Four clean and separated blows of a claw hammer driving thick nails into rough oak construction timber, loud dry tack with a deep wooden body. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "dcfa91f4941d410a537d20c468b04d79d0327d754da7696f1474f2dd2b6a88e7"
+    },
+    "stack": {
+      "source": "source/stack.flac",
+      "original_sha256": "906f4b4ef4590eb4d981808ac06d029216f9ee5df628d988310f832d4036d8e6",
+      "request": {
+        "seconds": 5.5,
+        "caption": {
+          "description": "Three separate hard placements of thick sawn timber beams slotted together. A low heavy block of wood drops against another and settles with a short scrape. Quiet in between. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "5c4e8eff3ca7a4f730f331c95d77c45b66912225099fb7cbf4913fe19eb99cbb"
+    },
+    "brick": {
+      "source": "source/brick.flac",
+      "original_sha256": "497e5d3b804362bdc93080d2d7294c0717e0e8c0479611758ac83fef9448355a",
+      "request": {
+        "seconds": 5.4,
+        "caption": {
+          "description": "Several stone blocks being placed on one another in a stone wall, individually. Each one a heavy stony clack and brief gritty sliding as it settles. Clear gaps. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "89af24e6eb10dafaf8bb2b9ea750fc17dceb3d06752376ab7a18cde190b03d75"
+    },
+    "collapse": {
+      "source": "source/collapse.flac",
+      "original_sha256": "1ba3d6c80e4e31eb99a9cc9b5eea8bb3d9f767c694ded9267a0c4e4033bb4e03",
+      "request": {
+        "seconds": 6.7,
+        "caption": {
+          "description": "Two separate modest collapses of a section of crumbling masonry. A heavy crack, then tumbling individual bricks and a dusty scattering of gravel. Stops cleanly before the second fall. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "a07447fdd13bd47ffb47fa69834a51c8cd6283d7775547e13acdc4ea55f7c2c6"
+    },
+    "glass": {
+      "source": "source/glass.flac",
+      "original_sha256": "a98ea9f38f54707940f0b948e01313f3da7e39893aadf78e8a7b3f625e547dea",
+      "request": {
+        "seconds": 5.7,
+        "caption": {
+          "description": "Two individual plate glass windows being smashed with a hammer, sudden bright shattering with a short falling jingle of shards after each, silence between. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "15a8c029da15a8b138c0efd76374636915903bb77d8d4b9cee487f5ff68876a0"
+    },
+    "door": {
+      "source": "source/door.flac",
+      "original_sha256": "1b3eb744ecd20a5a9d423d7de1580a4a38608300faeeb498c22fbf9c41410c78",
+      "request": {
+        "seconds": 6.5,
+        "caption": {
+          "description": "Close detailed wooden house door foley. Latch clicks and a thick wooden door swings open. Pause. It swings closed with a strong satisfying clunk of wood and latch. Pause. The locked door handle rattles twice. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "92f3ae5e78249ababca5e35638c86ab66037d0816c0ef0ad3eeb3b21cb7a2313"
+    },
+    "gate": {
+      "source": "source/gate.flac",
+      "original_sha256": "a35b32c0308209c5cf8d87b0fb50aa3cbcf7993484a5dd3d4dd1c230bb1ca953",
+      "request": {
+        "seconds": 5.6,
+        "caption": {
+          "description": "A heavy rusty steel security gate swings partway open with rough hinge friction and chain rattle. Pause, then slams shut, then the bolt slides home, very distinct events. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "6f6e59b0108b04432ca47708ab62f231ebf0e9705f6741ac1c225132ce81d4cb"
+    },
+    "drawer": {
+      "source": "source/drawer.flac",
+      "original_sha256": "6f55ae5517c3909d405b7867b8c09f420b523f9b2ed9b2e94f979eda7c0092e9",
+      "request": {
+        "seconds": 5.1,
+        "caption": {
+          "description": "Searching an old kitchen cabinet. First pull a heavy wooden drawer with loose cutlery open, then a short pause, then close it, then shove another drawer shut. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "0edcf52987b8bfa1fdc60997171f1a15ad898cb6972c7eb665e0bbff37affcde"
+    },
+    "bag": {
+      "source": "source/bag.flac",
+      "original_sha256": "f5bf5eb1978249421e8fae8d40783f239ab52434c6b6d10615e5d55a4f8551e0",
+      "request": {
+        "seconds": 5.3,
+        "caption": {
+          "description": "Very close canvas backpack zipper unzips, a pause, hands rummaging through heavy cloth and equipment inside it, pause, then closes the zipper. Distinct actions, sharp zipper teeth. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "387b961b38c08b51fbc9bae948470629459ff7b9701b2dd81d1f2479a78034ba"
+    },
+    "loot": {
+      "source": "source/loot.flac",
+      "original_sha256": "3a65b56863ee79d47b42558daddc3806d0b5c75ddac8552e39e96944c5f4793e",
+      "request": {
+        "seconds": 5.6,
+        "caption": {
+          "description": "Five spaced out sounds of picking up different small objects from a surface with a gloved hand. Coins clinking, little tin, folding pocket knife, brass keys, steel canteen. Distinct separate hard sounds with a very short soft fabric movement each. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "ab42dc9f1c3368b34cfee41235776bf5485b0221f4af078eac576bccffe41023"
+    },
+    "wrap": {
+      "source": "source/wrap.flac",
+      "original_sha256": "3bc826d73bb52fb0871b43af358afae80095e9ead42c1ffe257685869f2d8be9",
+      "request": {
+        "seconds": 5.4,
+        "caption": {
+          "description": "First aid field dressing. Distinct rip of medical tape, then gauze pulled firmly around an arm, a short tug, and the bandage secured by a quick velcro press. Separate actions, audible fabric tension. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "d9cc5cd6f7d44ee7132d181b91ede19350f3667f69cd2acc9a4eb6df8a0158d2"
+    },
+    "drink": {
+      "source": "source/drink.flac",
+      "original_sha256": "19bf89f3be2b66f3b16a1be25ef1ac68a1a8cb9311a0c8f4a59bcb90b86a6c34",
+      "request": {
+        "seconds": 6,
+        "caption": {
+          "description": "Opening a metal water bottle by unscrewing the cap, brief pause, three real gulps of water as it pours, small slosh and cap twists tightly back on. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "646c4c7c7ccaab9ceab05a7d8c559232b7d1f6c6ab0cd4c5635855cccd51db61"
+    },
+    "eat": {
+      "source": "source/eat.flac",
+      "original_sha256": "85dbbdd2dd096d6c1e7b5cff16fdd1ea6c2d7b980ac7641d058e9ef64d1f65e1",
+      "request": {
+        "seconds": 5.2,
+        "caption": {
+          "description": "Three clearly separate crisp bites into a fresh firm apple. Each bite mostly a short juicy crunch, quiet in between without prolonged chewing. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "d82fb6769286e7e9ae2ac350459f0e062ee900e642fc6638cefa193c611bedb5"
+    },
+    "rattle": {
+      "source": "source/rattle.flac",
+      "original_sha256": "69eb3e2293efdffd2401e00849e871398796a1855c36e8373c0fdac6f61429e9",
+      "request": {
+        "seconds": 7,
+        "caption": {
+          "description": "Undead zombie standing still. Three isolated short wheezing death rattles, raspy moist blocked throat breathing in and out unevenly. Very eerie organic human creature sound design, expressive and restrained. Never speaking. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "bad37a0ecb5c4631085a8a39b0da4ed525fc755cf07e9000fe6cc3a2917c90d5"
+    },
+    "moan": {
+      "source": "source/moan.flac",
+      "original_sha256": "cd22ed3240389b11f4e3a8130ea19ef20f9f5dce2b5f0e892e3b38b74ead6744",
+      "request": {
+        "seconds": 7.5,
+        "caption": {
+          "description": "Three spaced out low human zombie idle groans with cracked gravelly vocal folds, ends in a hollow cough, different lengths, almost pitiful, no words. Raw source, no locational effects. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "7d53d3aecbd3ce5006ccb72bc155efe6c9c30665f842ab3fb4f520f23710df34"
+    },
+    "lunge": {
+      "source": "source/lunge.flac",
+      "original_sha256": "7b8131ad06f3fa0554d747608eea7099170632a5fb2895906f8ce301839705e0",
+      "request": {
+        "seconds": 5.8,
+        "caption": {
+          "description": "Vicious feral human zombie lunging at prey, four short attacking snarls with teeth snapping and a harsh expulsion of breath. Each separate, zero intelligible words. Visceral, believable. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "463ca284f5aadd8948c48cf60e295afff74a40a333b9f8a5a864ee2f1e2c56ec"
+    },
+    "wound": {
+      "source": "source/wound.flac",
+      "original_sha256": "93f1269a0e0a1ee194292ec84cd0c4d05ef7c382958ccc448877795eb2cfda1d",
+      "request": {
+        "seconds": 6.3,
+        "caption": {
+          "description": "Three distinct pained guttural grunts made by a rotting zombie struck by a weapon. Sharp forceful starts trailing into sudden choked breath. Quiet gaps. No speech. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "2ff644d4eb706690e726b2933f9a39166cfb02248d92d51d8e8c9926c09b14d2"
+    },
+    "expire": {
+      "source": "source/expire.flac",
+      "original_sha256": "07a981f91d0544b65963f958c3e34a7ba7e28f185580e7d1242dfcbe1031bd32",
+      "request": {
+        "seconds": 7,
+        "caption": {
+          "description": "Two distinct dying zombie vocals. A final gasp and a long broken downward groan into a last wheeze. Separate quieter second death rattle, then silence. No speech. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "7c8df6fdee1ac29f9ec4e7a149f6f6016dc0489acdec6f2d5e7c04cd0e1cf0cf"
+    },
+    "scuff": {
+      "source": "source/scuff.flac",
+      "original_sha256": "a6cecc367ee851ae7bbe461a0d7fe5a8f79ff6706503b40bc15b03d713b067a0",
+      "request": {
+        "seconds": 6,
+        "caption": {
+          "description": "Four uneven steps of a stumbling infected person dragging one loose shoe sole along grit. Heavy limping scuffs, distinct stuttering rhythm. No vocalization. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "f8f4e7cca59e00c01ff3481ac660b82dfde11b6e5d0041fe74e17fe376010595"
+    },
+    "pound": {
+      "source": "source/pound.flac",
+      "original_sha256": "0cb92a440f8d593762e281cde2f9dfb3817ae74745f3c932062bbbdb041219b6",
+      "request": {
+        "seconds": 6.4,
+        "caption": {
+          "description": "Someone hammering the other side of a barricaded wooden door with their entire body. Three separated big deep bangs, loose boards rattle briefly each time, real menacing sound without voices. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "f22e328f74dafd2a0fdee0dc1fc968d24f3b5c0c8e996749feddfb81b063878f"
+    },
+    "lungs": {
+      "source": "source/lungs.flac",
+      "original_sha256": "2c57e1ac50c8f5e6e7516ed30b9fc908c90a2754bb371556579981eca5d35949",
+      "request": {
+        "seconds": 6.6,
+        "caption": {
+          "description": "Player exertion breathing, first person perspective. A winded adult survivor catching their breath in three separate cycles. Dry inhalation and shaky exhale. Quiet realistic fatigue, no words or vocalization beyond air. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "ea957fa17b297be02750c4706cc6c661ed328e3c703caf4a0bec69eb6fcaee0d"
+    },
+    "pulse": {
+      "source": "source/pulse.flac",
+      "original_sha256": "3b5ac89bdcdeeaac0c3c9f52ac9254c12eba1332b4ca00e7e6de547a965a0f6a",
+      "request": {
+        "seconds": 5.2,
+        "caption": {
+          "description": "Isolated internal sound of a fast anxious human heartbeat in the ears. Deep organic double thump, very clear medium bass with low mids, muted tight, repeating steadily at 100 beats a minute. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "056be167c91d1843900de07c401b323c86e8e965ad54101f8795e8083d8bee93"
+    },
+    "injury": {
+      "source": "source/injury.flac",
+      "original_sha256": "a30c1303b4dcd5db360f4c9f83bc8f6693b2545b1af7c564620eddb98c4271b6",
+      "request": {
+        "seconds": 5.3,
+        "caption": {
+          "description": "Adult survivor abruptly gasps and grunts from exertion and pain, three isolated short restrained grunts through clenched teeth, separated by silence, wordless, one breath each, intimate. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "4639a7be820bfb3b725601f1b8f0d136bbd99ddb74394785c5fa4f22f80c86da"
+    },
+    "fallbody": {
+      "source": "source/fallbody.flac",
+      "original_sha256": "4fab6d88e1458ac1132e154779ccd55a6abfb8c3e88769e1b2827c72bfd1ef16",
+      "request": {
+        "seconds": 5.9,
+        "caption": {
+          "description": "Two heavy clothed human body falls against gravel and hard dirt. Weighty bass landing thump, limbs and a canvas coat settling with a skid. Silence between. No vocals. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "b9a220000765982d13bc3a653f3c8ffd0fd07721e347f1ea6874670ef244e495"
+    },
+    "bed_fir": {
+      "source": "source/bed_fir.flac",
+      "original_sha256": "6a020461b54ce76362ad8925b69fd34a601c81545f1638611791658e366b6853",
+      "request": {
+        "seconds": 10,
+        "caption": {
+          "description": "Cold wind moving through the needles of a tall dense pine forest at dusk. Hushed low swells high in the trees, soft rustle of canopy. Bleak, peaceful and spacious, no animals. Immersive environmental sound effects recording, subtle stereo width, unchanging natural level, suitable for looping. Absolutely no score, speech or other sources."
+        }
+      },
+      "flac_sha256": "1f6e8284b3ca215ae39a4eb3534bd8bcb9aa71fc9100b4550fa55fda6be187ec"
+    },
+    "bed_dark": {
+      "source": "source/bed_dark.flac",
+      "original_sha256": "2678ccd8d5c6c9857d6ed556072bd20d4714e57933ced0140155c99dbd87bff3",
+      "request": {
+        "seconds": 9,
+        "caption": {
+          "description": "Open woodland at midnight in late autumn. Very soft breeze across dry grasses, sparse high delicate intermittent crickets far away. Almost silent, exposed, no birds. Immersive environmental sound effects recording, subtle stereo width, unchanging natural level, suitable for looping. Absolutely no score, speech or other sources."
+        }
+      },
+      "flac_sha256": "3f257423ae657bb5811cb14e464900eada17622b64b9ba484f24827944b1efb9"
+    },
+    "bed_room": {
+      "source": "source/bed_room.flac",
+      "original_sha256": "db0325cd9552584e0b7620d41251a316418c98cdfe5163dd7b21adde27ebc944",
+      "request": {
+        "seconds": 8,
+        "caption": {
+          "description": "Inside an empty derelict wooden house. Muffled wind outside through a slit in a boarded window, still interior low room tone, a very faint loose window vibration. No events or footsteps. Immersive environmental sound effects recording, subtle stereo width, unchanging natural level, suitable for looping. Absolutely no score, speech or other sources."
+        }
+      },
+      "flac_sha256": "f5e770447c45c43a6b5397ec740e06a0c6b257beeaa2fa7fcbbd731f273e60d0"
+    },
+    "bed_rain": {
+      "source": "source/bed_rain.flac",
+      "original_sha256": "53caa690a6ba5397e551d12cab8cbae176079ce3cb9cb09a423a465300be0957",
+      "request": {
+        "seconds": 9,
+        "caption": {
+          "description": "Steady medium rain on the forest floor with distinct pattering droplets on a canvas hood above the listener, no thunder. Immersive environmental sound effects recording, subtle stereo width, unchanging natural level, suitable for looping. Absolutely no score, speech or other sources."
+        }
+      },
+      "flac_sha256": "577c5cf88bc3786b5cd8fff94cf1078d68bab16fde74534c168e38e5376b88c6"
+    },
+    "bed_shore": {
+      "source": "source/bed_shore.flac",
+      "original_sha256": "244cbafe1a28d9c5b03fdea2fd5f34e23feb026c909fefc7a897f843a005ccb1",
+      "request": {
+        "seconds": 9,
+        "caption": {
+          "description": "Small waves rolling into a pebbly lake shore. Soft short splashes, gentle water lapping, no wind or birds. Immersive environmental sound effects recording, subtle stereo width, unchanging natural level, suitable for looping. Absolutely no score, speech or other sources."
+        }
+      },
+      "flac_sha256": "0d0f67a9cca81b1b8609becd97e0295a904f0320fd72ef10fc4a3435c3862f0a"
+    },
+    "bed_flame": {
+      "source": "source/bed_flame.flac",
+      "original_sha256": "1a7dbfdca0a525cef18c0393545b6b7628dc7e6dd636703205411fbc9d8babcb",
+      "request": {
+        "seconds": 8,
+        "caption": {
+          "description": "Small crackling wood campfire burning steadily very close, warm flames licking logs and little random sparks snapping. No wind. Immersive environmental sound effects recording, subtle stereo width, unchanging natural level, suitable for looping. Absolutely no score, speech or other sources."
+        }
+      },
+      "flac_sha256": "cd2b132a0e6cfc3bf3e303fcb8a566cc271fc361d39091a39e5b23ac82a53457"
+    },
+    "bed_engine": {
+      "source": "source/bed_engine.flac",
+      "original_sha256": "ebfd36ab8fb99d99ac6ac87a90069eabbff6758469d6c91c05694ab12acbd7d5",
+      "request": {
+        "seconds": 7,
+        "caption": {
+          "description": "Old heavy diesel pickup engine idling with a steady deep uneven chug and faint vibrating metal under load. Constant idle, no revving or startup. Immersive environmental sound effects recording, subtle stereo width, unchanging natural level, suitable for looping. Absolutely no score, speech or other sources."
+        }
+      },
+      "flac_sha256": "5fbf493b00d70898a795e88c6a8acad6dd9d3250efe80e8ffca2dcc918bacda5"
+    },
+    "motor": {
+      "source": "source/motor.flac",
+      "original_sha256": "8740f9a8b3b0ad04083b6fdf15f82f52468d1f5343706c1ebdcc36e034d8368e",
+      "request": {
+        "seconds": 6.2,
+        "caption": {
+          "description": "Driver seat inside an old pickup. Ignition key turns, starter whirs, engine catches, one short rev up and then engine shuts off. Distinct mechanical stages, no speech. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "f05b659905bd8ebc087e384ae749e4a970711f56118e4949655fc9b56ffa9f59"
+    },
+    "spark": {
+      "source": "source/spark.flac",
+      "original_sha256": "d74197d771b9b09dd36f6e6b9870d78f4f733d20d6ebabcb029d81e93d0ebea6",
+      "request": {
+        "seconds": 4.7,
+        "caption": {
+          "description": "Striking a match several times. Dry scratch, soft burst as it ignites, final hiss as it goes out. Three distinct bursts. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "bda435b09eeae9de8f8d95bae908112e4debefebee57c720975a5c7716f6e0cf"
+    },
+    "sidearm": {
+      "source": "source/sidearm.flac",
+      "original_sha256": "139c61e58d08d126fe8f0aa36857b8a97a3a9c78cbf15b0de4cbe3c2f0c9c2c1",
+      "request": {
+        "seconds": 5.6,
+        "caption": {
+          "description": "Three extremely powerful individual semi automatic pistol gunshots with slide clacking. Player perspective, very forward short beefy punch with a hard sharp report, outdoors, little reflection. Pause between. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "6c0b236b941ba3060d3d71ab34d27e9ae9f20818f3a173082a6730a9de1d8fc8"
+    },
+    "longgun": {
+      "source": "source/longgun.flac",
+      "original_sha256": "b91f18160168b3710fd5c7b20dc57b8c8a67be5fe0b4f30d7ab4a1e71ac47677",
+      "request": {
+        "seconds": 6.2,
+        "caption": {
+          "description": "Three powerful separate rifle gunshots at the muzzle, sharp crack, deep low blast and very short mechanical snap, muted outdoor tail. Silence in between. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "6d03487bd293c885938a734ebadab638f2a4573a648562ef4c747959bb00f805"
+    },
+    "auto": {
+      "source": "source/auto.flac",
+      "original_sha256": "266bb9b6c10181af393e1c6e89a3f36f27893faebcf63787f7adfa5cfc7bbfd3",
+      "request": {
+        "seconds": 5.2,
+        "caption": {
+          "description": "Assault rifle fired single shots, five dry extremely crisp short full bodied automatic rifle shots spaced out, slight clack from breech after each. No echo at all. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "99158aecd59f4276e211f5cc156a5130bbacd0200ca5351c6d61308bac041ce1"
+    },
+    "mag": {
+      "source": "source/mag.flac",
+      "original_sha256": "5be28a104269eabe8aae13050acf44b12e2e2ad5cc9a6abf238b027697a1c7ab",
+      "request": {
+        "seconds": 5.5,
+        "caption": {
+          "description": "Close handling of a semi automatic pistol. Magazine clicked out, pause, a fresh magazine pushed hard into place with a clunk, pause, the slide is racked and snaps home. Clear separated stages. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "c3f8015bb838f236c3da7af9db0cee708ff976228ac2e00edc6a7855b9adea18"
+    },
+    "case": {
+      "source": "source/case.flac",
+      "original_sha256": "05e29b191925f3b96570f0a08d62bb257bb40cf7da777edd344e7f471f35d491",
+      "request": {
+        "seconds": 4.7,
+        "caption": {
+          "description": "Four separate small brass cartridge cases falling onto stone and tinkling to a stop. High quick delicate metal and very quiet gaps. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "53801892677954c3f8071669e22787890463f98cad65362628c327f168dfee2f"
+    },
+    "dryfire": {
+      "source": "source/dryfire.flac",
+      "original_sha256": "aa815efccf89cd1895b7b0f4e220c7cd741b0e3e72204af1fada9c4216d8a954",
+      "request": {
+        "seconds": 4.4,
+        "caption": {
+          "description": "Four separate dry clicks from pulling the trigger on an empty rifle, precise spring and hammer clack. Hard metallic action, silence after each trigger pull. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "5deb23f817f5b8d4668dfaa587e6d2c6336374f537d59b1a8d51ab7482046fab"
+    },
+    "boom": {
+      "source": "source/boom.flac",
+      "original_sha256": "d5766704b28bc55fdc51baa5f8668d1cf39bb6ae1b890c2290249cc5cc0cb915",
+      "request": {
+        "seconds": 6.3,
+        "caption": {
+          "description": "One very heavy fuel drum explosion at near distance outdoors. Powerful fast crack and deep concussive boom, a rolling low pressure tail, then a short cascade of debris. No long reverb. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "191aab5996a0bbfd42425bb087a17d462de62af9898bc08d8777ef9af8c079b7"
+    },
+    "ricochet": {
+      "source": "source/ricochet.flac",
+      "original_sha256": "8e9fe6434b4fd361cbd1f8f31e2c7b61b6a1db1d8e56b7abab26c85f05ef7b54",
+      "request": {
+        "seconds": 5.5,
+        "caption": {
+          "description": "Three spaced bullets striking steel plate, short violent metallic impacts each followed by a brief singing ricochet which instantly dies away. No gunfire. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "81ecad12f5d2092038fbe9f3190c70585fd8d4faf2d6d061b8a6f290452af41e"
+    },
+    "splinter": {
+      "source": "source/splinter.flac",
+      "original_sha256": "9e9548faafb77bb9456376ca007d13db5d44138e7d215ec1f592c5ef8c620992",
+      "request": {
+        "seconds": 5.3,
+        "caption": {
+          "description": "Four short separate bullet impacts punching into wood, bright sharp little snaps and close bursts of splinters. Pure wood strike, no gunshot. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "f4eeadd0f7e249ff0faf73f8755142255322446d7ae6e3301b887361711cfb95"
+    },
+    "grit": {
+      "source": "source/grit.flac",
+      "original_sha256": "9e5d76be00f1c5afdfafe95fe16bf0b9fd8ce158ee2b0ae814ddfc21ad39724b",
+      "request": {
+        "seconds": 5.6,
+        "caption": {
+          "description": "Three distinct violent high speed impacts into concrete wall, sharp abrupt cracks of the surface with grit and fragments skittering down. No gunshot. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "2f7d5076a55ce9121e7aea1aa1d3123eeabbf36480803ac9e1c1b178d0343d1b"
+    },
+    "strike": {
+      "source": "source/strike.flac",
+      "original_sha256": "e5c426a0b04171588551825655dd62ccb74dcf91053763ff9f28ebe70077de87",
+      "request": {
+        "seconds": 5.4,
+        "caption": {
+          "description": "Four distinct solid heavy close melee impacts into a thick clothed body with a baseball bat. Low dense and visceral, a dry forceful contact and a little garment movement, no voices. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "5d8ede9a2ec8d8a59973c1f9f59a1deca0a642d0853d17cfe17cccd02aec288e"
+    },
+    "farshots": {
+      "source": "source/farshots.flac",
+      "original_sha256": "b5bc545ab83579e80358994a53488a8f9b42006b98665b6a27abc8a6f7955673",
+      "request": {
+        "seconds": 8,
+        "caption": {
+          "description": "Two spaced distant thunderous firearm reports carrying across a quiet wooded lake, far off yet very clear and unmistakable, long fading scattered reflections from the opposite shore. Silence between. Natural exterior stereo perspective with absolutely no background. Sound from the opposite bank, no direct gun mechanism noise. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "6bf768d1f3f016f2f8e7110232fed941c5401332555a4cb8f660b7f3fa2a463d"
+    },
+    "toggle": {
+      "source": "source/toggle.flac",
+      "original_sha256": "1a44300741374c0bef9afa7479d0d042f41e546262f3f916706ac8790a483bf0",
+      "request": {
+        "seconds": 4.5,
+        "caption": {
+          "description": "Five short tactile mechanical clicks of different spring loaded push buttons on an old military radio, muted and tiny, chunky switch engagement and release. Separate button presses for a survival game's user interface. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "f7345059ea26b2a4fa02746fa2075529a19c6a90507a9923b34ba3e2103e24f1"
+    },
+    "map": {
+      "source": "source/map.flac",
+      "original_sha256": "5436671a06c2578ac2fa3d029f8e05063007427d31fa304998cdbb0e5c0e097b",
+      "request": {
+        "seconds": 5.3,
+        "caption": {
+          "description": "Three distinct interactions with a heavy paper map. Brief unfolding rustle, a single quick folded page turn then the map folded shut. Very close, textured paper. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "a9a59e8680a75305a7572c34067aa8b1929d929d453fa7b8e2a9d75d86fe03fd"
+    },
+    "bench": {
+      "source": "source/bench.flac",
+      "original_sha256": "5a80e3375201abe5ecd22bb17ba735cd859fb1a3a401dad143a493834ec90f8b",
+      "request": {
+        "seconds": 5.5,
+        "caption": {
+          "description": "At a workbench a person slides a whetstone along an axe edge four times with silence between strokes. Short bright rough grinding scrapes, metal and coarse stone. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "2482fc066da523df1bb9b1e9f3ec355128322011f6dc4d7ac3634c4f13deb3ad"
+    },
+    "kindling": {
+      "source": "source/kindling.flac",
+      "original_sha256": "882afc43302d8f035eff92cfd9b201721bed0f8c65310cec4f6746f069831f22",
+      "request": {
+        "seconds": 5.1,
+        "caption": {
+          "description": "Four distinct small dry branches being snapped for kindling. Fibrous cracking and a few small leaves falling, natural and clear. Silence between snaps. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "e863fcf2870eb0b8ac46a9d87e95261e0133809030530da572d1730dd0af01c5"
+    },
+    "block": {
+      "source": "source/block.flac",
+      "original_sha256": "2336c5671f8508d520664b78cac18a0cc1e20d4e11f925ba18c1b9f2476885d7",
+      "request": {
+        "seconds": 5.8,
+        "caption": {
+          "description": "Three forceful blows to a metal barrel with a sledgehammer. Dented drum, sharp clank and short dark metallic shudder. Individual strikes spaced well apart. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
+        }
+      },
+      "flac_sha256": "8b90e564fe61fd73a10d0c1d0df780974b6b5c7149384fe994c1954305230827"
+    },
+    "felling": {
+      "source": "source/felling.flac",
+      "original_sha256": "a2ffce4c1ab2d35feb648fc8c3187269430625a61053575820b269b4ed06197c",
+      "study": {
+        "title": "Timber / Dry chops",
+        "creator": "TerraForest contributors, AI-assisted",
+        "terms": "https://openai.com/policies/terms-of-use/",
+        "dedication": "CC0-1.0 to the extent rights are held by contributors. https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+        "method": "Six new OpenAI Sound generations of axe strokes, wood splitting and timber body. Three cuts edited from fresh sources with time alignment, EQ, short fades and dynamics. The approved tree fall begins at 3.710 s, unchanged at unity gain.",
+        "new_sources": {
+          "billet": {
+            "request": {
+              "seconds": 7.6,
+              "caption": {
+                "description": "POV chopping firewood, sharp splitting axe buried in huge solid oak rounds on the chopping block, high fidelity close binaural recording. Satisfying slow rhythm of four separate chops. A big sharp wooden splitting CRACK-CHUNK each time as the axe sinks into the log with real weight behind it. Warm low solid oak body with a few soft wood flecks kicked free. Mic just above the notch, extremely dry and immediate in a quiet open clearing with snow all around. No echo at all. No voices or music, no other sounds."
+              }
+            },
+            "sha256": "a8bcd75406f92bb50ce1be84244c79f59b48d40b669a8f49e64164ace7885ff9"
+          },
+          "hewer": {
+            "request": {
+              "seconds": 5.7,
+              "caption": {
+                "description": "First-person action survival game. Player sound for harvesting a large tree with a sharp steel axe. Rich and powerful, extremely close and dry. Three hard chops. Each attack is that snappy sharp chunk of an axe cleaving deep into dense timber. Solid low midrange weight, quick woody decay, then silence. Clean studio foley, no room reverb, no metallic ring or ambience."
+              },
+              "transcript_mode": "description",
+              "transcript": [
+                {
+                  "start": 0.32,
+                  "end": 1.26,
+                  "text": "The axe chops sharply into solid wood. A clear forceful sound of cutting into the grain."
+                },
+                {
+                  "start": 1.92,
+                  "end": 2.86,
+                  "text": "Another big heavy chop, cleaving a small wedge out of the wood."
+                },
+                {
+                  "start": 3.72,
+                  "end": 4.92,
+                  "text": "Last chop, full crisp THWACK of the axe head buried deep in hardwood. Immediately quiet."
+                }
+              ]
+            },
+            "sha256": "1672ea8f85f939ff634912d7f2543cf04283b1aabe36b2d171fa27e4d8deb603"
+          },
+          "body": {
+            "request": {
+              "seconds": 6.4,
+              "caption": {
+                "description": "Sound effects recording of a broad heavy axe chopping a thick log of freshly felled green hardwood on soft earth. Contact microphone attached directly to the timber. Three spaced powerful strikes. Each is a very dense solid short woody ka-THUNK that you can almost feel through your hands. Warm bass, strong low mids, slight natural vibration in the mass of solid hardwood, clean instant stop. Isolated direct sound, no room, no air swishes, no debris, no background, nothing else."
+              }
+            },
+            "sha256": "48c9b86bdf3902277e778a525a2548eeadaf1c31522cb8391d353473d92047e1"
+          },
+          "cut": {
+            "request": {
+              "seconds": 6.1,
+              "caption": {
+                "description": "Pristine raw close detail of chopping into the notch of a fresh tree with a razor sharp felling axe. Four distinct fast forceful chop sounds separated by silence. Hear that bright short slicing SNAP as the edge shears off a thick chip across the grain. Dense sharp wooden sound, a very brief texture of splitting fibres all in that one impact. Absorbed immediately by the wood. Tight and bone dry like an isolated sample library. No creaks, no ring, no scrape, no background."
+              }
+            },
+            "sha256": "08bad82c5e99a16aa804548a613358597d5b164c60acf798b3fa1091f65f061c"
+          },
+          "stump": {
+            "request": {
+              "seconds": 7.5,
+              "caption": {
+                "description": "Traditional wilderness sounds. A strong lumberjack chops deep into a massive solid tree trunk with a razor sharp two handed axe, standing in soft deep snow. Four slow chops. The iconic loud deep sound of chopping wood, full and thick, with a bright cutting sound to start each impact then an instant chunk of wood shears away. Very close, clear and intimate perspective, no echo in the snowy woods. Mic right by the axe cut, pristine. No voices or music. Quiet between cuts."
+              }
+            },
+            "sha256": "00a5a724be2fd959b42cbef0d4a252e68d6cffc8482e505684108e8072122c2f"
+          },
+          "split": {
+            "request": {
+              "seconds": 6.5,
+              "caption": {
+                "description": "Studio game SFX. Close foreground wood splitting, impact layer for a chopping axe. Three very distinct sharp, firm, broad splitting cracks as thick pieces of firewood are chopped cleanly in half along the grain with one mighty blow each. The sound of wood giving way in a single short solid burst. Loud and dry, firm wooden splinter snap and nothing else. Absolutely no hollow room sound, no clatter, no metal, silence between."
+              }
+            },
+            "sha256": "e2e6eb7b0ce45e39dd1eb084ff70561b72a4f53e61d8033d408c29e6fc19a9f8"
+          }
+        },
+        "fall_sha256": "14270153f6cd2b2702d6d7157154486b506ab1578eddb16d58998444295076e0",
+        "fall_sources": {
+          "strain": {
+            "prompt": {
+              "seconds": 6,
+              "caption": {
+                "description": "One protracted, unmistakably wooden squeaking CREAAAAAAAK of a large old oak door opening very slowly. Strong slowly rising groaning tone made of wood rubbing against wood, wavering and gritty, mid pitched. Painfully stretched sustained wooden squeal under pressure for several seconds, then quiet. Dry realistic wooden door creak isolated in silence. Zero clattering, no knocks, no thumps or impacts, no engine, background sound, voices or music."
+              }
+            },
+            "sha256": "58115a4d9daa056aa51266d64dfc06a8ad5c8ae70fbd53af41dcec56b58f1f75"
+          },
+          "bend": {
+            "prompt": {
+              "seconds": 7,
+              "caption": {
+                "description": "A sustained deep anguished timber CREAK. The bass-rich tonality of an enormous ancient ship's wooden mast flexing and twisting under tremendous stress, juddering and groaning slow and low with bending woody friction. Swells and rises in pitch then relaxes. Record very close, only that long realistic organic wood creaking sound, isolated foley, no impacts, knocking, cracks, water, other sounds, soundtrack or voices."
+              }
+            },
+            "sha256": "6c37f07bab3c1b519468682e12c2902d4bacc7d83f995946f15a75b10e7baa57"
+          },
+          "hinge": {
+            "prompt": {
+              "seconds": 7,
+              "caption": {
+                "description": "A close, visceral location sound effect of a huge wooden trunk bending under enormous strain, then tearing apart along the grain. Low, heavy stressed timber creaks at first, growing into a long coarse accelerating splintering crackle of twisting fibres, distinct loud pops as thick sinews of green wood snap one after another. A powerful sharp woody break and silence. Only dense breaking wood in crisp, isolated, rich detail. No machinery, no metal, music, animal or voice. No impact on the ground."
+              }
+            },
+            "sha256": "1b199d54a4a74a9712090210a7ba072c7a6f23737e25277e939eb5228221c889"
+          },
+          "rip": {
+            "prompt": {
+              "seconds": 7,
+              "caption": {
+                "description": "Raw isolated high-definition wood splintering foley: thick fresh fibrous timber being very slowly split lengthwise by tremendous pressure. Long sustained groaning creak, numerous overlapping crunchy tearing wood fibres splitting and stretching, ending in a beautifully textured cascading violent brittle CRACK and a short shower of tumbling little shards. Real wood fibres, close mic, rich deep body and grit. No pounding, knocking, hammer, power tools, speech or music."
+              }
+            },
+            "sha256": "a5abdf6ab3cbb6bd65572328c9609a6b9e1a2acaf619d4bf5716d2f571b82fe0"
+          },
+          "pine": {
+            "prompt": {
+              "seconds": 8,
+              "caption": {
+                "description": "Short close field recording of a large heavy conifer bough full of needles and many little branches being dragged hard through another pine, brushing past the stereo microphones. A soft swish builds up into a broad forceful rushing cascade of pine-needle hiss, scraping branches and several crisp woody snaps, then smaller twigs tick, bounce and patter to rest on the forest floor. Tactile realistic detailed rush of foliage, no trunks or huge impacts, no speech, music, wildlife or weather."
+              }
+            },
+            "sha256": "2dca088e282feda7be5a990ff012bb643dd8e1956530d301891b8f1143057f91"
+          },
+          "fall": {
+            "prompt": {
+              "seconds": 13,
+              "caption": {
+                "description": "A single authentic location sound recording of one enormous pine tree slowly tipping over and falling in a forest clearing, from a safe distance. A couple seconds of slow, ominous, very woody groaning and cracking. The base tears apart with a flurry of accelerating sharp cracking wood fibres, the whole canopy sweeps down with a growing wide rushing roar of pine boughs, smashing branches as it falls. A massive realistic deep woody WHUMP when the tree hits soft earth, more branches snap, with little twigs settling into silence for several seconds. Full spectrum, powerful natural low end and detailed highs, real time, broad stereo. No chainsaw, no wind, no axe blows, no birds, thunder, music or voices."
+              }
+            },
+            "sha256": "b15222549b19114c307d117ca476990c9ed5bb6cac47457aaf59bdd97724b268"
+          },
+          "beams": {
+            "prompt": {
+              "seconds": 5,
+              "caption": {
+                "description": "Loud realistic sound effect of a huge pile of heavy wooden logs crashing down onto each other. A sudden loud thunderous tumble of thick trunks, filling the recording with powerful deep resonant wooden clunks and bangs, then rolling and bumping to rest. Very clear and present from a few feet away, full natural bass and sharp cracking hardwood timbre. No music or speech."
+              }
+            },
+            "sha256": "aa91a180b80124ddfcb20459229a4107fbe10446b9c1c2c01b42e6a0bedf4d2e"
+          },
+          "log": {
+            "prompt": {
+              "seconds": 7,
+              "caption": {
+                "description": "Realistic close heavy impact foley for a serious survival film. A massive dense debarked tree trunk drops flat onto damp packed earth. Two separate takes of a heavy log landing, about three seconds apart in a quiet forest clearing. Each hit has a powerful deep compact ground-shaking THUD, a solid lower midrange wood knock and short resonant aftershock, slight dirt scatter and a smaller settling clunk. Natural powerful weight, clean wide frequency range, microphone near ground level. No speech, other events, music or explosions."
+              }
+            },
+            "sha256": "b760b310c8c57323991ae9e1ee7f1c0039e34862a36044ce837e93d44500a39a"
+          }
+        },
+        "previews": {
+          "Dry-Timber": {
+            "inputs": [
+              "billet",
+              "hewer",
+              "body",
+              "cut",
+              "stump",
+              "split"
+            ],
+            "fall_start": 3.71,
+            "wav_sha256": "a2ffce4c1ab2d35feb648fc8c3187269430625a61053575820b269b4ed06197c",
+            "mp3_sha256": "fb8a18347b7c158bc4a100f63d20ceba1c407f6be3bf9a195c18cf96272d91f8"
+          }
+        }
+      },
+      "flac_sha256": "e50d6dee205546708b28c47634a1343e9108ae7b536aea2ef563225b1a8eb938"
+    }
+  }
+}

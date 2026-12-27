@@ -4,6 +4,7 @@ const PublicationBudget=preload("res://addons/volumetric_water/publication_budge
 # Native static storage/meshing. Script only coordinates worker hand-off, scene and UI.
 signal cached_preparation_profiled(worker_ms:float,queue_ms:float,status:int)
 signal bucket_completed(slot:int)
+signal transferred_water(inventory:RefCounted)
 signal interaction_finished(message:String)
 signal catalog_changed
 signal lake_ready(id:int)
@@ -1319,6 +1320,7 @@ func _transfer_bucket(from:Vector3,to:Vector3,pour:bool,inventory:RefCounted,slo
   _water_command_committed(_pending_bucket.get("started",started))
  _bucket_native_us=Time.get_ticks_usec()-started
  _max_bucket_native_us=maxi(_max_bucket_native_us,_bucket_native_us)
+ if result.get("ok",false) and not result.get("pending",false):transferred_water.emit(inventory)
  return result
 func shared_bucket(from:Vector3,to:Vector3,pour:bool,inventory:RefCounted,slot:int,revision:int)->Dictionary:
  # Never retain a peer inventory in the solo click retry slot. A refused

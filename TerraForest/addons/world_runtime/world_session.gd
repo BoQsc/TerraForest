@@ -524,9 +524,8 @@ func _input(event:InputEvent)->void:
 		get_viewport().set_input_as_handled()
 func _attach_optional_audio()->void:
 	var world:=get_tree().current_scene
-	var path:="res://addons/audio_runtime/world_audio.gd"
-	var args:=PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
-	if world==null or world.scene_file_path!="res://demo/world.tscn" or world.has_node("WorldAudio") or "--no-audio" in args or not ProjectSettings.get_setting("terraforest/audio",true) or not ResourceLoader.exists(path):return
+	var path:=Options.audio_path()
+	if world==null or world.scene_file_path!="res://demo/world.tscn" or world.has_node("WorldAudio") or path.is_empty() or not ResourceLoader.exists(path):return
 	var adapter:Node3D=load(path).new();world.add_child(adapter);adapter.attach(world)
 static func obtain(tree:SceneTree)->Node:
 	var host:=tree.root.get_node_or_null("WorldSession")

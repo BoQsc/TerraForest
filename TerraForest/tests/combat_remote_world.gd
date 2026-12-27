@@ -57,6 +57,12 @@ func run()->void:
 	check(game.combat.blast_water_settling,"terrain-reactive water is enabled in normal gameplay")
 	if OS.get_cmdline_user_args().has("--verify-water-settling"):game.combat.blast_water_settling=true
 	game.player_view.entry.finish();game._clear_motion();game.player.set_physics_process(false)
+	current_scene=game
+	root.get_node("WorldSession")._attach_optional_audio()
+	var sounds:Node=game.get_node("WorldAudio")
+	sounds.timer.stop()
+	if not sounds.initialized:sounds.initialize()
+	sounds.audio.listener=game.camera.global_position
 	game.zombies.population_enabled=false
 	var player_before:Vector3=game.player.global_position
 	var base:Vector3=player_before+Vector3(768 if player_before.x<1000 else -768,3,0)
@@ -82,8 +88,8 @@ func run()->void:
 	distance_slider.value=1024
 	check(game.combat.barrel_distance==1024,"Player distance slider applies immediately")
 	var blast_voices:=0
-	for voice:AudioStreamPlayer3D in game.combat.audio_pool:
-		if voice.stream==game.combat.blast_audio and voice.max_distance==3072:blast_voices+=1
+	for channel in sounds.audio._channels:
+		if channel.key=="fight/blast" and channel.node.max_distance==3072:blast_voices+=1
 	check(blast_voices>0,"remote explosions use the larger spatial sound range")
 	check(not chains.button_pressed,"Player menu defaults to standard barrel pacing")
 	chains.button_pressed=true

@@ -1,5 +1,6 @@
 extends Node
 signal harvested
+signal tree_toppled(point:Vector3)
 signal roots_changed(ids:PackedInt64Array)
 var harvest_fall:=Vector3.ZERO
 const TREE_REWARD=4
@@ -91,6 +92,7 @@ func harvest_root(id: int, inventory: RefCounted,fall_direction:Vector3=Vector3.
 		_harvesting=false;return {"ok":false,"reason":"Tree removal failed"}
 	_reconcile[key]=true
 	vegetation.topple(felled_pose,fall_direction,id)
+	tree_toppled.emit(felled_pose.origin)
 	# Observers see the exclusion, inventory grant and removal together.
 	harvested.emit()
 	harvest_fall=Vector3(fall_direction.x,0,fall_direction.z).normalized()
@@ -156,7 +158,9 @@ func apply_harvest_replay(data:PackedByteArray,fall:Vector3=Vector3.ZERO)->Dicti
 				topple=true
 	for key:Vector2i in owners:
 		if _samples.has(key):_reconcile[key]=true;_publish_samples(key)
-	if topple:vegetation.topple(pose,fall,result.ids[0])
+	if topple:
+		vegetation.topple(pose,fall,result.ids[0])
+		tree_toppled.emit(pose.origin)
 	result["render_keys"]=render_keys.keys();result["bounds"]=bounds
 	return result
 func harvest_replay_ready(receipt:Dictionary)->bool:

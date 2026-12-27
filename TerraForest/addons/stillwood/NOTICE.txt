@@ -1,0 +1,22 @@
+Stillwood | TerraForest contributors | Original audio assets
+SPDX-License-Identifier: CC0-1.0
+
+To the extent they hold copyright and related rights, the contributors
+dedicate the recordings, edits, prompts and data in authoring/stillwood
+and the derived audio and cue sheet under addons/stillwood to the public
+domain under CC0 1.0 Universal.
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+Created with OpenAI Sound from original text prompts for this project.
+The approved falling tree and provisional axe use the contributors'
+Dry Timber listening study. No game recordings, third-party sound library,
+reference voices or music were provided as inputs. This dedication only
+covers rights held. Generated outputs can overlap with other material.
+Tool terms at https://openai.com/policies/terms-of-use/
+
+authoring/stillwood/sources.json records the inputs, prompts, versions by
+hash and local authoring tool. The edit sheet and tools/build_stillwood.py
+produce cues.module.json and the listed audio. The Godot bake places the
+same performances in library.res for playback. Sound, FFmpeg and Godot
+are external authoring tools. Code is under 0BSD. Other game assets retain
+their own terms.

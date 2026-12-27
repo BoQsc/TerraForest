@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
 signal changed
+signal gathered(inventory: RefCounted, species: int)
 const Catalog=preload("res://addons/world_ecosystem/ground_catalog.gd")
 const ITEMS=Catalog.COSTS
 const LARGE_REWARD=24
@@ -75,6 +76,7 @@ func collect(from: Vector3,to: Vector3,inventory: RefCounted,gameplay: bool,shar
 		else:owner.fractures.remove_rows(PackedInt64Array([hit.id]))
 	_publish(root_point,hit.id)
 	changed.emit();busy=false
+	if gameplay and attack_target==0:gathered.emit(inventory,hit.species)
 	return {"ok":true,"reason":"Collected ground cover" if gameplay else "Ground cover removed","id":hit.id}
 
 func _publish(point:Vector3,id:int)->void:

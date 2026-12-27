@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: 0BSD
 extends Node3D
 signal changed
+signal item_collected(inventory: RefCounted)
 ## Scene orchestration only: native stores, spatial queries and batched rendering.
 ## Authored supplies stay static; player drops may use bounded native physics.
 const ITEMS := {1:"Pickaxe",2:"Hatchet",3:"Repair hammer",4:"Assembly tool",5:"Shovel",6:"Wooden torch",101:"Brick",102:"Wood",103:"Concrete",104:"Metal",201:"Stone",202:"Iron ore",203:"Copper ore",204:"Plant",205:"Grass clump",206:"White wildflower",207:"Golden wildflower",208:"Violet wildflower",209:"Low bush",210:"Dry twigs",211:"Topsoil",301:"Woven hood",302:"Woven vest",303:"Woven footwraps",304:"Trail hat",305:"Trail jerkin",306:"Trail boots",401:"Water bucket",212:"Woody bush",213:"Lockpick",214:"Field manual",215:"Unsent letter",216:"Survey journal",217:"Tinned beans",218:"Trail bread",219:"Dried berries",224:"Metal offcuts",225:"Cloth scraps",226:"Copper wire",227:"Loose fasteners",501:"Vehicle"}
@@ -359,4 +360,5 @@ func _collect(best_item: int,best_handle: int,inventory: RefCounted) -> Dictiona
 	# Emit after both halves commit so observers capture a consistent world.
 	changed.emit()
 	_transferring=false
+	item_collected.emit(inventory)
 	return {"ok": true, "item": carried, "reason": "Collected " + item_name(carried)}

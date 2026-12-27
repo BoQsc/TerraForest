@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
+signal wounded(remaining:float)
 const Spawn=preload("res://addons/world_runtime/introduction_spawn.gd")
 var game:Node
 var state:RefCounted
@@ -30,9 +31,11 @@ func damage(amount:float)->void:
 	if dead or game.loading_active or game.shutdown_requested or not game.terrain.world_ready or game.session_menu.developer or game.session_menu.pauses_world() or game.player_view.entry.pending or game.player_view.entry.active:return
 	if not state.damage(amount):return
 	game.terrain.changed_since_save=true
-	dead=state.snapshot().dead
+	var after:Dictionary=state.snapshot()
+	dead=after.dead
 	if not dead:
-		game._show_lake_notice("Hit · %.0f health remaining"%state.snapshot().health);return
+		wounded.emit(after.health)
+		game._show_lake_notice("Hit · %.0f health remaining"%after.health);return
 	game._clear_motion();game.tool_view.cancel_attack();game.terrain_placement.held=false
 	game._show_lake_notice("You were defeated · returning to your starting shelter")
 

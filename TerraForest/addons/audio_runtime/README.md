@@ -1,10 +1,11 @@
-# Modular world audio — schema 1
+# Legacy modular world audio — schema 1
 
-Optional 0BSD addon; selected NOX recordings and original pack metadata are CC0.
-The session host dynamically attaches `world_audio.gd` to the normal world after
-scene creation. Delete this addon, set `terraforest/audio=false`, or launch with
-`--no-audio` to omit it. There is no new world-save section. Audio preferences
-live outside saves in `user://audio_preferences.cfg`; temporary/offscreen tests
+Normal sessions use [Stillwood](../stillwood/README.md). To run the legacy
+player, pass `-- --legacy-audio` to Godot. This 0BSD addon includes selected
+CC0 NOX recordings and original pack metadata. The shared observer also uses
+the cadence helper here. Set `terraforest/audio=false` or launch with
+`--no-audio` to omit both playback systems. Audio preferences
+live outside saves in `user://audio_preferences.cfg`. Temporary/offscreen tests
 do not write preferences. ESC > Audio exposes enable and category volumes.
 
 ## Ownership and runtime

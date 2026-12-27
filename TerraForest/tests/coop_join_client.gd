@@ -1860,7 +1860,8 @@ func gathering_proof(profiles:RefCounted,game:Node,fixture:Dictionary,resumed:bo
 	var contact:={"count":0,"target":{}}
 	var contact_listener:=func(value:Dictionary):contact.count+=1;contact.target=value.duplicate()
 	game.world_attack.contact_effect.connect(contact_listener)
-	var audio:Node=game.get_node_or_null("WorldAudio");var sound_before:int=audio.last_event_ms.get("world.break.stone",-1) if audio!=null else -1
+	var audio:Node=game.get_node_or_null("WorldAudio")
+	var sound_before:=preload("res://tests/coop_capture.gd").mining_handle(audio)
 	var press:=InputEventMouseButton.new();press.button_index=MOUSE_BUTTON_LEFT;press.pressed=true;Input.parse_input_event(press);Input.flush_buffered_events()
 	var release:=InputEventMouseButton.new();release.button_index=MOUSE_BUTTON_LEFT;release.pressed=false;Input.parse_input_event(release);Input.flush_buffered_events()
 	check(not game.world_attack.pending.is_empty() and inventory.snapshot().revision==before.revision,"normal left click starts authored windup without local wear, resources or world mutation")
@@ -1878,7 +1879,7 @@ func gathering_proof(profiles:RefCounted,game:Node,fixture:Dictionary,resumed:bo
 	if profiles._feedback!=null and profiles._feedback.last_contact.get("damage",{}).has("target"):
 		var damage:Dictionary=profiles._feedback.last_contact.damage;var panel:Control=game.player_hud.damage_feedback
 		check((damage.remaining<=0 and not panel.visible) or (panel.visible and panel.remaining==damage.remaining and panel.maximum==damage.maximum and panel.name_label.text==damage.target),"normal client target display uses the exact authoritative remaining/maximum values and original destruction clearing")
-	check(audio!=null and int(audio.last_event_ms.get("world.break.stone",-1))>sound_before,"actual initiating client dispatches the original material-specific impact sound through WorldAudio")
+	check(preload("res://tests/coop_capture.gd").mining_handle(audio)>sound_before,"initiating client hears the confirmed stone strike")
 	while game.player_hud.progression.snapshot().xp==earned and Time.get_ticks_msec()<deadline:await process_frame
 	check(game.player_hud.progression.snapshot().xp>earned,"normal shared gathering earns initiating native progression through its owner-private source")
 	while not game.world_attack.pending.is_empty() and Time.get_ticks_msec()<deadline:await process_frame

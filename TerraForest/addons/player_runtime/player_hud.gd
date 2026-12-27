@@ -22,6 +22,8 @@ var developer_slot:=8
 signal actions_requested
 signal menu_changed(open: bool)
 signal inventory_changed
+signal crafted(item: int)
+signal consumed(item: int)
 signal progression_changed
 signal survival_changed
 signal navigation_changed(tab:String)
@@ -658,9 +660,10 @@ func craft_recipe(recipe: int) -> void:
 	if craft_request.is_valid():result=craft_request.call(recipe,1,state.revision,progression.snapshot().revision)
 	else:result=Crafting.craft(inventory,recipe,1,state.revision,null if developer_belt else progression,survival)
 	if result.get("pending",false):
-		_pending_profile={"kind":"craft","inventory":inventory.snapshot().revision,"progression":progression.snapshot().revision,"xp":progression.snapshot().xp}
+		_pending_profile={"kind":"craft","recipe":recipe,"inventory":inventory.snapshot().revision,"progression":progression.snapshot().revision,"xp":progression.snapshot().xp}
 		message.text="Crafting…"
 	elif result.ok:
+		_craft_completed(recipe)
 		_present_crafting_experience(result)
 		message.text="Crafted supplies · "+("temporary world; not saved" if temporary_world else "F5 saves world")
 		inventory_changed.emit()
@@ -669,6 +672,10 @@ func craft_recipe(recipe: int) -> void:
 	else: message.text="Craft rejected (%s). Inventory refreshed; try again."%result.reason
 	crafting_message.text=message.text
 	refresh()
+
+func _craft_completed(recipe: int) -> void:
+	if recipe >= 0 and recipe < Crafting.RECIPES.size():
+		crafted.emit(Crafting.RECIPES[recipe].outputs[0])
 
 func _present_crafting_experience(result:Dictionary)->void:
 	if int(result.get("experience",0))<=0:return
@@ -714,7 +721,10 @@ func _settle_profile_action()->void:
 		"craft":complete=inventory.snapshot().revision>_pending_profile.inventory and progression.snapshot().xp>=int(_pending_profile.get("required_xp",0))
 		"skill":complete=progression.snapshot().revision>_pending_profile.progression
 		"use":complete=inventory.snapshot().revision>_pending_profile.inventory and survival.snapshot().revision>_pending_profile.survival
-	if complete:_pending_profile.clear()
+	if complete:
+		var recipe := int(_pending_profile.get("recipe",-1))
+		_pending_profile.clear()
+		if recipe>=0:_craft_completed(recipe)
 
 func authoritative_equipment_received()->void:
 	_settle_equipment();refresh()
@@ -754,6 +764,7 @@ func use_item(slot:int,expected_revision:int)->bool:
 
 func _present_use_result(result:Dictionary)->void:
 	var entry:Dictionary=Consumables.ITEMS[result.item]
+	consumed.emit(result.item)
 	if entry.xp>0:message.text="Read %s · +%d XP\n%s"%[entry.name,result.xp,entry.text]
 	elif entry.get("drink",false):message.text="Drank %s · Food restored"%entry.name
 	else:message.text="Ate %s · Food restored"%entry.name

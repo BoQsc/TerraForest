@@ -332,7 +332,7 @@ func production_host(config:Dictionary)->void:
 	var host_profiles:RefCounted
 	var effect_count:int=game.impact_effects.emitted_events if observe_host and game.impact_effects!=null else 0
 	var audio:Node=game.get_node_or_null("WorldAudio")
-	var last_stone:int=audio.last_event_ms.get("world.break.stone",-1) if audio!=null else -1
+	var last_stone:=preload("res://tests/coop_capture.gd").spatial_handle(audio,"work/pick")
 	if observe_host:
 		for provider:Dictionary in game.package_context.packages.entries("gameplay.profiles"):host_profiles=provider.value
 	var host_input:Dictionary={}
@@ -415,7 +415,7 @@ func production_host(config:Dictionary)->void:
 			else:container_ready=await prepare_shared_container(session,config)
 		if container_ready:_diagnose_gather()
 		if config.get("shot_feedback",false) and not heard_steps and audio!=null and audio.initialized:
-			heard_steps=audio.audio.voices.any(func(row):return row.handle>0 and row.id.begins_with("nox.step.") and row.node.global_position.distance_to(game.player.global_position)>1.0)
+			heard_steps=audio.audio._channels.any(func(row):return row.handle>0 and row.node is AudioStreamPlayer3D and row.key.begins_with("sole/") and row.node.global_position.distance_to(game.player.global_position)>1.0)
 		if config.get("shot_feedback",false) and not torch_check and FileAccess.file_exists(String(config.replay_oracle)+".torch"):
 			torch_check=true
 			avatar_watch.begin(session)
@@ -470,7 +470,7 @@ func production_host(config:Dictionary)->void:
 		if config.get("check_zombie_loot",false):
 			check(_loot_id>0 and game.corpse_loot.store.snapshot(_loot_id).slots[1].count==_loot_count-1,"the host retains exactly one debit from the guest's private zombie search")
 		if not config.get("resume_profile",false) and FileAccess.file_exists(String(config.replay_oracle)+".gathering"):
-			check(game.impact_effects!=null and game.impact_effects.emitted_events>effect_count and audio!=null and audio.last_event_ms.get("world.break.stone",-1)>last_stone,"listen host presents spatial sound and impact particles during the other player's normal mining sequence")
+			check(game.impact_effects!=null and game.impact_effects.emitted_events>effect_count and preload("res://tests/coop_capture.gd").spatial_handle(audio,"work/pick")>last_stone,"listen host presents spatial sound and impact particles during the other player's normal mining sequence")
 		for phase:String in ["world_bootstrap","world_preparing"]:
 			check(host_input.get(phase,{}).get("advanced",false),"listen host samples input and retains action and inventory access while the client is in "+phase)
 	if motion_started>0 and player_source!=null:

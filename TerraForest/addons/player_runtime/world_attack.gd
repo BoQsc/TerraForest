@@ -314,7 +314,11 @@ func _sampled_material(point: Vector3) -> String:
 func break_sound(t: Dictionary, local: bool = true,origin:Vector3=Vector3.ZERO) -> void:
 	var audio: Node = game.get_node_or_null("WorldAudio")
 	if audio == null or not audio.has_method("play_event"): return
-	audio.play_event(break_event(t), t.get("position", origin if not "camera" in game else game.camera.global_position), local)
+	var point:Vector3=t.get("position", origin if not "camera" in game else game.camera.global_position)
+	if audio.has_method("tool_contact"):
+		audio.tool_contact(t,point,local)
+	else:
+		audio.play_event(break_event(t),point,local)
 
 func destroy(t: Dictionary,context:RefCounted=null) -> bool:
 	var actor:RefCounted=ActionContext.local(game) if context==null else context

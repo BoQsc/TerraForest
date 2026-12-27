@@ -4,6 +4,8 @@ extends Node
 const LEGACY_KEY := "architecture/wooden_door/v1"
 const MOTION:PackedScene=preload("res://addons/structures/door_animation/bg5_motion.scn")
 signal motion_changed(entry:Dictionary,ids:PackedInt64Array)
+# Separate starts from per-frame collision transitions and late-join restore.
+signal swing_started(point:Vector3,opening:bool)
 var advancing:Node3D
 var _shared:=false
 # Retain these aliases for existing world-generation clients and saved worlds.
@@ -127,6 +129,9 @@ func start_swing(entry:Dictionary,identity:int,guarded:AABB)->Dictionary:
 		game.terrain.changed_since_save=true
 		_sync_visuals(entry)
 		if result.open:_shift_bell(entry,identity,true)
+		if swing_started.has_connections():
+			var pose:PackedFloat32Array=entry.collection.get_instance(identity)
+			if pose.size()==12:swing_started.emit(_pose(pose).origin,result.open)
 		motion_changed.emit(entry,PackedInt64Array([identity]))
 	return result
 

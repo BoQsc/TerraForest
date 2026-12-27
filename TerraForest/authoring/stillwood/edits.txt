@@ -1,0 +1,77 @@
+# name source gain(dB) reach(m) playback_rate slices in hundredths. Loops use a rotating crossfade.
+sole/needles duff -7 22 .96 10-53 113-183 214-253 311-376 417-480
+sole/track trail -7 23 .93 2-49 81-133 161-209 240-292 321-373 404-467
+sole/boards plank -6 28 .95 91-152 268-329 405-470
+sole/stone stone -7 26 1.06 9-68 107-172 210-269 313-375 410-477
+sole/wade shallows -6 30 1 27-102 127-208 235-313 343-417 444-524
+sole/grate steel -7 33 .98 25-94 152-226 274-348 395-471
+sole/snow snow -8 19 .91 17-70 115-172 207-264 303-363 401-460
+sole/mire mud -8 21 .88 4-68 108-157 198-265 300-373 400-464
+sole/landing land -2 39 .93 43-148 250-345 435-540
+carry/brush brush -7 19 .96 36-144 251-343 347-438
+carry/straps pack -13 12 1.03 10-98 171-264 314-421
+carry/sleeve coat -12 9 .91 34-88 131-192 284-333 386-444
+work/miss axe_air -6 11 .91 24-74 192-259
+work/pick pick -2 69 .83 26-121 260-375
+work/dig dig -4 31 .93 127-218 464-559
+work/scoop dig -8 18 1.02 37-118 305-406
+work/hammer nail -4 54 .96 34-90 131-193 244-300 347-405
+work/beam stack -5 33 .98 46-120 447-516
+work/stone brick -4 38 .87 16-87 314-399
+work/drag brick -7 21 .95 225-299
+work/rubble collapse -3 55 .86 79-204 239-363 446-607
+work/shatter glass -3 64 .93 17-154 331-473
+shelter/door door -5 36 1 88-168 399-510
+shelter/latch door -8 15 .95 288-352
+shelter/chain gate -6 28 1 80-219
+shelter/gate gate -3 49 .96 285-480
+shelter/drawer drawer -7 21 1 31-129 237-333
+cache/search bag -9 14 1 14-124 162-255 292-352
+cache/zip bag -7 17 .97 357-493
+cache/take loot -9 11 .89 41-84 330-377 495-542
+care/dressing wrap -8 10 .8 177-266 391-483
+care/swallow drink -7 9 .93 33-109 354-445
+care/flask drink -9 13 .93 147-239
+care/bite eat -7 14 .94 24-117 195-294 384-468
+infected/breath rattle -8 18 .91 30-174 185-254 261-333 347-465 489-675
+infected/rest moan -5 40 .89 44-172 252-381
+infected/cough moan -5 32 .85 491-687
+infected/rush lunge -3 35 .92 9-127 133-236 241-347 349-477 485-557
+infected/hurt wound -4 27 .91 27-107 128-199 225-293 330-408 436-496
+infected/last expire -5 26 .96 23-312 426-590
+infected/drag scuff -7 24 .85 9-67 84-151 174-231 326-385 460-530
+infected/breach pound -3 46 .94 29-134 181-297 348-456 504-593
+body/winded lungs -10 12 1 34-192 205-468
+body/pulse pulse -9 5 1 19-66 90-131 142-197 215-265 280-329
+body/effort injury -9 14 .89 15-68 218-274 423-472
+body/fall fallbody -5 32 .89 86-190
+air/conifers bed_fir -14 0 1 loop:38-980
+air/night bed_dark -19 0 1 loop:17-869
+air/interior bed_room -19 0 1 loop:71-774
+air/rain bed_rain -13 0 1 loop:30-882
+air/shore bed_shore -12 0 1 loop:26-874
+camp/fire bed_flame -9 18 1 loop:15-786
+vehicle/idle bed_engine -9 64 1 loop:47-682
+vehicle/door motor -5 32 1 8-95 145-231 242-335 486-609
+camp/strike spark -7 11 1 10-110 178-280
+gun/sidearm sidearm 0 122 .98 22-150 236-370
+gun/rifle longgun 0 149 .91 32-157
+gun/automatic auto -2 125 .93 389-455
+gun/release mag -4 15 1 31-102
+gun/seat mag -4 14 .88 161-237
+gun/rack mag -4 17 .92 436-525
+gun/brass case -10 16 .97 5-105 247-347
+gun/empty dryfire -6 12 .95 34-76 170-211 318-367
+fight/blast boom 0 175 .98 19-309
+strike/iron ricochet -6 43 .83 27-126 353-455
+strike/pine splinter -5 39 .85 4-91
+strike/chip grit -6 36 .9 30-120 266-370
+fight/strike strike -3 24 .9 29-90 163-231 298-366 436-497
+gun/valley farshots -8 250 .94 44-316
+kit/press toggle -11 4 .91 4-29 137-160 252-268 355-376
+kit/release toggle -13 4 .98 40-68 168-201 272-310 381-412
+kit/unfold map -8 9 .95 32-259
+kit/fold map -8 9 1 414-493
+work/hone bench -8 15 1 7-70 97-158 211-276 348-422 444-514
+work/snap kindling -5 29 .85 59-137 179-252 301-386 435-492
+work/metal block -5 49 .93 40-131 141-264

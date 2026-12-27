@@ -9,6 +9,9 @@ func check(ok:bool,label:String)->void:
     print(("PASS " if ok else "FAIL ")+label)
 func _initialize()->void:run.call_deferred()
 func run()->void:
+    # This fixture asserts the separate legacy impact pool and its reset behavior.
+    var options=preload("res://addons/world_runtime/session_options.gd")
+    options.set_arguments(options.arguments()+PackedStringArray(["--legacy-audio"]),true)
     ProjectSettings.set_setting("terraforest/impact_effects_settings_path","")
     game=load("res://demo/world.tscn").instantiate();game.temporary_world=true;game.background_fps=60
     game.terrain.backend.disk_cache.enabled=false;root.add_child(game)

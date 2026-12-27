@@ -13,6 +13,9 @@ func ticks(count:int)->void:
   await physics_frame
   game.app_focused=true
 func run()->void:
+ # This regression specifically exercises the former PX9 comparison controls.
+ var options=preload("res://addons/world_runtime/session_options.gd")
+ options.set_arguments(options.arguments()+PackedStringArray(["--legacy-audio"]),true)
  ProjectSettings.set_setting("terraforest/px9_audio_settings_path","")
  game=load("res://demo/world.tscn").instantiate();game.temporary_world=true;game.background_fps=60
  game.terrain.backend.disk_cache.enabled=false;root.add_child(game)

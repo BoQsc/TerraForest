@@ -5,6 +5,12 @@ const Fixtures=preload("res://tests/woodland_accents.gd")
 var failures:=0
 var checks:=0
 
+class PickupCover extends Fixtures.CoverStub:
+	signal edits_changed(bounds: AABB, ids: PackedInt64Array)
+	var boulders: Node
+	func owner_available(key: Vector2i) -> bool:
+		return resident.has(key) and not _pending.has(key) and not _dirty.has(key)
+
 func check(passed:bool,label:String)->void:
 	checks+=1
 	print("PASS " if passed else "FAIL ",label)
@@ -20,7 +26,7 @@ func _initialize()->void:run.call_deferred()
 
 func run()->void:
 	for addon in ["vegetation_runtime","player_runtime"]:GDExtensionManager.load_extension("res://addons/%s/%s.gdextension"%[addon,addon])
-	var cover=Fixtures.CoverStub.new()
+	var cover=PickupCover.new()
 	cover.terrain=Fixtures.TerrainStub.new();cover.add_child(cover.terrain);root.add_child(cover)
 	cover.removed=ClassDB.instantiate("NativeGroundCoverState");cover.removed.bind_world(1703,1)
 	cover.picker=ClassDB.instantiate("NativeGroundCoverPicker")
@@ -45,6 +51,9 @@ func run()->void:
 	var interaction=preload("res://addons/world_ecosystem/ground_interaction.gd").new()
 	interaction.cover=cover;interaction.scene_ray=func(_origin:Vector3,_endpoint:Vector3)->Dictionary:return {}
 	var inventory:RefCounted=ClassDB.instantiate("NativePlayerInventory")
+	var gathered: Array[int]=[]
+	interaction.gathered.connect(func(bag: RefCounted, species: int):
+		if bag==inventory: gathered.append(species))
 	for item in [201,205,206]:check(inventory.register_item(item,999),"reward item %d registered"%item)
 	var before:PackedByteArray=cover.removed.capture_storage_snapshot()
 	check(not interaction.pickup_probe(origin,endpoint,{"position":Vector3(970,20.1,972.6)}).ok,"solid obstruction still blocks the stone")
@@ -68,6 +77,7 @@ func run()->void:
 	before_inventory=inventory.capture_storage_snapshot()
 	collected=interaction.collect(origin,endpoint,inventory,false)
 	check(collected.ok and collected.id==authored and inventory.capture_storage_snapshot()==before_inventory,"developer grass removal remains available without rewards")
+	check(gathered==[0,3],"only committed manual pickups announce the original species to its owner")
 	cover.free()
 	print("GRASS_PICKUP_PRIORITY checks=",checks," failures=",failures)
 	quit(1 if failures else 0)

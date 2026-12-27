@@ -1,6 +1,22 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
 ## Shared test observations on the isolated island.
+static func spatial_handle(host:Node, prefix:String, point:=Vector3.INF, tolerance:=.01)->int:
+	if host==null or host.audio==null:return 0
+	var latest:=0
+	for slot in host.audio._channels:
+		if not slot.handle or not slot.key.begins_with(prefix) or not slot.node is AudioStreamPlayer3D:continue
+		if point.is_finite() and slot.node.global_position.distance_to(point)>tolerance:continue
+		latest=maxi(latest,slot.handle)
+	return latest
+
+static func mining_handle(host:Node)->int:
+	if host==null or host.audio==null:return 0
+	var latest:=0
+	for slot in host.audio._channels:
+		if slot.key=="work/pick":latest=maxi(latest,slot.handle)
+	return latest
+
 static func shore_rock(at:Vector3)->int:
 	# Natural ground IDs encode the owning 32 m cell. Use the last
 	# extended slot of that cell, and reject an occupied fixture slot.

@@ -336,18 +336,16 @@ func observe_actions(guest:RefCounted)->void:
 	var point:Vector3=game.camera.global_position-game.camera.global_basis.z*2
 	var count:int=effects.emitted_events
 	for kind:String in ["terrain","block"]:
-		var event:="world.break.dirt" if kind=="terrain" else "world.break.wood"
-		audio.last_event_ms.erase(event)
+		var event:="work/dig" if kind=="terrain" else "work/hammer"
+		var sound_before:int=audio.audio.played
 		var target:={"kind":kind,"normal":Vector3.UP,"material":"wood","material_id":1,"surface":"dirt" if kind=="terrain" else ""}
 		guest._client_control(["action_fx",["tool",1,0,point,target]])
 		guest._client_control(["action_fx",["tool",guest.principal,0,point,target]])
 		count+=1
-		check(effects.emitted_events==count and audio.last_event_ms.has(event),"observer emits one positional sound and particle burst without self echo for "+kind)
+		check(effects.emitted_events==count and audio.audio.played==sound_before+1 and Capture.spatial_handle(audio,event,point)>0,"observer emits one positional sound and particle burst without self echo for "+kind)
 	var capture:=Capture.begin_shot_capture()
 	guest._client_control(["action_fx",["shot",1,9,point,Vector3.FORWARD]])
-	var heard:=false
-	for voice:AudioStreamPlayer3D in game.combat.audio_pool:
-		if voice.stream!=null and voice.global_position.is_equal_approx(point) and voice.playing:heard=true
+	var heard:=Capture.spatial_handle(audio,"gun/sidearm",point)>0
 	check(heard,"the host shot starts a spatial audio voice at the replicated position")
 	for i in 16:await physics_frame
 	check_shot_capture(capture,"observer shot")
@@ -364,8 +362,10 @@ func observe_actions(guest:RefCounted)->void:
 		check(events.size()==1 and combat.holes.holes.size()==before+1,"authority marks and publishes one "+kind+" contact")
 		if events.size()!=1:continue
 		var decoded:Dictionary=guest.Wire.decode_value(guest.Wire.encode_value(["action_fx",events[0]]))
+		var sound:="strike/chip" if kind=="terrain" else "strike/pine"
+		var prior:=Capture.spatial_handle(audio,sound,point)
 		if decoded.ok:guest._client_control(decoded.value)
-		check(decoded.ok and events.size()==1 and combat.holes.holes.size()==before+2 and combat.impact_audio.last_material==material and effects.last_event.material==material,"guest mirrors "+kind+" mark and material once without publishing")
+		check(decoded.ok and events.size()==1 and combat.holes.holes.size()==before+2 and Capture.spatial_handle(audio,sound,point)>prior and effects.last_event.material==material,"guest mirrors "+kind+" mark and material once without publishing")
 		if combat.holes.holes.size()!=before+2:continue
 		var hole:Dictionary=combat.holes.holes.back()
 		await process_frame
@@ -379,16 +379,16 @@ func observe_actions(guest:RefCounted)->void:
 	combat.pistol_trial.set_option("blood",false,false)
 	var bursts:int=effects.emitted_events
 	guest._client_control(["action_fx",["zombie",0,9,point,Vector3.UP]])
-	check(combat.impact_audio.last_material=="flesh" and effects.emitted_events==bursts and combat.holes.holes.size()==total,"guest respects local effects preferences for a replicated zombie contact")
+	check(Capture.spatial_handle(audio,"fight/strike",point)>0 and effects.emitted_events==bursts and combat.holes.holes.size()==total,"guest respects local effects preferences for a replicated zombie contact")
 	combat.pistol_trial.set_option("blood",blood,false)
-	audio.stop_sound("zombie.vocal.idle");audio.last_event_ms.erase("zombie.vocal.idle")
+	audio.stop_sound("zombie.vocal.idle")
 	var voices:=Capture.begin_shot_capture("TerraForestVoices")
 	guest._client_control(["action_fx",["groan",0,0,point,true]])
 	for i in 24:await physics_frame
 	var peak:=Capture.finish_shot_capture(voices,"TerraForestVoices")
 	check(peak>.00001,"observer zombie vocal produces mixed voice samples "+str(peak))
 	guest._client_control(["action_fx",["groan",0,0,point,false]])
-	check(not audio.audio.voices.any(func(row):return row.id=="zombie.vocal.idle" and row.handle>0),"a replicated interruption stops the idle voice")
+	check(not audio.audio._channels.any(func(row):return row.key in ["infected/breath","infected/rest","infected/cough"] and row.handle>0),"a replicated interruption stops the idle voice")
 
 func remote_walk(session:RefCounted)->void:
 	var audio:Node=game.get_node("WorldAudio")
@@ -401,7 +401,7 @@ func remote_walk(session:RefCounted)->void:
 	var before:int=audio.audio.played
 	avatar.global_position+=Vector3.RIGHT*.24
 	audio._remote_steps()
-	check(audio.audio.played==before+1 and audio.audio.voices.any(func(row):return row.handle>0 and row.id.begins_with("nox.step.") and row.node.global_position.distance_to(avatar.global_position)<.7),"a grounded remote stride emits a surface footstep at the observed player")
+	check(audio.audio.played==before+1 and Capture.spatial_handle(audio,"sole/",avatar.global_position,.7)>0,"a grounded remote stride emits a surface footstep at the observed player")
 	before=audio.audio.played
 	avatar.present_motion(Vector3.RIGHT*4,false,false,0.0)
 	avatar.global_position+=Vector3.RIGHT*.24;audio._remote_steps()
