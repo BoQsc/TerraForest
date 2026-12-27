@@ -87,12 +87,15 @@ func shot(label:String)->void:
 	if folder.is_empty():return
 	if "--tree-only" in args and label not in ["lab-hit","lab-felled"]:return
 	var grip:bool="--supply-grip" in args and "--items-only" in args
-	if grip:
+	if grip and "--bread-grip" in args:
+		if label not in ["lab-held-218","lab-use-218"]:return
+	elif grip:
 		if label not in ["held-219","pinch-219","using-219","after-219"]:return
 	elif "--items-only" in args and (label.begins_with("original-") or label in ["held-215","held-216","held-219","held-229"]):return
 	var img:=root.get_texture().get_image()
 	var wide:=960 if "--items-only" in args or "--traversal-only" in args or "--yard-only" in args or "--clearance-only" in args else 1440
 	if grip and label=="after-219":wide=1440
+	if grip and "--bread-grip" in args:wide=1920 if label=="lab-held-218" else 1440
 	if img.get_width()>wide:img.resize(wide,roundi(wide*9./16.),Image.INTERPOLATE_LANCZOS)
 	var image:=img.save_webp_to_buffer(true,.78 if "--clearance-only" in args else .88)
 	written+=image.size()

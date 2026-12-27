@@ -2148,6 +2148,65 @@ retained 288 bytes with zero net new objects and set no new peak after
 warmup. All 192 nonempty selections used their own materials on the
 revised path. The earlier one-frame GPU increase did not repeat here.
 
+##### Bread thumb placement
+
+**27 December 2026, opt-in checkpoint.** The user inspected and approved
+the first-person Trail bread grip in the interactive lab and requested
+this snapshot with performance review still open. Start
+`res://addons/addon_character_calibration/yard.study.tscn` with
+`-- --rest-grip --bread-grip`. Press **Tab**, then **3**. Omit
+`--bread-grip` for the saved hold. Only the wide Trail bread hold uses the
+new thumb placement. The first trial seated the thumb root but left the tip
+turned out. Moving the tip alone either cut into the crust or reopened the
+gap. The final pass rotates the thumb toward the index finger from the
+same trial palm, preserving 05B section sizes, UVs, textures, the other
+digits, the loaf and the eating motion.
+
+Compare the previous trial above the latest in the
+[uncovered hand](../../.build/world-hands/20261227T192015830175Z/bread-web.webp)
+and [three angles](../../.build/world-hands/20261227T192015830175Z/bread-grip.webp).
+The [first-person comparison](../../.build/world-hands/20261227T192015830175Z/bread-match.webp)
+has the latest on the right. Check the [lab](../../.build/world-hands/20261227T192015830175Z/bread-first-person.webp)
+and [world](../../.build/world-hands/20261227T192158463079Z/lab-held-218.webp)
+at gameplay scale. Fresh captures compare the saved hold with the latest pose.
+
+```powershell
+py -3 -B tools/run_godot_check.py world_player_actions --isolated-render --timeout 175 --require "failures=0" -- --world-hands --lab-study-survivor --supply-grip --rest-grip --bread-grip --yard-only
+```
+
+Append `--world-frames` for pictures. Substitute `--items-only` for the
+world replay. The [yard check](../../reports/checks/20261227T192038334860Z/console.log)
+passed 734 checks. From saved to revised, thumb-to-index span fell from
+59.58 to 51.63 mm. The tested thumb had zero nonadjacent skin crossings
+and zero bread intersections, down from 20 and 7 respectively. Sixteen
+pad faces came within 1 mm of the crust, nearest 0.21 mm.
+
+The [paired test](../../reports/checks/20261227T192320571089Z/console.log)
+measured five blocks of 192 uncached assemblies per pose. Median cycles
+per build were 1.328 and 1.290 million, retaining 2424 bytes and one
+object each. A cached 108-tick block took 51.72 and 51.68 million cycles,
+37.10 and 37.52 ms viewport CPU, 204.5 and 270.9 ms GPU. Both drew
+17820 calls and 54180360 primitives, retained 216 bytes with zero net
+objects and peaked at 219.14 MiB static memory.
+
+The [first](../../reports/checks/20261227T183719982896Z/console.log) and
+[second](../../reports/checks/20261227T183814579698Z/console.log) controls
+and the revised yard run covered 864 ticks, 37 items and 11 poses each.
+Camera hash 1089153544, 143040 draws, 430271292 primitives, 150415 retained
+bytes and eight net objects matched. Cycles were 428.8, 437.7 and 498.0
+million. Thread CPU took 171.9, 218.8 and 234.4 ms, viewport CPU
+289.7, 292.5 and 353.6 ms and GPU 1436, 1369 and 2465 ms. Peak static
+memory was 217.88, 217.88 and 218.10 MiB.
+
+In the world [first](../../reports/checks/20261227T185800934691Z/console.log)
+and [second](../../reports/checks/20261227T190034272218Z/console.log)
+controls and [revised run](../../reports/checks/20261227T192158463079Z/console.log),
+one loaf took 78 ticks, one debit and 720000 nutrition. Bread used 98.4,
+108.3 and 127.9 million cycles and 689, 550 and 602 ms GPU. All drew
+85910 calls and 298855040 primitives and retained 1588 bytes with zero net
+objects. Concurrent work and varying clocks limit attribution. Keep this
+opt-in until a quiet matched rerun rules out a cost regression.
+
 #### World hand actions
 
 **Local editor trial, 27 December 2026.** Original remains the normal

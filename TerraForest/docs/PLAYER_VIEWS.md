@@ -93,6 +93,12 @@ Compare **6** (manual) and **8** (journal) with **9** (empty) on the
 supplies rack. The thumb should brace the front cover, three fingertips
 should contact the back, and the little finger should support the bottom.
 
+For the [bread grip](../issues/h01-world-controls/README.md#bread-thumb-placement),
+add `--bread-grip` alongside `--rest-grip`. Use **Tab** to select supplies
+and **3** to equip Trail bread. Look for the thumb pad braced against
+the near crust and compare the angle of the nail during the lift and return.
+Omit `--bread-grip` for the previous hold.
+
 For a new [grip](../addons/addon_character_calibration/anatomy/hand_standard.gd),
 keep the stock object. Choose contact points before setting its
 [attachment](../addons/addon_character_calibration/anatomy/palm_item.gd).
