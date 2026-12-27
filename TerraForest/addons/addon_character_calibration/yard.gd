@@ -87,6 +87,8 @@ var _ready_done := false
 var paused := false
 var hud := Label.new()
 var interactive := false
+const FOREGROUND:="res://addons/player_runtime/first_person_parts.gd"
+var _foreground:RefCounted
 
 func _ready() -> void:
     _headless = DisplayServer.get_name()=="headless"
@@ -118,6 +120,11 @@ func _ready() -> void:
         body.study_gait=study_gait
     if character.survivor:_show_survivor()
     if interactive: equip()
+    # Both yards can use the host's foreground depth. Keep the standalone
+    # lab runnable when installed without the optional host renderer.
+    if not character.first_person_parts().is_empty() and ResourceLoader.exists(FOREGROUND):
+        _foreground=load(FOREGROUND).new(character)
+        RenderingServer.frame_pre_draw.connect(_sync_foreground)
     var layer := CanvasLayer.new()
     add_child(layer)
     layer.add_child(hud)
@@ -173,7 +180,14 @@ func _show_survivor() -> void:
         body.enable_neck_motion()
         if course.survivor_datum!=null:course.survivor_datum.enable_neck_motion()
 
+func _sync_foreground() -> void:
+    _foreground.sync(_foreground.wanted())
+
 func _exit_tree() -> void:
+    if _foreground:
+        RenderingServer.frame_pre_draw.disconnect(_sync_foreground)
+        _foreground.dispose()
+        _foreground=null
     if interactive: Input.mouse_mode = _old_mouse
 
 func pause_lab(value:bool) -> void:

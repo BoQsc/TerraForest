@@ -60,16 +60,23 @@ hands. **N** compares the two index versions and **U** compares the two
 thumb textures. Restarting clears the comparison. The keys have no
 effect on the next empty slot while holding an item.
 
-World play still uses the installed survivor. For a local comparison
-with the editor binary, append `-- --lab-study-survivor` to the game
-launch and select the human in Calibration Lab. This loads the same
-local human and hand poses without importing yard controls or the belt.
-The study bake is excluded from exports.
+For the [local world trial](../../docs/PLAYER_VIEWS.md#world-hand-actions)
+with the editor binary, append `-- --player-view=lab --lab-study-survivor`
+to a game launch. With the local study bake installed, the trial
+connects this human's hands to the world tools, building, item use and
+interaction systems. The world keeps its own belt and controls. The
+study bake is excluded from exports.
 
 Try the [shared tool poses](../../issues/h01-world-controls/README.md#shared-tool-poses)
 with the study human in first person and hands raised. Start with **2**
 and **left-click** once. The hatchet draws back, cuts across the reticle
 and returns to the current walking or standing pose.
+
+Approach the side of a block and repeat the swing. With the TerraForest
+renderer installed, both yards draw the study survivor's local arms and
+attached tool with foreground depth. The same stroke plays next to the
+block and in open space. In third person, the blade can enter the surface
+during follow-through. The stationary comparison model uses world depth.
 
 In [yard.study.tscn](yard.study.tscn), use **V** to see the
 [third-person actions](../../issues/h01-world-controls/README.md#third-person-actions).
@@ -82,9 +89,27 @@ pulled in against a wall, move clear before starting a new action.
 |---|---|
 | **1** pickaxe, **2** hatchet, **3** hammer, **5** shovel, **6** torch | Left-click to swing. All use the fitted hatchet hand and the selected tool's timing. |
 | **4** assembly tool | Left-click for a short working tap. |
-| **7** bucket | Left-click to scoop. Click again after it settles to pour. The left palm supports the pail. |
+| **7** bucket | Left-click to scoop. When the level rises and settles, click again to pour. Right-click also pours away from the building bench. The left palm supports the pail. |
 | **8**, **9**, **0** empty | Hold **L** to point. Release to relax. Left-click to punch. |
 | **Alt + 6** building bench | Right-click to place. In first person the tool briefly lowers. In third person the free hand points while the other hand keeps the tool. |
+
+**Tab** swaps the study belt between tools and supplies and remembers
+the selected slot on each. Select a supply, then **left-click** in either
+view. The rack lets you repeat gestures without changing a saved inventory.
+
+| Study supplies | Action |
+|---|---|
+| **1** water bottle | Raise the spout and tip the bottle |
+| **2** apple, **3** bread | Lift a bite in the right hand |
+| **4** beans, **5** dried berries | Take a portion with the left thumb and index finger |
+| **6** manual, **7** letter, **8** journal | Read with both hands |
+| **9**, **0** empty | Punch or point |
+
+To inspect the [supply grips](../../issues/h01-world-controls/README.md#supply-grips),
+use **Tab**, then **5**. The thumb and first two fingers hold the
+original tray at one corner. Left-click to take a berry, then
+try **4** for a cylindrical grip and **7** for a thin edge. Press **V**
+to repeat in third person. These fits are local to the study survivor.
 
 These are yard rehearsals. Swings cause no damage and the bucket moves
 no water. The bench still places real test blocks. Changing slots cancels

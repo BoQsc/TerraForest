@@ -26,6 +26,10 @@ var step_provider:Callable
 var held_item:=0
 var held_visual:MeshInstance3D
 var study_hands:RefCounted
+var _world_actions:RefCounted
+var _held_source:Mesh
+var _supply_span:=0.
+var _supply_use:=""
 const TOOL_FRAME:=Basis(Vector3.DOWN,Vector3.RIGHT,Vector3.BACK)
 
 # Shared host interface. Host-specific queries stay outside the character.
@@ -35,8 +39,22 @@ func configure_traversal(source:Node3D,resolve:Callable,depth:Callable,vertical:
     player.water_query=depth
     player.vertical_input=vertical
 
+# Optional render interface. Only the local study arms and their attachments
+# can use foreground depth. The standing witness, legs and world use normal depth.
+func first_person_parts() -> Array:
+    if custom or body.survivor_library!=Figure.STUDY:return []
+    var p:=body.parts
+    return [p.UpperArmL,p.UpperArmR,p.ForearmL,p.ForearmR,p.HandL,p.HandR]
+
+func first_person_parts_visible() -> bool:
+    return body.human and body.local_view and not third
+
 # The host supplies an existing item mesh. Only the hand attachment is local.
-func hold_item(id:int,model:Mesh=null) -> void:
+func hold_item(id:int,model:Mesh=null,span_in_hand:=0.,verb:="") -> void:
+    # Keep the host mesh itself across grips, actions and character switches.
+    _held_source=model
+    _supply_span=span_in_hand
+    _supply_use=verb
     held_item=id if model!=null else 0
     if held_visual==null:
         if model==null:return
@@ -59,7 +77,10 @@ func hold_item(id:int,model:Mesh=null) -> void:
         var basis_in_hand:=TOOL_FRAME.scaled(Vector3.ONE*size/maxf(.001,span))
         held_visual.transform=Transform3D(basis_in_hand,Figure.SOCKET-basis_in_hand*grip)
     if study_hands:
-        study_hands.equip(body,held_item,held_visual)
+        if _world_actions and _supply_span>0. and body.human:
+            _world_actions.fit_supply(_supply_span,_supply_use)
+        else:
+            study_hands.equip(body,held_item,held_visual)
         presentation.invalidate_pose()
     _update_grip()
 
@@ -121,12 +142,15 @@ func set_player_option(value:Variant, key:StringName) -> void:
     save_settings()
 
 func change_model(use_human:bool) -> bool:
+    if _world_actions:_world_actions.cancel()
     if custom or not body.use_survivor(use_human):return false
     survivor=use_human
     if body.survivor_library==Figure.STUDY:
         if use_human and not study_hands:
             study_hands=load("res://addons/addon_character_calibration/anatomy/survivor_hands.gd").new(body)
-        if held_item!=0:hold_item(held_item,held_visual.mesh)
+            body.traversal=load("res://addons/addon_character_calibration/anatomy/traversal.gd").new()
+            if _world_actions:_world_actions.prepare()
+        if held_item!=0:hold_item(held_item,_held_source,_supply_span,_supply_use)
     return true
 
 # A host may lock its lens. Keep the yard's own preference untouched.
@@ -178,7 +202,12 @@ func mount(actor: CharacterBody3D, persist:bool, mask:int=1, reference:Node3D=nu
     # Explicit local world comparison only. The installed survivor has
     # a different hand topology and cannot use the study finger weights.
     if reference==null and OS.has_feature("editor") and "--lab-study-survivor" in OS.get_cmdline_user_args():
-        if ResourceLoader.exists(Figure.STUDY):body.survivor_library=Figure.STUDY
+        if ResourceLoader.exists(Figure.STUDY):
+            survivor=true
+            body.survivor_library=Figure.STUDY
+            body.study_gait=true
+            body.crouch_pose=load("res://addons/addon_character_calibration/anatomy/crouch.gd").new(body.parts)
+            _world_actions=load("res://addons/addon_character_calibration/anatomy/world_actions.gd").new(self)
         else:push_warning("Missing lab survivor study. Using the installed survivor.")
     if player_visual_scene!=null:
         var visual := player_visual_scene.instantiate()
@@ -202,7 +231,20 @@ func mount(actor: CharacterBody3D, persist:bool, mask:int=1, reference:Node3D=nu
     view.make_current()
     view.position.y=stance_height
 
+# The optional yard inventory can exercise the same presentation without
+# a session, inventory debits or an attack authority.
+func enable_study_actions() -> RefCounted:
+    if not study_hands or not body.human:return null
+    if not _world_actions:
+        _world_actions=load("res://addons/addon_character_calibration/anatomy/world_actions.gd").new(self)
+        _world_actions.prepare()
+    return _world_actions
+
+func action_presenter() -> RefCounted:
+    return _world_actions
+
 func unmount() -> void:
+    if _world_actions:_world_actions.cancel()
     player.set_script(null)
     player=null
 
@@ -263,10 +305,12 @@ func look(relative:Vector2) -> void:
     look_pitch=clampf(look_pitch-deg_to_rad(relative.y*sensitivity),deg_to_rad(-86),deg_to_rad(83))
 
 func reset_pose() -> void:
+    if _world_actions:_world_actions.cancel()
     # A station warp already raises both arms. Don't replay the previous
     # station's equip, stop or landing on top of that transition.
     if body.carry_pose:body.carry_pose.reset(held_item)
     if body.crouch_pose:body.crouch_pose.clear()
+    if body.traversal:body.traversal.reset()
     body.stride=0.0
     body.reach=0.0
     body.foot_y=[0.0,0.0]
@@ -351,12 +395,18 @@ func sample(dt:float) -> Vector3:
     var fwd := -facing.z
     var vel := facing.inverse()*player.last_motion
     if held_visual!=null:_update_grip()
+    if body.traversal and body.human and body.study_gait:
+        if player.climbing:body.traversal.ladder=player.global_transform.affine_inverse()*player.attached_ladder
+        if body.swimming and not player.swimming:body.traversal.reset()
     body.climbing=player.climbing
     body.swimming=player.swimming
     var traversing:=body.climbing or body.swimming
     if not traversing: vel.y = 0
     var wall := 0.0
-    if hands and not traversing:
+    var performing:bool=_world_actions!=null and _world_actions.active
+    # The study survivor's hand poses do not depend on world geometry.
+    # Keep the original proximity demonstration for the reference mannequin.
+    if hands and not traversing and not performing and not (body.human and study_hands):
         for i in range(-1,2):
             var path:Vector3 = eye-Vector3.UP*.21+facing.x*(i*.21)
             var hit := player.ray(path,path+fwd*.75)
@@ -372,7 +422,7 @@ func sample(dt:float) -> Vector3:
             var ray := player.ray(ankle+Vector3.UP*.32,ankle-Vector3.UP*.46)
             if not ray.is_empty(): y = clampf(ray.position.y-player.position.y,-.32,.30)
         body.foot_y[i] = move_toward(body.foot_y[i],y,dt*3.9)
-    body.pose(dt,crouch_blend,vel,player.supported,hands or traversing,look_pitch,wall,_camera_sample.origin)
+    body.pose(dt,crouch_blend,vel,player.supported,hands or traversing or performing,look_pitch,wall,_camera_sample.origin)
     presentation.record(player.global_position,_camera_sample,body.local_view,player.reset_id,body.pose_reused)
     if custom or pose_updated.has_connections():
         var packet := {"version":1,"dt":dt,"first_person":body.local_view,"eye_local":player.to_local(eye),
@@ -385,11 +435,17 @@ func sample(dt:float) -> Vector3:
 
 func present(alpha:float,carry_delta:float=-1.) -> void:
     if not presentation.valid: return
+    if _world_actions and _world_actions.active:
+        _world_actions.present(alpha,get_process_delta_time() if carry_delta<0. else carry_delta)
+        return
+    draw_pose(alpha,carry_delta)
+
+func draw_pose(alpha:float,carry_delta:float,lifting:=false) -> void:
     if body.carry_pose and body.gripping and not third and body.reach>0.:
         var dt:=get_process_delta_time() if carry_delta<0. else carry_delta
         body.carry_pose.advance(dt,player.stride_speed,body.arm_state.y,player.supported or not study_hands.shared_carry)
         presentation.invalidate_pose()
-    if presentation.gesture:
+    if presentation.gesture and not lifting:
         presentation.gesture.advance(self,get_process_delta_time() if carry_delta<0. else carry_delta)
     var weight:=presentation.phase(alpha,_ticks,soften_double_ticks) if interpolate_motion else 1.0
     _ticks=0

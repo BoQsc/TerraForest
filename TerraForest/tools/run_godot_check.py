@@ -24,6 +24,10 @@ from maintain_homestead_captures import fixed_simulation_check, gait_frame_check
 
 
 def loading_experiment_limits(command):
+    if world_hands_check(command):
+        # The right-hand grip review shares the original reports ceiling.
+        capture_limit = 60 if "--rest-grip" in command else 44 if "--supply-grip" in command else 32
+        return dict(LIMITS, scratch=2424276047 + capture_limit * 2**20, reports=4314629325 + 12 * 2**20)
     if third_actions_check(command):
         return dict(LIMITS, scratch=2407651580 + 18 * 2**20, reports=4313550255 + 2 * 2**20)
     if crouch_study_check(command):
@@ -201,6 +205,55 @@ def temporary_player_check(command, script):
 
 def player_view_compare_check(command):
     return temporary_player_check(command, "res://tests/player_view_compare.gd")
+
+
+WORLD_HAND_CONTROLS = (
+    "physical_item_drops", "universal_item_drop", "player_survival", "trade_all_items",
+    "player_view_selection", "character_calibration", "player_feel_trial",
+    "attack_animation_timing", "attack_durability",
+)
+
+
+def world_hands_check(command):
+    """Single temporary gameplay replay or one of its existing log-only controls."""
+    if "--world-hands" not in command or "--" not in command:
+        return False
+    engine, args = command[:command.index("--")], command[command.index("--")+1:]
+    if "--world-hands" in engine or "--gpu-profile" in command:
+        return False
+    flags = [arg.split("=", 1)[0] for arg in args]
+    if len(flags) != len(set(flags)):
+        return False
+    required = {"--temporary", "--world-hands"}
+    extra = {arg for arg in args if not arg.startswith(
+        ("--world-slot=", "--derived-cache=", "--check-evidence-dir="))}
+    if not required <= extra:
+        return False
+    modes = extra - required
+    if "--headless" in engine:
+        return not modes and any(temporary_player_check(command, f"res://tests/{test}.gd")
+                                 for test in WORLD_HAND_CONTROLS)
+    if modes == {"--isolated-render", "--no-captures"}:
+        return any(temporary_player_check(command, f"res://tests/{test}.gd")
+                   for test in ("toolbelt_cycle", "drop_key_standard", "first_person_protection",
+                                "first_person_parity", "first_person_world"))
+    if not temporary_player_check(command, "res://tests/world_player_actions.gd"):
+        return False
+    base = {"--isolated-render", "--lab-study-survivor"}
+    if not base <= modes:
+        return False
+    extra = modes - base
+    if "--supply-grip" in extra:
+        extra.discard("--rest-grip")
+        if "--grip-movie" in extra:
+            return extra == {"--supply-grip", "--grip-movie", "--yard-only", "--world-frames"}
+        return extra - {"--world-frames", "--supply-grip"} in ({"--yard-only"}, {"--items-only"})
+    if "--blocked-lab" in extra:
+        return extra - {"--blocked-lab"} in (set(), {"--items-only"})
+    if "--pose-control" in extra:
+        return extra == {"--yard-only", "--pose-control"} or extra - {"--world-frames"} == {"--clearance-only", "--pose-control"}
+    return extra - {"--world-frames"} in (set(), {"--tree-only"}, {"--items-only"}, {"--traversal-only"},
+                                        {"--bucket-only"}, {"--yard-only"}, {"--clearance-only"})
 
 
 def yard_review_check(command):
@@ -475,6 +528,8 @@ def survivor_study_bake(command):
 
 
 def planned_report_bytes(command):
+    if world_hands_check(command):
+        return 512 * 1024
     if third_actions_check(command):
         return 128 * 1024
     if crouch_study_check(command):
@@ -882,6 +937,14 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                 if mouse_log_check(command) or in_memory_cover_check(command) or ("--headless" in command and any(test in command for test in PLAYER_LOG_CHECKS)):
                     world_bytes = 0
                 extra = {"scratch_bytes": 17 * 2**20} if "--blackridge-store-check" in command else {}
+                if "--world-hands" in command or "res://tests/world_player_actions.gd" in command:
+                    if not world_hands_check(command):
+                        raise ValueError("World hands require a temporary isolated gameplay replay or a log-only control")
+                    if "--world-frames" in command:
+                        capture_mib = 1 if "--clearance-only" in command else 4 if "--yard-only" in command else 6
+                        if "--supply-grip" in command and "--grip-movie" not in command:
+                            capture_mib = 2 if "--rest-grip" in command and "--yard-only" in command else 1
+                        extra["scratch_bytes"] = capture_mib * 2**20
                 if survivor_study_bake(command):
                     extra["scratch_bytes"] = extra.get("scratch_bytes", 0) + 6 * 2**20
                 if "--knee-review" in command and not knee_studio_check(command):
@@ -1136,6 +1199,7 @@ def main(argv=None):
     details["isolated_render"] = args.isolated_render
     options = {}
     if ((args.test == "zombie_pressure" and "--crowd-timeline" in command)
+            or args.test == "world_player_actions"
             or ((crouch_study_check(command) or third_actions_check(command)) and "--no-captures" in command)):
         from performance_lab import ClockSamples
         options["process_observer"] = ClockSamples

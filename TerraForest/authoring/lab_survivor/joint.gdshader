@@ -8,6 +8,7 @@ uniform bool sleeve = false;
 uniform bool workwear = false;
 instance uniform vec4 joint_turn = vec4(0.0, 0.0, 0.0, 1.0);
 instance uniform vec4 joint_end = vec4(0.0, 0.0, 0.0, 1.0);
+instance uniform float first_person_depth_scale = 1.0;
 instance uniform float sleeve_root = 0.0;
 
 vec3 turn(vec4 q, vec3 point) {
@@ -69,6 +70,7 @@ void bend(inout vec3 position, inout vec3 normal, float weight) {
 }
 
 void vertex() {
+    Z_CLIP_SCALE = first_person_depth_scale;
     if (!workwear) bend(VERTEX, NORMAL, COLOR.a);
 }
 

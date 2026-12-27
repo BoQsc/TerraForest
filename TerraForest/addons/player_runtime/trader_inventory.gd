@@ -34,7 +34,8 @@ const GOODS := {
 	409: ["Water bucket · 8 L", 6, 2, 0], 410: ["Water bucket · 9 L", 6, 2, 0],
 	411: ["Water bucket · 10 L", 6, 2, 0],
 	501: ["Vehicle", 200, 80, 0],
-	229: ["Apple", 6, 2, 12]
+	229: ["Apple", 6, 2, 12],
+	230: ["Water bottle", 3, 1, 10]
 }
 var stock: RefCounted
 var saved_stock: RefCounted
@@ -71,10 +72,13 @@ static func make_inventory() -> RefCounted:
 	result.register_item(CURRENCY, stack_limit(CURRENCY))
 	return result
 
-func _init() -> void:
+# A saved stack always keeps its ID. Only the local study supplies new
+# bottles to a fresh merchant, without topping up existing stock.
+func _init(include_drinks:bool=OS.has_feature("editor") and "--lab-study-survivor" in OS.get_cmdline_user_args()) -> void:
 	stock = make_inventory()
 	var grants := PackedInt64Array([CURRENCY, 2400])
 	for id: int in GOODS:
+		if id==230 and not include_drinks:continue
 		var amount:int=int(GOODS[id][3])
 		if amount>0:grants.append_array(PackedInt64Array([id, amount]))
 	stock.grant_items(grants, stock.snapshot().revision)

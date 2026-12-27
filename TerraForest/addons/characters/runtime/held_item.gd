@@ -2,7 +2,8 @@
 extends MeshInstance3D
 ## Reuse the hand attachment and the project's existing drop art.
 signal equipment_mesh_changed
-const MESHES={214:preload("res://addons/player_runtime/art/consumables/214.res"),215:preload("res://addons/player_runtime/art/consumables/215.res"),216:preload("res://addons/player_runtime/art/consumables/216.res"),217:preload("res://addons/player_runtime/art/consumables/217.res"),218:preload("res://addons/player_runtime/art/consumables/218.res"),219:preload("res://addons/player_runtime/art/consumables/219.res")}
+const Supplies=preload("res://addons/player_runtime/held_supplies.gd")
+const MESHES=Supplies.MESHES
 const Models=preload("res://addons/player_runtime/item_models.gd")
 const Items=preload("res://addons/player_runtime/item_catalog.gd")
 static var mounts:Dictionary={}
@@ -10,7 +11,7 @@ var addon_catalog:RefCounted
 var configured_item:=-1
 var fallback:=Models.model(0)
 static func uses_item_rig(item:int)->bool:
-	return item>0 and not Items.CATALOG.has(item) and not (item>=401 and item<=411)
+	return Supplies.uses_item_rig(item)
 static func supports(item:int)->bool:
 	return uses_item_rig(item) and not Items.placement_only(item)
 func _init()->void:

@@ -5,6 +5,7 @@ uniform sampler2D cloth_or_skin : source_color, filter_linear_mipmap_anisotropic
 uniform sampler2D palm : source_color, filter_linear_mipmap_anisotropic;
 instance uniform vec4 joint_turn = vec4(0.,0.,0.,1.);
 instance uniform vec4 joint_end = vec4(0.,0.,0.,1.);
+instance uniform float first_person_depth_scale = 1.0;
 
 varying float plate;
 
@@ -13,6 +14,7 @@ vec3 turn(vec4 q, vec3 point) {
 }
 
 void vertex() {
+    Z_CLIP_SCALE = first_person_depth_scale;
     if (VERTEX.y < .024) {
         const vec3 up = vec3(0., 1., 0.);
         vec4 q;

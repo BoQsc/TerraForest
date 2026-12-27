@@ -1,12 +1,7 @@
 {
   "res://addons/audio_runtime/wav_decoder.gd": [],
   "res://addons/characters/runtime/held_item.gd": [
-    "res://addons/player_runtime/art/consumables/214.res",
-    "res://addons/player_runtime/art/consumables/215.res",
-    "res://addons/player_runtime/art/consumables/216.res",
-    "res://addons/player_runtime/art/consumables/217.res",
-    "res://addons/player_runtime/art/consumables/218.res",
-    "res://addons/player_runtime/art/consumables/219.res",
+    "res://addons/player_runtime/held_supplies.gd",
     "res://addons/player_runtime/item_models.gd",
     "res://addons/player_runtime/item_catalog.gd"
   ],
@@ -225,12 +220,25 @@
     "res://addons/characters/runtime/assets/first_person/shirt_arms.res",
     "res://addons/player_runtime/first_person_depth.gd"
   ],
+  "res://addons/player_runtime/first_person_parts.gd": [],
   "res://addons/player_runtime/first_person_shadows.gd": [],
   "res://addons/player_runtime/first_person_view.gd": [
     "res://addons/player_runtime/first_person_meshes.gd",
+    "res://addons/player_runtime/first_person_parts.gd",
     "res://addons/player_runtime/first_person_shadows.gd"
   ],
   "res://addons/player_runtime/headlamp.gd": [],
+  "res://addons/player_runtime/held_supplies.gd": [
+    "res://addons/player_runtime/art/consumables/214.res",
+    "res://addons/player_runtime/art/consumables/215.res",
+    "res://addons/player_runtime/art/consumables/216.res",
+    "res://addons/player_runtime/art/consumables/217.res",
+    "res://addons/player_runtime/art/consumables/218.res",
+    "res://addons/player_runtime/art/consumables/219.res",
+    "res://addons/player_runtime/item_catalog.gd",
+    "res://addons/player_runtime/item_models.gd",
+    "res://addons/player_runtime/consumables.gd"
+  ],
   "res://addons/player_runtime/inventory_grid.gd": [
     "res://addons/player_runtime/inventory_slot.gd"
   ],
@@ -322,6 +330,7 @@
   ],
   "res://addons/player_runtime/player_view.gd": [
     "res://addons/player_runtime/view_selection.gd",
+    "res://addons/player_runtime/held_supplies.gd",
     "res://addons/player_runtime/entry_fly_in.gd"
   ],
   "res://addons/player_runtime/progression_rules.gd": [],

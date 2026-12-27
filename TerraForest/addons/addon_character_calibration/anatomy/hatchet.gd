@@ -31,6 +31,12 @@ func grip_mesh(source:Mesh,_skin:RefCounted)->Mesh:
 	# Each survivor owns its material. Do not rebind another player's skin.
 	var mesh:=ResourceLoader.load(Grip.MESH,"ArrayMesh",ResourceLoader.CACHE_MODE_IGNORE_DEEP) as ArrayMesh
 	var material:=mesh.surface_get_material(0) as ShaderMaterial
+	# As with the sleeve shader, pick up the study source without changing
+	# the baked hand or any of the shared character resources.
+	const SOURCE:="res://authoring/lab_survivor/grip.gdshader"
+	if FileAccess.file_exists(SOURCE):
+		var code:=FileAccess.get_file_as_string(SOURCE)
+		if code!=material.shader.code:material.shader.code=code
 	material.set_shader_parameter("cloth_or_skin",source.surface_get_material(0).get_shader_parameter("cloth_or_skin"))
 	_right=mesh
 	return _right
@@ -80,6 +86,7 @@ var moving:=0.
 var brake:=0.
 var momentum:=0.
 var bail:=false
+var palm_up:=false
 var lean:=0.
 var draw_time:=0.
 var draw_span:=.32

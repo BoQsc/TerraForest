@@ -19,7 +19,8 @@ func run()->void:
 	root.add_child(hud)
 	hud.inventory_open=true;hud.enabled=false
 	var player:RefCounted=hud.inventory
-	var trader=Trade.new()
+	check(Trade.count(Trade.new(false).stock,230)==0,"ordinary stock has no study bottles")
+	var trader=Trade.new(true)
 	var ui=preload("res://addons/player_runtime/trader_panel.gd").new()
 	root.add_child(ui);ui.hud=hud
 	ui.closed.connect(func():hud.inventory_open=false;hud.enabled=true;hud.refresh())
@@ -45,7 +46,9 @@ func run()->void:
 	var player_rows:=0
 	for id:int in [1,2,3,4,401]:player_rows+=int(row_for(ui.selling,id)>=0)
 	check(player_rows==5,"all owned toolbelt and bucket types appear in Your items")
-	check(ui.rows.get_item_metadata(ui.rows.item_count-1)==501,"newly appended item types are not hidden")
+	var last:int=ui.rows.item_count-1
+	check(row_for(ui.rows,501)==last-2 and row_for(ui.rows,229)==last-1 and row_for(ui.rows,230)==last,
+		"vehicle, apple and bottle are visible in catalog order")
 	await process_frame
 	await process_frame
 	ui.rows.get_v_scroll_bar().value=120
@@ -74,6 +77,14 @@ func run()->void:
 	var before_buy:=Trade.count(player,Trade.CURRENCY)
 	ui.exchange(true)
 	check(Trade.count(player,1)==1 and Trade.count(trader.stock,1)==stock_tool and Trade.count(player,Trade.CURRENCY)==before_buy-Trade.price(1,true),"tool can be bought back from finite stock")
+	var drink_row:=row_for(ui.rows,230)
+	check(drink_row>=0 and Trade.count(trader.stock,230)==10,"fresh merchant lists water bottles")
+	if drink_row>=0:
+		var purse:=Trade.count(player,Trade.CURRENCY)
+		ui.rows.select(drink_row)
+		ui.exchange(true)
+		check(Trade.count(trader.stock,230)==9 and Trade.count(player,230)==1,"one bottle changes inventory")
+		check(Trade.count(player,Trade.CURRENCY)==purse-Trade.price(230,true),"bottle uses the listed price")
 	var tab_event:=InputEventKey.new();tab_event.physical_keycode=KEY_TAB;tab_event.pressed=true
 	ui._input(tab_event)
 	check(not ui.opened and not hud.inventory_open and not hud.modal.visible,"Tab closes trader without opening backpack")

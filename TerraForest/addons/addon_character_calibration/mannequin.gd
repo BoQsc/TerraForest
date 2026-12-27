@@ -70,6 +70,7 @@ var _study_cloth:ShaderMaterial
 const STUDY_JOINT:="res://authoring/lab_survivor/joint.gdshader"
 var _view_sleeve:=false
 var crouch_pose:RefCounted
+var traversal:RefCounted
 var study_gait:=false:
     set(enabled):
         study_gait=enabled
@@ -386,6 +387,12 @@ func open_left_hand()->Mesh:
 func open_right_hand()->Mesh:
     return _survivor.HandR
 
+func refresh_grip()->void:
+    if human and gripping:
+        var mesh:=_grip_mesh()
+        if parts.HandR.mesh!=mesh:parts.HandR.mesh=mesh
+        _can_reuse=false
+
 func _grip_mesh()->Mesh:
     if carry_pose:return carry_pose.grip_mesh(_survivor.GripR,grip_skin)
     if grip_skin:return grip_skin.generic(_survivor.GripR)
@@ -678,7 +685,8 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
         # downward angles. Bend the visible knees to keep the hands clear.
         duck=maxf(duck,clampf((S.EYE-optical_eye.y)/(S.EYE-S.LOW_EYE),0.0,1.0))
     var special:=climbing or swimming
-    if special:
+    var study_travel:=special and traversal!=null and human and study_gait
+    if special and not study_travel:
         stroke=fmod(stroke+dt*(6.0 if swimming else 5.0)*minf(travel.length(),1.7),TAU)
     else: stroke=0.0
     var speed := travel.length()
@@ -711,6 +719,9 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
     # replacing an active fist or supporting palm on every walking tick.
     if local_view and empty_pose and human:_sync_open_hands()
     _can_reuse=still
+    if study_travel:
+        traversal.solve(self,dt,travel)
+        return
     if still:
         _old_local=local_view
         _old_ground=grounded
@@ -917,7 +928,7 @@ func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=
         var offset:=Vector3(side*S.SPAN*.5,0,0)
         var top:=arm_base+offset
         var seam:=shoulder+offset
-        var fitted:=gripping and right and profile!=null
+        var fitted:bool=gripping and right and profile!=null and not profile.palm_up
         var natural:=amount<1.0 and human and _tailored_arms and not climbing and not swimming and not gripping
         var path:Vector3
         var raised:Basis

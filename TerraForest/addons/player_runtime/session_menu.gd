@@ -203,6 +203,10 @@ func sync_view_controls(message:String="") -> void:
 	for toggle in view_toggles:
 		toggle.set_pressed_no_signal(toggle.get_meta("player_view")==selection.active)
 	for node in original_controls:node.visible=selection.active=="original"
+	if first_person_toggle:
+		var supported:bool=selection.active=="original" or game.first_person_view.parts!=null
+		first_person_toggle.visible=supported
+		first_person_shadows_toggle.visible=supported
 	if restore_original!=null:restore_original.disabled=selection.active=="original"
 	for note in view_notes:
 		note.text=message if not message.is_empty() else selection.message
@@ -348,7 +352,7 @@ func _ready() -> void:
 	first_person_shadows_toggle=CheckButton.new();first_person_shadows_toggle.text="Detailed first-person shadows"
 	first_person_shadows_toggle.tooltip_text="Optional separate close-up shadow pass. Off keeps the original world lighting and shadow detail using depth-only clipping protection."
 	first_person_shadows_toggle.toggled.connect(game.first_person_view.set_shadows_enabled);player.add_child(first_person_shadows_toggle)
-	original_controls.assign([third_person_toggle,entry_fly_in_toggle,feel_toggle,grip_toggle,overview_toggle,first_person_toggle,first_person_shadows_toggle])
+	original_controls.assign([third_person_toggle,entry_fly_in_toggle,feel_toggle,grip_toggle,overview_toggle])
 	sync_view_controls()
 	var grid_settings:=VBoxContainer.new();grid_settings.name="BuildingGridFit";player.add_child(grid_settings)
 	label(grid_settings,"Building-grid fit").add_theme_font_size_override("font_size",20)

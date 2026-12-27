@@ -31,6 +31,7 @@ func run()->void:
 	folder="res://reports/first_person_parity"
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--viewmodel-evidence="):folder=argument.trim_prefix("--viewmodel-evidence=")
+		if not keep_images and argument.begins_with("--check-evidence-dir="):folder=argument.trim_prefix("--check-evidence-dir=")
 	folder=ProjectSettings.globalize_path(folder);DirAccess.make_dir_recursive_absolute(folder)
 	var environment:=Environment.new();environment.background_mode=Environment.BG_SKY
 	environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;environment.ambient_light_color=Color("a6b8cf");environment.ambient_light_energy=.35
@@ -59,12 +60,20 @@ func run()->void:
 	var structures:=preload("res://addons/structures/structures_world.gd").new();root.add_child(structures)
 	if check(structures.prepare(),"native building renderer prepares"):
 		preload("res://addons/structures/furniture_catalog.gd").register(structures)
+		# The production shop now includes the same pack furnishings as
+		# world_services.prepare_catalog. A bare shell misses their shadows.
+		preload("res://addons/structures/pack_registry.gd").register(structures)
 		preload("res://addons/structures/storage_catalog.gd").register(structures)
 		preload("res://addons/structures/door_catalog.gd").register(structures)
 		preload("res://addons/structures/window_catalog.gd").register(structures)
 		var placement:RefCounted=ClassDB.instantiate("NativePrefabPlacement")
 		var asset:Resource=preload("res://addons/structures/workshop_catalog.gd").village_shop()
-		var placed:Dictionary=placement.place(structures.blocks,asset,Vector3i(0,0,20),0,structures.model_collections(),[])
+		var models:Dictionary=structures.model_collections()
+		var missing:=PackedStringArray()
+		for row:Dictionary in asset.get_model_attachments():
+			if not models.has(row.model):missing.append(row.model)
+		check(missing.is_empty(),"shop attachments registered "+str(missing))
+		var placed:Dictionary=placement.place(structures.blocks,asset,Vector3i(0,0,20),0,models,[])
 		check(placed.get("ok",false),"unchanged approved shop is built from production destructible blocks")
 		game.camera.position=Vector3(.5,2.65,20.5);await frames(15)
 		for item in [1,2,3,4,5,6,406,0]:

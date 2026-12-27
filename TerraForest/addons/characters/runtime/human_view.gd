@@ -167,10 +167,7 @@ func _ready() -> void:
 	bucket_root.transform=skeleton.get_bone_global_rest(skeleton.find_bone("Weapon_Pickaxe")).affine_inverse()
 	var bucket:=MeshInstance3D.new();bucket.name="Equipment_Bucket";bucket.mesh=BUCKET_MODEL.HELD;bucket_root.add_child(bucket)
 	bucket_water=MeshInstance3D.new();bucket_water.name="Equipment_Bucket_Water"
-	var water_disk:=CylinderMesh.new();water_disk.top_radius=.135;water_disk.bottom_radius=.135;water_disk.height=.001;water_disk.radial_segments=96
-	var water_material:=StandardMaterial3D.new();water_material.albedo_color=Color("284d58");water_material.roughness=.15;water_material.metallic=.15
-	water_material.clearcoat_enabled=true;water_material.clearcoat=.85;water_material.clearcoat_roughness=.1
-	water_disk.material=water_material;bucket_water.mesh=water_disk;bucket_root.add_child(bucket_water)
+	bucket_water.mesh=BUCKET_MODEL.surface();bucket_root.add_child(bucket_water)
 	_collect(model)
 	add_child(clothing);clothing.prepare(model);clothing.set_third_person(third_person)
 	animation_player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL

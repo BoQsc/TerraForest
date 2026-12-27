@@ -6,7 +6,7 @@ var sequence:=0
 var pending:Dictionary={}
 func prepare(host:Node)->void:
 	game=host;game.tool_view.item_use_allowed=can_continue
-	game.tool_view.human.item_use_finished.connect(finish)
+	game.tool_view.item_use_finished.connect(finish)
 func begin()->bool:
 	if not pending.is_empty() or not available():return false
 	var hud=game.player_hud;var slot:int=hud.active_slot
@@ -54,7 +54,7 @@ func can_continue()->bool:
 	return state.revision==pending.revision and state.slots[pending.slot].item==pending.item and state.slots[pending.slot].count>0
 func cancel()->void:
 	if pending.has("waiting_equip"):pending={};return
-	if not pending.is_empty():game.tool_view.human.cancel_item_use()
+	if not pending.is_empty():game.tool_view.cancel_item_use()
 func finish(identity:int,cancelled:bool)->void:
 	if pending.is_empty() or pending.identity!=identity:return
 	var commit:=not cancelled and can_continue();var request:=pending;pending={}

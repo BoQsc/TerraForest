@@ -6,6 +6,7 @@ extends RefCounted
 const Rest=preload("hand_rest.gd")
 const IndexFit=preload("index_fit.gd")
 const Hatchet=preload("hatchet.gd")
+const HandStandard=preload("hand_standard.gd")
 enum Pose { LEGACY, FIRST_05B, INDEX, CURRENT }
 
 var rest:Rest
@@ -15,6 +16,15 @@ var current:Mesh
 var selected:=Pose.CURRENT
 var hatchet:=Hatchet.new()
 var shared_carry:=true
+var _layout:IndexFit.GripSkin
+var _standard:HandStandard
+
+# Both the shaft grip and intermediate poses use this survivor's originals.
+# Defer the fit until a presenter actually needs to pose an object.
+func right_hand()->HandStandard:
+	if not _standard:
+		_standard=HandStandard.new(current,hatchet.grip_mesh(current,null),_layout)
+	return _standard
 
 func _init(body:Node3D)->void:
 	rest=Rest.new(body.parts.HandL.mesh,body.open_right_hand())
@@ -22,7 +32,8 @@ func _init(body:Node3D)->void:
 	var fit:=IndexFit.new()
 	index=fit.build(original)
 	current=fit.thumb_skin(index)
-	body.grip_skin=fit.grip_skin
+	_layout=fit.grip_skin
+	body.grip_skin=_layout
 	select(body,Pose.CURRENT)
 
 func select(body:Node3D,pose:Pose)->void:

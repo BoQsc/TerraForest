@@ -1,6 +1,7 @@
 extends Node
 
 const Meshes=preload("res://addons/player_runtime/first_person_meshes.gd")
+const Parts=preload("res://addons/player_runtime/first_person_parts.gd")
 var game:Node
 var enabled:=true
 var shadows_enabled:=false
@@ -12,6 +13,8 @@ var camera:Camera3D
 var canvas:CanvasLayer
 var image:TextureRect
 var meshes:RefCounted
+var parts:Parts
+var _masked_eye:Camera3D
 var original_arm_mask:=0
 var lights:Dictionary={}
 var shadows=preload("res://addons/player_runtime/first_person_shadows.gd").new()
@@ -87,6 +90,21 @@ func remove_light(identity:int)->void:
 		light.light_cull_mask=(light.light_cull_mask&~Meshes.ARM_LAYER)|lights[identity].cull
 	lights.erase(identity)
 
+# A mounted provider can lend the renderer its arm roots and active eye.
+# The scene keeps all pose, grip, contact and input decisions.
+func bind_character(scene:Node3D)->void:
+	_restore_eye()
+	if parts:
+		parts.dispose()
+		parts=null
+	if scene and scene.has_method("first_person_parts") and scene.has_method("first_person_parts_visible"):
+		if not scene.first_person_parts().is_empty():parts=Parts.new(scene)
+
+func _restore_eye()->void:
+	if is_instance_valid(_masked_eye):
+		_masked_eye.cull_mask=(_masked_eye.cull_mask&~Meshes.ARM_LAYER)|original_arm_mask
+	_masked_eye=null
+
 func update()->void:
 	if not is_instance_valid(game) or not is_instance_valid(game.tool_view):return
 	# Render the actual protected materials behind the opaque loading cover too.
@@ -94,35 +112,52 @@ func update()->void:
 	# in the first playable frame. Camera, lighting and material quality are identical.
 	var cover:CanvasLayer=game.get("loading_layer")
 	var covered:bool=cover!=null and cover.visible and cover.layer>canvas.layer
-	var wanted:bool=enabled and game.camera.current and not game.player_view.active and not game.world_vehicle.driving and (not game.loading_active or covered) and not game.shutdown_requested and game.tool_view.is_visible_in_tree()
+	var eye:Camera3D=parts.source.view if parts else game.camera
+	var wanted:bool=enabled and not game.world_vehicle.driving and (not game.loading_active or covered) and not game.shutdown_requested
+	if parts:wanted=wanted and parts.wanted()
+	else:wanted=wanted and eye.current and not game.player_view.active and game.tool_view.is_visible_in_tree()
 	var overlay:bool=wanted and shadows_enabled
-	meshes.set_overlay(overlay);meshes.depth.set_active(wanted and not overlay)
-	if wanted!=active:
-		active=wanted;meshes.set_active(active)
+	var original:bool=wanted and not parts
+	meshes.set_overlay(original and overlay)
+	meshes.depth.set_active(original and not overlay)
+	if meshes.active!=original:meshes.set_active(original)
+	if parts:
+		var layer:=Meshes.ARM_LAYER if overlay else Meshes.BODY_LAYER
+		parts.sync(wanted and not overlay,layer if wanted else 0)
+	active=wanted
 	if overlay!=overlay_active:
 		overlay_active=overlay;canvas.visible=overlay
-		game.camera.cull_mask=(game.camera.cull_mask&~Meshes.ARM_LAYER)|(0 if overlay else original_arm_mask)
 		viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS if overlay else SubViewport.UPDATE_DISABLED
+	if overlay and _masked_eye!=eye:
+		_restore_eye()
+		_masked_eye=eye
+		original_arm_mask=eye.cull_mask&Meshes.ARM_LAYER
+		eye.cull_mask&=~Meshes.ARM_LAYER
+	elif not overlay and _masked_eye:_restore_eye()
 	shadows.set_active(overlay)
 	if not active:return
-	meshes.sync()
-	var parent_view:Viewport=game.camera.get_viewport()
+	if original:meshes.sync()
+	# Separate arm meshes already draw in the mounted eye's normal pass.
+	# Synchronize the extra camera on the first frame that actually uses it.
+	elif not overlay:return
+	var parent_view:Viewport=eye.get_viewport()
 	var dimensions:=Vector2i(parent_view.get_visible_rect().size)
 	if dimensions.x<2 or dimensions.y<2:return
 	if viewport.size!=dimensions:viewport.size=dimensions;image.size=Vector2(dimensions)
 	viewport.msaa_3d=parent_view.msaa_3d
 	viewport.screen_space_aa=parent_view.screen_space_aa;viewport.use_debanding=parent_view.use_debanding
-	camera.global_transform=game.camera.global_transform
-	camera.projection=game.camera.projection;camera.fov=game.camera.fov;camera.size=game.camera.size
-	camera.keep_aspect=game.camera.keep_aspect;camera.frustum_offset=game.camera.frustum_offset
-	camera.h_offset=game.camera.h_offset;camera.v_offset=game.camera.v_offset
-	camera.near=.015;camera.far=minf(game.camera.far,6.0)
-	camera.environment=game.camera.environment;camera.attributes=game.camera.attributes
+	camera.global_transform=eye.global_transform
+	camera.projection=eye.projection;camera.fov=eye.fov;camera.size=eye.size
+	camera.keep_aspect=eye.keep_aspect;camera.frustum_offset=eye.frustum_offset
+	camera.h_offset=eye.h_offset;camera.v_offset=eye.v_offset
+	camera.near=.015;camera.far=minf(eye.far,6.0)
+	camera.environment=eye.environment;camera.attributes=eye.attributes
 	shadows.refresh()
 	shadows.sync_morphs()
 
 func _exit_tree()->void:
 	if RenderingServer.frame_pre_draw.is_connected(update):RenderingServer.frame_pre_draw.disconnect(update)
+	bind_character(null)
 	if meshes!=null:meshes.dispose()
 	shadows.dispose()
 	if get_tree().node_added.is_connected(node_added):get_tree().node_added.disconnect(node_added)
@@ -132,4 +167,3 @@ func _exit_tree()->void:
 			light.layers=(light.layers&~Meshes.ARM_LAYER)|entry.mask
 			light.light_cull_mask=(light.light_cull_mask&~Meshes.ARM_LAYER)|entry.cull
 	lights.clear()
-	if is_instance_valid(game) and is_instance_valid(game.camera):game.camera.cull_mask=(game.camera.cull_mask&~Meshes.ARM_LAYER)|original_arm_mask

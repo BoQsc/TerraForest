@@ -12,8 +12,14 @@ const HINGE:=Vector3(0.,-.220,0.)
 const FLOOR:=Vector3(0.,-.437,0.)
 const REACH:=.126
 var pail:MeshInstance3D
+var water:MeshInstance3D
+var _previous:=0.
+var _amount:=0.
 var bail:MeshInstance3D
 var pole:=Vector3.LEFT
+# Only the disposable lab rack alternates a visual sample. A mounted
+# world presentation gets its level and direction from the transaction.
+var rehearsal:=false
 var next_pour:=false
 var pouring:=false
 var weight:=0.
@@ -47,14 +53,45 @@ func prepare(c:Node)->bool:
 		if Vector2(p.x,p.y-REACH).length()<.075:_pad=maxf(_pad,-p.z)
 	return true
 
+# Inventory updates arrive before the tip starts. Keep both samples so
+# scooping can reveal the level on the return and pouring can drain it.
+func fill(c:Node,amount:float)->void:
+	if amount<0.:
+		if water:water.hide()
+		_amount=0.
+		_previous=0.
+		return
+	if not prepare(c):return
+	if not water:
+		water=MeshInstance3D.new()
+		water.name="BucketWater"
+		water.mesh=_model.surface()
+		water.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bail.add_child(water)
+	_previous=_amount
+	_amount=clampf(amount,0.,1.)
+	_display(_amount)
+
+func _display(sample:float)->void:
+	water.visible=sample>.001
+	if water.visible:
+		# PICKUP has the ears at the origin. During a tilt HELD shares
+		# the grip origin of BAIL and the water follows the moving shell.
+		var shell:=pail.transform if pail.visible else Transform3D(Basis.IDENTITY,-HINGE)
+		water.transform=shell*_model.level(sample)
+
 func begin(c:Node)->void:
 	pouring=next_pour
+	if rehearsal:
+		_previous=float(pouring)
+		_amount=1.-_previous
 	_carry=bail.transform
 	_from_grip=_carry.basis.orthonormalized().transposed()
 	bail.mesh=_model.BAIL
 	bail.position=Hatchet.SOCKET
 	pail.transform=Transform3D.IDENTITY
 	pail.show()
+	if water:_display(_previous)
 	_rest_left=c.study_hands.rest.left
 	_saved_left=c.body.parts.HandL.mesh
 	c.study_hands.rest.left=_open
@@ -62,10 +99,12 @@ func begin(c:Node)->void:
 
 func end(c:Node,completed:bool)->void:
 	if completed:next_pour=not pouring
+	elif rehearsal:_amount=_previous
 	pail.hide()
 	if bail.mesh==_model.BAIL:
 		bail.mesh=_model.PICKUP
 		bail.transform=_carry
+	if water:_display(_amount)
 	c.study_hands.rest.left=_rest_left
 	if c.body.parts.HandL.mesh==_open:c.body.parts.HandL.mesh=_saved_left
 	_rest_left=null
@@ -92,6 +131,9 @@ func advance(c:Node,t:float,third:=false)->void:
 	if third:angle=-.79-.09*tip/deg_to_rad(100.)
 	var shell:=Basis(Vector3.RIGHT,tip-(angle*lift if third else angle))
 	pail.transform=Transform3D(shell,HINGE-shell*HINGE)
+	if water:
+		var factor:=smoothstep(.60,1.,t) if pouring else smoothstep(1.65,1.90,t)
+		_display(lerpf(_previous,_amount,factor))
 	var orientation:=Basis(Vector3.UP,PI+(.39 if third else .31))*Basis(Vector3.RIGHT,angle)*_from_grip
 	_target=Transform3D(orientation,handle-orientation*Hatchet.SOCKET)
 	c.body.parts.HandL.set_blend_shape_value(0,smoothstep(.02,.39,t)*(1.-smoothstep(release+.1,finish,t)))

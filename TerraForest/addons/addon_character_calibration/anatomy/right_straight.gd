@@ -7,7 +7,9 @@ const Rest=preload("hand_rest.gd")
 const Figure=preload("../mannequin.gd")
 const CONTACT:=11./60.
 const DURATION:=.48
-enum Shape { FIST, POINT, SUPPORT }
+enum Shape { FIST, POINT, SUPPORT, PINCH }
+# Centre of a small portion between the left index and thumb pads.
+const PORTION:=Vector3(.039,.116,-.053)
 
 var active:=false
 var elapsed:=0.
@@ -47,7 +49,16 @@ static func _pose_digit(points:PackedVector3Array,normals:PackedVector3Array,
 		centres.append(centre/float(count))
 		var t:float=1. if k==rings else (Fit.PROFILE[k+1].x if rebuilt else Rest.SECTIONS[k])
 		var u:float=(t-t0)/(1.-t0)
-		if pose==Shape.SUPPORT or (pose==Shape.POINT and finger==0):
+		if pose==Shape.PINCH:
+			# Curl the index from its own web and oppose the thumb pad.
+			# The other three fingers retain the relaxed 05B silhouette.
+			if finger==4:
+				goals.append(centres[0].bezier_interpolate(Vector3(.061,.079,-.020),
+					Vector3(.058,.093,-.050),PORTION+Vector3(.007,-.010,-.002),u))
+			else:
+				goals.append(centres[0].bezier_interpolate(Vector3(.031,.130,-.009),
+					Vector3(.031,.154,-.056),PORTION+Vector3(-.005,.011,.000),u))
+		elif pose==Shape.SUPPORT or (pose==Shape.POINT and finger==0):
 			# Length comes from the fitted 05B digit, including the nail.
 			# Open it from the web with a little flex at the last joint.
 			if k==0:goals.append(centres[0])
@@ -84,6 +95,7 @@ static func make_gesture(source:Mesh,rest_count:int,pose:Shape)->ArrayMesh:
 	var end:=rest_count-Fit.FREE if revised else rest_count
 	var edges:={}
 	for digit in (4 if pose==Shape.POINT else 5): # Keep the 05B thumb relaxed when pointing.
+		if pose==Shape.PINCH and digit>0 and digit<4:continue
 		var start:=first+digit*Rest.DIGIT
 		if revised:start=end+Fit.ROOT+1 if digit==0 else start-Fit.FREE
 		_pose_digit(points,normals,start,digit,revised and digit==0,edges,pose)
@@ -100,7 +112,7 @@ static func make_gesture(source:Mesh,rest_count:int,pose:Shape)->ArrayMesh:
 	shape[Mesh.ARRAY_NORMAL]=normals
 	a[Mesh.ARRAY_TANGENT]=null
 	var mesh:=ArrayMesh.new()
-	mesh.add_blend_shape(["Fist","Point","Support"][pose])
+	mesh.add_blend_shape(["Fist","Point","Support","Pinch"][pose])
 	mesh.blend_shape_mode=Mesh.BLEND_SHAPE_MODE_NORMALIZED
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a,[shape])
 	mesh.surface_set_material(0,source.surface_get_material(0))

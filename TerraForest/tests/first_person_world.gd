@@ -5,6 +5,7 @@ var checks:=0
 var failures:=0
 var folder:="res://reports/first_person_world"
 var results:={}
+var keep_images:bool="--no-captures" not in OS.get_cmdline_user_args()
 
 func _initialize()->void:run.call_deferred()
 func check(condition:bool,label:String)->bool:
@@ -15,7 +16,9 @@ func frames(count:int=3)->void:
 	for frame in count:await process_frame
 func photo(label:String)->void:
 	await frames();await RenderingServer.frame_post_draw
-	check(root.get_texture().get_image().save_png(folder.path_join(label+".png"))==OK,"capture "+label)
+	var captured:=root.get_texture().get_image()
+	if keep_images:check(captured.save_png(folder.path_join(label+".png"))==OK,"capture "+label)
+	else:check(not captured.is_empty(),"render "+label)
 func finish()->void:
 	if game!=null:
 		game.shutdown_requested=true;await game.terrain.shutdown_after_edits();game.free();await frames(2)
@@ -26,9 +29,11 @@ func finish()->void:
 func run()->void:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--viewmodel-evidence="):folder=argument.trim_prefix("--viewmodel-evidence=")
+		if not keep_images and argument.begins_with("--check-evidence-dir="):folder=argument.trim_prefix("--check-evidence-dir=")
 	folder=ProjectSettings.globalize_path(folder);DirAccess.make_dir_recursive_absolute(folder)
 	ProjectSettings.set_setting("terraforest/offscreen_session",true)
 	game=load("res://demo/world.tscn").instantiate();game.temporary_world=true;game.background_fps=60
+	if not keep_images:game.terrain.backend.disk_cache.enabled=false
 	game.player_view.settings_path="";game.first_person_view.settings_path="";root.add_child(game)
 	var deadline:=Time.get_ticks_msec()+60000
 	while (game.loading_active or game.needs_floor_spawn) and Time.get_ticks_msec()<deadline:await process_frame

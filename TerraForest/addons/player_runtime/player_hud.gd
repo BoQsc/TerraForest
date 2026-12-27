@@ -357,7 +357,7 @@ func refresh_action_hint()->void:
 	if action_hint!=null and addon_catalog!=null and addon_catalog.can_use(active_item):action_hint.text=tool_names.get(active_item,"Tool")+" | Left mouse: use | G drop"
 	if mode_hint!=null:mode_hint.text="1–9 / 0"+" / Wheel equip · Tab inventory · M map · F1 console · Esc menu · "+("Gameplay" if gameplay_construction else "Development")
 	if action_hint!=null and active_item>0 and not developer_belt and not "G drop" in action_hint.text:action_hint.text+=" | G drop"
-	if action_hint!=null and Consumables.ITEMS.has(active_item):action_hint.text="%s | Left mouse: %s | G drop"%[Consumables.ITEMS[active_item].name,"read" if Consumables.ITEMS[active_item].xp>0 else "eat"]
+	if action_hint!=null and Consumables.ITEMS.has(active_item):action_hint.text="%s | Left mouse: %s | G drop"%[Consumables.ITEMS[active_item].name,Consumables.verb(active_item)]
 	if action_hint!=null and active_slot>=0 and active_item>=401 and active_item<=411 and not developer_belt:
 		var water_amount:int=state.slots[active_slot].water_ml
 		var bucket_state:String="Full" if water_amount==1000000 else "Empty" if water_amount==0 else "Older partial: refill first"
@@ -754,7 +754,9 @@ func use_item(slot:int,expected_revision:int)->bool:
 
 func _present_use_result(result:Dictionary)->void:
 	var entry:Dictionary=Consumables.ITEMS[result.item]
-	message.text=("Read %s · +%d XP\n%s"%[entry.name,result.xp,entry.text]) if entry.xp>0 else "Ate %s · Food restored"%entry.name
+	if entry.xp>0:message.text="Read %s · +%d XP\n%s"%[entry.name,result.xp,entry.text]
+	elif entry.get("drink",false):message.text="Drank %s · Food restored"%entry.name
+	else:message.text="Ate %s · Food restored"%entry.name
 	inventory_changed.emit();survival_changed.emit()
 	if result.xp>0:
 		progression_changed.emit()

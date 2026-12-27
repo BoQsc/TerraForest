@@ -100,6 +100,7 @@ for an empty hand. It does not change the placement rules or grant permission.
 | Stone (201), grass clump (205), other harvested resources | Fitted resource mesh | Keep the existing terrain or planting action | Matching resource mesh |
 | Books, food, clothing, salvage | Fitted item | Keep existing use or wear rules | Dedicated pickup |
 | Apple (229) | Red fruit with a stem and leaf | Eat to restore 15% food | Same fruit in the shared batch |
+| Water bottle (230) | Blue bottle with a narrow spout | Drink sweetened lemon water for 5% food | Same bottle in the shared batch |
 | Coal and coins | Coal pieces or a coin stack | Keep existing item rules | Shared pouch |
 | Dedicated equipment and filled buckets | Existing equipment presentation | Existing action | Existing batch or shared pouch |
 | Other supplies and unavailable add-ons | Pouch unless an active pack supplies art | Only registered actions | Shared pouch |
