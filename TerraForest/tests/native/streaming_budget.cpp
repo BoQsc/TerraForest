@@ -135,6 +135,39 @@ static void skipped_draws() {
     check(s.finish(false, 1, 26600) && s.spent_us == 100, "post-draw accounting");
 }
 
+static void competing_batches() {
+    Budget s;
+    constexpr int n = Budget::COUNT - Budget::COVER_NATIVE;
+    int accepted[n]{};
+    for (int i = 0; i < 3*n; ++i) {
+        // Only one batch fits. They always run in the same scene order.
+        int64_t now = i * 10000;
+        s.start(now, 9500);
+        for (int j = 0; j < n; ++j) {
+            if (!s.request(Budget::COVER_NATIVE+j, 500, 400, 0, now)) continue;
+            ++accepted[j];
+            now += 400;
+            check(s.claim_upload(64) && s.finish(true, 1, now), "charge the selected batch");
+        }
+        check(s.uploads == 1 && s.spent_us == 400 && s.submitted_bytes == 64, "one shared allowance");
+    }
+    for (int count : accepted) check(count == 3, "the first batch cannot starve the others");
+    const auto &cover = s.totals[Budget::COVER_NATIVE];
+    check(cover.elapsed == 400 * 3*n && cover.completed == 3*n && cover.delayed == 3*n*(n-1),
+          "aggregate batch accounting exactly once");
+    const int last = Budget::COUNT - 1;
+    s.start(3*n*10000, 0);
+    s.start((3*n+1)*10000, 0);
+    check(!s.pending_mask(), "unloaded batches release their reservations");
+    int64_t t = (3*n+1)*10000;
+    check(!s.request(last, 1000, 1000, int64_t(UINT32_MAX) + 1, t) &&
+          !s.request(last, 1000, 65537, 0, t) && !s.pending_mask(),
+          "oversized requests cannot truncate into valid reservations");
+    check(s.request(last, 1000, 1000, Budget::MAX_BYTES, t) == 1000 &&
+          s.claim_packet(Budget::MAX_BYTES) && s.finish(false, 1, t + 1000),
+          "the final owner can consume both limits exactly");
+}
+
 static void burst() {
     Budget s;
     constexpr int n = Budget::COUNT;
@@ -172,6 +205,7 @@ int main() {
     skipped_draws();
     capacity();
     pressure();
+    competing_batches();
     burst();
     std::printf("STREAMING_BUDGET checks=%d failures=0 bytes=%zu\n", checks, sizeof(Budget));
 }
