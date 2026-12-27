@@ -132,6 +132,11 @@ Keep tracker images out of Godot imports and game exports.
 
 ## Design and validation
 
+Before editing the lab survivor GLB, first-person hands, grips or support
+poses, follow the [paired hand standard](docs/PLAYER_VIEWS.md#paired-hand-standard).
+Check both sides against the unbent source and inspect all five angles.
+Report visual changes to the user promptly, including rejected views.
+
 For inventory items or input changes, follow [the item-drop standard](docs/ITEM_DROP_STANDARD.md).
 G is reserved for dropping one held item during active gameplay, never from
 inventory selections, menus, text entry or developer tools. Every current and future

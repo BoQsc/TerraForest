@@ -4648,6 +4648,171 @@ func index_controls(stage:SubViewport,yard:Node,thumb:bool=false)->void:
 	check(hand.mesh==revised,"enter from standard without changing the saved default")
 	yard.command(KEY_O)
 
+func little_pad_mm(points:PackedVector3Array,first:int)->float:
+	var pad:=first+11*16
+	var axis:=Vector3.ZERO
+	for j in 16:axis+=points[pad+16+j]-points[pad-16+j]
+	axis=axis.normalized()
+	var width:=INF
+	for j in 8:width=minf(width,(points[pad+j]-points[pad+8+j]).slide(axis).length())
+	return width*1000.
+
+# Draw both fits on the same frames without the yard. Swap viewport order
+# halfway through to cancel a fixed first-pass cost.
+func paired_gpu(yard:Node,control:RefCounted,with_yard:=false)->void:
+	var views:Array[SubViewport]=[]
+	var hands:Array[MeshInstance3D]=[]
+	var originals:=[yard.body.parts.HandL,yard.body.parts.HandR]
+	if with_yard:
+		for live in originals:live.hide()
+	for i in 2:
+		var view:=SubViewport.new()
+		if with_yard:view.world_3d=yard.view.get_world_3d()
+		else:view.own_world_3d=true
+		view.size=HAND_SIZE
+		view.msaa_3d=Viewport.MSAA_4X
+		view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+		root.add_child(view)
+		views.append(view)
+		var camera:=Camera3D.new()
+		view.add_child(camera)
+		camera.fov=yard.view.fov
+		camera.near=yard.view.near
+		camera.global_transform=yard.view.global_transform
+		var layer:=1<<(18+i)
+		if with_yard:
+			camera.cull_mask=(yard.view.cull_mask & ~(3<<18)) | layer
+			camera.environment=yard.view.environment
+		else:studio_light(camera,Vector3(.4,.8,.6),Color.WHITE,1.)
+		for live in originals:
+			var hand:=MeshInstance3D.new()
+			view.add_child(hand)
+			hand.mesh=live.mesh
+			if with_yard:hand.layers=layer
+			hand.cast_shadow=live.cast_shadow
+			hand.global_transform=live.global_transform
+			for key in [&"joint_turn",&"joint_end",&"first_person_depth_scale"]:hand.set_instance_shader_parameter(key,live.get_instance_shader_parameter(key))
+			hands.append(hand)
+		RenderingServer.viewport_set_measure_render_time(view.get_viewport_rid(),true)
+	for pass_id in 6:
+		var swap:=pass_id%2
+		for i in 2:
+			var rest:RefCounted=control if pass_id<2 or i==swap else yard.body.empty_pose
+			hands[2*i].mesh=rest.left
+			hands[2*i+1].mesh=rest.right
+		for j in 12:await RenderingServer.frame_post_draw
+		var baseline:=PackedFloat64Array()
+		var trial:=PackedFloat64Array()
+		var delta:=PackedFloat64Array()
+		for j in 64:
+			await RenderingServer.frame_post_draw
+			baseline.append(RenderingServer.viewport_get_measured_render_time_gpu(views[swap].get_viewport_rid()))
+			trial.append(RenderingServer.viewport_get_measured_render_time_gpu(views[1-swap].get_viewport_rid()))
+			delta.append(trial[-1]-baseline[-1])
+		baseline.sort()
+		trial.sort()
+		delta.sort()
+		if with_yard:
+			var counts:=[]
+			for view in views:
+				counts.append(view.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME))
+			print("PAIR_YARD primitives=",counts)
+			check(counts[0]>10000 and counts[0]==counts[1],"matched yard geometry")
+		print("PAIR_GPU trial=",pass_id>=2," swap=",swap," frames=64 median_ms=",baseline[32],"/",trial[32]," p90_ms=",baseline[57],"/",trial[57]," paired_delta_ms=",delta[32]," p90_delta_ms=",delta[57])
+		check(baseline[0]>0. and trial[0]>0.,"paired viewport GPU timings")
+	for view in views:
+		RenderingServer.viewport_set_measure_render_time(view.get_viewport_rid(),false)
+		view.free()
+	if with_yard:
+		for live in originals:live.show()
+
+# Interleave matching 05B meshes in one viewport. GPU clock changes between
+# processes can otherwise dwarf the cost of the silhouette change.
+func paired_cost(stage:SubViewport,yard:Node)->void:
+	var body:Node3D=yard.body
+	var left:Mesh=body.open_left_hand()
+	var right:Mesh=body.open_right_hand()
+	var original:RefCounted=body.empty_pose
+	var control:=IndexStudy.Rest.new(left,right,false)
+	var fit:=IndexStudy.new()
+	control.right=fit.thumb_skin(fit.build(control.right))
+	await paired_gpu(yard,control,OS.get_environment("TF_PAIRED_COST_ONLY")=="1")
+	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
+	for trial in [false,true,true,false,true,false,false,true]:
+		var memory:=OS.get_static_memory_usage()
+		var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)
+		var start:PackedInt64Array=meter.thread_work()
+		var usec:=Time.get_ticks_usec()
+		for i in 32:
+			var sample:=IndexStudy.Rest.new(left,right,trial)
+			if sample.left==left or sample.right==right:check(false,"paired fit returned source")
+		var elapsed:=Time.get_ticks_usec()-usec
+		var end:PackedInt64Array=meter.thread_work()
+		print("PAIR_SETUP trial=",trial," fits=32 meshes=64 cycles=",end[0]-start[0]," cpu_us=",end[1]-start[1],
+			" elapsed_us=",elapsed," retained=",OS.get_static_memory_usage()-memory,
+			" objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects," peak=",OS.get_static_memory_peak_usage())
+		body.empty_pose=original if trial else control
+		body._sync_open_hands()
+		check(body.parts.HandL.mesh==body.empty_pose.left and body.parts.HandR.mesh==body.empty_pose.right,"paired cost meshes")
+		await hand_cost(stage,yard,true)
+	body.empty_pose=original
+	body._sync_open_hands()
+
+func paired_studio(yard:Node,media:Dictionary)->void:
+	var paired:=IndexStudy.Rest.paired_review()
+	var size:=Vector2i(264,300)
+	var sheet:=Image.create(size.x*5,size.y*2,false,Image.FORMAT_RGB8)
+	var stage:=SubViewport.new()
+	stage.own_world_3d=true
+	stage.size=size
+	stage.msaa_3d=Viewport.MSAA_4X
+	stage.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	root.add_child(stage)
+	var camera:=Camera3D.new()
+	stage.add_child(camera)
+	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+	camera.size=.224
+	camera.near=.01
+	camera.far=1.
+	var env:=Environment.new()
+	env.background_mode=Environment.BG_COLOR
+	env.background_color=Color("31424d")
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_energy=.42
+	camera.environment=env
+	studio_light(camera,Vector3(-.65,.92,.72),Color(1.,.945,.89),1.08)
+	studio_light(camera,Vector3(.9,.2,.4),Color(.77,.86,1.),.45)
+	var model:=MeshInstance3D.new()
+	stage.add_child(model)
+	for row in 2:
+		var side:=-1. if row==0 else 1.
+		var hand:MeshInstance3D=yard.body.parts.HandL if row==0 else yard.body.parts.HandR
+		model.mesh=hand.mesh
+		for key in [&"joint_turn",&"joint_end"]:model.set_instance_shader_parameter(key,hand.get_instance_shader_parameter(key))
+		var source:Mesh=yard.body.open_left_hand() if row==0 else yard.body.open_right_hand()
+		var raw:PackedVector3Array=source.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var posed:PackedVector3Array=hand.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var first:=raw.size()-2*IndexStudy.Rest.DIGIT
+		var neutral:=little_pad_mm(raw,first)
+		var width:=little_pad_mm(posed,first if row==0 else first-IndexStudy.FREE)
+		var flare:=side*(posed[695].x-posed[538].x)*1000.
+		var relief:=side*(posed[695].x-posed[849].x)*1000.
+		print("HAND_PAIR ",hand.name," trial=",paired," pad_mm=",width," source_mm=",neutral," flare=",flare," relief=",relief)
+		if paired:
+			check(neutral>11. and absf(width-neutral)<.3,"retain little pad "+str(hand.name))
+			check(flare>13. and flare<18. and relief>2. and relief<6.,"outer palm "+str(hand.name))
+			check(posed[498]==raw[498] and posed[849]==raw[849],"fixed wrist and web "+str(hand.name))
+		var focus:=Vector3(-side*.006,.077,-.023)
+		var directions:=[Vector3.BACK,Vector3.FORWARD,Vector3(-side,0,.24),Vector3(side,0,.24),Vector3(0,1,-.55)]
+		for col in directions.size():
+			camera.look_at_from_position(focus+directions[col]*.4,focus,Vector3.UP)
+			for j in 3:await RenderingServer.frame_post_draw
+			var frame:=stage.get_texture().get_image()
+			frame.convert(Image.FORMAT_RGB8)
+			sheet.blit_rect(frame,Rect2i(Vector2i.ZERO,size),Vector2i(col,row)*size)
+	media["paired.webp"]=sheet.save_webp_to_buffer(true,.91)
+	stage.free()
+
 func index_studio(hand:MeshInstance3D,proof:bool,media:Dictionary)->void:
 	var stage:=SubViewport.new()
 	stage.own_world_3d=true
@@ -6584,12 +6749,20 @@ func hand_review()->void:
 		stage.free()
 		return
 	check_default_hands(yard)
+	var media:={}
+	if proof and not index_review:
+		media["current_eye.webp"]=stage.get_texture().get_image().save_webp_to_buffer(true,.88)
+		await paired_studio(yard,media)
+		if IndexStudy.Rest.paired_review():
+			await paired_cost(stage,yard)
+			if OS.get_environment("TF_PAIRED_COST_ONLY")=="1":
+				stage.free()
+				return
 	# Record the historical control explicitly. Ordinary play starts on current.
 	index_switch(yard,KEY_O)
 	yard.presentation.invalidate_pose()
 	yard.character.present(1.)
 	await RenderingServer.frame_post_draw
-	var media:={}
 	if not proof and not index_review:media["standard.webp"]=stage.get_texture().get_image().save_webp_to_buffer(true,.92)
 	print("HANDS standard ",hand_extent(yard,"L")," ",hand_extent(yard,"R"))
 	hand_controls(yard)
@@ -6716,6 +6889,7 @@ func hand_review()->void:
 	var files:={}
 	for file in media:arm_save(folder,file,media[file],6,files)
 	var record:={"run":receipt,"images":files,"proof":proof,"metres":path_length,
+		"paired_trial":IndexStudy.Rest.paired_review(),
 		"fov":75,"size":[HAND_SIZE.x,HAND_SIZE.y],"walk_seconds":4,"physics_hz":60,
 		"study":FileAccess.get_sha256("res://.build/survivor-study.res"),
 		"frames":0 if proof or index_review else 128,"samples":count,"fps":30,"capture":FileAccess.get_sha256(get_script().resource_path)}

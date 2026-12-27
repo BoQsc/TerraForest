@@ -1,5 +1,10 @@
 ## 2026-12-21 - First-person view comparison
 
+The [paired hand review](../issues/h01-world-controls/README.md#paired-hand-review)
+restored both little pads to 12.43 mm in the isolated study. Keep the
+approved comparison opt-in pending in-game visual review of support
+contacts, including the bucket and food transfer, before normal play.
+
 The [player addon trial](PLAYER_VIEWS.md) keeps Original as the default.
 The lab toggle mounts the yard's H01 character, camera and standalone
 movement on the existing player body. Its course stays in the yard. The

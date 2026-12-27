@@ -109,6 +109,41 @@ Review these together in the [replay](../issues/h01-world-controls/README.md#sup
    observer camera. Check the equipped view at rest, in use and on return.
    Switch through an empty slot and check the returning item's material.
 
+### Paired hand standard
+
+Use the unbent [survivor](../authoring/lab_survivor/README.md) for volume,
+current 05B for empty-hand posture and the fitted axe for a closed grip.
+The source hands share anatomy. Wrists, gestures and contacts may differ.
+
+1. Run `py -3 -B authoring/lab_survivor/check_hands.py` from TerraForest.
+   The builder runs the same check before publishing. Reflect local X once,
+   reverse triangle winding, reflect normals and preserve atlas and flex
+   weights. Keep the 921-vertex base and five 241-vertex chains in order.
+   [Reference lengths and pad thicknesses](../authoring/lab_survivor/check_hands.py)
+   measure the centreline from first free ring to tip and the narrowest
+   opposite chord across ring 11 (zero-based) perpendicular to the local
+   axis. The 0.30 mm tolerance is specific to this source. Review deliberate
+   changes against the old model before updating measurements. A matching
+   defect on both sides can pass a mirror comparison.
+2. Bend whole sections about joint centres. Rotate normals with the skin.
+   Check for collapsed pads, pinched webs, sudden changes of taper, reversed
+   joints, surface crossings and nails wrapping onto the palm. Measure
+   each posed digit against its own source. Document intentional sculpting
+   separately. Map the rebuilt right index by landmarks, since additional
+   rings and split UVs shift vertex offsets. Preserve the left support
+   rig's layout when transferring a right-hand correction.
+3. Use the [paired proof](../issues/h01-world-controls/README.md#paired-hand-review).
+   Inspect back (knuckle cascade and nails), palm (webs and thumb opening),
+   thumb edge (saddle), little edge (wrist taper and pad thickness), then
+   fingertips (curl, gaps and collisions). Compare at the same scale.
+   Check the eye view separately. Review a neutral material when shading
+   hides the outline.
+4. Repeat with the object visible and hidden, through reach, contact, release
+   and return. Include the supporting hand under the bucket and during
+   food transfer. Verify that empty hands return unchanged. Record side,
+   pose, angle and failed measurement when rejecting a result. Passing the
+   source check alone cannot certify deformation or contact.
+
 ### Shared graphics preference
 
 **Esc → Graphics → Lock vertical field of view (FOV)** optionally holds
