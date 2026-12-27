@@ -25,7 +25,7 @@ class CheckLauncherTests(unittest.TestCase):
             self.assertNotEqual((loading_experiment_limits(other) or LIMITS)["scratch"], 2227050767 + 2**20)
         hatchet = study + ["--hatchet-study"]
         grip_limits = dict(LIMITS, scratch=2312139846 + 24 * 2**20, reports=4305153296 + 2 * 2**20)
-        thumb_limits = dict(LIMITS, scratch=2341838545 + 6 * 2**20, reports=4307999846 + 2**20)
+        thumb_limits = dict(LIMITS, scratch=2352022003 + 6 * 2**20, reports=4309830867 + 2**20)
         for extra, kib in (([], 8192), (["--compact"], 4096), (["--proof"], 512), (["--no-captures"], 0),
                            (["--compare-05b"], 16384), (["--compare-05b", "--proof"], 1024)):
             self.assertEqual(arm_studio_bytes(hatchet + extra), kib * 1024)

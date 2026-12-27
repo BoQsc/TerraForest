@@ -41,13 +41,20 @@ FOV the apparent scale at the palm landmark averages 98.8% of the open
 hand while standing and walking. The [thumb base and palm](../issues/h01-world-controls/README.md#thumb-base-and-palm)
 refit fills the hollow visible under the straight thumb. The saved
 grip fails the new surface and web checks. The refit passes them with
-the existing supporting fingers and nail position. Player review of
-the side profile, finger outlines and support in motion remains open.
+the existing supporting fingers and nail position. The subsequent
+[finger placement study](../issues/h01-world-controls/README.md#hatchet-little-finger)
+moves the middle, ring and little fingers down the handle while keeping
+the index and thumb fixed. The player rejected the earlier taper change.
+The [thumb shape study](../issues/h01-world-controls/README.md#hatchet-thumb-shape)
+then raises the knuckle and angles the thumb across the index and middle
+fingers. All four finger positions stay fixed. Review the new profile
+and spacing at rest and in motion.
 
-Keep this checkpoint in the lab. The thumb refit matched motion and
-draw counts but the two separate yard runs took more viewport CPU time.
-Repeat with interleaved controls and identical preflight checks.
-The [paired render study](../issues/h01-world-controls/README.md#paired-rendering-and-review)
+Keep this checkpoint in the lab. The thumb shape study matched motion
+and draw counts. Five single-yard replays with the same preflight
+checks had identical net memory retention. One revised run exceeded
+the controls in viewport CPU and GPU time. Check at comparable load
+and GPU clocks. The earlier [paired render study](../issues/h01-world-controls/README.md#paired-rendering-and-review)
 found a repeatable increase at the enlarged thumb-end angle. Standing
 and walking differences were within control spread. Matching the visible
 area of the hand and tool reduced the difference at the thumb end.

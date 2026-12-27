@@ -1506,6 +1506,225 @@ The player requested this checkpoint for the lab only. Repeat the yard
 CPU comparison in alternating order with the same test harness before
 considering the fit for normal play.
 
+###### Hatchet little finger
+
+The player marked where the lowest finger should end on the handle.
+The [first](../../.build/survivor-anatomy/20261227T022724470046Z/grip.webp)
+and [second](../../.build/survivor-anatomy/20261227T022924411931Z/grip.webp)
+attempts and the [rejected taper](../../.build/survivor-anatomy/20261227T023119815633Z/grip.webp)
+addressed shape and missed this target. The study returned to `b3d0e712`.
+The [saved patch](../../reports/checks/20261226T153455643522Z/rejected-little-finger.patch)
+preserves the rejected version against that checkpoint.
+
+Compare the [matched views](../../.build/survivor-anatomy/20261227T025741788935Z/grip.webp).
+The top row shows the saved grip and the bottom row shows the correction.
+Red marks on the left pair indicate the requested edge. In the yard use
+the study survivor and slot **2**. See [standing](../../.build/survivor-anatomy/20261227T025823291332Z/stand.webp),
+[walking](../../.build/survivor-anatomy/20261227T025823291332Z/walk.webp)
+and the [full grip detail](../../.build/survivor-anatomy/20261227T025823291332Z/grip.webp).
+
+The [baker](../../authoring/lab_survivor/bake_hatchet.gd) moves three fingers
+down the handle and carries their bases into the palm. The index and thumb
+remain fixed. Along the shaft the middle, ring and little finger anchors
+moved 2.35, 7.51 and 11.87 mm. All 75 centreline links kept their lengths
+to within 0.001 mm. The [first spread](../../.build/survivor-anatomy/20261227T024854819755Z/grip.webp)
+lost contact under the thumb. Reseating the pads restored contact but
+[widened the heel](../../.build/survivor-anatomy/20261227T025213230803Z/grip.webp).
+The last pass reduced that change near the wrist. The lower fingers fill
+more of the grip. Their thickness still needs player review.
+
+The [4K proof](../../reports/checks/20261227T025823291332Z/console.log) measures the
+bottom of each digit in the same 1,056 × 832 crop at −22° pitch. The
+[yard check](../../tests/character_calibration.gd) tests all four positions.
+The little finger target is row 608 in that crop.
+
+| Lower edge in pixels | Saved | Corrected |
+|---|---:|---:|
+| Index | 287.9 | 287.9 |
+| Middle | 383.3 | 413.5 |
+| Ring | 469.0 | 526.7 |
+| Little | 526.4 | 607.5 |
+
+The [original run](../../reports/checks/20261226T153455643522Z/thumb-littleBefore1.log)
+and [repeat](../../reports/checks/20261226T153455643522Z/thumb-littleBefore2.log)
+took 3.626 and 3.501 s to bake. The [corrected run](../../reports/checks/20261226T153455643522Z/thumb-fingerReady1.log)
+and [repeat](../../reports/checks/20261226T153455643522Z/thumb-fingerReady2.log)
+took 4.328 and 4.275 s. Both reproduced the local mesh. The extra fitting
+work runs offline. Peak static memory went from 144,134,575 to 144,187,506
+bytes. All four bakes retained 31,740,350 bytes and 58 objects during
+measurement. The mesh remains 213,559 bytes with 2,170 vertices and
+12,744 indices. The corrected grip passed the hand and handle intersection
+checks and measured 21.6 mm² of little finger support.
+
+Run the yard check from the Godot project directory with the study allowance.
+Use `--proof` in place of `--no-captures` for the camera projections and images.
+
+```text
+python -B tools/run_godot_check.py character_calibration --isolated-render --timeout 180 --require "CALIBRATION failures=0" -- --yard-review --survivor --study-survivor --hands-05b --hatchet-study --no-captures
+```
+
+The [paired probe](../../reports/checks/20261226T153455643522Z/little-cost.gd.txt)
+used two identical-mesh controls and four comparisons per view in each
+order for the final grip. The separate [first control](../../reports/checks/20261227T020640857275Z/console.log)
+and [second control](../../reports/checks/20261227T020718737214Z/console.log)
+used the saved grip. In the [final comparison](../../reports/checks/20261227T030041032843Z/console.log)
+each yard rendered 6,135 draws and 18,934,294 primitives over 360 ticks
+with identical camera positions. Across both orders, mean viewport CPU
+totals were 118.97 ms saved and 120.51 ms corrected. GPU totals were
+603.74 and 606.00 ms. All 60 paired samples across five views recorded
+120 draws and 277,680 primitives per viewport in 60 frames. Each pair
+released 64 bytes and retained no objects. The process peaked at
+243,265,722 bytes with both yards loaded.
+
+The single-yard sections matched motion, 46,769 draws, 59,663,642
+primitives and zero retained objects. Viewport CPU totals were
+117.83 / 120.96 ms before and 102.98 ms after. GPU totals were
+426.98 / 440.62 ms before and 687.37 ms after. The isolated side
+view also took 34.64 µs more GPU time per frame on average, above
+the two identical-mesh differences of 24.08 and 10.02 µs. Results
+are mixed. Keep this study local to the lab and repeat the side and
+single-yard checks at comparable GPU clocks before promotion.
+
+###### Hatchet thumb shape
+
+The [finger placement pass](../../.build/survivor-anatomy/20261227T025741788935Z/grip.webp)
+left the 241 thumb vertices fixed. The visible outline of the last
+segment stayed the same in first person. The fuller middle finger sat
+behind it. The thumb already lay only 8.57° below horizontal in the
+4K carry view. The old straightness check could pass at that angle.
+The [projection check](../../reports/checks/20261226T153455643522Z/thumb-projection.py.txt)
+compares the visible thumb from ring 7 to the tip at half-pixel spacing.
+The [first two masks](../../reports/checks/20261226T153455643522Z/thumb-projection.log)
+match exactly. The new shape changes 14,867 sample locations.
+
+Compare the [same three views](../../.build/survivor-anatomy/20261227T032826049054Z/grip.webp)
+with the previous pose above and the new one below. Left to right, the
+cameras show first person, the palm and the end of the handle.
+Use the study survivor and item **2** in the yard. Check the nail,
+the silhouette of the knuckle and the small shadow over the middle finger.
+See [standing](../../.build/survivor-anatomy/20261227T033047508815Z/stand.webp),
+[walking](../../.build/survivor-anatomy/20261227T033047508815Z/walk.webp),
+[detail](../../.build/survivor-anatomy/20261227T033047508815Z/grip.webp),
+[grey](../../.build/survivor-anatomy/20261227T033047508815Z/clay.webp) and
+[textured](../../.build/survivor-anatomy/20261227T033047508815Z/skin.webp) views.
+
+The [baker](../../authoring/lab_survivor/bake_hatchet.gd) now seats the
+four fingers first, then raises the thumb knuckle and directs the last
+link across the index and middle fingers. The tip continues straight.
+The [skin bake](../../authoring/lab_survivor/grip_light.gd) leaves more
+skin around the nail. The first three thumb rings, palm, wrist and all
+four fingers have identical positions to the previous study.
+
+| Check | Previous | Revised |
+|---|---:|---:|
+| Ring 7 to tip, first person | 8.57° | 34.38° |
+| Ring 7 to tip length | 20.39 mm | 20.39 mm |
+| Tip to middle finger | 2.53 mm | 1.88 mm |
+| Thumb pad within 0.7 mm of index / middle | 95.5 / 37.3 mm² | 157.7 / 50.1 mm² |
+| Little finger lower edge | 607.5 px | 607.5 px |
+
+The [4K proof](../../reports/checks/20261227T033047508815Z/console.log) measures the
+projected angle and all four lower edges. The [yard test](../../tests/character_calibration.gd)
+also rejects thumb triangles whose altitude is at most 3% of their longest
+edge. Compare [previous, A and B](../../.build/survivor-anatomy/20261227T031450558162Z/grip.webp),
+[A, C and D](../../.build/survivor-anatomy/20261227T031924077292Z/grip.webp) and
+[C, E and F](../../.build/survivor-anatomy/20261227T032300517083Z/grip.webp).
+E compressed a triangle at the thumb base to 0.098 mm and a ratio of
+0.013. The revised fit G keeps a minimum altitude of 0.317 mm and a
+minimum ratio of 0.052. The [previous pose](../../.build/survivor-anatomy/20261226T153455643522Z/saved-finger-positions.res)
+and [source patch against b3d0e712](../../reports/checks/20261226T153455643522Z/thumb-shape-baseline.patch)
+preserve the baseline for this comparison.
+
+The offline [first](../../reports/checks/20261226T153455643522Z/thumb-profileBefore1.log)
+and [second](../../reports/checks/20261226T153455643522Z/thumb-profileBefore2.log) controls
+took 3.390 and 3.488 s. The [first](../../reports/checks/20261226T153455643522Z/thumb-profileAfter1.log)
+and [second](../../reports/checks/20261226T153455643522Z/thumb-profileAfter2.log) revised
+bakes took 4.937 and 4.660 s during other Godot activity. The measured
+peaks were 144,187,522 and 144,294,403 bytes respectively. Each retained
+31,740,350 bytes and 58 objects. Both versions have 2,170 vertices and
+12,744 indices, take 213,559 bytes and pass the hand and handle crossing
+checks.
+
+Repeat the preceding yard command with the thumb shape study allowance.
+The four runs matched all 360 ticks of motion, 46,769 draws, 59,663,642
+primitives and zero retained objects.
+
+| Yard run | Main thread million cycles | Update and present ms | Viewport CPU ms | GPU ms | Retained B | Peak B |
+|---|---:|---:|---:|---:|---:|---:|
+| [Previous 1](../../reports/checks/20261227T031018972962Z/console.log) | 321.89 | 126.74 | 102.22 | 354.26 | 2,232 | 217,552,266 |
+| [Previous 2](../../reports/checks/20261227T031047570511Z/console.log) | 329.11 | 130.34 | 101.60 | 604.36 | 2,232 | 217,552,266 |
+| [Revised 1](../../reports/checks/20261227T033229326076Z/console.log) | 377.60 | 149.35 | 119.01 | 578.85 | 6,792 | 217,561,829 |
+| [Revised 2](../../reports/checks/20261227T033349891079Z/console.log) | 392.60 | 154.80 | 128.68 | 370.91 | 6,792 | 217,560,119 |
+
+The [alternating authoring replay](../../reports/checks/20261226T153455643522Z/thumb-bake-verify.log)
+matches both the mesh arrays and compressed skin bytes in all eight
+bakes. [Replay script](../../reports/checks/20261226T153455643522Z/replay-thumb.gd)
+arguments are `-- AABBBABA` with A for previous and B for revised. The
+first two A bakes took 3.25 and 3.33 s. The last two A bakes took 5.09
+and 4.61 s, spanning the B times of 4.61 to 4.90 s. These measurements
+include other activity. The fitting and texture generation run offline.
+
+The [paired render comparison](../../reports/checks/20261227T033456238083Z/console.log)
+put both grips in separate yards in one process, then reversed their
+render order. Camera positions matched. Mean CPU time across orders
+was 93.10 ms previous and 92.94 ms revised, with GPU totals of 700.04
+and 693.32 ms. The [probe](../../reports/checks/20261226T153455643522Z/thumb-profile-pair.gd.txt)
+then checked five views with two identical-mesh controls and four
+comparisons per order. All 60 pairs drew 120 calls and 277,680
+primitives per viewport over 60 frames. Each pair released 64 bytes
+with zero net objects. Process peak was 243,498,626 bytes.
+
+| View | CPU change µs/frame | GPU change µs/frame | Identical-mesh GPU differences µs/frame |
+|---|---:|---:|---:|
+| Standing | +2.16 | −0.44 | −25.91 / −11.65 |
+| Walking | +1.48 | −1.68 | +13.23 / −23.93 |
+| Palm | −3.16 | −2.21 | −98.53 / −0.87 |
+| Thumb end | +1.26 | −3.09 | +27.69 / +16.37 |
+| Side | +1.99 | +13.19 | +23.63 / −36.97 |
+
+The [carry replay](../../reports/checks/20261227T033746459409Z/console.log)
+alternates which yard updates first each tick. It compares all 360 hand
+transforms, joint rotations, camera paths and rendered work, then swaps
+the viewport order. The [script](../../reports/checks/20261226T153455643522Z/thumb-carry-check.gd.txt)
+runs both orders with the old mesh in both yards, compares the two grips
+twice in both orders, then repeats the identical-mesh controls. Each yard
+used 6,135 draws and 18,934,294 primitives. Motion matched exactly. The
+update and presentation calls retained zero bytes and zero objects in
+both yards. This measures net retention only. Process peak was
+242,792,860 bytes.
+
+| Mean per 360 ticks | Previous | Revised | Two identical-mesh differences |
+|---|---:|---:|---:|
+| Update and present, million cycles | 265.712 | 266.095 | −0.313 / −1.949 |
+| Update and present, ms | 105.210 | 105.577 | +0.168 / −0.715 |
+| Viewport CPU, ms | 94.241 | 95.050 | +0.782 / +0.116 |
+| Viewport GPU, ms | 745.242 | 739.130 | +2.285 / −5.123 |
+
+The [matched single-yard check](../../reports/checks/20261226T153455643522Z/thumb-single-matched.patch)
+repeats the separate runs with identical preflight checks. Set
+`TF_GRIP_STUDY_ARM` to A for the previous hand or B for the revised
+one with this diagnostic patch. The log verifies the selected mesh
+hash. The first diagnostic draft had a [local name conflict](../../reports/checks/20261227T034130489124Z/console.log)
+and produced no samples. The following five runs used the corrected
+probe. They matched the motion and work counts above. Each retained
+2,232 bytes and zero objects, with peak memory of 217,567,693 bytes
+except B1 at 217,565,999 bytes.
+
+| Run | Update and present, million cycles | Elapsed ms | Viewport CPU ms | GPU ms |
+|---|---:|---:|---:|---:|
+| [A1](../../reports/checks/20261227T034304031418Z/console.log) | 325.62 | 128.59 | 104.36 | 627.73 |
+| [A2](../../reports/checks/20261227T034336386935Z/console.log) | 318.35 | 126.20 | 100.22 | 784.93 |
+| [B1](../../reports/checks/20261227T034408021239Z/console.log) | 312.46 | 123.85 | 103.74 | 697.16 |
+| [B2](../../reports/checks/20261227T034440118129Z/console.log) | 317.50 | 126.34 | 112.94 | 868.51 |
+| [A3](../../reports/checks/20261227T034511054809Z/console.log) | 312.37 | 123.84 | 109.57 | 794.00 |
+
+Keep the pose local to the study survivor. The 4,560-byte difference
+did not recur. Update times stayed within the controls, but B2 exceeded
+the other viewport CPU and GPU totals. The paired viewport CPU
+comparisons also differed in sign. Review rendering under comparable
+load and GPU clocks before promotion. Player review of the new shape
+is open. Empty hands and the production player are unchanged.
+
 #### Right straight
 
 **01, local study awaiting review.** In the human study yard, select the

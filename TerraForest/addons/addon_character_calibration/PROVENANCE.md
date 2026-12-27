@@ -168,8 +168,14 @@ Codex refitted the hand from `1fec190c` using the existing CC0-1.0 survivor
 and texture charts. The authored pose and [baked mesh](anatomy/hatchet_hand.res)
 are CC0-1.0. The [thumb base and palm](../../issues/h01-world-controls/README.md#thumb-base-and-palm)
 use original cross sections on that mesh. The player’s marked screenshot
-identified the side view to reproduce. No pixels were imported. The
-fitting and test code are 0BSD.
+identified the side view to reproduce. The [finger placement study](../../issues/h01-world-controls/README.md#hatchet-little-finger)
+uses the saved grip from `b3d0e712` and the existing skin atlas. The
+lower edge of the player’s marked box set the target for the little
+finger in first person. The [thumb shape study](../../issues/h01-world-controls/README.md#hatchet-thumb-shape)
+uses new thumb sections and a revised nail outline on the existing
+05B hand. No pixels were imported.
+The refitted pose and original Godot renders are CC0-1.0. The fitting
+and test code are 0BSD.
 
 For the [right straight](anatomy/right_straight.gd), TerraForest
 contributors with OpenAI Codex authored the fist shape and motion using
