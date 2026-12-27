@@ -36,6 +36,7 @@ var wall_contact := false
 # Hosts supply observations. This motor still owns all capsule motion.
 var ladder_source:Node3D
 var ladder_frame:Callable
+var attached_ladder:=Transform3D.IDENTITY
 var water_query:Callable
 var vertical_input:Callable
 var climbing:=false
@@ -305,6 +306,7 @@ func _ladder_motion(dir:Vector3,jump:bool) -> bool:
         detach_time=.35
         return true
     climbing=true
+    attached_ladder=frame
     velocity=(side*dir.dot(side)+Vector3.UP*rise)*2.0
     if offset.y>3.05 and rise>0.0: velocity-=normal_axis*2.0
     return true

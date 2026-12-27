@@ -57,12 +57,33 @@ follow both forearms as the chest turns. Keep the existing gameplay player
 and H01 unchanged. Before promotion, confirm the silhouette in play and repeat
 the cost comparison in the intended host with matched rendering conditions.
 
+The [supply grip checkpoint](../issues/h01-world-controls/README.md#supply-grips)
+uses 05B and the fitted axe as the right-hand references. Review the
+free fingers in the berry pose and repeat the CPU, allocation and GPU
+comparison before promotion. Equipping was cheaper in the last replay,
+but the 864-tick action sequence used more CPU cycles.
+
+The [world hand trial](../issues/h01-world-controls/README.md#world-hand-actions)
+connects the local study survivor to real tool use, harvests, placement,
+food, drink, reading and interactions. The yard can rehearse supplies.
+Compare the same tree species, damage, loot, wear and controls in both
+views. Original remains the normal choice. The trial requires the
+[local bake and switch](PLAYER_VIEWS.md#world-hand-actions). The local
+arms and tools use first-person depth protection. Swing paths are
+independent of walls and terrain in both views. Before promotion, repeat
+the measured work under matching streaming and GPU load, review first-person
+visibility, climbing and swimming in play, and check allocations and slow
+frames. A portable survivor bake and
+network action mapping are prerequisites for export and multiplayer tests.
+Firearms belong to a future weapon addon. Keep the existing weapon path
+with Original.
+
 The [third-person actions](../issues/h01-world-controls/README.md#third-person-actions)
 in the study yard use the existing action timing with separate poses for
 the survivor's arms, shoulders and torso. Compare left-click with empty
 hands, each tool and the bucket. Check the chase camera, crouch and
-mid-action view changes. This snapshot stays in the study yard while
-the added animation cost and the visual result are under review.
+mid-action view changes. The world trial above uses these strokes.
+The added animation cost and the visual result are under review.
 
 The [yard tool poses](../issues/h01-world-controls/README.md#shared-tool-poses)
 now reuse the fitted hatchet grip for all seven rack items. In the study
@@ -71,14 +92,14 @@ with **right-click** at **Alt + 6**. Slot **7** rehearses scoop and pour.
 The lab has no damage or water transactions. Review the motion, grip and
 timings in person. Before promoting this lab checkpoint, compare synchronized
 actions and GPU cost under matched load, including the host HUD and existing
-gameplay events. Inventory use, weapon variants and wake-up remain separate
-from the rack. Revisit them when their corresponding lab actions are available.
+gameplay events. The supply rack previews inventory use. Revisit wake-up
+and weapon variants when their corresponding character systems are ready.
 
 The [first-person pitch study](../issues/h01-world-controls/README.md#first-person-pitch-stability)
 keeps the raised hands, visible forearms and tools in the same frame
 as the player looks down. In the lab the maximum hatchet shift fell from
 412.41 px to 0.0011 px at 1080p. Check the framing in person, including
-switching tools, punching and lowering the hands near walls. Keep this
+switching tools, punching and approaching walls. Keep this
 change local to the study survivor. Paired GPU results varied by action
 and the separate yard runs cost more to render. Repeat the same movement
 trace at matched clocks and load, including the same HUD, before enabling

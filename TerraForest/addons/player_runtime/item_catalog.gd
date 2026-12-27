@@ -44,6 +44,7 @@ const KEYWORDS: Dictionary={
 	218:["food","eat","bread","trail","ration","consume"],
 	219:["food","eat","berries","berry","dried","forage","consume"],
 	229:["food","eat","apple","apples","fruit","fresh","consume"],
+	230:["water","bottle","drink","lemon","provisions","consume"],
 	220:["resource","coal","fuel","fire","ore","mining"],
 	221:["ammo","ammunition","round","rounds","bullet","bullets","cartridge","cartridges","carbine","rifle","weapon"],
 	222:["explosive","barrel","bomb","blast","hazard"],

@@ -10,6 +10,9 @@ const Motion=preload("tool_motion.gd")
 var _punch:=Straight.new()
 var _motion:=Motion.new()
 var belt:CanvasLayer
+var supplies:=false
+var _tools_slot:=9
+var _supplies_slot:=0
 
 func _ready()->void:
 	super._ready()
@@ -29,25 +32,55 @@ func mount_belt()->void:
 	belt.tool_requested.connect(_equip_sample)
 	belt.select_belt_slot(sample_index-1 if sample_index else 9)
 
+func _cancel_supply()->void:
+	if supplies and character.action_presenter():character.action_presenter().cancel()
+
+func switch_rack()->void:
+	if not belt:return
+	if not supplies and not character.enable_study_actions():
+		say("P   Select the study survivor to try supplies")
+		return
+	_cancel_supply()
+	_punch.cancel(body)
+	_motion.cancel(character)
+	if not belt.show_supplies(not supplies):return
+	if supplies:_supplies_slot=belt.belt_cursor
+	else:_tools_slot=belt.belt_cursor
+	supplies=not supplies
+	belt.select_belt_slot(_supplies_slot if supplies else _tools_slot)
+	refresh_readouts()
+
 func _equip_sample(item:int)->void:
 	if item==character.held_item:return
 	if _punch.active:_punch.cancel(body)
-	_select_sample(ITEMS.find(item))
+	_cancel_supply()
+	if supplies and item:
+		_motion.cancel(character)
+		_motion.bucket.fill(character,-1.)
+		sample_index=0
+		belt.show_item(character.action_presenter(),item)
+	else:_select_sample(ITEMS.find(item))
 
 func _select_sample(index:int)->void:
 	if index<0:return
+	if supplies and index>0:switch_rack()
 	_motion.cancel(character)
 	if belt and belt.active_item!=ITEMS[index]:
 		belt.select_belt_slot(index-1 if index else 9)
 		return
 	super._select_sample(index)
 	if character.held_item==401 and body.carry_pose and character.study_hands.shared_carry:
-		_motion.bucket.prepare(character)
+		_motion.bucket.rehearsal=true
+		_motion.bucket.fill(character,1. if _motion.bucket.next_pour else 0.)
+	else:_motion.bucket.fill(character,-1.)
 
 func belt_input(event:InputEvent)->bool:
 	if not belt or paused or not event.is_pressed() or event.is_echo():return false
 	if event is InputEventKey and not event.alt_pressed:
 		var k:int=event.physical_keycode if event.physical_keycode else event.keycode
+		if k==KEY_TAB:
+			switch_rack()
+			return true
 		if k>=KEY_0 and k<=KEY_9:
 			belt.select_belt_slot(9 if k==KEY_0 else k-KEY_1)
 			return true
@@ -69,12 +102,19 @@ func _input(event:InputEvent)->void:
 			# The placement gesture is cosmetic. It cannot consume the next
 			# real action, even if a block was accepted only one tick ago.
 			if _motion.kind==Motion.Action.POINT:_motion.cancel(character)
-			if character.held_item and _can_use() and body.gripping:
+			if supplies and character.held_item:
+				if not character.action_presenter().begin_use(1,character.held_item):
+					say("Wait for the current gesture or finish climbing or swimming")
+			elif character.held_item and _can_use() and body.gripping:
 				_motion.start(character,false)
 			else:request_straight()
 			return
 		if event.button_index==MOUSE_BUTTON_RIGHT:
-			if bench.enabled:action="place"
+			if character.held_item==401 and not bench.enabled:
+				if _motion.bucket.next_pour and _can_use() and body.gripping:
+					_motion.start(character,false)
+				else:say("Left click   Scoop before pouring")
+			elif bench.enabled:action="place"
 			else:say("B   Enable building to place blocks")
 			return
 	super._input(event)
@@ -82,19 +122,23 @@ func _input(event:InputEvent)->void:
 func _can_use()->bool:
 	return body.human and character.study_hands and character.study_hands.shared_carry \
 		and (third_ready() or (body.local_view and not character.third and character.hands and body.reach>=.999)) \
-		and not player.climbing and not player.swimming and not _punch.active
+		and not player.climbing and not player.swimming and not _punch.active \
+		and not (supplies and character.action_presenter().active)
 
 func third_ready()->bool:
 	# Wait for the chase camera to clear an obstruction or finish switching.
 	return character.third and not body.local_view and body.study_gait
 
 func warp(index:int)->void:
+	_cancel_supply()
 	_motion.cancel(character)
 	super.warp(index)
 
 func pause_lab(value:bool)->void:
 	# Focus loss clears keys, so a held point can miss its key-up event.
-	if value:_motion.release()
+	if value:
+		_cancel_supply()
+		_motion.release()
 	super.pause_lab(value)
 
 func advance(dt:float,dir:Vector3,fast:bool,jump:bool,low:bool)->void:
@@ -141,6 +185,12 @@ func animate_hands(dt:float)->void:
 	presentation.invalidate_pose()
 
 func command(key:int) -> void:
+	if supplies and not paused:
+		if key==KEY_Y:
+			belt.cycle_toolbelt(1)
+			return
+		if key in [KEY_P,KEY_V,KEY_F,KEY_T,KEY_C]:_cancel_supply()
+		if key==KEY_P:switch_rack()
 	if key==KEY_L and not paused:
 		if _can_use() and character.held_item==0:_motion.start(character,true,keys.has(KEY_L))
 		else:say("L   Point with empty hands")
@@ -196,6 +246,7 @@ func _show_survivor() -> void:
 	if fitting!=0 and course.survivor_datum!=null:course.survivor_datum.hide()
 
 func _hand_name()->String:
+	if supplies and character.held_item:return belt.supply_hint()
 	if character.third:
 		match _motion.kind:
 			Motion.Action.PUNCH:return "Third person   /   Right straight"
@@ -218,7 +269,8 @@ func refresh_readouts() -> void:
 	super.refresh_readouts()
 	if belt:
 		hud.text=hud.text.replace("1–6   Stations","Alt + 1–6   Stations").replace("7   Steps     8   Ladder     9   Swim     0   Items","Alt + 7   Steps     Alt + 8   Ladder     Alt + 9   Swim     Alt + 0   Items")
-		hud.text+="\nWheel or 1–0   Toolbelt     2   Hatchet     8–0   Empty     Alt + wheel   FOV"
+		if supplies:hud.text+="\nTab   Tools     1   Drink     2–5   Eat     6–8   Read     9–0   Empty"
+		else:hud.text+="\nWheel or 1–0   Toolbelt     2   Hatchet     8–0   Empty     Alt + wheel   FOV     Tab   Supplies"
 	if zone()==5:hud.text=hud.text.replace("Left place   Right remove","Right place   Del remove")
 	if body.human and body.survivor_library==body.STUDY:
 		hud.text+="\n"+_hand_name()
@@ -229,4 +281,5 @@ func refresh_readouts() -> void:
 			hud.text+="     Left click   "+("Tap" if character.held_item==4 else "Swing")
 		elif body.carry_pose and character.held_item==401:
 			hud.text+="     Left click   "+("Pour" if _motion.bucket.next_pour else "Scoop")+" pose"
+			if _motion.bucket.next_pour and not bench.enabled:hud.text+="     Right click   Pour"
 	if zone()==0 and course.sample==null:hud.text+="\nK   Anatomy reference   /   Relaxed, T-pose, restore"

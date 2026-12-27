@@ -265,6 +265,8 @@ func _arm(rig:Figure,limb:Limb,side:float,top:Vector3,beat:float,pitch:float,w:f
 	if bucket:
 		# The bail is transverse, so the back of the hand faces up.
 		palm=Figure.frame(fore.slide(Vector3.UP),fore.cross(Vector3.UP))
+	elif tool and rig.carry_pose and rig.carry_pose.palm_up:
+		palm=rig.carry_pose.frame(fore.slide(Vector3.UP))
 	elif tool:
 		palm=Basis(Vector3.RIGHT,-.144*w)*Figure.frame(fore,fore.cross(Vector3.RIGHT))
 	var joint:=top+upper*S.ARM

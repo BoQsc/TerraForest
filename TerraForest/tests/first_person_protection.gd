@@ -23,6 +23,7 @@ var checks:=0
 var failures:=0
 var folder:="res://reports/first_person_protection"
 var results:={}
+var keep_images:bool="--no-captures" not in OS.get_cmdline_user_args()
 
 func _initialize()->void:run.call_deferred()
 func check(condition:bool,label:String)->bool:
@@ -34,7 +35,8 @@ func frames(count:int=3)->void:
 func photo(label:String)->Image:
 	await frames();await RenderingServer.frame_post_draw
 	var captured:=root.get_texture().get_image()
-	check(captured.save_png(folder.path_join(label+".png"))==OK,"capture "+label)
+	if keep_images:check(captured.save_png(folder.path_join(label+".png"))==OK,"capture "+label)
+	else:check(not captured.is_empty(),"render "+label)
 	return captured
 func difference(before:Image,after:Image)->Dictionary:
 	var changed:=0;var sum:=0.0
@@ -83,6 +85,7 @@ func verify_headlamp()->void:
 func run()->void:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--viewmodel-evidence="):folder=argument.trim_prefix("--viewmodel-evidence=")
+		if not keep_images and argument.begins_with("--check-evidence-dir="):folder=argument.trim_prefix("--check-evidence-dir=")
 	folder=ProjectSettings.globalize_path(folder);DirAccess.make_dir_recursive_absolute(folder)
 	var environment:=Environment.new();environment.background_mode=Environment.BG_COLOR;environment.background_color=Color("556875")
 	environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;environment.ambient_light_color=Color("bdc7d2");environment.ambient_light_energy=.45

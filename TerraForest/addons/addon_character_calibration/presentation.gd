@@ -31,6 +31,9 @@ var gesture:RefCounted
 var _lower:=PackedInt32Array()
 var _upper:=PackedInt32Array()
 var _legs_settled:=false
+# Only the study action presenter opts in. A cut or new lower-body sample
+# already clears _legs_settled in record().
+var reuse_stationary_legs:=false
 var _older_arm:=Vector4.ZERO
 var _previous_arm:=Vector4.ZERO
 var _current_arm:=Vector4.ZERO
@@ -149,9 +152,11 @@ func show_frame(alpha:float,yaw:float,pitch:float,cam:Camera3D) -> void:
     if is_local and _figure:
         arm=_older_arm.lerp(_previous_arm,weight) if prior_pair else _previous_arm.lerp(_current_arm,weight)
     if arm.w>0.0:
-        if update:
+        upper_only=reuse_stationary_legs and _legs_settled and _three_equal
+        if update and not upper_only:
             for i in _lower:
                 shells[i].transform=a[i].interpolate_with(b[i],weight)
+            _legs_settled=reuse_stationary_legs and _still and _three_equal
         _figure.solve_hands(arm,local,_figure.parts.Pelvis.position,_figure.parts.Head.position,false,gesture)
     elif update:
         # A study action can change every draw even when the character
@@ -166,6 +171,6 @@ func show_frame(alpha:float,yaw:float,pitch:float,cam:Camera3D) -> void:
         _legs_settled=not is_local and _still and _figure and _figure.crouch_pose!=null
         if gesture and not is_local:gesture.pose_third(_figure,pitch)
     if _figure and _figure.human:
-        if gesture and arm.w>=.999:_figure.fit_skin(gesture.twist)
+        if gesture and arm.w>=.999:_figure.fit_skin(gesture.twist,upper_only)
         else:_figure.fit_skin(Transform3D.IDENTITY,upper_only)
     _applied=_still and not prior_pair

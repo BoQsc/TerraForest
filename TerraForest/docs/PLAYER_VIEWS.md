@@ -22,7 +22,8 @@ Shift, crouch with Ctrl and jump with Space. Adjust H01 under **Esc →
 Player**. That page includes hand pose, third person, motion interpolation,
 double-tick smoothing, ledge jump grace, eye height, sensitivity and lab
 FOV. The [yard shortcuts](../addons/addon_character_calibration/README.md)
-stay in the standalone yard. Return to Original to use tools or weapons.
+stay in the standalone yard. Use Original for weapons and for tools
+without the local study bake.
 The HUD and belt remain active. H01 attaches the selected mesh to its
 right hand. Climbing and swimming temporarily hide it without changing
 inventory. Face the ladder, hold **W** to climb, release to hang, use
@@ -31,6 +32,58 @@ to dive, **Space** to rise and **Shift** to swim faster. H01 has no
 weapon, excavation or placement animations or actions yet.
 See the [H01 controls and stairs report](../issues/h01-world-controls/README.md)
 for screenshots, test results and remaining differences.
+
+### World hand actions
+
+To try the [local action study](../issues/h01-world-controls/README.md#world-hand-actions)
+with the existing `.build/survivor-study.res`, start the editor build
+with game arguments `-- --player-view=lab --lab-study-survivor`. This
+selects the study human for this session. With just
+`-- --lab-study-survivor`, use the normal Player settings to compare
+the two views. The study bake is local and excluded from exports.
+Original remains the default. H01 and the installed human retain their
+existing capabilities.
+
+| World input | Study survivor |
+|---|---|
+| Left-click with empty hands | Punch within normal melee range |
+| Left-click with a tool | Strike, harvest, dig or tap the assembly tool. Hold to repeat. |
+| Right-click with the repair hammer | Repair a damaged target |
+| Right-click with build material | Place using the world inventory and point on success |
+| Left-click / right-click with the bucket | Scoop / pour from the selected slot. The fill line follows the exchange. |
+| Left-click with food, a bottle or reading material | Eat, drink or read. The stack changes once on completion. |
+| E | Reach to pick up a loose item or operate a door |
+| Tab, wheel, F | World inventory, toolbelt and headlamp |
+
+The blue water bottle is a single serving of sweetened lemon water.
+Fresh local study merchants start with ten bottles at three coins
+each. Existing merchant stock stays as saved. The bottle uses the food
+meter and restores five percentage points. A full meter rejects it.
+The bucket still transports world water. There is no thirst meter or
+bottle refill loop.
+
+**Esc → Player → First-person clipping protection** keeps local sleeves,
+hands and equipment visible against nearby surfaces. The normal mode
+changes their depth in the existing render. **Detailed first-person
+shadows** uses the separate hands camera. Both follow the active player's
+eye and lens. Neither mode changes a strike, its timing or its range.
+Disabling protection lets the world hide the tool during the same stroke.
+
+The [renderer](../addons/player_runtime/first_person_view.gd) accepts
+`first_person_parts()` and `first_person_parts_visible()` from a mounted
+character with separate arm meshes. The [binding](../addons/player_runtime/first_person_parts.gd)
+includes attached items. Swapping the visible mesh refreshes its material.
+Third person uses ordinary world depth, including when a shovel enters
+the ground. The gameplay ray still decides what a tool can hit.
+
+The standalone [study yard](../addons/addon_character_calibration/yard.study.tscn)
+has **Tab** to swap between tools and unlimited samples. This shortcut
+does not run in a game world. Read the
+[lab controls](../addons/addon_character_calibration/README.md) for the slots.
+In the local [grip trial](../issues/h01-world-controls/README.md#supply-grips),
+select **5** for dried berries. The right hand holds the edge of the
+original tray while the left takes a portion. Use **9** for the 05B
+empty hand and **Tab** then **2** to compare the fitted hatchet grip.
 
 ### Shared graphics preference
 
@@ -53,7 +106,7 @@ develop the lab character. Run [yard.tscn](../addons/addon_character_calibration
 with F6 for the course. Both the yard and a TerraForest world instantiate
 that same component. It owns [H01](../addons/addon_character_calibration/mannequin.gd),
 the [motor](../addons/addon_character_calibration/motor.gd), stance, foot
-and wall probes, arm solve, [interpolation](../addons/addon_character_calibration/presentation.gd),
+and H01 wall probes, arm solve, [interpolation](../addons/addon_character_calibration/presentation.gd),
 eye camera, first/third person and look sensitivity. The world does not
 instantiate the yard, fixtures, bench, instruments or another HUD. The
 Windows preset includes the player component and excludes the course.
@@ -86,7 +139,11 @@ enters an existing save.
 
 The original tool rig remains allocated for the existing item and combat
 interfaces. Lab hides the whole rig, disables its processing and prevents
-hidden attacks. Switching off releases H01, restores native contacts,
+hidden attacks. When a character supplies `action_presenter()`, the
+tool view forwards the selected item, receives a contact once per swing
+identity and routes completion or cancellation to the action owner.
+The character never edits a block, inventory or resource itself. Switching
+off cancels the presenter, releases H01, restores native contacts,
 the previous camera mode, the rig and its controls. The existing HUD
 keeps its own hints and interaction prompts. World entry fly-in and player feel controls
 belong to Original. Network prediction temporarily uses Original while it
@@ -121,6 +178,16 @@ Player controls are built from the installed IDs.
   Original is a script adapter for the existing native player and R11
   equipment. [ViewProvider](../addons/player_runtime/view_provider.gd)
   exposes its camera and equipment callbacks.
+* A character may return an [action presenter](../addons/addon_character_calibration/anatomy/world_actions.gd)
+  from `action_presenter()`. [Tool view](../addons/player_runtime/tool_view.gd)
+  binds its contact, finish and item-use signals to the existing host.
+  The character advances the visible action in `present(alpha, delta)`.
+  Report contact once with the starting identity, even if a long frame
+  crosses the impact time. Cancel before replacing the slot or model.
+  The host validates the slot, session, reach and target at contact. Only
+  the world can damage, grant, spend, place or transfer water. Without a
+  presenter a mounted scene keeps the original action restrictions.
+
 * For a new visual using the existing lab motor, set `player_visual_scene`
   to a Node3D that implements `apply_calibration_pose(sample)`. H01 remains
   the lab's dimensional reference. No extra player addon is needed.

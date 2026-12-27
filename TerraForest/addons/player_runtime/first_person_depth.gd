@@ -4,14 +4,36 @@ const SCALE=.01
 var active:=false
 var entries:Dictionary={}
 var materials:Dictionary={}
+var held_supplies:=false
+var _woodland:Shader
+
+# Woodland meshes also serve as in-hand stone and sprigs. Specialise only
+# the protected surface. The shared world shader, its textures and all
+# pickup instances keep their original code, parameters and depth.
+func _held_woodland(source:ShaderMaterial)->Material:
+	if not _woodland:
+		const START:="void vertex() {"
+		if not source.shader.code.contains(START):return source
+		_woodland=Shader.new()
+		_woodland.code=source.shader.code.replace(START,
+			"instance uniform float first_person_depth_scale = 1.0;\n"+START+"\n    Z_CLIP_SCALE = first_person_depth_scale;")
+	var copy:=source.duplicate() as ShaderMaterial
+	copy.shader=_woodland
+	copy.set_shader_parameter("wind_strength",0.)
+	materials[source]=copy
+	return copy
 
 func protected_material(source:Material)->Material:
-	if not source is BaseMaterial3D:return source
-	if not materials.has(source):
+	if materials.has(source):return materials[source]
+	if source is BaseMaterial3D:
 		var copy:BaseMaterial3D=source.duplicate()
 		copy.use_z_clip_scale=true;copy.z_clip_scale=SCALE
 		materials[source]=copy
-	return materials[source]
+		return copy
+	if held_supplies and source is ShaderMaterial and source.shader \
+			and source.shader.resource_path=="res://addons/world_ecosystem/woodland.gdshader":
+		return _held_woodland(source)
+	return source
 
 func register(node:GeometryInstance3D)->void:
 	if entries.has(node):return
@@ -41,7 +63,12 @@ func apply(node:GeometryInstance3D)->void:
 				if source==null:source=node.mesh.surface_get_material(surface)
 				node.set_surface_override_material(surface,protected_material(source))
 			else:node.set_surface_override_material(surface,source)
-	if original.override is ShaderMaterial and original.override.shader.code.contains("first_person_depth_scale"):
+	# Skinned hands supply shaders on their mesh surfaces. Only the local
+	# instance changes depth. The material and its joint uniforms stay shared.
+	var shader_material:=original.override as ShaderMaterial
+	if original.override==null and node is MeshInstance3D and node.mesh and node.mesh.get_surface_count():
+		shader_material=node.get_active_material(0) as ShaderMaterial
+	if shader_material and shader_material.shader and shader_material.shader.code.contains("first_person_depth_scale"):
 		node.set_instance_shader_parameter("first_person_depth_scale",SCALE if active else 1.0)
 
 func release(node:GeometryInstance3D)->void:
@@ -61,3 +88,4 @@ func dispose()->void:
 	for node:Variant in entries.keys():
 		if is_instance_valid(node):release(node)
 	entries.clear();materials.clear()
+	_woodland=null

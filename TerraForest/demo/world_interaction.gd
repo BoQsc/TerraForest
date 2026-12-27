@@ -66,11 +66,16 @@ func interact(game: Node) -> bool:
 	# Re-pick at the input event: the presentation cache is never authoritative.
 	var target:=hit(game)
 	if game.quests.rally.try_interact(target):remaining=0.0;return true
-	var handled: bool=game.trader.try_open(target) or game.corpse_loot.ui.try_open(target) or game.storage.try_open(target) or game.pack_storage.try_open(target) or game.doors.try_interact(target)
+	var handled: bool=game.trader.try_open(target) or game.corpse_loot.ui.try_open(target) or game.storage.try_open(target) or game.pack_storage.try_open(target)
+	if not handled and game.doors.try_interact(target):
+		handled=true
+		game.tool_view.reach_for(false)
 	var loose: Dictionary={} if handled else loose_target(game,target)
 	if not handled and loose.get("kind")=="pickup":
 		var result: Dictionary=game.pickups.collect_aimed(game.camera.global_position,pickup_end(game,target),game.player_hud.inventory,game._pickup_reachable)
-		if result.ok:game.player_hud.refresh()
+		if result.ok:
+			game.player_hud.refresh()
+			game.tool_view.reach_for(true)
 		game._show_lake_notice(result.reason);handled=true
 	if not handled and loose.get("kind")=="ground":
 		var origin: Vector3=game.camera.global_position
@@ -78,6 +83,7 @@ func interact(game: Node) -> bool:
 		if result.ok:
 			game.world_attack.durability.forget("cover:%d"%result.id)
 			game.player_hud.refresh()
+			game.tool_view.reach_for(true)
 		game._show_lake_notice(result.reason)
 		handled=true
 	remaining=0.0

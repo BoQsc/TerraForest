@@ -10,6 +10,50 @@ from run_godot_check import survivor_study_bake, arm_studio_bytes, loading_exper
 
 
 class CheckLauncherTests(unittest.TestCase):
+    def test_world_hands(self):
+        study = ["godot", "--script", "res://tests/world_player_actions.gd", "--", "--temporary",
+                 "--check-evidence-dir=a", "--isolated-render", "--lab-study-survivor", "--world-hands"]
+        allowed = dict(LIMITS, scratch=2424276047 + 32 * 2**20, reports=4314629325 + 12 * 2**20)
+        for flags in ([], ["--blocked-lab"], ["--world-frames"], ["--tree-only"],
+                      ["--items-only"], ["--bucket-only"], ["--traversal-only"], ["--yard-only"],
+                      ["--yard-only", "--pose-control"], ["--clearance-only"],
+                      ["--clearance-only", "--pose-control", "--world-frames"]):
+            self.assertEqual(loading_experiment_limits(study + flags), allowed)
+            self.assertEqual(planned_report_bytes(study + flags), 512 * 1024)
+        grip = study + ["--supply-grip"]
+        elevated = dict(allowed, scratch=allowed["scratch"] + 12 * 2**20)
+        rest = dict(elevated, scratch=elevated["scratch"] + 16 * 2**20)
+        for flags in (["--yard-only"], ["--yard-only", "--world-frames"], ["--items-only"],
+                      ["--items-only", "--world-frames"], ["--yard-only", "--grip-movie", "--world-frames"]):
+            self.assertEqual(loading_experiment_limits(grip + flags), elevated)
+            self.assertEqual(planned_report_bytes(grip + flags), 512 * 1024)
+            self.assertEqual(loading_experiment_limits(grip + flags + ["--rest-grip"]), rest)
+            self.assertEqual(planned_report_bytes(grip + flags + ["--rest-grip"]), 512 * 1024)
+            self.assertNotEqual(loading_experiment_limits(study + flags + ["--rest-grip"]), rest)
+        for flags in ([], ["--tree-only"], ["--yard-only", "--items-only"],
+                      ["--yard-only", "--grip-movie"], ["--items-only", "--grip-movie", "--world-frames"]):
+            self.assertNotEqual(loading_experiment_limits(grip + flags), elevated)
+            self.assertNotEqual(loading_experiment_limits(grip + flags + ["--rest-grip"]), rest)
+        for invalid in (["--headless"] + study, study + ["--gpu-profile"], study + ["--world-hands"],
+                        study + ["--world-frames", "--blocked-lab"], study + ["--yard-review"],
+                        study + ["--bucket-only", "--yard-only"], study + ["--blocked-lab", "--yard-only"],
+                        study + ["--pose-control"], study + ["--yard-only", "--world-frames", "--pose-control"],
+                        study + ["--clearance-only", "--items-only"], study + ["--pose-control", "--tree-only"],
+                        [v for v in study if v not in {"--temporary", "--isolated-render"}]):
+            self.assertNotEqual(loading_experiment_limits(invalid), allowed)
+        for name in ("toolbelt_cycle", "drop_key_standard", "first_person_protection",
+                     "first_person_parity", "first_person_world"):
+            replay = ["godot", "--script", "res://tests/" + name + ".gd", "--", "--temporary",
+                      "--check-evidence-dir=a", "--world-hands", "--isolated-render"]
+            self.assertEqual(loading_experiment_limits(replay + ["--no-captures"]), allowed)
+            self.assertNotEqual(loading_experiment_limits(replay), allowed)
+            self.assertNotEqual(loading_experiment_limits(replay + ["--no-captures", "--world-frames"]), allowed)
+        for name in ("physical_item_drops", "universal_item_drop", "player_survival", "trade_all_items",
+                     "player_view_selection", "character_calibration", "player_feel_trial",
+                     "attack_animation_timing", "attack_durability"):
+            self.assertEqual(loading_experiment_limits(["godot", "--headless", "--script", "res://tests/" + name + ".gd",
+                "--", "--temporary", "--check-evidence-dir=a", "--world-hands"]), allowed)
+
     def test_third_actions(self):
         study = ["godot", "--script", "res://tests/character_calibration.gd", "--", "--temporary",
                  "--check-evidence-dir=a", "--isolated-render", "--yard-review", "--survivor",

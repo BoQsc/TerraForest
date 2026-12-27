@@ -2,6 +2,7 @@
 extends Node
 # Local player host. The active addon drives movement and presentation.
 const Selection = preload("res://addons/player_runtime/view_selection.gd")
+const Supplies=preload("res://addons/player_runtime/held_supplies.gd")
 var selection := Selection.new()
 var feel: Selection.Provider
 var _rig_mode:int
@@ -129,11 +130,21 @@ func _carry(item:int)->void:
 	var scene:Node3D=game.character_driver
 	if scene==null or not scene.has_method("hold_item"):return
 	var mesh:Mesh
+	var actions:RefCounted=game.tool_view.presenter
+	if actions and not (item>=401 and item<=411):actions.show_fill(-1.)
 	if item>0:
 		var pickups:Node=game.pickups
+		if actions and Supplies.Items.placement_only(item):
+			scene.hold_item(0)
+			return
 		if pickups.item_catalog!=null:mesh=pickups.item_catalog.mesh_for(item)
+		if actions and Supplies.uses_item_rig(item):
+			Supplies.show_item(actions,item,mesh)
+			return
+		if actions and item>=401 and item<=411:item=401
 		if mesh==null:mesh=pickups.meshes.get(pickups.store_item(item))
 	scene.hold_item(item,mesh)
+	if actions and item==401:actions.show_fill(game.tool_view.water_fraction())
 
 func _enter_character(scene:Node3D)->void:
 	_saved_flight=game.fly
@@ -158,6 +169,11 @@ func _enter_character(scene:Node3D)->void:
 	scene.mount(game.player,not selection.settings_path.is_empty(),15)
 	if scene.has_method("configure_traversal"):
 		scene.configure_traversal(game.world_catalog.ladder.collection,_ladder_frame,game._player_water_depth,_swim_axis)
+	var source:RefCounted=scene.action_presenter() if scene.has_method("action_presenter") else null
+	if source:game.tool_view.bind_presenter(source)
+	else:
+		game.tool_view.cancel_attack()
+		game.tool_view.human.cancel_item_use()
 	_carry(game.equipped_tool)
 	_sync_character_fov()
 	scene.look_yaw=game.yaw
@@ -166,6 +182,7 @@ func _enter_character(scene:Node3D)->void:
 	game.water_camera.restore()
 	scene.view.environment=game.camera.environment
 	_bind_view(scene.view)
+	game.first_person_view.bind_character(scene)
 	_last_position=Vector3.INF
 	set_physics_process(true)
 
@@ -173,6 +190,8 @@ func _leave_character()->void:
 	set_physics_process(false)
 	var scene:Node3D=game.character_driver
 	game.character_driver=null
+	game.first_person_view.bind_character(null)
+	if game.tool_view.presenter:game.tool_view.bind_presenter(null)
 	_bind_view(game.camera)
 	scene.unmount()
 	scene.free()
@@ -315,7 +334,9 @@ func update(delta:float=0.0)->void:
 		if game.world_vehicle.driving and not game.camera.current:_bind_view(game.camera)
 		if scene.visible:
 			if not scene.view.current:_bind_view(scene.view)
-			scene.present(Engine.get_physics_interpolation_fraction())
+			if game.tool_view.presenter:scene.present(Engine.get_physics_interpolation_fraction(),delta)
+			else:scene.present(Engine.get_physics_interpolation_fraction())
+		elif game.tool_view.presenter:game.tool_view.presenter.cancel()
 		return
 	feel.update_camera(self,game,delta)
 

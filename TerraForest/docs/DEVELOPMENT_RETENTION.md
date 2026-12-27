@@ -277,6 +277,41 @@ Each run reserves 64 KiB for checks. With `--no-captures` reserve only the
 checks. Keep each receipt and matching views pinned until review, then
 archive them together under the same lifecycle as the right straight.
 
+### World hand actions
+
+The [gameplay integration](../issues/h01-world-controls/README.md#world-hand-actions)
+has one study allowance across all runs. The ceilings are 32 MiB above
+2,424,276,047 scratch bytes and 12 MiB above 4,314,629,325 report bytes.
+Use the protected launcher with `--world-hands` for the isolated
+`world_player_actions` replay and its listed inventory controls. Reserve
+512 KiB per receipt. Measured yard runs include 768 draw intervals in
+`pose.csv` and 504 fixed-camera intervals in `foreground.csv`. The
+`first_person_protection`, `first_person_world` and `first_person_parity`
+controls use `--world-hands --no-captures` to compare frames in memory.
+Their settings and test results stay inside the check receipt. Only
+`--world-frames` reserves scratch, up to
+1 MiB for `--clearance-only`, 4 MiB for `--yard-only` or 6 MiB for
+the other replays. Pin `.build/world-hands/<receipt>/` and the matching
+`reports/checks/<receipt>/` through review, then archive each pair
+together. Retain the log-only receipts and earlier failures with that
+review. The study uses an existing local survivor bake and temporary
+world data. Neither a saved world nor an export is required.
+
+The right-hand supply grip comparison adds up to 12 MiB to the scratch
+allowance above, only for `--supply-grip`. It shares the same 12 MiB
+reports ceiling and receipt lifecycle. Run with `--yard-only` for the
+eight grips or `--items-only` for the in-world checks. Add `--world-frames`
+to reserve 1 MiB for four yard contact sheets, 4 MiB with
+`--yard-only --grip-movie` for the gesture loop and side views, or
+1 MiB with `--items-only` for four world views of the berry grip. Omit `--world-frames`
+for the log-only comparison.
+
+The subsequent 05B hand rebuild has a further 16 MiB for captures,
+restricted to `--supply-grip --rest-grip`. It keeps the same report
+ceiling and retention. With `--world-frames` reserve 2 MiB for the
+yard comparison of empty, holding and unobstructed hands, 4 MiB for
+the yard movie or 1 MiB for the world sequence.
+
 ### Third-person action study
 
 The [study survivor action check](../issues/h01-world-controls/README.md#third-person-actions)

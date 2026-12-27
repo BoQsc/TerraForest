@@ -1958,6 +1958,274 @@ The additional movement replay took 2.86 µs per sleeve update. GPU
 clocks differed and the direct timings varied. This checkpoint is limited
 to the study yard. Repeat the comparison at matched load before promotion.
 
+#### Supply grips
+
+**27 December 2026 checkpoint. Visual and performance review remain open.**
+The study survivor's [right hand](../../addons/addon_character_calibration/anatomy/survivor_hands.gd)
+owns the current 05B pose and fitted hatchet grip. The bottle, grass and
+twig bundle use the axe mesh directly. Other holds rotate sections of
+05B, with the fitted grip's palm and thumb saddle. The
+[shared poses](../../addons/addon_character_calibration/anatomy/hand_standard.gd)
+and [item placements](../../addons/addon_character_calibration/anatomy/palm_item.gd)
+are separate. The host supplies the original item mesh. In the yard
+press **Tab**, try **1–8**, and left-click. Use **9** for empty hands,
+then **Tab** and **2** for the axe.
+
+| Local captures from the isolated Godot replay | Review |
+|---|---|
+| [Flat support](../../.build/world-hands/20261227T151305316162Z/food.webp) and [earlier grip](../../.build/world-hands/20261227T155614267403Z/food.webp) | Rejected. The flat palm and item obscured the hand. |
+| [Folded packet trial](../../.build/world-hands/20261227T164453258637Z/after-219.webp) and [stock tray](../../.build/world-hands/20261227T165511500300Z/food.webp) | Discarded the local replacement food meshes. The second view hides most fingers. |
+| [Checkpoint close-ups](../../.build/world-hands/20261227T165720125185Z/food.webp) and [eight gestures](../../.build/world-hands/20261227T170218298488Z/TerraForest-supplies.mp4) | The loop samples 256 frames at 20 Hz. Each use starts from a settled slot. Review the berry hold at 6.4 seconds, especially the two free fingers when the palm turns up. |
+| [World hold](../../.build/world-hands/20261227T170459343586Z/held-219.webp), [pinch](../../.build/world-hands/20261227T170459343586Z/pinch-219.webp), [recovery](../../.build/world-hands/20261227T170459343586Z/after-219.webp) | Same study human with the gameplay HUD. A stack debit used to restart the draw and [jump 255 mm](../../reports/checks/20261227T155948602828Z/console.log). [Retaining the attachment](../../reports/checks/20261227T160103714276Z/console.log) prevents the jump. |
+
+The [mesh check](../../tests/study_supply_grip.gd) compares topology,
+primary UVs, palm coverage, finger widths and joint lengths with the
+references. It checks contacts on principal surfaces, using an approximate
+envelope. A pass cannot judge the silhouette, pinch or weight of an item.
+The [yard](../../reports/checks/20261227T165834598992Z/console.log) checked
+37 items, including 29 additional inventory models. The
+[world replay](../../reports/checks/20261227T170459343586Z/console.log)
+passed 193 checks, including consumption and interrupted uses.
+
+**Performance exception for this checkpoint only.** Across the same
+864 ticks and camera sequence, [control A](../../reports/checks/20261227T160318779069Z/console.log)
+and [control B](../../reports/checks/20261227T160345630786Z/console.log)
+used 423 and 429 million cycles. The [checkpoint](../../reports/checks/20261227T165834598992Z/console.log)
+used 482 million, while first equips fell from 123 and 110 million to
+23 million. Total measured GPU time was 4164, 3887 and 3864 ms.
+Draw calls changed from 143022 to 143052, primitives from 430299968 to
+430341468, retained objects from 12 to 8 and peak memory from 217.48
+to 217.65 MB. The poses and visible work differ. Repeat the comparisons
+under matching load and check allocation counts before promotion.
+Original stays the default. The editor study still requires the local bake.
+
+Run from the Godot project with the study bake present. For the rack movie
+append `--world-frames --grip-movie`. For the world sequence replace
+`--yard-only` with `--items-only --world-frames`. The
+[capture limits](../../docs/DEVELOPMENT_RETENTION.md#world-hand-actions)
+apply to all runs.
+
+```powershell
+py -3 -B tools/run_godot_check.py world_player_actions --isolated-render --timeout 110 --require "failures=0" -- --world-hands --lab-study-survivor --supply-grip --rest-grip --yard-only
+```
+
+#### World hand actions
+
+**Local editor trial, 27 December 2026.** Original remains the normal
+player. The installed H01 and the earlier human can carry a mesh but
+lack these actions. The world used to reject both mouse buttons when
+the lab was mounted. In the [first](../../reports/checks/20261227T124913053542Z/console.log)
+and [second](../../reports/checks/20261227T125105233184Z/console.log) controls,
+Original felled a tree in three strikes and the mounted lab received
+zero contacts. The [first](../../reports/checks/20261227T130258209277Z/console.log)
+and [second](../../reports/checks/20261227T130342901525Z/console.log) item controls
+also left the lab unable to read or eat.
+
+**Try it.** Use the [world switch and controls](../../docs/PLAYER_VIEWS.md#world-hand-actions)
+with the existing local survivor bake. Face a nearby tree, select the
+hatchet and left-click. Change slot during windup, then repeat without
+interrupting. Check the bark at the strike, count wood and check wear.
+Try **E** on a door and on a loose pickup. Compare the same inventory
+after toggling Original. In [yard.study.tscn](../../addons/addon_character_calibration/yard.study.tscn),
+use **Tab** to swap racks. Try first person, **V**, then a second use.
+The yard samples are unlimited. A world spends its own inventory.
+
+| Captured in an isolated Godot desktop | What to check |
+|---|---|
+| [Real tree, 3.50 s](../../.build/world-hands/20261227T134837068701Z/harvest.webp) | Three strokes, the falling trunk and wood counter. [Contact](../../.build/world-hands/20261227T125423245074Z/lab-hit.webp) is frame 34 at 60 ticks per second. |
+| [Yard rack, 12.80 s](../../.build/world-hands/20261227T135316464234Z/supplies.webp) | Water, apple, bread, beans, berries, manual, letter, journal at normal speed. Both loops use 50 ms samples of the display in the deterministic replay. |
+| [Bottle carry](../../.build/world-hands/20261227T133223464747Z/held-230.webp), [sip](../../.build/world-hands/20261227T133223464747Z/using-230.webp) and [external view](../../.build/world-hands/20261227T135316464234Z/side-230.webp) | Check grip, spout and head tilt. A single serving of sweetened water restores five percentage points on the existing food meter. No thirst or refilling. |
+| [Pinch](../../.build/world-hands/20261227T133223464747Z/pinch-219.webp), [open manual](../../.build/world-hands/20261227T133223464747Z/lab-use-214.webp), [pickup](../../.build/world-hands/20261227T133223464747Z/pickup.webp) | The second hand takes a portion, supports the open pages or reaches with the other hand occupied. |
+| [Scoop](../../.build/world-hands/20261227T132758401251Z/scoop-tilt.webp), [full](../../.build/world-hands/20261227T132758401251Z/bucket-full.webp), [pour](../../.build/world-hands/20261227T132758401251Z/pour-tilt.webp) | Check the bail, the left palm under the bucket and the level on recovery. |
+| [Ladder](../../.build/world-hands/20261227T133002641689Z/climb-first-43.webp), [water](../../.build/world-hands/20261227T133002641689Z/swim-first-30.webp) | Check alternating palm contact, stopping on a rung and the forward stroke. The selected tool is hidden during traversal. |
+
+**Ownership.** The [host](../../addons/player_runtime/tool_view.gd)
+disconnects the presenter before returning control to R11. The
+[study presenter](../../addons/addon_character_calibration/anatomy/world_actions.gd)
+splits a long frame at contact and forwards an identity once. The existing
+world attack still selects the live target and resolves damage, drops
+and wear. [Item use](../../addons/player_runtime/world_item_use.gd) validates
+the held stack again on completion. The native water owner transfers
+liquid, including deferred transfers. The actor only displays the result.
+A successful door or pickup operation starts a cosmetic reach. Opening
+a full-screen menu retains the existing UI flow.
+
+The [replay](../../tests/world_player_actions.gd) uses actual game objects,
+a temporary world and isolated Godot input. Natural trunks use live
+residency. The mineral, concrete, door, ladder and finite lake are placed
+fixtures. It does not exercise a saved game, a network peer or an export.
+Run from the Godot project folder, one case at a time, within the
+[storage allowance](../../docs/DEVELOPMENT_RETENTION.md).
+
+```powershell
+py -3 -B tools/run_godot_check.py world_player_actions --isolated-render --timeout 300 --require "failures=0" -- --world-hands --lab-study-survivor
+```
+
+Append one of `--items-only`, `--bucket-only`, `--traversal-only`,
+`--yard-only` or `--clearance-only` for the other checks. The yard
+records 768 measured intervals in `pose.csv`. Add `--pose-control`
+to a yard replay to disable reuse of settled leg poses. On the clearance
+replay it disables foreground depth while preserving the motion.
+Only add `--world-frames` for an admitted visual review. Use
+`--tree-only --world-frames` or `--yard-only --world-frames` for the loops.
+Plain `--blocked-lab` asserts the historical failure for the original
+source at the start of the study.
+
+**World observations.** The [full replay](../../reports/checks/20261227T141626806044Z/console.log)
+recorded three contacts and eight wood (1, 1, 6), three wear points
+and one removed trunk for each player. After a mined block lost 30
+health the hammer restored 25. One iron strike yielded one ore. The
+shovel changed the terrain revision once, with one wear. A paid block
+used one wood. In chase view the hatchet hand travelled 39 cm and a
+single hit took ten health from concrete. The [bucket](../../reports/checks/20261227T132758401251Z/console.log)
+filled to one game unit and returned to zero with one slot revision
+per transfer. The [supply handoff](../../reports/checks/20261227T135833873957Z/console.log)
+spent nothing on an interrupted sip or a stale callback. Three complete
+uses in different views restored fifteen percentage points and emptied
+the stack. A [real ladder and lake](../../reports/checks/20261227T133002641689Z/console.log)
+exercised both camera modes. The idle hands stayed on their rungs,
+the swimmer moved 3.44 m and attacks stayed blocked in both states.
+
+**First-person visibility.** The earlier [clipped blade](../../.build/world-hands/20261227T140250635456Z/wall-contact.webp)
+was a rendering problem. The [discarded experiment](../../.build/world-hands/20261227T141734197416Z/wall-hit.webp)
+redirected the hand near the wall. That changed the swing, so the trial
+now leaves the authored motion alone. Approaching a surface does not
+lower the study survivor's arms. The reference mannequin keeps its
+original proximity demonstration. In third person, a tool can enter
+the material being struck. The world still checks the actual target.
+
+The [normal depth pass](../../addons/player_runtime/first_person_depth.gd)
+operates on just the local arm roots and attached meshes. With detailed
+shadows enabled, the existing hand camera instead follows the mounted
+eye. Compare the same 45th frame at 36.5 cm from concrete with
+[the pickup shader unprotected](../../.build/world-hands/20261227T143407649322Z/wall-contact.webp),
+[the protected blade](../../.build/world-hands/20261227T143831683879Z/wall-contact.webp)
+and [more room](../../.build/world-hands/20261227T143831683879Z/air-contact.webp).
+The HUD remains above the tool in every view.
+
+[Two](../../reports/checks/20261227T143047750517Z/console.log)
+[controls](../../reports/checks/20261227T143148707618Z/console.log)
+and the [rendered candidate](../../reports/checks/20261227T145146671128Z/console.log)
+matched 2,395 frames across six distances for the six tool motions.
+The camera-relative hatchet signatures were identical at both ranges.
+Two live hits spent one wear each. At frame 45 the blade still extended
+167 mm into the concrete. With the pose frozen, 112 pixels in the blade
+region changed against a hidden-tool frame without protection, 1,430
+with normal protection and 1,440 with detailed shadows. This checks
+coverage against the same surface, without requiring identical lighting.
+
+The [frozen frame with protection off](../../.build/world-hands/20261227T150522036218Z/depth-off.webp),
+[with normal protection](../../.build/world-hands/20261227T150522036218Z/depth-on.webp)
+and [with detailed shadows](../../.build/world-hands/20261227T150522036218Z/depth-detailed.webp)
+uses one camera and a single held pose. The first shader check passed
+motion and wear but still lost the blade. The pickup uses its own shader.
+The current check also measures visible blade pixels and tests the
+actual menu switches. A diagnostic initially expected a non-null
+material on a hidden proxy (`143521757720`), corrected in `143617057279`.
+
+**Protection cost.** Each `--yard-only` check measures two unchanged
+controls and ten groups in protected, control, control, protected order.
+The control runs the three earlier proximity rays, the candidate syncs
+local foreground meshes. Each batch times 4,096 calls separately from
+12 measured draws after six warm-up frames. Each file has 504 intervals.
+In each column the first value is the control and the second is protected.
+
+| Intervals | Median µs per call | Median thread cycles per call | Mean viewport CPU ms per frame | Mean GPU ms per frame |
+| --- | --- | --- | --- | --- |
+| [First](../../reports/checks/20261227T145521168089Z/foreground.csv) | 6.90 / 3.88 | 17,129 / 9,363 | 0.408 / 0.409 | 3.311 / 3.340 |
+| [Second](../../reports/checks/20261227T145629465140Z/foreground.csv) | 4.16 / 2.68 | 10,164 / 6,662 | 0.327 / 0.320 | 4.487 / 4.406 |
+| [Third](../../reports/checks/20261227T145845793159Z/foreground.csv) | 3.83 / 2.69 | 9,333 / 6,641 | 0.314 / 0.320 | 4.458 / 4.586 |
+
+The foreground update used fewer thread cycles in all 30 groups.
+Each draw had 165 calls and 494,206 primitives. One of 2,073,600 pixels
+passed the difference threshold on the open station. No additional
+nodes, resources, material variants or retained bytes appeared in
+the warmed batches. Peak Godot memory was 223.1 MB. These counters
+cannot count transient allocations. GPU times varied across repeats.
+In the [streaming replay](../../reports/checks/20261227T144433961470Z/console.log)
+the near strike took 48.7 M cycles versus 49.8 and 54.5 M in the
+controls above. The far strike took 48.2 M versus 44.1 and 46.9 M.
+No full-world cost conclusion or promotion follows from these checks.
+
+**Idle shadow camera.** With protection on and detailed shadows off,
+the study now leaves the disabled viewport's camera alone. The first
+detailed frame copies the active eye and lens. The original character
+retains its camera synchronization. In the log-only `--clearance-only`
+replay, each of eight batches calls the game renderer's update 2,048
+times on the frozen strike. Twelve subsequent draws measure the world
+separately. Per-run medians follow.
+
+| Receipt | µs per update | Thread cycles per update | Viewport CPU ms per frame | GPU ms per frame |
+| --- | --- | --- | --- | --- |
+| [Control 1](../../reports/checks/20261227T150220638454Z/console.log) | 9.07 | 22,583 | 1.490 | 5.468 |
+| [Control 2](../../reports/checks/20261227T150307360698Z/console.log) | 9.07 | 22,438 | 1.419 | 5.230 |
+| [Study 1](../../reports/checks/20261227T150402918990Z/console.log) | 4.32 | 10,445 | 1.406 | 5.143 |
+| [Study 2](../../reports/checks/20261227T150439716682Z/console.log) | 3.62 | 8,771 | 1.307 | 5.021 |
+
+All four runs drew 776 calls per frame and added no nodes or resources
+during the update loops. World streaming varied from 2.71 to 2.77 M
+primitives per frame. Process-wide changes during those loops ranged
+from −65 to +521 kB. Godot peak memory ranged from 674 to 679 MB.
+This establishes a local CPU saving. The world workload varied and
+transient allocation counts remain unknown. The detailed shadow check
+now captures its own hidden-tool reference immediately after the mode
+switch to avoid comparing lighting across the timing batches.
+The [final capture replay](../../reports/checks/20261227T150522036218Z/console.log)
+passed 179 checks. Without timing delays it reproduced the same 112,
+1,430 and 1,440 changed pixels in the blade region. The HUD clock and
+session identifiers differ across launches.
+
+The original view passed [protection](../../reports/checks/20261227T145350696005Z/console.log),
+[world](../../reports/checks/20261227T145428273197Z/console.log)
+and [lighting parity](../../reports/checks/20261227T145609261184Z/console.log).
+The [first shop comparison](../../reports/checks/20261227T145412257141Z/console.log)
+could not resolve furnishings. The fixture now registers the same
+models as the game. Substitute `first_person_protection` or
+`first_person_world` for the other checks.
+
+```powershell
+py -3 -B tools/run_godot_check.py first_person_parity --isolated-render --timeout 300 --require "failures=0" -- --world-hands --no-captures
+```
+
+**Measurement and follow-up.** The [first](../../reports/checks/20261227T134415551696Z/console.log)
+and [second](../../reports/checks/20261227T134448649434Z/console.log)
+unchanged timed yard controls used 357.81 and 362.51 million thread
+cycles. The [first candidate](../../reports/checks/20261227T134540239680Z/console.log)
+used 330.47 M. An [alternating control](../../reports/checks/20261227T134603939938Z/console.log)
+and [repeat candidate](../../reports/checks/20261227T134627405561Z/console.log)
+used 386.12 and 364.82 M. All 768 pose checksums matched, with 592
+active intervals, 127,568 calls and 381,776,352 primitives per run.
+The five runs added no nodes or resources after warm-up. Godot peak
+memory was about 216 MB. The retained measurement data was about
+238 kB. Viewport CPU totals ranged from 228 to 247 ms and GPU totals
+from 3,167 to 3,364 ms. The longest interval was 28.24 ms on a candidate
+and 33.67 ms on a control. Coarse thread CPU samples varied widely.
+There is evidence for reusing settled legs. Full frame stability and a
+cost win in a streaming world remain unproven. Blocked actions also did
+less work. Compare completed actions and track allocations, streaming,
+GPU work, visibility at oblique angles, moving targets, and camera and slot
+changes on a matching route before promotion. Automatic checks do not
+establish user approval of hand poses.
+
+**Retained corrections.** The first replay advanced presentation twice
+after an equipment change (`125318664102`). The fixed replay stops
+automatic updates while sampling. A separate [viewport input check](../../reports/checks/20261227T134200737876Z/console.log)
+lets Godot run both clocks. Item and traversal scripts initially failed
+to load (`130841236512`, `132154455585`). Early captures revealed a lid
+too near the lens, a low swim stroke and excessive wrist flexion.
+A full-meter check also depended on startup time (`131408364900`).
+The fixture now sets that precondition. Merchant checks first assumed
+a pre-apple catalog and then needed an explicit index type. The initial
+yard film exceeded its reservation and was rejected before writing.
+The 640-by-360 replay retained all 256 frames. The first pail check
+started on the supplies rack (`135710862954`). The corrected test
+selects tools explicitly. Previous captures and failed logs stay
+available under the corresponding 20261227 receipts.
+
+New code is 0BSD. Original gesture data, bottle geometry, icon and
+supply detail shapes are CC0-1.0, authored locally. Existing models,
+materials, hand fit and survivor art keep their original provenance.
+
 #### Third-person actions
 
 **Study yard snapshot, pending visual and cost review.** On 27 December 2026,
@@ -5371,7 +5639,8 @@ same completed routes at matching clocks, profile allocations, slope
 work, real travel and frame intervals. Verify turns and diagonal stair
 entries, more building layouts, busy doors, vehicle entry and exit,
 and exported installations. Review actual shoreline transitions and
-player-built ladders. Flight, equipment use and multiplayer prediction
-still require Original. Revisit item capability prompts
-with that integration. User review of feel and the particular staircase
+player-built ladders. Flight, firearms and multiplayer prediction
+still require Original. Tools and supplies are available in the
+[local world action trial](#world-hand-actions). Review prompts before
+any wider rollout. User review of feel and the particular staircase
 remains open. See [the player guide](../../docs/PLAYER_VIEWS.md).

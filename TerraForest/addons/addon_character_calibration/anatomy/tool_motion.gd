@@ -119,7 +119,7 @@ func advance(c:Node,dt:float)->void:
 	elapsed+=dt
 	if _hold:elapsed=minf(elapsed,contact)
 	if item!=c.held_item or not c.body.human or _full_body!=c.third or _full_body==c.body.local_view \
-			or (not _full_body and (not c.hands or c.body.reach<.999)) or c.player.swimming or c.player.climbing:
+			or (not _full_body and (c.body.reach<.999 or (not c.hands and not c.action_presenter()))) or c.player.swimming or c.player.climbing:
 		cancel(c)
 		return
 	if elapsed>=duration-.000001:

@@ -6,6 +6,27 @@ const SALVAGE={"224":preload("res://addons/player_runtime/art/salvage/224.svg"),
 static var atlas: ImageTexture
 static var regions: Dictionary={}
 static var bucket_icon:ImageTexture
+static var bottle_icon:ImageTexture
+
+# Original CC0-1.0 vector tile. Rasterize once on first use like the pail.
+static func _bottle()->Texture2D:
+	if bottle_icon==null:
+		var image:=Image.new()
+		var vector:="""<svg width="128" height="128" xmlns="http://www.w3.org/2000/svg">
+<g transform="rotate(18 64 64)" stroke="#162b35" stroke-width="3" stroke-linejoin="round">
+<path fill="#317f90" d="M53 28h22v7l9 9 2 7v61q0 7-7 7H49q-7 0-7-7V51l2-7 9-9Z"/>
+<path fill="#d2dfd8" d="M58 19V8h12v11Z"/>
+<path fill="#1c4153" d="M51 19h26v12H51Z"/>
+<path fill="#f3c556" stroke="none" d="M52 22h24v4H52ZM43 63h42v22H43Z"/>
+<path fill="#f5efdd" stroke="none" d="M43 66h42v16H43Z"/>
+<path fill="#164359" stroke="none" d="M44 106h40v7l-4 4H48l-4-4Z"/>
+<path d="M44 55h40M44 95h40" stroke="#154d61"/>
+<path d="M57 39l-8 9v54" stroke="#bce6e2" fill="none" opacity=".6" stroke-width="4"/>
+</g></svg>"""
+		if image.load_svg_from_string(vector)!=OK:return null
+		bottle_icon=ImageTexture.create_from_image(image)
+	return bottle_icon
+
 static func texture(key: Variant) -> Texture2D:
 	var pack_icon: Texture2D=preload("res://addons/structures/pack_registry.gd").icon(key)
 	if pack_icon!=null: return pack_icon
@@ -19,6 +40,7 @@ static func texture(key: Variant) -> Texture2D:
 	if str(key)=="222":return preload("res://addons/player_runtime/art/explosive_barrel.svg")
 	if str(key)=="220":return preload("res://addons/player_runtime/art/coal.svg")
 	if str(key)=="229":return preload("res://addons/player_runtime/art/consumables/apple.svg")
+	if str(key)=="230":return _bottle()
 	if str(key) in preload("res://addons/structures/mine_rail_catalog.gd").PARTS.values():return preload("res://addons/player_runtime/art/mine_rail.svg")
 	if str(key)=="213":return preload("res://addons/player_runtime/art/lockpick.svg")
 	if str(key)=="601":return preload("res://addons/player_runtime/art/coins.svg")

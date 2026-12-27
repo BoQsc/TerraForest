@@ -24,13 +24,14 @@ static func hand_span(item:int,packed:bool)->float:
 		205,224,225,226,227:return .14
 		601:return .098
 		229:return .12
+		230:return .18
 		_:return .17
 
 static func model(item:int)->Mesh:
 	if _models.has(item):return _models[item]
 	var result:Mesh
 	match item:
-		0,220,224,225,229,601:
+		0,220,224,225,229,230,601:
 			result=new()._build(item)
 		226,227:
 			result=preload("res://addons/player_runtime/salvage_mesh.gd").mesh(item)
@@ -51,12 +52,13 @@ func _build(item:int)->ArrayMesh:
 		224:_offcuts()
 		225:_cloth()
 		229:_apple()
+		230:_bottle()
 		601:_coins()
 	_surface.generate_normals()
 	var material:=StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo=true
 	material.vertex_color_is_srgb=true
-	material.roughness=.46 if item in [224,601] else .9
+	material.roughness=.46 if item in [224,230,601] else .9
 	material.metallic=.42 if item in [224,601] else 0
 	_surface.set_material(material)
 	return _surface.commit()
@@ -112,6 +114,24 @@ func _pouch()->void:
 		var tail:=Vector3(.043*side,-.074+.014*side,.075)
 		var pose:=Transform3D(Basis(Quaternion(Vector3.UP,tail.normalized())),start)
 		_profile(pose,_circle(6),[[0,.006,cord],[tail.length(),.006,cord],[tail.length()+.016,.009,gold]],gold)
+
+# Original CC0-1.0 sport bottle with a narrow open drinking spout. One
+# opaque surface, a dark foot, two grip rings and a lemon-coloured band.
+func _bottle()->void:
+	var resin:=Color("277b8a")
+	var shade:=Color("15536b")
+	var grip:=Color("174356")
+	var trim:=Color("f8c857")
+	var base:=Transform3D(Basis.IDENTITY,Vector3(0,-.17,0))
+	_profile(base,_circle(20),[
+		[0,.023,grip],[.004,.027,grip],[.012,.027,shade],[.015,.026,resin],
+		[.021,.021,shade],[.026,.019,resin],[.106,.019,resin],[.113,.020,shade],
+		[.117,.025,trim],[.128,.025,Color("f4edcf")],[.131,.024,trim],
+		[.134,.022,Color("3796a0")],
+		[.139,.017,resin],[.143,.016,shade],[.144,.019,grip],[.150,.019,grip,.045],
+		[.154,.019,trim],[.157,.017,grip],[.158,.009,grip],[.172,.009,Color("ece7d3")],
+		[.175,.010,Color("e0d9bd")],[.178,.010,Color("fff9e3")],[.178,.006,Color("c4bdab")],
+		[.172,.006,Color("28363a")]],Color("10232a"))
 
 func _apple()->void:
 	# A shallow dimple, five lobes, bent stem and folded leaf.

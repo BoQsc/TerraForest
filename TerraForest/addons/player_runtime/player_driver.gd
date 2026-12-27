@@ -105,7 +105,7 @@ func item_hint(item:int)->String:
 	if _ground_available(game,item):return title+" | Right click to place"+(" using 1 wood" if item==210 else "")+" | G drop"
 	if item in game.world_attack.TOOLS and game.world_attack.action_request.is_valid():
 		return title+" | Hold left to gather"+(" | Right click to repair" if item==3 else "")+" | G drop"
-	if item in hud.Consumables.ITEMS:return title+" | Left click to "+("read" if hud.Consumables.ITEMS[item].xp>0 else "eat")+" | G drop"
+	if item in hud.Consumables.ITEMS:return title+" | Left click to "+hud.Consumables.verb(item)+" | G drop"
 	return title+" | No toolbelt action in co-op | G drop"
 func refresh_authority_ui()->void:
 	var game:Node=_game.get_ref() if _game!=null else null

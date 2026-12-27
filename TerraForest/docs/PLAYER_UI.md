@@ -19,6 +19,12 @@ stay in the yard. **Human survivor (off for H01)** swaps the character
 while keeping the current camera and held item. The yard's **P** shortcut
 saves the same preference. See [controls and limits](PLAYER_VIEWS.md).
 
+**Esc → Player → First-person clipping protection** applies to Original
+and to the [local study survivor](PLAYER_VIEWS.md#world-hand-actions).
+It keeps the arms and held item visible at close range. The optional
+**Detailed first-person shadows** setting uses a second camera.
+Neither setting changes the swing or tool range.
+
 **Esc → Addons → Planned deprecations** lists the older implementations.
 **Use Original** returns to the installed R11 human. **Pistol trial
 settings** opens the current effects page and leaves the player selection

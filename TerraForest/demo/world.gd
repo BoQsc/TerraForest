@@ -670,7 +670,7 @@ func _ready() -> void:
 		zombies.invalidate_navigation(bounds))
 	lakes.interaction_finished.connect(_show_lake_notice)
 	lakes.bucket_completed.connect(func(slot:int):
-		if player_hud.active_slot==slot:player_hud.equip_inventory(slot);tool_view.swing()
+		if player_hud.active_slot==slot:_show_bucket_transfer(slot,_queued_pour)
 		else:player_hud.refresh())
 	lakes.name = "Lakes"
 	lakes.terrain = terrain
@@ -1414,14 +1414,18 @@ func _unhandled_input(event: InputEvent) -> void:
 				Mouse.set_mode(self,Input.MOUSE_MODE_VISIBLE if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED)
 		return
 	if session_menu.developer and model_tool.active and object_inspector.enabled and event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT] and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:return
-	# The original held-item rig is suspended while a standalone character
-	# is mounted. Do not start an invisible swing, shot or placement.
-	if character_driver==null:
+	# A mounted character must supply its own visible action clock. Weapon
+	# input and developer gestures remain with the original presentation.
+	if character_driver==null or _mounted_actions():
 		if object_placement.handle_input(event):return
-		if not session_menu.developer and combat.handle_input(event):return
+		if character_driver==null and not session_menu.developer and combat.handle_input(event):return
 	elif event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
 		if event.pressed and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
-			_show_lake_notice("Switch to Original to use held items")
+			if session_menu.developer:_show_lake_notice("Switch to Original to use developer tools")
+			elif equipped_tool in combat.WEAPONS:_show_lake_notice("Weapons require Original")
+			elif tool_view.presenter and tool_view.presenter.has_method("unavailable_hint"):
+				_show_lake_notice(tool_view.presenter.unavailable_hint())
+			else:_show_lake_notice("Switch to Original to use held items")
 		return
 	if not session_menu.developer and equipped_tool>=401 and equipped_tool<=411 and event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT] and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
 		if event.pressed and _model_edit_available():
@@ -1434,7 +1438,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif event.button_index==MOUSE_BUTTON_RIGHT and not lakes.water.raycast_surface(start,end).hit and not lakes.water.raycast_vacancy(start,end).hit:
 				_show_lake_notice("Aim at nearby terrain or water to pour");return
 			var result:Dictionary=lakes.bucket(start,end,event.button_index==MOUSE_BUTTON_RIGHT,player_hud.inventory,player_hud.active_slot,player_hud.inventory.snapshot().revision)
-			if result.ok:player_hud.equip_inventory(player_hud.active_slot);tool_view.swing()
+			if result.get("pending",false):_queued_pour=event.button_index==MOUSE_BUTTON_RIGHT
+			if result.ok:_show_bucket_transfer(player_hud.active_slot,event.button_index==MOUSE_BUTTON_RIGHT)
 			_show_lake_notice(result.reason)
 		return
 	if not session_menu.developer and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
@@ -1550,7 +1555,7 @@ func _update_edit(delta: float) -> void:
 	if world_editor_active():
 		world_editor.step(delta)
 		return
-	if character_driver!=null or player_view.overview or player_view.entry.blocks_actions():
+	if (character_driver!=null and not _mounted_actions()) or player_view.overview or player_view.entry.blocks_actions():
 		pointer.hide();terrain.set_brush_active(false);return
 	if not session_menu.developer:
 		if input_vector!=Vector3.ZERO:terrain.note_interaction()
@@ -2143,8 +2148,18 @@ func _remove_inventory_model(history: RefCounted, collection: Node3D, identity: 
 func _sync_tool_visibility()->void:
 	tool_view.visible=character_driver==null and not world_vehicle.driving and (player_view.active or (not session_menu.visible_ui() and not player_hud.inventory_open))
 
+# The water owner may finish after occupancy data arrives. Remember the
+# accepted direction even on consecutive scoops or partial transfers.
+var _queued_pour:=false
+func _show_bucket_transfer(slot:int,pouring:bool)->void:
+	player_hud.equip_inventory(slot)
+	tool_view.bucket_use(pouring)
+
+func _mounted_actions()->bool:
+	return tool_view.presenter!=null and not session_menu.developer and equipped_tool not in combat.WEAPONS and tool_view.presenter.available()
+
 func _model_edit_available(allow_pending:bool=false) -> bool:
-	return character_driver==null and _on_foot_available(allow_pending)
+	return (character_driver==null or _mounted_actions()) and _on_foot_available(allow_pending)
 
 func _on_foot_available(allow_pending:bool=false) -> bool:
 	if world_editor_active():return false
@@ -2160,7 +2175,9 @@ func _interact_on_foot()->void:
 	if world_vehicle.enter(self):
 		_clear_motion();_show_lake_notice("Trader ride · E asks to stop" if world_vehicle.passenger!=null else "Driving · E exit · Space brake");return
 	var collected:Dictionary=pickups.collect_near(player.global_position+Vector3(0,.5,0),player_hud.inventory,_pickup_reachable)
-	if collected.ok:player_hud.refresh()
+	if collected.ok:
+		player_hud.refresh()
+		tool_view.reach_for(true)
 	_show_lake_notice(collected.reason)
 
 func _vehicle_interaction_available() -> bool:
