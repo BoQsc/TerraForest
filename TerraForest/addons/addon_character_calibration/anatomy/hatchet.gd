@@ -44,14 +44,62 @@ static func attachment(span:float)->Transform3D:
 	var fitted:=Grip.seat()*Basis(Vector3.RIGHT,BLADE_TURN)*axes.scaled(Vector3.ONE*LENGTH/span)
 	return Transform3D(fitted,SOCKET-fitted*GRIP)
 
+# Exchange only the model in the fitted hand. Shaft centres were measured
+# on the existing pickup meshes with authoring/lab_survivor/tool_sections.gd.
+# XYZ is the seat in pickup space. W is the full length in metres.
+const HANDLES:={
+	1:Vector4(-.012,.045,0,.665),
+	3:Vector4(0,-.008,0,.382),
+	4:Vector4(0,-.042,0,.320),
+	5:Vector4(.020,.041,0,.740),
+	6:Vector4(.0005,-.024,-.0005,.400),
+	401:Vector4(0,.220,0,.325),
+}
+
+static func shaft_frame()->Basis:
+	return Grip.seat()*Basis(Vector3.RIGHT,BLADE_TURN)*Basis(Vector3.UP,Vector3.LEFT,Vector3.BACK)
+
+static func rack_attachment(item:int,span:float)->Transform3D:
+	if item==2:return attachment(span)
+	var fit:Vector4=HANDLES[item]
+	var frame:=shaft_frame()
+	if item==3:frame=frame*Basis(Vector3.UP,.46)
+	if item==5:frame=frame*Basis(Vector3.UP,2.62)
+	if item==401:
+		# The bail runs across the top. Hang the pail below the closed
+		# fingers, with the back of the hand facing up.
+		var up:=Vector3.BACK.slide(frame.y).normalized()
+		frame=Basis(frame.y,up,frame.y.cross(up))
+	frame=frame.scaled(Vector3.ONE*fit.w/span)
+	return Transform3D(frame,SOCKET-frame*Vector3(fit.x,fit.y,fit.z))
+
 var breath:=0.
 var run:=0.
 var lag:=0.
 var moving:=0.
 var brake:=0.
 var momentum:=0.
+var bail:=false
+var lean:=0.
+var draw_time:=0.
+var draw_span:=.32
+var air_time:=0.
+var lift:=0.
+var landing:=0.
+var _settle:=0.
+var _at_touchdown:=0.
 
-func reset()->void:
+func reset(item:=2,draw:=false)->void:
+	bail=item==401
+	# The near end of the hammer head and the scoop otherwise extend
+	# through the right edge. Pitch the entire grip, never the shaft alone.
+	lean=.32 if item==3 else (.155 if item==5 else 0.)
+	draw_span=.45 if item==6 else .32
+	draw_time=draw_span if draw else 0.
+	air_time=0.
+	lift=0.
+	landing=0.
+	_settle=0.
 	breath=0.
 	run=0.
 	lag=0.
@@ -59,7 +107,7 @@ func reset()->void:
 	brake=0.
 	momentum=0.
 
-func advance(dt:float,speed:float,step:float)->void:
+func advance(dt:float,speed:float,step:float,grounded:=true)->void:
 	# Let the head trail the hand, then carry briefly past it at a stop.
 	# All blends are in seconds. Only the player's gait drives the swing.
 	breath=fmod(breath+1.65*dt,TAU)
@@ -70,6 +118,21 @@ func advance(dt:float,speed:float,step:float)->void:
 	brake=lerpf(brake,momentum,1.-exp(-dt*18.))
 	run=lerpf(run,smoothstep(3.,8.,speed),1.-exp(-dt*7.))
 	lag=lerpf(lag,step,1.-exp(-dt*12.))
+	draw_time=maxf(0.,draw_time-dt)
+	# Follow actual takeoff and landing. A longer fall can hold the
+	# float pose, without replaying a fixed-duration jump on every stair.
+	if not grounded:
+		air_time+=dt
+		lift=-.021*smoothstep(0.,.11,air_time)+.046*smoothstep(.12,.43,air_time)
+	elif air_time>0. or _settle>0.:
+		if air_time>0.:
+			landing=smoothstep(.08,.38,air_time)
+			_at_touchdown=lift
+			air_time=0.
+			_settle=.34
+		_settle=maxf(0.,_settle-dt)
+		var t:=.34-_settle
+		lift=lerpf(_at_touchdown,-.037*landing,smoothstep(0.,.105,t))*(1.-smoothstep(.105,.32,t))
 
 func wrist(side:float,beat:float)->Transform3D:
 	if side<0.:
@@ -79,12 +142,24 @@ func wrist(side:float,beat:float)->Transform3D:
 		return Transform3D(Basis(across,fingers,across.cross(fingers)),low)
 	var inhale:=sin(breath)
 	var drive:=lerpf(beat,lag,.42)*(1.+run)*(1.+.092*run)
-	var lift:=beat*beat-.4*absf(beat)
+	var rise:=beat*beat-.4*absf(beat)
 	var palm:=Vector3(.217,-.129,-.148)
 	palm+=Vector3(.0011,.0023,-.0012)*inhale
 	palm+=Vector3(.015,-.019,-.007)*run+Vector3(-.008,-.024,-.032)*brake
-	palm+=Vector3(-.007,.006,-.009)*drive+Vector3(.003,.010,-.002)*lift
-	var handle:=Vector3(.31+.055*run+.027*lag,1.,.16-.129*run-.046*lag-.126*brake+.012*inhale).normalized()
+	palm+=Vector3(-.007,.006,-.009)*drive+Vector3(.003,.010,-.002)*rise
+	var lower:=0.
+	if draw_time>0.:
+		var u:=1.-draw_time/draw_span
+		lower=1.-smoothstep(0.,.8,u)-.047*smoothstep(.51,.8,u)*(1.-smoothstep(.8,1.,u))
+		palm+=Vector3(.053,-.246,.039)*lower
+	palm.y+=lift
+	if bail:
+		var fingers:=Vector3(-.44,-.055+.014*drive,-.90).normalized()
+		var across:=fingers.cross(Vector3.UP).normalized()
+		return Transform3D(Basis(across,fingers,across.cross(fingers)),palm+Vector3(-.040,.095,-.125))
+	palm.y+=.084*lean
+	var tilt:=.16-lean-.129*run-.046*lag-.126*brake+.012*inhale
+	var handle:=Vector3(.31+.055*run+.027*lag+.18*lower,1.,tilt-.55*lower-2.*lift).normalized()
 	var edge:=Vector3(-1.005+.036*lag-.024*run,0,-1).slide(handle).normalized()
 	var basis:=Basis(-handle,edge,edge.cross(handle))
 	# Aim the socket at the carry target before solving the arm's reach.

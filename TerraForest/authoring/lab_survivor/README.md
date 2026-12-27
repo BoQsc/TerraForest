@@ -12,6 +12,15 @@ existing TerraForest hatchet. After changing the hand or handle, recheck
 the [pad contact and trail](../../issues/h01-world-controls/README.md#hatchet-palm-and-fingertip-contact)
 and [thumb tip in grey and first person](../../issues/h01-world-controls/README.md#hatchet-thumb-tip).
 
+The [yard tool poses](../../issues/h01-world-controls/README.md#shared-tool-poses)
+reuse that hand bake, skin and the existing TerraForest pickup meshes.
+[tool_sections.gd](tool_sections.gd) measures actual handle sections for
+the seats in [hatchet.gd](../../addons/addon_character_calibration/anatomy/hatchet.gd).
+The new motion and gesture data are original CC0-1.0 work by TerraForest
+contributors with OpenAI Codex. The code is 0BSD. The previous player
+supplies timing references in the check suite. Its geometry, skin and
+animation tracks are never imported into the study hand.
+
 The moving eyes revision uses new original CC0-1.0 globe and eyelid
 geometry and motion authored for this survivor by TerraForest contributors
 with OpenAI Codex. The procedural iris uses the existing portrait as a

@@ -126,7 +126,7 @@ func change_model(use_human:bool) -> bool:
     if body.survivor_library==Figure.STUDY:
         if use_human and not study_hands:
             study_hands=load("res://addons/addon_character_calibration/anatomy/survivor_hands.gd").new(body)
-        if held_item==2:hold_item(held_item,held_visual.mesh)
+        if held_item!=0:hold_item(held_item,held_visual.mesh)
     return true
 
 # A host may lock its lens. Keep the yard's own preference untouched.
@@ -263,6 +263,9 @@ func look(relative:Vector2) -> void:
     look_pitch=clampf(look_pitch-deg_to_rad(relative.y*sensitivity),deg_to_rad(-86),deg_to_rad(83))
 
 func reset_pose() -> void:
+    # A station warp already raises both arms. Don't replay the previous
+    # station's equip, stop or landing on top of that transition.
+    if body.carry_pose:body.carry_pose.reset(held_item)
     body.stride=0.0
     body.reach=0.0
     body.foot_y=[0.0,0.0]
@@ -383,8 +386,10 @@ func present(alpha:float,carry_delta:float=-1.) -> void:
     if not presentation.valid: return
     if body.carry_pose and body.gripping and not third and body.reach>0.:
         var dt:=get_process_delta_time() if carry_delta<0. else carry_delta
-        body.carry_pose.advance(dt,player.stride_speed,body.arm_state.y)
+        body.carry_pose.advance(dt,player.stride_speed,body.arm_state.y,player.supported or not study_hands.shared_carry)
         presentation.invalidate_pose()
+    if presentation.gesture:
+        presentation.gesture.advance(self,get_process_delta_time() if carry_delta<0. else carry_delta)
     var weight:=presentation.phase(alpha,_ticks,soften_double_ticks) if interpolate_motion else 1.0
     _ticks=0
     presentation.show_frame(weight,look_yaw,look_pitch,view)

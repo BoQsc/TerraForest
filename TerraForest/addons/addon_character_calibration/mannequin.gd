@@ -67,6 +67,8 @@ var _trousers:=false
 var plant_boots:=false
 const STUDY_TROUSERS:="res://authoring/lab_survivor/lower.gdshader"
 var _study_cloth:ShaderMaterial
+const STUDY_JOINT:="res://authoring/lab_survivor/joint.gdshader"
+var _view_sleeve:=false
 var study_gait:=false:
     set(enabled):
         study_gait=enabled
@@ -254,6 +256,14 @@ func _set_survivor_surfaces(enabled:bool,reference_parts:Dictionary) -> bool:
         for key in parts:
             _reference[key]=reference_parts[key].mesh
         if gripping:_reference.HandR=_open_hand
+        # Old study bakes embed the earlier joint shader. Refresh it in
+        # memory once, retaining the shared material and draw batching.
+        # Only the player's instance supplies a nonzero sleeve offset.
+        if survivor_library==STUDY and FileAccess.file_exists(STUDY_JOINT):
+            var joint:Shader=models.UpperArmR.surface_get_material(0).shader
+            var source:=FileAccess.get_file_as_string(STUDY_JOINT)
+            if joint.code!=source:joint.code=source
+            _view_sleeve=true
         _left_eye=_attach_eye(models,"EyeL",1)
         _right_eye=_attach_eye(models,"EyeR",-1)
         _eye_rng=RandomNumberGenerator.new()
@@ -295,7 +305,7 @@ func _fit_study_cloth() -> void:
 
 # Drive only the visible pose, after interpolation. The elbow markers and
 # palm/tool transforms themselves stay identical when switching to H01.
-func fit_skin() -> void:
+func fit_skin(lead:=Transform3D.IDENTITY) -> void:
     # Anchor the base of the survivor's continuous head mesh to the actual
     # vest after interpolation, including the first-person shoulder offset.
     var torso:Transform3D=parts.Torso.transform
@@ -314,6 +324,11 @@ func fit_skin() -> void:
     parts.Head.set_instance_shader_parameter(&"collar_pose",Vector4(pivot.y,pivot.z,up.y,up.z))
     _fit_arm(parts.UpperArmL,parts.ForearmL,parts.HandL,Vector3.LEFT,torso.basis)
     _fit_arm(parts.UpperArmR,parts.ForearmR,parts.HandR,Vector3.RIGHT,torso.basis)
+    if local_view and _view_sleeve:
+        var centre:Vector3=lead*parts.Neck.position
+        var half:=lead.basis.x*(S.SPAN*.5)
+        _fit_seam(parts.UpperArmL,centre-half)
+        _fit_seam(parts.UpperArmR,centre+half)
     if _trousers:
         var cloth:MeshInstance3D=parts.Pelvis
         cloth.set_instance_shader_parameter(&"left_thigh",parts.ThighL.basis.y)
@@ -333,6 +348,9 @@ static func _fit_boot(boot:MeshInstance3D,shin:Vector3,floor_y:float,neutral:flo
     var swing:=-weight*minf((4.6 if stairs else 3.35)*lift,.42*smoothstep(.06,.68,shin.z))
     boot.set_instance_shader_parameter(&"foot_angles",Vector2(roll*weight,swing))
     return Vector4(shin.x,shin.y,shin.z,swing)
+
+static func _fit_seam(sleeve:MeshInstance3D,origin:Vector3) -> void:
+    sleeve.set_instance_shader_parameter(&"sleeve_root",(origin-sleeve.position).dot(sleeve.basis.y))
 
 func _fit_arm(sleeve:MeshInstance3D,elbow:Node3D,hand:MeshInstance3D,out:Vector3,chest:Basis) -> void:
     # The elbow frame has an arbitrary roll about its length. Start from
@@ -533,6 +551,9 @@ func t_pose() -> void:
 func first_person(value:bool) -> void:
     if local_view==value: return
     local_view = value
+    if _view_sleeve and not value:
+        parts.UpperArmL.set_instance_shader_parameter(&"sleeve_root",0.)
+        parts.UpperArmR.set_instance_shader_parameter(&"sleeve_root",0.)
     if human:
         if value:_reset_neck()
         _left_eye.visible=not value
@@ -822,18 +843,28 @@ static func _shoulders(hip:Vector3,rest:Vector3,goal:Vector3) -> Vector3:
     var radius:=sqrt(maxf(0.0,spine*spine-along*along))
     return hip+axis*along+Vector3(0,-axis.z,axis.y)*radius
 
+static func level_shoulder(duck:float) -> Vector3:
+    return Vector3(0,S.SHOULDER-.68*duck,.125*1.69-.055*duck)
+
+# Aim the upper arm from the chest to the optical elbow. Only the
+# sleeve fabric absorbs the difference in reach.
+static func sleeve_anchor(socket:Vector3,elbow:Vector3) -> Vector3:
+    return elbow+(socket-elbow).normalized()*S.ARM
+
 # Solve once for the physics packet and again at the existing render time
 # from the interpolated controls and latest look. The second solve updates
 # only the visible upper body. It cannot change physics samples or anchors.
-func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=false) -> void:
+func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=false,gesture:RefCounted=null) -> void:
     var duck:=state.x
     var amount:=state.w
     var profile:RefCounted=carry_pose if gripping else empty_pose
     if not human or swimming or climbing:profile=null
+    if gesture and amount<.999:gesture=null
+    if gesture and not profile:profile=gesture.rest
     # Keep gait in the actual pelvis and legs. The virtual upright hip
     # supplies a stable shoulder arc while the raised arms are in view.
     var upright:=Vector3(0,S.HIP-.62*duck,hip.z)
-    var rest:=Vector3(0,S.SHOULDER-.68*duck,.125*1.69-.055*duck)
+    var rest:=level_shoulder(duck)
     var centre:=eye*WRIST_CENTRE
     var shoulder:=(rest+hip-upright).lerp(_shoulders(upright,rest,centre),amount)
     var base:=shoulder+(hip-shoulder).limit_length(.489)
@@ -841,45 +872,69 @@ func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=
     # Keep this marker ready for H01. The survivor bends its continuous
     # skin from the vest to the eyes during fit_skin().
     bone("Neck",shoulder,eyes)
-    for side in [-1,1]:
-        var tag:="L" if side<0 else "R"
+    # A raised first-person pose is authored looking level. Rotate its
+    # entire reach frame with the lens, including the elbow guide. A
+    # body-space shoulder here would push the grip sideways on pitch.
+    var view_arm:=_view_sleeve and human and not climbing and not swimming and (profile!=null or gripping)
+    var arm_base:=shoulder.lerp(eye*(rest-eye.origin),amount) if view_arm else shoulder
+    const SIDES:=[-1,1]
+    const PRIMARY_FIRST:=[1,-1]
+    var supported:bool=gesture!=null and gesture.support!=null
+    for side:int in (PRIMARY_FIRST if supported else SIDES):
+        var right:=side>0
         var beat:float=state.y*side
-        var top:=shoulder+Vector3(side*S.SPAN*.5,0,0)
-        var natural:=human and _tailored_arms and not climbing and not swimming and not gripping and amount<1.0
-        var relaxed:=top+(_swing(side,beat,state.z,duck) if natural else
-            Vector3(side*.085,-.522+.068*absf(beat)+.14*duck,-.079+beat*state.z-.235*duck))
-        var goal:=centre+Vector3(WRIST_SIDE*side,0,0)
-        var optical:Transform3D
+        var offset:=Vector3(side*S.SPAN*.5,0,0)
+        var top:=arm_base+offset
+        var seam:=shoulder+offset
+        var fitted:=gripping and right and profile!=null
+        var natural:=amount<1.0 and human and _tailored_arms and not climbing and not swimming and not gripping
+        var path:Vector3
+        var raised:Basis
         if profile:
-            optical=profile.wrist(side,beat)
-            goal=eye*optical.origin
-        if climbing:goal+=Vector3(0,.19+.16*beat,-.08)
-        if swimming:goal+=Vector3(side*.06,.025+.075*beat,-.07-.065*beat)
-        # Guide the wrist out around the elbow when blending from a
-        # backswing into a downward look. Both endpoints stay exact.
-        var path:=relaxed.lerp(goal,amount)
-        path.z-=maxf(0.0,path.z-top.z+.22)*4.0*amount*(1.0-amount)
-        var raised:=optical.basis if profile else frame(Vector3(-.25*side,.60,-.79))*Basis(Vector3.UP,-side*.37)
-        if side>0 and gripping and not profile:raised=frame(Vector3(.17,.18,-1),TOOL_GRIP)
-        elif swimming:raised=frame(Vector3(0,-.18,-1))
-        var palm:=eye.basis*raised
+            var optical:Transform3D=profile.wrist(side,beat)
+            if gesture and right:
+                # Insert the stroke before the ordinary elbow and wrist
+                # solve so the fitted hand has only one chain per draw.
+                optical=gesture.wrist(optical,beat,shoulder,offset)
+                seam=gesture.twist*seam
+                top=eye*(rest-eye.origin+seam-shoulder)
+                parts.Torso.transform=gesture.twist*parts.Torso.transform
+                fitted=gesture.grip
+            elif supported:
+                optical=gesture.support.off_hand(optical,eye.affine_inverse()*parts.HandR.transform)
+            path=eye*optical.origin
+            raised=optical.basis
+        else:
+            path=centre+Vector3(WRIST_SIDE*side,0,0)
+            if climbing:path+=Vector3(0,.19+.16*beat,-.08)
+            if swimming:path+=Vector3(side*.06,.025+.075*beat,-.07-.065*beat)
+            if right and gripping:raised=frame(Vector3(.17,.18,-1),TOOL_GRIP)
+            elif swimming:raised=frame(Vector3(0,-.18,-1))
+            else:raised=frame(Vector3(-.25*side,.60,-.79))*Basis(Vector3.UP,-side*.37)
+        var palm:Basis
         if amount<1.0:
+            # Guide the wrist out around the elbow when blending from a
+            # backswing into a downward look. Both endpoints stay exact.
+            var relaxed:=top+(_swing(side,beat,state.z,duck) if natural else
+                Vector3(side*.085,-.522+.068*absf(beat)+.14*duck,-.079+beat*state.z-.235*duck))
+            path=relaxed.lerp(path,amount)
+            path.z-=maxf(0.0,path.z-top.z+.22)*4.0*amount*(1.0-amount)
             # Blend look separately so raising across the zenith never
             # changes the side of the quaternion arc between two frames.
             var down:Basis
-            if profile and gripping and side>0:
+            if fitted:
                 down=frame(Vector3(.02,-1,-.14),Vector3.BACK)
             elif natural and _relaxed_hands:
                 down=_hanging_hand(side,beat)
             else:
                 down=frame(Vector3(side*.02,-1,-.14))*Basis(Vector3.UP,-side*1.13)
             palm=Basis.IDENTITY.slerp(eye.basis,amount)*down.slerp(raised,amount)
+        else:
+            palm=eye.basis*raised
         var wrist:Vector3
         var elbow:Vector3
-        if profile and gripping and side>0:
-            # Start one forearm behind the fist. Project that elbow onto
-            # the shoulder's reach sphere, then let the tool follow the
-            # arm when the camera target would force a folded wrist.
+        if fitted:
+            # Limit wrist flexion within the carry frame.
             var straight:=palm.y*S.FOREARM
             elbow=top+(path-straight-top).normalized()*S.ARM
             var correction:=(path-elbow-straight).limit_length(.048)
@@ -887,12 +942,16 @@ func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=
         else:
             wrist=top+(path-top).limit_length(S.ARM+S.FOREARM-.001)
             var pole:=_arm_pole(side,amount) if natural else Vector3(.51*side,-1,.78)
-            if profile:pole=pole.lerp(profile.elbow(side),amount)
+            if gesture and right:pole=eye.basis*gesture.rest.elbow(side)
+            elif supported:pole=eye.basis*gesture.support.pole
+            elif view_arm:pole=pole.lerp(eye.basis*(profile.elbow(side) if profile else pole),amount)
+            elif profile:pole=pole.lerp(profile.elbow(side),amount)
             elbow=hinge(top,wrist,pole,S.ARM,S.FOREARM)
-        bone("UpperArm"+tag,top,elbow)
-        bone("Forearm"+tag,elbow,wrist)
-        parts["Hand"+tag].transform=Transform3D(palm,wrist)
+        if view_arm:top=sleeve_anchor(seam,elbow)
+        bone("UpperArmR" if right else "UpperArmL",top,elbow)
+        bone("ForearmR" if right else "ForearmL",elbow,wrist)
+        parts["HandR" if right else "HandL"].transform=Transform3D(palm,wrist)
         if record:
-            anchors["Shoulder"+tag]=top
-            anchors["Elbow"+tag]=elbow
-            anchors["Wrist"+tag]=wrist
+            anchors["ShoulderR" if right else "ShoulderL"]=top
+            anchors["ElbowR" if right else "ElbowL"]=elbow
+            anchors["WristR" if right else "WristL"]=wrist

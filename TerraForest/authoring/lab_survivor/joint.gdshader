@@ -8,6 +8,7 @@ uniform bool sleeve = false;
 uniform bool workwear = false;
 instance uniform vec4 joint_turn = vec4(0.0, 0.0, 0.0, 1.0);
 instance uniform vec4 joint_end = vec4(0.0, 0.0, 0.0, 1.0);
+instance uniform float sleeve_root = 0.0;
 
 vec3 turn(vec4 q, vec3 point) {
     return point + 2.0 * cross(q.xyz, cross(q.xyz, point) + q.w * point);
@@ -61,6 +62,9 @@ void bend(inout vec3 position, inout vec3 normal, float weight) {
         adjustment = turn(joint_turn, vec3(0., roll - inward * shoulder, ease - down * shoulder)) * drop;
     }
     position = turn(rotation, position) + adjustment;
+    // The view arm places its elbow first. Ease the hidden sleeve back
+    // to the vest in arm space, with zero displacement at the cuff.
+    if (sleeve) position.y += sleeve_root * (1.0 - smoothstep(.0, .255, position.y));
     normal = turn(rotation, normal);
 }
 

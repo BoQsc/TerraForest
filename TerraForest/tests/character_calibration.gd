@@ -5020,9 +5020,12 @@ func check_study_belt(yard:Node)->void:
 		var expected:int=yard.ITEMS[i+1] if i<7 else 0
 		check(yard.belt_input(digit) and belt.strip.selected==i and yard.character.held_item==expected,
 			"number selects rack slot %d"%i)
-		check(tool.visible==(expected!=0) and (yard.body.carry_pose!=null)==(expected==2),"hatchet profile scoped to item")
-		check((yard.body.parts.HandR.mesh==fitted)==(expected==2),"only hatchet uses fitted right hand")
-		if expected==1:check_shared_thumb(yard.body.parts.HandR.mesh,yard.character.study_hands,true)
+		var uses_fit:bool=expected==2 or (expected!=0 and yard.character.study_hands.shared_carry)
+		check(tool.visible==(expected!=0) and (yard.body.carry_pose!=null)==uses_fit,"equipped study tool uses requested carry")
+		check((yard.body.parts.HandR.mesh==fitted)==uses_fit,"fitted tools use the very same right hand")
+		if expected==1:
+			var generic:Mesh=yard.body.grip_skin.generic(yard.body._survivor.GripR) if uses_fit else yard.body.parts.HandR.mesh
+			check_shared_thumb(generic,yard.character.study_hands,true)
 		if expected==0:check_default_hands(yard)
 	var wheel:=InputEventMouseButton.new()
 	wheel.pressed=true
@@ -5851,6 +5854,10 @@ func check_hatchet_wrist(yard:Node,hand:MeshInstance3D,tool:MeshInstance3D)->voi
 			check(yard.character.third==(mode in ["third","raise"]),"hatchet view changed")
 			check(yard.body.reach==(1. if yard.character.hands else 0.),"hatchet reached requested height")
 			check(hand.basis.z.x>.5,"right palm faces inward when lowered and raised")
+			if mode=="third" and "--pitch-study" in OS.get_cmdline_user_args():
+				for sleeve:MeshInstance3D in [yard.body.parts.UpperArmL,upper]:
+					var offset:float=sleeve.get_instance_shader_parameter(&"sleeve_root")
+					check(is_zero_approx(offset),"third person clears the first-person sleeve adjustment")
 	print("WRIST samples=",samples," max_bend_deg=",worst," max_mm_per_degree=",longest*1000.)
 	check(worst<11. and longest<.012,"bounded wrist and continuous one-degree look sweep")
 
@@ -5979,18 +5986,28 @@ void fragment() {
 	stage.free()
 
 func check_hatchet_finger_positions(hand:MeshInstance3D,eye:Camera3D,crop:Vector2i,first:int)->void:
-	# In this fixed 4K carry view the marked bottom edge maps to row
-	# 608 of the grip crop. Keep the top finger anchored and test each
-	# finger separately so moving the entire hand cannot pass.
+	# The marked crop was taken at -22 degrees before pitch was isolated.
+	# Reproject the live mesh at that wrist origin for the shape check.
+	# Separately require the real lens to match the original level view.
+	const MARKED_ORIGIN:=Vector3(.255895,-.115335,-.222472)
+	const MARKED_ROW:=1249
+	const LEVEL_EDGES:=[341.9,480.3,604.5,687.7]
+	var marked:=hand.global_transform
+	marked.origin=eye.to_global(MARKED_ORIGIN)
 	var p:PackedVector3Array=hand.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var edges:=PackedFloat32Array()
+	var live:=PackedFloat32Array()
 	for d in 4:
 		var bottom:=-INF
+		var actual:=-INF
 		for i in StudyHands.Rest.DIGIT:
 			var local:=p[first+d*StudyHands.Rest.DIGIT+i]
-			bottom=maxf(bottom,eye.unproject_position(hand.to_global(local)).y-crop.y)
+			bottom=maxf(bottom,eye.unproject_position(marked*local).y-MARKED_ROW)
+			actual=maxf(actual,eye.unproject_position(hand.to_global(local)).y-crop.y)
 		edges.append(snappedf(bottom,.1))
-	print("HATCHET projected finger edges px=",edges)
+		live.append(snappedf(actual,.1))
+		check(absf(actual-LEVEL_EDGES[d])<1.,"live finger %d matches level framing"%d)
+	print("HATCHET projected finger edges px=",edges," live=",live)
 	check(absf(edges[0]-288.)<5.,"index stays anchored in the carry view")
 	check(edges[1]>400. and edges[1]<426.,"middle finger follows the grip down the shaft")
 	check(edges[2]>515. and edges[2]<539.,"ring finger fills the previous little finger position")
@@ -6006,8 +6023,157 @@ func check_hatchet_finger_positions(hand:MeshInstance3D,eye:Camera3D,crop:Vector
 	print("HATCHET projected thumb angle_deg=",snappedf(angle,.01)," knuckle_to_tip_px=",delta)
 	check(angle>26. and angle<42. and delta.x< -85.,"thumb crosses the fingers diagonally in first person")
 
+# Check between physics samples too. The other belt tools share a
+# carry pose, while the right straight overrides both resting wrists.
+func check_action_pitch(yard:Node)->void:
+	var c=yard.character
+	var body=yard.body
+	var nodes:Array[Node3D]=[body.parts.HandR,body.parts.HandL,body.parts.ForearmR,body.parts.ForearmL]
+	var drift:=0.
+	var turn:=0.
+	for slot in [0,2,3,4,5,6,9]:
+		yard.belt.select_belt_slot(slot)
+		if slot==9:
+			yard.request_straight()
+			check(yard._punch.active,"empty slot starts the pitch test strike")
+		for tick in (27 if slot==9 else 1):
+			var level:Array[Transform3D]=[]
+			for pitch in [0,-55,-86,83]:
+				c.look_pitch=deg_to_rad(pitch)
+				c.presentation.invalidate_pose()
+				c.present(.67,0.)
+				if slot==9:
+					yard._punch.elapsed=tick*HAND_DT
+					yard.animate_hands(HAND_DT)
+				var lens:Transform3D=yard.view.global_transform.affine_inverse()
+				for i in nodes.size():
+					var pose:=lens*nodes[i].global_transform
+					if pitch==0:level.append(pose)
+					drift=maxf(drift,pose.origin.distance_to(level[i].origin))
+					turn=maxf(turn,pose.basis.y.angle_to(level[i].basis.y))
+					if i<2:turn=maxf(turn,pose.basis.x.angle_to(level[i].basis.x))
+	yard._punch.cancel(body)
+	print("PITCH rack tools and strike max_mm=",drift*1000.," angle_deg=",rad_to_deg(turn))
+	check(drift<.00001 and turn<.0001,"interpolated tool and punch poses stay in the lens")
+
+# Isolate view pitch from time. The same stride and breath must put both
+# hands, the visible forearms and the tool in the same place in the lens.
+func check_view_pitch(stage:SubViewport,yard:Node,media:Dictionary,proof:bool)->void:
+	var c=yard.character
+	var body=yard.body
+	var eye:Camera3D=yard.view
+	var tool:MeshInstance3D=c.held_visual
+	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
+	const SIZE:=Vector2i(960,540)
+	const TILE:=Vector2i(736,414)
+	const GAP:=6
+	const ROWS:=[0,55,86]
+	stage.size=SIZE
+	c.eye_target=1.65
+	c.vertical_fov=77.
+	eye.fov=77.
+	var sheet:Image
+	var caption:Label
+	if proof:
+		sheet=Image.create_empty(TILE.x*2+GAP,TILE.y*3+2*GAP,false,Image.FORMAT_RGBA8)
+		sheet.fill(Color("1d252a"))
+		caption=Label.new()
+		caption.add_theme_font_size_override("font_size",27)
+		caption.add_theme_constant_override("outline_size",6)
+		caption.add_theme_color_override("font_outline_color",Color("1d252a"))
+		caption.position=Vector2(22,16)
+		stage.add_child(caption)
+	var viewport:=stage.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(viewport,not proof)
+	for col in 2:
+		yard.belt.select_belt_slot(9 if col==0 else 1)
+		yard.warp(0)
+		for i in 22:
+			await physics_frame
+			yard.advance(HAND_DT,Vector3.ZERO,false,false,false)
+			c.present(1.,0.)
+		if col:body.carry_pose.reset()
+		var hand:Node3D=body.parts.HandR
+		var point:Vector3=StudyHands.Hatchet.SOCKET if col else Vector3.ZERO
+		var item:=tool.transform
+		var nodes:Array[Node3D]=[hand,body.parts.HandL,body.parts.ForearmR,body.parts.ForearmL]
+		var level:Array[Transform3D]=[]
+		var origin:=Vector2.ZERO
+		var drift:=0.
+		var shift:=0.
+		var rotation:=0.
+		var gap:=0.
+		var compression:=0.
+		var elapsed:=0
+		var cycles:=0
+		var cpu:=0.
+		var gpu:=0.
+		var draws:=0
+		var primitives:=0
+		var memory:=OS.get_static_memory_usage()
+		var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)
+		for down in 170:
+			# Start at level, then include every allowed degree in both directions.
+			var angle:=down if down<=86 else 86-down
+			await physics_frame
+			c.look_pitch=deg_to_rad(-float(angle))
+			var before:PackedInt64Array=meter.thread_work()
+			var start:=Time.get_ticks_usec()
+			yard.advance(HAND_DT,Vector3.ZERO,false,false,false)
+			c.present(1.,0.)
+			elapsed+=Time.get_ticks_usec()-start
+			var after:PackedInt64Array=meter.thread_work()
+			cycles+=after[0]-before[0]
+			check(body.local_view and body.reach==1. and eye.fov==77. and
+				is_equal_approx(eye.rotation.x,c.look_pitch) and is_equal_approx(eye.position.y,1.65),
+				"pitch moves the camera through the requested angle")
+			check(tool.visible==bool(col) and tool.transform==item,"pitch preserves the belt selection and attachment")
+			var pixel:=eye.unproject_position(hand.to_global(point))*2.
+			if down==0:origin=pixel
+			drift=maxf(drift,pixel.distance_to(origin))
+			for sleeve:MeshInstance3D in [body.parts.UpperArmL,body.parts.UpperArmR]:
+				var offset:float=sleeve.get_instance_shader_parameter(&"sleeve_root")
+				var side:=1. if sleeve==body.parts.UpperArmR else -1.
+				var seam:Vector3=body.parts.Neck.position+Vector3.RIGHT*(.21*side)
+				gap=maxf(gap,seam.distance_to(sleeve.transform*Vector3(0,offset,0)))
+				compression=maxf(compression,offset)
+			for j in nodes.size():
+				var relative:=eye.global_transform.affine_inverse()*nodes[j].global_transform
+				if down==0:level.append(relative)
+				shift=maxf(shift,relative.origin.distance_to(level[j].origin))
+				# Forearm markers can roll around the bone. Its axis drives skinning.
+				rotation=maxf(rotation,relative.basis.y.angle_to(level[j].basis.y))
+				if j<2:rotation=maxf(rotation,relative.basis.x.angle_to(level[j].basis.x))
+			if angle in ROWS:
+				print("PITCH slot=",c.held_item," down=",angle," pixel=",pixel)
+				if proof:caption.text=("Hatchet" if col else "Empty hands")+"   /   "+("Level" if angle==0 else str(angle)+"° down")
+			await RenderingServer.frame_post_draw
+			if not proof:
+				cpu+=RenderingServer.viewport_get_measured_render_time_cpu(viewport)
+				gpu+=RenderingServer.viewport_get_measured_render_time_gpu(viewport)
+				draws+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+				primitives+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+			elif angle in ROWS:
+				var data:=stage.get_texture().get_image()
+				data.convert(Image.FORMAT_RGBA8)
+				data.resize(TILE.x,TILE.y,Image.INTERPOLATE_LANCZOS)
+				sheet.blit_rect(data,Rect2i(Vector2i.ZERO,TILE),Vector2i(col,ROWS.find(angle))*(TILE+Vector2i(GAP,GAP)))
+		print("PITCH item=",c.held_item," samples=170 max_px=",drift," arm_mm=",shift*1000.," deg=",rad_to_deg(rotation))
+		print("PITCH sleeve seam_mm=",gap*1000.," max_compression_mm=",compression*1000.)
+		check(gap<.00001 and compression<.255/1.5,"sleeve joins vest without folding back on itself")
+		print("PITCH cost item=",c.held_item," cycles=",cycles," elapsed_us=",elapsed," cpu_ms=",cpu," gpu_ms=",gpu,
+			" draws=",draws," primitives=",primitives," retained=",OS.get_static_memory_usage()-memory,
+			" objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects," peak=",OS.get_static_memory_peak_usage())
+		check(drift<.05 and shift<.00001 and rotation<.0001,"raised hands and forearms stay fixed in camera space")
+		if not proof:check(cpu>0 and gpu>0 and draws>0,"pitch sweep rendered and measured")
+	RenderingServer.viewport_set_measure_render_time(viewport,false)
+	if proof:
+		caption.free()
+		media["pitch.webp"]=sheet.save_webp_to_buffer(true,.90)
+
 func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 	var measure_only:bool="--no-captures" in OS.get_cmdline_user_args()
+	var pitch_study:bool="--pitch-study" in OS.get_cmdline_user_args()
 	var interval:=2 if "--compact" in OS.get_cmdline_user_args() else 1
 	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
 	var viewport:=stage.get_viewport_rid()
@@ -6100,7 +6266,7 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 				gpu+=RenderingServer.viewport_get_measured_render_time_gpu(viewport)
 			draws+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 			primitives+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
-			if not measure_only:
+			if not measure_only and not pitch_study:
 				var label:String=mode if n==64 else ("brake" if mode=="stop" and n==6 else "")
 				if label!="":media[label+".webp"]=stage.get_texture().get_image().save_webp_to_buffer(true,.80 if proof else .93)
 				if not proof and frame%interval==0:
@@ -6122,7 +6288,15 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 	RenderingServer.viewport_set_measure_render_time(viewport,false)
 	await check_study_belt(yard)
 	await check_hatchet_wrist(yard,hand,tool)
-	if measure_only:return
+	if measure_only:
+		if pitch_study:
+			await check_view_pitch(stage,yard,media,false)
+			check_action_pitch(yard)
+			yard.warp(3)
+			yard.player.reset_at(Vector3(1.35,yard.course.ground(1.35,23.)+.025,23.),PI)
+			yard.character.reset_pose()
+			await punch_study(stage,yard,receipt,false)
+		return
 	if proof:
 		# A matching high-resolution view of the grip against the yard floor.
 		# Use the actual first-person lens, lighting, skin shader and wrist.
@@ -6141,6 +6315,13 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 		check_hatchet_finger_positions(hand,yard.view,crop,thumb_tip+1-5*StudyHands.Rest.DIGIT)
 		var detail:=stage.get_texture().get_image().get_region(Rect2i(crop,size))
 		media["grip.webp"]=detail.save_webp_to_buffer(true,.95)
+		if pitch_study:
+			var settings:={"eye":1.65,"angles":[0,55,86],"grip_fov":yard.view.fov,
+				"grip_pitch":-22,"grip_eye":yard.view.position.y,
+				"joint.gdshader":FileAccess.get_sha256(yard.body.STUDY_JOINT)}
+			await check_view_pitch(stage,yard,media,true)
+			save_hatchet_review(yard,tool,receipt,media,settings,512)
+			return
 		await grip_views(hand,tool,media)
 		await wrist_views(stage,yard,hand,tool,media)
 	if not proof:
@@ -6386,6 +6567,14 @@ func hand_review()->void:
 		yard.advance(HAND_DT,Vector3.ZERO,false,false,false)
 		yard.character.present(1.)
 	for i in 5:await RenderingServer.frame_post_draw
+	if "--tool-study" in args:
+		var review=load("res://tests/study_tool_actions.gd")
+		check(review!=null and review.can_instantiate(),"tool motion review loaded")
+		if not failures:
+			var playback=review.new()
+			await playback.run(self,stage,yard,receipt,args)
+		stage.free()
+		return
 	if "--hatchet-study" in args:
 		await hatchet_study(stage,yard,receipt,proof)
 		stage.free()

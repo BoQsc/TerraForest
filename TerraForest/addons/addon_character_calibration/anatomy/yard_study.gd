@@ -6,7 +6,9 @@ var anatomy:Skeleton3D
 var fitting:=0
 const Hands=preload("survivor_hands.gd")
 const Straight=preload("right_straight.gd")
+const Motion=preload("tool_motion.gd")
 var _punch:=Straight.new()
+var _motion:=Motion.new()
 var belt:CanvasLayer
 
 func _ready()->void:
@@ -33,10 +35,13 @@ func _equip_sample(item:int)->void:
 
 func _select_sample(index:int)->void:
 	if index<0:return
+	_motion.cancel(character)
 	if belt and belt.active_item!=ITEMS[index]:
 		belt.select_belt_slot(index-1 if index else 9)
 		return
 	super._select_sample(index)
+	if character.held_item==401 and body.carry_pose and character.study_hands.shared_carry:
+		_motion.bucket.prepare(character)
 
 func belt_input(event:InputEvent)->bool:
 	if not belt or paused or not event.is_pressed() or event.is_echo():return false
@@ -52,13 +57,20 @@ func belt_input(event:InputEvent)->bool:
 	return false
 
 func _input(event:InputEvent)->void:
+	if event is InputEventKey and not event.pressed and (event.physical_keycode if event.physical_keycode else event.keycode)==KEY_L:
+		_motion.release()
 	if interactive and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and belt_input(event):return
 	# Resume clicks still belong to the yard. Aiming at a block must never
 	# turn a punch into a destructive edit.
 	if interactive and not paused and event is InputEventMouseButton and event.pressed \
 			and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
 		if event.button_index==MOUSE_BUTTON_LEFT:
-			request_straight()
+			# The placement gesture is cosmetic. It cannot consume the next
+			# real action, even if a block was accepted only one tick ago.
+			if _motion.kind==Motion.Action.POINT:_motion.cancel(character)
+			if character.held_item and _can_use() and body.gripping:
+				_motion.start(character,false)
+			else:request_straight()
 			return
 		if event.button_index==MOUSE_BUTTON_RIGHT:
 			if bench.enabled:action="place"
@@ -66,13 +78,34 @@ func _input(event:InputEvent)->void:
 			return
 	super._input(event)
 
+func _can_use()->bool:
+	return body.human and character.study_hands and character.study_hands.shared_carry \
+		and body.local_view and not character.third and character.hands and body.reach>=.999 \
+		and not player.climbing and not player.swimming and not _punch.active
+
+func warp(index:int)->void:
+	_motion.cancel(character)
+	super.warp(index)
+
+func pause_lab(value:bool)->void:
+	# Focus loss clears keys, so a held point can miss its key-up event.
+	if value:_motion.release()
+	super.pause_lab(value)
+
+func advance(dt:float,dir:Vector3,fast:bool,jump:bool,low:bool)->void:
+	var placing:=action=="place" and bench.enabled
+	var count:int=bench.history.size() if placing else 0
+	super.advance(dt,dir,fast,jump,low)
+	if placing and bench.history.size()>count and _can_use() and not _motion.active:
+		_motion.start(character,true)
+
 func _can_punch()->bool:
 	return body.human and body.survivor_library==body.STUDY and body.local_view and not character.third \
 		and character.hands and body.reach>=.999 and not body.gripping and character.held_item==0 \
 		and not player.climbing and not player.swimming
 
 func request_straight()->void:
-	if paused or _punch.active:return
+	if paused or _punch.active or _motion.active:return
 	if _can_punch():
 		_punch.start(body)
 	elif character.held_item:
@@ -99,12 +132,17 @@ func animate_hands(dt:float)->void:
 	presentation.invalidate_pose()
 
 func command(key:int) -> void:
+	if key==KEY_L and not paused:
+		if _can_use() and character.held_item==0:_motion.start(character,true,keys.has(KEY_L))
+		else:say("L   Point with raised empty hands in first person")
+		return
 	if key==KEY_DELETE and not paused and bench.enabled:
 		action="remove"
 		return
-	if _punch.active and ((key>=KEY_0 and key<=KEY_9) or (not paused and
+	if (_motion.active or _punch.active) and ((key>=KEY_0 and key<=KEY_9) or (not paused and
 			key in [KEY_O,KEY_N,KEY_U,KEY_F,KEY_V,KEY_P,KEY_Y,KEY_T,KEY_C])):
 		_punch.cancel(body)
+		_motion.cancel(character)
 	if key in [KEY_O,KEY_N,KEY_U] and not paused:
 		var hands:Hands=character.study_hands
 		if not body.human or not hands:
@@ -142,11 +180,13 @@ func command(key:int) -> void:
 
 func _show_survivor() -> void:
 	super._show_survivor()
+	if character.survivor:_motion.prepare(character)
 	if fitting!=0 and course.survivor_datum!=null:course.survivor_datum.hide()
 
 func _hand_name()->String:
 	if _punch.active:return "Right straight"
-	if body.carry_pose:return "Hatchet   /   Fitted grip"
+	if _motion.kind==Motion.Action.POINT:return "Point"
+	if body.carry_pose:return sample_names[sample_index]+"   /   Fitted grip"
 	if character.held_item:return "Item grip"
 	match character.study_hands.selected:
 		Hands.Pose.LEGACY:return "Legacy hands"
@@ -164,5 +204,9 @@ func refresh_readouts() -> void:
 		hud.text+="\n"+_hand_name()
 		if not character.held_item:
 			hud.text+="     O   Legacy / current     N   Compare index     U   Compare thumb"
-			hud.text+="\nLeft click   /   Punch with raised empty hands"
+			hud.text+="\nLeft click   Punch     L   Point with raised empty hands"
+		elif body.carry_pose and Motion.SWING.has(character.held_item):
+			hud.text+="     Left click   Swing"
+		elif body.carry_pose and character.held_item==401:
+			hud.text+="     Left click   "+("Pour" if _motion.bucket.next_pour else "Scoop")+" pose"
 	if zone()==0 and course.sample==null:hud.text+="\nK   Anatomy reference   /   Relaxed, T-pose, restore"

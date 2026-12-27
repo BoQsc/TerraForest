@@ -1725,6 +1725,237 @@ comparisons also differed in sign. Review rendering under comparable
 load and GPU clocks before promotion. Player review of the new shape
 is open. Empty hands and the production player are unchanged.
 
+###### First-person pitch stability
+
+**Study checkpoint, 27 December 2026.** In `yard.study.tscn`, use the first-person
+study survivor at station 1 with hands raised. Select **2** for the hatchet or
+**8–0** for empty hands. Look from level to 55° down, then to the 86° limit.
+At `9a207bb7` the grip moved almost off the right edge and came back. A test
+that bounded each one-degree step allowed a large cumulative shift. Empty
+wrists stayed in place but the elbows changed direction as the camera turned.
+
+The wrist limit used a shoulder fixed to the body while the grip followed
+the camera. In `mannequin.gd` the study survivor now solves raised hands and
+elbows relative to the level view, then turns the pose with the camera.
+`joint.gdshader` fits the sleeve back to the vest. Switching to third person
+clears the offset. `anatomy/right_straight.gd` applies the same rule during
+the punch while the torso can still turn. The hatchet and 05B meshes,
+movement, belt input and camera controls are unchanged.
+
+- [Before and after](../../.build/survivor-anatomy/20261227T075057528739Z/comparison.webp)
+  shows the same yard and camera for each pair. The [comparison script](../../reports/checks/20261227T072234777546Z/pitch-match-poseA.txt)
+  replayed the saved arm functions and sleeve shader. All six socket positions
+  [match the two measured runs](../../reports/checks/20261227T075057528739Z/console.log).
+- [Raised hands and hatchet](../../.build/survivor-anatomy/20261227T074821486782Z/pitch.webp)
+  shows level, 55° and 86° down with a 1.65 m eye and 77° vertical FOV.
+  At 1080p the hatchet's maximum displacement fell from 412.41 px to below
+  0.002 px. Across 170 angles per slot the maximum arm drift was below
+  0.001 mm. The 436-sample moving wrist test still limits bend to 10.64°.
+- [Prior grip](../../.build/survivor-anatomy/20261227T071107957206Z/grip.webp)
+  and [current grip](../../.build/survivor-anatomy/20261227T074821486782Z/grip.webp)
+  use 4K crops at 22° down, 1.68 m and 75° FOV. The old [finger test](../../reports/checks/20261227T072557101544Z/console.log)
+  assumed the displaced wrist position. Keep the four marked edges checked at
+  that origin and independently require the live projection to match the
+  original level view within one pixel. These are isolated Godot 4.7.2 renders
+  of the existing lab assets. [Source hashes and settings](../../.build/survivor-anatomy/20261227T074821486782Z/review.json)
+  include the unchanged grip mesh.
+
+The [first trial](../../.build/survivor-anatomy/20261227T072436720288Z/pitch.webp)
+left a [217 mm discrepancy](../../reports/checks/20261227T072234777546Z/pitch-one.log)
+between the virtual shoulder and the vest. After fitting the sleeve, the
+[root check](../../reports/checks/20261227T072234777546Z/pitch-combined-b.log)
+measured less than 0.001 mm residual. A [further check](../../reports/checks/20261227T072234777546Z/pitch-items-trail.log)
+found up to 474 mm of elbow drift with other tools and 14.6 px of wrist
+drift during a punch. [Repeating the movement and punch poses](../../reports/checks/20261227T072234777546Z/pitch-items-after.log)
+kept wrist drift below 0.01 px. The permanent check covers six other tools
+and 27 interpolated strike poses at four angles.
+
+From `TerraForest/`, run the following for the motion and pitch checks.
+Replace `--no-captures` with `--proof` for the six views and grip crop.
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 180 --require "CALIBRATION failures=0" -- --yard-review --survivor --study-survivor --hands-05b --hatchet-study --pitch-study --no-captures
+```
+
+**Cost remains open.** Both control runs failed the new stability assertions.
+The 340 pitch samples at 960 × 540 yielded the following totals.
+
+| Run | Update and present, million cycles | Elapsed ms | Viewport CPU ms | GPU ms | Draws | Primitives | Process peak bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Control 1](../../reports/checks/20261227T072234777546Z/console.log) | 280.42 | 111.44 | 121.03 | 856.83 | 79,429 | 171,200,608 | 218,122,528 |
+| [Control 2](../../reports/checks/20261227T072329202810Z/console.log) | 262.55 | 103.78 | 115.89 | 1,086.36 | 79,429 | 171,200,608 | 218,122,528 |
+| [Revised 1](../../reports/checks/20261227T074115045764Z/console.log) | 254.95 | 103.54 | 119.45 | 1,138.69 | 79,453 | 171,223,568 | 218,826,144 |
+| [Revised 2](../../reports/checks/20261227T074856897580Z/console.log) | 256.47 | 103.72 | 123.74 | 1,044.44 | 79,453 | 171,223,568 | 218,903,824 |
+
+All four sweeps retained 464 bytes and zero objects. Peak includes the test
+script and resources. These counters measure net retention. For six batches
+of 10,880 solves each, median cycles per solve changed from 34,672 to 33,067
+with empty hands and from 32,012 to 33,007 with the hatchet. Each batch
+retained 160 bytes and zero objects. In the separate 360-tick carry replay,
+draws fell from 46,769 to 46,763 but both revised viewport CPU and GPU
+totals exceeded both controls.
+
+The [paired test](../../reports/checks/20261227T072234777546Z/pitch-pairs-warmA.txt)
+ran two identical controls and four comparisons with alternating viewport
+order. [Mean GPU time per 96 frames](../../reports/checks/20261227T074429142140Z/console.log)
+went from 234.11 to 228.57 ms for the hatchet, 242.36 to 244.45 ms in
+stride, 245.20 to 243.24 ms for a generic tool and 247.31 to 247.84 ms for
+the strike. Keep the correction limited to the study survivor. Repeat the carry and
+pitch tests with matched GPU clocks, load and preflight checks. Verify
+the visible seam while lowering near a wall and get player feedback on
+the framing before considering normal play.
+
+#### Shared tool poses
+
+**Lab checkpoint, awaiting visual and performance review.** The previous
+study had a fitted hand for the hatchet, a generic fist for the other
+six pickups and no tool action on left-click. Select the study human,
+first person and raised hands in [yard.study.tscn](../../addons/addon_character_calibration/yard.study.tscn).
+Use the [belt and controls](../../addons/addon_character_calibration/README.md)
+to compare the slots. Stand, walk, sprint, stop, jump, crouch and look down.
+Try a second click during recovery, change tools, then climb or swim.
+The grip must not slip or leave an extra tool or hand behind.
+
+The [attachment table](../../addons/addon_character_calibration/anatomy/hatchet.gd)
+places each existing pickup in the same baked 05B grip. The hammer and
+shovel lean to keep the near edge in view. The bucket hangs from its
+horizontal bail. The [swing](../../addons/addon_character_calibration/anatomy/tool_motion.gd)
+poses the wrist and arm during presentation. The held mesh stays fixed to
+the hand. The 05B hand supplies the point and the left support pose.
+The [bucket motion](../../addons/addon_character_calibration/anatomy/bucket_pose.gd)
+uses the original split meshes, pivots at the ears and restores the pickup.
+
+The [former player](../../addons/characters/runtime/human_view.gd) and
+[assembly tool](../../addons/player_runtime/tool_view.gd) provide the timing
+references in the check suite. The yard loads no old player for animation.
+The original hatchet draw, idle, walk, run, jump and holster names correspond
+to the shared draw, breathing, stride, sprint, takeoff, landing and lowering
+states. The locomotion follows the lab motor. Crouch keeps the first-person
+frame stable. A new equip raises the selected model. Slot changes cancel
+the old motion immediately. Existing empty-hand rest and punch remain.
+
+| Belt or input | Game reference | Contact and end in seconds |
+|---|---|---|
+| 1 | `FP_Pickaxe_Fresh_Swing` | 0.833 / 1.700 |
+| 2 | `FP_Axe_Swing` | 0.567 / 1.100 |
+| 3 | `FP_Hammer_Swing` | 0.467 / 1.000 |
+| 4 | `tool_swing` | 0.100 / 0.280 |
+| 5 | `FP_Shovel_Swing` | 0.567 / 1.400 |
+| 6 | `FP_Torch_Swing` | 0.433 / 1.100 |
+| 7 | `FP_Bucket_Scoop`, `FP_Bucket_Pour` | 2.400 and 2.800 total |
+| L or accepted bench placement | `FP_Place_Relaxed` | 0.433 / 0.900 |
+
+Hold **L** on an empty slot to pause at extension. Release to relax.
+**Right-click** still edits the bench immediately. The gesture follows a
+successful edit and never changes the inventory. Undo and rejected edits
+should not point. **Left-click** rehearses one strike, or alternates scoop
+and pour on slot 7. These gestures do not apply damage or transfer water.
+The action bindings belong to the study scene. World input stays with its host.
+
+Reproduce the isolated review from the project directory with the local
+study bake, native inventory, HUD and pickup models installed.
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 210 --require "CALIBRATION failures=0" -- --yard-review --survivor --study-survivor --hands-05b --tool-study
+```
+
+Add `--proof` for stills only. Add `--no-captures` instead for the timed
+checks and regressions. Use `--carry-only --no-captures` as the control
+with the same scripted inputs. Observe the [storage limits](../../docs/DEVELOPMENT_RETENTION.md)
+before repeating. Each run uses a private desktop and an isolated yard.
+
+Local evidence is under `.build/survivor-anatomy/<receipt>/` and
+`reports/checks/<receipt>/`. The fitted hand SHA-256 begins with
+`033e5cedd65a`. The [test](../../tests/study_tool_actions.gd) records
+the hand, motion scripts, pickup sources and outputs in `review.json`.
+Keep prior receipts for comparison.
+
+- `20261227T095648493336Z` includes the source clip inventory and pickup
+  sections. `20261227T100149389961Z` shows the old carry.
+  `20261227T101041289933Z` shows why a straight swap failed on the bucket.
+- The early geometry probe needed support for unindexed surfaces. The first
+  capture expected metadata missing on the bucket (`20261227T095947749479Z`).
+  An intermediate test failed to parse (`20261227T102324610201Z`).
+  The first contact check missed the edge (`20261227T102411656527Z`).
+  A station reset then replayed equip over the arm raise
+  (`20261227T102613371891Z`). Both the edge path and reset were corrected.
+- `20261227T104242514748Z` contains normal-speed Godot renders at 77°,
+  1.65 m and 30 frames/s. `hatchet.webp` shows the trail and two chops,
+  `tools.webp` shows the rack swings and point, `placement-motion.webp`
+  shows a real bench edit and `bucket-motion.webp` shows the dry cycle.
+  The combined `lab-tool-poses.mp4` has the same 674 frames. `mp4.json`
+  records the FFmpeg command, source hashes and playback check.
+  See `rack.webp`, `strikes.webp`, `chop.webp`, `placement.webp`,
+  `trail.webp` and `bucket.webp` for keyframes.
+- `20261227T104135426193Z` passed the release, interruption, view,
+  model, traversal and timing checks. At 960 × 540 the hatchet edge came
+  within 0.58 px of centre at rest and walking. The maximum measured
+  camera-relative displacement was 0.00065 mm over 544 pitch samples.
+  The bucket check found 163 fully supported samples. Both the hinge and
+  the sampled support point stayed within 0.001 mm of their targets.
+  These checks cover geometric alignment only.
+- `20261227T105354736351Z` repeated the checks after adding a rejected
+  bench edit and six more point-and-release cycles. An invalid target kept
+  the tool visible and the history unchanged. All six cycles reused the
+  original mesh. At rest the deltas were zero bytes, resources, objects and
+  nodes relative to the warmed pose. The 436-sample wrist trial stayed
+  below 10.64° of bend.
+- `20261227T105545214590Z` repeated the still review with the final test
+  harness. All six sheets and runtime source hashes matched the movie
+  receipt. The silent H.264 playback copy decodes at 30 fps for 22.47 s.
+
+**Cost comparison, still open.** Use the same command with `--no-captures`
+for the active rack and a second pass that cancels at the trigger so the
+same hand stays in carry. The `--carry-only` switch restores the earlier
+generic grips and suppresses gestures for the control. Each pass has eight
+120-tick rows, with step and presentation timed together. Rendering includes
+visible and shadow work. Times below are totals over 960 ticks in the
+960 × 540 study viewport. CPU cycles use the main thread. The two viewport
+columns measure rendering separately. Compare the same row across runs.
+
+| Receipt in reports/checks | Rack | M cycles | Step ms | View CPU ms | GPU ms | Draws | M primitives |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 20261227T105158067792Z | Previous carry | 532 | 212 | 378 | 3516 | 196320 | 721.82 |
+| 20261227T105242035391Z | Previous carry | 502 | 197 | 379 | 3388 | 196320 | 721.82 |
+| 20261227T104846776994Z | Fitted carry | 640 | 255 | 374 | 3485 | 199920 | 721.82 |
+| 20261227T105027342760Z | Fitted carry | 653 | 262 | 368 | 3940 | 199920 | 721.82 |
+| 20261227T104846776994Z | Fitted with actions | 692 | 277 | 388 | 3195 | 199920 | 723.28 |
+| 20261227T105027342760Z | Fitted with actions | 669 | 264 | 369 | 4125 | 199920 | 723.28 |
+
+Two unchanged runs before authoring (`20261227T100051033808Z` and
+`20261227T100120988500Z`) reproduced the missing swing. The earlier
+harness had a different final row, so the table uses the repeated controls
+from the final workload. A separate pair before folding the gesture into
+the normal wrist solve (`20261227T102717012481Z`, `20261227T102813289422Z`)
+used 726 and 758 M cycles for the rack. The first single-solve pair
+(`20261227T103005012028Z`, `20261227T103108502560Z`) used 663 and
+704 M cycles with the same draw and primitive counts.
+
+The six formerly generic slots add five calls each frame with the fitted
+carry. Active strikes add no calls to that carry. The rack retained zero
+additional objects in all six rows of the table. Static memory peaked at
+219,527,481 bytes for the control and 219,527,365 for fitted carry and
+actions. The summed retained deltas were 5.81, 4.41 and 106.75 KiB
+respectively, including first display of the point. These are net deltas.
+Transient allocations and separate GPU memory still need profiling.
+
+The same logs include the 312-tick forest trial, 84-tick edit and 342-tick
+bucket cycle. Both trials travelled 3.686 m and spent 43 ticks airborne.
+The trail drew 16,789 calls with the two swings and 16,553 in the control.
+The placed block retained four objects until undo with or without the
+gesture. The dry cycle drew 74,214 calls in both fitted passes and used
+254–270 M cycles active versus 225–245 M at rest. The generic bucket
+control drew 72,504 calls. GPU results varied with load.
+
+This checkpoint preserves the study at the player's request. The performance
+review remains open and the normal player settings stay unchanged.
+Profile the additional hand surfaces and idle arm updates at matched clocks,
+then repeat the paired trace with host events and HUD before promotion.
+Visually review the pickaxe at the right edge, the bucket behind the belt
+and switching under motion. The wider item-use, wake-up and weapon clips
+are outside this seven-item rack. Check those against the corresponding
+game actions when they have lab fixtures.
+
 #### Right straight
 
 **01, local study awaiting review.** In the human study yard, select the

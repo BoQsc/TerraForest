@@ -23,7 +23,28 @@ class CheckLauncherTests(unittest.TestCase):
                       idle + ["--standing-hands"], idle + ["--abilities"], ["--standing-hands"] + study,
                       [a for a in idle if a != "--isolated-render"]):
             self.assertNotEqual((loading_experiment_limits(other) or LIMITS)["scratch"], 2227050767 + 2**20)
+        tools = study + ["--tool-study"]
+        tool_limits = dict(LIMITS, scratch=2357488629 + 32 * 2**20, reports=4311085598 + 3 * 2**20)
+        for flags, mb in (([], 16), (["--proof"], 2), (["--no-captures"], 0),
+                          (["--carry-only", "--no-captures"], 0), (["--carry-only", "--proof"], 2)):
+            self.assertEqual(loading_experiment_limits(tools + flags), tool_limits)
+            self.assertEqual(arm_studio_bytes(tools + flags), mb * 2**20)
+            self.assertEqual(planned_report_bytes(tools + flags), 96 * 1024)
+        for other in (tools + ["--hatchet-study"], tools + ["--carry-only"], tools + ["--compact"],
+                      tools + ["--no-captures", "--proof"], study + ["--carry-only", "--proof"],
+                      [a for a in tools if a != "--isolated-render"], tools + ["--tool-study"]):
+            self.assertNotEqual(loading_experiment_limits(other), tool_limits)
         hatchet = study + ["--hatchet-study"]
+        pitch = hatchet + ["--pitch-study"]
+        pitch_limits = dict(LIMITS, scratch=2356348056 + 3 * 2**20, reports=4310589844 + 768 * 1024)
+        for flag, kib in (("--proof", 512), ("--no-captures", 0)):
+            self.assertEqual(loading_experiment_limits(pitch + [flag]), pitch_limits)
+            self.assertEqual(arm_studio_bytes(pitch + [flag]), kib * 1024)
+            self.assertEqual(planned_report_bytes(pitch + [flag]), 65536)
+        for other in (pitch, pitch + ["--compact"], pitch + ["--proof", "--compare-05b"],
+                      pitch + ["--no-captures", "--proof"], study + ["--pitch-study", "--proof"],
+                      [a for a in pitch if a != "--isolated-render"] + ["--proof"]):
+            self.assertNotEqual(loading_experiment_limits(other), pitch_limits)
         grip_limits = dict(LIMITS, scratch=2312139846 + 24 * 2**20, reports=4305153296 + 2 * 2**20)
         thumb_limits = dict(LIMITS, scratch=2352022003 + 6 * 2**20, reports=4309830867 + 2**20)
         for extra, kib in (([], 8192), (["--compact"], 4096), (["--proof"], 512), (["--no-captures"], 0),
