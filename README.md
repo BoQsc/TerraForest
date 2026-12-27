@@ -6,6 +6,15 @@ An editable volumetric terrain and streamed vegetation project for Godot, organi
 
 ## Start
 
+**New Windows computer?** Double-click [Associate TSCN with Godot.cmd](Associate%20TSCN%20with%20Godot.cmd)
+in the repository root once per Windows account. It uses Python 3 and looks for
+the editor via `GODOT_EXE`, PATH, then Steam. Drag a Godot editor EXE onto the
+script to choose a specific version. Run it again if you move Godot or Python.
+
+Double-click a `.tscn` file to edit it in the nearest parent Godot project.
+If Windows keeps another default, use **Open with → Choose another app → Godot Scene → Always**
+or right-click **Open in Godot Editor** under **Show more options**.
+
 Open [`TerraForest/project.godot`](TerraForest/project.godot) with **Godot 4.7.x on Windows x86-64, single precision**. The demo uses **1920 × 1080 fullscreen**. Included native libraries let you run without compiling.
 
 ```text
