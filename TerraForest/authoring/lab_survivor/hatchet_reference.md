@@ -31,13 +31,39 @@ The posed skin retains its taper, the offset between the pad and the nail,
 and all 75 link lengths. Each bone has a straight centre line. The changes
 of direction occur at the joints.
 The fit works in millimetres along the shaft, towards the blade and
-across the handle. It shapes the palm around the fingertips, closes the
-webs and opposes the thumb against the index and middle fingers.
+across the handle. It seats the palm against the shaft, rolls the thumb
+pad towards the fingertips and closes the thumb across the index and
+middle fingers.
 The nail beds turn under with the last bone of each finger. The fit allows
 local pad compression. The study checks the cross sections against the
 open fingers after contact and checks the breadth of the wrist and palm.
 The grip sits higher on the same 51 cm tool so the hand can move closer
 to the lens while the head of the hatchet stays in frame.
+
+### Palm and handle
+
+The [socket](../../addons/addon_character_calibration/anatomy/hatchet_grip.gd)
+sits at (−2.2, 52.4, −22.3) mm in wrist space. Relative to the 05B
+snapshot this brings the handle 10.6 mm towards the wrist and 9.7 mm
+deeper into the palm. Both the offline fit and the equipped item use
+this transform. Keep the handle and hand at unit relative scale.
+
+`palm_support` projects two rows of the original palm onto the tapered
+shaft faces. Vertices 791–807 run down from the thumb web and 831–846
+follow the finger bases. The fit alternates these constraints with the
+fingertip seats, separates compressed rows of skin and blends the thumb
+pad into the heel. The contact lighting is baked again on this pose.
+There is no contact solver in the game loop.
+
+The [palm check](../../issues/h01-world-controls/README.md#palm-first-hatchet-grip)
+excludes all digit faces. It checks the nearest skin at each of six
+cross sections behind each finger and the extent of the near patch on
+the thumb side. Use the same slot and lens when comparing the renders.
+These measurements describe a fixed grasp. They do not predict pressure
+or slip during a swing. Check runtime and authoring costs in the
+[paired study](../../issues/h01-world-controls/README.md#palm-fit-cost).
+
+### Fingertips and thumb
 
 The [palm and fingertip fit](../../issues/h01-world-controls/README.md#hatchet-palm-and-fingertip-contact)
 shapes the heel and ball of the thumb together with the four fingertip
@@ -47,6 +73,22 @@ measures how much of each pad lies within 0.7 mm of the opposing skin,
 checks the finger sections near the webs and tests the turn between
 neighbouring faces. These are geometric checks on a fixed grip. Inspect
 the thumbnail in profile and the fingertips from below after each refit.
+
+The [thumb base and palm](../../issues/h01-world-controls/README.md#thumb-base-and-palm)
+share a continuous set of cross sections in `bake_hatchet.gd`.
+`PALM_PAD` maps each starting vertex to the following row of positions
+in the grip frame, in millimetres. Each row on the thumb starts at a
+multiple of 16 from `THUMB_ROOT`. `shape_thumb_pad` works back from
+ring 5 using the rest lengths and the three directions in `OPPOSITION`.
+It recentres the skin on the resulting links, then `straighten_thumb_tip`
+starts the nail section at ring 8. Keep the four finger seats, the
+shaft contact rows and the nail in place when editing the root.
+
+Check the side profile along (0.1, 0.27, −1) in this frame, including a
+grey render. The earlier fit made contact while leaving a deep groove
+through the ball of the thumb. `check_thumb_pad` follows the surface
+from X = −13 to +6 mm at Y = −32 mm and looks for gaps in the web from
+below. Those limits describe this grip on item 2 only.
 
 The [thumb tip comparison](../../issues/h01-world-controls/README.md#hatchet-thumb-tip)
 uses the fifth view to reproduce the original end-on silhouette. The
@@ -118,8 +160,10 @@ with tempfile.TemporaryDirectory() as work:
 '@ | py -3 -B -
 ```
 
-See the [matched 05B review](../../issues/h01-world-controls/README.md#05b-hatchet-grip)
-for the first-person comparison, contact checks and six grey and textured angles.
+See the [palm-first review](../../issues/h01-world-controls/README.md#palm-first-hatchet-grip)
+for the first-person comparison, contact checks and six grey and textured
+angles. The [earlier 05B review](../../issues/h01-world-controls/README.md#05b-hatchet-grip)
+records the hand before the palm refit.
 
 ## Hand reference prompt
 

@@ -1004,8 +1004,9 @@ the world HUD and equipment path before considering promotion.
 
 ##### 05B hatchet grip
 
-**Study snapshot, awaiting visual review.** On 2026-12-26 the player
-rejected the [saved grip](#hatchet-thumb-tip) in `be1060d3`. The palm
+**Study snapshot `1fec190c`.** See the [subsequent palm refit](#palm-first-hatchet-grip).
+On 2026-12-26 the player rejected the [saved grip](#hatchet-thumb-tip)
+in `be1060d3`. The palm
 looked small and boxy beside 05B. The curled fingers looked uniform
 even where the open fingers had different girth and taper.
 
@@ -1192,6 +1193,318 @@ The whole-route GPU results varied and independent process memory peaks
 increased. Repeat with matched HUD and equip work before promotion.
 The next player check is whether the knuckle stagger, little finger,
 thumb crease and heel of the palm read naturally in motion.
+
+##### Palm-first hatchet grip
+
+**Lab checkpoint, awaiting visual review.** On December 26 the player
+reported that the shaft still looked supported only by the fingers.
+The [previous fit](#05b-hatchet-grip) could pass the palm check with
+one close point near the little finger, leaving space up to the thumb web.
+
+Use the human in [the study yard](../../addons/addon_character_calibration/yard.study.tscn).
+Choose **2** for the right-handed hatchet and **8** for empty hands.
+**Alt + 4** starts the trail. Set the eye to 1.65 m and vertical FOV
+to 77° for comparison with the recording. The regular yard, other items,
+empty hands, attacks, HUD and world player are unchanged.
+
+* [Normal-speed first person](../../.build/survivor-anatomy/20261226T224012262371Z/palm-first.mp4)
+  and [the original WebP](../../.build/survivor-anatomy/20261226T224012262371Z/comparison.webp)
+  show 05B on the left and the refit on the right. The bottom row is
+  cropped from the same frames. [Standing](../../.build/survivor-anatomy/20261226T153523444598Z/stand_full.webp)
+  and [walking](../../.build/survivor-anatomy/20261226T153523444598Z/walk_full.webp)
+  show the two complete 1920 × 1080 views.
+* Compare the [earlier](../../.build/survivor-anatomy/20261226T135624215655Z/grip.webp)
+  and [current](../../.build/survivor-anatomy/20261226T153455643522Z/grip.webp)
+  grip at −22° pitch. Check [six textured views](../../.build/survivor-anatomy/20261226T153455643522Z/skin.webp),
+  [the same views in grey](../../.build/survivor-anatomy/20261226T153455643522Z/clay.webp)
+  and [wrist alignment at two pitches](../../.build/survivor-anatomy/20261226T153455643522Z/wrist.webp).
+
+The [matched capture](../../reports/checks/20261226T224012262371Z/console.log)
+uses 120 standing and 210 walking ticks at 60 Hz. Both camera paths
+matched through 4.84 m on the trail at up to 1.42 m/s. Mean projected
+scale at the same palm landmark was 98.84% standing and 98.80% walking.
+The closest approach of the blade to the top of the frame was 3.61% of
+the image height. A [rolled wrist](../../reports/checks/20261226T152117556058Z/console.log)
+shrank the projected palm to 73%. A [high carry](../../reports/checks/20261226T153019000059Z/console.log)
+left just 0.31% above the blade. Both were rejected.
+
+The [authoring fit](../../authoring/lab_survivor/hatchet_reference.md#palm-and-handle)
+moves the socket 10.6 mm towards the wrist and 9.7 mm into the palm.
+It fits two rows of skin to the tapered shaft, closes the fingers into
+shallow seats, then rolls the thumb pad towards them. All 75 digit links
+match the 05B lengths within 0.00002 mm. Both hand resources have the
+[same primary UVs, colours, index buffer, shader and palm texture](../../reports/checks/20261226T225356349175Z/skin.log).
+The only secondary chart difference was rounding below 0.008 texel.
+The baked contact shading follows the changed surface.
+The [final bake](../../reports/checks/20261226T225356349175Z/bake-final.log)
+found no self-intersections or triangle crossings with the hatchet.
+The mesh SHA-256 for the close-ups, movie and current asset is
+`c528423e37e35e8c890299903cfbe179189ceb8060f4e1e1aab3f1544bf5ce20`.
+
+The [test](../../tests/character_calibration.gd) excludes all five digits
+when measuring the palm. At six levels behind each finger it casts
+24 rays at 5° intervals from the centre of the shaft through the wood
+and skin. Each section must have some palm within 0.7 mm of the wood.
+Each band must also have at least 30 near samples, including at least
+12 on the thumb-facing arc for the first two bands. The [first check](../../reports/checks/20261226T150116094889Z/console.log)
+extended the planes of the shaft faces beyond their edges. The
+[triangle replay](../../reports/checks/20261226T225356349175Z/shaft-repeat.log)
+measures the finite triangles directly. It still fails five checks on
+the snapshot and passes on the refit. Each gap below is the largest
+of the six nearest sampled distances, rounded to 0.01 mm.
+
+| Palm behind | Earlier gap, mm | Refit gap, mm | Near samples out of 144, earlier → refit |
+|---|---:|---:|---:|
+| Index | 2.23 | 0.13 | 0 → 69 |
+| Middle | 1.34 | 0.37 | 0 → 72 |
+| Ring | 1.19 | 0.40 | 18 → 36 |
+| Little | 0.64 | 0.20 | 49 → 52 |
+
+An [independent cut through the triangles](../../reports/checks/20261226T225356349175Z/palm-sections.json)
+agrees on all four bands. These distances describe a fixed grasp.
+They cannot establish force transfer. The [look and stance sweep](../../reports/checks/20261226T225356349175Z/console.log)
+measured a maximum wrist bend of 10.64° across 436 samples. The
+largest step for a one-degree look change was 8.41 mm.
+
+Run the [same isolated command](#05b-hatchet-grip) for playback and
+stills. To repeat the contact, movement, wrist and belt checks without
+capturing images, use this command from `TerraForest`.
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 180 --require "CALIBRATION failures=0" -- --yard-review --survivor --study-survivor --hands-05b --hatchet-study --no-captures
+```
+
+###### Palm fit cost
+
+The [first offline fit](../../reports/checks/20261226T225356349175Z/authorship.log)
+took 1.94 s to fit the surfaces and 3.76–3.81 s for the complete bake.
+The [earlier implementation of the fit](../../reports/checks/20261226T225356349175Z/palm-before-acceleration.patch)
+is a patch against `1fec190c`. The current baker bins nearby palm
+triangles, tests the previous separating plane first and projects three
+pad directions together. It keeps all contact passes.
+
+The [bake replay](../../reports/checks/20261226T225356349175Z/bake-replay.log)
+ran two controls followed by three alternating pairs in fresh protected
+headless processes. Each build checked the arrays, shader code and palm
+pixels against its saved mesh. The median fit took 1.293 / 0.984 s and
+3.053 / 2.377 billion thread cycles for the saved / refitted grip.
+Median total bake time was 3.057 / 2.942 s, with a slow refit of 3.549 s.
+Both held 31,740,350 additional bytes and 58 objects before comparison.
+The whole-process static peak rose from 143,497,076 to 143,554,278
+bytes. Equipping the hatchet loads the baked hand, which still has
+213,559 bytes, 2,170 vertices and 4,248 triangles.
+
+The [carry replay](../../reports/checks/20261226T224457205832Z/parallel-replay.gd.txt)
+uses the [saved](../../reports/checks/20261226T145733221907Z/05b-hand.res)
+and [refitted](../../reports/checks/20261226T145733221907Z/palm-fit.res)
+meshes in the same process, alternating in ABBA order. Use the
+[protected bake command](../../authoring/lab_survivor/hatchet_reference.md#regenerate-the-grip)
+with this replay as the script in the temporary directory. The first
+[mixed script test](../../reports/checks/20261226T224457205832Z/direct.log)
+and [repeat](../../reports/checks/20261226T224457205832Z/matched-direct.log)
+used an embedded control and a preloaded candidate. They differed by 192
+bytes per load. With both scripts embedded and equal path lengths, the
+[paired run](../../reports/checks/20261226T224457205832Z/parallel-direct.log)
+retained 224,472 bytes and five objects on both loads. After warmup,
+32 uncached loads each took a median 1,100 / 1,060 µs and 2.69 / 2.63
+million cycles. Over 16 batches per grip, 36,000 motion updates and
+72,000 wrist transforms per batch took a median 60.88 / 60.49 ms and
+140.30 / 142.51 million cycles. Neither retained bytes or objects during
+motion. Combined peak was 95,800,913 static bytes. Counters measure net
+allocations, excluding the timing arrays. They cannot count every
+transient allocation.
+
+Two controls before edits and two refit runs used the same Godot 4.7.2
+and native binaries at 960 × 540. Each replayed 90 ticks per phase
+of standing, walking, sprinting and stopping. All four
+ended each phase at the same position, drew 46,769 times, processed
+59,663,642 primitives and retained 2,232 bytes and zero objects.
+Process peaks include the additional preflight checks.
+
+| Route | Thread Mcycles | Elapsed ms | Viewport CPU / GPU ms | Godot peak B | Working set / private / dedicated GPU peak MiB |
+|---|---:|---:|---:|---:|---:|
+| [Saved 1](../../reports/checks/20261226T145733221907Z/console.log) | 332.28 | 131.70 | 106.92 / 679.91 | 208,517,596 | 826.71 / 1,482.10 / 631.36 |
+| [Saved 2](../../reports/checks/20261226T145850231624Z/console.log) | 365.38 | 143.41 | 111.30 / 629.86 | 208,517,596 | 827.42 / 1,488.36 / 631.36 |
+| [Refit 1](../../reports/checks/20261226T224306260564Z/console.log) | 329.94 | 131.68 | 106.40 / 610.36 | 208,787,417 | 795.18 / 1,480.99 / 656.72 |
+| [Refit 2](../../reports/checks/20261226T224457205832Z/console.log) | 321.27 | 127.85 | 102.14 / 731.49 | 208,785,707 | 783.87 / 1,465.98 / 648.28 |
+
+###### Paired rendering and review
+
+The [first render comparison](../../reports/checks/20261226T225013659261Z/console.log)
+and [reverse order](../../reports/checks/20261226T225134042707Z/console.log)
+used 960 × 540 and two independent yards. The runner declined the
+[initial attempt](../../reports/checks/20261226T224913752172Z/run.json)
+with extra arguments before launch. The comparisons extend the same
+isolated `--no-captures` check with temporary instrumentation. The
+[probe](../../reports/checks/20261226T224457205832Z/palm-compare.gd.txt)
+runs after the normal checks, with a new `hand_stage` and the final
+`palm_benchmark` argument set first to false, then true. In both orders,
+cameras matched and each yard drew 6,135 visible calls and 18,934,294
+primitives across 360 frames. Two lit viewports replayed the actual
+meshes, attachment offsets, transforms and joint inputs. They exchanged
+draw order every 36-frame sample. Mean GPU differences per frame across
+24 pairs were −3.6 µs standing, −16.7 µs walking, −15.8 µs at the palm
+and +40.6 µs at the thumb end.
+
+The [full-size probe](../../reports/checks/20261226T224457205832Z/palm-full.gd.txt)
+repeated this at the movie's 1792 × 1008 source size, starting each view
+with two samples of the saved hand against itself. The [first run](../../reports/checks/20261226T230208328901Z/console.log)
+and [reverse run](../../reports/checks/20261226T230429266481Z/console.log)
+used 60 frames per sample, 120 draws and 277,680 primitives per viewport.
+The table gives the means over 24 refit pairs. The last column gives
+the largest absolute difference per frame in the four control pairs.
+
+| View | CPU ms per sample, saved / refit | GPU ms per sample, saved / refit | GPU change per frame | Control spread |
+|---|---:|---:|---:|---:|
+| Standing | 5.29 / 5.28 | 90.12 / 88.51 | −26.7 µs | 231.7 µs |
+| Walking | 4.97 / 5.00 | 80.38 / 79.97 | −6.9 µs | 36.9 µs |
+| Palm | 5.07 / 5.11 | 92.49 / 92.26 | −3.8 µs | 33.7 µs |
+| Thumb end | 4.82 / 4.81 | 117.10 / 122.20 | +85.1 µs | 107.0 µs |
+
+Both orders retained zero objects and released 64 bytes per shared
+sample. The two static peaks were 233,643,178 and 233,643,174 bytes.
+Full-yard viewport GPU totals in the same processes were 750.69 / 808.50
+and 794.02 / 741.81 ms. Across the 359 intervals between measured draws,
+p95 / p99 / worst / highest rolling 60-frame mean were 17.22 / 17.69 /
+18.31 / 16.69 ms and 17.34 / 17.65 / 19.12 / 16.70 ms. The two 60 Hz
+comparisons exceeded 16.3934 ms on 310 and 281 intervals. These paired
+views measure two active yards together. They cannot qualify game pacing.
+
+**Performance review remains open.** The [first clock trace](../../reports/checks/20261226T230208328901Z/clocks.json)
+and [second trace](../../reports/checks/20261226T230429266481Z/clocks.json)
+span 300–2,130 MHz across the samples. The small first-person differences
+fall inside the control spread. The enlarged thumb-end view cost more
+in 23 of 24 pairs, including all ten with a 405 MHz sample. The textured
+thumb-end crop covers about 45% of its background in the snapshot and
+49% after the refit. Counting pixels more than 12, 16, 20 or 24 RGB
+units from the studio background changed this difference by less than
+0.1 percentage point. That estimate includes the tool and uses the
+700 × 574 studio crop.
+
+The [coverage probe](../../reports/checks/20261226T224457205832Z/palm-area.gd.txt)
+measured the hand and tool directly using the alpha channel at 1792 × 1008.
+The [first pass](../../reports/checks/20261226T230835144769Z/console.log)
+and [reverse pass](../../reports/checks/20261226T230957064383Z/console.log)
+both counted 744,595 pixels for the snapshot and 793,444 for the refit
+at the same magnification, an increase of 6.56%. The probe adjusted one
+orthographic camera at a time until the areas agreed within 0.05%.
+The playable camera and the mesh stayed fixed.
+
+| Thumb end, 24 pairs each | GPU change per frame | Pairs with higher refit cost | Control spread |
+|---|---:|---:|---:|
+| Same magnification | +71.3 µs | 16 | 72.2 µs |
+| Both at the earlier area | +15.4 µs | 12 | 72.0 µs |
+| Both at the refit area | −7.2 µs | 12 | 118.2 µs |
+
+The extra visible surface accounts for much of the difference in this
+close-up. The matched runs cannot establish equal shading cost because
+GPU clocks varied and each camera change also changes texture sampling.
+Repeat the equip and carry comparison with the same world HUD before
+any use outside the study. Review the thumb crease, finger spacing and
+how firmly the shaft appears to sit in the palm while walking.
+
+###### Straightened hatchet thumb
+
+The [first-person comparison](../../.build/survivor-anatomy/20261227T004921001455Z/grip.webp)
+shows the previous thumb on the left and the straight tip on the right.
+The [matched check](../../reports/checks/20261227T004921001455Z/console.log)
+measured a 30.55° bend at the last joint, which projected to 34.27° in
+this view. Both measurements are now below 0.01°. Only the 113 original
+vertices from thumb ring 8 through the tip moved. The nail follows that
+axis. The [baker](../../authoring/lab_survivor/bake_hatchet.gd) keeps the
+05B segment lengths. That pass left the palm, wrist and four supporting
+fingers fixed.
+
+The [hatchet study](../../reports/checks/20261227T005214517987Z/console.log)
+checks alignment through rings 7 and 9 and the tip alongside the contact
+tests. The thumb lies within 0.7 mm of the index and middle fingers over
+94.5 mm² and 33.8 mm² respectively. Select **2** in the first-person human
+view. Compare the [grip](../../.build/survivor-anatomy/20261227T005214517987Z/grip.webp)
+and [six angles](../../.build/survivor-anatomy/20261227T005214517987Z/skin.webp).
+
+Two [offline](../../reports/checks/20261226T153455643522Z/thumb-verifyStraight1.log)
+[replays](../../reports/checks/20261226T153455643522Z/thumb-verifyStraight2.log)
+reproduced the saved arrays with 2,170 vertices and 12,744 indices.
+Neither replay found a triangle crossing in the hand or against the wood.
+
+###### Thumb base and palm
+
+The straight tip left a hollow and a sharp fold where the thumb joins
+the palm. Check the third view in the [saved grip](../../.build/survivor-anatomy/20261227T005214517987Z/skin.webp).
+The shaft and fingertips were seated, but the skin between them had
+collapsed. The old checks allowed this because they measured contact,
+joint angles and intersections without measuring the shape of the pad.
+
+The [matched Godot comparison](../../.build/survivor-anatomy/20261227T020037450948Z/grip.webp)
+shows the saved grip above the refit. From left to right the columns
+show the 75° first-person crop, the reported side and that same side
+with grey material. The [other angles](../../.build/survivor-anatomy/20261227T015924168569Z/grip.webp)
+include the underside of the web and the view along the thumb.
+
+The [baker](../../authoring/lab_survivor/bake_hatchet.gd) reshapes the
+ball of the thumb into the heel of the hand. It positions the first
+three links from the contact end and blends the normals before the UV
+split. The [mesh comparison](../../reports/checks/20261226T153455643522Z/thumb-padCheckFinal.log)
+found 252 changed source positions. The wrist, four fingers and thumb
+from ring 9 through the nail and tip stayed fixed. All 75 link lengths
+remain within 0.001 mm of the original. The solver runs only at bake time.
+
+The [new checks](../../tests/character_calibration.gd) failed on the
+saved grip and passed on the refit. Depth here means distance in the
+outward direction from the handle's centre plane, measured at 20 points
+along the pad. It is specific to the [hatchet frame](../../authoring/lab_survivor/hatchet_reference.md#fingertips-and-thumb).
+
+| Measurement | Saved | Refit |
+|---|---:|---:|
+| Range of surface depths | 9.13–19.02 mm | 29.04–38.23 mm |
+| Largest change over 1 mm | 5.90 mm | 1.08 mm |
+| Rays missing the web from below | 13 of 63 | 0 of 63 |
+
+Use the [carry command](#hatchet-carry) with `--proof`. The
+[yard run](../../reports/checks/20261227T020231530296Z/console.log)
+passed 90 ticks each of standing, walking, sprinting and stopping.
+The thumb remained straight through the last joint. The areas within
+0.7 mm of the index and middle fingers were 95.5 and 33.8 mm².
+Inspect the [first-person crop](../../.build/survivor-anatomy/20261227T020231530296Z/grip.webp),
+[textured hand](../../.build/survivor-anatomy/20261227T020231530296Z/skin.webp)
+and [grey hand](../../.build/survivor-anatomy/20261227T020231530296Z/clay.webp).
+In the study yard use **2** for the hatchet and **8** for empty hands.
+Player review of the profile and grip in motion remains open. The
+finger outlines still show facets at high magnification.
+
+Two [saved](../../reports/checks/20261226T153455643522Z/thumb-padBefore0.log)
+[bakes](../../reports/checks/20261226T153455643522Z/thumb-padBefore1.log)
+took 3.398 and 3.144 seconds. Both [refit](../../reports/checks/20261226T153455643522Z/thumb-padAfter1.log)
+[replays](../../reports/checks/20261226T153455643522Z/thumb-padAfter2.log)
+matched the saved refit arrays and took 3.251 and 3.161 seconds. Each
+had 2,170 vertices, 12,744 indices, no intersections within the hand
+or against the tool, 58 additional objects and 31,740,350 additional
+bytes at the end of the bake. Peak static memory increased from
+143,995,357 to 144,134,543 bytes in the offline tool.
+
+The [paired probe](../../reports/checks/20261226T153455643522Z/pad-cost.gd.txt)
+used the saved straight thumb and refit at 1792 × 1008. The [first](../../reports/checks/20261227T020313202788Z/console.log)
+and [reversed](../../reports/checks/20261227T020450816263Z/console.log) runs
+each began each view with two saved-hand control pairs, then eight
+saved and refitted pairs. All 60-frame samples used 120 draws and
+277,680 primitives per viewport, released 64 bytes across the pair
+and retained zero objects. The measured CPU / GPU changes in µs per
+frame were −0.39 / −1.33 standing, −2.24 / −11.85 walking, −0.39 /
+−19.54 at the palm, −1.27 / −4.47 at the tip and +0.82 / +12.14 from
+the reported side. All fell inside the spread of the controls.
+
+The [two](../../reports/checks/20261227T010202078709Z/console.log)
+[controls](../../reports/checks/20261227T010245787215Z/console.log)
+and [two](../../reports/checks/20261227T020640857275Z/console.log)
+[refit runs](../../reports/checks/20261227T020718737214Z/console.log)
+with `--no-captures` matched all four sets of motion measurements,
+46,769 draws, 59,663,642 primitives and zero retained objects over
+360 ticks. Total viewport CPU rose from 109.87 / 101.34 to 117.83 /
+120.96 ms. GPU totals were 536.11 / 394.86 and 426.98 / 440.62 ms.
+Peak static memory rose by about 20 KiB including the new test code.
+The player requested this checkpoint for the lab only. Repeat the yard
+CPU comparison in alternating order with the same test harness before
+considering the fit for normal play.
 
 #### Right straight
 

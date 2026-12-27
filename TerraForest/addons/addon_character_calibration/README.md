@@ -26,9 +26,12 @@ to see the wrist settle. Look down at the yard tiles to inspect the thumb.
 Look along the handle to see where the four fingertips meet the palm
 and how the thumb crosses the index and middle fingers.
 Press **8** for empty hands, then **2** to check the grip again.
-The [05B grip](../../issues/h01-world-controls/README.md#05b-hatchet-grip)
-applies automatically in the study yard. It uses the open hand's finger
-profiles and carries the tool closer to the camera. For the recorded
+The [palm-first grip](../../issues/h01-world-controls/README.md#palm-first-hatchet-grip)
+applies automatically to the study human in slot **2**. The shaft seats
+against the palm below the thumb web. The fingers keep their 05B lengths
+and curl around the existing oval handle. Compare the
+[thumb base and palm](../../issues/h01-world-controls/README.md#thumb-base-and-palm)
+from the side and in first person. For the recorded
 comparison use a 77° vertical FOV, 1.65 m eye height and **H** to hide
 the belt and readout. The grip is awaiting visual review.
 

@@ -24,12 +24,14 @@ class CheckLauncherTests(unittest.TestCase):
                       [a for a in idle if a != "--isolated-render"]):
             self.assertNotEqual((loading_experiment_limits(other) or LIMITS)["scratch"], 2227050767 + 2**20)
         hatchet = study + ["--hatchet-study"]
-        grip_limits = dict(LIMITS, scratch=2287037038 + 24 * 2**20, reports=4303724251 + 2 * 2**20)
+        grip_limits = dict(LIMITS, scratch=2312139846 + 24 * 2**20, reports=4305153296 + 2 * 2**20)
+        thumb_limits = dict(LIMITS, scratch=2341838545 + 6 * 2**20, reports=4307999846 + 2**20)
         for extra, kib in (([], 8192), (["--compact"], 4096), (["--proof"], 512), (["--no-captures"], 0),
                            (["--compare-05b"], 16384), (["--compare-05b", "--proof"], 1024)):
             self.assertEqual(arm_studio_bytes(hatchet + extra), kib * 1024)
             self.assertEqual(planned_report_bytes(hatchet + extra), 65536)
-            self.assertEqual(loading_experiment_limits(hatchet + extra), grip_limits)
+            expected = thumb_limits if extra in (["--proof"], ["--no-captures"]) else grip_limits
+            self.assertEqual(loading_experiment_limits(hatchet + extra), expected)
         for invalid in (hatchet + ["--punch-study"], hatchet + ["--proof", "--no-captures"],
                         hatchet + ["--compact", "--proof"], hatchet + ["--compact", "--no-captures"],
                         hatchet + ["--compare-05b", "--compact"], hatchet + ["--compare-05b", "--no-captures"],
@@ -39,6 +41,7 @@ class CheckLauncherTests(unittest.TestCase):
                         hatchet + ["--hatchet-study"], hatchet + ["--thumb-study"],
                         [a for a in hatchet if a != "--isolated-render"], ["--hatchet-study"] + study):
             self.assertNotEqual(loading_experiment_limits(invalid), grip_limits)
+            self.assertNotEqual(loading_experiment_limits(invalid), thumb_limits)
             self.assertEqual(arm_studio_bytes(invalid), 0)
         controls = study + ["--punch-study", "--no-captures"]
         self.assertEqual(arm_studio_bytes(controls), 0)

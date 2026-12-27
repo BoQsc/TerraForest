@@ -29,8 +29,10 @@ const CROP:=Rect2i(112,396,336,520)
 const SHEET:=Vector2(288,512)
 const PALM:=Vector2(288,356)
 # Dorsal thumb. Rows follow the flexion crease and nail bed by distance.
-const THUMB_Y:=[10.,30.,48.,62.,74.,89.,105.,122.,135.,144.,148.]
+const THUMB_Y:=[10.,24.,38.,49.,66.,83.,102.,124.,136.,143.,148.]
 const THUMB_X:=13.33
+# Follow the centre of the straightened nail from cuticle to free edge.
+const NAIL_AXIS:=[THUMB_X,THUMB_X,THUMB_X,12.41,12.22,12.09,12.,11.91,11.91,11.91,11.91]
 
 # One skin island under the whole thumbnail. The straight nail margins
 # become a rounded cuticle proximally and a narrow free edge distally.
@@ -38,14 +40,14 @@ const THUMB_X:=13.33
 # transverse coordinate, distances from the cuticle and free edge, and
 # signed distance to the outline (positive inside), in chart texels.
 static func thumb_nail(x:float,y:float)->Vector4:
-	var u:float=(x+.027*(y-94.))/34.
+	var u:float=(x-.074*(y-83.))/33.25
 	var s:=absf(u)
-	var arc:=sqrt(maxf(0.,1.-pow(minf(s,1.),2.86)))
-	var centre:=93.
-	var start:=centre-27.*arc+1.74*u+.47*sin(x*.245)
-	var end:=centre+27.*arc+2.84*u-.43*cos(x*.125)
-	var delta:=minf((1.-s)*34.,minf(y-start,end-y))
-	if s>1.:delta=-Vector2((s-1.)*34.,y-centre).length()
+	var arc:=sqrt(maxf(0.,1.-pow(minf(s,1.),2.54)))
+	var centre:=83.
+	var start:=centre-32.*arc+1.1*u+.36*sin(x*.245)
+	var end:=centre+32.*arc+2.6*u-.52*cos(x*.125)
+	var delta:=minf((1.-s)*33.25,minf(y-start,end-y))
+	if s>1.:delta=-Vector2((s-1.)*33.25,y-centre).length()
 	return Vector4(u,y-start,end-y,delta)
 
 # Build the knuckle and thumbnail region in the lower left of the atlas.
@@ -65,25 +67,25 @@ static func thumb_texels(ref:Image,atlas:Image)->void:
 			var py:=roundi(96.+.114*x+.321*(y-76.))
 			var skin:=ref.get_pixel(px,py)
 			var nx:=clampf(x,-35.,35.)
-			var ny:=clampf(y-97.,-35.,28.)
-			var src:=ref.get_pixel(roundi(922.+.30*nx-.41*ny),roundi(143.+.24*nx+.29*ny))
+			var ny:=clampf(y-83.,-35.,28.)
+			var src:=ref.get_pixel(roundi(916.+.376*nx-.465*ny),roundi(144.+.345*nx+.36*ny))
 			var lines:=0.
 			for i in 4:
-				var lane:=25.+7.4*i+.06*x+(.62+i*.29)*sin(.103*x+i*2.7)+.0018*x*x
+				var lane:=15.+6.4*i+.06*x+(.62+i*.29)*sin(.103*x+i*2.7)+.0018*x*x
 				var width:=.8+.41*sin(1.11*i+.045*x)
 				var active:=exp(-pow((x+1.+sin(2.4*i)*24.)/44.,2.))
 				var bend:=(y-lane)/width
 				lines+=active*(.44*exp(-pow(bend-1.6,2.))-exp(-bend*bend))
 			var grain:=.015*(sin(x*21.43)*cos(y*8.373)+.5*sin(2.85*y+1.23*x))
-			var level:=grain+.465*(skin.r-.764)+.142*lines
+			var level:=grain+.465*(skin.r-.764)+.121*lines
 			var tint:=Color(.687,.465,.362).lerp(skin,.21)+Color(level,.93*level,.86*level,0.)
 			var trench:=exp(-pow((delta+.66)/1.5,2.))
 			var fold:=exp(-pow((delta+3.45)/2.47,2.))*(1.-smoothstep(98.,125.,y))
-			tint+=Color(.056,.049,.043,0.)*fold-Color(1.,.98,.83,0.)*(.121*trench)
-			var bed:=Color(.699,.442,.422).lerp(src,.405)
+			tint+=Color(.056,.049,.043,0.)*fold-Color(1.,.98,.83,0.)*(.087*trench)
+			var bed:=Color(.762,.514,.454).lerp(src,.45)
 			var lune:=smoothstep(-2.,1.6,9.2-9.*s*s-sample.y)
-			var free:=1.-smoothstep(3.09,4.59,sample.z)
-			var centre_glint:=.034*exp(-pow((u-.17+.1*sin(.075*y))/.315,2.))
+			var free:=(1.-smoothstep(3.25,4.75,sample.z))*(1.-smoothstep(.76,1.,s))
+			var centre_glint:=.047*exp(-pow((u-.17+.1*sin(.075*y))/.315,2.))
 			var shine:=centre_glint+.027*sin(u*1.72)+.011*sin(x*2.14+.08*y)+.007*sin(x*.52)
 			shine+=.010*cos(y*.36)+grain*.41-.065*exp(-pow((delta-2.)/3.,2.))
 			bed+=Color(.063,.112,.104,0.)*lune+Color(.132,.164,.118,0.)*free+Color(shine,shine,shine,0.)
@@ -114,7 +116,7 @@ static func skin_panel(ref:Image,patch:Image)->Image:
 			var radial:=smoothstep(315.,430.,u)
 			var px:=roundi(1077.+54.*arc+99.*arc*arc-27.*radial)
 			var py:=roundi(171.+1.06*(381.-u)-.27*(v-652.)+72.*arc*arc-43.*arc)
-			var mask:=distance*smoothstep(227.,284.,u)*(1.-smoothstep(421.,447.,u))
+			var mask:=distance*smoothstep(227.,284.,u)*(1.-smoothstep(309.,351.,u))
 			mask*=smoothstep(0.,20.,py-68.-maxf(0.,px-1120.)*1.35)
 			mask*=1.-smoothstep(278.,320.,py)
 			mask*=smoothstep(1052.,1087.,px)*(1.-smoothstep(1180.,1220.,px))
@@ -123,14 +125,30 @@ static func skin_panel(ref:Image,patch:Image)->Image:
 			var average:=0.
 			for dx in [-7,0,7]:
 				for dy in [-8,-4,0,4,8]:average+=ref.get_pixel(px+dx,py+dy).r/15.
-			# The web folds onto a second part of the same palm crease.
-			# Keep the skin grain, but soften its repeated dark edge.
-			var root:=smoothstep(326.,368.,u)*(1.-smoothstep(392.,415.,u))
-			root*=smoothstep(610.,652.,v)*(1.-smoothstep(695.,725.,v))
-			var relief:=clampf(.42*(sample.r-average),-.053,.053)*(1.-.86*root)
+			var relief:=clampf(.42*(sample.r-average),-.053,.053)
 			var tone:=.91*(.755-average)
 			var layer:=sample+Color(tone+relief,.965*tone+relief,.913*tone+relief,0.)
-			patch.set_pixel(x,y,patch.get_pixel(x,y).lerp(layer,(.88-.295*smoothstep(325.,395.,u)+.14*root)*mask))
+			patch.set_pixel(x,y,patch.get_pixel(x,y).lerp(layer,.88*mask))
+	# Carry one continuous patch of the closed thumb over both sides
+	# of the web. Keep its grain while removing the baked-in shadow
+	# of the curled index. The broad palm creases end below this pad.
+	for y in range(72,306):
+		var v:=CROP.position.y+(y+.5)*CROP.size.y/PALM.y
+		var pad:=smoothstep(508.,576.,v)*(1.-smoothstep(750.,838.,v))
+		for x in range(142,patch.get_width()):
+			var u:=CROP.position.x+(x+.5)*CROP.size.x/PALM.x
+			var mix_weight:=pad*smoothstep(281.,342.,u)
+			if mix_weight<=.001:continue
+			var px:=roundi(1063.+.267*(v-616.)-.115*(u-362.))
+			var py:=roundi(93.-.16*(u-380.)+.12*(v-650.))
+			var grain:=ref.get_pixel(px,py)
+			var mean:=0.
+			for dx in [-4,0,4]:
+				for dy in [-4,0,4]:mean+=ref.get_pixel(px+dx,py+dy).r/9.
+			var detail:=clampf(grain.r-mean,-.05,.05)
+			var hue:=Color(.741,.518,.413).lerp(grain,.21)
+			var skin:=hue+Color(1.,.92,.84,0.)*(.44*detail+.006*sin(12.74*u)*cos(3.64*v))
+			patch.set_pixel(x,y,patch.get_pixel(x,y).lerp(skin,mix_weight))
 	var atlas:=Image.create_empty(int(SHEET.x),int(SHEET.y),false,patch.get_format())
 	atlas.blit_rect(patch,Rect2i(Vector2i.ZERO,Vector2i(PALM)),Vector2i.ZERO)
 	thumb_texels(ref,atlas)
@@ -229,28 +247,34 @@ static func shade(points:PackedVector3Array,normals:PackedVector3Array,faces:Pac
 			var ring:=(i-first)%DIGIT
 			var s:=ring/16
 			var sector:=float(ring%16)
-			var offset:=wrapf(sector-(THUMB_X if thumb else 10.),-8.,8.)
+			var centre:float=NAIL_AXIS[maxi(0,s-5)] if thumb else 10.
+			var offset:=wrapf(sector-centre,-8.,8.)
 			var arc:=absf(offset)
 			if thumb and s<5:
-				# Soft fold across the ball of the opposed thumb.
-				var fold:=exp(-pow((wrapf(sector-1.6,-8.,8.)+.74*s)/.87,2.))
-				var top:=1.-smoothstep(2.,4.,s)
-				light*=1.+.247*ink-.127*fold*top
+				# Share the web tint with the palm. Occlusion comes from the actual mesh.
+				light*=1.+.32*ink
 			elif thumb:
-				var tx:=clampf(92.+offset*19.,8.,175.)
+				# Project the pad through the end of the thumb. All angles
+				# meet at the pole, beyond the nail and its white edge.
+				var roundoff:=smoothstep(11.,15.,s)
+				var tx:=clampf(92.+offset*19.*(1.-roundoff),8.,175.)
 				var ty:float=THUMB_Y[s-5]
+				if s>=8 and s<=12:
+					# Keep the cuticle across the joint as the seam turns around the pad.
+					ty-=offset*(2.4 if s==8 else lerpf(5.8,0.,smoothstep(9.,11.,s)))*(1.-smoothstep(1.7,3.8,arc))
+				if arc>4. and s>=11:ty=lerpf(ty,150.,smoothstep(4.,8.,arc))
 				var margin:=thumb_nail(tx-92.,ty).w
 				nail=margin>0.
 				st=(Vector2(tx,356.+ty)+Vector2(.5,.5))/SHEET
 				# Cover both sides of the open thumb's cuticle seam. The
 				# underlying atlas has different exposure on the two sides.
-				ink=smoothstep(5.,7.,s)*(1.-smoothstep(12.,15.,s))*(1.-smoothstep(2.78,4.46,arc))
+				ink=smoothstep(5.,7.,s)*lerpf(1.-smoothstep(2.78,4.46,arc),1.,smoothstep(10.,13.,s))
 				light*=1.+.08*smoothstep(-6.,9.,margin)
 				var pinch:=exp(-pow((s-8.)/.78,2.))
 				var dome:=exp(-pow((s-5.3)/1.08,2.))
-				light*=1.-.113*pinch*smoothstep(.35,2.8,arc)-.05*dome
+				light*=1.-.085*pinch*smoothstep(.35,2.8,arc)-.05*dome
 				var bend:=exp(-pow((s-6.85)/1.07,2.))*(1.-smoothstep(1.86,3.98,arc))
-				light*=1.+ink*(.50+.18*smoothstep(7.,10.,s))+.083*bend
+				light*=1.+ink*(.48+.15*smoothstep(7.,10.,s))+.083*bend
 			else:
 				var plate:=pow(arc/1.63,2.)+pow((s-11.05)/1.94,2.)
 				nail=plate<1.03

@@ -249,10 +249,16 @@ link the renders, receipts and reproduction command.
 ### Hatchet carry
 
 Only the isolated 05B command with `--hatchet-study` may use the approved
-05B grip study allowance of 24 MiB above 2,287,037,038 capture bytes
-and 2 MiB above 4,303,724,251 report bytes. All iterations share that cap.
+05B palm-first grip study allowance of 24 MiB above 2,312,139,846 capture
+bytes and 2 MiB above 4,305,153,296 report bytes. All iterations share
+that cap. Keep the earlier 05B snapshot and its evidence intact.
 This covers the grip comparisons and matched standing and walking playback.
-Preserve prior evidence. Other commands keep their own limits.
+Preserve prior evidence. For the thumb base and palm study only, the isolated
+`--hatchet-study --proof` and `--hatchet-study --no-captures` runs
+without `--compare-05b` share 6 MiB above 2,341,838,545 capture bytes
+and 1 MiB above 4,307,999,846 report bytes. These measured baselines
+include the earlier thumb study. Keep its original mesh and evidence.
+All iterations share the approved allowance. Other limits stay unchanged.
 Reserve 512 KiB for a proof or 8 MiB for one six-second loop and stills.
 Use `--compact` for 4 MiB at 30 captured frames per second with all 360
 simulation ticks and grip checks intact.

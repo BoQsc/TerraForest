@@ -161,6 +161,16 @@ and references above. The new pose and fit data are CC0-1.0. The bake,
 shader and comparison code are 0BSD. The side-by-side previews are Godot
 renders of the lab assets. No new external material was added.
 
+The [palm-first grip](../../authoring/lab_survivor/bake_hatchet.gd) follows
+the player's request to seat the existing item 2 against the 05B palm
+before closing the fingers and thumb. TerraForest contributors with OpenAI
+Codex refitted the hand from `1fec190c` using the existing CC0-1.0 survivor
+and texture charts. The authored pose and [baked mesh](anatomy/hatchet_hand.res)
+are CC0-1.0. The [thumb base and palm](../../issues/h01-world-controls/README.md#thumb-base-and-palm)
+use original cross sections on that mesh. The player’s marked screenshot
+identified the side view to reproduce. No pixels were imported. The
+fitting and test code are 0BSD.
+
 For the [right straight](anatomy/right_straight.gd), TerraForest
 contributors with OpenAI Codex authored the fist shape and motion using
 the same survivor study hands. The first row of the ImageGen punch

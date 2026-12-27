@@ -5253,11 +5253,25 @@ func check_grip_hinges(mm:PackedVector3Array,faces:PackedInt32Array,first:int)->
 	var adjacent:Dictionary[Vector2i,Vector3]={}
 	var maximum:=0.
 	var palm:=0.
+	var saddle:=0.
 	var nail:=0.
+	var shortest:=INF
+	var thinnest:=INF
 	var thumb:=first+4*StudyHands.Rest.DIGIT
 	for i in range(0,faces.size(),3):
 		var a:=mm[faces[i]]
-		var direction:=(mm[faces[i+1]]-a).cross(mm[faces[i+2]]-a).normalized()
+		var b:=mm[faces[i+1]]
+		var c:=mm[faces[i+2]]
+		var normal:=(b-a).cross(c-a)
+		var direction:=normal.normalized()
+		# A nearly flat sliver can pass the fold test. Inspect the skin
+		# from the heel across the palm to the first loop of the thumb.
+		var lo:=mini(faces[i],mini(faces[i+1],faces[i+2]))
+		var hi:=maxi(faces[i],maxi(faces[i+1],faces[i+2]))
+		if lo>=520 and lo<first and (hi<first or (hi>=thumb and hi<thumb+16)):
+			var lengths:=Vector3(a.distance_squared_to(b),b.distance_squared_to(c),c.distance_squared_to(a))
+			shortest=minf(shortest,sqrt(lengths[lengths.min_axis_index()]))
+			thinnest=minf(thinnest,normal.length()/maxf(lengths[lengths.max_axis_index()],.00001))
 		for j in 3:
 			var u:=faces[i+j]
 			var v:=faces[i+(j+1)%3]
@@ -5269,8 +5283,14 @@ func check_grip_hinges(mm:PackedVector3Array,faces:PackedInt32Array,first:int)->
 			var bend:=rad_to_deg(direction.angle_to(adjacent[edge]))
 			maximum=maxf(maximum,bend)
 			if edge.y<770:palm=maxf(palm,bend)
+			if edge.y>=thumb and edge.y<thumb+3*16:saddle=maxf(saddle,bend)
 			if edge.x>=thumb+11*16:nail=maxf(nail,bend)
 	print("HATCHET surface max turn degrees=",maximum," palm=",palm," thumb tip=",nail)
+	print("HATCHET thumb web turn degrees=",saddle)
+	print("HATCHET palm minimum edge mm=",shortest," height / longest edge=",thinnest)
+	check(shortest>.75 and thinnest>.025,"palm and thumb web keep distinct rows under pressure")
+	# The old 78 degree crease at the thumb root passed the hand-wide limit.
+	check(saddle<62.,"thumb web rounds into the palm")
 	check(maximum<80.,"no acute skin folds at the closed finger webs")
 	check(palm<55. and nail<50.,"no sharp ledge across the thumb pad or nail tip")
 
@@ -5285,8 +5305,14 @@ func check_thumb_tip(mm:PackedVector3Array,faces:PackedInt32Array,first:int)->vo
 	var middle:=first+StudyHands.Rest.DIGIT
 	var thumb:=first+4*StudyHands.Rest.DIGIT
 	var tip:=mm[thumb+240]
+	var base:=Vector3.ZERO
 	var joint:=Vector3.ZERO
-	for j in 16:joint+=mm[thumb+9*16+j]/16.
+	for j in 16:
+		base+=mm[thumb+7*16+j]/16.
+		joint+=mm[thumb+9*16+j]/16.
+	# Contact alone also passes with the nail hooked across the middle finger.
+	var bend:=rad_to_deg((joint-base).angle_to(tip-joint))
+	check(bend<3.,"hatchet thumb stays straight through the last joint")
 	var turn:=(tip-joint).dot(frame.z)
 	var gap:=INF
 	var plate:=Vector3.ZERO
@@ -5306,10 +5332,10 @@ func check_thumb_tip(mm:PackedVector3Array,faces:PackedInt32Array,first:int)->vo
 		area+=normal.length()
 	var palm:=plate.dot(frame*GRIP_PALM_VIEW.normalized())/maxf(area,.0001)
 	var end:=plate.dot(frame*GRIP_THUMB_VIEW.normalized())/maxf(area,.0001)
-	print("HATCHET thumb end mm inward=",snappedf(turn,.01)," nearest middle=",snappedf(gap,.01),
+	print("HATCHET thumb end bend_deg=",snappedf(bend,.01)," mm inward=",snappedf(turn,.01)," nearest middle=",snappedf(gap,.01),
 		" nail projected fractions palm / end=",Vector2(palm,end))
 	check(turn>.5,"terminal thumb bone inclines towards supporting fingers")
-	check(gap<=5.5,"thumb end stays close to the middle finger")
+	check(gap<=2.6,"thumb end stays close to the middle finger")
 	check(minf(palm,end)>.42,"nail bed faces both palm and thumb-end views")
 	var section:=grip_cross_section(mm,thumb,7)
 	for k in range(8,14):
@@ -5317,10 +5343,66 @@ func check_thumb_tip(mm:PackedVector3Array,faces:PackedInt32Array,first:int)->vo
 		check(next<=section*1.015,"thumb tapers from joint to nail edge")
 		section=next
 
+# The tip and shaft can both seat correctly while the base of the thumb
+# folds into the hand. Check the actual skin between the two contacts.
+func check_thumb_pad(mm:PackedVector3Array,faces:PackedInt32Array,first:int)->void:
+	var frame:=StudyHands.Hatchet.Grip.seat().transposed()
+	var origin:=StudyHands.Hatchet.SOCKET*1000.
+	var thumb:=first+4*StudyHands.Rest.DIGIT
+	var local:=PackedVector3Array()
+	for p in mm:local.append(frame*(p-origin))
+	# In the grip frame X follows the shaft. Trace the outer pad at a
+	# fixed 32 mm offset from it, in 1 mm steps from the thumb to the heel.
+	var depth:=PackedFloat32Array()
+	depth.resize(20)
+	for i in range(0,faces.size(),3):
+		var a:=faces[i]
+		var b:=faces[i+1]
+		var c:=faces[i+2]
+		var hi:=maxi(a,maxi(b,c))
+		if mini(a,mini(b,c))<440 or (hi>=first and hi<thumb):continue
+		if minf(local[a].y,minf(local[b].y,local[c].y))> -32.:continue
+		if maxf(local[a].y,maxf(local[b].y,local[c].y))< -32.:continue
+		for j in depth.size():
+			var start:=Vector3(j-13,-32.,-60.)
+			var hit=Geometry3D.ray_intersects_triangle(start,Vector3.BACK,local[a],local[b],local[c])
+			if hit!=null:depth[j]=maxf(depth[j],-hit.z)
+	var jump:=0.
+	for j in range(1,depth.size()):jump=maxf(jump,absf(depth[j]-depth[j-1]))
+	var low:=depth[0]
+	var high:=depth[0]
+	for d in depth:
+		low=minf(low,d)
+		high=maxf(high,d)
+	check(low>=26. and high<=39.,"thumb pad holds its volume between the shaft and wrist")
+	check(jump<2.5,"no abrupt drop beneath the thumb root")
+	# The web must also cover the small window between thumb and index
+	# from below. Cast against the hand alone so the wood cannot hide a gap.
+	var view:=Vector3(.66,.65,-.61).normalized()
+	var down:=Vector3.RIGHT.slide(view).normalized()
+	var across:=view.cross(down)
+	var missed:=0
+	for x in range(12,21):
+		for y in range(-25,-18):
+			var start:=Vector3(0.,-13.,-6.)+across*x+down*y+view*100.
+			var covered:=false
+			for i in range(0,faces.size(),3):
+				var a:=local[faces[i]]
+				var b:=local[faces[i+1]]
+				var c:=local[faces[i+2]]
+				if Geometry3D.ray_intersects_triangle(start,-view,a,b,c)!=null:
+					covered=true
+					break
+			if not covered:missed+=1
+	print("HATCHET thumb pad depth mm=",Vector2(low,high)," largest step mm=",snappedf(jump,.01),
+		" open web rays=",missed,"/63")
+	check(missed==0,"thumb web meets the index from below")
+
 func check_grip_support(mm:PackedVector3Array,indices:PackedInt32Array,first:int)->void:
 	var faces:=grip_skin_indices(mm,indices,first)
 	check_grip_hinges(mm,faces,first)
 	check_thumb_tip(mm,faces,first)
+	check_thumb_pad(mm,faces,first)
 	var areas:=PackedFloat64Array()
 	var roots:=PackedFloat64Array()
 	for digit in 4:
@@ -5496,6 +5578,66 @@ func check_grip_profile(hands:StudyHands,posed:PackedVector3Array)->void:
 			"wrist retains its breadth and the palm curves into the grip")
 	print("HATCHET 05B mean diameter ratios=",ratios)
 
+# A close point at the little finger can hide daylight along the entire
+# thumb side. Cut the actual palm and tapered shaft at six levels per
+# finger. Sample the facing arc every five degrees, including the return
+# towards the thumb pad. These are geometric gaps, not contact forces.
+func check_palm_wrap(points:PackedVector3Array,indices:PackedInt32Array,first:int,
+		origin:Vector3,shaft:PackedVector3Array)->void:
+	var frame:=StudyHands.Hatchet.Grip.seat()
+	var skin:=grip_skin_indices(points,indices,first)
+	var mm:=PackedVector3Array()
+	for i in first:mm.append(frame.transposed()*(points[i]-origin)*1000.)
+	# Non-planar quads taper slightly. Intersect the actual triangles so
+	# that a plane from the other half cannot shorten the shaft radius.
+	var wood:=Transform3D(frame.transposed(),Vector3.ZERO)*shaft
+	var palm:Array[Vector3i]=[]
+	for i in range(0,skin.size(),3):
+		var face:=Vector3i(skin[i],skin[i+1],skin[i+2])
+		if face[face.max_axis_index()]<first and face[face.min_axis_index()]>=520:
+			palm.append(face)
+	var patches:=PackedInt32Array()
+	var web:=PackedInt32Array()
+	var minima:=PackedFloat32Array()
+	for level:int in [-28,-12,3,20]:
+		var count:=0
+		var inner:=0
+		var worst:=0.
+		for x in range(level-5,level+6,2):
+			var start:=Vector3(x,0.,0.)
+			var cut:Array[Vector3i]=[]
+			for f in palm:
+				if minf(mm[f.x].x,minf(mm[f.y].x,mm[f.z].x))>x:continue
+				if maxf(mm[f.x].x,maxf(mm[f.y].x,mm[f.z].x))<x:continue
+				cut.append(f)
+			var best:=INF
+			for angle in range(20,136,5):
+				var a:=deg_to_rad(angle)
+				var ray:=Vector3(0.,-cos(a),sin(a))
+				var radius:=INF
+				for i in range(0,wood.size(),3):
+					var hit=Geometry3D.ray_intersects_triangle(start,ray,wood[i],wood[i+1],wood[i+2])
+					if hit!=null:radius=minf(radius,start.distance_to(hit))
+				if not is_finite(radius):
+					check(false,"missing shaft section at "+str(x)+" mm")
+					return
+				var gap:=INF
+				for f in cut:
+					var hit=Geometry3D.ray_intersects_triangle(start,ray,mm[f.x],mm[f.y],mm[f.z])
+					if hit!=null:gap=minf(gap,start.distance_to(hit)-radius)
+				best=minf(best,gap)
+				if gap>=0. and gap<=.7:
+					count+=1
+					if angle<=60:inner+=1
+			check(best>=0.,"palm stays outside the shaft at "+str(x)+" mm")
+			worst=maxf(worst,best)
+		patches.append(count)
+		web.append(inner)
+		minima.append(snappedf(worst,.01))
+		check(count>=30 and worst<=.7,"wood rests on a continuous palm patch at "+str(level)+" mm")
+		if level<0:check(inner>=12,"thumb-side palm closes around the shaft at "+str(level)+" mm")
+	print("HATCHET palm within 0.7 mm /144=",patches," inner arc /54=",web," worst slice minimum mm=",minima)
+
 func check_grip_surface(hand:MeshInstance3D,tool:MeshInstance3D,eye:Camera3D,hands:StudyHands)->void:
 	check_shared_thumb(hand.mesh,hands,false)
 	var source_count:int=hands.original.surface_get_array_len(0)
@@ -5562,6 +5704,7 @@ func check_grip_surface(hand:MeshInstance3D,tool:MeshInstance3D,eye:Camera3D,han
 	var blade_normal:=tool.basis.z.normalized()
 	var edge_axis:=along.cross(blade_normal)
 	var planes:Array[Plane]=[]
+	var shaft:=PackedVector3Array()
 	for surf in tool.mesh.get_surface_count():
 		var wood:=tool.mesh.surface_get_arrays(surf)
 		var xyz:PackedVector3Array=wood[Mesh.ARRAY_VERTEX]
@@ -5575,7 +5718,11 @@ func check_grip_surface(hand:MeshInstance3D,tool:MeshInstance3D,eye:Camera3D,han
 			if axis[axis.min_axis_index()]>=0. or axis[axis.max_axis_index()]<=0.:continue
 			var face:=Plane(a,b,c)
 			planes.append(face if face.d>0. else -face)
+			shaft.append(a)
+			shaft.append(b)
+			shaft.append(c)
 	check(planes.size()==20,"ten pairs of actual shaft triangles cross the grip")
+	check_palm_wrap(points,indices,roots,origin,shaft)
 	var gaps:=PackedFloat32Array()
 	check_grip_contacts(points,indices,roots)
 	# Each nail and its contact shadow travel with the original vertex.

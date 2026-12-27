@@ -17,7 +17,9 @@ const Grip=preload("hatchet_grip.gd")
 const SOCKET:=Grip.SOCKET
 # Angle the blade over the index knuckle. Keep the handle's diagonal
 # across the fist instead of rolling the wrist to make the shaft vertical.
-var _wrap:=Basis(Vector3.RIGHT,.117)
+# Offset the deeper grip at the wrist and turn the thumb pad towards
+# the eye. Both the hand and the hatchet keep their physical scale.
+var _wrap:=Basis(Vector3.RIGHT,.095)*Basis(Vector3.BACK,.055)
 var _wrist_offset:=RACK_SOCKET-_wrap*SOCKET
 
 var _right:Mesh
@@ -78,11 +80,11 @@ func wrist(side:float,beat:float)->Transform3D:
 	var inhale:=sin(breath)
 	var drive:=lerpf(beat,lag,.42)*(1.+run)*(1.+.092*run)
 	var lift:=beat*beat-.4*absf(beat)
-	var palm:=Vector3(.217,-.129,-.155)
+	var palm:=Vector3(.217,-.129,-.148)
 	palm+=Vector3(.0011,.0023,-.0012)*inhale
 	palm+=Vector3(.015,-.019,-.007)*run+Vector3(-.008,-.024,-.032)*brake
 	palm+=Vector3(-.007,.006,-.009)*drive+Vector3(.003,.010,-.002)*lift
-	var handle:=Vector3(.346+.055*run+.027*lag,1.,.146-.129*run-.046*lag-.126*brake+.012*inhale).normalized()
+	var handle:=Vector3(.31+.055*run+.027*lag,1.,.16-.129*run-.046*lag-.126*brake+.012*inhale).normalized()
 	var edge:=Vector3(-1.005+.036*lag-.024*run,0,-1).slide(handle).normalized()
 	var basis:=Basis(-handle,edge,edge.cross(handle))
 	# Aim the socket at the carry target before solving the arm's reach.

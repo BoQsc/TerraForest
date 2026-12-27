@@ -32,16 +32,27 @@ from both sides of the grip.
 
 The player rejected the small, boxy grip in the [December 26 snapshot](../issues/h01-world-controls/README.md#hatchet-thumb-tip).
 The [05B rebuild](../issues/h01-world-controls/README.md#05b-hatchet-grip)
-now wraps the open hand's profiles around the original tool in the study
-yard. Its matched first-person views show empty hands and the grip at
-77° during the same walk. The apparent scale at a common palm point is
-within about 1% on average, up from 64% of the empty hand's scale.
-The grip has passed the contact, pose, camera and toolbelt checks.
-Player review of the palm, finger shapes and motion is still open.
+restored hand scale, but the shaft still sat out towards the fingers.
+The [palm-first fit](../issues/h01-world-controls/README.md#palm-first-hatchet-grip)
+seats the handle under the thumb web before closing the digits. All
+24 measured sections now have palm skin within 0.41 mm of the shaft.
+The grip keeps the same 05B digit lengths and texture. At 77° vertical
+FOV the apparent scale at the palm landmark averages 98.8% of the open
+hand while standing and walking. The [thumb base and palm](../issues/h01-world-controls/README.md#thumb-base-and-palm)
+refit fills the hollow visible under the straight thumb. The saved
+grip fails the new surface and web checks. The refit passes them with
+the existing supporting fingers and nail position. Player review of
+the side profile, finger outlines and support in motion remains open.
 
-Keep this trial in the study yard. Check the first-person GPU cost of
-the larger on-screen hand and measure first equip and carry with the same
-world HUD before considering regular play. Compare memory with identical
+Keep this checkpoint in the lab. The thumb refit matched motion and
+draw counts but the two separate yard runs took more viewport CPU time.
+Repeat with interleaved controls and identical preflight checks.
+The [paired render study](../issues/h01-world-controls/README.md#paired-rendering-and-review)
+found a repeatable increase at the enlarged thumb-end angle. Standing
+and walking differences were within control spread. Matching the visible
+area of the hand and tool reduced the difference at the thumb end.
+Check first equip and carry with the same world HUD and comparable GPU
+clocks before considering regular play. Compare memory with identical
 preflight checks. Check the forearm under the sleeve at full downward
 pitch before sharing the pose with other equipment. Strikes and other
 items keep their existing behaviour.
