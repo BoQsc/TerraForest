@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: 0BSD
-extends RefCounted
+extends "res://addons/tf_runtime/engine/model_geometry.gd"
 # Original temperate woodland sample. Shared startup authoring only;
 # all runtime transforms, identity and rendering remain in native batches.
 static var _grass_detail: ImageTexture
@@ -46,27 +46,16 @@ static func set_grass_detail(material: ShaderMaterial,enabled: bool,source: Gras
 	material.set_shader_parameter("grass_detail_strength",0.8 if enabled else 0.0)
 	return true
 
-var vertices:=PackedVector3Array()
-var normals:=PackedVector3Array()
-var colors:=PackedColorArray()
-var uvs:=PackedVector2Array()
-var tangents:=PackedFloat32Array()
+static func stone_normal(point: Vector3) -> Vector3:
+	return Vector3(point.x, point.y * 2.3, point.z).normalized()
 
-func tri(a: Vector3,b: Vector3,c: Vector3,tint: Color,ta:=Vector2.ZERO,tb:=Vector2.RIGHT,tc:=Vector2.UP,smooth:=false) -> void:
-	var normal: Vector3=(b-a).cross(c-a).normalized()
-	var du: Vector2=tb-ta;var dv: Vector2=tc-ta
-	var det: float=du.x*dv.y-du.y*dv.x
-	var tangent: Vector3=((b-a)*dv.y-(c-a)*du.y)/det if absf(det)>0.000001 else Vector3.RIGHT
-	var bitangent: Vector3=((c-a)*du.x-(b-a)*dv.x)/det if absf(det)>0.000001 else Vector3.FORWARD
-	for point: Vector3 in [a,c,b]:
-		vertices.append(point)
-		var n: Vector3=Vector3(point.x,point.y*2.3,point.z).normalized() if smooth else normal
-		normals.append(n)
-		var t: Vector3=(tangent-n*n.dot(tangent)).normalized()
-		tangents.append_array(PackedFloat32Array([t.x,t.y,t.z,-1.0 if n.cross(t).dot(bitangent)<0 else 1.0]))
-		# Shader vertex colours are linear, unlike the previous StandardMaterial.
-		colors.append(tint.srgb_to_linear())
-	uvs.append_array(PackedVector2Array([ta,tc,tb]))
+func tri(a: Vector3, b: Vector3, c: Vector3, tint: Color, ta := Vector2.ZERO,
+		tb := Vector2.RIGHT, tc := Vector2.UP, smooth := false) -> void:
+	if smooth:
+		triangle(a, b, c, tint.srgb_to_linear(), ta, tb, tc,
+				stone_normal(a), stone_normal(b), stone_normal(c))
+	else:
+		triangle(a, b, c, tint.srgb_to_linear(), ta, tb, tc)
 
 func ribbon(points: Array[Vector3],widths: Array[float],side: Vector3,tint: Color,fold: float,flat: bool=false) -> void:
 	for i in range(points.size()-1):
@@ -274,34 +263,21 @@ static func build(species: int,with_lod: bool=true,extended_lod: bool=true,low_o
 	var asset=load("res://addons/world_ecosystem/woodland_mesh.gd").new()
 	var method: String=["stone_mesh","fern","grass","white_flower","gold_flower","violet_flower","bush","twigs","woody_bush"][species]
 	asset.call(method,low_only)
-	var full_count: int=asset.vertices.size();var indices:=PackedInt32Array()
-	for i in full_count:indices.append(i)
-	var lods: Dictionary={}
+	var indices: PackedInt32Array = asset.finish_level()
+	var lods := {}
 	if with_lod and not low_only:
-		asset.call(method,true)
-		var distant:=PackedInt32Array()
-		for i in range(full_count,asset.vertices.size()):distant.append(i)
-		lods[[0.03,0.025,0.02,0.02,0.02,0.02,0.025,0.02,0.025][species]]=distant
-	if with_lod and not low_only and species==2:
-		var far_start:int=asset.vertices.size()
-		asset.grass_far()
-		var far_indices:=PackedInt32Array()
-		for i in range(far_start,asset.vertices.size()):far_indices.append(i)
-		lods[0.12]=far_indices
-		var horizon_start:int=asset.vertices.size()
-		asset.grass_horizon()
-		var horizon_indices:=PackedInt32Array()
-		for i in range(horizon_start,asset.vertices.size()):horizon_indices.append(i)
-		lods[0.2]=horizon_indices
-	if with_lod and not low_only and extended_lod and species in [1,6,7,8]:
-		var far_start:int=asset.vertices.size()
-		asset.call(method,true,true)
-		var far_indices:=PackedInt32Array()
-		for index in range(far_start,asset.vertices.size()):far_indices.append(index)
-		lods[0.08]=far_indices
-	var arrays:=[];arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX]=asset.vertices;arrays[Mesh.ARRAY_NORMAL]=asset.normals;arrays[Mesh.ARRAY_COLOR]=asset.colors;arrays[Mesh.ARRAY_TEX_UV]=asset.uvs;arrays[Mesh.ARRAY_INDEX]=indices
-	arrays[Mesh.ARRAY_TANGENT]=asset.tangents
+		asset.call(method, true)
+		var first: float = [0.03,0.025,0.02,0.02,0.02,0.02,0.025,0.02,0.025][species]
+		lods[first] = asset.finish_level()
+		if species == 2:
+			asset.grass_far()
+			lods[0.12] = asset.finish_level()
+			asset.grass_horizon()
+			lods[0.2] = asset.finish_level()
+		elif extended_lod and species in [1,6,7,8]:
+			asset.call(method, true, true)
+			lods[0.08] = asset.finish_level()
+	var arrays: Array = asset.channels(indices)
 	var original_arrays:=arrays.duplicate();var original_lods:=lods.duplicate()
 	var fade_other:bool=near_fade and species!=2 and with_lod and not low_only
 	var fade_second:bool=(species in [6,7,8] or (species==1 and not filtered_far)) and extended_lod
@@ -309,7 +285,7 @@ static func build(species: int,with_lod: bool=true,extended_lod: bool=true,low_o
 	var mesh:=ArrayMesh.new()
 	mesh.custom_aabb=AABB(Vector3(-0.4,-0.2 if species==0 else 0,-0.4),Vector3(0.8,0.4 if species==0 else (1.1 if species==8 else 0.75),0.8))
 	if species == 0 and boulders != null and with_lod and not low_only:
-		boulders.prepare(original_arrays, full_count, mesh.custom_aabb)
+		boulders.prepare(original_arrays, indices.size(), mesh.custom_aabb)
 	var material:=ShaderMaterial.new();material.shader=preload("res://addons/world_ecosystem/woodland.gdshader");material.set_shader_parameter("stone",species==0)
 	material.set_shader_parameter("grass_detail_strength",0.0)
 	if species==7: material.set_shader_parameter("wind_strength",0.0)
@@ -328,9 +304,12 @@ static func build(species: int,with_lod: bool=true,extended_lod: bool=true,low_o
 		preload("res://addons/world_ecosystem/filtered_fern.gd").apply(mesh,arrays,lods,material,0.04,seamless,not fade_other)
 	elif split and species in [0,3,4,5]:
 		preload("res://addons/world_ecosystem/filtered_detail.gd").apply(mesh,arrays,lods,material,species,seamless,not fade_other)
-	else:
+	# An unsupported or empty group keeps the authored LODs. Never publish
+	# half a pair or hide a model when a replacement has a new topology.
+	if mesh.get_surface_count() == 0:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],lods)
 		mesh.surface_set_material(0,material)
 	if fade_other:preload("res://addons/world_ecosystem/opaque_lod_fade.gd").finish(mesh,original_arrays,original_lods,material,fade_second)
-	if seamless:preload("res://addons/world_ecosystem/representation_fade.gd").apply(mesh,species)
+	if near_fade or seamless:
+		preload("res://addons/world_ecosystem/representation_fade.gd").apply(mesh, species, seamless, fade_second)
 	return mesh

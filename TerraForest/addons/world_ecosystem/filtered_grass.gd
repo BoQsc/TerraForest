@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
 const Surfaces = preload("res://addons/tf_runtime/engine/model_surfaces.gd")
+const Impostors = preload("res://addons/tf_runtime/engine/triangle_impostors.gd")
 const FAR_ERROR := 0.045
-static var near_transition_shader:Shader
 static var coverage_variants:Dictionary={}
 const COVER_VARYING="\nvarying flat float cover_sample_seed;"
 const COVER_VERTEX="\n    cover_sample_seed=dot(MODEL_MATRIX[3].xz,vec2(0.71,0.43))+dot(CUSTOM0.xyz+CUSTOM1.xyz+CUSTOM2.xyz,vec3(19.3,17.1,13.7));"
@@ -42,52 +42,30 @@ static func apply(mesh: ArrayMesh, authored: Array, original_lods: Dictionary, m
 	if near_fade:
 		# Startup only. The native owner still submits one opaque surface. Low
 		# geometry replaces the pair only after every plant has finished fading.
-		authored=authored.duplicate(true)
+		authored=authored.duplicate()
 		var tiers:=PackedVector2Array();tiers.resize(authored[Mesh.ARRAY_VERTEX].size())
 		for index in original_lods[0.02]:tiers[index]=Vector2(1,0)
 		authored[Mesh.ARRAY_TEX_UV2]=tiers
 		var combined:PackedInt32Array=authored[Mesh.ARRAY_INDEX].duplicate()
 		combined.append_array(original_lods[0.02]);authored[Mesh.ARRAY_INDEX]=combined
-		opaque_lods={0.02:original_lods[0.02],far_error:inactive,horizon_error:inactive}
-		# Compile away the feature for every other species and ordinary asset.
-		# A single cached grass variant keeps all shared lighting expressions.
-		if near_transition_shader==null:
-			near_transition_shader=Shader.new()
-			near_transition_shader.code=material.shader.code.replace("const bool near_lod_transition = false;","const bool near_lod_transition = true;")
-		material.shader=near_transition_shader
-		mesh.set_meta("near_lod_transition",true)
-	var vertices := PackedVector3Array(); var normals := PackedVector3Array(); var colors := PackedColorArray(); var uvs := PackedVector2Array()
-	var custom := [PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array()]
+	var proxies := Impostors.new()
+	var vertices: PackedVector3Array = authored[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = authored[Mesh.ARRAY_NORMAL]
+	var colors: PackedColorArray = authored[Mesh.ARRAY_COLOR]
 	var lods := {}
-	for pair in [[far_error,0.12],[horizon_error,0.2]]:
-		var indices := PackedInt32Array(); var original: PackedInt32Array = original_lods[pair[1]]
-		for offset in range(0,original.size(),3):
-			var start := vertices.size()
-			var points := [authored[Mesh.ARRAY_VERTEX][original[offset]],authored[Mesh.ARRAY_VERTEX][original[offset+1]],authored[Mesh.ARRAY_VERTEX][original[offset+2]]]
-			for uv: Vector2 in [Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,1)]:
-				vertices.append((points[0]+points[1]+points[2])/3.0)
-				normals.append(authored[Mesh.ARRAY_NORMAL][original[offset]])
-				colors.append(authored[Mesh.ARRAY_COLOR][original[offset]])
-				uvs.append(uv)
-				for i in 3: custom[i].append_array(PackedFloat32Array([points[i].x,points[i].y,points[i].z,1.0 if pair[0]==horizon_error else 0.0]))
-			indices.append_array(PackedInt32Array([start,start+2,start+1,start,start+3,start+2]))
-		lods[pair[0]]=indices
-	var arrays := []; arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX]=vertices; arrays[Mesh.ARRAY_NORMAL]=normals
-	arrays[Mesh.ARRAY_COLOR]=colors; arrays[Mesh.ARRAY_TEX_UV]=uvs
-	# LOD buffers must be shorter than the base buffer. Degenerate base triangles
-	# emit no nearby fragments. The separate opaque surface retains normal depth.
-	if seamless:
-		var overlap:PackedInt32Array=lods[far_error].duplicate();overlap.append_array(lods[horizon_error]);lods[far_error]=overlap
-	var empty_base := PackedInt32Array(); empty_base.resize(lods[far_error].size()+3)
-	if seamless:
-		empty_base=lods[far_error].duplicate();empty_base.append_array(PackedInt32Array([0,0,0]))
-	arrays[Mesh.ARRAY_INDEX]=empty_base
-	arrays[Mesh.ARRAY_CUSTOM0]=custom[0]; arrays[Mesh.ARRAY_CUSTOM1]=custom[1]; arrays[Mesh.ARRAY_CUSTOM2]=custom[2]
-	var flags := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
+	for pair in [[far_error, 0.12], [horizon_error, 0.2]]:
+		var original: PackedInt32Array = original_lods[pair[1]]
+		var tier := Vector3.ONE if pair[0] == horizon_error else Vector3.ZERO
+		for offset in range(0, original.size(), 3):
+			var first := original[offset]
+			proxies.add(vertices[first], vertices[original[offset + 1]], vertices[original[offset + 2]],
+					normals[first], colors[first], tier)
+		lods[pair[0]] = proxies.finish_level()
 	var filtered := ShaderMaterial.new(); filtered.shader=coverage_shader(preload("res://addons/world_ecosystem/filtered_grass.gdshader"))
 	Surfaces.publish(mesh, Surfaces.Layer.new(authored, opaque_lods, material),
-			Surfaces.Layer.new(arrays, lods, filtered, flags), far_error)
+			Surfaces.impostor_layer(proxies.channels(), lods, filtered, seamless, Impostors.FLAGS), far_error)
+	if near_fade:
+		mesh.set_meta("near_lod_transition", true)
 	Surfaces.shadows(mesh, shadow_authored, original_lods)
 	return filtered
 
