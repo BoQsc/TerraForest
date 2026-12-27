@@ -14,6 +14,7 @@ var index:Mesh
 var current:Mesh
 var selected:=Pose.CURRENT
 var hatchet:=Hatchet.new()
+var shared_carry:=true
 
 func _init(body:Node3D)->void:
 	rest=Rest.new(body.parts.HandL.mesh,body.open_right_hand())
@@ -33,9 +34,9 @@ func select(body:Node3D,pose:Pose)->void:
 	body.empty_pose=null if pose==Pose.LEGACY else rest
 
 func equip(body:Node3D,item:int,tool:MeshInstance3D)->void:
-	if body.human and item==2:
-		hatchet.reset()
+	if body.human and (item==2 or (shared_carry and Hatchet.HANDLES.has(item))):
+		hatchet.reset(item,shared_carry and body.local_view and body.reach>=.999)
 		body.carry_pose=hatchet
-		tool.transform=Hatchet.attachment(tool.mesh.get_aabb().get_longest_axis_size())
+		tool.transform=Hatchet.rack_attachment(item,tool.mesh.get_aabb().get_longest_axis_size())
 	else:
 		body.carry_pose=null

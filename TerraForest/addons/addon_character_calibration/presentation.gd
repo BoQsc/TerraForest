@@ -26,6 +26,8 @@ var _yaw:=0.0
 var _pitch:=0.0
 const Figure=preload("mannequin.gd")
 var _figure:Figure
+# An optional client-side pose acts on the interpolated wrist only.
+var gesture:RefCounted
 var _lower:=PackedInt32Array()
 var _older_arm:=Vector4.ZERO
 var _previous_arm:=Vector4.ZERO
@@ -145,9 +147,11 @@ func show_frame(alpha:float,yaw:float,pitch:float,cam:Camera3D) -> void:
         if update:
             for i in _lower:
                 shells[i].transform=a[i].interpolate_with(b[i],weight)
-        _figure.solve_hands(arm,local,_figure.parts.Pelvis.position,_figure.parts.Head.position)
+        _figure.solve_hands(arm,local,_figure.parts.Pelvis.position,_figure.parts.Head.position,false,gesture)
     elif update:
         for i in shells.size():
             shells[i].transform=a[i].interpolate_with(b[i],weight)
-    if _figure and _figure.human:_figure.fit_skin()
+    if _figure and _figure.human:
+        if gesture and arm.w>=.999:_figure.fit_skin(gesture.twist)
+        else:_figure.fit_skin()
     _applied=_still and not prior_pair

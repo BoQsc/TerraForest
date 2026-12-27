@@ -49,7 +49,7 @@ Use **F** if the hands are lowered. Only the right hand grips the hatchet.
 The thumb crosses the curled fingers and a separate skin texture covers
 the inner palm. The left arm stays down. Empty hands, the hatchet and the other
 held items share [the underlying thumb mapping](../../issues/h01-world-controls/README.md#shared-thumb-skin).
-The hatchet adds a second texture for the nail and folded skin.
+The fitted grip adds a second texture for the nail and folded skin.
 Lowering the hatchet keeps the fingers around the handle. Third person
 aligns the grip with the world-space forearm. Swimming and climbing
 still stow the tool.
@@ -65,6 +65,23 @@ with the editor binary, append `-- --lab-study-survivor` to the game
 launch and select the human in Calibration Lab. This loads the same
 local human and hand poses without importing yard controls or the belt.
 The study bake is excluded from exports.
+
+Try the [shared tool poses](../../issues/h01-world-controls/README.md#shared-tool-poses)
+with the study human in first person and hands raised. Start with **2**
+and **left-click** once. The hatchet draws back, cuts across the reticle
+and returns to the current walking or standing pose.
+
+| Study belt | Action |
+|---|---|
+| **1** pickaxe, **2** hatchet, **3** hammer, **5** shovel, **6** torch | Left-click to swing. All use the fitted hatchet hand and the selected tool's timing. |
+| **4** assembly tool | Left-click for a short working tap. |
+| **7** bucket | Left-click to scoop. Click again after it settles to pour. The left palm supports the pail. |
+| **8**, **9**, **0** empty | Hold **L** to point. Release to relax. Left-click to punch. |
+| **Alt + 6** building bench | Right-click to place. A successful placement briefly lowers the tool and points, then restores the selected slot. |
+
+These are yard rehearsals. Swings cause no damage and the bucket moves
+no water. The bench still places real test blocks. Changing slots cancels
+the current action. The normal game's controls and HUD are unchanged.
 
 Try the [right straight](../../issues/h01-world-controls/README.md#right-straight)
 in this study yard. **Left-click** once with raised empty hands in first

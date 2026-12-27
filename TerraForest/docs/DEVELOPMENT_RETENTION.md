@@ -259,6 +259,11 @@ without `--compare-05b` share 6 MiB above 2,352,022,003 capture bytes
 and 1 MiB above 4,309,830,867 report bytes. These measured baselines
 include the finger position correction. Keep the saved grip and evidence.
 All iterations share the approved allowance. Other limits stay unchanged.
+For the first-person stability check only, add `--pitch-study` to the isolated
+`--hatchet-study` command with either `--proof` or `--no-captures`. Matched
+views and checks share 3 MiB above 2,356,348,056 capture bytes and 768 KiB
+above 4,310,589,844 report bytes. Retain the earlier grip and evidence.
+Keep matched views and receipts together until review, then archive together.
 Reserve 512 KiB for a proof or 8 MiB for one six-second loop and stills.
 Use `--compact` for 4 MiB at 30 captured frames per second with all 360
 simulation ticks and grip checks intact.
@@ -271,6 +276,17 @@ the animation receipt and the reference mesh with the first control.
 Each run reserves 64 KiB for checks. With `--no-captures` reserve only the
 checks. Keep each receipt and matching views pinned until review, then
 archive them together under the same lifecycle as the right straight.
+
+### Study yard tool animations
+
+The isolated `--hands-05b --tool-study` animation review and both controls
+share 32 MiB above 2,357,488,629 scratch bytes and 3 MiB above 4,311,085,598
+report bytes. Reserve 96 KiB per check and 16 MiB per full review, 2 MiB
+with `--proof`, or no capture space with `--no-captures`. Use `--carry-only`
+only with the last two modes. Preserve the controls and prior captures.
+Count the MP4 playback copy and conversion record against the same cap.
+Use the existing survivor-anatomy receipt directory and hash manifest, pin
+the evidence until review and archive by receipt with its reports afterward.
 
 ### Right straight
 

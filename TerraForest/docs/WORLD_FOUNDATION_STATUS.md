@@ -50,6 +50,26 @@ then raises the knuckle and angles the thumb across the index and middle
 fingers. All four finger positions stay fixed. Review the new profile
 and spacing at rest and in motion.
 
+The [yard tool poses](../issues/h01-world-controls/README.md#shared-tool-poses)
+now reuse the fitted hatchet grip for all seven rack items. In the study
+yard, check the swing on **2**, point with **L** on **8** and place a block
+with **right-click** at **Alt + 6**. Slot **7** rehearses scoop and pour.
+The lab has no damage or water transactions. Review the motion, grip and
+timings in person. Before promoting this lab checkpoint, compare synchronized
+actions and GPU cost under matched load, including the host HUD and existing
+gameplay events. Inventory use, weapon variants and wake-up remain separate
+from the rack. Revisit them when their corresponding lab actions are available.
+
+The [first-person pitch study](../issues/h01-world-controls/README.md#first-person-pitch-stability)
+keeps the raised hands, visible forearms and tools in the same frame
+as the player looks down. In the lab the maximum hatchet shift fell from
+412.41 px to 0.0011 px at 1080p. Check the framing in person, including
+switching tools, punching and lowering the hands near walls. Keep this
+change local to the study survivor. Paired GPU results varied by action
+and the separate yard runs cost more to render. Repeat the same movement
+trace at matched clocks and load, including the same HUD, before enabling
+the change for normal play.
+
 Keep this checkpoint in the lab. The thumb shape study matched motion
 and draw counts. Five single-yard replays with the same preflight
 checks had identical net memory retention. One revised run exceeded
@@ -60,9 +80,8 @@ and walking differences were within control spread. Matching the visible
 area of the hand and tool reduced the difference at the thumb end.
 Check first equip and carry with the same world HUD and comparable GPU
 clocks before considering regular play. Compare memory with identical
-preflight checks. Check the forearm under the sleeve at full downward
-pitch before sharing the pose with other equipment. Strikes and other
-items keep their existing behaviour.
+preflight checks. The pitch study checks the sleeve attachment when looking
+down and covers the other belt tools and the right straight.
 
 The [right straight](../issues/h01-world-controls/README.md#right-straight)
 is a local first-person motion trial in `yard.study.tscn`. Left-click

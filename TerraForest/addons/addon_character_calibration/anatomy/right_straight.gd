@@ -7,6 +7,7 @@ const Rest=preload("hand_rest.gd")
 const Figure=preload("../mannequin.gd")
 const CONTACT:=11./60.
 const DURATION:=.48
+enum Shape { FIST, POINT, SUPPORT }
 
 var active:=false
 var elapsed:=0.
@@ -32,8 +33,8 @@ static func _path(root:Vector3,t:float,finger:int)->Vector3:
 	offset.x=(.002-.0015*finger)*t
 	return root+size*offset
 
-static func _close_digit(points:PackedVector3Array,normals:PackedVector3Array,
-		start:int,finger:int,rebuilt:bool,edges:Dictionary)->void:
+static func _pose_digit(points:PackedVector3Array,normals:PackedVector3Array,
+		start:int,finger:int,rebuilt:bool,edges:Dictionary,pose:Shape)->void:
 	var stride:=Fit.STRIDE if rebuilt else Fit.ROOT
 	var rings:=Fit.PROFILE.size()-1 if rebuilt else Rest.SECTIONS.size()-1
 	var t0:float=Fit.PROFILE[1].x if rebuilt else Rest.SECTIONS[0]
@@ -45,7 +46,20 @@ static func _close_digit(points:PackedVector3Array,normals:PackedVector3Array,
 		for i in count:centre+=points[start+k*stride+i]
 		centres.append(centre/float(count))
 		var t:float=1. if k==rings else (Fit.PROFILE[k+1].x if rebuilt else Rest.SECTIONS[k])
-		goals.append(_path(centres[0],(t-t0)/(1.-t0),finger))
+		var u:float=(t-t0)/(1.-t0)
+		if pose==Shape.SUPPORT or (pose==Shape.POINT and finger==0):
+			# Length comes from the fitted 05B digit, including the nail.
+			# Open it from the web with a little flex at the last joint.
+			if k==0:goals.append(centres[0])
+			else:
+				var tangent:=Vector3(-.050,.996,-.045-.21*u*u).normalized()
+				if pose==Shape.SUPPORT:
+					tangent=Vector3(.51*(1.-u),1.,.11) if finger==4 else Vector3(.021-.014*finger,1.,-.052-.058*u)
+					tangent=tangent.normalized()
+				goals.append(goals[k-1]+tangent*centres[k-1].distance_to(centres[k]))
+		else:
+			var full:=_path(centres[0],u,finger)
+			goals.append(centres[k].lerp(full,.36+.045*finger) if pose==Shape.POINT else full)
 	for k in rings+1:
 		var lo:=maxi(0,k-1)
 		var hi:=mini(k+1,rings)
@@ -61,7 +75,7 @@ static func _close_digit(points:PackedVector3Array,normals:PackedVector3Array,
 
 # One cached blend target. Match split nail and UV vertices by their
 # original positions so the seams stay welded as the fist closes.
-static func make_fist(source:Mesh,rest_count:int)->ArrayMesh:
+static func make_gesture(source:Mesh,rest_count:int,pose:Shape)->ArrayMesh:
 	var a:=source.surface_get_arrays(0)
 	var points:PackedVector3Array=a[Mesh.ARRAY_VERTEX].duplicate()
 	var normals:PackedVector3Array=a[Mesh.ARRAY_NORMAL].duplicate()
@@ -69,10 +83,10 @@ static func make_fist(source:Mesh,rest_count:int)->ArrayMesh:
 	var first:=rest_count-5*Rest.DIGIT
 	var end:=rest_count-Fit.FREE if revised else rest_count
 	var edges:={}
-	for digit in 5:
+	for digit in (4 if pose==Shape.POINT else 5): # Keep the 05B thumb relaxed when pointing.
 		var start:=first+digit*Rest.DIGIT
 		if revised:start=end+Fit.ROOT+1 if digit==0 else start-Fit.FREE
-		_close_digit(points,normals,start,digit,revised and digit==0,edges)
+		_pose_digit(points,normals,start,digit,revised and digit==0,edges,pose)
 	if revised:
 		var tip:=end+Fit.ROOT+1+Fit.STRIDE*(Fit.PROFILE.size()-1)
 		for i in range(tip+1,points.size()):
@@ -86,7 +100,7 @@ static func make_fist(source:Mesh,rest_count:int)->ArrayMesh:
 	shape[Mesh.ARRAY_NORMAL]=normals
 	a[Mesh.ARRAY_TANGENT]=null
 	var mesh:=ArrayMesh.new()
-	mesh.add_blend_shape("Fist")
+	mesh.add_blend_shape(["Fist","Point","Support"][pose])
 	mesh.blend_shape_mode=Mesh.BLEND_SHAPE_MODE_NORMALIZED
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a,[shape])
 	mesh.surface_set_material(0,source.surface_get_material(0))
@@ -99,7 +113,7 @@ func start(body:Node3D)->void:
 	var source:Mesh=_profile.right if _profile else body.open_right_hand()
 	if source!=_open:
 		_open=source
-		_closed=make_fist(_open,body.open_right_hand().surface_get_array_len(0))
+		_closed=make_gesture(_open,body.open_right_hand().surface_get_array_len(0),Shape.FIST)
 	if _profile:_profile.right=_closed
 	hand.mesh=_closed
 	hand.set_blend_shape_value(0,0.)
@@ -137,7 +151,8 @@ func sample(body:Node3D,eye:Transform3D,dt:float)->void:
 	var back:=smoothstep(.19,.254,t)*.17+smoothstep(.227,.402,t)*.83
 	var reach:=drive*(1.-back)
 	var settle:=smoothstep(.257,.38,t)*(1.-smoothstep(.38,DURATION,t))
-	var rest:=eye.affine_inverse()*hand.transform
+	var inverse:=eye.affine_inverse()
+	var rest:=inverse*hand.transform
 	# Lift on the way out. Retract lower and a little wider than the strike.
 	var target:=rest.origin.lerp(Vector3(.211,-.113,-.182),load_back)
 	target=target.lerp(Vector3(.115,-.035,-.399),reach)
@@ -153,34 +168,40 @@ func sample(body:Node3D,eye:Transform3D,dt:float)->void:
 	# drive, then settles slightly later. Neither arm moves the camera.
 	var lead:=smoothstep(.045,.174,t)*(1.-smoothstep(.217,.416,t))
 	var brace:=smoothstep(.028,.155,t)*(1.-smoothstep(.209,.46,t))
-	var left:Node3D=body.parts.UpperArmL
-	var shoulder:Node3D=body.parts.UpperArmR
-	var pivot:=left.position.lerp(shoulder.position,.16)
+	# Swing the chest around the body. Pose both arms in the same level
+	# camera frame as the resting hands, then fit the sleeves to the turn.
+	const HALF:=Vector3.RIGHT*(Figure.S.SPAN*.5)
+	var centre:Vector3=body.parts.Neck.position
+	var pivot:=centre-HALF*.68
 	var turn:=Basis(Vector3.UP,.339*lead-.068*load_back-.022*settle)
-	var top:=pivot+turn*(shoulder.position-pivot)
+	var twist:=Transform3D(turn,pivot-turn*pivot)
 	var chest:Node3D=body.parts.Torso
-	chest.transform=Transform3D(turn*chest.basis,pivot+turn*(chest.position-pivot))
+	chest.transform=twist*chest.transform
+	var optical:=Figure.level_shoulder(body.arm_state.x)-eye.origin-centre
+	var left:=twist*(centre-HALF)
+	var right:=twist*(centre+HALF)
 	var support:Node3D=body.parts.HandL
-	var socket:=pivot+turn*(left.position-pivot)
-	var guard:=support.position+eye.basis*Vector3(.018,.022,.005)*brace
+	var socket:=left+optical
+	var guard:=inverse*support.position+Vector3(.018,.022,.005)*brace
 	guard=socket+(guard-socket).limit_length(Figure.S.ARM+Figure.S.FOREARM-.001)
 	var left_pole:=Vector3(-1.,.11,.32) if _profile else Vector3(-.51,-1.,.78)
-	var joint:=Figure.hinge(socket,guard,left_pole,Figure.S.ARM,Figure.S.FOREARM)
-	body.bone("UpperArmL",socket,joint)
-	body.bone("ForearmL",joint,guard)
-	support.transform=Transform3D(support.basis*Basis(Vector3.UP,.10*brace),guard)
+	var joint:=eye*Figure.hinge(socket,guard,left_pole,Figure.S.ARM,Figure.S.FOREARM)
+	body.bone("UpperArmL",Figure.sleeve_anchor(left,joint),joint)
+	body.bone("ForearmL",joint,eye*guard)
+	support.transform=Transform3D(support.basis*Basis(Vector3.UP,.10*brace),eye*guard)
 
-	var wrist:=top+(eye*target-top).limit_length(Figure.S.ARM+Figure.S.FOREARM-.003)
+	var top:=right+optical
+	var wrist:=top+(target-top).limit_length(Figure.S.ARM+Figure.S.FOREARM-.003)
 	var pole:=Vector3(1.,-.19,.32) if _profile else Vector3(.51,-1.,.78)
-	pole=pole.lerp(eye.basis*Vector3(1.,-.21,.05),lead)
+	pole=pole.lerp(Vector3(1.,-.21,.05),lead)
 	pole.y-=.14*load_back+.20*settle
 	var bend:=Figure.hinge(top,wrist,pole,Figure.S.ARM,Figure.S.FOREARM)
-	body.bone("UpperArmR",top,bend)
-	body.bone("ForearmR",bend,wrist)
+	var elbow:=eye*bend
+	body.bone("UpperArmR",Figure.sleeve_anchor(right,elbow),elbow)
+	body.bone("ForearmR",elbow,eye*wrist)
 	# Stack the knuckles over the forearm through contact. The relaxed
 	# pose's wrist angle only returns as the fingers open.
-	var facing:=eye.basis*palm
-	var stack:=Quaternion(facing.y,(wrist-bend).normalized())
+	var stack:=Quaternion(palm.y,(wrist-bend).normalized())
 	var alignment:=.98*smoothstep(0.,.102,t)*(1.-smoothstep(.245,.439,t))
-	hand.transform=Transform3D(Basis(Quaternion.IDENTITY.slerp(stack,alignment))*facing,wrist)
-	body.fit_skin()
+	hand.transform=eye*Transform3D(Basis(Quaternion.IDENTITY.slerp(stack,alignment))*palm,wrist)
+	body.fit_skin(twist)
