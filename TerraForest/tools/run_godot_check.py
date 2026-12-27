@@ -26,9 +26,9 @@ from maintain_homestead_captures import fixed_simulation_check, gait_frame_check
 def loading_experiment_limits(command):
     if hand_pose_check(command):
         if "--hatchet-study" in command:
-            # Only isolated stills and measurements for the thumb base and palm.
+            # Only isolated stills and measurements for the fitted thumb shape.
             if "--compare-05b" not in command and {"--proof", "--no-captures"}.intersection(command):
-                return dict(LIMITS, scratch=2341838545 + 6 * 2**20, reports=4307999846 + 2**20)
+                return dict(LIMITS, scratch=2352022003 + 6 * 2**20, reports=4309830867 + 2**20)
             # Palm-first grip study only. All fits and playback share the intake limit.
             return dict(LIMITS, scratch=2312139846 + 24 * 2**20, reports=4305153296 + 2 * 2**20)
         if "--punch-study" in command:

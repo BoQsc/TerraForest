@@ -5317,6 +5317,7 @@ func check_thumb_tip(mm:PackedVector3Array,faces:PackedInt32Array,first:int)->vo
 	var gap:=INF
 	var plate:=Vector3.ZERO
 	var area:=0.
+	var min_height_ratio:=INF
 	for i in range(0,faces.size(),3):
 		var a:=faces[i]
 		var b:=faces[i+1]
@@ -5325,6 +5326,13 @@ func check_thumb_tip(mm:PackedVector3Array,faces:PackedInt32Array,first:int)->vo
 		var hi:=maxi(a,maxi(b,c))
 		if lo>=middle and hi<middle+StudyHands.Rest.DIGIT:
 			gap=minf(gap,grip_face_distance(tip,mm[a],mm[b],mm[c]))
+		# A raised knuckle can squash triangles at the base without
+		# producing either a crossing or a sharp fold.
+		if lo>=thumb and hi<thumb+StudyHands.Rest.DIGIT:
+			var ab:=mm[b]-mm[a]
+			var ac:=mm[c]-mm[a]
+			var longest:=maxf(maxf(ab.length_squared(),ac.length_squared()),mm[b].distance_squared_to(mm[c]))
+			min_height_ratio=minf(min_height_ratio,ab.cross(ac).length()/maxf(longest,.0001))
 		if lo<thumb+9*16 or hi>=thumb+13*16:continue
 		if mini((a-thumb)%16,mini((b-thumb)%16,(c-thumb)%16))<12:continue
 		var normal:=(mm[c]-mm[a]).cross(mm[b]-mm[a])
@@ -5337,6 +5345,7 @@ func check_thumb_tip(mm:PackedVector3Array,faces:PackedInt32Array,first:int)->vo
 	check(turn>.5,"terminal thumb bone inclines towards supporting fingers")
 	check(gap<=2.6,"thumb end stays close to the middle finger")
 	check(minf(palm,end)>.42,"nail bed faces both palm and thumb-end views")
+	check(min_height_ratio>.03 and is_finite(min_height_ratio),"thumb bands keep their height through the grip")
 	var section:=grip_cross_section(mm,thumb,7)
 	for k in range(8,14):
 		var next:=grip_cross_section(mm,thumb,k)
@@ -5969,6 +5978,34 @@ void fragment() {
 		else:media["clay.webp"]=sheet.save_webp_to_buffer(true,.90)
 	stage.free()
 
+func check_hatchet_finger_positions(hand:MeshInstance3D,eye:Camera3D,crop:Vector2i,first:int)->void:
+	# In this fixed 4K carry view the marked bottom edge maps to row
+	# 608 of the grip crop. Keep the top finger anchored and test each
+	# finger separately so moving the entire hand cannot pass.
+	var p:PackedVector3Array=hand.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var edges:=PackedFloat32Array()
+	for d in 4:
+		var bottom:=-INF
+		for i in StudyHands.Rest.DIGIT:
+			var local:=p[first+d*StudyHands.Rest.DIGIT+i]
+			bottom=maxf(bottom,eye.unproject_position(hand.to_global(local)).y-crop.y)
+		edges.append(snappedf(bottom,.1))
+	print("HATCHET projected finger edges px=",edges)
+	check(absf(edges[0]-288.)<5.,"index stays anchored in the carry view")
+	check(edges[1]>400. and edges[1]<426.,"middle finger follows the grip down the shaft")
+	check(edges[2]>515. and edges[2]<539.,"ring finger fills the previous little finger position")
+	check(absf(edges[3]-608.)<7.,"little finger reaches the marked lower edge")
+	# Measure the whole last segment in this camera. A straight joint
+	# alone also passes when the thumb lies flat along the index.
+	var thumb:=first+4*StudyHands.Rest.DIGIT
+	var knuckle:=Vector3.ZERO
+	for i in 16:knuckle+=p[thumb+7*16+i]/16.
+	var tip:=p[thumb+StudyHands.Rest.DIGIT-1]
+	var delta:=eye.unproject_position(hand.to_global(tip))-eye.unproject_position(hand.to_global(knuckle))
+	var angle:=rad_to_deg(atan2(delta.y,-delta.x))
+	print("HATCHET projected thumb angle_deg=",snappedf(angle,.01)," knuckle_to_tip_px=",delta)
+	check(angle>26. and angle<42. and delta.x< -85.,"thumb crosses the fingers diagonally in first person")
+
 func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 	var measure_only:bool="--no-captures" in OS.get_cmdline_user_args()
 	var interval:=2 if "--compact" in OS.get_cmdline_user_args() else 1
@@ -6101,6 +6138,7 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 		var centre:=Vector2i(yard.view.unproject_position(hand.to_global(socket.lerp(Vector3.ZERO,.32))))
 		var size:=Vector2i(1056,832)
 		var crop:=(centre-size/2).clamp(Vector2i.ZERO,stage.size-size)
+		check_hatchet_finger_positions(hand,yard.view,crop,thumb_tip+1-5*StudyHands.Rest.DIGIT)
 		var detail:=stage.get_texture().get_image().get_region(Rect2i(crop,size))
 		media["grip.webp"]=detail.save_webp_to_buffer(true,.95)
 		await grip_views(hand,tool,media)

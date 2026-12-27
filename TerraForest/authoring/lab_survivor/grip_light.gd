@@ -29,10 +29,10 @@ const CROP:=Rect2i(112,396,336,520)
 const SHEET:=Vector2(288,512)
 const PALM:=Vector2(288,356)
 # Dorsal thumb. Rows follow the flexion crease and nail bed by distance.
-const THUMB_Y:=[10.,24.,38.,49.,66.,83.,102.,124.,136.,143.,148.]
+const THUMB_Y:=[10.,24.,37.,47.5,65.,85.,106.,128.,139.,144.,148.]
 const THUMB_X:=13.33
 # Follow the centre of the straightened nail from cuticle to free edge.
-const NAIL_AXIS:=[THUMB_X,THUMB_X,THUMB_X,12.41,12.22,12.09,12.,11.91,11.91,11.91,11.91]
+const NAIL_AXIS:=[THUMB_X,THUMB_X,THUMB_X,12.58,12.46,12.32,12.25,12.22,12.18,12.1,12.]
 
 # One skin island under the whole thumbnail. The straight nail margins
 # become a rounded cuticle proximally and a narrow free edge distally.
@@ -40,12 +40,12 @@ const NAIL_AXIS:=[THUMB_X,THUMB_X,THUMB_X,12.41,12.22,12.09,12.,11.91,11.91,11.9
 # transverse coordinate, distances from the cuticle and free edge, and
 # signed distance to the outline (positive inside), in chart texels.
 static func thumb_nail(x:float,y:float)->Vector4:
-	var u:float=(x-.074*(y-83.))/33.25
+	var u:float=(x-.035*(y-83.))/33.25
 	var s:=absf(u)
-	var arc:=sqrt(maxf(0.,1.-pow(minf(s,1.),2.54)))
+	var arc:=sqrt(maxf(0.,1.-pow(minf(s,1.),3.14)))
 	var centre:=83.
-	var start:=centre-32.*arc+1.1*u+.36*sin(x*.245)
-	var end:=centre+32.*arc+2.6*u-.52*cos(x*.125)
+	var start:=centre-31.*arc+1.1*u+.18*sin(x*.245)
+	var end:=centre+29.*arc+1.8*u-.23*cos(x*.125)
 	var delta:=minf((1.-s)*33.25,minf(y-start,end-y))
 	if s>1.:delta=-Vector2((s-1.)*33.25,y-centre).length()
 	return Vector4(u,y-start,end-y,delta)
@@ -71,24 +71,24 @@ static func thumb_texels(ref:Image,atlas:Image)->void:
 			var src:=ref.get_pixel(roundi(916.+.376*nx-.465*ny),roundi(144.+.345*nx+.36*ny))
 			var lines:=0.
 			for i in 4:
-				var lane:=15.+6.4*i+.06*x+(.62+i*.29)*sin(.103*x+i*2.7)+.0018*x*x
-				var width:=.8+.41*sin(1.11*i+.045*x)
+				var lane:=14.+6.7*i+.035*x+(1.02+i*.27)*sin(.091*x+i*2.7)+.0023*x*x
+				var width:=.81+.33*sin(1.11*i+.045*x)
 				var active:=exp(-pow((x+1.+sin(2.4*i)*24.)/44.,2.))
 				var bend:=(y-lane)/width
 				lines+=active*(.44*exp(-pow(bend-1.6,2.))-exp(-bend*bend))
 			var grain:=.015*(sin(x*21.43)*cos(y*8.373)+.5*sin(2.85*y+1.23*x))
-			var level:=grain+.465*(skin.r-.764)+.121*lines
-			var tint:=Color(.687,.465,.362).lerp(skin,.21)+Color(level,.93*level,.86*level,0.)
+			var level:=grain+.49*(skin.r-.764)+.114*lines
+			var tint:=Color(.685,.448,.351).lerp(skin,.26)+Color(level,.93*level,.86*level,0.)
 			var trench:=exp(-pow((delta+.66)/1.5,2.))
 			var fold:=exp(-pow((delta+3.45)/2.47,2.))*(1.-smoothstep(98.,125.,y))
 			tint+=Color(.056,.049,.043,0.)*fold-Color(1.,.98,.83,0.)*(.087*trench)
-			var bed:=Color(.762,.514,.454).lerp(src,.45)
+			var bed:=Color(.748,.485,.436).lerp(src,.38)
 			var lune:=smoothstep(-2.,1.6,9.2-9.*s*s-sample.y)
 			var free:=(1.-smoothstep(3.25,4.75,sample.z))*(1.-smoothstep(.76,1.,s))
-			var centre_glint:=.047*exp(-pow((u-.17+.1*sin(.075*y))/.315,2.))
+			var centre_glint:=.039*exp(-pow((u-.17+.1*sin(.075*y))/.315,2.))
 			var shine:=centre_glint+.027*sin(u*1.72)+.011*sin(x*2.14+.08*y)+.007*sin(x*.52)
 			shine+=.010*cos(y*.36)+grain*.41-.065*exp(-pow((delta-2.)/3.,2.))
-			bed+=Color(.063,.112,.104,0.)*lune+Color(.132,.164,.118,0.)*free+Color(shine,shine,shine,0.)
+			bed+=Color(.067,.119,.110,0.)*lune+Color(.132,.164,.118,0.)*free+Color(shine,shine,shine,0.)
 			var value:=tint.lerp(bed,smoothstep(-1.,1.05,delta))
 			value.b=minf(value.b,value.r-.127)
 			value.a=1.
@@ -257,11 +257,11 @@ static func shade(points:PackedVector3Array,normals:PackedVector3Array,faces:Pac
 				# Project the pad through the end of the thumb. All angles
 				# meet at the pole, beyond the nail and its white edge.
 				var roundoff:=smoothstep(11.,15.,s)
-				var tx:=clampf(92.+offset*19.*(1.-roundoff),8.,175.)
+				var tx:=clampf(92.+offset*20.1*(1.-roundoff),8.,175.)
 				var ty:float=THUMB_Y[s-5]
 				if s>=8 and s<=12:
 					# Keep the cuticle across the joint as the seam turns around the pad.
-					ty-=offset*(2.4 if s==8 else lerpf(5.8,0.,smoothstep(9.,11.,s)))*(1.-smoothstep(1.7,3.8,arc))
+					ty-=offset*(2.4 if s==8 else lerpf(3.1,0.,smoothstep(9.,11.,s)))*(1.-smoothstep(1.7,3.8,arc))
 				if arc>4. and s>=11:ty=lerpf(ty,150.,smoothstep(4.,8.,arc))
 				var margin:=thumb_nail(tx-92.,ty).w
 				nail=margin>0.
@@ -272,7 +272,7 @@ static func shade(points:PackedVector3Array,normals:PackedVector3Array,faces:Pac
 				light*=1.+.08*smoothstep(-6.,9.,margin)
 				var pinch:=exp(-pow((s-8.)/.78,2.))
 				var dome:=exp(-pow((s-5.3)/1.08,2.))
-				light*=1.-.085*pinch*smoothstep(.35,2.8,arc)-.05*dome
+				light*=1.-.082*pinch*smoothstep(.35,2.8,arc)-.05*dome
 				var bend:=exp(-pow((s-6.85)/1.07,2.))*(1.-smoothstep(1.86,3.98,arc))
 				light*=1.+ink*(.48+.15*smoothstep(7.,10.,s))+.083*bend
 			else:

@@ -1589,6 +1589,103 @@ func ease_crest(edges:Array[Vector4i])->void:
 			for j in N:mean+=points[i+j]/N
 			for j in N:points[i+j]+=paths[4][k]-mean
 
+# Open the stack down the handle from the index. The index and thumb
+# remain the anchor. Carry the motion into the heel and finger webs
+# so the palm stays behind the tips. All distances are in shaft mm.
+func lower_fingers(faces:PackedInt32Array,planes:Array[Plane],edges:Array[Vector4i])->void:
+	const spread:=.326
+	const start:=-19.
+	var old:=points.duplicate()
+	for i in range(560,THUMB_ROOT):
+		var p:=old[i]
+		var offset:=maxf(0.,p.x-start)*spread
+		if i<ROOT:
+			var reach:=p.y+9.*(1.-smoothstep(12.,43.,p.x))
+			offset=minf(offset,47.*spread)*smoothstep(-41.,-4.,reach)*smoothstep(-32.,-9.,p.z)
+		elif i<ROOT+Rest.DIGIT:
+			continue
+		elif i<ROOT+2*Rest.DIGIT:
+			var under:=(1.-smoothstep(-19.,-11.,p.z))*(1.-smoothstep(-13.,-9.,p.x))
+			offset*=1.-under*smoothstep(-16.,-8.,p.y)*(1.-smoothstep(8.,17.,p.y))
+		points[i].x+=offset
+	# Seat each middle phalanx independently, with the original 05B
+	# link lengths on either side of the seat.
+	for d in range(1,4):
+		var old_path:=paths[d]
+		var guide:=PackedVector3Array([Vector3.ZERO])
+		for j in 15:
+			var span:=old_path[j+1]-old_path[j]
+			var axis:=Vector3(span.x*1.24,span.y,span.z)
+			guide.append(guide[j]+axis.normalized()*span.length())
+		var step:=(old_path[6].x-start)*spread
+		var anchor:=old_path[6]+Vector3.RIGHT*step-guide[6]
+		for j in 16:guide[j]+=anchor
+		paths[d]=guide
+	restore_centres()
+	# The three web vertices between each pair follow both root rings.
+	for pair in 3:
+		for j in 3:
+			var seam:=ROOT-9+3*pair+j
+			var motion:=Vector3.ZERO
+			var total:=0.
+			for d in [pair,pair+1]:
+				for side in N:
+					var v:int=ROOT+d*Rest.DIGIT+side
+					var weight:=1./pow(1.+old[v].distance_to(old[seam]),3.)
+					motion+=(points[v]-old[v])*weight
+					total+=weight
+			points[seam]=old[seam]+motion/total
+	# Transfer contact to the new seats. The opposing thumb and index
+	# stay fixed while the middle finger settles underneath them.
+	# The palm occupies slot 0. Only the ring finger, little finger
+	# and thumb are used as opposing digit surfaces.
+	var skin:Array[Array]=[]
+	for d in 5:
+		var surface:Array[Vector3i]=[]
+		skin.append(surface)
+	for i in range(0,faces.size(),3):
+		var tri:=Vector3i(faces[i],faces[i+1],faces[i+2])
+		var lo:=tri[tri.min_axis_index()]
+		var hi:=tri[tri.max_axis_index()]
+		if lo>=520 and hi<ROOT:skin[0].append(tri)
+		elif lo>=ROOT+2*Rest.DIGIT and (lo-ROOT)/Rest.DIGIT==(hi-ROOT)/Rest.DIGIT:
+			skin[(lo-ROOT)/Rest.DIGIT].append(tri)
+	var bends:Array[Vector4i]=[]
+	for e in edges:
+		if maxi(e.x,e.y)<770:bends.append(e)
+	for pass_index in 10:
+		if pass_index<7:roll_folds(bends)
+		if pass_index<4:seat_fingers()
+		if pass_index>=3 and pass_index<8:
+			for d in range(1,4):
+				var a:=ROOT+d*Rest.DIGIT
+				if d==1:close_seat(a+4*N,a+9*N,skin[4],2.)
+				if d<3 and pass_index<6:
+					var band:=1 if d==1 and pass_index==3 else 4
+					close_seat(a+band*N,a+10*N,skin[d+1],1.45)
+				if d>=2 and pass_index<6:close_seat(a+9*N,a+14*N,skin[0],1.7)
+		settle_pads()
+		seat_wood(faces,planes)
+		restore_centres()
+		for j in range(THUMB_ROOT,points.size()):points[j]=old[j]
+		for j in range(ROOT,ROOT+Rest.DIGIT):points[j]=old[j]
+		for j in range(560,ROOT):
+			if old[j].x<start:points[j]=old[j]
+	# Bring the outside of the heel back to its resting contour.
+	# The finger bases can move down without widening the wrist.
+	for j in range(560,912):
+		var heel:=smoothstep(16.,51.,old[j].x)*(1.-smoothstep(-12.,12.,old[j].y))
+		points[j].x=lerpf(points[j].x,old[j].x,.90*heel)
+	# Continue the palm surface beneath the middle fingertip.
+	points[756].z=lerpf(points[756].z,points[755].z,.75)
+
+func close_seat(begin:int,end:int,surface:Array[Vector3i],limit:float)->void:
+	for i in range(begin,end):
+		var offset:=support_offset(points[i],surface)
+		var dist:=offset.length()
+		if dist<=.18 or dist>=limit:continue
+		points[i]+=offset.normalized()*minf(.55,dist-.18)*.7*(1.-smoothstep(.73,limit,dist))
+
 # Contact-shaped sections in the hatchet frame, mm. Follow the heel
 # over the thenar pad and into the thumb knuckle. Leave the fingertips,
 # shaft contact row and straight end of the thumb in place.
@@ -1690,11 +1787,10 @@ func pad_normals()->void:
 				var fade:=1.-smoothstep(4.,7.,float(a-THUMB_ROOT)/N) if a>=THUMB_ROOT else 1.
 				normals[a]=old[a].lerp(mean.normalized(),.66*fade).normalized()
 
-# Extend the last thumb joint along the same axis as the nail. These
-# cross sections in handle space (mm) flatten the pad against the
-# index and middle fingers without changing either finger or the palm.
-const TIP_AXIS:=Vector3(0.4567727,0.7911536,0.4067366)
-const TIP_SECTIONS:=[
+# Temporary thumb contact surface in shaft mm. Solve the position of
+# the middle finger against this surface before closing the thumb.
+const SEAT_AXIS:=Vector3(0.4567727,0.7911536,0.4067366)
+const SEAT_SECTIONS:=[
 	[Vector3(8.5206,-4.7138,-4.6611),Vector3(8.5296,-5.3498,-1.6141),Vector3(7.1706,-5.8548,2.0109),Vector3(5.0706,-5.7758,5.4979),
 		Vector3(2.4046,-5.2958,7.7489),Vector3(-1.1344,-3.5318,9.1319),Vector3(-4.4884,-0.9678,8.9979),Vector3(-6.6504,1.8592,7.5079),
 		Vector3(-8.1614,4.5302,4.7439),Vector3(-8.6534,6.1932,0.9469),Vector3(-7.8374,6.6272,-3.0821),Vector3(-5.4784,6.3762,-6.3431),
@@ -1724,20 +1820,81 @@ const TIP_SECTIONS:=[
 		Vector3(-2.759,0.566,1.118),Vector3(-2.999,1.252,-0.127),Vector3(-2.42,2.146,-1.484),Vector3(-1.091,2.41,-2.799),
 		Vector3(-0.134,2.118,-3.776),Vector3(1.162,1.202,-3.809),Vector3(2.156,0.3,-2.931),Vector3(2.67,-0.889,-1.75)]
 ]
-func straighten_thumb_tip()->void:
+
+# Final opposed thumb for the 05B grip. The vectors run from band 2
+# to band 8. The nail and the tip continue along the last direction.
+# Both links across bands 3 to 5 have the same direction.
+const CARRY_AXES:=[
+	Vector3(-0.04732038,0.71222162,-0.70035787),Vector3(-0.21851351,0.95019774,-0.22220734),Vector3(-0.21851351,0.95019774,-0.22220734),
+	Vector3(-0.13294665,0.98629173,-0.09774364),Vector3(0.14942323,0.98873121,-0.00912692),Vector3(0.73787865,0.53225736,0.4150147)
+]
+# CC0-1.0. Skin offsets from each band centre in the shaft frame, mm.
+# Each row follows the sixteen vertices in the original 05B thumb.
+const CARRY_SECTIONS:=[
+	[Vector3(8.7099,-0.9378,-12.0191),Vector3(11.4807,3.7023,-11.0467),Vector3(12.4852,7.9376,-7.699),Vector3(11.4269,9.9504,-3.3675),
+		Vector3(7.8565,10.5832,1.9973),Vector3(1.4839,8.616,6.5359),Vector3(-7.1121,5.2838,9.1585),Vector3(-9.4373,2.3993,9.7281),
+		Vector3(-10.0106,-0.8563,9.59),Vector3(-9.4981,-3.2824,8.6131),Vector3(-8.3823,-5.4846,6.8357),Vector3(-6.6993,-6.8134,4.1552),
+		Vector3(-4.5922,-7.853,0.5913),Vector3(-1.9554,-8.4341,-3.6555),Vector3(-0.6314,-9.2416,-8.1103),Vector3(4.8756,-5.5695,-11.3069)],
+	[Vector3(8.5476,-0.3536,-10.171),Vector3(11.1823,3.5184,-8.6416),Vector3(11.5415,6.191,-5.054),Vector3(10.1769,7.8904,-0.932),
+		Vector3(6.7236,7.926,3.511),Vector3(1.5517,6.1515,6.4602),Vector3(-4.7539,4.4731,8.4054),Vector3(-8.1283,0.2204,8.6392),
+		Vector3(-8.6042,-1.3456,8.4709),Vector3(-8.9828,-3.0827,7.2451),Vector3(-8.8933,-4.4008,5.1228),Vector3(-7.8151,-5.3455,2.0149),
+		Vector3(-5.7368,-5.9988,-1.5463),Vector3(-2.6391,-6.3028,-5.0932),Vector3(0.886,-5.798,-8.3583),Vector3(4.944,-3.743,-10.073)],
+	[Vector3(8.5983,-0.5964,-8.991),Vector3(10.7881,1.5752,-6.6519),Vector3(11.1179,3.3175,-3.1442),Vector3(9.4245,4.0713,0.8115),
+		Vector3(6.3375,4.4177,4.7426),Vector3(1.7163,3.5263,7.9593),Vector3(-2.872,2.0244,8.9117),Vector3(-6.6376,0.8196,9.4198),
+		Vector3(-8.862,-0.4893,8.3347),Vector3(-9.5193,-1.4773,5.9699),Vector3(-9.4495,-2.1756,2.9713),Vector3(-8.1984,-2.6523,-0.476),
+		Vector3(-5.9669,-3.1026,-3.9417),Vector3(-2.7727,-3.4669,-6.983),Vector3(1.1329,-3.3751,-9.095),Vector3(5.1629,-2.4166,-9.8382)],
+	[Vector3(8.3168,-2.4545,-7.6428),Vector3(10.3631,-2.2626,-4.7364),Vector3(10.634,-2.1381,-0.7048),Vector3(8.9906,-2.0237,3.3309),
+		Vector3(5.7985,-1.5221,6.8792),Vector3(1.2102,-0.6315,8.9881),Vector3(-3.1188,0.2214,9.7814),Vector3(-6.5389,1.1797,9.176),
+		Vector3(-8.684,2.1074,7.0784),Vector3(-9.2156,2.7948,4.1189),Vector3(-8.9,3.0566,0.7106),Vector3(-8.1717,2.7383,-3.0786),
+		Vector3(-5.5741,1.7626,-6.3001),Vector3(-2.1419,0.348,-8.6),Vector3(1.6924,-1.0912,-9.6433),Vector3(5.3394,-2.0851,-9.3574)],
+	[Vector3(7.7477,-4.0962,-6.7548),Vector3(9.4102,-5.5819,-3.4944),Vector3(9.5345,-6.4055,0.4932),Vector3(7.518,-6.2747,4.809),
+		Vector3(4.0886,-5.2431,8.1056),Vector3(-0.0872,-2.794,9.9746),Vector3(-3.7547,-0.2981,9.6092),Vector3(-6.7116,2.4236,8.5161),
+		Vector3(-8.3662,4.5849,6.0321),Vector3(-8.0061,5.8086,2.6462),Vector3(-7.7913,6.2395,-0.6643),Vector3(-6.529,5.9147,-4.1309),
+		Vector3(-4.1484,4.9038,-7.2671),Vector3(-0.8514,2.7762,-9.1748),Vector3(2.5049,0.2081,-9.7812),Vector3(5.4421,-2.1658,-8.9185)],
+	[Vector3(7.2115,-5.449,-5.4725),Vector3(7.5231,-6.8546,-2.2788),Vector3(6.9123,-7.3704,1.0023),Vector3(5.0444,-7.1552,4.5477),
+		Vector3(2.4597,-6.0519,7.5038),Vector3(-0.702,-3.5829,8.9108),Vector3(-3.6706,-0.523,8.8355),Vector3(-6.136,2.8066,7.993),
+		Vector3(-7.4975,5.5603,5.4141),Vector3(-7.745,7.3883,2.1828),Vector3(-6.9409,8.1548,-1.3564),Vector3(-4.9359,7.5298,-4.7227),
+		Vector3(-2.1592,5.7802,-7.3626),Vector3(0.9176,2.9944,-8.6745),Vector3(3.7534,-0.1257,-8.8056),Vector3(5.9651,-3.1017,-7.7168)],
+	[Vector3(6.4092,-5.7482,-4.6916),Vector3(6.1555,-7.5034,-1.7791),Vector3(5.1633,-8.231,1.5863),Vector3(3.529,-7.8838,4.825),
+		Vector3(1.1298,-6.1553,7.5884),Vector3(-1.2899,-3.5714,7.7805),Vector3(-3.6521,-0.2784,7.4829),Vector3(-5.5688,3.048,6.9725),
+		Vector3(-6.7892,5.9846,4.7772),Vector3(-6.8777,7.9409,1.7287),Vector3(-5.7191,8.5811,-1.7451),Vector3(-3.5659,7.8599,-4.8279),
+		Vector3(-0.8497,5.9462,-6.9753),Vector3(1.9118,3.1733,-8),Vector3(4.2357,-0.0187,-7.9262),Vector3(5.7783,-3.1438,-6.7962)],
+	[Vector3(5.6982,-5.8047,-3.738),Vector3(5.0907,-7.7731,-0.6994),Vector3(4.0503,-8.628,2.5934),Vector3(2.495,-8.1563,5.3052),
+		Vector3(0.7465,-6.3234,6.9727),Vector3(-1.2793,-3.4101,6.6576),Vector3(-3.4779,-0.1424,6.3758),Vector3(-5.3227,3.1367,5.74),
+		Vector3(-6.4855,5.9579,4.4347),Vector3(-6.4721,8.0039,1.384),Vector3(-5.0219,8.6501,-2.1),Vector3(-2.6796,7.9432,-5.0572),
+		Vector3(0.0073,6.0691,-6.9264),Vector3(2.5568,3.3452,-7.636),Vector3(4.5276,0.1645,-7.3228),Vector3(5.5665,-3.0326,-5.9837)],
+	[Vector3(5.7005,-5.6466,-3.2964),Vector3(4.89,-7.2642,0.0352),Vector3(3.7375,-7.5591,3.6292),Vector3(1.6123,-7.1584,6.5067),
+		Vector3(-0.3264,-5.7601,6.8729),Vector3(-1.4244,-3.644,6.6442),Vector3(-3.3212,-0.6738,5.9643),Vector3(-5.2017,2.4865,4.9275),
+		Vector3(-6.4962,5.4592,3.899),Vector3(-6.2237,7.3986,0.8061),Vector3(-4.4363,8.0627,-2.5113),Vector3(-2.1741,7.7249,-5.3467),
+		Vector3(0.3888,6.0847,-7.2304),Vector3(2.84,3.3524,-7.8208),Vector3(4.7754,0.1411,-7.3449),Vector3(5.6595,-3.0041,-5.7347)],
+	[Vector3(5.093,-4.422,-2.8961),Vector3(4.0503,-6.578,-0.0423),Vector3(1.604,-7.5727,2.599),Vector3(-0.333,-6.8777,5.0616),
+		Vector3(-0.6516,-6.0626,5.6678),Vector3(-1.2482,-2.8663,6.2503),Vector3(-3.2036,-0.5028,6.2324),Vector3(-4.2144,2.2288,5.4876),
+		Vector3(-5.3482,4.6763,3.9614),Vector3(-4.3373,6.3618,0.601),Vector3(-2.9933,7.1146,-2.3541),Vector3(-1.1723,6.609,-4.9812),
+		Vector3(0.8578,5.4315,-6.5438),Vector3(2.6378,3.4156,-7.137),Vector3(4.2173,0.8934,-6.7731),Vector3(5.0416,-1.8488,-5.1336)],
+	[Vector3(3.5539,-3.8038,-2.0229),Vector3(3.0759,-3.9035,-0.0286),Vector3(2.0415,-2.4402,2.3498),Vector3(0.6146,-1.8784,2.9953),
+		Vector3(-1.0457,-2.6977,4.3426),Vector3(-1.6939,-2.5199,4.894),Vector3(-2.1799,-1.3542,5.3073),Vector3(-3.4058,0.2431,4.6506),
+		Vector3(-3.8597,2.0546,3.3078),Vector3(-3.5833,3.6726,1.1779),Vector3(-2.5045,4.7474,-1.5209),Vector3(-0.9211,4.8608,-4.0883),
+		Vector3(0.6115,3.7833,-5.7485),Vector3(2.1643,2.0038,-6.2132),Vector3(3.292,-0.2894,-5.4828),Vector3(3.84,-2.4785,-3.92)],
+	[Vector3(2.2268,-2.2174,-1.2805),Vector3(1.9322,-2.4848,-0.0321),Vector3(1.3617,-2.0546,1.5739),Vector3(0.1502,-1.6542,2.2235),
+		Vector3(-0.4072,-1.6979,2.4948),Vector3(-1.0328,-1.4028,2.9752),Vector3(-1.4258,-0.5477,3.2336),Vector3(-1.7453,0.2736,2.8713),
+		Vector3(-2.2803,1.4287,1.829),Vector3(-2.1543,2.3073,0.5253),Vector3(-1.5411,2.9114,-0.9734),Vector3(-0.6311,2.9387,-2.4218),
+		Vector3(0.3464,2.3855,-3.4284),Vector3(1.1913,1.2696,-3.7613),Vector3(1.8334,-0.0908,-3.3719),Vector3(2.1759,-1.3646,-2.4573)]
+]
+
+func fit_thumb_rows(start:int,directions:Array,sections:Array)->void:
 	const FIRST:=ROOT+4*Rest.DIGIT
 	var path:=paths[4]
-	var axis:=TIP_AXIS.normalized()
-	for k in range(8,16):
+	for k in range(start,16):
+		var axis:Vector3=directions[mini(k-start,directions.size()-1)]
 		var length:=centre(FIRST,k).distance_to(centre(FIRST,k-1))
-		path[k]=path[k-1]+axis*length
+		path[k]=path[k-1]+axis.normalized()*length
 		var first:=FIRST+k*N
 		if k==15:
 			points[first]=path[k]
 			continue
 		var mean:=Vector3.ZERO
 		for j in N:
-			var offset:Vector3=TIP_SECTIONS[k-8][j]
+			var offset:Vector3=sections[k-start][j]
 			points[first+j]=path[k]+offset
 			mean+=offset/N
 		for j in N:points[first+j]-=mean
@@ -1854,7 +2011,10 @@ func fit_contact(faces:PackedInt32Array)->bool:
 	round_heel()
 	ease_crest(edges)
 	shape_thumb_pad()
-	straighten_thumb_tip()
+	fit_thumb_rows(8,[SEAT_AXIS],SEAT_SECTIONS)
+	lower_fingers(faces,planes,edges)
+	# Lock the four seated fingers. Only the free thumb rows follow.
+	fit_thumb_rows(3,CARRY_AXES,CARRY_SECTIONS)
 	separating.clear()
 	seat_faces.clear()
 	support_axes.clear()

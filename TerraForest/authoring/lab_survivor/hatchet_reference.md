@@ -80,9 +80,19 @@ share a continuous set of cross sections in `bake_hatchet.gd`.
 in the grip frame, in millimetres. Each row on the thumb starts at a
 multiple of 16 from `THUMB_ROOT`. `shape_thumb_pad` works back from
 ring 5 using the rest lengths and the three directions in `OPPOSITION`.
-It recentres the skin on the resulting links, then `straighten_thumb_tip`
-starts the nail section at ring 8. Keep the four finger seats, the
-shaft contact rows and the nail in place when editing the root.
+It recentres the skin on the resulting links. The first call to
+`fit_thumb_rows` uses `SEAT_AXIS` and `SEAT_SECTIONS` from ring 8.
+This temporary thumb sets the contact surface for `lower_fingers`.
+
+The [carry thumb](../../issues/h01-world-controls/README.md#hatchet-thumb-shape)
+replaces that surface after the other fingers are seated. Keep the palm
+and rings 0 to 2 anchored. `CARRY_AXES` guides the centres from ring 3 to
+8, then continues straight through the nail to the tip. `CARRY_SECTIONS`
+describes the skin around each centre in the shaft frame. The baker
+subtracts each section's mean to preserve the original link lengths.
+Check the angle from ring 7 to the tip in the 4K carry view and check
+the inside of the bend for compressed triangles. A straight tip can
+still look flat when the whole thumb runs along the index finger.
 
 Check the side profile along (0.1, 0.27, −1) in this frame, including a
 grey render. The earlier fit made contact while leaving a deep groove
