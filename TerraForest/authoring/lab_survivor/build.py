@@ -14,6 +14,7 @@ import zlib
 
 import numpy as np
 import lower_body
+import check_hands
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGET = Path(__file__).with_name("survivor.glb")
@@ -1410,6 +1411,7 @@ def main():
         raise ValueError("Unexpected survivor texture digest")
     build()
     output=encode(art,hand)
+    check_hands.validate(output)
     print(len(parts),"joint meshes (including grip)",sum(len(p.faces) for p in parts.values()),
           "triangles",len(output),"bytes",sha256(output).hexdigest())
     if TARGET.exists() and TARGET.read_bytes()==output:

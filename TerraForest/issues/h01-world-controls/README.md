@@ -5,6 +5,67 @@
 that changed field of view during gameplay and a mannequin that could
 not walk up stairs. The exact building in the report is unknown.
 
+## Paired hand review
+
+**Approved geometry preview, 2026-12-27.** Isolated Godot checks reproduced
+the flattened little pads. The [baseline](../../.build/survivor-anatomy/20261227T191230571496Z/paired.webp)
+measured 8.61 mm left and 5.14 mm right. A [repeat](../../reports/checks/20261227T191255862712Z/console.log)
+produced the same sheet. Applying the right [whole-section bend](../../addons/addon_character_calibration/anatomy/hand_rest.gd)
+to both hands restored 12.43 mm on each. The [trial](../../.build/survivor-anatomy/20261227T191946215466Z/paired.webp)
+shows rounder tips and a fuller curve below each little knuckle. Both
+outer palms measure 15.39 mm flare and 4.61 mm relief. The wrist and web
+anchors stayed fixed. The [eye view](../../.build/survivor-anatomy/20261227T191946215466Z/current_eye.webp)
+shows very little of the left hand. The index and thumb still differ.
+
+The [first attempt](../../reports/checks/20261227T185837547145Z/run.json)
+stopped at storage admission. The approved review used a one-time allowance
+of 5 MiB scratch and 1 MiB reports. No shared defaults changed. Keep
+receipt-owned proof sets pinned until the live review is complete, then
+archive them with the matching reports. With storage admitted, run from
+TerraForest in a fresh PowerShell session.
+
+```powershell
+function Invoke-PairedHandReview {
+    py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 210 --require "CALIBRATION failures=0" -- --yard-review --survivor --study-survivor --hands-05b --proof
+}
+Invoke-PairedHandReview
+Invoke-PairedHandReview
+$env:TF_PAIRED_HANDS = '1'
+try { Invoke-PairedHandReview } finally { Remove-Item Env:TF_PAIRED_HANDS }
+```
+
+Check each receipt for private desktop isolation. Under
+`.build/survivor-anatomy/<receipt>/`, compare `paired.webp` (current 05B,
+left above right, back through pads in [standard order](../../docs/PLAYER_VIEWS.md#paired-hand-standard))
+and `current_eye.webp` (same pose in the yard). The subsequent gait
+comparison uses historical 05B. The [supply replay](../../reports/checks/20261227T191706265294Z/console.log)
+passed 721 checks with the same environment setting and `--rest-grip`.
+It covered 37 items and 11 poses in the shared checkout. Keep the change
+opt-in pending visual review of bucket and food support through release.
+No thumb-placement change is part of this comparison.
+
+**Cost check.** Seven interleaved runs (28 batches per shape, 32 pairs
+of meshes per batch) averaged 89.29 vs 84.26 ms of thread CPU per batch
+for control vs trial. Median retained bytes were 3,032 for both. The
+1,440-pose checks retained 160 bytes and zero objects each. Both rendered
+1,590 draws and 5,802,480 primitives per 30 frames. Peak static memory
+matched within each run. Whole-viewport GPU times in sequential batches
+varied widely (means 42.46 vs 49.10 ms per 30 frames), so measure both
+views on the same frames before attributing cost to the hand.
+
+For the [paired yard](../../reports/checks/20261227T192228876562Z/console.log)
+and [repeat](../../reports/checks/20261227T192341342890Z/console.log),
+also set `TF_PAIRED_COST_ONLY=1` for the trial command. This returns
+before saving images. The [first](../../reports/checks/20261227T192157091708Z/run.json)
+and [repeat](../../reports/checks/20261227T192313773942Z/run.json)
+admission failures preceded the zero-scratch retries as other captures
+arrived. Each camera drew 64,186 primitives. Two matching controls and
+four alternating comparisons per run used 64 frames each. Median paired
+deltas ranged from −0.006 to +0.006 ms. Averaging the two camera orders
+gave +0.00025 and +0.00075 ms, within 0.001 ms of the control pairs.
+This rules out a sustained 0.01 ms shift in these samples. Individual
+spikes also occur with identical meshes. No tail-latency or FPS gain claimed.
+
 ## Playable survivor
 
 **Rebuilt, pending playtest review.** Open [yard.tscn](../../addons/addon_character_calibration/yard.tscn)
