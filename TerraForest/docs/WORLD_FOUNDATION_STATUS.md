@@ -1,5 +1,10 @@
 ## 2026-12-21 - First-person view comparison
 
+The [survivor walking check](../issues/h01-world-controls/README.md#survivor-walking-in-terraforest)
+keeps TerraForest travel speed while matching the lab walk and crouch
+cadence. Check for visible foot sliding during third-person play before
+revisiting the stride length. The standalone yard retains its own speed.
+
 The [stair and held tool checks](../issues/h01-world-controls/README.md#diagonal-stair-entry-and-held-tools)
 cover oblique cottage entry, held chopping and repeated terrain edits with
 the lab active. A read-only Last World replay now clears all three lanes

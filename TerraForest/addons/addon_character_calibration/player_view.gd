@@ -22,6 +22,8 @@ var _fov_override := 0
 var _scene_fov := S.FOV
 var player:Motor
 var body:Figure
+var _world_player:=false
+var _gait_scale:=1.0
 var step_provider:Callable
 var held_item:=0
 var held_visual:MeshInstance3D
@@ -177,6 +179,7 @@ func mount(actor: CharacterBody3D, persist:bool, mask:int=1, reference:Node3D=nu
     # Keep every existing reference to the body, collider, transform and RID.
     # The yard creates a Motor directly. The world lends its unscripted body.
     var borrowed:=actor.get_script()==null
+    _world_player=borrowed
     if borrowed: actor.set_script(Motor)
     player=actor as Motor
     if borrowed: player.bind_existing(mask)
@@ -428,7 +431,13 @@ func sample(dt:float) -> Vector3:
             var ray := player.ray(ankle+Vector3.UP*.32,ankle-Vector3.UP*.46)
             if not ray.is_empty(): y = clampf(ray.position.y-player.position.y,-.32,.30)
         body.foot_y[i] = move_toward(body.foot_y[i],y,dt*3.9)
-    body.pose(dt,crouch_blend,vel,player.supported,hands or traversing or performing,look_pitch,wall,_camera_sample.origin)
+    # Keep the pelvis, feet and carried item on one gait. The host still
+    # receives actual velocity and action timers still use real seconds.
+    _gait_scale=1.0
+    if _world_player and body.study_gait and body.human and body.plant_boots \
+            and not traversing and player.stride_speed<=Figure.RUN_THRESHOLD:
+        _gait_scale=body.walk_scale(player.duck)
+    body.pose(dt,crouch_blend,vel*_gait_scale,player.supported,hands or traversing or performing,look_pitch,wall,_camera_sample.origin)
     presentation.record(player.global_position,_camera_sample,body.local_view,player.reset_id,body.pose_reused)
     if custom or pose_updated.has_connections():
         var packet := {"version":1,"dt":dt,"first_person":body.local_view,"eye_local":player.to_local(eye),
@@ -449,7 +458,7 @@ func present(alpha:float,carry_delta:float=-1.) -> void:
 func draw_pose(alpha:float,carry_delta:float,lifting:=false) -> void:
     if body.carry_pose and body.gripping and not third and body.reach>0.:
         var dt:=get_process_delta_time() if carry_delta<0. else carry_delta
-        body.carry_pose.advance(dt,player.stride_speed,body.arm_state.y,player.supported or not study_hands.shared_carry)
+        body.carry_pose.advance(dt,player.stride_speed*_gait_scale,body.arm_state.y,player.supported or not study_hands.shared_carry)
         presentation.invalidate_pose()
     if presentation.gesture and not lifting:
         presentation.gesture.advance(self,get_process_delta_time() if carry_delta<0. else carry_delta)

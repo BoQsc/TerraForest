@@ -333,8 +333,7 @@ func advance(dt:float,dir:Vector3,fast:bool,jump:bool,low:bool) -> void:
         # traversal modes keep the yard's existing controls and speeds.
         player.walk_scale=1.0
         if body.human and body.plant_boots and (not fast or low):
-            var pace:float=body.walk_pace()
-            player.walk_scale=minf(.80,pace)/S.DUCK if low else pace/S.WALK
+            player.walk_scale=body.walk_scale(low)
     character.jump_requested=jump
     character.simulate(dt,dir,fast,low)
     if not player.supported and not player.swimming and not player.climbing: air_ticks += 1

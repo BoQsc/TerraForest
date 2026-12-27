@@ -1,3 +1,5 @@
+[Survivor walking in TerraForest](h01-world-controls/README.md#survivor-walking-in-terraforest) · World travel speeds preserved. Walk and crouch animation match the lab. Check third-person foot sliding in play.
+
 [Lab stairs and held tools](h01-world-controls/README.md#diagonal-stair-entry-and-held-tools) · W clears the exposed exterior stairs in a read-only Last World replay. Diagonal cottage entry and sustained chopping and digging also pass.
 
 [Left hand support](h01-world-controls/README.md#left-hand-support) · User approved the mirrored 05B hand and revised arm motion for the opt-in bucket and food study.
