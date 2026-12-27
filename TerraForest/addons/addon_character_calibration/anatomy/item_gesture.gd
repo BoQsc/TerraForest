@@ -153,7 +153,7 @@ func _serve(base:Transform3D,right:Transform3D,mouth:Vector3)->Transform3D:
 	var t:=_elapsed/_duration
 	var take:=smoothstep(.02,.33,t)*(1.-smoothstep(.71,.99,t))
 	var eat:=smoothstep(.34,.62,t)
-	var aligned:=Straight.Rest.mirror_trial and not _full_body
+	var aligned:=not _full_body
 	var start:=Vector3(.68,.21,-.70) if aligned else Vector3(.91,.16,-.42)
 	var finish:=Vector3(.78,.60,-.18) if aligned else Vector3(.73,.63,.24)
 	var reach:=start.normalized().slerp(finish.normalized(),eat)

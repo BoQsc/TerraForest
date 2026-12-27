@@ -49,6 +49,7 @@ var centres:=PackedVector3Array()
 # from the fit, so changing tools never reads back the player hand.
 class GripSkin:
 	var vertex_count:int
+	var thumb_band:int
 	var duplicates:=PackedInt32Array()
 	# Source vertices for the open hand's index UV splits, in append order.
 	var index_sources:=PackedInt32Array()
@@ -59,10 +60,35 @@ class GripSkin:
 	var tints:=PackedColorArray()
 	var triangles:PackedInt32Array
 	var _generic:Mesh
+	var material:ShaderMaterial
+	var open_material:ShaderMaterial
+	var chart:=PackedVector2Array()
+
+	# The baked grip uses the original index length. Remap its thumb to
+	# the rebuilt index layout and strip the shaft's contact shadow.
+	func map_palm(grip:Mesh,size:int)->void:
+		var baked:PackedVector2Array=grip.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+		chart.resize(size)
+		chart.fill(Vector2(255.5,.25))
+		var thumb:=vertex_count-Rest.DIGIT
+		var palm_end:=vertex_count-5*Rest.DIGIT
+		for i:int in palm_end+5*ROOT:
+			var j:=i if i<palm_end else thumb+i-palm_end
+			var uv:=baked[j]
+			uv.x=signf(uv.x)*(255.+fposmod(absf(uv.x),1.))
+			chart[j if i<palm_end else j-FREE]=uv
+		var split:=size-duplicates.size()
+		for v:int in duplicates:
+			chart[split]=chart[v-FREE if v>=thumb else v]
+			split+=1
+		material=grip.surface_get_material(0)
+		open_material=material.duplicate() as ShaderMaterial
+		open_material.set_shader_parameter(&"free_fingers",true)
 
 	func capture(first:int,band:int,split:int,coords:PackedVector2Array,colors:PackedColorArray,faces:PackedInt32Array)->void:
 		var tip:=first+Rest.DIGIT
 		vertex_count=tip+FREE
+		thumb_band=band
 		pixels=coords.slice(first,tip)+coords.slice(split)
 		tints=colors.slice(first,tip)+colors.slice(split)
 		for i in duplicates.size():
@@ -107,9 +133,16 @@ class GripSkin:
 		if _generic:return _generic
 		var arrays:=source.surface_get_arrays(0)
 		apply(arrays)
+		# The generic grip still has the original index count.
+		var uv2:=chart.slice(0,vertex_count-5*Rest.DIGIT)
+		uv2.resize(vertex_count)
+		for i in range(vertex_count-5*Rest.DIGIT,vertex_count-Rest.DIGIT):uv2[i]=Vector2(255.5,.25)
+		for i in range(vertex_count-Rest.DIGIT,vertex_count):uv2[i]=chart[i-FREE]
+		for v in duplicates:uv2.append(uv2[v])
+		arrays[Mesh.ARRAY_TEX_UV2]=uv2
 		_generic=ArrayMesh.new()
 		_generic.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-		_generic.surface_set_material(0,source.surface_get_material(0))
+		_generic.surface_set_material(0,material)
 		return _generic
 
 var grip_skin:=GripSkin.new()
@@ -302,7 +335,7 @@ func _connect()->void:
 
 # Replace only the free digit, leaving the shared web, other fingers and
 # original shader in one indexed draw. All lengths are in metres here.
-func build(source:Mesh)->Mesh:
+func build(source:Mesh,grip:Mesh=null)->Mesh:
 	var arrays:=source.surface_get_arrays(0)
 	var original:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
 	anchor=original.size()-5*Rest.DIGIT
@@ -338,6 +371,7 @@ func build(source:Mesh)->Mesh:
 	normals.append(Vector3.ZERO)
 	_normals()
 	_connect()
+	if grip:return thumb_skin(source,grip)
 	return _mesh(source)
 
 func _mesh(source:Mesh)->Mesh:
@@ -348,9 +382,10 @@ func _mesh(source:Mesh)->Mesh:
 	output[Mesh.ARRAY_NORMAL]=normals
 	output[Mesh.ARRAY_TEX_UV]=uv
 	output[Mesh.ARRAY_INDEX]=faces
+	if grip_skin.material:output[Mesh.ARRAY_TEX_UV2]=grip_skin.chart
 	var result:=ArrayMesh.new()
 	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,output)
-	result.surface_set_material(0,source.surface_get_material(0))
+	result.surface_set_material(0,grip_skin.open_material if grip_skin.open_material else source.surface_get_material(0))
 	return result
 
 # Linear colour ratios sampled on either side of the cuticle and its
@@ -373,11 +408,11 @@ func _thumb_edge(k:int,j:int,plate:int,pad:int)->void:
 	colors[plate]=Color(nail.x,nail.y,nail.z,colors[plate].a)
 	colors[pad]=Color(skin.x,skin.y,skin.z,colors[pad].a)
 
-# Texture-only comparison on the same rebuilt hand. The thumb still
+# Finish the thumb texture on the rebuilt hand. The thumb still
 # precedes the replacement index in the vertex buffer. Keep the original
 # thumbnail and cuticle, and unfold the shaft and pad over clear skin.
-func thumb_skin(source:Mesh)->Mesh:
-	# Consume the original arrays after the first upload. Reading the mesh
+func thumb_skin(source:Mesh,grip:Mesh=null)->Mesh:
+	# Consume the arrays built by the index fit. Reading the mesh
 	# back would round-trip compressed normals and stall on the renderer.
 	var first:=anchor+4*Rest.DIGIT-FREE
 	var last:=first+Rest.DIGIT-1
@@ -439,6 +474,7 @@ func thumb_skin(source:Mesh)->Mesh:
 				faces[slot]=chart[row*(ROOT+1)+x]
 	_thumb_base(first,band)
 	grip_skin.capture(first,band,split_start,uv,colors,faces)
+	if grip:grip_skin.map_palm(grip,points.size())
 	return _mesh(source)
 
 # The two strips on either side of the thumb root used to fold the

@@ -138,27 +138,7 @@ func _init(current:Mesh,fitted:Mesh,layout:Fit.GripSkin)->void:
 	for i in colors.size():
 		if colors[i].a<1.:colors[i].a=1.
 	_arrays[Mesh.ARRAY_COLOR]=colors
-	_use_axe_palm(count,points.size())
-
-# Read the fitted palm and thumb saddle from the axe itself. The whole
-# part of U is shaft-specific shadow, so intermediate poses use neutral
-# exposure. Keep its seam sign, atlas coordinates and blend weights.
-func _use_axe_palm(count:int,vertex_count:int)->void:
-	var baked:PackedVector2Array=axe.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
-	var chart:=PackedVector2Array()
-	chart.resize(vertex_count)
-	chart.fill(Vector2(255.5,.25))
-	var thumb:=count-Rest.DIGIT
-	var palm_end:=count-5*Rest.DIGIT
-	for i in palm_end+5*Fit.ROOT:
-		var j:=i if i<palm_end else thumb+i-palm_end
-		var uv:=baked[j]
-		uv.x=signf(uv.x)*(255.+fposmod(absf(uv.x),1.))
-		# 05B replaces the index after its first ring. The thumb and
-		# additional vertices at texture seams follow that change.
-		chart[j if i<palm_end else j-Fit.FREE]=uv
-	for i in range(0,_splits.size(),2):chart[_splits[i]]=chart[_splits[i+1]]
-	_arrays[Mesh.ARRAY_TEX_UV2]=chart
+	_arrays[Mesh.ARRAY_TEX_UV2]=layout.chart
 
 # Trail bread. The low saddle and the skin of the palm share the load.
 # Pose data in 05B bind space (CC0-1.0). Each entry moves an existing palm

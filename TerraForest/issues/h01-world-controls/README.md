@@ -153,7 +153,125 @@ These are log-only checks. The gameplay and camera require no test flags.
 
 ## Left hand support
 
+**One fitted pair, visually approved 2026-12-28.** The [pair builder](../../addons/addon_character_calibration/anatomy/survivor_hands.gd)
+reflects the completed right fit once. Both hands share the same two UV
+sets, flex weights and palm material. The [yard](../../addons/addon_character_calibration/anatomy/yard_study.gd)
+has no hand selector. See the [standard](../../docs/PLAYER_VIEWS.md#paired-hand-standard)
+and the [isolated commands](#paired-hand-review).
+
+Review the [five angles](../../.build/survivor-anatomy/20261227T205522847922Z/paired.webp)
+with left above right, then the [palms](../../.build/survivor-anatomy/20261227T205957347507Z/02-rest.webp),
+[webs](../../.build/survivor-anatomy/20261227T205957347507Z/03-web.webp)
+and [thumb edges](../../.build/survivor-anatomy/20261227T205957347507Z/04-thumb.webp).
+The outer thumb contours still look angular in close-up. The
+[food pose](../../.build/survivor-anatomy/20261227T205957347507Z/05-food.webp)
+exposes the pinch and receiving grip without props. The user approved
+this shape. Keep the thumb contours fixed when changing materials or
+animation unless a separate sculpt is approved.
+
+Set `TF_SUPPORT_REVIEW=1` for the paired proof in place of
+`TF_PALM_REVIEW`. Use `TF_ARM_REVIEW=0` for
+[pour](../../.build/survivor-anatomy/20261227T205251038749Z/pour-84.webp),
+[bean](../../.build/survivor-anatomy/20261227T205251038749Z/217-40.webp)
+and [berry](../../.build/survivor-anatomy/20261227T205251038749Z/219-40.webp)
+views. Use 1 for eye views, 2 for sequences and 3 for timings.
+The [six contact samples](../../reports/checks/20261227T205251038749Z/console.log)
+each kept all 112 nail and thumb seam copies together at rest, at full
+blend and under shader flex. The largest bucket gap was 0.32 mm.
+The bean overlapped the thumb by 0.62 mm and the berry overlapped the
+index pad by 0.16 mm after flex.
+
+The [first wrist check](../../reports/checks/20261227T205016646777Z/console.log)
+measured a 0.0018 mm difference against the independently imported left
+mesh. The [current check](../../reports/checks/20261227T205522847922Z/console.log)
+requires both wrist and web anchors to match the right input exactly
+after reflection and stay within 0.002 mm of the corresponding imports.
+The [closed grip](../../reports/checks/20261227T205208370963Z/console.log)
+failed against the free palm and little finger. The shaft bake uses the
+unexpanded palm and a different little finger curl (58.19 mm chain
+versus 61.19 mm free). The [shaft test](../../reports/checks/20261227T210015315751Z/console.log)
+checks all 75 links, girth, palm coverage and UVs against the [bake inputs](../../authoring/lab_survivor/bake_hatchet.gd).
+This preserves the fitted grip. It does not resolve that length difference.
+
+The [index test](../../reports/checks/20261227T205747170940Z/console.log)
+found no open, inverted or zero-area triangles. The [thumb test](../../reports/checks/20261227T205723359544Z/console.log)
+measured 3.96 levels of web contrast against a 4.5 limit. The
+[punch replay](../../reports/checks/20261227T205403216944Z/console.log)
+passed. Repeating the five palm poses reproduced every image hash.
+
+#### Paired hand cost
+
+Use support mode 3 above. Setup is the median of five batches of four
+pairs, four tool grips and twelve gestures. The pose loop repeats 60
+inputs 24 times, retaining 160 bytes and zero objects. Scoop, pour, bean
+and berry took 532 ticks, 33,296 draws, 80,006,496 primitives and five
+net objects in every run. Memory reports show net retained bytes for
+the actions and the engine's peak static memory for the process.
+
+| Run | Setup Mcycles | Pose Mcycles | Action Mcycles | Render CPU ms | GPU ms | Retained KiB | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Baseline 1](../../reports/checks/20261227T203830913686Z/console.log) | 307.21 | 28.81 | 241.16 | 201.44 | 2361.58 | 459.19 | 249.87 |
+| [Baseline 2](../../reports/checks/20261227T203857773263Z/console.log) | 333.85 | 33.74 | 259.40 | 201.40 | 2400.75 | 459.19 | 249.87 |
+| [Fitted 1](../../reports/checks/20261227T210044990499Z/console.log) | 135.89 | 50.62 | 252.39 | 202.11 | 2051.70 | 381.01 | 222.76 |
+| [Fitted 2](../../reports/checks/20261227T210110397517Z/console.log) | 131.00 | 40.47 | 250.60 | 219.67 | 2085.24 | 380.85 | 222.76 |
+
+Setup improved. The action totals fell within the baseline cycle range,
+but pose cycles rose in both launches. Render CPU time rose in the repeat.
+A [busier pass](../../reports/checks/20261227T205841719640Z/console.log)
+measured 359 Mcycles. The [first paired cameras](../../reports/checks/20261227T205648637526Z/console.log)
+also showed draw-order bias.
+
+**2026-12-28 matched checks.** From TerraForest run the [paired proof](#paired-hand-review)
+with only `TF_PAIRED_COST_ONLY=1` set for empty hands. For contacts set
+only `TF_SUPPORT_REVIEW=1` and `TF_ARM_REVIEW=4`. Both checks require
+storage admission and write logs only. Both use the same camera, yard,
+mesh positions and wrist transforms. The control restores the original
+vertex format and joint material for testing. The pose solver and wrist
+and elbow calculations are unchanged from `9eeff522`.
+
+The [short](../../reports/checks/20261227T221043202829Z/console.log)
+and [repeat](../../reports/checks/20261227T221107538326Z/console.log)
+comparisons disagreed. Each of the next four runs compared 32 pairs of
+identical controls followed by 32 control and fitted pairs, reversing
+order on alternate pairs. All 480 transforms matched. Across the
+[first](../../reports/checks/20261227T221200624189Z/console.log),
+[second](../../reports/checks/20261227T221232174201Z/console.log),
+[third](../../reports/checks/20261227T221307980430Z/console.log)
+and [fourth](../../reports/checks/20261227T221528765796Z/console.log)
+runs, each side solved 184,320 poses. The fitted pair took 5,661 Mcycles
+against 5,681 Mcycles, a 0.35% difference inside the 2.12% control
+variation. Thread CPU totals were 2,188 and 2,281 ms respectively.
+The matched blocks retained zero bytes and zero objects. Peak engine
+memory was 223.21 MiB in the first three runs. No reproducible CPU
+increase remained in the pose loop.
+
+The [contact render](../../reports/checks/20261227T221444549314Z/console.log)
+and [repeat](../../reports/checks/20261227T221553130517Z/console.log)
+each used two cameras with six passes of 64 measured frames per pose.
+Each camera drew 59 calls and 140,612 primitives for the bucket or
+136,780 for the food. Averaging the paired median GPU difference over
+both camera orders, the scoop took an extra 0.0040–0.0050 ms against
+0.001 ms control variation. The other poses varied more widely.
+[Skipping unused samples](../../reports/checks/20261227T221734323742Z/console.log)
+and [sharing one grip material](../../reports/checks/20261227T221852034960Z/console.log)
+failed to remove the increase. Neither experiment changed the approved
+hand assets or remains active.
+
+The [independent mesh buffers](../../reports/checks/20261227T222036487031Z/console.log)
+and [empty hands](../../reports/checks/20261227T222124715516Z/console.log)
+repeat avoid reusing one buffer on the control cameras. One scoop pair
+matched and the second still cost 0.0045 ms more. Both berry pairs
+cost 0.0045 ms more against 0.0005 ms between controls. On 2026-12-28
+the user accepted that measured cost as a one-time exception for these
+approved hand visuals and requested publication. Future material changes
+should repeat the same contact test and compare the resulting images
+with the approved hashes. Retain the evidence with its receipts until
+archive capacity permits. The GLB and closed tool bake are unchanged.
+
 ### Mirrored 05B arm and hand
+
+The following captures and flags document the earlier approval. Use
+the commands above for the current pair.
 
 **Visually approved by the user, 2026-12-27.** Compare the [previous lift](../../.build/survivor-anatomy/20261227T195647357614Z/219-40.webp)
 with the [new lift](../../.build/survivor-anatomy/20261227T200144263846Z/219-40.webp).
@@ -166,10 +284,8 @@ shows nine samples from approach through recovery. At tick 40 the wrist
 bend fell from 39.16 to 12.88 degrees. Review the [bean](../../.build/survivor-anatomy/20261227T200144263846Z/217-40.webp)
 and [pour](../../.build/survivor-anatomy/20261227T200144263846Z/pour-84.webp) too.
 
-Use the isolated paired proof below with TF_PAIRED_HANDS, TF_SUPPORT_REVIEW,
-TF_SUPPORT_FIT and TF_LEFT_05B all set to 1. Set TF_ARM_REVIEW to 1 for
-eye stills, 2 for sequences or 0 for [contact views](../../.build/survivor-anatomy/20261227T200128815801Z/219-40.webp).
-Use 3 for the timing run without captures. The [contact check](../../reports/checks/20261227T200128815801Z/console.log)
+The archived [contact views](../../.build/survivor-anatomy/20261227T200128815801Z/219-40.webp)
+used the approved fit. The [contact check](../../reports/checks/20261227T200128815801Z/console.log)
 compares each chain with its reflected bind shape. The bean overlaps
 the thumb by about 0.62 mm. The first [oversize sheet](../../reports/checks/20261227T195612389091Z/console.log)
 was rejected before saving. A [storage refusal](../../reports/checks/20261227T200047205522Z/run.json)
@@ -246,9 +362,8 @@ copies at the indicated tick. The last panel includes the original scene.
 | Bean 28 and 40 | [Take](../../.build/survivor-anatomy/20261227T192853903297Z/217-28.webp), [lift](../../.build/survivor-anatomy/20261227T192853903297Z/217-40.webp) | [Take](../../.build/survivor-anatomy/20261227T193521841183Z/217-28.webp), [lift](../../.build/survivor-anatomy/20261227T193521841183Z/217-40.webp) |
 | Berry 28 and 40 | [Take](../../.build/survivor-anatomy/20261227T192853903297Z/219-28.webp), [lift](../../.build/survivor-anatomy/20261227T192853903297Z/219-40.webp) | [Take](../../.build/survivor-anatomy/20261227T193521841183Z/219-28.webp), [lift](../../.build/survivor-anatomy/20261227T193521841183Z/219-40.webp) |
 
-With the paired proof command below, set `TF_PAIRED_HANDS=1`,
-`TF_SUPPORT_REVIEW=1` and compare `TF_SUPPORT_FIT=0` with `1` in a
-fresh process. Use the protected runner with storage admission. The
+The earlier paired proof used separate processes to compare support
+fits before the hand switches were removed. The
 one-time allowance was 10 MiB of captures and 2 MiB of reports. Retain
 by receipt until visual review and then archive together.
 The [final check](../../reports/checks/20261227T193521841183Z/console.log)
@@ -287,17 +402,19 @@ function Invoke-PairedHandReview {
     py -3 -B tools/run_godot_check.py character_calibration --isolated-render --timeout 210 --require "CALIBRATION failures=0" -- --yard-review --survivor --study-survivor --hands-05b --proof
 }
 Invoke-PairedHandReview
-Invoke-PairedHandReview
-$env:TF_PAIRED_HANDS = '1'
-try { Invoke-PairedHandReview } finally { Remove-Item Env:TF_PAIRED_HANDS }
+$env:TF_PALM_REVIEW = 'poses'
+try { Invoke-PairedHandReview } finally { Remove-Item Env:TF_PALM_REVIEW }
 ```
 
 Check each receipt for private desktop isolation. Under
 `.build/survivor-anatomy/<receipt>/`, compare `paired.webp` (current 05B,
 left above right, back through pads in [standard order](../../docs/PLAYER_VIEWS.md#paired-hand-standard))
-and `current_eye.webp` (same pose in the yard). The subsequent gait
-comparison uses historical 05B. The [supply replay](../../reports/checks/20261227T191706265294Z/console.log)
-passed 721 checks with the same environment setting and `--rest-grip`.
+and `current_eye.webp` (same pose in the yard). The second command
+records the current hands from the front, at rest, across the web, at
+the thumb and in the food pose. Both commands use the same fitted pair.
+
+**Historical comparison.** The [supply replay](../../reports/checks/20261227T191706265294Z/console.log)
+passed 721 checks with the former environment setting and `--rest-grip`.
 It covered 37 items and 11 poses in the shared checkout. Keep the change
 opt-in pending visual review of bucket and food support through release.
 No thumb-placement change is part of this comparison.
@@ -387,15 +504,9 @@ when the study human is selected. Previously the preview scripts pressed
 had the refitted right grip but selecting any item restored the old left
 mesh. The relaxed left hand now stays visible with the hatchet.
 
-Open either standalone yard with the study bake present. For belt and
-comparison controls use the study yard. Start empty, select **2**, then
-**8** and punch. **O** shows legacy hands for comparison. Pressing it
-again returns to current. Item selection cannot silently change the
-comparison. The regular yard can still load the installed survivor by
-clearing **Prefer Local Survivor**. For a world comparison with the
-editor binary, append `-- --lab-study-survivor` and select the human in
-Calibration Lab. The installed model has 2,006 vertices per hand and
-the study source has 2,126. Their finger indices differ.
+In the study yard start empty, select **2**, then **8** and punch.
+Check that the fitted pair returns. **O**, **N** and **U** no longer
+select hand variants. The following measurements predate consolidation.
 
 Protected headless checks loaded both standalone scenes and mounted
 the player on a separate character body. The empty right hand retained
@@ -3173,10 +3284,8 @@ No traversal settings, jump, hang, dive or surfacing checks changed.
 
 #### Thumb texture
 
-**Local study, awaiting visual review.** The revised thumb is selected
-at startup. Press **U** for the previous thumb and again for the revised
-one. Both use the rebuilt index. In a separate scene, the anatomy
-studio keeps its existing **U** gaze control.
+**Earlier thumb study.** The thumb now ships in the same fit as the
+index. The separate anatomy studio keeps its **U** gaze control.
 
 **Thumb base, local review.** The player rejected the [whole-hand trial](../../.build/survivor-anatomy/20261222T181624528355Z/palm_after.webp)
 and restored `d2e4ef78`. The [four-point adjustment](../../.build/survivor-anatomy/20261222T182210001648Z/thumb_after.webp)
@@ -3270,9 +3379,8 @@ left a bright patch at the palm. The final fit keeps that ring fixed.
 
 #### Rebuilt index finger
 
-Press **N** on the study human to compare the original 05B index with
-the rebuilt index. The latest hand is fitted once when selecting the
-human. Earlier versions remain cached for local comparisons.
+The current pair includes the rebuilt index. Selecting the survivor
+builds one fit and keeps no earlier index for comparison.
 
 The [previous texture trial](../../.build/survivor-anatomy/20261222T171630578626Z/index_63_skin.webp)
 wrapped creases around the finger. The player reverted it. The

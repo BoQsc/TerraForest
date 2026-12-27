@@ -404,7 +404,7 @@ func _grip_mesh()->Mesh:
 # hands immediately so the old open mesh never flashes during a swap.
 func _sync_open_hands() -> void:
     var active:=empty_pose!=null and local_view and not climbing and not swimming and reach>0.
-    var left:Mesh=empty_pose.left if active and (not gripping or carry_pose!=null) else _survivor.HandL
+    var left:Mesh=empty_pose.left if active else _survivor.HandL
     if parts.HandL.mesh!=left:parts.HandL.mesh=left
     if not gripping:
         var right:Mesh=empty_pose.right if active else _survivor.HandR

@@ -38,6 +38,11 @@ identifies the original GLB, all four texture inputs, their hashes, the
 user's CC0 design reference, authoring process and build commands.
 The new model shares the lab's pose markers. H01 remains available.
 
+The 0BSD [grip shader](anatomy/grip.gdshader) adapts the project's
+[shaft shader](../../authoring/lab_survivor/grip.gdshader). TerraForest
+contributors with OpenAI Codex added weighted finger flex for the
+paired hands and reused the existing palm and skin textures.
+
 The 2026-12-22 [anatomy trial](anatomy/human.gd) uses the local
 `.build/survivor-study.res` library documented in the
 [source record](../../authoring/lab_survivor/README.md). It reshapes the

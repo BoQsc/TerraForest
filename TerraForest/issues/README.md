@@ -2,9 +2,9 @@
 
 [Lab stairs and held tools](h01-world-controls/README.md#diagonal-stair-entry-and-held-tools) · W clears the exposed exterior stairs in a read-only Last World replay. Diagonal cottage entry and sustained chopping and digging also pass.
 
-[Left hand support](h01-world-controls/README.md#left-hand-support) · User approved the mirrored 05B hand and revised arm motion for the opt-in bucket and food study.
+[Left hand support](h01-world-controls/README.md#left-hand-support) · The user approved the shared first-person hand shape and palm material, including bucket support and food transfer.
 
-[Paired hand review](h01-world-controls/README.md#paired-hand-review) · Both little pads retain their source thickness in the opt-in study. Support review remains open.
+[Paired hand review](h01-world-controls/README.md#paired-hand-review) · Both little pads measure 12.43 mm. The [matched checks](h01-world-controls/README.md#paired-hand-cost) cover the arm transforms and hand rendering. The user accepted the measured scoop and berry rendering cost for this revision.
 
 [Held item thumb review](h01-world-controls/README.md#held-item-thumb-review) · Opt-in right-hand fit across 44 items. Player review and GPU cost remain open.
 

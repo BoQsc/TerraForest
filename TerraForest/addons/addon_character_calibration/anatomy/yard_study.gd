@@ -4,7 +4,6 @@ extends "../yard.gd"
 
 var anatomy:Skeleton3D
 var fitting:=0
-const Hands=preload("survivor_hands.gd")
 const Straight=preload("right_straight.gd")
 const Motion=preload("tool_motion.gd")
 var _punch:=Straight.new()
@@ -198,28 +197,10 @@ func command(key:int) -> void:
 	if key==KEY_DELETE and not paused and bench.enabled:
 		action="remove"
 		return
-	if character.third and not paused and key in [KEY_O,KEY_N,KEY_U]:
-		say("V   Compare 05B hands in first person")
-		return
 	if (_motion.active or _punch.active) and ((key>=KEY_0 and key<=KEY_9) or (not paused and
-			key in [KEY_O,KEY_N,KEY_U,KEY_F,KEY_V,KEY_P,KEY_Y,KEY_T,KEY_C])):
+			key in [KEY_F,KEY_V,KEY_P,KEY_Y,KEY_T,KEY_C])):
 		_punch.cancel(body)
 		_motion.cancel(character)
-	if key in [KEY_O,KEY_N,KEY_U] and not paused:
-		var hands:Hands=character.study_hands
-		if not body.human or not hands:
-			say("05B needs the study human   /   P to switch")
-			return
-		if character.held_item:
-			say("Select an empty slot to compare hands")
-			return
-		match key:
-			KEY_O:hands.select(body,Hands.Pose.CURRENT if hands.selected==Hands.Pose.LEGACY else Hands.Pose.LEGACY)
-			KEY_N:hands.select(body,Hands.Pose.FIRST_05B if hands.selected in [Hands.Pose.INDEX,Hands.Pose.CURRENT] else Hands.Pose.INDEX)
-			KEY_U:hands.select(body,Hands.Pose.INDEX if hands.selected==Hands.Pose.CURRENT else Hands.Pose.CURRENT)
-		presentation.invalidate_pose()
-		say("Empty hands   /   "+_hand_name())
-		return
 	if key!=KEY_K or paused or zone()!=0 or course.sample!=null:
 		super.command(key)
 		return
@@ -259,11 +240,7 @@ func _hand_name()->String:
 	if _motion.kind==Motion.Action.POINT:return "Point"
 	if body.carry_pose:return sample_names[sample_index]+"   /   Fitted grip"
 	if character.held_item:return "Item grip"
-	match character.study_hands.selected:
-		Hands.Pose.LEGACY:return "Legacy hands"
-		Hands.Pose.FIRST_05B:return "05B original"
-		Hands.Pose.INDEX:return "05B revised index"
-	return "05B revised index and thumb"
+	return "Empty hands"
 
 func refresh_readouts() -> void:
 	super.refresh_readouts()
@@ -275,7 +252,6 @@ func refresh_readouts() -> void:
 	if body.human and body.survivor_library==body.STUDY:
 		hud.text+="\n"+_hand_name()
 		if not character.held_item:
-			if not character.third:hud.text+="     O   Legacy / current     N   Compare index     U   Compare thumb"
 			hud.text+="\nLeft click   Punch     Hold L   Point"
 		elif body.carry_pose and Motion.SWING.has(character.held_item):
 			hud.text+="     Left click   "+("Tap" if character.held_item==4 else "Swing")

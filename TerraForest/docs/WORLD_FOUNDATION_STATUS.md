@@ -10,6 +10,17 @@ cover oblique cottage entry, held chopping and repeated terrain edits with
 the lab active. A read-only Last World replay now clears all three lanes
 of a stone flight with 35–39 cm of exposed first rise using W alone.
 
+**2026-12-28, visually approved.** The [shared raised hands](../issues/h01-world-controls/README.md#left-hand-support)
+use the finished right fit for both sides. The yard no longer offers
+hand versions. See the [matched measurements](../issues/h01-world-controls/README.md#paired-hand-cost)
+for the pose loop, hand rendering and support gestures.
+The pose check passed. The user accepted the measured GPU cost of
+about 0.0045 ms for this hand revision only. Keep the approved visuals
+and repeat the matched contact test when changing the material.
+The closed hatchet calibration is separate. Its little finger wraps the
+shaft more tightly than the relaxed hand. Keep the existing shaft fit
+until its contact and proportions can be reviewed together.
+
 The [paired hand review](../issues/h01-world-controls/README.md#paired-hand-review)
 restored both little pads to 12.43 mm in the isolated study. The user
 approved the [mirrored left hand and revised arm motion](../issues/h01-world-controls/README.md#left-hand-support)
@@ -157,8 +168,8 @@ normal play. The preview has no hit detection or damage.
 The [05B empty-hand pose](../issues/h01-world-controls/README.md#05b-empty-hands)
 with the rebuilt index and corrected thumb is the study survivor's
 default. Both standalone lab scenes prefer the study bake when present.
-The fitted hatchet keeps the relaxed left hand. **O**, **N** and **U**
-are study-yard comparisons only. The world component can load that
+The fitted hatchet keeps the relaxed left hand. The yard has one
+hand configuration. The world component can load that
 survivor locally with `-- --lab-study-survivor`. Ordinary worlds still
 use the installed model, whose hands have different vertex layouts.
 The [selection checks](../issues/h01-world-controls/README.md#study-survivor-defaults)

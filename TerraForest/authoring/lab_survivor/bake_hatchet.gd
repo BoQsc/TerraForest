@@ -2151,13 +2151,36 @@ func matches_existing(mesh:ArrayMesh)->bool:
 	var right:=b.get_shader_parameter("palm") as Texture2D
 	return left and left.get_size()==right.get_size() and left.get_image().get_data()==right.get_image().get_data()
 
+# The fixed shaft solver measures its links on the original palm grid.
+# Its little finger wraps the cylinder with the other weight-bearing
+# fingers. Keep these coordinates local to the offline bake and its test.
+static func shaft_bind(raw:Mesh)->Mesh:
+	var a:=raw.surface_get_arrays(0)
+	var xyz:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
+	var normals:PackedVector3Array=a[Mesh.ARRAY_NORMAL]
+	var uv:PackedVector2Array=a[Mesh.ARRAY_TEX_UV]
+	var colors:PackedColorArray=a[Mesh.ARRAY_COLOR]
+	if xyz.size()!=ROOT+5*Rest.DIGIT:
+		push_error("Unexpected shaft grip topology")
+		return raw
+	Rest.fit_digits(xyz,normals,uv,colors)
+	Rest.curl_grid(xyz,normals,colors,ROOT+3*Rest.DIGIT)
+	a[Mesh.ARRAY_VERTEX]=xyz
+	a[Mesh.ARRAY_NORMAL]=normals
+	a[Mesh.ARRAY_TEX_UV]=uv
+	a[Mesh.ARRAY_COLOR]=colors
+	var grid:=ArrayMesh.new()
+	grid.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+	grid.surface_set_material(0,raw.surface_get_material(0))
+	return grid
+
 func _initialize()->void:
 	var lib:=load("res://.build/survivor-study.res") as MeshLibrary
 	if not lib or lib.find_item_by_name("HandR")<0:
 		push_error("Build the study survivor and its open right hand first.")
 		quit(1)
 		return
-	var open:=Rest.fit(lib.get_item_mesh(lib.find_item_by_name("HandR")),true)
+	var open:=shaft_bind(lib.get_item_mesh(lib.find_item_by_name("HandR")))
 	index_fit=Index.new()
 	index_fit.thumb_skin(index_fit.build(open))
 	var arrays:=open.surface_get_arrays(0)

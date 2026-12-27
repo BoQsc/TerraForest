@@ -134,7 +134,15 @@ Review these together in the [replay](../issues/h01-world-controls/README.md#sup
 
 Use the unbent [survivor](../authoring/lab_survivor/README.md) for volume,
 current 05B for empty-hand posture and the fitted axe for a closed grip.
-The source hands share anatomy. Wrists, gestures and contacts may differ.
+Build the raised first-person pair once in [SurvivorHands](../addons/addon_character_calibration/anatomy/survivor_hands.gd).
+Fit the right palm, thumb, index, nail splits and palm UVs before reflecting
+the finished mesh in wrist space. Keep the two UV sets, material and flex
+weights identical. A new correction belongs in that shared fit. Wrist
+motion, individual finger bends and contacts can differ by task.
+
+Use the [current review](../issues/h01-world-controls/README.md#left-hand-support)
+for both empty and loaded poses. The yard has no hand version selector.
+The unbent GLB remains the reference for dimensions and attachment points.
 
 1. Run `py -3 -B authoring/lab_survivor/check_hands.py` from TerraForest.
    The builder runs the same check before publishing. Reflect local X once,
@@ -151,8 +159,9 @@ The source hands share anatomy. Wrists, gestures and contacts may differ.
    joints, surface crossings and nails wrapping onto the palm. Measure
    each posed digit against its own source. Document intentional sculpting
    separately. Map the rebuilt right index by landmarks, since additional
-   rings and split UVs shift vertex offsets. Preserve the left support
-   rig's layout when transferring a right-hand correction.
+   rings and split UVs shift vertex offsets. Copy each split vertex from
+   its source at both ends of a gesture and preserve equal shader flex,
+   or the nail and thumb seams can open during the blend.
 3. Use the [paired proof](../issues/h01-world-controls/README.md#paired-hand-review).
    Inspect back (knuckle cascade and nails), palm (webs and thumb opening),
    thumb edge (saddle), little edge (wrist taper and pad thickness), then

@@ -4267,10 +4267,10 @@ func hand_extent(yard:Node,tag:String)->Rect2:
 		first=false
 	return bounds
 
-func hand_landmarks(yard:Node,source:Mesh)->void:
+func hand_landmarks(yard:Node,source:Mesh,fit:Mesh)->void:
 	var hand:MeshInstance3D=yard.body.parts.HandR
 	var raw:=source.surface_get_arrays(0)
-	var fitted:=hand.mesh.surface_get_arrays(0)
+	var fitted:=fit.surface_get_arrays(0)
 	var rest:PackedVector3Array=raw[Mesh.ARRAY_VERTEX]
 	var posed:PackedVector3Array=fitted[Mesh.ARRAY_VERTEX]
 	var colors:PackedColorArray=raw[Mesh.ARRAY_COLOR]
@@ -4321,6 +4321,45 @@ func check_default_hands(yard:Node)->void:
 		"revised index and thumb selected without comparison keys")
 	check(yard.body.parts.HandR.mesh==hands.current and yard.body.parts.HandL.mesh==hands.rest.left,
 		"both fitted hands visible on an empty slot")
+	# One UV2 chart covers both hands. The primary UVs and vertex weights
+	# still carry the fitted digits, nail splits and tongue of the web.
+	var l:=hands.rest.left.surface_get_arrays(0)
+	var r:=hands.current.surface_get_arrays(0)
+	var skin:ShaderMaterial=hands.current.surface_get_material(0)
+	check(hands.rest.left.surface_get_material(0)==skin and skin.get_shader_parameter("palm")!=null and skin.get_shader_parameter("free_fingers")==true,"shared palm material and free fingers")
+	for slot in [Mesh.ARRAY_TEX_UV,Mesh.ARRAY_TEX_UV2,Mesh.ARRAY_COLOR]:
+		check(l[slot]!=null and l[slot]==r[slot],"paired skin channel "+str(slot))
+	var reflected:PackedVector3Array=Transform3D.FLIP_X*r[Mesh.ARRAY_VERTEX]
+	var faces:PackedInt32Array=r[Mesh.ARRAY_INDEX]
+	faces.reverse()
+	check(l[Mesh.ARRAY_VERTEX]==reflected and l[Mesh.ARRAY_INDEX]==faces,"reflect fitted positions and winding once")
+	var normals:PackedVector3Array=Transform3D.FLIP_X*r[Mesh.ARRAY_NORMAL]
+	var error:=0.
+	for i in normals.size():error=maxf(error,normals[i].distance_to(l[Mesh.ARRAY_NORMAL][i]))
+	check(error<.0005,"mirrored normals")
+	for key in [KEY_O,KEY_N,KEY_U]:yard.command(key)
+	check(yard.body.empty_pose==hands.rest and hands.rest.right==hands.current,"retired shortcuts cannot replace the pair")
+
+func check_support_skin(hands:StudyHands,mesh:Mesh)->void:
+	var arrays:=mesh.surface_get_arrays(0)
+	var posed:=mesh.surface_get_blend_shape_arrays(0)[0]
+	var chart:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV2]
+	var colors:PackedColorArray=arrays[Mesh.ARRAY_COLOR]
+	var layout:=hands._layout
+	check(chart==layout.chart and mesh.surface_get_material(0)==layout.open_material,"support keeps fitted palm")
+	# Equal endpoints and flex weights keep the seam welded throughout
+	# the normalized blend and the additional wrist-dependent shader curl.
+	var at:=colors.size()-layout.duplicates.size()-layout.index_sources.size()
+	var broken:=0
+	for v:int in layout.index_sources:
+		if colors[at].a!=colors[v].a or arrays[Mesh.ARRAY_VERTEX][at]!=arrays[Mesh.ARRAY_VERTEX][v] or posed[Mesh.ARRAY_VERTEX][at]!=posed[Mesh.ARRAY_VERTEX][v]:broken+=1
+		at+=1
+	for v:int in layout.duplicates:
+		var src:=v-IndexStudy.FREE if v>=layout.vertex_count-IndexStudy.Rest.DIGIT else v
+		if colors[at].a!=colors[src].a or arrays[Mesh.ARRAY_VERTEX][at]!=arrays[Mesh.ARRAY_VERTEX][src] or posed[Mesh.ARRAY_VERTEX][at]!=posed[Mesh.ARRAY_VERTEX][src]:broken+=1
+		at+=1
+	print("PALM seams=",layout.index_sources.size()+layout.duplicates.size()," broken=",broken)
+	check(broken==0,"flex weights, rest and target agree across nail and thumb seams")
 
 func hand_controls(yard:Node)->void:
 	var body:Node3D=yard.body
@@ -4332,31 +4371,19 @@ func hand_controls(yard:Node)->void:
 	var before:Transform3D=yard.view.global_transform
 	var foot:Transform3D=yard.player.global_transform
 	var normal:Transform3D=hand.transform
-	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
-	var memory:=OS.get_static_memory_usage()
-	var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)
-	var start:PackedInt64Array=meter.thread_work()
-	var usec:=Time.get_ticks_usec()
-	yard.character.study_hands.select(body,StudyHands.Pose.FIRST_05B)
-	var end:PackedInt64Array=meter.thread_work()
-	print("HANDS comparison_us=",Time.get_ticks_usec()-usec," cycles=",end[0]-start[0],
-		" retained=",OS.get_static_memory_usage()-memory," objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects)
 	var profile:RefCounted=body.empty_pose
-	if not profile:
-		check(false,"05B toggle")
-		return
-	for p in [[right_mesh,profile.right],[left_mesh,profile.left]]:
-		check(p[0].surface_get_array_len(0)==p[1].surface_get_array_len(0) and
-			p[0].surface_get_array_index_len(0)==p[1].surface_get_array_index_len(0) and
-			p[0].surface_get_material(0)==p[1].surface_get_material(0),"same hand topology and material")
+	for key in [KEY_O,KEY_N,KEY_U]:
+		yard.command(key)
+		check(body.empty_pose==profile and profile.right==right_mesh and profile.left==left_mesh,"no retired hand controls")
 	var still:=Vector3.ZERO
 	var eye:Transform3D=yard.view.transform
 	var pitch:float=actor.look_pitch
 	body.pose(0.,0.,still,true,true,pitch,0.,eye.origin)
 	check(hand.mesh==profile.right and left.mesh==profile.left,"apply both poses on a stationary tick")
-	hand_landmarks(yard,right_mesh)
+
+	hand_landmarks(yard,body.open_right_hand(),IndexStudy.Rest.fit(body.open_right_hand()))
 	var expected:Transform3D=hand.transform
-	check(not normal.is_equal_approx(expected),"05B replaces raised symmetrical wrists")
+	check(normal.is_equal_approx(expected),"stationary wrist unchanged")
 	for angle in [-1.4,-.7,0.,.66,1.36]:
 		body.pose(0.,0.,still,true,true,angle,0.,eye.origin)
 		for side in ["L","R"]:
@@ -4372,29 +4399,27 @@ func hand_controls(yard:Node)->void:
 	for special in ["swimming","climbing"]:
 		body.set(special,true)
 		body.pose(0.,0.,still,true,true,pitch,0.,eye.origin)
-		check(hand.mesh==right_mesh and left.mesh==left_mesh,"restore both hands for "+special)
+		check(hand.mesh==body.open_right_hand() and left.mesh==body.open_left_hand(),"traversal rig "+special)
 		body.set(special,false)
 	body.first_person(false)
 	body.pose(0.,0.,still,true,true,pitch,0.,eye.origin)
-	check(hand.mesh==right_mesh and left.mesh==left_mesh,"restore third person")
+	check(hand.mesh==body.open_right_hand() and left.mesh==body.open_left_hand(),"third person rig")
 	body.first_person(true)
 	body.pose(.21,0.,still,true,false,pitch,0.,eye.origin)
-	check(hand.mesh==right_mesh and left.mesh==left_mesh and body.reach==0.,"lower hands")
+	check(hand.mesh==body.open_right_hand() and left.mesh==body.open_left_hand() and body.reach==0.,"lower hands")
 	yard.command(KEY_P)
 	body.pose(.21,0.,still,true,true,pitch,0.,eye.origin)
-	check(not body.human and hand.mesh!=profile.right and normal.is_equal_approx(hand.transform),"H01 unchanged")
+	check(not body.human and hand.mesh!=profile.right,"H01 unchanged")
 	yard.command(KEY_P)
 	body.pose(0.,0.,still,true,true,pitch,0.,eye.origin)
 	check(hand.mesh==profile.right and expected.is_equal_approx(hand.transform),"restore human pose")
 	yard.command(KEY_O)
 	body.pose(0.,0.,still,true,true,pitch,0.,eye.origin)
-	check(hand.mesh==right_mesh and left.mesh==left_mesh and normal.is_equal_approx(hand.transform),"restore original")
+	check(hand.mesh==right_mesh and left.mesh==left_mesh and normal.is_equal_approx(hand.transform),"restore paired hands")
 	check(before==yard.view.global_transform and foot==yard.player.global_transform,"no camera or motor drift")
 
 func hand_cost(stage:SubViewport,yard:Node,enabled:bool)->void:
 	var body:Node3D=yard.body
-	if (body.empty_pose!=null)!=enabled:
-		yard.character.study_hands.select(body,StudyHands.Pose.FIRST_05B if enabled else StudyHands.Pose.LEGACY)
 	var eye:Transform3D=yard.view.transform
 	body.pose(0.,0.,Vector3.ZERO,true,true,yard.character.look_pitch,0.,eye.origin)
 	var hip:Vector3=body.parts.Pelvis.position
@@ -4515,7 +4540,7 @@ func thumb_integrity(base:Mesh,candidate:Mesh,rest_size:int)->void:
 	var first:=last-IndexStudy.Rest.DIGIT
 	var fan:=a.find(last-1)
 	var band:=fan-fan%3-14*IndexStudy.ROOT*6
-	check(a.size()==b.size() and candidate.surface_get_material(0)==base.surface_get_material(0),"same thumb triangles and shader")
+	check(a.size()==b.size() and candidate.surface_get_material(0).get_shader_parameter("palm")!=null,"same triangle count and fitted palm")
 	if failures:return
 	var changed:=0
 	var outside:=0
@@ -4594,59 +4619,18 @@ func check_thumb_streak(crop:Image,scale:int)->void:
 	print("THUMB web contrast=",peak)
 	check(peak<4.5,"no high-contrast vertical strip at the thumb base")
 
-func index_switch(yard:Node,key:int=KEY_N)->void:
-	var actor:Node3D=yard.character
-	yard.command(key)
-	yard.body.pose(0.,0.,Vector3.ZERO,true,true,actor.look_pitch,0.,yard.view.transform.origin)
-	yard.body.fit_skin()
-
 func index_controls(stage:SubViewport,yard:Node,thumb:bool=false)->void:
-	var key:=KEY_U if thumb else KEY_N
-	var prepared:=OS.get_static_memory_usage()
-	var start_fit:=Time.get_ticks_usec()
-	yard.character.study_hands.select(yard.body,StudyHands.Pose.INDEX if thumb else StudyHands.Pose.FIRST_05B)
-	if thumb:print("THUMB select_index_us=",Time.get_ticks_usec()-start_fit," retained=",OS.get_static_memory_usage()-prepared)
-	var model:Node3D=yard.body
-	var hand:MeshInstance3D=model.parts.HandR
-	# Record rest before the cost loop leaves the wrist on its last moving sample.
-	model.pose(0.,0.,Vector3.ZERO,true,true,yard.character.look_pitch,0.,yard.view.transform.origin)
-	var pose:Transform3D=hand.transform
-	var base:=hand.mesh
-	for i in 2:await hand_cost(stage,yard,true)
-	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
-	var memory:=OS.get_static_memory_usage()
-	var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)
-	var start:PackedInt64Array=meter.thread_work()
-	var usec:=Time.get_ticks_usec()
-	yard.command(key)
-	var end:PackedInt64Array=meter.thread_work()
-	print("THUMB" if thumb else "INDEX"," switch_us=",Time.get_ticks_usec()-usec," cycles=",end[0]-start[0]," cpu_us=",end[1]-start[1],
-		" retained=",OS.get_static_memory_usage()-memory," objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects)
-	model.pose(0.,0.,Vector3.ZERO,true,true,yard.character.look_pitch,0.,yard.view.transform.origin)
-	var revised:=hand.mesh
-	check(base!=revised,"comparison switches the right mesh")
-	check(hand.transform.is_equal_approx(pose),"comparison preserves resting wrist")
-	if base==revised:return
-	if thumb:thumb_integrity(base,revised,model.open_right_hand().surface_get_array_len(0))
-	else:index_integrity(base,revised)
-	if failures:return
-	for i in 4:
-		if i:index_switch(yard,key)
-		check(hand.mesh==(revised if i%2==0 else base),"cached right hand comparison")
-		await hand_cost(stage,yard,true)
-	index_switch(yard,key)
-	model.grip(true)
-	check(hand.mesh!=revised,"item grip remains available")
-	model.grip(false)
-	model.first_person(false)
-	model.pose(0.,0.,Vector3.ZERO,true,true,yard.character.look_pitch,0.,yard.view.transform.origin)
-	check(hand.mesh==model.open_right_hand(),"index study leaves third person unchanged")
-	model.first_person(true)
-	yard.command(KEY_O)
-	check(hand.mesh==model.open_right_hand(),"leave 05B")
-	index_switch(yard,key)
-	check(hand.mesh==revised,"enter from standard without changing the saved default")
-	yard.command(KEY_O)
+	# The intermediate arrays are construction checks only. They never
+	# replace a live hand or appear on the belt.
+	var open:Mesh=IndexStudy.Rest.fit(yard.body.open_right_hand())
+	var fit:=IndexStudy.new()
+	var index:=fit.build(open)
+	var current:Mesh=yard.character.study_hands.current
+	if not thumb:index_integrity(open,index)
+	# Seam splits add vertices. Compare every indexed triangle corner,
+	# including its normal, tangent and flex weight, through the final fit.
+	thumb_integrity(index,current,open.surface_get_array_len(0))
+	await hand_cost(stage,yard,true)
 
 func little_pad_mm(points:PackedVector3Array,first:int)->float:
 	var pad:=first+11*16
@@ -4657,18 +4641,16 @@ func little_pad_mm(points:PackedVector3Array,first:int)->float:
 	for j in 8:width=minf(width,(points[pad+j]-points[pad+8+j]).slide(axis).length())
 	return width*1000.
 
-# Draw both fits on the same frames without the yard. Swap viewport order
-# halfway through to cancel a fixed first-pass cost.
-func paired_gpu(yard:Node,control:RefCounted,with_yard:=false)->void:
+# Both cameras draw the same yard and hand transforms on the same frame.
+# Reverse viewport order on alternate passes to measure first-pass bias.
+func paired_gpu(yard:Node,control:RefCounted)->void:
 	var views:Array[SubViewport]=[]
 	var hands:Array[MeshInstance3D]=[]
 	var originals:=[yard.body.parts.HandL,yard.body.parts.HandR]
-	if with_yard:
-		for live in originals:live.hide()
+	for live in originals:live.hide()
 	for i in 2:
 		var view:=SubViewport.new()
-		if with_yard:view.world_3d=yard.view.get_world_3d()
-		else:view.own_world_3d=true
+		view.world_3d=yard.view.get_world_3d()
 		view.size=HAND_SIZE
 		view.msaa_3d=Viewport.MSAA_4X
 		view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
@@ -4680,86 +4662,134 @@ func paired_gpu(yard:Node,control:RefCounted,with_yard:=false)->void:
 		camera.near=yard.view.near
 		camera.global_transform=yard.view.global_transform
 		var layer:=1<<(18+i)
-		if with_yard:
-			camera.cull_mask=(yard.view.cull_mask & ~(3<<18)) | layer
-			camera.environment=yard.view.environment
-		else:studio_light(camera,Vector3(.4,.8,.6),Color.WHITE,1.)
+		camera.cull_mask=(yard.view.cull_mask & ~(3<<18)) | layer
+		camera.environment=yard.view.environment
 		for live in originals:
 			var hand:=MeshInstance3D.new()
 			view.add_child(hand)
 			hand.mesh=live.mesh
-			if with_yard:hand.layers=layer
+			hand.layers=layer
 			hand.cast_shadow=live.cast_shadow
 			hand.global_transform=live.global_transform
 			for key in [&"joint_turn",&"joint_end",&"first_person_depth_scale"]:hand.set_instance_shader_parameter(key,live.get_instance_shader_parameter(key))
 			hands.append(hand)
 		RenderingServer.viewport_set_measure_render_time(view.get_viewport_rid(),true)
+	# Use independent buffers for the control comparison too. Drawing
+	# one shared mesh twice can hide the cost of switching buffers.
+	var repeat_left:Mesh=control.left.duplicate()
+	var repeat_right:Mesh=control.right if control.right==originals[1].mesh else control.right.duplicate()
 	for pass_id in 6:
 		var swap:=pass_id%2
 		for i in 2:
-			var rest:RefCounted=control if pass_id<2 or i==swap else yard.body.empty_pose
-			hands[2*i].mesh=rest.left
-			hands[2*i+1].mesh=rest.right
+			var left:Mesh=repeat_left if pass_id<2 else originals[0].mesh
+			var right:Mesh=repeat_right if pass_id<2 else originals[1].mesh
+			hands[2*i].mesh=control.left if i==swap else left
+			hands[2*i+1].mesh=control.right if i==swap else right
+			for side in 2:
+				if originals[side].mesh.get_blend_shape_count():
+					hands[2*i+side].set_blend_shape_value(0,originals[side].get_blend_shape_value(0))
 		for j in 12:await RenderingServer.frame_post_draw
 		var baseline:=PackedFloat64Array()
 		var trial:=PackedFloat64Array()
 		var delta:=PackedFloat64Array()
+		var cpu_delta:=PackedFloat64Array()
 		for j in 64:
 			await RenderingServer.frame_post_draw
 			baseline.append(RenderingServer.viewport_get_measured_render_time_gpu(views[swap].get_viewport_rid()))
 			trial.append(RenderingServer.viewport_get_measured_render_time_gpu(views[1-swap].get_viewport_rid()))
 			delta.append(trial[-1]-baseline[-1])
+			var before:=RenderingServer.viewport_get_measured_render_time_cpu(views[swap].get_viewport_rid())
+			cpu_delta.append(RenderingServer.viewport_get_measured_render_time_cpu(views[1-swap].get_viewport_rid())-before)
+		cpu_delta.sort()
 		baseline.sort()
 		trial.sort()
 		delta.sort()
-		if with_yard:
-			var counts:=[]
-			for view in views:
-				counts.append(view.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME))
-			print("PAIR_YARD primitives=",counts)
-			check(counts[0]>10000 and counts[0]==counts[1],"matched yard geometry")
-		print("PAIR_GPU trial=",pass_id>=2," swap=",swap," frames=64 median_ms=",baseline[32],"/",trial[32]," p90_ms=",baseline[57],"/",trial[57]," paired_delta_ms=",delta[32]," p90_delta_ms=",delta[57])
+		var counts:=[]
+		for view in views:
+			counts.append(Vector2i(view.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
+				view.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)))
+		print("PAIR_YARD draws_primitives=",counts)
+		check(counts[0].y>10000 and counts[0]==counts[1],"matched yard draws and geometry")
+		print("PAIR_GPU trial=",pass_id>=2," swap=",swap," frames=64 median_ms=",baseline[32],"/",trial[32]," p90_ms=",baseline[57],"/",trial[57]," paired_delta_ms=",delta[32]," p90_delta_ms=",delta[57]," cpu_delta_ms=",cpu_delta[32])
 		check(baseline[0]>0. and trial[0]>0.,"paired viewport GPU timings")
 	for view in views:
 		RenderingServer.viewport_set_measure_render_time(view.get_viewport_rid(),false)
 		view.free()
-	if with_yard:
-		for live in originals:live.show()
+	for live in originals:live.show()
 
-# Interleave matching 05B meshes in one viewport. GPU clock changes between
-# processes can otherwise dwarf the cost of the silhouette change.
-func paired_cost(stage:SubViewport,yard:Node)->void:
+# Reconstruct the control's vertex format and its original joint shader.
+# This is a throwaway measurement in the isolated test. Neither mesh is
+# registered as a selectable hand or stored in the player.
+func hand_control_surface(fitted:Mesh,source:Mesh)->Mesh:
+	var a:=fitted.surface_get_arrays(0)
+	a[Mesh.ARRAY_TEX_UV2]=null
+	a[Mesh.ARRAY_TANGENT]=null
+	var mesh:=ArrayMesh.new()
+	if fitted.get_blend_shape_count():
+		mesh.add_blend_shape("Support")
+		mesh.blend_shape_mode=Mesh.BLEND_SHAPE_MODE_NORMALIZED
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a,fitted.surface_get_blend_shape_arrays(0))
+	mesh.surface_set_material(0,source.surface_get_material(0))
+	check(mesh.surface_get_array_len(0)==fitted.surface_get_array_len(0),"same hand vertex count")
+	return mesh
+
+# The wrist and elbow equations are shared. Isolate the meshes' effect
+# on publishing the same transforms, without sampling a different host.
+func paired_pose_cost(yard:Node,control:RefCounted)->void:
 	var body:Node3D=yard.body
-	var left:Mesh=body.open_left_hand()
-	var right:Mesh=body.open_right_hand()
-	var original:RefCounted=body.empty_pose
-	var control:=IndexStudy.Rest.new(left,right,false)
-	var fit:=IndexStudy.new()
-	control.right=fit.thumb_skin(fit.build(control.right))
-	await paired_gpu(yard,control,OS.get_environment("TF_PAIRED_COST_ONLY")=="1")
+	var live:RefCounted=body.empty_pose
+	var eye:Transform3D=yard.view.transform
+	body.pose(0.,0.,Vector3.ZERO,true,true,yard.character.look_pitch,0.,eye.origin)
+	var hip:Vector3=body.parts.Pelvis.position
+	var eyes:Vector3=body.parts.Head.position
+	var inputs:=PackedVector4Array()
+	for i in 60:inputs.append(Vector4(0.,sin(TAU*i/60.),.164,1.))
 	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
-	for trial in [false,true,true,false,true,false,false,true]:
-		var memory:=OS.get_static_memory_usage()
-		var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)
+	var reference:Array[Transform3D]=[]
+	for profile in [control,live]:
+		body.empty_pose=profile
+		var at:=0
+		for state in inputs:
+			body.solve_hands(state,eye,hip,eyes)
+			for key in body.UPPER_SHELLS:
+				var result:Transform3D=body.parts[key].transform
+				if profile==control:reference.append(result)
+				else:check(result==reference[at],"identical paired pose "+str(at))
+				at+=1
+	check(reference.size()==480,"all 60 poses and eight upper-body parts")
+	print("PAIR_POSE transforms=",reference.size()," hash=",hash(reference))
+	# Each block starts and ends with the control. Alternate the order
+	# within each pair so the same mesh never gets all the first runs.
+	# First measure two identical controls, then repeat with the live pair.
+	const PAIRS:=32
+	for sample in 4*PAIRS:
+		var fitted:=sample>=2*PAIRS and sample%4 in [1,2]
+		body.empty_pose=live if fitted else control
+		check(body.parts.HandL.mesh==body.empty_pose.left and body.parts.HandR.mesh==body.empty_pose.right,"both cost meshes bound")
+		for state in inputs:body.solve_hands(state,eye,hip,eyes)
+		var bytes:=OS.get_static_memory_usage()
+		var count:=Performance.get_monitor(Performance.OBJECT_COUNT)
 		var start:PackedInt64Array=meter.thread_work()
-		var usec:=Time.get_ticks_usec()
-		for i in 32:
-			var sample:=IndexStudy.Rest.new(left,right,trial)
-			if sample.left==left or sample.right==right:check(false,"paired fit returned source")
-		var elapsed:=Time.get_ticks_usec()-usec
+		var begin:=Time.get_ticks_usec()
+		for cycle in 24:
+			for state in inputs:body.solve_hands(state,eye,hip,eyes)
+		var elapsed:=Time.get_ticks_usec()-begin
 		var end:PackedInt64Array=meter.thread_work()
-		print("PAIR_SETUP trial=",trial," fits=32 meshes=64 cycles=",end[0]-start[0]," cpu_us=",end[1]-start[1],
-			" elapsed_us=",elapsed," retained=",OS.get_static_memory_usage()-memory,
-			" objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects," peak=",OS.get_static_memory_peak_usage())
-		body.empty_pose=original if trial else control
-		body._sync_open_hands()
-		check(body.parts.HandL.mesh==body.empty_pose.left and body.parts.HandR.mesh==body.empty_pose.right,"paired cost meshes")
-		await hand_cost(stage,yard,true)
-	body.empty_pose=original
-	body._sync_open_hands()
+		var retained:=OS.get_static_memory_usage()-bytes
+		var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)-count
+		print("PAIR_POSE fitted=",fitted," n=1440 cycles=",end[0]-start[0]," cpu_us=",end[1]-start[1]," elapsed_us=",elapsed," retained=",retained," objects=",objects," peak=",OS.get_static_memory_peak_usage())
+	body.empty_pose=live
+
+func paired_cost(stage:SubViewport,yard:Node)->void:
+	var control:=IndexStudy.Rest.new()
+	control.left=hand_control_surface(yard.body.empty_pose.left,yard.body.open_left_hand())
+	control.right=hand_control_surface(yard.body.empty_pose.right,yard.body.open_right_hand())
+	paired_pose_cost(yard,control)
+	await paired_gpu(yard,control)
+	await hand_build_cost(yard)
+	await hand_cost(stage,yard,true)
 
 func paired_studio(yard:Node,media:Dictionary)->void:
-	var paired:=IndexStudy.Rest.paired_review()
 	var size:=Vector2i(264,300)
 	var sheet:=Image.create(size.x*5,size.y*2,false,Image.FORMAT_RGB8)
 	var stage:=SubViewport.new()
@@ -4794,14 +4824,19 @@ func paired_studio(yard:Node,media:Dictionary)->void:
 		var posed:PackedVector3Array=hand.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		var first:=raw.size()-2*IndexStudy.Rest.DIGIT
 		var neutral:=little_pad_mm(raw,first)
-		var width:=little_pad_mm(posed,first if row==0 and not IndexStudy.Rest.mirror_trial else first-IndexStudy.FREE)
+		var width:=little_pad_mm(posed,first-IndexStudy.FREE)
 		var flare:=side*(posed[695].x-posed[538].x)*1000.
 		var relief:=side*(posed[695].x-posed[849].x)*1000.
-		print("HAND_PAIR ",hand.name," trial=",paired," pad_mm=",width," source_mm=",neutral," flare=",flare," relief=",relief)
-		if paired:
-			check(neutral>11. and absf(width-neutral)<.3,"retain little pad "+str(hand.name))
-			check(flare>13. and flare<18. and relief>2. and relief<6.,"outer palm "+str(hand.name))
-			check(posed[498]==raw[498] and posed[849]==raw[849],"fixed wrist and web "+str(hand.name))
+		print("HAND_PAIR ",hand.name," pad_mm=",width," source_mm=",neutral," flare=",flare," relief=",relief)
+		check(neutral>11. and absf(width-neutral)<.3,"retain little pad "+str(hand.name))
+		check(flare>13. and flare<18. and relief>2. and relief<6.,"outer palm "+str(hand.name))
+		# Only the right bind mesh feeds the fit. Compare both anchors
+		# exactly with that input, independent of the left import's rounding.
+		var bind:PackedVector3Array=yard.body.open_right_hand().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var mirror:=Vector3(side,1.,1.)
+		check(posed[498]==bind[498]*mirror and posed[849]==bind[849]*mirror,"fixed wrist and web "+str(hand.name))
+		var drift:=maxf(posed[498].distance_to(raw[498]),posed[849].distance_to(raw[849]))
+		check(drift<.000002,"imported wrist and web %s (%.9f mm)"%[hand.name,drift*1000.])
 		var focus:=Vector3(-side*.006,.077,-.023)
 		var directions:=[Vector3.BACK,Vector3.FORWARD,Vector3(-side,0,.24),Vector3(side,0,.24),Vector3(0,1,-.55)]
 		for col in directions.size():
@@ -5243,17 +5278,17 @@ func check_study_belt(yard:Node)->void:
 func check_shared_thumb(grip:Mesh,hands:StudyHands,mirrored:bool)->void:
 	var closed:=grip.surface_get_arrays(0)
 	var open:=hands.current.surface_get_arrays(0)
-	var source_count:int=hands.original.surface_get_array_len(0)
-	var old_count:int=hands.index.surface_get_array_len(0)
-	var splits:int=open[Mesh.ARRAY_VERTEX].size()-old_count
+	var source_count:int=hands._layout.vertex_count
+	var splits:int=hands._layout.duplicates.size()
+	var old_count:int=open[Mesh.ARRAY_VERTEX].size()-splits
 	if closed[Mesh.ARRAY_VERTEX].size()!=source_count+splits:
 		check(false,"same thumb seams as the current empty hand")
 		return
 	const Fit=StudyHands.IndexFit
 	var thumb:=source_count-Fit.Rest.DIGIT
 	var tip:=source_count-Fit.FREE-1
-	var band:int=hands.index.surface_get_arrays(0)[Mesh.ARRAY_INDEX].find(tip)
-	band-=band%3+15*Fit.ROOT*6
+	var band:int=hands._layout.thumb_band
+	band-=Fit.ROOT*6
 	const CORNERS:=Fit.ROOT*(15*6+3)
 	var faces:PackedInt32Array=closed[Mesh.ARRAY_INDEX]
 	var differences:=0
@@ -5715,9 +5750,9 @@ func band_diameter(skin:PackedVector3Array,start:int,sides:int)->float:
 		area+=(skin[start+j]-skin[start]).cross(skin[start+j+1]-skin[start])
 	return sqrt(2.*area.length()/PI)
 
-func check_grip_profile(hands:StudyHands,posed:PackedVector3Array)->void:
+func check_grip_profile(hands:StudyHands,source:Mesh,posed:PackedVector3Array)->void:
 	const Fit=StudyHands.IndexFit
-	var open:PackedVector3Array=hands.original.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var open:PackedVector3Array=source.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var index:PackedVector3Array=hands.current.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var root:=open.size()-5*Fit.Rest.DIGIT
 	var hi_res:=open.size()-Fit.FREE+Fit.ROOT+1-Fit.STRIDE
@@ -5815,17 +5850,19 @@ func check_palm_wrap(points:PackedVector3Array,indices:PackedInt32Array,first:in
 		if level<0:check(inner>=12,"thumb-side palm closes around the shaft at "+str(level)+" mm")
 	print("HATCHET palm within 0.7 mm /144=",patches," inner arc /54=",web," worst slice minimum mm=",minima)
 
-func check_grip_surface(hand:MeshInstance3D,tool:MeshInstance3D,eye:Camera3D,hands:StudyHands)->void:
+func check_grip_surface(hand:MeshInstance3D,tool:MeshInstance3D,eye:Camera3D,hands:StudyHands,raw:Mesh)->void:
+	var baker:Script=load("res://authoring/lab_survivor/bake_hatchet.gd")
+	var rest_mesh:Mesh=baker.shaft_bind(raw)
 	check_shared_thumb(hand.mesh,hands,false)
-	var source_count:int=hands.original.surface_get_array_len(0)
+	var source_count:int=hands._layout.vertex_count
 	var arrays:=hand.mesh.surface_get_arrays(0)
 	check_grip_normals(arrays)
 	var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
 	var uv:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
 	var indices:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
 	const Rest=preload("res://addons/addon_character_calibration/anatomy/hand_rest.gd")
-	check_grip_lengths(hands.original.surface_get_arrays(0)[Mesh.ARRAY_VERTEX],points)
-	check_grip_profile(hands,points)
+	check_grip_lengths(rest_mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX],points)
+	check_grip_profile(hands,rest_mesh,points)
 	var palm:Texture2D=hand.mesh.surface_get_material(0).get_shader_parameter("palm")
 	const POCKET:=Vector2(336,520)
 	const ORIGIN:=Vector2(112,396)
@@ -5838,10 +5875,10 @@ func check_grip_surface(hand:MeshInstance3D,tool:MeshInstance3D,eye:Camera3D,han
 	var samples:=0
 	var joined:=0
 	var inner:=0
-	var source:PackedVector3Array=hands.original.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var source:PackedVector3Array=rest_mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var shared:={}
 	# Derive the palm side of the thumb hole from the original indices.
-	var original_indices:PackedInt32Array=hands.original.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+	var original_indices:PackedInt32Array=rest_mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
 	var roots:=source_count-5*Rest.DIGIT
 	var thumb:=source_count-Rest.DIGIT
 	for j in range(0,original_indices.size(),3):
@@ -6359,7 +6396,7 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 	# the grip against the fitted handle, independent of wrist bend.
 	var points:PackedVector3Array=hand.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	# Seam copies follow the original grip vertices.
-	var thumb_tip:int=yard.character.study_hands.original.surface_get_array_len(0)-1
+	var thumb_tip:int=yard.body.grip_skin.vertex_count-1
 	var thumb:=points[thumb_tip]
 	# The index tip now turns in to the palm. Check the outside of its
 	# middle segment, which must stay between the camera and the wood.
@@ -6378,7 +6415,7 @@ func hatchet_study(stage:SubViewport,yard:Node,receipt:String,proof:bool)->void:
 	var previous:=Vector3.ZERO
 	var rest:=Vector3.ZERO
 	var frame:=0
-	check_grip_surface(hand,tool,yard.view,yard.character.study_hands)
+	check_grip_surface(hand,tool,yard.view,yard.character.study_hands,yard.body.open_right_hand())
 	# Reading the viewport back every draw can suppress Godot's delayed
 	# GPU timestamps. Profile only the matching run without readback.
 	RenderingServer.viewport_set_measure_render_time(viewport,measure_only)
@@ -6592,7 +6629,7 @@ func compare_05b(left:SubViewport,empty:Node,receipt:String,proof:bool)->void:
 		if n==0:
 			check_default_hands(empty)
 			check(equipped.character.held_item==2 and tool.mesh==equipped.sample_models[2],"paired rack hatchet")
-			check_grip_surface(hand,tool,equipped.view,equipped.character.study_hands)
+			check_grip_surface(hand,tool,equipped.view,equipped.character.study_hands,equipped.body.open_right_hand())
 		if n>=0:
 			var segment:=int(moving)
 			var ratio:=depths.x/depths.y
@@ -6721,8 +6758,8 @@ func support_fit(hand:MeshInstance3D,part:MeshInstance3D,bucket:bool)->void:
 			var plane:=Plane(faces[i],faces[i+1],faces[i+2])
 			if plane.normal.length_squared()>.99:planes.append(plane if plane.d>=0. else -plane)
 	for digit in 5:
-		var count:=2126-IndexStudy.FREE if IndexStudy.Rest.mirror_trial else v.size()
-		var rebuilt:=IndexStudy.Rest.mirror_trial and digit==0
+		var count:=2126-IndexStudy.FREE
+		var rebuilt:=digit==0
 		var first:=count+IndexStudy.ROOT+1 if rebuilt else count-(5-digit)*241
 		var rings:=IndexStudy.PROFILE.size()-1 if rebuilt else 15
 		var stride:=IndexStudy.STRIDE if rebuilt else 16
@@ -6762,16 +6799,14 @@ func support_fit(hand:MeshInstance3D,part:MeshInstance3D,bucket:bool)->void:
 			previous=original
 			if k:length+=centre.distance_to(prior)
 			prior=centre
-		if IndexStudy.Rest.mirror_trial:check(absf(length-reference)<.0001,"left digit length "+str(digit))
+		check(absf(length-reference)<.0001,"left digit length "+str(digit))
 		gaps.append(snappedf(distance*1000.,.01))
 		painted.append(snappedf(shown*1000.,.01) if is_finite(shown) else null)
 		lengths.append(snappedf(length*1000.,.01))
 		if digit in [0,4]:print("LEFT_TIP ",digit," ",prior)
 	print("LEFT_FIT ",part.name," gap_mm=",gaps," shader_mm=",painted," lengths_mm=",lengths," drift=",drift)
-	if OS.get_environment("TF_SUPPORT_FIT")=="1":
-		if not IndexStudy.Rest.mirror_trial:check(absf(lengths[4]-61.97)<.1 and absf(lengths[0]-77.66)<.1,"preserve left thumb and index lengths")
-		for gap in painted:
-			if gap!=null:check(absf(gap)<.8,"support surface within 0.8 mm "+str(gap))
+	for gap in painted:
+		if gap!=null:check(absf(gap)<.8,"support surface within 0.8 mm "+str(gap))
 
 func support_sheet(stage:SubViewport,yard:Node,part:MeshInstance3D,bucket:bool)->PackedByteArray:
 	var hand:MeshInstance3D=yard.body.parts.HandL
@@ -6824,6 +6859,34 @@ func support_sheet(stage:SubViewport,yard:Node,part:MeshInstance3D,bucket:bool)-
 	view.free()
 	return sheet.save_webp_to_buffer(true,.92)
 
+func hand_build_cost(yard:Node)->void:
+	var body:Node3D=yard.body
+	var original:RefCounted=body.empty_pose
+	var layout:RefCounted=body.grip_skin
+	var open:Mesh=body.parts.HandL.mesh
+	body.parts.HandL.mesh=body.open_left_hand()
+	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
+	const Straight=preload("res://addons/addon_character_calibration/anatomy/right_straight.gd")
+	var count:int=body.open_left_hand().surface_get_array_len(0)
+	for batch in 5:
+		var memory:=OS.get_static_memory_usage()
+		var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)
+		var start:PackedInt64Array=meter.thread_work()
+		for j in 4:
+			var pair:=StudyHands.new(body)
+			var grip:=pair.right_hand()
+			check(grip.posed(StudyHands.HandStandard.Form.CYLINDER)!=null,"fitted palm")
+			for gesture in 3:
+				var shape:int=Straight.Shape.PINCH if gesture==1 else Straight.Shape.SUPPORT
+				var sample:=Straight.make_gesture(pair.rest.left,count,shape,gesture==2)
+				check(sample.get_blend_shape_count()==1,"support shape built")
+		var end:PackedInt64Array=meter.thread_work()
+		print("HAND_BUILD pairs=4 grips=4 gestures=12 cycles=",end[0]-start[0]," cpu_us=",end[1]-start[1]," retained=",OS.get_static_memory_usage()-memory," objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects," peak=",OS.get_static_memory_peak_usage())
+		await RenderingServer.frame_post_draw
+	body.empty_pose=original
+	body.grip_skin=layout
+	body.parts.HandL.mesh=open
+
 func support_review(stage:SubViewport,yard:Node,receipt:String)->void:
 	var c=yard.character
 	yard.mount_belt()
@@ -6835,54 +6898,27 @@ func support_review(stage:SubViewport,yard:Node,receipt:String)->void:
 	var media:={}
 	var timing:=OS.get_environment("TF_ARM_REVIEW")=="3"
 	var sequence:=OS.get_environment("TF_ARM_REVIEW")=="2"
-	var eye_review:=timing or sequence or OS.get_environment("TF_ARM_REVIEW")=="1"
+	var compare:=OS.get_environment("TF_ARM_REVIEW")=="4"
+	var eye_review:=compare or timing or sequence or OS.get_environment("TF_ARM_REVIEW")=="1"
 	if eye_review:
 		yard.hud.hide()
 		yard.belt.hide()
 	var left:Mesh=c.study_hands.rest.left
-	if IndexStudy.Rest.mirror_trial:
-		var l:=left.surface_get_arrays(0)
-		var r:Array=c.study_hands.current.surface_get_arrays(0)
-		check(l[Mesh.ARRAY_TEX_UV]==r[Mesh.ARRAY_TEX_UV] and l[Mesh.ARRAY_COLOR]==r[Mesh.ARRAY_COLOR],"same hand atlas and weights")
-		var error:=0.
-		for i in l[Mesh.ARRAY_VERTEX].size():
-			var point:Vector3=r[Mesh.ARRAY_VERTEX][i]
-			error=maxf(error,point.distance_to(l[Mesh.ARRAY_VERTEX][i]*Vector3(-1,1,1)))
-		check(error<.00001,"left skin reflects the current right")
 	var straight=preload("res://addons/addon_character_calibration/anatomy/right_straight.gd")
 	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
 	var viewport:=stage.get_viewport_rid()
 	if timing:
 		RenderingServer.viewport_set_measure_render_time(viewport,true)
-		var raw:Mesh=c.body.open_left_hand()
-		var other:Mesh=c.body.open_right_hand()
-		var count:int=raw.surface_get_array_len(0)
-		var saved_support:bool=straight.support_trial
-		var saved_mirror:bool=IndexStudy.Rest.mirror_trial
-		for variant in [false,true,true,false,true,false,false,true]:
-			straight.support_trial=variant
-			IndexStudy.Rest.mirror_trial=variant
-			var start:PackedInt64Array=meter.thread_work()
-			for j in 12:
-				var rest:=IndexStudy.Rest.new(raw,other,true,IndexStudy.Rest.mirror_trial)
-				if IndexStudy.Rest.mirror_trial:rest.use_reflected_skin(c.study_hands.current,c.body.grip_skin)
-				for gesture in 3:
-					var shape:int=straight.Shape.PINCH if gesture==1 else straight.Shape.SUPPORT
-					var sample:Mesh=straight.make_gesture(rest.left,count,shape,straight.support_trial and gesture==2)
-					check(sample.get_blend_shape_count()==1,"support shape built")
-			var end:PackedInt64Array=meter.thread_work()
-			print("SUPPORT_SETUP mirror=",variant," pairs=12 gestures=36 cycles=",end[0]-start[0]," cpu_us=",end[1]-start[1])
-			await RenderingServer.frame_post_draw
-		straight.support_trial=saved_support
-		IndexStudy.Rest.mirror_trial=saved_mirror
-		print("SUPPORT_RIG mirror=",saved_mirror," vertices=",left.surface_get_array_len(0))
+		await hand_build_cost(yard)
+		await hand_cost(stage,yard,true)
+		RenderingServer.viewport_set_measure_render_time(viewport,true)
 	for shape in ([] if eye_review else [straight.Shape.SUPPORT,straight.Shape.PINCH]):
 		for batch in 3:
 			var memory:=OS.get_static_memory_usage()
 			var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)
 			var start:PackedInt64Array=meter.thread_work()
 			for k in 32:
-				var sample:Mesh=straight.make_gesture(left,c.body.open_left_hand().surface_get_array_len(0),shape,straight.support_trial and shape==straight.Shape.SUPPORT)
+				var sample:Mesh=straight.make_gesture(left,c.body.open_left_hand().surface_get_array_len(0),shape,shape==straight.Shape.SUPPORT)
 				if sample.get_blend_shape_count()!=1:check(false,"gesture target")
 			var end:PackedInt64Array=meter.thread_work()
 			print("LEFT_BUILD ",shape," batches=32 cycles=",end[0]-start[0]," cpu_us=",end[1]-start[1]," objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects," bytes=",OS.get_static_memory_usage()-memory," peak=",OS.get_static_memory_peak_usage())
@@ -6929,6 +6965,17 @@ func support_review(stage:SubViewport,yard:Node,receipt:String)->void:
 				draws+=stage.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
 				primitives+=stage.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)
 				continue
+			if compare:
+				if n==((84 if move.pouring else 63) if bucket else 40):
+					var held:Mesh=c.body.parts.HandL.mesh
+					check(held.get_blend_shape_count()==1,"support active "+label)
+					check_support_skin(c.study_hands,held)
+					print("PAIR_CONTACT ",label," tick=",n)
+					var control:=IndexStudy.Rest.new()
+					control.left=hand_control_surface(held,c.body.open_left_hand())
+					control.right=c.body.parts.HandR.mesh
+					await paired_gpu(yard,control)
+				continue
 			if eye_review:
 				if sequence:
 					if n in frames:
@@ -6955,6 +7002,7 @@ func support_review(stage:SubViewport,yard:Node,receipt:String)->void:
 				check(part!=null and part.is_visible_in_tree() and c.body.parts.HandL.mesh.get_blend_shape_count()==1,"support visible "+label)
 				if failures:return
 				print("LEFT_FRAME ",label," tick=",n)
+				check_support_skin(c.study_hands,c.body.parts.HandL.mesh)
 				media[label+"-"+str(n)+".webp"]=await support_sheet(stage,yard,part,bucket)
 		if timing:
 			print("SUPPORT_ACTION ",label," ticks=",175 if bucket else 91," cycles=",cycles," cpu_ms=",cpu," gpu_ms=",gpu," draws=",draws," primitives=",primitives," max_bend_deg=",peak_bend," step_mm=",step*1000.," retained=",OS.get_static_memory_usage()-bytes_start," objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects," peak=",OS.get_static_memory_peak_usage())
@@ -6963,6 +7011,7 @@ func support_review(stage:SubViewport,yard:Node,receipt:String)->void:
 		check(c.study_hands.rest.left==left and c.body.parts.HandL.mesh==left,"left restored "+label)
 		check(rev==yard.belt.inventory.get_revision(),"unchanged belt "+label)
 		if label=="pour":yard.switch_rack()
+	if compare:return
 	if timing:
 		RenderingServer.viewport_set_measure_render_time(viewport,false)
 		return
@@ -6979,11 +7028,93 @@ func support_review(stage:SubViewport,yard:Node,receipt:String)->void:
 	var files:={}
 	for file in media:arm_save(folder,file,media[file],1,files)
 	var record:={"run":receipt,"images":files,"capture":FileAccess.get_sha256(get_script().resource_path)}
-	record["support_fit"]=straight.support_trial
-	record["mirrored"]=IndexStudy.Rest.mirror_trial
+	record["mirrored"]=true
 	record["camera"]=OS.get_environment("TF_ARM_REVIEW")
 	for file in ["right_straight","bucket_pose","item_gesture","supply_details","hand_rest"]:
 		record[file]=FileAccess.get_sha256(YARD.get_base_dir().path_join("anatomy/"+file+".gd"))
+	arm_save(folder,"review.json",JSON.stringify(record,"  ").to_utf8_buffer(),1,{})
+
+# Capture the active pair and a food gesture. Only inspection instances move.
+func palm_poses(yard:Node,receipt:String)->void:
+	var hands:StudyHands=yard.character.study_hands
+	var stage:=SubViewport.new()
+	stage.own_world_3d=true
+	stage.size=Vector2i(1160,1040)
+	stage.msaa_3d=Viewport.MSAA_4X
+	stage.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	root.add_child(stage)
+	var camera:=Camera3D.new()
+	stage.add_child(camera)
+	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+	camera.near=.01
+	camera.far=1.5
+	var env:=Environment.new()
+	env.background_mode=Environment.BG_COLOR
+	env.background_color=Color("2a3943")
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color=Color.WHITE
+	env.ambient_light_sky_contribution=0.
+	env.ambient_light_energy=.35
+	camera.environment=env
+	studio_light(camera,Vector3(-.86,.75,.66),Color("ffefdd"),.92)
+	studio_light(camera,Vector3(.9,.26,.54),Color("e1ecff"),.64)
+	studio_light(camera,Vector3(0.,-.84,.41),Color("ffe7d4"),.35)
+	studio_light(camera,Vector3(.5,.8,-.7),Color("d4ebff"),.72)
+	camera.look_at_from_position(Vector3(0.,0.,-.6),Vector3.ZERO,Vector3.UP)
+	var models:Array[MeshInstance3D]=[]
+	for i in 2:
+		var model:=MeshInstance3D.new()
+		stage.add_child(model)
+		models.append(model)
+	var paired:Array[Mesh]=[hands.rest.left,hands.current]
+	const Straight=preload("res://addons/addon_character_calibration/anatomy/right_straight.gd")
+	var food:Array[Mesh]=[Straight.make_gesture(paired[0],yard.body.open_left_hand().surface_get_array_len(0),Straight.Shape.PINCH),
+			hands.right_hand().posed(StudyHands.HandStandard.Form.CYLINDER,217)]
+	check_support_skin(hands,food[0])
+	var media:={}
+	# Source, roll, pitch, inward tilt, wrist turn, distance to midline,
+	# wrist height and camera span. Frame both forearms at the same scale.
+	var poses:={
+		"01-front":[paired,0.,0.,4.,4.,.071,-.034,.318],
+		"02-rest":[paired,-9.,12.,8.,8.,.073,-.038,.306],
+		"03-web":[paired,-32.,-11.,14.,7.,.077,-.046,.298],
+		"04-thumb":[paired,58.,2.,2.,12.,.085,-.034,.3],
+		"05-food":[food,-23.,18.,7.,8.,.072,-.034,.29]}
+	for name in poses:
+		var pose:Array=poses[name]
+		camera.size=pose[7]
+		for i:int in 2:
+			var model:=models[i]
+			var s:=1. if i==0 else -1.
+			model.mesh=pose[0][i]
+			if model.mesh.get_blend_shape_count():model.set_blend_shape_value(0,1.)
+			model.position=Vector3(s*pose[5],pose[6],0.)
+			model.basis=Basis(Vector3.BACK,s*deg_to_rad(pose[3]))*Basis(Vector3.RIGHT,deg_to_rad(pose[2]))*Basis(Vector3.UP,s*deg_to_rad(pose[1]))
+			var local_arm:Vector3=Basis(Vector3.BACK,s*deg_to_rad(pose[4]))*model.basis.y
+			var turn:=Quaternion(Vector3.UP,model.basis.inverse()*local_arm)
+			for key in [&"joint_turn",&"joint_end"]:model.set_instance_shader_parameter(key,Vector4(turn.x,turn.y,turn.z,turn.w))
+		for j in 4:await RenderingServer.frame_post_draw
+		var frame:=stage.get_texture().get_image()
+		frame.convert(Image.FORMAT_RGB8)
+		media[name+".webp"]=frame.save_webp_to_buffer(true,.93)
+	stage.free()
+	check(hands.rest.left==paired[0] and hands.current==paired[1],"unchanged 05B hands")
+	check(media.size()==5,"paired pose coverage")
+	save_palm_study(receipt,media)
+
+func save_palm_study(receipt:String,media:Dictionary)->void:
+	var bytes:=0
+	for file in media:bytes+=media[file].size()
+	print("PALM bytes=",bytes)
+	check(bytes<1000*1024,"palm sheet budget")
+	if failures:return
+	var folder:="res://.build/survivor-anatomy/".path_join(receipt.replace("\\","/").get_file())
+	if DirAccess.dir_exists_absolute(folder) or DirAccess.make_dir_recursive_absolute(folder)!=OK:
+		check(false,"unique palm proof folder")
+		return
+	var files:={}
+	for file in media:arm_save(folder,file,media[file],1,files)
+	var record:={"run":receipt,"images":files,"capture":FileAccess.get_sha256(get_script().resource_path)}
 	arm_save(folder,"review.json",JSON.stringify(record,"  ").to_utf8_buffer(),1,{})
 
 func hand_review()->void:
@@ -7036,6 +7167,10 @@ func hand_review()->void:
 		return
 	check_default_hands(yard)
 	var media:={}
+	if proof and OS.get_environment("TF_PALM_REVIEW")=="poses":
+		await palm_poses(yard,receipt)
+		stage.free()
+		return
 	if proof and not index_review and OS.get_environment("TF_SUPPORT_REVIEW")=="1":
 		await support_review(stage,yard,receipt)
 		stage.free()
@@ -7043,34 +7178,19 @@ func hand_review()->void:
 	if proof and not index_review:
 		media["current_eye.webp"]=stage.get_texture().get_image().save_webp_to_buffer(true,.88)
 		await paired_studio(yard,media)
-		if IndexStudy.Rest.paired_review():
+		if OS.get_environment("TF_PAIRED_COST_ONLY")=="1":
 			await paired_cost(stage,yard)
-			if OS.get_environment("TF_PAIRED_COST_ONLY")=="1":
-				stage.free()
-				return
-	# Record the historical control explicitly. Ordinary play starts on current.
-	index_switch(yard,KEY_O)
-	yard.presentation.invalidate_pose()
-	yard.character.present(1.)
-	await RenderingServer.frame_post_draw
-	if not proof and not index_review:media["standard.webp"]=stage.get_texture().get_image().save_webp_to_buffer(true,.92)
-	print("HANDS standard ",hand_extent(yard,"L")," ",hand_extent(yard,"R"))
+			stage.free()
+			return
 	hand_controls(yard)
 	if failures:
 		stage.free()
 		return
-	# Repeat the control first, then alternate to reveal render time drift.
-	if index_review:
-		await index_controls(stage,yard,thumb_review)
-		if failures:
-			stage.free()
-			return
-	else:
-		for enabled in [false,false,true,false,true,false]:
-			await hand_cost(stage,yard,enabled)
-	# Clear both pose caches after timing and replay the real motor.
-	var comparison:=StudyHands.Pose.CURRENT if thumb_review else (StudyHands.Pose.INDEX if index_review else StudyHands.Pose.FIRST_05B)
-	yard.character.study_hands.select(yard.body,comparison)
+	if index_review:await index_controls(stage,yard,thumb_review)
+	else:await hand_cost(stage,yard,true)
+	if failures:
+		stage.free()
+		return
 	yard.character.reset_pose()
 	for i in 16:
 		await physics_frame
@@ -7117,14 +7237,12 @@ func hand_review()->void:
 			if thumb_review:
 				if n==0:
 					stage.size=HAND_SIZE*(3 if proof else 4)
-					for label in ["thumb_after","thumb_before"]:
-						for j in 3:await RenderingServer.frame_post_draw
-						var scale:=3 if proof else 4
-						var box:=Rect2i(Vector2i(652,488)*scale,Vector2i(279,155)*scale)
-						var crop:=stage.get_texture().get_image().get_region(box)
-						if label=="thumb_after":check_thumb_streak(crop,scale)
-						media[label+".webp"]=crop.save_webp_to_buffer(true,.96)
-						index_switch(yard,KEY_U)
+					for j in 3:await RenderingServer.frame_post_draw
+					var scale:=3 if proof else 4
+					var box:=Rect2i(Vector2i(652,488)*scale,Vector2i(279,155)*scale)
+					var crop:=stage.get_texture().get_image().get_region(box)
+					check_thumb_streak(crop,scale)
+					media["thumb.webp"]=crop.save_webp_to_buffer(true,.96)
 					stage.size=HAND_SIZE
 					for j in 3:await RenderingServer.frame_post_draw
 				continue
@@ -7135,10 +7253,7 @@ func hand_review()->void:
 				stage.size=HAND_SIZE*3
 				for j in 3:await RenderingServer.frame_post_draw
 				var close:=Rect2i(673*3,482*3,247*3,148*3)
-				for version in ["revised","restored"]:
-					media[version+".webp"]=stage.get_texture().get_image().get_region(close).save_webp_to_buffer(true,.97)
-					index_switch(yard)
-					for j in 3:await RenderingServer.frame_post_draw
+				media["index.webp"]=stage.get_texture().get_image().get_region(close).save_webp_to_buffer(true,.97)
 				stage.size=HAND_SIZE
 				yard.view.fov=75.
 				await index_studio(yard.body.parts.HandR,proof,media)
@@ -7179,7 +7294,7 @@ func hand_review()->void:
 	var files:={}
 	for file in media:arm_save(folder,file,media[file],6,files)
 	var record:={"run":receipt,"images":files,"proof":proof,"metres":path_length,
-		"paired_trial":IndexStudy.Rest.paired_review(),
+		"paired":true,
 		"fov":75,"size":[HAND_SIZE.x,HAND_SIZE.y],"walk_seconds":4,"physics_hz":60,
 		"study":FileAccess.get_sha256("res://.build/survivor-study.res"),
 		"frames":0 if proof or index_review else 128,"samples":count,"fps":30,"capture":FileAccess.get_sha256(get_script().resource_path)}

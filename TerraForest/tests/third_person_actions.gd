@@ -350,9 +350,9 @@ func interrupts()->void:
 	yard.belt.select_belt_slot(7)
 	await settle(18)
 	var open:=right.mesh
-	var selected:int=c.study_hands.selected
+	var selected:Mesh=c.study_hands.current
 	yard.command(KEY_O)
-	suite.check(c.study_hands.selected==selected and yard._hand_name().begins_with("Third person"),
+	suite.check(c.study_hands.current==selected and yard._hand_name().begins_with("Third person"),
 		"third-person readout and shortcut leave first-person profile alone")
 	yard.command(KEY_F)
 	await settle(16)

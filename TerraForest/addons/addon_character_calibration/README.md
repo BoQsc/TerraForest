@@ -45,20 +45,14 @@ lasts only for the session. The regular yard keeps the shortcuts below.
 The [study survivor](anatomy/survivor_hands.gd) starts with
 [05B empty hands](../../issues/h01-world-controls/README.md#05b-empty-hands),
 the rebuilt index and the [corrected thumb](../../issues/h01-world-controls/README.md#thumb-texture).
-Use **F** if the hands are lowered. Only the right hand grips the hatchet.
-The thumb crosses the curled fingers and a separate skin texture covers
-the inner palm. The left arm stays down. Empty hands, the hatchet and the other
-held items share [the underlying thumb mapping](../../issues/h01-world-controls/README.md#shared-thumb-skin).
-The fitted grip adds a second texture for the nail and folded skin.
+Use **F** if the hands are lowered. The [paired hand standard](../../docs/PLAYER_VIEWS.md#paired-hand-standard)
+applies the right hand's palm, thumb and finger fit to both sides.
+The same palm texture follows the left hand through bucket support
+and food transfer. Only the right hand grips the hatchet. Its thumb
+crosses the curled fingers while the left hand stays relaxed.
 Lowering the hatchet keeps the fingers around the handle. Third person
 aligns the grip with the world-space forearm. Swimming and climbing
 still stow the tool.
-
-Only [yard.study.tscn](yard.study.tscn) has comparison keys. With an
-empty slot, **O** switches to the legacy pose and back to the latest
-hands. **N** compares the two index versions and **U** compares the two
-thumb textures. Restarting clears the comparison. The keys have no
-effect on the next empty slot while holding an item.
 
 For the [local world trial](../../docs/PLAYER_VIEWS.md#world-hand-actions)
 with the editor binary, append `-- --player-view=lab --lab-study-survivor`

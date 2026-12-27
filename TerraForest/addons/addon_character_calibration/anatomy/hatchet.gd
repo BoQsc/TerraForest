@@ -22,6 +22,9 @@ const SOCKET:=Grip.SOCKET
 var _wrap:=Basis(Vector3.RIGHT,.095)*Basis(Vector3.BACK,.055)
 var _wrist_offset:=RACK_SOCKET-_wrap*SOCKET
 
+# Keep the immutable bake while this rig is alive. Godot can then share
+# the compressed palm texture with other survivors and subsequent fits.
+var _bake:ArrayMesh
 var _right:Mesh
 
 func grip_mesh(source:Mesh,_skin:RefCounted)->Mesh:
@@ -29,14 +32,12 @@ func grip_mesh(source:Mesh,_skin:RefCounted)->Mesh:
 	# The authoring rig fits the open hand once. Bind the survivor's
 	# existing skin at runtime so the bake contains only the palm patch.
 	# Each survivor owns its material. Do not rebind another player's skin.
-	var mesh:=ResourceLoader.load(Grip.MESH,"ArrayMesh",ResourceLoader.CACHE_MODE_IGNORE_DEEP) as ArrayMesh
-	var material:=mesh.surface_get_material(0) as ShaderMaterial
-	# As with the sleeve shader, pick up the study source without changing
-	# the baked hand or any of the shared character resources.
-	const SOURCE:="res://authoring/lab_survivor/grip.gdshader"
-	if FileAccess.file_exists(SOURCE):
-		var code:=FileAccess.get_file_as_string(SOURCE)
-		if code!=material.shader.code:material.shader.code=code
+	_bake=load(Grip.MESH) as ArrayMesh
+	var mesh:=_bake.duplicate() as ArrayMesh
+	var material:=_bake.surface_get_material(0).duplicate() as ShaderMaterial
+	mesh.surface_set_material(0,material)
+	# Keep the fitted mesh and its uniforms, with the addon's shared runtime shader.
+	material.shader=preload("grip.gdshader")
 	material.set_shader_parameter("cloth_or_skin",source.surface_get_material(0).get_shader_parameter("cloth_or_skin"))
 	_right=mesh
 	return _right

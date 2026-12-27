@@ -6,37 +6,25 @@ extends RefCounted
 var left:Mesh
 var right:Mesh
 
-static var mirror_trial:=OS.get_environment("TF_LEFT_05B")=="1" and OS.get_environment("TF_SUPPORT_FIT")=="1" and paired_review()
-
-# The source GLB has mirrored wrist frames. Reflect the completed skin,
-# including the fine index sections, nail splits and thumb atlas.
-func use_reflected_skin(source:Mesh,layout:RefCounted)->void:
+# Fit the right hand once. Both sides use the same palm coordinates,
+# skin material and split vertices. Reflect in local wrist space.
+func pair(source:Mesh,layout:RefCounted)->void:
+	right=source
 	var arrays:=source.surface_get_arrays(0)
 	for slot in [Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL]:
 		var data:PackedVector3Array=arrays[slot]
 		arrays[slot]=Transform3D.FLIP_X*data
 	var faces:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
-	# All triangles share one opaque surface, so reverse winding in bulk.
 	faces.reverse()
 	arrays[Mesh.ARRAY_INDEX]=faces
 	var result:=ArrayMesh.new()
 	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-	result.surface_set_material(0,left.surface_get_material(0))
-	result.set_meta(&"reflected_layout",layout)
+	result.surface_set_material(0,source.surface_get_material(0))
+	source.set_meta(&"hand_layout",layout)
+	result.set_meta(&"hand_layout",layout)
 	result.set_meta(&"reflected_arrays",arrays)
 	left=result
 
-static func paired_review()->bool:
-	var args:=OS.get_cmdline_user_args()
-	return ("--hands-05b" in args or "--rest-grip" in args) and OS.get_environment("TF_PAIRED_HANDS")=="1"
-
-func _init(left_hand:Mesh,right_hand:Mesh,paired:=paired_review(),reflect_left:=false)->void:
-	left=left_hand if reflect_left else fit(left_hand,false,paired)
-	right=fit(right_hand,true,paired)
-
-# Wrist frames in metres relative to the optical camera. +Y follows the
-# fingers and +X runs across the palm. Both hands use the interpolated
-# stride already driving the legs, in opposition, with no free running clock.
 func wrist(side:float,beat:float)->Transform3D:
 	var position:=Vector3(.191,-.123,-.202) if side>0. else Vector3(-.308,-.157,-.16)
 	position+=Vector3(.003*beat,.003*beat+.002*beat*beat,-.005*beat)
@@ -134,7 +122,38 @@ static func _shape(points:PackedVector3Array,normals:PackedVector3Array,uv:Packe
 			points[i]=posed+turn*radial*scale
 			normals[i]=turn*normals[i]
 
-static func fit(source:Mesh, is_right:bool,paired:=false)->Mesh:
+# Both the shaft solver and the free hand use these four finger fits.
+# The fifth finger wraps a shaft or bends freely about its joints.
+static func fit_digits(points:PackedVector3Array,normals:PackedVector3Array,
+		uv:PackedVector2Array,colors:PackedColorArray)->void:
+	var middle_start:=points.size()-4*DIGIT
+	var thumb:=points.size()-DIGIT
+	_shape(points,normals,uv,colors,middle_start,Digit.MIDDLE)
+	_shape(points,normals,uv,colors,thumb,Digit.THUMB)
+	curl_grid(points,normals,colors,middle_start-DIGIT)
+	curl_grid(points,normals,colors,middle_start+DIGIT)
+
+static func curl_grid(points:PackedVector3Array,normals:PackedVector3Array,
+		colors:PackedColorArray,first:int)->void:
+	for i in range(first,first+DIGIT):
+		var p:=points[i]
+		if p.y<.054:continue
+		# The authoring mesh carries flex weights only on the four digits.
+		# The index stays clear of the thumb. Fold the others in behind it.
+		if colors[i].a<.995:
+			var curl:=smoothstep(-.021,-.016,p.x)
+			var base:=Vector3(0,.092,0)
+			var middle:=Vector3(0,.128,-.007)
+			var tip:=Vector3(0,.15,-.021)
+			var q1:=Quaternion(Vector3.LEFT,(.22+.055*curl)*smoothstep(.093,.12,p.y))
+			var q2:=Quaternion(Vector3.LEFT,(.03+.36*curl)*smoothstep(.114,.141,p.y))
+			var q3:=Quaternion(Vector3.LEFT,.065*smoothstep(.143,.158,p.y))
+			p=tip+q3*(p-tip)
+			p=middle+q2*(p-middle)
+			points[i]=base+q1*(p-base)
+			normals[i]=q1*(q2*(q3*normals[i]))
+
+static func fit(source:Mesh)->Mesh:
 	var arrays:=source.surface_get_arrays(0)
 	var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
 	var normals:PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
@@ -142,41 +161,15 @@ static func fit(source:Mesh, is_right:bool,paired:=false)->Mesh:
 	var uv:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
 	var thumb:=points.size()-DIGIT
 	var middle_start:=points.size()-4*DIGIT
-	var study:=paired or (is_right and "--rest-grip" in OS.get_cmdline_user_args())
-	var side:=1. if is_right else -1.
-	if is_right or paired:
-		# Reject a reordered or incompatible bake before editing any sections.
-		if middle_start!=1162 or points[695].distance_to(Vector3(side*.0395,.043,-.00369))>.0002 or \
-				points[middle_start+DIGIT-1].distance_to(Vector3(side*-.008,.1665,-.0458))>.0002 or \
-				points[-1].distance_to(Vector3(side*-.056,.0998,-.0309))>.0002:
-			push_error("Unexpected study hand layout")
-			return source
-	if is_right:
-		_shape(points,normals,uv,colors,middle_start,Digit.MIDDLE)
-		_shape(points,normals,uv,colors,thumb,Digit.THUMB)
-	if study:
-		_outer_palm(points,normals,side)
-		# Reflection across X commutes with the little finger's X rotations.
-		_shape(points,normals,uv,colors,thumb-DIGIT,Digit.LITTLE)
-	var end:=thumb-DIGIT if study else thumb
-	for i in range(thumb-4*DIGIT if is_right else 0,end if is_right or study else points.size()):
-		var p:=points[i]
-		if p.y<.054:continue
-		if is_right and i>=middle_start and i<middle_start+DIGIT:continue
-		# The authoring mesh carries flex weights only on the four digits.
-		# The index stays clear of the thumb. Fold the others in behind it.
-		if colors[i].a<.995:
-			var curl:=smoothstep(-.021,-.016,p.x if is_right else -p.x)
-			var base:=Vector3(0,.092,0)
-			var middle:=Vector3(0,.128,-.007)
-			var tip:=Vector3(0,.15,-.021)
-			var q1:=Quaternion(Vector3.LEFT,((.22+.055*curl) if is_right else .40)*smoothstep(.093,.12,p.y))
-			var q2:=Quaternion(Vector3.LEFT,((.03+.36*curl) if is_right else .23)*smoothstep(.114,.141,p.y))
-			var q3:=Quaternion(Vector3.LEFT,.065*smoothstep(.143,.158,p.y))
-			p=tip+q3*(p-tip)
-			p=middle+q2*(p-middle)
-			points[i]=base+q1*(p-base)
-			normals[i]=q1*(q2*(q3*normals[i]))
+	# Authoring and runtime both start with the unbent right hand.
+	if middle_start!=1162 or points[695].distance_to(Vector3(.0395,.043,-.00369))>.0002 or \
+			points[middle_start+DIGIT-1].distance_to(Vector3(-.008,.1665,-.0458))>.0002 or \
+			points[-1].distance_to(Vector3(-.056,.0998,-.0309))>.0002:
+		push_error("Unexpected study hand layout")
+		return source
+	fit_digits(points,normals,uv,colors)
+	_outer_palm(points,normals)
+	_shape(points,normals,uv,colors,thumb-DIGIT,Digit.LITTLE)
 	arrays[Mesh.ARRAY_VERTEX]=points
 	arrays[Mesh.ARRAY_NORMAL]=normals
 	arrays[Mesh.ARRAY_TEX_UV]=uv
