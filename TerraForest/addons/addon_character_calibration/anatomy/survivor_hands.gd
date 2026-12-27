@@ -50,5 +50,7 @@ func equip(body:Node3D,item:int,tool:MeshInstance3D)->void:
 		hatchet.reset(item,shared_carry and body.local_view and body.reach>=.999)
 		body.carry_pose=hatchet
 		tool.transform=Hatchet.rack_attachment(item,tool.mesh.get_aabb().get_longest_axis_size())
+		# The square assembly handle has a wider corner than the hatchet.
+		if item==4 and HandStandard.fitted:tool.position+=Vector3(0,.004,.0005)
 	else:
 		body.carry_pose=null

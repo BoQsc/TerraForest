@@ -79,6 +79,7 @@ func save_clip(label:String,expected:int)->void:
 	print("WORLD_CLIP ",label," frames=",frames," ms=",50*frames," bytes=",clip.size())
 
 func capture_limit()->int:
+	if "--grip-review" in args and "--yard-only" in args:return 12*1024*1024
 	if "--rest-grip" in args and "--yard-only" in args and "--grip-movie" not in args:return 2*1024*1024
 	if "--clearance-only" in args or ("--supply-grip" in args and "--grip-movie" not in args):return 1024*1024
 	return (4 if "--yard-only" in args else 6)*1024*1024

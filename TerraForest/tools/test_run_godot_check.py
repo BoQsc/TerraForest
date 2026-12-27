@@ -54,6 +54,23 @@ class CheckLauncherTests(unittest.TestCase):
             self.assertEqual(loading_experiment_limits(["godot", "--headless", "--script", "res://tests/" + name + ".gd",
                 "--", "--temporary", "--check-evidence-dir=a", "--world-hands"]), allowed)
 
+    def test_grip_review(self):
+        study = ["godot", "--script", "res://tests/world_player_actions.gd", "--", "--temporary",
+                 "--check-evidence-dir=a", "--isolated-render", "--lab-study-survivor", "--world-hands",
+                 "--supply-grip", "--rest-grip", "--bread-grip", "--grip-review"]
+        allowed = dict(LIMITS, scratch=2498117452 + 48 * 2**20, reports=4326652459 + 8 * 2**20)
+        for replay in ("--yard-only", "--items-only"):
+            for extra in ([], ["--grip-fit"], ["--world-frames"], ["--grip-fit", "--world-frames"]):
+                args = study + [replay] + extra
+                self.assertEqual(loading_experiment_limits(args), allowed)
+                self.assertEqual(planned_report_bytes(args), 512 * 1024)
+        for flag in study[6:]:
+            args = [v for v in study if v != flag]
+            self.assertNotEqual(loading_experiment_limits(args + ["--yard-only"]), allowed)
+        for extra in ([], ["--yard-only", "--items-only"], ["--bucket-only"], ["--yard-only", "--headless"],
+                      ["--yard-only", "--world-frames", "--grip-movie"], ["--items-only", "--grip-fit", "--gpu-profile"]):
+            self.assertNotEqual(loading_experiment_limits(study + extra), allowed)
+
     def test_third_actions(self):
         study = ["godot", "--script", "res://tests/character_calibration.gd", "--", "--temporary",
                  "--check-evidence-dir=a", "--isolated-render", "--yard-review", "--survivor",

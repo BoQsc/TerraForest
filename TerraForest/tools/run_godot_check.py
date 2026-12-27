@@ -25,6 +25,9 @@ from maintain_homestead_captures import fixed_simulation_check, gait_frame_check
 
 def loading_experiment_limits(command):
     if world_hands_check(command):
+        if "--grip-review" in command:
+            # One approval for the entire multi-item comparison, controls included.
+            return dict(LIMITS, scratch=2498117452 + 48 * 2**20, reports=4326652459 + 8 * 2**20)
         if "--bread-grip" in command:
             # Fixed intake for the isolated 05B bread mount and its matching control.
             return dict(LIMITS, scratch=2486824519 + 10 * 2**20, reports=4324895524 + 2 * 2**20)
@@ -222,7 +225,7 @@ def world_hands_check(command):
     if "--world-hands" not in command or "--" not in command:
         return False
     engine, args = command[:command.index("--")], command[command.index("--")+1:]
-    if "--world-hands" in engine or "--bread-grip" in engine or "--gpu-profile" in command:
+    if set(engine) & {"--world-hands", "--bread-grip", "--grip-review", "--grip-fit"} or "--gpu-profile" in command:
         return False
     flags = [arg.split("=", 1)[0] for arg in args]
     if len(flags) != len(set(flags)):
@@ -246,6 +249,10 @@ def world_hands_check(command):
     if not base <= modes:
         return False
     extra = modes - base
+    if "--grip-review" in extra:
+        required_grip = {"--supply-grip", "--rest-grip", "--bread-grip", "--grip-review"}
+        return (required_grip <= extra and
+                extra - required_grip - {"--world-frames", "--grip-fit"} in ({"--yard-only"}, {"--items-only"}))
     if "--bread-grip" in extra:
         required_grip = {"--supply-grip", "--rest-grip", "--bread-grip"}
         return (required_grip <= extra and
@@ -951,6 +958,8 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                         capture_mib = 1 if "--clearance-only" in command else 4 if "--yard-only" in command else 6
                         if "--supply-grip" in command and "--grip-movie" not in command:
                             capture_mib = 2 if "--rest-grip" in command and "--yard-only" in command else 1
+                        if "--grip-review" in command and "--yard-only" in command:
+                            capture_mib = 12
                         extra["scratch_bytes"] = capture_mib * 2**20
                 if survivor_study_bake(command):
                     extra["scratch_bytes"] = extra.get("scratch_bytes", 0) + 6 * 2**20

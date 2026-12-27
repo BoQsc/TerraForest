@@ -61,7 +61,7 @@ func prepare(c:Node)->void:
 	_hand=c.study_hands.right_hand()
 
 func grip_mesh(_source:Mesh,_skin:RefCounted)->Mesh:
-	return _hand.posed(form)
+	return _hand.posed(form,item)
 
 # The bottle and stem bundles use the shaft grip. Other supplies register against
 # the curved fingers and opposing thumb of the same hand, in wrist space.
@@ -80,6 +80,8 @@ func fit(visual:MeshInstance3D,span:float,action:String,draw:bool,id:int)->void:
 		form=Hand.Form.AXE
 		axes=Hatchet.shaft_frame()
 		hold=Hatchet.SOCKET
+		# Seat the bottle clear of the web without modifying the axe fist.
+		if id==230 and Hand.fitted:hold.y+=.002
 		centre.y=bounds.position.y+bounds.size.y*.396
 		if id==205 or id==210:
 			# Short grass and twigs have multiple stems. Gather them up at
@@ -161,6 +163,14 @@ func fit(visual:MeshInstance3D,span:float,action:String,draw:bool,id:int)->void:
 		var fit:Vector4=profile[2]
 		scale=fit.w*.001/maxf(.001,bounds.get_longest_axis_size())
 		hold=Vector3(fit.x,fit.y,fit.z)*.001
+		# Narrow pieces must sit in front of the finger roots.
+		if Hand.fitted and id==213:hold+=Vector3(0,-.00185,-.00118)
+		if Hand.fitted and id==224:hold+=Vector3(0,-.00262,-.0011)
+		if id==227 and Hand.fitted:
+			# The lower rod otherwise cuts across the root of the thumb.
+			var swivel:=Vector3(11.49,-2.02,7.36)
+			axes=Basis(swivel.normalized(),deg_to_rad(swivel.length()))*axes
+			hold+=Vector3(.0056,-.00334,-.00355)
 		if id in [221,222,223,228]:
 			_rest_position=Vector3(.208,-.111,-.221)
 			_rest_axis=Vector3(-.64,.204,-.79)

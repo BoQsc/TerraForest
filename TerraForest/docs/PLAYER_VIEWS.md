@@ -97,7 +97,22 @@ For the [bread grip](../issues/h01-world-controls/README.md#bread-thumb-placemen
 add `--bread-grip` alongside `--rest-grip`. Use **Tab** to select supplies
 and **3** to equip Trail bread. Look for the thumb pad braced against
 the near crust and compare the angle of the nail during the lift and return.
-Omit `--bread-grip` for the previous hold.
+Omit both `--bread-grip` and `--grip-fit` for the previous hold.
+
+For the [full right-hand review](../issues/h01-world-controls/README.md#held-item-thumb-review),
+use `-- --rest-grip --grip-fit` in the same study yard. This includes the
+approved bread pose. **Tab** switches racks. Try **2–5** for food, **6–8**
+for reading, **1** for water, and **9** for empty hands. On the tools rack
+compare the hatchet (**2**) and the bucket (**7**). Use left click, then
+right click for a full bucket with building disabled. These options affect
+the study survivor only.
+
+The open grips use the bread thumb base on the 05B hand. Choose a matching
+`Form` for a new item, register its surface in `CONTACT` or `SAME_CONTACT`,
+and include its ID in `REVIEW_GROUPS` in the [replay](../tests/study_supply_grip.gd).
+A family pose is a starting point. Verify the pad, nail, supporting fingers
+and thumb web against the actual mesh before sharing another item's pose.
+Only use the hatchet fist when the thumb should close over the fingers.
 
 For a new [grip](../addons/addon_character_calibration/anatomy/hand_standard.gd),
 keep the stock object. Choose contact points before setting its
