@@ -41,6 +41,7 @@ const BASE:=[Vector2(21.94,39.14),Vector2(25.61,29),Vector2(6.79,49.8),
 	Vector2(0,8),Vector2(29,34)]
 const ROLL:=[-14.,-7.25,-16.75,-30.,-39.]
 const HEEL:=Vector3(-.035,.036,-.004)
+var _study:=OS.get_cmdline_user_args().has("--rest-grip")
 var _web:=PackedInt32Array()
 var _weights:=PackedFloat32Array()
 
@@ -117,14 +118,19 @@ func _init(current:Mesh,fitted:Mesh,layout:Fit.GripSkin)->void:
 			_web.append(i)
 			_weights.append(w)
 	for i in 5:_digits.append(Phalanges.new(points,end,i))
-	# Keep duplicate vertices along the UV cuts attached after the pose.
-	var last:=end+Fit.ROOT+1+Fit.STRIDE*(Fit.PROFILE.size()-1)
-	var by_position:={}
-	for i in range(last+1):by_position[points[i]]=i
-	for i in range(last+1,points.size()):
-		if by_position.has(points[i]):
-			_splits.append(i)
-			_splits.append(by_position[points[i]])
+	# Follow the exact UV cuts from the fit, even when two posed vertices
+	# coincide. The index seams precede the thumb and palm duplicates.
+	var split:=points.size()-layout.duplicates.size()-layout.index_sources.size()
+	for source in layout.index_sources:
+		_splits.append(split)
+		_splits.append(source)
+		split+=1
+	# The shaft grip uses the original index layout. Undo its index offset.
+	for original in layout.duplicates:
+		var source:=original-Fit.FREE if original>=count-Rest.DIGIT else original
+		_splits.append(split)
+		_splits.append(source)
+		split+=1
 	# The rest shader's idle drag would bend posed fingers a second time.
 	var colors:PackedColorArray=_arrays[Mesh.ARRAY_COLOR]
 	for i in colors.size():
@@ -176,7 +182,14 @@ func posed(form:Form)->Mesh:
 			pts[i]=pts[i].lerp(root+delta+axis*(pts[i]-root),w)
 			normals[i]=normals[i].lerp(axis*normals[i],w).normalized()
 	var twist:=deg_to_rad(ROLL[form]) if form<ROLL.size() else 0.
-	for i in (2 if corner else 4):_digits[i].bend(JOINTS[form][i]*(PI/180.),pts,normals)
+	for i in (2 if corner else 4):
+		var angle:Vector4=JOINTS[form][i]
+		if _study and i==3:
+			if form in [Form.CYLINDER,Form.CUP,Form.FULL,Form.SHALLOW,Form.CURLED]:angle.x-=3.
+			if form==Form.WIDE:angle.x-=5.
+			if form==Form.THICK_EDGE:angle=Vector4(4,-6,9,0)
+			if form==Form.THIN_EDGE:angle=Vector4(-24,-44,17,4.19)
+		_digits[i].bend(angle*(PI/180.),pts,normals)
 	_digits[4].bend(JOINTS[form][4]*(PI/180.),pts,normals,base,twist)
 	for i in range(0,_splits.size(),2):
 		pts[_splits[i]]=pts[_splits[i+1]]

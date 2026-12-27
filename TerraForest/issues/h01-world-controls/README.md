@@ -2009,6 +2009,84 @@ apply to all runs.
 py -3 -B tools/run_godot_check.py world_player_actions --isolated-render --timeout 110 --require "failures=0" -- --world-hands --lab-study-survivor --supply-grip --rest-grip --yard-only
 ```
 
+##### Outer palm and book support
+
+**27 December 2026. Local review only.** The player saw a straight edge
+from the wrist to the lower cover, with all four fingers hidden. The 05B
+curl rotated vertices according to height. On the shorter little finger
+this pulled opposite sides of its pad together. The original tests
+preserved the already flattened shape across every supply pose.
+
+The [new checks on the old meshes](../../reports/checks/20261227T174405710586Z/console.log)
+reproduced a 5.14 mm pad instead of 12.43 mm in all eleven intermediate
+grips. The [rest fit](../../addons/addon_character_calibration/anatomy/hand_rest.gd)
+with `--rest-grip` turns complete rings and rounds the outer palm
+between fixed wrist and web rows. The [item rig](../../addons/addon_character_calibration/anatomy/hand_standard.gd)
+tracks UV seam copies by source vertex. Earlier trials
+[clipped the tin and bread](../../reports/checks/20261227T173255160913Z/console.log) or
+[missed the index seam](../../reports/checks/20261227T174507528555Z/console.log).
+
+| Isolated Godot captures at 77° vertical FOV and 1.65 m eye level | What to check |
+|---|---|
+| [Manual before and after](../../.build/world-hands/20261227T174736973833Z/manual.webp) | Lower row hides the item without releasing the grip. The little fingertip now sits 6.8 mm below the cover. |
+| [Berry hold](../../.build/world-hands/20261227T174736973833Z/berries.webp) and [contact views](../../.build/world-hands/20261227T175715843747Z/contact.webp) | The index and middle fingers carry the tray. Check the overlap of the two free fingers and skin stretching along the outer edge. |
+| [Hold, use and return](../../.build/world-hands/20261227T175715843747Z/in-game.webp) | Unchanged stock items, reading and eating timing. The [world check](../../reports/checks/20261227T175730525020Z/console.log) exercised inventory use and cancellation in TerraForest. |
+| [Both empty hands, manual and berries](../../.build/world-hands/20261227T180246420656Z/palms.webp) | See the palm, little-finger side and back without the prop. The observer hides the object without changing the fingers. |
+
+The [first capture](../../reports/checks/20261227T180246420656Z/console.log)
+saved the palm views but then hit a shader error on stone. In first person
+[a bottle's material survived](../../reports/checks/20261227T180418441273Z/console.log)
+switching to an empty slot. Foreground depth had no surfaces left on
+which to clear the overrides. The trial hides the attachment and keeps
+its mesh until the next equip. The [slot replay](../../reports/checks/20261227T181050953744Z/console.log)
+passed 721 checks over 37 items. The [capture replay in memory](../../reports/checks/20261227T181137404844Z/console.log)
+completed all seven sheets and 545 checks. Follow the [hand checks](../../docs/PLAYER_VIEWS.md#supply-hand-checks)
+when authoring another pose.
+
+**Performance remains open.** Before the attachment change,
+[two runs per grip in one process](../../reports/checks/20261227T175913701454Z/console.log)
+averaged 434.5 and 425.7 million cycles for the previous and revised
+hands over 864 draws. Both averaged 187.5 ms of thread CPU time.
+Viewport CPU time averaged 299 and 289 ms and GPU time 4346 and 4213 ms.
+The book enters the viewport at a different angle. Draw counts varied
+from 143052–143054 to 143040–143044. Both last runs retained two objects
+and 4004 bytes. In separate [previous](../../reports/checks/20261227T180039748223Z/console.log)
+and [revised](../../reports/checks/20261227T180125150314Z/console.log)
+setup runs the live rig retained ten objects each. Its live memory fell
+from 610808 to 610656 bytes while Godot's peak rose from 217.715 to
+217.870 MB. This peak includes startup and script loading.
+
+For the empty-slot check, warm the three items, then repeat **9, 6, 5, 1**
+24 times. Clearing the mesh on the empty slot reproduced 72 incorrect
+materials and retained 24 extra materials in both [first](../../reports/checks/20261227T181406251889Z/console.log)
+and [second](../../reports/checks/20261227T181428216121Z/console.log)
+controls. Both [trial A](../../reports/checks/20261227T181444084659Z/console.log)
+and [trial B](../../reports/checks/20261227T181500427775Z/console.log) had
+zero wrong and zero extra materials. All drew 15792 calls and 47756160
+primitives. Retained memory fell from 569691 to 370875 bytes and live
+objects from 71 to 47. The corrected materials took more GPU time in
+these separate runs, 228–236 ms against 192–209 ms.
+
+In the [alternating replay](../../reports/checks/20261227T181553441633Z/console.log)
+of 64 switches per block, excluding two warmups, equip and foreground sync
+averaged 71.6 against 70.3 million cycles. Each block drew 10528 calls.
+Mean viewport CPU time went from 24.7 to 23.8 ms and GPU time from 145.9
+to 151.9 ms. The GPU difference of 0.09 ms per frame was smaller than
+the 0.36 ms control spread. The updated material is visible in the
+corrected path. Keep the study opt-in. Repeat at matched clocks and
+check the startup peak before promoting the correction.
+
+The [longer paired check](../../reports/checks/20261227T181934407616Z/console.log)
+held each selection for three rendered frames. After two warmups, eight
+pairs of 32 switches each took 35.04 and 33.12 million cycles on average,
+27.34 and 23.44 ms of thread CPU and 229.74 and 225.11 ms of viewport GPU
+time per block. Viewport CPU averaged 35.65 and 35.68 ms. Paired GPU
+variation was 8.23 ms per 96 frames, about 0.086 ms per frame. Smaller
+differences remain hard to distinguish. Both paths drew 15792 calls,
+retained 288 bytes with zero net new objects and set no new peak after
+warmup. All 192 nonempty selections used their own materials on the
+revised path. The earlier one-frame GPU increase did not repeat here.
+
 #### World hand actions
 
 **Local editor trial, 27 December 2026.** Original remains the normal
