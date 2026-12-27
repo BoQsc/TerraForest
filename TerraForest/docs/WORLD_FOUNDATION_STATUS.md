@@ -2,8 +2,8 @@
 
 The [stair and held tool checks](../issues/h01-world-controls/README.md#diagonal-stair-entry-and-held-tools)
 cover oblique cottage entry, held chopping and repeated terrain edits with
-the lab active. The exact exterior stair from the report still needs a
-location for a saved-world comparison.
+the lab active. A read-only Last World replay now clears all three lanes
+of a stone flight with 35–39 cm of exposed first rise using W alone.
 
 The [paired hand review](../issues/h01-world-controls/README.md#paired-hand-review)
 restored both little pads to 12.43 mm in the isolated study. The user

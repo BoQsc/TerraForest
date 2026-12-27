@@ -126,6 +126,18 @@ func _ladder_frame(batch:Node3D,rid:RID)->Transform3D:
 func _swim_axis()->float:
 	return game.controls.vertical() if game.app_focused and game._movement_input_available() else 0.0
 
+# Only the exposed bottom quarter of an upright stair can bridge a
+# terrain seam. Slabs and walls can share its chunk and collision RID.
+static func _stair_entry(hit:Dictionary,motion:Vector3,blocks:Node3D)->bool:
+	if hit.collider==null or hit.collider.get_parent()!=blocks:return false
+	var top:Vector3=hit.position
+	var cell:=Vector3i(top.floor())
+	if absf(top.y-cell.y-.25)>.002:return false
+	var block:Dictionary=blocks.decode_block(blocks.get_cell(cell))
+	if block.get("shape",0)!=3:return false
+	var uphill:Vector3=blocks.shape_orientation(block.rotation)*Vector3.BACK
+	return uphill.dot(motion)>0.0
+
 func _carry(item:int)->void:
 	var scene:Node3D=game.character_driver
 	if scene==null or not scene.has_method("hold_item"):return
@@ -169,6 +181,8 @@ func _enter_character(scene:Node3D)->void:
 	scene.mount(game.player,not selection.settings_path.is_empty(),15)
 	if scene.has_method("configure_traversal"):
 		scene.configure_traversal(game.world_catalog.ladder.collection,_ladder_frame,game._player_water_depth,_swim_axis)
+	if scene.has_method("configure_stair_entry"):
+		scene.configure_stair_entry(_stair_entry.bind(game.structures.blocks))
 	var source:RefCounted=scene.action_presenter() if scene.has_method("action_presenter") else null
 	if source:game.tool_view.bind_presenter(source)
 	else:

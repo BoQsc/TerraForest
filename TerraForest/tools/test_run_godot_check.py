@@ -10,6 +10,20 @@ from run_godot_check import survivor_study_bake, arm_studio_bytes, loading_exper
 
 
 class CheckLauncherTests(unittest.TestCase):
+    def test_stair_replay(self):
+        from run_godot_check import world_hands_check
+        base = ["godot", "--script", "res://tests/world_player_actions.gd", "--", "--temporary",
+                "--check-evidence-dir=a", "--isolated-render", "--world-hands"]
+        slot = "--stair-snapshot=Test_Slot"
+        cell = "--stair-cell=105:23:567"
+        for control in ("--addon-defaults", "--lab-study-survivor"):
+            command = base + [control]
+            self.assertTrue(world_hands_check(command + [slot, cell]))
+            for flags in ([slot], [cell], [slot, cell, cell], [slot, cell, "--world-frames"],
+                          ["--stair-snapshot=../a", cell], [slot, "--stair-cell=1:2"]):
+                self.assertFalse(world_hands_check(command + flags))
+            self.assertFalse(world_hands_check(["godot", "--headless"] + command[1:] + [slot, cell]))
+
     def test_world_hands(self):
         study = ["godot", "--script", "res://tests/world_player_actions.gd", "--", "--temporary",
                  "--check-evidence-dir=a", "--isolated-render", "--lab-study-survivor", "--world-hands"]

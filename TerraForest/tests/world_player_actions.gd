@@ -1549,6 +1549,100 @@ func sample_foreground(yard:Node)->void:
 		var handle:=FileAccess.open(path,FileAccess.WRITE)
 		check(handle!=null and handle.store_buffer(data),"depth measurements attached")
 
+func stair_snapshot(cell:Vector3i)->void:
+	if not check(game.temporary_world and game.terrain.backend.readonly_snapshot,"read-only gameplay inspection"):return
+	if not mount("lab"):return
+	var blocks=game.structures.blocks
+	print("SITE origin=",game.player.position," block=",blocks.get_cell(cell)," mask=",game.player.collision_mask)
+	var centre:=Vector3(cell)+Vector3(.5,.015,.5)
+	game.player.reset_at(centre+Vector3.UP*2.,0)
+	game.terrain.focus=centre
+	blocks.set_focus(centre)
+	game.structures.set_model_focus(centre)
+	tick()
+	var limit:=Time.get_ticks_msec()+60000
+	while Time.get_ticks_msec()<limit and (not game.terrain.player_region_ready(centre) or not game._additional_motion_ready(DT)):
+		game.app_focused=true
+		await physics_frame
+	for i in 12:await physics_frame
+	print("SITE ready=",game.terrain.player_region_ready(centre)," motion=",game._additional_motion_ready(DT))
+	var stair:Dictionary=blocks.decode_block(blocks.get_cell(cell))
+	if not check(stair.get("shape")==3,"snapshot cell is a stair"):return
+	var along:Vector3=(blocks.shape_orientation(stair.rotation)*Vector3.BACK).round()
+	var side:=along.cross(Vector3.UP)
+	var actor:CharacterBody3D=game.player
+	game.yaw=atan2(-along.x,-along.z)
+	game.pitch=-.65
+	var middle:=Vector3.ZERO
+	for lane in [0.,-1.,1.]:
+		var edge:Vector3=centre+lane*side-along*.5
+		var spawn:Vector3=edge-along*1.3
+		var floor_hit:Dictionary=actor.ray(spawn+Vector3.UP,spawn-Vector3.UP)
+		var lip:Dictionary=actor.ray(edge+Vector3.UP+along*.1,edge+along*.1-Vector3.UP)
+		var base:Dictionary=actor.ray(edge+Vector3.UP-along*.1,edge-along*.1-Vector3.UP)
+		if not check(not floor_hit.is_empty() and not lip.is_empty() and not base.is_empty(),"stair and approach collision"):return
+		print("STAIR lane=",lane," edge=",edge," rise=",lip.position.y-base.position.y," heading=",along)
+		if lane==0.:middle=floor_hit.position
+		await walk_stair(floor_hit.position,along,cell.y,str(lane))
+	# Compare the same approach once the site is resident. Wait for one
+	# new render per input tick so dropped samples cannot masquerade as savings.
+	var resolver:Callable=actor.stair_entry
+	for trial in 4:
+		var control:=trial in [0,3]
+		actor.stair_entry=Callable() if control else resolver
+		await walk_stair(middle,along,cell.y,"control" if control else "entry",true)
+	actor.stair_entry=resolver
+
+func walk_stair(feet:Vector3,along:Vector3,level:int,label:String,warm:=false)->void:
+	var actor:CharacterBody3D=game.player
+	var key:=InputEventKey.new()
+	key.physical_keycode=KEY_W
+	key.keycode=KEY_W
+	actor.reset_at(feet+Vector3.UP*.02,game.yaw)
+	game.character_driver.look_yaw=game.yaw
+	game.character_driver.look_pitch=game.pitch
+	game.character_driver.reset_pose()
+	for i in 12:
+		await physics_frame
+		game.app_focused=true
+		game._physics_process(DT)
+		tick()
+	var supported:=0
+	var blocked_ticks:=0
+	var peak:=0.
+	var start:=actor.position
+	var draws:=Engine.get_frames_drawn()
+	var samples:=0
+	key.pressed=true
+	game._input(key)
+	cost.start_cost()
+	for i in 30:
+		if warm:await process_frame
+		await physics_frame
+		game.app_focused=true
+		cost.begin_tick()
+		game._physics_process(DT)
+		tick()
+		cost.end_tick()
+		if Engine.get_frames_drawn()!=draws:
+			cost.sample_draw()
+			samples+=1
+			draws=Engine.get_frames_drawn()
+		supported+=int(actor.supported)
+		blocked_ticks+=int(game.structure_motion_blocked)
+		peak=maxf(peak,actor.delta_y)
+		if label=="0.0" and i>=8 and i<16:
+			print("STAIR tick=",i," pos=",actor.position," tread=",actor.tread," wall=",actor.wall_contact," speed=",actor.stride_speed)
+	key.pressed=false
+	game._input(key)
+	cost.log_cost("CLIMB_COST "+label)
+	print("CLIMB ",label," draws=",samples," start=",start," end=",actor.position," supported=",supported," blocked=",blocked_ticks," peak=",peak)
+	if warm:check(samples==30,"equal rendered samples per approach")
+	if label=="control":
+		check(actor.position.y<level+.2 and (actor.position-start).dot(along)<1.3,"unsupported entry reproduces stall")
+	else:
+		check(actor.position.y>level+.92 and (actor.position-start).dot(along)>2.35 and supported==30 and blocked_ticks==0 and peak<=.301,"W clears the exterior stairs on foot")
+
 func run()->void:
 	if "--temporary" not in args or "--world-hands" not in args or "--isolated-render" not in args:
 		push_error("Use the protected isolated world-hands check")
@@ -1585,6 +1679,29 @@ func run()->void:
 		print("WORLD_HANDS checks=",checks," bytes=",written," failures=",failures)
 		quit(1 if failures else 0)
 		return
+	var snapshot:=""
+	var fingerprint:=""
+	var cell:=Vector3i(-1,-1,-1)
+	for arg in args:
+		if arg.begins_with("--stair-snapshot="):snapshot=arg.get_slice("=",1)
+		if arg.begins_with("--stair-cell="):
+			var fields:=arg.get_slice("=",1).split(":")
+			if fields.size()!=3 or not fields[0].is_valid_int() or not fields[1].is_valid_int() or not fields[2].is_valid_int():
+				quit(1)
+				return
+			cell=Vector3i(int(fields[0]),int(fields[1]),int(fields[2]))
+	if not snapshot.is_empty():
+		if cell.x<0 or not load("res://demo/world_launch.gd").valid_slot(snapshot):
+			quit(1)
+			return
+		fingerprint=FileAccess.get_sha256("user://worlds/"+snapshot+".trw")
+		if fingerprint.is_empty():
+			quit(1)
+			return
+		var opts:=PackedStringArray(["--temporary","--snapshot-readonly","--world-slot="+snapshot,"--gameplay-construction","--ground-cover","--no-zombies"])
+		for arg in args:
+			if arg.begins_with("--derived-cache="):opts.append(arg)
+		preload("res://addons/world_runtime/session_options.gd").set_arguments(opts,true)
 	game=load(WORLD).instantiate()
 	game.temporary_world=true
 	game.terrain.backend.disk_cache.enabled=false
@@ -1618,7 +1735,9 @@ func run()->void:
 		cost.meter=ClassDB.instantiate("NativeResourceUsage")
 		RenderingServer.viewport_set_measure_render_time(cost.viewport,true)
 		var origin:Vector3=game.player.global_position
-		if "--clearance-only" in args:
+		if not snapshot.is_empty():
+			await stair_snapshot(cell)
+		elif "--clearance-only" in args:
 			await test_clearance(origin)
 		elif "--traversal-only" in args:
 			await test_traversal(origin)
@@ -1646,6 +1765,8 @@ func run()->void:
 	game.shutdown_requested=true
 	await game.terrain.shutdown_after_edits()
 	game.free()
+	if not snapshot.is_empty():
+		check(FileAccess.get_sha256("user://worlds/"+snapshot+".trw")==fingerprint,"source save unchanged")
 	await process_frame
 	print("WORLD_HANDS checks=",checks," bytes=",written," failures=",failures)
 	quit(1 if failures else 0)

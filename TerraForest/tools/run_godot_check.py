@@ -236,6 +236,13 @@ def world_hands_check(command):
     if not required <= extra:
         return False
     modes = extra - required
+    if any(arg.startswith("--stair-") for arg in modes):
+        study = {arg for arg in modes if arg.startswith("--stair-")}
+        return ("--headless" not in engine and temporary_player_check(command, "res://tests/world_player_actions.gd")
+                and modes - study in ({"--isolated-render", "--addon-defaults"}, {"--isolated-render", "--lab-study-survivor"})
+                and len(study) == 2
+                and any(re.fullmatch(r"--stair-snapshot=[A-Za-z0-9_]{1,64}", arg) for arg in study)
+                and any(re.fullmatch(r"--stair-cell=[0-9]{1,4}:[0-9]{1,3}:[0-9]{1,4}", arg) for arg in study))
     if "--headless" in engine:
         return not modes and any(temporary_player_check(command, f"res://tests/{test}.gd")
                                  for test in WORLD_HAND_CONTROLS)

@@ -22,6 +22,35 @@ func solid(at:Vector3, size:Vector3)->StaticBody3D:
 	root.add_child(body)
 	return body
 
+func raised_entry(player:CharacterBody3D,hz:int,meter:Object,enabled:bool)->void:
+	var ticks:=0
+	var passed:=0
+	var highest:=0.
+	var mem:=OS.get_static_memory_usage()
+	var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)
+	var before:PackedInt64Array=meter.thread_work()
+	for mode in ["walk","crouch","sprint"]:
+		var speed:=2.6 if mode=="crouch" else (9.9 if mode=="sprint" else 5.5)
+		var count:=0
+		var peak:=0.
+		for phase in 64:
+			var dist:float=.345+phase*(speed/hz)/64.
+			player.reset_at(Vector3(10.5,-.123,7.+dist),0)
+			var frames:=8+ceili((dist+.5)*hz/speed)
+			ticks+=frames
+			for t in frames:
+				player.simulate(1./hz,Vector3.FORWARD if t>=8 else Vector3.ZERO,mode=="sprint",false,mode=="crouch")
+				peak=maxf(peak,player.delta_y)
+			count+=int(player.position.y>.22 and player.position.z<6.95 and player.supported)
+		if enabled:
+			check(count==64 and peak<=.301,"exposed bottom stair %s %d"%[mode,hz])
+		passed+=count
+		highest=maxf(highest,peak)
+	var after:PackedInt64Array=meter.thread_work()
+	print("RAISED ",hz," enabled=",enabled," pass=",passed," ticks=",ticks," rise=",highest,
+		" cycles=",after[0]-before[0]," cpu=",after[1]-before[1]," net=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects,
+		" bytes=",OS.get_static_memory_usage()-mem," peak=",OS.get_static_memory_peak_usage())
+
 func check_entry(scene:PackedScene)->void:
 	var player:=CharacterBody3D.new()
 	var native:Object=ClassDB.instantiate("NativePlayerMovement")
@@ -34,8 +63,13 @@ func check_entry(scene:PackedScene)->void:
 	var world:Node=ClassDB.instantiate("NativeBlockWorld")
 	root.add_child(world)
 	world.set_collision_radius(48)
-	world.set_cells(load("res://addons/structures/prefabs/brick_cottage.tres").get_records())
+	var cells:PackedInt32Array=load("res://addons/structures/prefabs/brick_cottage.tres").get_records()
+	# A flight set above grade, with no slab underneath to hide the first rise.
+	cells.append_array(PackedInt32Array([10,0,6,world.encode_block(3,2,2,2)]))
+	world.set_cells(cells)
 	world.flush_bakes()
+	var host=load("res://addons/player_runtime/player_view.gd")
+	lab.configure_stair_entry(host._stair_entry.bind(world))
 	var ground:=solid(Vector3(0,-.5,2),Vector3(26,1,24))
 	var rate:=Engine.physics_ticks_per_second
 	Engine.physics_ticks_per_second=60
@@ -101,6 +135,19 @@ func check_entry(scene:PackedScene)->void:
 				player.simulate(1./hz,Vector3(-1,0,-1).normalized() if tick>=6 else Vector3.ZERO,mode=="sprint",false,mode=="crouch")
 			print("MODE ",hz," ",mode," end=",player.position)
 			check(player.position.y>.21 and player.position.z<6.9 and player.supported,"diagonal entry %s %d"%[mode,hz])
+		ground.position.y=-.638
+		for i in 2:await physics_frame
+		lab.configure_stair_entry(Callable())
+		raised_entry(player,hz,meter,false)
+		lab.configure_stair_entry(host._stair_entry.bind(world))
+		raised_entry(player,hz,meter,true)
+		ground.position.y=-.67
+		for i in 2:await physics_frame
+		player.reset_at(Vector3(10.5,-.155,8.),0)
+		for t in hz/2:
+			player.simulate(1./hz,Vector3.FORWARD if t>=8 else Vector3.ZERO,false,false,false)
+		check(player.position.z>7. and player.position.y<-.15,"42 cm exposed stair blocks passage")
+		ground.position.y=-.5
 	Engine.physics_ticks_per_second=rate
 	ceiling.free()
 	step.free()

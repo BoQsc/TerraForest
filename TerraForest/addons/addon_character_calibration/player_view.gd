@@ -39,6 +39,9 @@ func configure_traversal(source:Node3D,resolve:Callable,depth:Callable,vertical:
     player.water_query=depth
     player.vertical_input=vertical
 
+func configure_stair_entry(resolve:Callable) -> void:
+    player.stair_entry=resolve
+
 # Optional render interface. Only the local study arms and their attachments
 # can use foreground depth. The standing witness, legs and world use normal depth.
 func first_person_parts() -> Array:

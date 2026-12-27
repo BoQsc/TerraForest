@@ -36,6 +36,10 @@ var wall_contact := false
 # Hosts supply observations. This motor still owns all capsule motion.
 var ladder_source:Node3D
 var ladder_frame:Callable
+var stair_entry:Callable
+# A 25 cm first tread can have up to 15 cm of exposed foundation.
+# This only extends the search for support. Every sweep still uses S.STEP.
+const ENTRY_TOP := .40
 var attached_ladder:=Transform3D.IDENTITY
 var water_query:Callable
 var vertical_input:Callable
@@ -178,15 +182,18 @@ func _world_step(contact:int, end:Vector3, displacement:Vector3, dy:float, hit_n
         rim=_bump.get_position(contact)+inward.normalized()*.02
     else:
         rim=end+displacement.normalized()*S.RADIUS
-    rim.y=base+S.STEP+margin
-    var hit:=ray(rim,rim-Vector3.UP*(S.STEP+margin))
+    var reach:=ENTRY_TOP if rim.y>base+S.STEP and stair_entry.is_valid() else S.STEP
+    rim.y=base+reach+margin
+    var hit:=ray(rim,rim-Vector3.UP*(reach+margin))
     if hit.is_empty() or hit.rid!=rid or hit.normal.y<.999: return false
     var height:float=hit.position.y+margin-base
     # On a rounded edge the capsule may still be below the tread it is
     # climbing. Do not count the contact margin twice on the same flight.
     # The swept vertical displacement is still bounded by STEP.
     var tolerance:=margin if rid==_step_body else .001
-    return height>.001 and height<=S.STEP+tolerance and hit.position.y+2.0*margin>=end.y
+    if height<=.001 or hit.position.y+2.0*margin<end.y: return false
+    if height<=S.STEP+tolerance: return hit_normal.y>=.10
+    return height<=ENTRY_TOP+margin+.001 and stair_entry.is_valid() and stair_entry.call(hit,displacement)
 
 # Follow the actual swept capsule over a tread. A single forward ray can
 # select the next step too early and leave the round capsule unsupported.
@@ -211,10 +218,17 @@ func _follow_tread(displacement:Vector3) -> bool:
             selected_shape = _bump.get_collider_shape(i)
             best = y
             hit_normal=_bump.get_normal(i)
-    if best<.10: return false
     var tagged := selected_shape!=null and selected_shape.has_meta("calibration_tread")
+    # A slow approach may only graze the round edge. Only accept that
+    # shallow contact after the host identifies an exposed first tread.
     var end := target.origin+_bump.get_travel()
     var dy := end.y-initial.origin.y
+    if best<.10 and (best<=0. or dy<=0. or tagged or not stair_entry.is_valid()): return false
+    # At sprint speed the full stride can already overlap the first
+    # edge at sweep height. Recast a shorter stride, never use recovery
+    # as a step or raise the capsule above the normal clearance limit.
+    if dy>S.STEP-margin and displacement.length_squared()>.01 and not tagged and stair_entry.is_valid():
+        return _follow_tread(displacement.limit_length(.09))
     if dy>S.STEP+.001 or dy< -S.SNAP-.001: return false
     var world_step:=false
     if not tagged and (not was_tread or _step_body.is_valid() or best<.999 or dy>.008):

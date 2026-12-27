@@ -7,10 +7,60 @@ not walk up stairs. The exact building in the report is unknown.
 
 ## Diagonal stair entry and held tools
 
-**Reproduced and verified in a temporary world and the cottage fixture,
-2026-12-27.** The player screenshot showed a hatchet at an exterior
-stone stair. The building and terrain coordinates are unknown. No personal
-save was opened. Confirmation at that exact entrance remains open.
+**Follow-up in Last World, 2026-12-27.** After the cottage fix, walking
+straight ahead still stalled on a three-wide stone stair. The newly damaged
+block identified a matching flight. Its 25 cm first tread sits 38.8 cm
+above the ground in the centre and 35.0 cm at both sides. The previous
+30 cm support ray missed the top even though the round capsule can
+climb it over several smaller movements.
+
+The [host](../../addons/player_runtime/player_view.gd) checks the block,
+quarter-height surface and uphill direction. Only that first tread can
+use the extended probe up to 40 cm. The lab still sweeps at most 30 cm
+and checks overhead clearance, forward travel and landing. A glancing
+contact can start the climb. A sprint that overlaps the edge at clearance
+height gets one shorter sweep. Ordinary obstacles retain the old limit.
+
+For a three-wide exposed stair, run the protected `world_player_actions`
+check below with `--stair-snapshot=SLOT --stair-cell=X:Y:Z` appended.
+Use the middle bottom block. The test verifies a read-only session and
+compares the source checksum across shutdown. The headless fixture
+reproduces the rise without requiring any save.
+
+* [Before 1](../../reports/checks/20261227T214529405650Z/console.log) and
+  [before 2](../../reports/checks/20261227T214618412388Z/console.log)
+  stalled in all three lanes. [After 1](../../reports/checks/20261227T215409357880Z/console.log)
+  and [after 2](../../reports/checks/20261227T215525496090Z/console.log)
+  climbed all three with W alone, supported for 90/90 ticks per run.
+  The largest single rise was 22.4 cm or less.
+* [Partial fix](../../reports/checks/20261227T215045870570Z/console.log)
+  still caught some approaches. [Expanded test](../../reports/checks/20261227T215302480482Z/console.log)
+  exposed two more sprint misses. [Final check](../../reports/checks/20261227T215331510284Z/console.log)
+  passed 384/384 raised entries across walking, crouching and sprinting
+  at 60 and 120 Hz. The 42 cm exposed stair, 32 cm wall and low ceiling
+  still blocked passage.
+* [Motor comparison 1](../../reports/checks/20261227T215840255120Z/console.log)
+  and [comparison 2](../../reports/checks/20261227T215910555383Z/console.log)
+  repeated the same 9,948 raised-entry ticks with the host resolver
+  disconnected and connected. The stalled control used 1.33–1.35 billion
+  thread cycles and 516–547 ms CPU. Climbing used 1.07–1.08 billion and
+  422–438 ms. Neither retained objects. The paired peak was 693 MB.
+  The ordinary cottage still cleared 400/400 with 5,052 supported tread
+  ticks, 4,700 retained bytes and three net objects.
+* [Resident comparison 1](../../reports/checks/20261227T215705491418Z/console.log)
+  and [comparison 2](../../reports/checks/20261227T215753173444Z/console.log)
+  each ran control, climb, climb, control on the middle lane with 30
+  rendered samples per approach. The control averaged 57.0 million
+  thread cycles and 210.4 ms GPU, the climb 56.7 million and 210.5 ms.
+  The moving camera saw 123.2 million primitives against 121.3 million
+  while blocked. Render CPU averaged 107.3 vs 106.4 ms within the
+  99.5–114.2 ms control spread. Net streaming allocations varied between
+  0.75 and 1.53 MB and 22–32 objects across the passes. Both sessions
+  peaked at 1.07 GB of engine static memory. The runner flagged process
+  RAM near 4.4 GiB. These checks cover movement and local rendering cost.
+  They do not measure display pacing.
+
+**Earlier cottage and tool checks, 2026-12-27.**
 
 * Walk diagonally into the first riser with the lab selected. The capsule
   can touch the edge at its side while the ray along the travel direction
