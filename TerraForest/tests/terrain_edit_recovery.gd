@@ -83,6 +83,27 @@ func check_planar_collision()->void:
 	var hole:=adjacent.duplicate()
 	hole.remove_at(11);hole.remove_at(10);hole.remove_at(9)
 	check(recipes.merge_planar_faces(hole)==hole,"An unpaired triangle retains its open edge")
+	# Natural triangles can surround a valid pair anywhere in the stream.
+	var slope:=PackedVector3Array([Vector3(1,2,3),Vector3(2,3,4),Vector3(4,5,1)])
+	var mixed:=slope+quad+slope
+	for vertex in quad:mixed.append(vertex+Vector3.RIGHT)
+	var joined:=slope+expected+slope
+	check(recipes.merge_planar_faces(mixed)==joined,"Slopes preserve order around separated coplanar rectangles")
+	var unsorted:=mixed.slice(12)+slope+quad
+	check(recipes.merge_planar_faces(unsorted)==slope+expected,"Out-of-order rectangles use the original left owner")
+	var invalid:=mixed+PackedVector3Array([Vector3(INF,1,1),Vector3.UP,Vector3.ZERO])
+	check(recipes.merge_planar_faces(invalid).to_byte_array()==invalid.to_byte_array(),"Invalid tail vetoes all planar changes")
+	for axis in 3:
+		var panel_faces:=PackedVector3Array()
+		var reduced:=PackedVector3Array()
+		for value in [adjacent,expected]:
+			var target:PackedVector3Array=panel_faces if value.size()==adjacent.size() else reduced
+			for vertex:Vector3 in value:
+				var p:=Vector3.ZERO
+				p[(axis+1)%3]=vertex.x
+				p[(axis+2)%3]=vertex.y
+				target.append(p)
+		check(recipes.merge_planar_faces(panel_faces)==reduced,"Axis %d preserves winding and exact bounds"%axis)
 
 static func _field_consumer(_index:int,surface:Dictionary,received:Dictionary)->void:
 	received.ticket=surface.ticket

@@ -117,18 +117,29 @@ PackedVector3Array merge_planar_faces(const PackedVector3Array &faces) {
     const int64_t count=faces.size();
     if(count<12 || count%3 || count>120000)return faces;
     const Vector3 *p=faces.ptr();
-    for(int i=0;i<count;++i)if(!p[i].is_finite())return faces;
     std::vector<Rectangle> rects;
     for(int i=0;i+6<=count;) {
+        // The first triangle must already lie in a coordinate plane.
+        // On natural slopes skip the six-point rectangle test entirely.
+        const auto &a=p[i], &b=p[i+1], &c=p[i+2];
+        if(!((a.x==b.x && a.x==c.x) || (a.y==b.y && a.y==c.y) || (a.z==b.z && a.z==c.z))) {
+            i+=3;
+            continue;
+        }
         Rectangle r{}; r.first=i;
         if(rectangle_pair(p+i,r)) { rects.push_back(r); i+=6; }
         else i+=3;
     }
     if(rects.size()<2)return faces;
-    std::sort(rects.begin(),rects.end(),[](const Rectangle &a,const Rectangle &b) {
+    // Nothing has been ordered or rewritten yet. An invalid point anywhere,
+    // including an unrelated slope, must still veto the whole reduction.
+    for(int i=0;i<count;++i)if(!p[i].is_finite())return faces;
+    auto row_order=[](const Rectangle &a,const Rectangle &b) {
         if(a.row()!=b.row())return a.row()<b.row();
         return std::tie(a.left,a.first)<std::tie(b.left,b.first);
-    });
+    };
+    if(!std::is_sorted(rects.begin(),rects.end(),row_order))
+        std::sort(rects.begin(),rects.end(),row_order);
     PackedVector3Array result=faces;
     std::vector<bool> omit(count/3);
     bool changed=false;
