@@ -1,3 +1,30 @@
+## Hollow Yew native integration
+
+Only this protected review may grow reports by 48 MiB above 4,531,807,813
+bytes, scratch by 384 MiB above 2,908,625,013 bytes, compiler cache by
+320 MiB above 4,535,549,571 bytes and runner-owned temporary worlds by
+256 MiB above 57,959,237 bytes. No player saves, exports or cleanup.
+The isolated build manifest under .build/native/yew references immutable
+objects, verified bindings and DLLs. The adjacent JSON manifests under
+.build/block_capacity/hollow_yew own the private Godot fixtures. Pin
+4682667e07b53416d3c1 with RETAIN_READY for the original checkpoint replay
+through the compatibility decision. The regional fixture needs all
+furnishing manifests and their imported textures even on headless checks.
+Preserve the rejected incomplete fixture receipt 20261228T180913350245Z.
+The paired engine logs used 20,258,979 bytes, exceeding that run's 2 MiB
+estimate. Include the overrun in the shared ceiling. Preflight models once
+before regional planning to prevent repeated loader errors. Keep checks
+under reports/checks through review. Use receipt-owned archival after it.
+
+The complete fixture cb41154e3f0620bb713f owns its append-only mine and
+world dependency manifests. Regional tests reserve 2 MiB of reports, saves
+and legacy checks 512 KiB, the first model bake 12 MiB, checkpoint walking
+2 MiB and isolated views 4 MiB each. Reserve 120 MiB from both scratch
+and temporary-world allowances before publishing a single new regional
+archive beneath that fixture's checkpoints directory. Require the exact
+receipt, file digest and private desktop on replay. No selectable slot
+or player directory is used.
+
 ## Places and Hollow Yew contact review
 
 The [Places check](../issues/places-library/README.md) runs in memory.

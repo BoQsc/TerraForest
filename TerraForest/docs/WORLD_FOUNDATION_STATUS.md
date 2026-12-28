@@ -6998,13 +6998,14 @@ is the first [next-generation POI](NEXT_GENERATION_POIS.md) in Places.
 The [original survey](../issues/building-expansion/hollow_yew/TERRAIN.md)
 exposed roof and footing failures. The [isolated contact trial](../issues/building-expansion/hollow_yew/PLACES.md)
 supports all grave markers and lamps on three seeds at four rotations.
-The ordinary validator still rejects 2,376 buried roof samples per site.
-Return with explicit covered-face ownership and negative tests for blocked
-passages and missing cover. Require compatible shapes, materials and all
-16 registered prop types, measured production costs, bidirectional actor
-traversal, interactions, destruction, streaming and normal fresh-process
-save restoration before world assignment. The rejected cottage treatment
-remains excluded. Complete Hollow Yew before starting Alder Run.
+The [native integration check](../issues/building-expansion/hollow_yew/NATIVE.md)
+now verifies soil above the roof and air below it. The isolated expedition
+planner places the cemetery at seed 1703 without moving the other 52
+buildings. Production activation stays off. Return to the ordinary browser,
+resident lighting and interaction tests, streamed destruction and repair,
+save and Last World checks with the complete catalog. Repeat the CPU,
+GPU and memory measurements on matched populated routes before shipping.
+The rejected cottage treatment remains excluded. Complete Hollow Yew before starting Alder Run.
 
 The [stable expansion issue](../issues/building-expansion/README.md) retains the
 rejected E1 materials/images and failed checks. The user rejected the bright,
