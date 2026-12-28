@@ -25,6 +25,35 @@ func summary(samples: Array[float]) -> Dictionary:
 	samples.sort()
 	return {"samples":samples.size(),"median_ms":samples[samples.size()/2],"p95_ms":samples[mini(samples.size()-1,int(samples.size()*0.95))],"max_ms":samples.back()}
 
+# Small edits often fit in one recipe. Test both sides of that boundary
+# with independent storage and an edit confined to the last triangle.
+func check_recipe_cache(original: PackedVector3Array) -> void:
+	for count in [1, 1024, 1025]:
+		var source := original.slice(0, count * 3)
+		var fresh: Dictionary = recipes.prepare(source, 1024)
+		var previous := {}
+		for piece: RefCounted in fresh.pieces:
+			var resolved: Dictionary = piece.resolve({})
+			previous[resolved.token] = resolved.shape
+		var copy := source.duplicate()
+		var again: Dictionary = recipes.prepare(copy, 1024)
+		var same := true
+		for i in again.pieces.size():
+			var hit: Dictionary = again.pieces[i].resolve(previous)
+			same = same and hit.reused and hit.shape == previous[fresh.pieces[i].get_token()]
+		check(same, "Equal independent buffers reuse the live shape at %d triangles" % count)
+		source[-1] += Vector3.UP
+		var changed: Dictionary = recipes.prepare(source, 1024)
+		var unchanged := true
+		for i in fresh.pieces.size():
+			var hit: Dictionary = changed.pieces[i].resolve(previous)
+			unchanged = unchanged and hit.reused == (i + 1 < fresh.pieces.size())
+		check(unchanged, "Only the edited piece is replaced at %d triangles" % count)
+		var tail: PackedVector3Array = fresh.pieces.back().get_faces()
+		var expected := copy[-1]
+		tail[-1] -= Vector3.UP
+		check(fresh.pieces.back().get_faces()[-1] == expected, "Recipe survives source and result writes at %d triangles" % count)
+
 func run() -> void:
 	check(ClassDB.class_exists("NativeTerrainCollision"),"native collision recipe API registered")
 	if failures: finish(); return
@@ -41,6 +70,7 @@ func run() -> void:
 		var origin := Vector3(i%47,0,i/47)
 		faces.append_array(PackedVector3Array([origin,origin+Vector3.BACK,origin+Vector3.RIGHT]))
 	var original := faces.duplicate()
+	check_recipe_cache(original)
 	var worker := Thread.new()
 	worker.start(worker_prepare.bind(faces))
 	var prepared: Dictionary = worker.wait_to_finish()
@@ -166,9 +196,13 @@ func benchmark_attachment(faces:PackedVector3Array)->void:
 
 func finish() -> void:
 	recipes=null
-	DirAccess.make_dir_recursive_absolute("res://reports")
+	var output := "res://reports"
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--check-evidence-dir="):
+			output = argument.trim_prefix("--check-evidence-dir=")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output))
 	var result := {"checks":checks,"failures":failures,"timing":timing}
-	var file := FileAccess.open("res://reports/terrain_collision.json",FileAccess.WRITE)
+	var file := FileAccess.open(output.path_join("terrain_collision.json"),FileAccess.WRITE)
 	file.store_string(JSON.stringify(result,"  "))
 	file.close()
 	print("TERRAIN_COLLISION_RESULT ",JSON.stringify(result))
