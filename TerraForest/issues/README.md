@@ -1,3 +1,13 @@
+[Camera-relative hands](h01-world-controls/README.md#camera-relative-hands) tracks first-person grip and wrist distortion while crouching and aiming down. The standalone Working trial includes a shared pose correction. Live review and performance qualification remain open.
+
+[Working crouch and pickaxe](h01-world-controls/README.md#working-crouch-and-pickaxe) covers the separate arm camera, the two-handed third-person swing and the paired replay. Lab review and performance qualification remain open.
+
+[First-person crouch comparison](h01-world-controls/README.md#first-person-crouch-comparison) covers the seated silhouette. Use F9 in the material yard to compare three hip and foot placements with the current stance. Selection and live review remain open.
+
+[Crouched tool camera](h01-world-controls/README.md#crouched-tool-camera) tracks the visible vest crossing the lens and separating from the trousers. The opt-in first-person yard now fits the garment between the waist and shoulders. Live review and performance qualification remain open.
+
+[Material contacts](h01-world-controls/README.md#material-contacts) covers punches and the melee rack against granite, timber and Zombie A. The local lab trial adds a distinct final wood break, held attacks and impacts on the fallen body. Live sound and feel, moving strikes and performance qualification remain open.
+
 [Pickaxe downswing](h01-world-controls/README.md#pickaxe-downswing) records the approved 38-tick F8 lab checkpoint. The one-time exception covers the pickaxe and its calibration dependencies. Keep it out of world play pending moving and obstructed strikes, matched GPU timing and transient allocation checks.
 
 [Hatchet and pickaxe follow-up](h01-world-controls/README.md#hatchet-and-pickaxe-follow-up) - F6 now offers Heave, Overhead and Original. The torch remembers its own choice. F8 changes the pick swing. Player and cost review remain open.

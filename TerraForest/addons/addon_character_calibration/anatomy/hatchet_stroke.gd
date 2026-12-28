@@ -18,6 +18,7 @@ var twist := Transform3D.IDENTITY
 var active := false
 var elapsed := 0.
 var caught := false
+var stone := false
 var hits := 0
 var misses := 0
 var contact:RefCounted
@@ -64,6 +65,7 @@ func start() -> void:
 	if active:return
 	active = true
 	caught = false
+	stone = false
 	elapsed = 0.
 	_display = 0.
 	_judged = false
@@ -80,6 +82,7 @@ func tick(yard:Node,fx:Control,dt:float) -> void:
 	_draw = minf(1.,_draw+dt*4.)
 	var now := Vector2(yard.character.look_yaw,yard.character.look_pitch)
 	var velocity := Vector2(wrapf(now.x-_look.x,-PI,PI),now.y-_look.y)/dt
+	if yard.body.using_view_arms():velocity.y=0.
 	_look = now
 	_inertia = _inertia.lerp(velocity.limit_length(4.)*.023,1.-exp(-dt*12.))
 	if not active:return
@@ -90,16 +93,17 @@ func tick(yard:Node,fx:Control,dt:float) -> void:
 	if not _judged and elapsed+.00001>=CONTACT:
 		_judged = true
 		var before:int = yard.infected.hp
-		caught = yard.infected._melee(yard,true,0.,true)
+		var result:int = yard.resolve_contact(2,0.,true)
+		caught = result!=yard.Contact.AIR
+		stone = result==yard.Contact.STONE
 		if caught:
 			hits += 1
-			_duration = 1.17
-			fx.cue(fx.CHOP)
-			# A corpse can still check the blade. Only fresh damage bleeds.
-			if yard.infected.hp<before and yard.infected.impact:
+			if not stone:_duration = 1.17
+			if result==yard.Contact.FLESH:fx.cue(fx.CHOP)
+			if result==yard.Contact.FLESH and yard.infected.impact and (yard.infected.hp<before or yard.infected.impact.on_body):
 				contact.land(yard.infected)
 		else:misses += 1
-	if caught and not _lift and elapsed>CONTACT+.205:
+	if caught and not stone and not _lift and elapsed>CONTACT+.205:
 		_lift = true
 		fx.cue(fx.PULL)
 	if elapsed>=_duration:active = false
@@ -124,7 +128,7 @@ func feedback(view:Camera3D,hurt:float) -> void:
 		swing = smoothstep(-.21,-.086,t)*(1.-smoothstep(-.086,0.,t))
 		if caught:
 			hit = smoothstep(.0,.024,t)*(1.-smoothstep(.025,.17,t))
-			pull = sin(PI*clampf((t-.18)/.27,0.,1.))
+			if not stone:pull = sin(PI*clampf((t-.18)/.27,0.,1.))
 	view.h_offset = -.043*hurt-.009*swing+.019*hit+.006*pull
 	view.v_offset = -.037*hurt-.008*swing+.029*hit-.009*pull
 
@@ -145,7 +149,7 @@ func wrist(base:Transform3D,beat:float,centre:Vector3,offset:Vector3) -> Transfo
 	var target := hold
 	var yaw := 0.
 	if active and arc and arc.style:
-		target = arc.single(hold,_bite,_display,CONTACT,_duration,caught,2)
+		target = arc.single(hold,_bite,_display,CONTACT,_duration,caught,2,stone)
 		yaw = arc.yaw
 	elif active:
 		var t := _display
@@ -156,6 +160,12 @@ func wrist(base:Transform3D,beat:float,centre:Vector3,offset:Vector3) -> Transfo
 			target = hold.interpolate_with(_cock,load_back).interpolate_with(_bite,drive)
 			target.origin.y += .10*drive*(1.-drive)
 			yaw = lerpf(-.117*load_back,.35,smoothstep(.204,CONTACT,t))
+		elif stone:
+			var recoil := sin(62.*after)*exp(-17.*after)
+			target = _bite.interpolate_with(_out,smoothstep(.03,.20,after))
+			target.origin += Vector3(.009,.028,.041)*recoil
+			target = target.interpolate_with(hold,smoothstep(.21,_duration-CONTACT,after))
+			yaw = .233*(1.-smoothstep(0.,.35,after))
 		elif caught:
 			# Brake, seat the edge, pry out, then let the head sink once.
 			var bite := smoothstep(0.,.042,after)

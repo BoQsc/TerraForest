@@ -1,5 +1,37 @@
 ## Infected civilian A
 
+The [camera-relative hands](../issues/h01-world-controls/README.md#camera-relative-hands)
+trial keeps first-person posture independent of the stance. On 2026-12-28
+the player approved a one-time exception to checkpoint and push the
+standalone lab and its dependencies. The ten actions and 32 contacts
+passed. GPU time increased in both runs and temporary allocations remain
+unmeasured. Repeat the matched render comparison with allocation tracing
+and verify live stance transitions, supplies and other player hosts before
+any wider activation. Normal world play remains unchanged.
+
+The [working crouch and pickaxe](../issues/h01-world-controls/README.md#working-crouch-and-pickaxe)
+is a local yard trial. Verify the stance and full-body swing in live
+motion, including moving targets, slopes, changing aim, obstructed
+cameras and switches during a strike. Separate the extra render pass
+from pose cost and repeat the matched comparison with allocation
+tracing before promotion. The F2 rig and world still need independent
+verification. Keep ordinary depth protection available.
+
+The [F9 crouch comparison](../issues/h01-world-controls/README.md#first-person-crouch-comparison)
+stays local to the standalone material yard. The original pose remains
+the default. Review the paired footage and test crouching, standing and
+stepping with both tools before choosing a pose. Check the selected pose
+against live obstacles, the separate humanoid rig and loaded world timing
+before promotion. The stationary replay cannot establish those results.
+
+The [crouched tool camera](../issues/h01-world-controls/README.md#crouched-tool-camera)
+trial keeps the visible vest attached in first person in the material-contact
+yard. Before wider use, verify the live view during movement, shoulder
+and waist proportions, temporary allocations and matched CPU and GPU cost.
+The F2 comparison skeleton and normal world remain outside this trial.
+
+[Material contacts](../issues/h01-world-controls/README.md#material-contacts) tracks the opt-in lab trial for bare hands, the tool rack and the long axe. The world and lab use the same work distances and base material damage. The lab adds hold-to-repeat, a separate sound when timber breaks, surface rebound and blood on physical hits after death. Live listening, moving strikes, arm clearance and matched cost including transient allocations still need review before promotion. Preserve the approved F8 checkpoint and world harvesting, wear, repair and digging rules.
+
 [Pickaxe downswing](../issues/h01-world-controls/README.md#pickaxe-downswing) records the approved 38-tick F8 lab checkpoint. The one-time exception covers the pickaxe and its calibration dependencies. Keep it out of world play pending moving and obstructed strikes, matched GPU timing and transient allocation checks.
 
 [Hatchet and pickaxe follow-up](../issues/h01-world-controls/README.md#hatchet-and-pickaxe-follow-up) tracks the new hatchet framing, continuous pick stroke and independent torch choice. The player prefers Heave for the torch for now. Crosscut remains available only for historical checks. Return to the F1 trial for player review, moving and obstructed swings, transient allocation data and CPU, GPU and memory comparisons before promotion. Preserve the [sliding grip](../issues/h01-world-controls/README.md#sliding-grip) axe, original pick sounds and [earlier evidence](../issues/h01-world-controls/README.md#melee-swing-candidates). World equipment and mining stay unchanged.

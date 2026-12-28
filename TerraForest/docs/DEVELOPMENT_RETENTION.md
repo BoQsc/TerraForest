@@ -1,5 +1,76 @@
 ## Player views and H01
 
+The camera-relative hand comparison has 2 MiB above 4,500,064,393
+report bytes for temporary isolated `infected_civilian` checks with
+`--civilian-surfaces-hands` or its `-base`, `-sheet`, `-contact` and
+`-third` variants. Reserve 96 KiB per check and 512 KiB per JPEG.
+Hold scratch and cache at measured use, with no build or saved world.
+Pin receipts through review, then use player log retention.
+
+The split-camera and full-body pickaxe comparison shares 10 MiB above
+4,487,724,854 report bytes. Only temporary isolated `infected_civilian`
+with `--civilian-surfaces-body`, `-base`, `-depth`, `-sheet`, `-depth-sheet`
+or `-film` qualifies.
+Reserve 96 KiB per check, plus 544 KiB per sheet or 3,008 KiB per replay
+(768 KiB for earlier sheets and 4,096 KiB for the initial replay).
+Exclude only 1,999,486 bytes in the
+nine separately funded block-capacity checks from 20261228T152058549800Z
+through 152447683790Z, excluding all civilian checks in that time range
+from the building subtotal.
+Pin the receipts through review, then use player log retention. The
+body check has no scratch, compilation or world output. Account for the
+concurrent block-capacity build under its existing limits of 256 MiB above
+2,602,579,680 scratch bytes and 192 MiB above 4,411,254,360 cache bytes.
+Neither build limit increases for this test.
+
+The three first-person crouch candidates share a separate 10 MiB above
+4,475,074,798 report bytes. Only temporary isolated `infected_civilian`
+with `--civilian-surfaces-crouch-poses` and its `-base`, `-pick`, `-axe`
+and `-film` variants qualify. Reserve 96 KiB per check plus 960 KiB
+for either paired JPEG or 2,160 KiB for the in-memory encoded MP4.
+The first MP4 used a 4,608 KiB reservation within the same allowance.
+No new worlds, scratch or compilation. Count concurrent Town & Yard
+work separately, including the already built cache measured at
+4,411,254,360 bytes. Exclude only the separately funded 24,215,302 bytes
+of building_contract_cache/20261228T144706249648Z from the 2,578,364,378
+scratch ceiling. The crouch study writes no files there.
+Exclude the five concurrent Town & Yard receipts dated 20261228 at
+143826749417Z, 143951615991Z, 144504028084Z, 144545635226Z and
+145109308001Z, measured together at 2,633,177 report bytes.
+The crouch allowance remains 10 MiB in total.
+Keep the comparison receipts pinned through review, then use the
+existing player capture retention.
+
+The approved crouched tool and camera checks reserve up to 4 MiB above
+4,460,256,560 report bytes. Only isolated temporary `infected_civilian`
+with `--civilian-surfaces-crouch`, `--civilian-surfaces-crouch-sheet`
+or `--civilian-surfaces-crouch-view` qualifies. Reserve 96 KiB per receipt
+and 512 KiB for `crouch-tools.jpg` in sheet mode or `crouch-look-down.jpg`
+in view mode. No new worlds or scratch above 2,578,364,378 bytes.
+Pin through comparison, then use player log retention.
+The approved separate accounting excludes only the 32 concurrent
+`town_yard_buildings --building-pairs` JPEGs in 20261228T141658272015Z,
+measured at 11,533,407 bytes. The crouch series still has 4 MiB total.
+
+The approved material contact comparison reserves 3 MiB above
+4,450,890,387 report bytes. No new worlds or scratch above 2,578,364,378
+bytes. Only isolated `infected_civilian` runs with `--civilian-surfaces`,
+`-before`, `-drive`, `-sheet`, `-repeat` or `-repeat-sheet` qualify. Reserve
+96 KiB per receipt and 512 KiB extra for `surfaces.jpg` or `repeat.jpg`
+in the two sheet modes. Pin through review, then
+use player log retention.
+
+The player approved separate accounting for concurrent city reports.
+The 2026-12-28 receipts at 131135886750Z, 131341231826Z and
+132349027963Z account for 1,834,514, 40,376 and 989,886 bytes. The
+city adjustment is fixed at their measured total of 2,864,776 bytes.
+The nine Town & Yard JPEGs from 135722179084Z and the three verification
+JPEGs from 135943388532Z account for 3,316,561 and 1,122,915 bytes under
+the approved pack comparison above. Only these measured images are
+excluded for those runs. The unchanged 3 MiB contact limit
+includes all material contact attempts, the original and
+revised sheets and the follow-up repeat and body contact checks.
+
 The approved pickaxe downswing checks reserve up to 2 MiB above
 4,438,040,432 report bytes, no scratch growth above 2,578,364,378
 bytes and no new worlds. Isolated `infected_civilian` runs with

@@ -16,6 +16,14 @@ var infected
 var handling
 var pick:RefCounted
 var quarry:Node3D
+const Contact = Motion.Contact
+var material_contacts := "--material-contact" in OS.get_cmdline_user_args()
+var body_study := "--body-study" in OS.get_cmdline_user_args()
+var steady_hands := body_study
+var single_pass_arms := "--single-pass-arms" in OS.get_cmdline_user_args()
+var _arm_pass:Node
+var _arm_shadows:Array[MeshInstance3D]
+var _held_strike := -1
 var pick_trial := true
 var long_axe := false
 var moving_grip := false
@@ -32,8 +40,51 @@ var upright_zombie := true
 var _bench_before := false
 var _round_pending := false
 
+func _sync_foreground() -> void:
+	if not _arm_pass:
+		super._sync_foreground()
+		return
+	var wanted:bool = _foreground.wanted()
+	var separate:bool = body_study and infected!=null and wanted
+	_foreground.sync(wanted and not separate,_arm_pass.Meshes.ARM_LAYER if separate else 0)
+	if separate:_sync_arm_shadows(_foreground.arm_meshes())
+	elif _arm_pass.overlay_active:
+		for caster in _arm_shadows:caster.hide()
+	_arm_pass.set_layer(view,separate)
+	if separate:_arm_pass.sync_camera(view)
+
+# The world camera no longer sees the arm layer, even during its shadow
+# pass. Keep shadow-only instances outside the tracked equipment tree.
+# They share the original geometry and follow the same wrist and grip.
+func _sync_arm_shadows(sources:Array[MeshInstance3D]) -> void:
+	while _arm_shadows.size()<sources.size():
+		var child := MeshInstance3D.new()
+		child.layers = _arm_pass.Meshes.BODY_LAYER
+		child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		_arm_pass.add_child(child)
+		_arm_shadows.append(child)
+	for i in _arm_shadows.size():
+		var caster := _arm_shadows[i]
+		if i>=sources.size():
+			caster.hide()
+			caster.mesh = null
+			continue
+		var source := sources[i]
+		caster.visible = source.mesh!=null and source.is_visible_in_tree() and source.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if not caster.visible:continue
+		if caster.mesh!=source.mesh:
+			caster.mesh=source.mesh
+			caster.material_override=source.material_override
+		caster.global_transform=source.global_transform
+		for shape in source.get_blend_shape_count():
+			caster.set_blend_shape_value(shape,source.get_blend_shape_value(shape))
+		for key in [&"joint_turn",&"joint_end",&"sleeve_root"]:
+			var value:Variant = source.get_instance_shader_parameter(key)
+			if value!=null:caster.set_instance_shader_parameter(key,value)
+
 func _ready()->void:
 	super._ready()
+	body.stable_view_arms=steady_hands
 	if study_gait:body.crouch_pose=preload("crouch.gd").new(body.parts)
 	if interactive:mount_belt()
 	if interactive and "--zombie-a" in OS.get_cmdline_user_args():
@@ -52,7 +103,7 @@ func _ready()->void:
 		await get_tree().physics_frame
 		await get_tree().physics_frame
 		if grounded and infected:
-			if "--pickaxe" in OS.get_cmdline_user_args():
+			if material_contacts or "--pickaxe" in OS.get_cmdline_user_args():
 				_pick_preset()
 				character.look_yaw = PI-.51
 				character.look_pitch = -.388
@@ -68,7 +119,8 @@ func _ready()->void:
 				print("Lab preset: ",handling.NAMES[handling.style]," voice=",infected.voice!=null,
 					" first_person=",not character.third," hands=",character.hands,
 					" item=",character.held_item," belt=",belt!=null," paused=",paused,
-					" swing=",_motion.arc.style if _motion.arc else 0," sliding=",moving_grip)
+					" swing=",_motion.arc.style if _motion.arc else 0," sliding=",moving_grip,
+					" steady_hands=",body.using_view_arms()," single_pass=",single_pass_arms)
 		if infected:
 			print("Zombie A lab ready, state=",infected.STATES[infected.state]," HP=",infected.hp)
 		return
@@ -100,6 +152,7 @@ func _cancel_supply()->void:
 	if supplies and character.action_presenter():character.action_presenter().cancel()
 
 func switch_rack()->void:
+	_held_strike = -1
 	if not belt:return
 	long_axe = false
 	if pick:pick.release(character)
@@ -132,6 +185,7 @@ func _equip_sample(item:int)->void:
 
 func _select_sample(index:int)->void:
 	if index<0:return
+	_held_strike = -1
 	long_axe = false
 	if pick:pick.release(character)
 	if handling: handling.clear(self)
@@ -165,6 +219,9 @@ func belt_input(event:InputEvent)->bool:
 	return false
 
 func _input(event:InputEvent)->void:
+	# Release is valid even when a menu or focus change released the mouse.
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+		strike_button(false)
 	if event is InputEventKey and not event.pressed and (event.physical_keycode if event.physical_keycode else event.keycode)==KEY_L:
 		_motion.release()
 	if interactive and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and belt_input(event):return
@@ -179,9 +236,7 @@ func _input(event:InputEvent)->void:
 			if supplies and character.held_item:
 				if not character.action_presenter().begin_use(1,character.held_item):
 					say("Wait for the current gesture or finish climbing or swimming")
-			elif character.held_item and _can_use() and body.gripping:
-				request_tool_strike()
-			else:request_straight()
+			else:strike_button(true)
 			return
 		if event.button_index==MOUSE_BUTTON_RIGHT:
 			if handling and handling.style and not character.held_item and not character.third:
@@ -196,12 +251,42 @@ func _input(event:InputEvent)->void:
 			return
 	super._input(event)
 
+func strike_button(pressed:bool) -> void:
+	_held_strike = -1
+	if not pressed or paused:return
+	var item:int = character.held_item
+	if item and _can_use() and body.gripping:request_tool_strike()
+	else:request_straight()
+	# A held press belongs to this item and this encounter. Bucket use,
+	# placement, shoving and supply actions remain single gestures.
+	if supplies or not material_contacts or not infected or infected.player_hp<=0:return
+	if (item==0 or Motion.SWING.has(item)) and (_motion.active or _punch.active or
+			(handling and handling.busy() and (handling.carrying or not handling.pushing))):
+		_held_strike = item
+
+func _repeat_strike() -> void:
+	if paused or supplies or _held_strike!=character.held_item or not infected or infected.player_hp<=0 \
+			or player.swimming or player.climbing or (not character.third and not character.hands):
+		_held_strike = -1
+		return
+	if _motion.active or _punch.active or (handling and handling.busy()):return
+	strike_button(true)
+
 func request_tool_strike()->void:
 	if paused or _motion.active or not character.held_item or not _can_use() or not body.gripping:return
 	if handling and handling.can_chop(self):handling.chop(self)
 	else:
 		_motion.start(character,false)
-		if pick and pick.mounted and _motion.kind==Motion.Action.STRIKE:pick.begin(character)
+		if pick and pick.mounted and _motion.kind==Motion.Action.STRIKE:
+			pick.begin(character)
+			if pick.full_body:
+				# Preview the surface for the swing arc. Only resolve_contact
+				# at the physics mark can apply actual damage or feedback.
+				var start:Vector3 = player.global_position+Vector3.UP*eye_actual
+				var ray:Vector3 = -(player.global_basis*Basis(Vector3.RIGHT,character.look_pitch)).z
+				var target:Dictionary = quarry.probe(start,ray,1)
+				var sample:bool = not target.is_empty() and (target.collider==quarry.solid or target.collider==quarry.post)
+				pick.strike_goal = player.to_local(target.position) if sample else Vector3.ZERO
 		if _motion.kind==Motion.Action.STRIKE:_prepare_melee()
 
 func _prepare_melee() -> void:
@@ -209,20 +294,50 @@ func _prepare_melee() -> void:
 	if not handling:handling = preload("unarmed_study.gd").new()
 	handling.begin_regular(self)
 
+func _mount_samples() -> void:
+	if quarry:return
+	quarry = preload("pick_stone.gd").new()
+	quarry.live = interactive
+	quarry.work_ray.exclude = [player.get_rid()]
+	quarry.work_ray.collision_mask = 1 | (infected.Physical.LAYER if material_contacts else 0)
+	quarry.materials = material_contacts
+	add_child(quarry)
+
+# Called once at each gesture's contact mark. Limit the body sweep to the
+# first solid surface. Only the winner may play effects or spend durability.
+func resolve_contact(item:int,hand:=0.,hatchet:=false) -> int:
+	if not infected or infected.player_hp<=0:return Contact.AIR
+	var origin:Vector3 = player.global_position+Vector3.UP*eye_actual
+	var aim:Vector3 = -(player.global_basis*Basis(Vector3.RIGHT,character.look_pitch)).z
+	var hit:Dictionary = {}
+	var limit := INF
+	if quarry and (material_contacts or item==1):
+		hit = quarry.probe(origin,aim,item)
+		if not hit.is_empty():limit = origin.distance_to(hit.position)
+	if material_contacts and infected.ragdoll:
+		if infected.strike_body(self,hit,limit,aim,item!=0):return Contact.FLESH
+	elif infected.melee_target(self,origin,aim,limit,item!=0,hand,hatchet):
+		return Contact.FLESH
+	if not hit.is_empty():
+		var surface:int = quarry.contact(self,hit,item)
+		if surface!=Contact.AIR:
+			if handling and (item!=1 or not pick or not pick.mounted):handling.surface_hit(item)
+			return surface
+	infected.message("Out of reach or off target")
+	return Contact.AIR
+
 func _fit_pick() -> void:
+	var back:bool = body_study and material_contacts and moving_grip and character.held_item==1 and third_ready()
 	var enabled:bool = pick_trial and handling and handling.style==2 and (character.held_item==1 or (long_axe and character.held_item==2)) \
-		and not character.third and body.local_view and body.gripping and character.hands \
-		and body.reach>=.999 and not player.swimming and not player.climbing
+		and (back or (not character.third and body.local_view and character.hands and body.reach>=.999)) \
+		and body.gripping and not player.swimming and not player.climbing
 	if enabled and not _motion.active:
 		if not pick:
 			pick = preload("pickaxe.gd").new()
 			if moving_grip:
 				pick.haft = preload("haft.gd").new()
 				pick.haft.previous = archive_swings
-		if not quarry:
-			quarry = preload("pick_stone.gd").new()
-			quarry.live = interactive
-			add_child(quarry)
+		_mount_samples()
 		if not pick.mounted:
 			if pick.haft:
 				pick.haft.drive_pick = not (long_axe or archive_swings or prior_drive)
@@ -251,6 +366,7 @@ func warp(index:int)->void:
 	super.warp(index)
 
 func pause_lab(value:bool)->void:
+	if value:_held_strike = -1
 	if quarry:
 		for sound in quarry.sounds:sound.stream_paused = value
 	if infected and infected.ragdoll: infected.ragdoll.pause(value)
@@ -264,6 +380,7 @@ func pause_lab(value:bool)->void:
 func advance(dt:float,dir:Vector3,fast:bool,jump:bool,low:bool)->void:
 	if infected and _round_pending:
 		_round_pending = false
+		_held_strike = -1
 		if quarry:quarry.restore()
 		if pick:pick.release(character)
 		if handling: handling.select(self,handling.style)
@@ -285,6 +402,7 @@ func advance(dt:float,dir:Vector3,fast:bool,jump:bool,low:bool)->void:
 	super.advance(dt,dir,fast,jump,low)
 	if infected:
 		if pick or character.held_item==1 or long_axe:_fit_pick()
+		if _held_strike>=0:_repeat_strike()
 		if handling: handling.tick(self,dt)
 		if pick and pick.mounted:pick.drive_tick(character,dt)
 		infected.player_action(self,dt)
@@ -323,6 +441,7 @@ func request_straight()->void:
 		say("Right straight   /   Give your arm room to extend")
 
 func request_shove()->void:
+	_held_strike = -1
 	if paused or not handling or not handling.style:return
 	if _can_punch():handling.start(self,true)
 	else:say("Empty hands   /   F to raise   /   V for first person")
@@ -355,6 +474,20 @@ func command(key:int) -> void:
 			return
 		if infected:
 			match key:
+				KEY_F9:
+					if not material_contacts or not body.crouch_pose:return
+					if character.third or not body.human:
+						say("Select the first-person survivor with the fitted body")
+						return
+					if _punch.active or _motion.active or (handling and handling.busy()):
+						say("Finish the movement before changing crouch")
+						return
+					var trial = body.crouch_pose
+					body.select_crouch((trial.choice+1)%(trial.NAMES.size() if trial.working else trial.Stance.WORKING))
+					presentation.invalidate_pose()
+					say("Crouch   "+trial.NAMES[trial.choice])
+					refresh_readouts()
+					return
 				KEY_F6,KEY_F7,KEY_F8:
 					if not infected.impact or character.third or not body.human or not character.hands or supplies:
 						say("Select the first-person survivor with hands and the tool rack")
@@ -366,6 +499,7 @@ func command(key:int) -> void:
 					if handling.style!=2:handling.select(self,2)
 					if not _motion.arc:
 						_motion.arc = preload("swing_arc.gd").new()
+						_motion.arc.align_tools = material_contacts
 						_motion.arc.previous = archive_swings
 						if not archive_swings and key!=KEY_F6 and character.held_item==6:
 							_motion.arc.select(_torch_choice)
@@ -529,6 +663,9 @@ func refresh_readouts() -> void:
 			if wounds.leg_hits>0: leg_status = "   Legs down" if wounds.leg_hits>1 else ("   Left limp" if infected.gait.bad_leg<0. else "   Right limp")
 			hud.text += "\n[ / ]   Legs L / R     , / .   Arms L / R"+arm_status+leg_status
 		hud.text += "\nT   Restart     F1   Leave     V   View     H   HUD     Esc   Pause"
+		if material_contacts and quarry:
+			hud.text += "\nGranite   %d / 60     Timber   %d / 60" % [quarry.remaining,quarry.timber]
+			if body.crouch_pose:hud.text += "     F9   Crouch   /   "+body.crouch_pose.NAMES[body.crouch_pose.choice]
 		if paused: hud.text += "\nPaused     Click or press Esc to resume"
 		elif not infected.note.is_empty(): hud.text += "\n"+infected.note
 		elif toast_time > 0.: hud.text += "\n"+toast
@@ -581,6 +718,15 @@ func _start_encounter() -> void:
 	travel = -1
 	toast_time = 0.
 	infected = opponent
+	body.fit_view_vest = material_contacts
+	if body.crouch_pose:
+		body.crouch_pose.working = body_study and material_contacts
+		if body.crouch_pose.working:body.select_crouch(body.crouch_pose.Stance.WORKING)
+	if body_study and not single_pass_arms and material_contacts and _foreground and not _arm_pass:
+		_arm_pass = load("res://addons/player_runtime/first_person_view.gd").new()
+		add_child(_arm_pass)
+		_arm_pass.prepare_layer(self)
+	if material_contacts:_mount_samples()
 	_round_pending = true
 	refresh_readouts()
 
@@ -617,6 +763,10 @@ func _toggle_voice() -> void:
 	refresh_readouts()
 
 func _leave_encounter() -> void:
+	_held_strike = -1
+	if body.crouch_pose:body.crouch_pose.working = false
+	body.select_crouch(0)
+	body.fit_view_vest = false
 	_torch_choice = 3
 	_rack_choice = 0
 	moving_grip = false

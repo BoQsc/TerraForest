@@ -54,8 +54,7 @@ func run(owner:SceneTree,yard:Node,cost:RefCounted) -> void:
 	# Repeat identical geology, occlusion, fracture and draw work for the
 	# one-handed control. This target exists only in this test and F1 B.
 	if before:
-		yard.quarry = preload("../addons/addon_character_calibration/anatomy/pick_stone.gd").new()
-		yard.add_child(yard.quarry)
+		yard._mount_samples()
 	yard._select_sample(1)
 	await suite.practice(yard,38)
 	print("PICK equip bytes=",OS.get_static_memory_usage()-memory," objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects)
@@ -130,8 +129,6 @@ func run(owner:SceneTree,yard:Node,cost:RefCounted) -> void:
 		cost.begin_tick()
 		if i in ATTEMPTS:yard.request_tool_strike()
 		yard._physics_process(DT)
-		if before and i-50 in ATTEMPTS and not yard._motion.resisted:
-			yard._motion.resisted = yard.quarry.strike(yard)
 		yard.character.present(1.,DT)
 		yard.animate_hands(DT)
 		cost.end_tick()

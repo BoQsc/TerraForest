@@ -1,5 +1,45 @@
 # Character calibration source
 
+The first-person arm reference and matched stance checks are original
+TerraForest work with OpenAI Codex. New code is 0BSD and the test
+choreography in `tests/pick_drive.gd` is CC0-1.0. The comparison uses the
+existing gestures, fitted hands, clothing, equipment and impact effects.
+
+TerraForest contributors with OpenAI Codex authored the working crouch,
+two-handed full-body pickaxe movement and paired view choreography in
+`anatomy/crouch.gd`, `anatomy/pickaxe.gd` and `tests/pick_drive.gd` as
+original CC0-1.0 motion data. New code is 0BSD. The trial reuses the
+existing arm renderer, fitted survivor, sliding grips, pickaxe and
+material sounds under their existing terms. No new external assets.
+
+TerraForest contributors with OpenAI Codex authored the three experimental
+first-person stances in `anatomy/crouch.gd` and the paired camera choreography
+in `tests/pick_drive.gd` as CC0-1.0 motion data. New code is 0BSD. The
+comparison uses the existing survivor and both tools under their existing terms.
+
+TerraForest contributors with OpenAI Codex authored the material contact
+trial. The log, splinters, sparks and four synthesized contact sounds
+in `anatomy/pick_stone.gd`, rebound motion and `tests/pick_drive.gd`
+comparison choreography are original CC0-1.0 material. Code is 0BSD.
+The existing granite, wood and stone damage table, tool models, hand
+fits, pick sounds and Zombie A vocals retain their existing terms.
+
+The material trial also plays the project's existing [Stillwood recordings](../stillwood/NOTICE.txt)
+from `addons/stillwood/library.res`. It reuses the CC0-1.0 `work/chop`,
+`work/beam` and `work/hammer` groups. The chop skips the
+first 228 ms in memory to align the cut with contact. Synthesized timber
+sounds remain available if the bank is missing or incompatible.
+The held stroke and body impact
+checks use original TerraForest choreography with OpenAI Codex (CC0-1.0)
+and 0BSD code.
+
+The [timber break](anatomy/foley/NOTICE.txt) combines a new OpenAI Sound
+recording of a broken post with the project's CC0-1.0 pine impact,
+kindling snap, tree fall and beam recordings. The [edit](../../authoring/lab_survivor/timber/cut.py)
+renders a 1.4 s, 48 kHz mono WAV with room for the tool impact at the start.
+The original prompt, source hashes and master are under
+`authoring/lab_survivor/timber`. The lab uses the rendered WAV directly.
+
 The F8 pickaxe downswing, shorter shoulder release, unopposed recovery,
 impact timing and `tests/pick_drive.gd` choreography are original TerraForest work with
 OpenAI Codex. The code is 0BSD and the motion is CC0-1.0. The lift,

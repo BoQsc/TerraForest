@@ -70,9 +70,16 @@ func land(foe:CharacterBody3D,strength:=1.,eye_height:=0.) -> void:
 	_point = hit.point
 	_depth = .134 if head else (.19 if trunk else .085)
 	_bound = .16 if head or trunk else .037
+	# Ragdoll queries give the outer skin directly. Keep the spray on
+	# that part even if this stroke wakes a sleeping link.
+	if hit.on_body:
+		_depth = .021
+		_bound = .024
 	bursts += 1
-	_flight.set_shader_parameter("strength",strength*(1. if head else (.82 if trunk else .69)))
-	_flight.set_shader_parameter("stroke",hit.impulse.normalized())
+	_flight.set_shader_parameter("strength",strength*(.88 if hit.on_body else (1. if head else (.82 if trunk else .69))))
+	var stroke:Vector3 = hit.impulse.normalized()
+	if hit.on_body:stroke = stroke.slide((foe.player.global_position+Vector3.UP*eye_height-_point).normalized())
+	_flight.set_shader_parameter("stroke",stroke)
 	_flight.set_shader_parameter("variation",float(bursts))
 	_flight.set_shader_parameter("age",0.)
 	age = 0.

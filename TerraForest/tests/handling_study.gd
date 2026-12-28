@@ -77,6 +77,34 @@ func run(owner:SceneTree,yard:Node,cost:RefCounted) -> void:
 		await range_check(yard,cost)
 		await interactions(yard)
 
+class TestHud extends Node:
+	var inventory:RefCounted
+	var progression:RefCounted
+	var reward_inbox:RefCounted
+	var survival:RefCounted
+	var active_slot := 0
+
+class SceneQuery extends Node3D:
+	var zombies
+	var world_attack
+	var structures := {"_models":{}}
+	var world_vehicle
+	func hit_identity(_body:Variant,_rid:RID) -> int:return 0
+	var ground_enabled := false
+	var terrain := {"backend":{"region_terrain":false}}
+	var wall := INF
+	var rays := 0
+	var equipped_tool := 0
+	var player:CharacterBody3D
+	var player_hud := TestHud.new()
+	var camera:Node3D
+	func raycast_scene(start:Vector3,end:Vector3,_mask:int,_exclude:Array) -> Dictionary:
+		rays += 1
+		if wall>start.distance_to(end):return {}
+		return {"position":start+Vector3.FORWARD*wall,"normal":Vector3.BACK}
+	func _terrain_pick(_a:Vector3,_b:Vector3) -> Dictionary:
+		return {}
+
 func all_melee(yard:Node,cost:RefCounted) -> void:
 	await suite.practice(yard,1)
 	yard.command(KEY_F4)

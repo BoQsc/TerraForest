@@ -297,7 +297,7 @@ func player_action(yard:Node,dt:float) -> void:
 	var tool = yard._motion
 	if not punch.active or punch.elapsed < yard.Straight.CONTACT: _swing_seen = false
 	if not tool.active or tool.elapsed < tool.contact: _tool_seen = false
-	if (hp <= 0 and not ragdoll) or player_hp <= 0: return
+	if player_hp <= 0: return
 	if impact:
 		var trial = yard.handling
 		impact.windup(player,yard.character.look_pitch,punch.active or tool.active or (trial and trial.busy() and (trial.carrying or not trial.pushing)),dt)
@@ -311,13 +311,17 @@ func player_action(yard:Node,dt:float) -> void:
 
 func _regular_contact(yard:Node,heavy:bool) -> void:
 	var before := hp
-	var landed := _melee(yard,heavy)
-	if not landed and heavy and yard.pick and yard.pick.mounted and not yard.pick.axe and yard.quarry.strike(yard):
-		yard.pick.response = yard.pick.STONE
-		yard._motion.resisted = true
-	elif landed and shared_melee and impact and hp<before:
+	var item:int = yard._motion.item if heavy else 0
+	var hit:int = yard.resolve_contact(item)
+	if hit==yard.Contact.STONE or hit==yard.Contact.WOOD:
+		if heavy:
+			yard._motion.resisted = true
+			yard._motion.hard_stop = hit==yard.Contact.STONE or item!=2
+			if yard.pick and yard.pick.mounted:
+				yard.pick.response = hit
+	elif hit==yard.Contact.FLESH and shared_melee and impact and (hp<before or impact.on_body):
 		if not yard.handling or not yard.handling.regular:yard._prepare_melee()
-		yard.handling.regular_hit(yard,yard._motion.item if heavy else 0)
+		yard.handling.regular_hit(yard,item)
 		if heavy and yard.pick and yard.pick.mounted:yard.pick.response = yard.pick.FLESH
 
 func _player_reach(yard:Node,heavy:bool,study:bool) -> float:
@@ -327,11 +331,27 @@ func _player_reach(yard:Node,heavy:bool,study:bool) -> float:
 		limit += player_reach_bonus
 	return limit
 
-func _melee(yard:Node,heavy:bool,hand:=0.,hatchet:=false) -> bool:
+# Test the actual moving link that won the same ray as the work samples.
+# Use the hand's work reach for a body at floor level. No health, injury,
+# voice or death state changes on this path.
+func strike_body(yard:Node,hit:Dictionary,distance:float,aim:Vector3,heavy:bool) -> bool:
+	if not impact or ragdoll.suspended or hit.is_empty():return false
+	var part = hit.collider
+	if not (part is Physical.Link) or part.get_parent()!=ragdoll:return false
+	if heavy and distance>_player_reach(yard,true,false):return false
+	var force := impact.strike(player,aim,heavy)
+	var bone:int = part.joint_id
+	ragdoll.push(bone,hit.position,force)
+	impact.bone = bone
+	impact.point = hit.position
+	impact.impulse = force
+	impact.on_body = true
+	message("Body struck")
+	return true
+
+func melee_target(yard:Node,origin:Vector3,aim:Vector3,limit:float,heavy:bool,hand:float,hatchet:bool) -> bool:
 	if player_hp<=0 or (hp<=0 and not ragdoll):return false
-	var origin:Vector3 = player.global_position+Vector3.UP*yard.eye_actual
-	var aim := -(player.global_basis*Basis(Vector3.RIGHT,yard.character.look_pitch)).z
-	var extent := _player_reach(yard,heavy,hand!=0. or hatchet)
+	var extent := minf(limit,_player_reach(yard,heavy,hand!=0. or hatchet))
 	var force := impact.strike(player,aim,heavy) if impact else Vector3.ZERO
 	if injury and injury.aimed_hit(self,origin,aim,extent,heavy,force): return true
 	for bone in [gait.joints.Head,gait.joints.Chest,gait.joints.Pelvis]:
@@ -363,13 +383,7 @@ func _melee(yard:Node,heavy:bool,hand:=0.,hatchet:=false) -> bool:
 					var action := "Punch" if not heavy else ("Hatchet" if yard.character.held_item==2 else "Swing")
 					message("%s   %s   %s" % [action,actor.get_bone_name(bone),note])
 			return true
-	message("Out of reach or off target")
 	return false
-
-# Only the action at the contact mark can deliver a hit.
-func try_fist(yard:Node,side:float) -> bool:
-	if not impact or hp<=0 or player_hp<=0:return false
-	return _melee(yard,false,side)
 
 func try_shove(yard:Node,push:float) -> bool:
 	if not pressure or not impact or hp<=0 or player_hp<=0 or injury.down>=0. or _retreat_time>0.:return false

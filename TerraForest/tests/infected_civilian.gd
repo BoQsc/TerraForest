@@ -17,6 +17,7 @@ var stage := SubViewport.new()
 var camera:Camera3D
 var args := OS.get_cmdline_user_args()
 var receipt := ""
+var pick_views := ""
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -34,6 +35,7 @@ func studio() -> void:
 
 func run() -> void:
 	for arg in args:
+		if arg.begins_with("--civilian-surfaces-body") or arg.begins_with("--civilian-surfaces-hands"):pick_views = arg
 		if arg.begins_with("--check-evidence-dir="): receipt = arg.get_slice("=", 1)
 	if receipt.is_empty() or "--temporary" not in args or "--isolated-render" not in args:
 		quit(2)
@@ -46,7 +48,17 @@ func run() -> void:
 			if not script_file or not script_file.can_instantiate():
 				quit(2)
 				return
-	if "--civilian-drive" in args or "--civilian-drive-before" in args or "--civilian-drive-sheet" in args:
+	if not pick_views.is_empty():
+		await yard_run(false,false,false,false,true,true,true)
+	elif "--civilian-surfaces-crouch" in args or "--civilian-surfaces-crouch-sheet" in args or "--civilian-surfaces-crouch-view" in args or \
+			"--civilian-surfaces-crouch-poses-base" in args or "--civilian-surfaces-crouch-poses" in args or \
+			"--civilian-surfaces-crouch-poses-pick" in args or "--civilian-surfaces-crouch-poses-axe" in args or "--civilian-surfaces-crouch-poses-film" in args:
+		await yard_run(false,false,false,false,true,true,true)
+	elif "--civilian-surfaces-repeat" in args or "--civilian-surfaces-repeat-sheet" in args:
+		await yard_run(false,false,false,false,true,true,true)
+	elif "--civilian-surfaces" in args or "--civilian-surfaces-before" in args or "--civilian-surfaces-sheet" in args or "--civilian-surfaces-drive" in args:
+		await yard_run(false,false,false,false,true,true,true)
+	elif "--civilian-drive" in args or "--civilian-drive-before" in args or "--civilian-drive-sheet" in args:
 		await yard_run(false,false,false,false,true,true,true)
 	elif "--civilian-flow" in args or "--civilian-flow-before" in args or "--civilian-flow-film" in args or "--civilian-flow-sheet" in args:
 		await yard_run(false,false,false,false,true,true,true)
@@ -655,6 +667,8 @@ func encode(frames:Array[PackedByteArray], encounter:=false, pcm:=PackedByteArra
 	if failures: return
 	var script := ProjectSettings.globalize_path("res://tools/encode_humanoid_motion.py")
 	var mode := "--encounter" if encounter else "--drag"
+	var stances := "--civilian-surfaces-crouch-poses-film" in args
+	if stances:mode = "--stances"
 	var handling := "--civilian-handling-film" in args
 	if handling:mode = "--handling"
 	var contact := "--civilian-handling-contact" in args
@@ -668,6 +682,9 @@ func encode(frames:Array[PackedByteArray], encounter:=false, pcm:=PackedByteArra
 		hatchet = true
 		mode = "--flow" if "--civilian-flow-film" in args else "--haft"
 	if detail:mode = "--hatchet-detail"
+	if "--civilian-surfaces-body-film" in args:
+		hatchet = true
+		mode = "--body"
 	var arcs := "--civilian-arc-film" in args
 	var rack := "--civilian-arc-tools" in args
 	if arcs or rack:
@@ -675,7 +692,7 @@ func encode(frames:Array[PackedByteArray], encounter:=false, pcm:=PackedByteArra
 		mode = "--arcs" if arcs else "--rack"
 	var expected := 180 if contact or short_chop else (540 if handling else (360 if encounter else 270))
 	if detail:expected = 72
-	if arcs:expected = 540
+	if arcs or stances:expected = 540
 	check(frames.size()==expected and (not (contact or hatchet) or pcm.size()==expected*1600),"motion frame count")
 	if failures:return
 	var encoder := OS.execute_with_pipe("py.exe",PackedStringArray(["-3","-B",script,mode]))
@@ -700,8 +717,10 @@ func encode(frames:Array[PackedByteArray], encounter:=false, pcm:=PackedByteArra
 	if hatchet:cap = 1152 if short_chop else 3456
 	if mode=="--haft":cap = 2400
 	if mode=="--flow":cap = 768
+	if mode=="--body":cap = 3008
 	if detail:cap = 152
 	if arcs or rack:cap = 4224 if arcs else 3328
+	if stances:cap = 2160
 	check(size > 0 and size <= cap*1024, "encoded size")
 	var video := PackedByteArray()
 	while not failures and video.size() < size:
@@ -728,6 +747,8 @@ func encode(frames:Array[PackedByteArray], encounter:=false, pcm:=PackedByteArra
 	if "--civilian-haft-film" in args:name = "haft.mp4"
 	if "--civilian-flow-film" in args:name = "handling-flow.mp4"
 	if arcs or rack:name = "swings.mp4" if arcs else "rack.mp4"
+	if stances:name = "crouch-poses.mp4"
+	if mode=="--body":name = "pick-views.mp4"
 	var out := FileAccess.open(receipt.path_join(name),FileAccess.WRITE)
 	check(out != null and out.store_buffer(video),"write video")
 	print("MOTION frames=",frames.size()," bytes=",size)
@@ -824,6 +845,7 @@ func yard_run(turns:=false,limbs:=false,forces:=false,closeup:=false,weight:=fal
 				return
 	stage.size = Vector2i(1056,704) if film_mode else Vector2i(640,480)
 	if handling: stage.size = Vector2i(1080,720) if "--civilian-handling-film" in args else Vector2i(720,480)
+	if "--civilian-surfaces-crouch-view" in args:stage.size = Vector2i(1920,1080)
 	if "--civilian-handling-contact" in args or "--civilian-hatchet-contact" in args:stage.size = Vector2i(960,640)
 	if "--civilian-hatchet-film" in args or "--civilian-voice-film" in args or "--civilian-pick-film" in args:stage.size = Vector2i(1056,704)
 	if "--civilian-arc-film" in args:stage.size = Vector2i(960,640)
@@ -831,8 +853,14 @@ func yard_run(turns:=false,limbs:=false,forces:=false,closeup:=false,weight:=fal
 	if "--civilian-flow-film" in args:stage.size = Vector2i(720,480)
 	if "--civilian-arc-tools" in args:stage.size = Vector2i(528,352)
 	var yard = load(LAB+"yard.tscn").instantiate()
+	if not pick_views.is_empty():
+		var hands_trial := pick_views.begins_with("--civilian-surfaces-hands")
+		yard.steady_hands = hands_trial and not pick_views.ends_with("-base")
+		yard.single_pass_arms = hands_trial or "-depth" in pick_views
+		yard.body_study = hands_trial or not pick_views.ends_with("-base")
 	# Keep previous studies on their respective reference performances.
 	for arg in args:
+		if arg.begins_with("--civilian-surfaces") and not arg.ends_with("-before"):yard.material_contacts = true
 		if arg.begins_with("--civilian-flow"):yard.prior_drive = true
 		if arg.begins_with("--civilian-arc") or arg.begins_with("--civilian-haft"):
 			yard.archive_swings = true
@@ -889,7 +917,7 @@ func yard_run(turns:=false,limbs:=false,forces:=false,closeup:=false,weight:=fal
 			if arg.begins_with("--civilian-arc"):path = "res://tests/swing_study.gd"
 			if arg.begins_with("--civilian-haft"):path = "res://tests/haft_study.gd"
 			if arg.begins_with("--civilian-flow"):path = "res://tests/flow_study.gd"
-			if arg.begins_with("--civilian-drive"):path = "res://tests/pick_drive.gd"
+			if arg.begins_with("--civilian-drive") or arg.begins_with("--civilian-surfaces"):path = "res://tests/pick_drive.gd"
 		var script := load("res://tests/pickaxe_study.gd" if pick else path) as GDScript
 		check(script!=null and script.can_instantiate(),"handling check available")
 		if not failures: await script.new().run(self,yard,cost)

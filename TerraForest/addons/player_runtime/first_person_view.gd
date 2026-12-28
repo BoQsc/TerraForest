@@ -23,12 +23,25 @@ func prepare(world:Node)->void:
 	game=world
 	original_arm_mask=game.camera.cull_mask&Meshes.ARM_LAYER
 	meshes=Meshes.new();meshes.prepare(game.tool_view)
+	prepare_layer(world)
+	var value:=true
+	if can_persist():
+		var config:=ConfigFile.new()
+		if config.load(settings_path)==OK:
+			value=bool(config.get_value("camera","first_person_protection",true))
+			shadows_enabled=bool(config.get_value("camera","first_person_detailed_shadows",false))
+	set_enabled(value,false)
+	RenderingServer.frame_pre_draw.connect(update)
+
+# The calibration yard already tracks its own first-person parts. It can
+# borrow just the same camera pass without a world, menu or saved preference.
+func prepare_layer(host:Node3D)->void:
 	viewport=SubViewport.new();viewport.name="FirstPersonRender"
 	viewport.transparent_bg=true;viewport.gui_disable_input=true;viewport.handle_input_locally=false
 	viewport.audio_listener_enable_3d=false;viewport.audio_listener_enable_2d=false
 	viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	viewport.use_occlusion_culling=false
-	viewport.world_3d=game.get_world_3d();add_child(viewport)
+	viewport.world_3d=host.get_world_3d();add_child(viewport)
 	camera=Camera3D.new();camera.name="FirstPersonCamera";camera.cull_mask=Meshes.ARM_LAYER
 	viewport.add_child(camera);camera.make_current()
 	shadows.view=camera;shadows.lights=lights
@@ -36,16 +49,8 @@ func prepare(world:Node)->void:
 	image=TextureRect.new();image.name="HandsAndTool";image.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;image.texture=viewport.get_texture()
 	canvas.add_child(image);canvas.hide()
-	var value:=true
-	if can_persist():
-		var config:=ConfigFile.new()
-		if config.load(settings_path)==OK:
-			value=bool(config.get_value("camera","first_person_protection",true))
-			shadows_enabled=bool(config.get_value("camera","first_person_detailed_shadows",false))
-	for light:Node in game.get_tree().root.find_children("*","Light3D",true,false):register_light(light.get_instance_id())
-	game.get_tree().node_added.connect(node_added)
-	set_enabled(value,false)
-	RenderingServer.frame_pre_draw.connect(update)
+	for light:Node in get_tree().root.find_children("*","Light3D",true,false):register_light(light.get_instance_id())
+	get_tree().node_added.connect(node_added)
 
 func can_persist()->bool:
 	return not settings_path.is_empty() and is_instance_valid(game) and not game.temporary_world and not ProjectSettings.get_setting("terraforest/offscreen_session",false)
@@ -125,6 +130,13 @@ func update()->void:
 		var layer:=Meshes.ARM_LAYER if overlay else Meshes.BODY_LAYER
 		parts.sync(wanted and not overlay,layer if wanted else 0)
 	active=wanted
+	set_layer(eye,overlay)
+	if not active:return
+	if original:meshes.sync()
+	elif not overlay:return
+	sync_camera(eye)
+
+func set_layer(eye:Camera3D,overlay:bool)->void:
 	if overlay!=overlay_active:
 		overlay_active=overlay;canvas.visible=overlay
 		viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS if overlay else SubViewport.UPDATE_DISABLED
@@ -135,11 +147,8 @@ func update()->void:
 		eye.cull_mask&=~Meshes.ARM_LAYER
 	elif not overlay and _masked_eye:_restore_eye()
 	shadows.set_active(overlay)
-	if not active:return
-	if original:meshes.sync()
-	# Separate arm meshes already draw in the mounted eye's normal pass.
-	# Synchronize the extra camera on the first frame that actually uses it.
-	elif not overlay:return
+
+func sync_camera(eye:Camera3D)->void:
 	var parent_view:Viewport=eye.get_viewport()
 	var dimensions:=Vector2i(parent_view.get_visible_rect().size)
 	if dimensions.x<2 or dimensions.y<2:return

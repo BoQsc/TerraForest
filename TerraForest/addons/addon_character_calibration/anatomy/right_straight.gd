@@ -232,7 +232,7 @@ func sample(body:Node3D,eye:Transform3D,dt:float)->void:
 	var twist:=Transform3D(turn,pivot-turn*pivot)
 	var chest:Node3D=body.parts.Torso
 	chest.transform=twist*chest.transform
-	var optical:=Figure.level_shoulder(body.arm_state.x)-eye.origin-centre
+	var optical:Vector3=body.arm_reference(eye)-centre
 	var left:=twist*(centre-HALF)
 	var right:=twist*(centre+HALF)
 	var support:Node3D=body.parts.HandL
@@ -241,7 +241,7 @@ func sample(body:Node3D,eye:Transform3D,dt:float)->void:
 	guard=socket+(guard-socket).limit_length(Figure.S.ARM+Figure.S.FOREARM-.001)
 	var left_pole:=Vector3(-1.,.11,.32) if _profile else Vector3(-.51,-1.,.78)
 	var joint:=eye*Figure.hinge(socket,guard,left_pole,Figure.S.ARM,Figure.S.FOREARM)
-	body.bone("UpperArmL",Figure.sleeve_anchor(left,joint),joint)
+	body.bone("UpperArmL",eye*socket if body.using_view_arms() else Figure.sleeve_anchor(left,joint),joint)
 	body.bone("ForearmL",joint,eye*guard)
 	support.transform=Transform3D(support.basis*Basis(Vector3.UP,.10*brace),eye*guard)
 
@@ -252,7 +252,7 @@ func sample(body:Node3D,eye:Transform3D,dt:float)->void:
 	pole.y-=.14*load_back+.20*settle
 	var bend:=Figure.hinge(top,wrist,pole,Figure.S.ARM,Figure.S.FOREARM)
 	var elbow:=eye*bend
-	body.bone("UpperArmR",Figure.sleeve_anchor(right,elbow),elbow)
+	body.bone("UpperArmR",eye*top if body.using_view_arms() else Figure.sleeve_anchor(right,elbow),elbow)
 	body.bone("ForearmR",elbow,eye*wrist)
 	# Stack the knuckles over the forearm through contact. The relaxed
 	# pose's wrist angle only returns as the fingers open.

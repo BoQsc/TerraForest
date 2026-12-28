@@ -131,7 +131,7 @@ func fit(visual:MeshInstance3D,span:float,action:String,draw:bool,id:int)->void:
 		# Tilt the page against curled fingertips. The thumb pad overlaps
 		# the near corner while the other hand can reach the free edge.
 		page_frame=Basis(Vector3.BACK,.12)*Basis(Vector3.LEFT,.32)
-		var book_trial:=id!=215 and OS.get_cmdline_user_args().has("--rest-grip")
+		var book_trial:=id!=215 and Hand.Rest.use_rest
 		if book_trial:page_frame=Basis(Vector3.BACK,.12)*Basis(Vector3.LEFT,.35055)*Basis(Vector3.BACK,.68)
 		axes=page_frame*FACE
 		if id!=215:axes.y*=.016/(scale*bounds.size.y)

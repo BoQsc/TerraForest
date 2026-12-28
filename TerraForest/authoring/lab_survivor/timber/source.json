@@ -1,0 +1,14 @@
+{
+  "creator": "TerraForest contributors, AI-assisted",
+  "source": "Original text-only wood foley generated with OpenAI Sound, 2026-12-28",
+  "license": "CC0-1.0 to extent held, see addons/addon_character_calibration/anatomy/foley/NOTICE.txt",
+  "prompt": "Single isolated close-up game foley sound effect. A thick dry wooden post suddenly breaks apart under the last axe blow, heard at arm's length. At the very start, one strong deep hollow wood CRACK with a sharp crisp woody snap. Immediately a short coarse rip and crunch of wood fibers splitting lengthwise into chunky pieces. Several uneven solid wooden chunks tumble and clonk onto hard dry ground, a few light splinters scatter and tick to rest by 1.55 seconds. Very tactile, punchy, weighty and realistic. Clean dry studio recording with a natural fading tail to silence. Only the sound of wood breaking and the pieces falling. No swing, no repeated chopping, no metallic ring, no room reverb, no ambience, no voices or music.",
+  "seconds": 1.9,
+  "sha256": {
+    "post.wav": "88fd5da5de1a6c48871e422841192a51a005580030ded5d2fd35cbc9e4e1ec10",
+    "strike/pine-01.wav": "83a35b619b8e192965f03229c7fa1c9aab3ea6f0d3f90fd2481104a03ad3639f",
+    "work/snap-03.wav": "8cccf16a228eec7b003e44f0a3a1d0db85b65cbefa2ab7a8a1e3d959e7b170f6",
+    "work/fall-01.wav": "14270153f6cd2b2702d6d7157154486b506ab1578eddb16d58998444295076e0",
+    "work/beam-01.wav": "c7950fcf185ceda0b8d8d055d1cb50e578a811effc34fef72d49c9e03d618d1b"
+  }
+}

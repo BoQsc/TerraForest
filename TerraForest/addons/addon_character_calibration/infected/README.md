@@ -8,6 +8,41 @@ GPU and memory comparisons below still need follow-up before promotion.
 The linked local reports are retained playtest evidence. Run the checks
 below to generate fresh reports in another checkout.
 
+### Working crouch and pickaxe
+
+The [paired camera study](../../../issues/h01-world-controls/README.md#working-crouch-and-pickaxe)
+is local to the standalone `res://addons/addon_character_calibration/yard.tscn`.
+Launch with `-- --zombie-a --grounded-voice --material-contact --body-study`.
+The yard starts paused with B Grounded, the sliding pickaxe and Working.
+Hold Ctrl, aim at the sample and press or hold the left button. Switch
+with V between swings to compare the eye and chase views. F9 changes
+the first-person stance only. F1 leaves the encounter. Add
+`--single-pass-arms` to keep the new stance and third-person movement
+with the old first-person depth protection. Omit `--body-study` for the
+original stance and generic third-person swing.
+
+The [camera-relative hand check](../../../issues/h01-world-controls/README.md#camera-relative-hands)
+uses the Working trial with `--single-pass-arms`. Compare the first-person
+grip before and after pressing Ctrl and looking down. Try a full miss
+over the floor, then a resisted blow against the stone. The eye height
+and hit ray follow the player. The hands, sleeves and held model follow
+one level reference pose across all first-person actions. V still uses
+the full-body swing. The switch affects this lab session only.
+
+The new pass follows equipped items. Only the sliding pickaxe has a new
+full-body stroke. This uses the fitted survivor's standard presentation.
+The F2 skeleton comparison, saved player, mining rules and world are unchanged.
+
+### First-person crouch comparison
+
+In the standalone material yard with `-- --zombie-a --grounded-voice --material-contact`,
+use the first-person survivor with the fitted body. Hold Ctrl and look down.
+Press F9 between swings to cycle Original → A Tactical → B Natural squat →
+C Survivor → Original. F9 keeps the selected tool. Use the pickaxe on 1
+or select the axe slot on 2 and press F7 for the long axe. The choice
+lasts until you leave the encounter. Moving blends back into the existing
+walk. See the [paired camera views and replay](../../../issues/h01-world-controls/README.md#first-person-crouch-comparison).
+
 The [isolated baseline check](../../../reports/checks/20261228T075105742030Z/console.log)
 ran the staged yard without the separate player rig and world changes.
 The 720 ticks reproduced the 1.643 m mean eye height, 1.67 m/s peak,
@@ -16,6 +51,65 @@ checks passed. The run used 701.68 million tick cycles, 265.625 ms of
 thread CPU, 111.21 ms of viewport CPU and 772.41 ms of GPU time, with
 87 net objects and a 265,232,776 byte Godot peak. The high GPU sample
 reinforces the need for another controlled comparison.
+
+## Material contacts
+
+Start the standalone yard with `-- --zombie-a --grounded-voice --material-contact`.
+Resume at the granite. The standing log is to its left when looking down
+the lane. Step closer for punches. Use **0** for empty hands, **1** for
+the pickaxe, **2** for the hatchet and **F7** to exchange it for the long
+axe. **3** through **6** cover hammer, assembly tool, shovel and torch.
+Tap **left mouse** for one attack or hold it to repeat after each full
+recovery. Release to finish the current swing. Pausing, losing focus,
+switching items and resetting the encounter cancel the repeat. **T**
+restores both samples and faces Zombie A. The targets are behind you
+after the reset.
+
+Each strike uses its own contact mark. The first solid surface limits
+the body sweep. One result drives resistance, sound and the target's
+response. A miss carries through. Wood cycles through Stillwood chops,
+taps or knocks. On the last hit, listen for a longer split and pieces
+landing after the tool strikes. Hold the hatchet through two cuts to
+hear the difference. **T** also stops the falling pieces. The shove
+remains a single body action.
+
+After Zombie A falls dead, step close and aim down at the body. Striking
+a physical limb or the torso gives resistance, movement and blood at the
+contact point. A hit can move the next target out from under your aim.
+Only a living target takes damage or gives a hurt vocal.
+
+| Strike | Granite | Timber |
+| --- | ---: | ---: |
+| Fist | 5 | 5 |
+| Pickaxe | 30 | 10 |
+| Hatchet or long axe | 10 | 30 |
+| Hammer | 15 | 15 |
+| Assembly tool | 10 | 15 |
+| Shovel | 15 | 5 |
+| Torch | 5 | 5 |
+
+Both samples start at 60. The world attack rules supply these base
+amounts and the work reach of 1.65 m for hands and 3.5 m for tools.
+Combat bonuses apply only against bodies. The trial awards no resources
+or experience and changes no inventory, equipment wear or saved world.
+See [H01](../../../issues/h01-world-controls/README.md#material-contacts)
+for the comparison with the pickaxe-only checkpoint and remaining checks.
+
+### Adding a melee stroke
+
+Keep the grip, lift and recovery on the gesture. At its contact mark
+call `yard.resolve_contact` once with the equipped item. Empty hands
+use item 0. The long axe shares slot 2 with the hatchet. Use the
+returned material for resistance. A gesture should never query a second
+target after receiving a result or apply a second durability hit.
+Use `world_attack.gd` for work distances and base material values.
+The inventory and harvest rules belong to the world authority.
+
+For each new stroke, include a miss and a strike on each target in
+`tests/pick_drive.gd`. Check the first-person working end, one damage
+event, sound at contact, no reactions from the wrong target and full
+recovery. Keep placement, repairs, shoves and bucket use separate
+from melee strikes.
 
 ## Sliding grip
 
@@ -43,7 +137,8 @@ For the [new trial](../../../issues/h01-world-controls/README.md#sliding-grip)
 watch the lower fingers open, the handle slide and the upper hand
 catch the shaft above the lower fist. Try a full miss, granite with
 the pick, then **T** and a hit on Zombie A. The axe cuts across from
-the right shoulder and has no granite action. The new motions apply
+the right shoulder. In this older comparison, only the pick tests
+granite. Use the material contact trial above for the full rack. The motions apply
 only in the yard. Compare the **2** hatchet and **6** torch with **F6**
 independently. Heave is the current torch preference. Hatchet review
 and further refinement of the pickaxe remain open.

@@ -35,6 +35,45 @@ class CheckLauncherTests(unittest.TestCase):
                              dict(LIMITS, scratch=2578364378, reports=4346392306 + 12 * 2**20))
             self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
             self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-actions"]))
+        for suffix in ("-base", "", "-sheet", "-contact", "-third"):
+            mode = "--civilian-surfaces-hands" + suffix
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, reports=4500064393 + 2 * 2**20, scratch=2866741507, compiler_cache=4535549571))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), (608 if suffix == "-sheet" else 96) * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-surfaces"]))
+        for suffix, kib in (("-base", 96), ("", 96), ("-depth", 96), ("-depth-sheet", 640),
+                            ("-sheet", 640), ("-film", 3104)):
+            mode = "--civilian-surfaces-body" + suffix
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, scratch=2602579680 + 256 * 2**20, reports=4487724854 + 1999486 + 10 * 2**20,
+                                  compiler_cache=4411254360 + 192 * 2**20))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-surfaces"]))
+        for suffix, kib in (("-base", 96), ("", 96), ("-pick", 1056), ("-axe", 1056), ("-film", 2256)):
+            mode = "--civilian-surfaces-crouch-poses" + suffix
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, scratch=2578364378 + 24215302, reports=4475074798 + 2633177 + 10 * 2**20,
+                                  compiler_cache=4411254360))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-surfaces"]))
+        for mode, kib in (("--civilian-surfaces-crouch", 96), ("--civilian-surfaces-crouch-sheet", 608),
+                          ("--civilian-surfaces-crouch-view", 608)):
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, scratch=2578364378, reports=4460256560 + 11533407 + 4 * 2**20))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-surfaces"]))
+        for mode, kib in (("--civilian-surfaces-before", 96), ("--civilian-surfaces", 96),
+                          ("--civilian-surfaces-repeat", 96), ("--civilian-surfaces-repeat-sheet", 608),
+                          ("--civilian-surfaces-drive", 96), ("--civilian-surfaces-sheet", 608)):
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, scratch=2578364378, reports=4450890387 + 2864776 + 3316561 + 1122915 + 3 * 2**20))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-drive"]))
         for mode, kib in (("--civilian-drive-before", 96), ("--civilian-drive", 96), ("--civilian-drive-sheet", 608)):
             self.assertTrue(infected_civilian_check(cmd + [mode]))
             self.assertEqual(loading_experiment_limits(cmd + [mode]),

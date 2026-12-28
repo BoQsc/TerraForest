@@ -4,6 +4,7 @@ extends RefCounted
 
 const Gait = preload("struggle.gd")
 var bone := -1
+var on_body := false
 var point := Vector3.ZERO
 var impulse := Vector3.ZERO
 var lever := Vector3.ZERO
@@ -18,6 +19,7 @@ var _sweep := Vector3.ZERO
 var _close_punch := false
 
 func reset() -> void:
+	on_body = false
 	elapsed = 1.
 	count = 0
 	bone = -1
@@ -47,6 +49,7 @@ func strike(player:CharacterBody3D,aim:Vector3,axe:bool) -> Vector3:
 	return velocity.limit_length(10.)*(5.6 if axe else 3.65)
 
 func begin(body:CharacterBody3D,id:int,where:Vector3,force:Vector3) -> void:
+	on_body = false
 	_close_punch = false
 	bone = id
 	point = where

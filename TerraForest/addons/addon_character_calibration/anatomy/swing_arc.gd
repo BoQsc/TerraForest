@@ -9,6 +9,7 @@ const CUT := 2
 const HEAVE := 3
 var style := 0
 var previous := false
+var align_tools := false
 var yaw := 0.
 var ready:Transform3D
 var gather:Transform3D
@@ -145,7 +146,7 @@ func transfer(view:Camera3D,t:float,mark:float,end:float,stopped:bool,item:int) 
 	view.h_offset += weight*((.019 if style==CUT else .009)*rise-.013*settle)
 	view.v_offset += weight*((.013 if style==OVER else .007)*rise-(.018 if style==HEAVE else .006)*dip-.015*settle)
 
-func single(base:Transform3D,bite:Transform3D,t:float,mark:float,end:float,hit:bool,item:int) -> Transform3D:
+func single(base:Transform3D,bite:Transform3D,t:float,mark:float,end:float,hit:bool,item:int,hard_stop:=false) -> Transform3D:
 	var high := one
 	var through := across
 	var low := base
@@ -165,7 +166,31 @@ func single(base:Transform3D,bite:Transform3D,t:float,mark:float,end:float,hit:b
 		high.origin += Vector3(.078 if style==CUT else 0.,-.044 if style==HEAVE else 0.,0.)
 		contact = hand(Vector3(.123,-.107,-.387),Vector3(-.31,.27,-.98),Vector3(-.25,-1.,-.36))
 		through = hand(Vector3(.084,-.155,-.39),Vector3(-.53,.1,-.97),Vector3(-.58,-.85,-.37))
-	var target := _wind(base,low,high,contact,t/mark) if t<mark else _recover(base,contact,through,out,(t-mark)/(end-mark),2 if hit else 0)
-	var amount := .36 if item==4 else (.83 if item==6 else 1.)
+	if align_tools:
+		# Aim the working end after wrist flexion has been limited by the
+		# sleeve solver. Move the whole shaft with the original hand fit.
+		match item:
+			3:
+				contact = hand(Vector3(.145,-.097,-.37),Vector3(-.41,.77,-.32),Vector3(-.54,-.58,-1.))
+			4:
+				# Six ticks only. A compact forward tap needs no overhead windup.
+				high = base
+				high.origin += Vector3(.009,.011,.024)
+				contact = hand(Vector3(.104,-.126,-.35),Vector3(-.49,.78,-.31),Vector3(-.54,-.58,-1.))
+				through = contact
+				through.origin += Vector3(-.024,-.027,-.023)
+				out = base
+			5:
+				contact = hand(Vector3(.113,-.077,-.348),Vector3(-.41,.76,-.70),Vector3(-.48,-.64,-.83))
+				through = hand(Vector3(.092,-.107,-.37),Vector3(-.48,.63,-.83),Vector3(-.48,-.69,-.88))
+				out = hand(Vector3(.196,-.125,-.24),Vector3(-.13,.77,-.68),Vector3(-.5,-.51,-.89))
+				high = high.interpolate_with(out,.42)
+	if align_tools and item==4 and t<mark:
+		var phase := t/mark
+		yaw = .32*phase*phase
+		return base.interpolate_with(high,smoothstep(0.,.26,phase)).interpolate_with(contact,phase*phase)
+	var response := 1 if hard_stop else (2 if hit else 0)
+	var target := _wind(base,low,high,contact,t/mark) if t<mark else _recover(base,contact,through,out,(t-mark)/(end-mark),response)
+	var amount := .36 if item==4 and not align_tools else (.83 if item==6 else 1.)
 	yaw *= amount
 	return base.interpolate_with(target,amount)

@@ -69,6 +69,17 @@ shadows** uses the separate hands camera. Both follow the active player's
 eye and lens. Neither mode changes a strike, its timing or its range.
 Disabling protection lets the world hide the tool during the same stroke.
 
+The [crouched tool check](../issues/h01-world-controls/README.md#crouched-tool-camera)
+uses the local material-contact yard. Its visible survivor vest follows
+the interpolated belt and shoulder sockets. The camera, grip and attack
+ray keep their normal placement. This fit is separate from the depth
+settings above and the F2 skeleton comparison.
+
+In that standalone encounter use **F9** between swings to compare
+[three stationary crouches](../issues/h01-world-controls/README.md#first-person-crouch-comparison).
+Use the fitted survivor in first person. Hold Ctrl and look down to
+compare the waist, knees and tool return. The choice is local to this encounter.
+
 The [renderer](../addons/player_runtime/first_person_view.gd) accepts
 `first_person_parts()` and `first_person_parts_visible()` from a mounted
 character with separate arm meshes. The [binding](../addons/player_runtime/first_person_parts.gd)
@@ -132,6 +143,14 @@ Review these together in the [replay](../issues/h01-world-controls/README.md#sup
 
 ### Paired hand standard
 
+Frame first-person actions for a right-handed player. Keep the tool
+and leading hand on screen right at rest, through the opening movement
+and on return. Let the working edge cross the sight for contact and
+follow-through. For a two-handed pickaxe, the right hand leads near
+the head and the left braces the butt. Check the actual camera view
+at rest and as each action starts. A right-hand attachment alone can
+still put the entire working end on screen left.
+
 Use the unbent [survivor](../authoring/lab_survivor/README.md) for volume,
 current 05B for empty-hand posture and the fitted axe for a closed grip.
 Build the raised first-person pair once in [SurvivorHands](../addons/addon_character_calibration/anatomy/survivor_hands.gd).
@@ -173,6 +192,38 @@ The unbent GLB remains the reference for dimensions and attachment points.
    food transfer. Verify that empty hands return unchanged. Record side,
    pose, angle and failed measurement when rejecting a result. Passing the
    source check alone cannot certify deformation or contact.
+
+### Calibration yard arm camera
+
+The [Working trial](../issues/h01-world-controls/README.md#camera-relative-hands)
+solves the complete raised arm chain in camera space with a single
+standing reference. Both visibility modes share this behavior. Pass the
+real lens transform to the final arm placement once. Use the actual
+shoulder positions for the vest, full-body presentation and traversal.
+Keep pitch and crouch amounts out of grip reach, wrist flexion,
+elbow guides, sleeve orientation, windup and follow-through. The first-person
+view retains breathing, steps, horizontal turn lag and impact recoil.
+Hit testing still uses the real eye height, aim and range.
+
+The standalone yard already uses `first_person_parts.gd` with
+`first_person_depth.gd` to keep the hands and equipment visible in
+front of the trousers. The opt-in [working crouch](../issues/h01-world-controls/README.md#working-crouch-and-pickaxe)
+instead reuses the world's detailed-shadow camera and composite.
+Only the arm roots and attached meshes enter this viewport. The vest,
+pelvis, legs and world keep their ordinary depth. Both lenses use the
+same pose, projection and recoil offsets. V restores the original
+culling masks and stops the extra viewport in third person.
+The yard keeps shadow-only arm and equipment instances on the
+body layer during the split pass so the player still casts a full
+shadow. These instances follow the same meshes and blend shapes.
+Add `--single-pass-arms` to the study command to compare the same
+body movement with the previous depth protection.
+
+In this trial, the sliding pick uses the same contact clock and two
+hand positions along the handle in both views. The eye pose places
+the tip on the sight line. The third-person presentation fits both
+arms to a single rigid tool in player space. Only the physics contact
+can apply damage. Switching cameras never grants a second hit.
 
 ### Shared graphics preference
 

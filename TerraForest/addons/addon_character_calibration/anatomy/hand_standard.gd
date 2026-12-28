@@ -41,8 +41,8 @@ const BASE:=[Vector2(21.94,39.14),Vector2(25.61,29),Vector2(6.79,49.8),
 	Vector2(0,8),Vector2(29,34)]
 const ROLL:=[-14.,-7.25,-16.75,-30.,-39.]
 const HEEL:=Vector3(-.035,.036,-.004)
-var _study:=OS.get_cmdline_user_args().has("--rest-grip")
-static var fitted:="--rest-grip" in OS.get_cmdline_user_args() and "--grip-fit" in OS.get_cmdline_user_args()
+var _study:=Rest.use_rest
+static var fitted:=Rest.current or (Rest.use_rest and "--grip-fit" in OS.get_cmdline_user_args())
 var _bread:=fitted or (_study and OS.get_cmdline_user_args().has("--bread-grip"))
 var _web:=PackedInt32Array()
 var _weights:=PackedFloat32Array()

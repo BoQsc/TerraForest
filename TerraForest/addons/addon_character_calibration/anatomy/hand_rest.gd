@@ -6,6 +6,12 @@ extends RefCounted
 var left:Mesh
 var right:Mesh
 
+# Use the fitted pair in the material yard and its isolated comparisons.
+# Other hosts retain the explicit rest and grip switches.
+static var _args:=OS.get_cmdline_user_args()
+static var current:bool = "--material-contact" in _args or ("--temporary" in _args and "--civilian-surfaces" in " ".join(_args))
+static var use_rest:=current or "--rest-grip" in _args
+
 # Fit the right hand once. Both sides use the same palm coordinates,
 # skin material and split vertices. Reflect in local wrist space.
 func pair(source:Mesh,layout:RefCounted)->void:

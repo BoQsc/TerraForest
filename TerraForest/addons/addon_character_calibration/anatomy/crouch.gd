@@ -10,6 +10,24 @@ const SIDES:=[-1.,1.]
 const WIDTH:=.155
 const STEP:=.355
 
+# F9 in the material yard. Local metres, forward is -Z. For each boot,
+# specify lateral distance, fore/aft position, outward knee pole and toe yaw.
+const NAMES := ["Original","A Tactical","B Natural squat","C Survivor","Working"]
+# Give the first-person legs the same stance with a single setback for
+# the lens. The arm layer has its own near plane and needs no leg offsets.
+const BELT := Vector3(-.02,.566,.195)
+const LEAD := Vector3(-.205,0.,-.175)
+const REAR := Vector3(.21,0.,.062)
+const SETBACK := .238
+const HIPS := [Vector3.ZERO,Vector3(0,.61,.486),Vector3(0,.46,.371),Vector3(-.031,.561,.408),BELT+Vector3.BACK*SETBACK]
+const COLLARS := [Vector3.ZERO,Vector3(0,.825,.278),Vector3(0,.808,.274),Vector3(-.019,.822,.25),Vector3(-.018,.837,.228)]
+const LEFT := [Vector4.ZERO,Vector4(.19,.035,.28,.14),Vector4(.235,.198,.72,.36),Vector4(.209,-.018,.43,.21),Vector4(-LEAD.x,LEAD.z+SETBACK,.44,.22)]
+const RIGHT := [Vector4.ZERO,Vector4(.177,.311,.30,.16),Vector4(.235,.198,.72,.36),Vector4(.19,.391,.43,.16),Vector4(REAR.x,REAR.z+SETBACK,.61,.34)]
+
+enum Stance { ORIGINAL, TACTICAL, SQUAT, SURVIVOR, WORKING }
+var choice := 0
+var working := false
+
 # Resolve node names once. Keep the arm, leg and marker keys paired.
 class Limb:
 	var thigh:Node3D
@@ -102,6 +120,9 @@ func _step(dt:float,travel:Vector3,stride:float,ready:float)->void:
 		# or lowering the hands cannot drag a planted foot.
 		_feet[0]=Vector3(-WIDTH,0.,-.078 if ready>0. else 0.)
 		_feet[1]=Vector3(WIDTH,0.,.103 if ready>0. else 0.)
+		if working:
+			_feet[0]=LEAD
+			_feet[1]=REAR
 		_new_stance=false
 	_support=0.
 	if _swing<0 and speed>.01:_start(travel/speed,speed)
@@ -152,6 +173,14 @@ func solve(rig:Figure,dt:float,travel:Vector3,pitch:float)->void:
 	var lean:=.86+.024*stride-.020*shift*shift
 	var twist:=-.16*ready*(1.-.56*stride)-.156*motion+.032*shift
 	var nod:=.107+.018*motion*motion
+	if working:
+		# Lower between the boots, keeping the chest long and the gaze on
+		# the work. Ease back to the moving plant on stairs and in travel.
+		var planted:float=(1.-stride)*(1.-stairs)
+		hip=hip.lerp(BELT,planted)
+		lean=lerpf(lean,.555,planted)
+		nod=lerpf(nod,clampf(-pitch*.68,-.18,.78),planted)
+		twist=lerpf(twist,-.11,planted)
 	var beat:=motion
 	var gait:=0.
 	if w<1.:
@@ -194,10 +223,17 @@ func solve(rig:Figure,dt:float,travel:Vector3,pitch:float)->void:
 		var root:=hip+Vector3.RIGHT*(.098*side)
 		leg=root+(leg-root).limit_length(.89995)
 		var limb:=_limbs[i]
-		var knee:=Figure.hinge(root,leg,Vector3(side*(.125+.155*w),0,-1),.45,.45)
+		var spread:=.125+.155*w
+		var turn:=toe
+		if working:
+			var placed:=w*(1.-stride)*(1.-stairs)
+			var foot:Vector4=(LEFT if i==0 else RIGHT)[Stance.WORKING]
+			spread=lerpf(spread,foot.z,placed)
+			turn=lerpf(turn,foot.w,placed)
+		var knee:=Figure.hinge(root,leg,Vector3(side*spread,0,-1),.45,.45)
 		limb.thigh.transform=Transform3D(Figure.frame(knee-root),root)
 		limb.shin.transform=Transform3D(Figure.frame(leg-knee),knee)
-		limb.boot.transform=Transform3D(Basis(Vector3.UP,-side*toe),leg)
+		limb.boot.transform=Transform3D(Basis(Vector3.UP,-side*turn),leg)
 		anchors[limb.sole_key]=leg-Vector3.UP*.09
 		_arm(rig,limb,side,shoulder+chest.x*(side*S.SPAN*.5),beat*side,pitch,w,knee)
 

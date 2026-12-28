@@ -25,7 +25,12 @@ const TOOLS={0:{"stone":5,"wood":5,"other":5},1:{"stone":30,"wood":10,"other":15
 const ZOMBIE_IMPACTS={0:"unarmed",1:"melee",2:"cutting",3:"melee",4:"melee",5:"melee",6:"melee"}
 const BARE_HAND_REACH := 1.65
 const TOOL_REACH := 3.5
-func reach() -> float:return BARE_HAND_REACH if game.equipped_tool==0 else TOOL_REACH
+# Work surfaces use the same reach and base damage in the yard and in play.
+# Only the world owns skill scaling, harvesting, tool wear and terrain edits.
+static func work_reach(item:int) -> float:return BARE_HAND_REACH if item==0 else TOOL_REACH
+static func material_damage(item:int,material:String,terrain:=false) -> int:
+	return 30 if item==5 and terrain else TOOLS[item][material]
+func reach() -> float:return work_reach(game.equipped_tool)
 func prepare(world: Node,presentation:bool=true) -> bool:
 	game=world;durability=ClassDB.instantiate("NativeWorldDurability")
 	if presentation:
@@ -229,7 +234,7 @@ func apply_target(t: Dictionary,context:RefCounted=null) -> bool:
 	var door_lock:RefCounted=game.doors.lock_for(t.collection,t.id) if t.kind=="model" and game.get("doors")!=null else null
 	if t.kind=="model" and t.collection.is_removal_protected(t.id) and not locked:
 		actor.notice("Empty stored contents before damaging this container");return false
-	var damage:int=30 if item==5 and t.kind=="terrain" else TOOLS[item][t.material]
+	var damage := material_damage(item,t.material,t.kind=="terrain")
 	if t.kind=="cover" and t.get("species",-1)==8:damage=1
 	var harvest:=harvest_profile(t);var before:Dictionary={};var result:Dictionary
 	if t.kind=="terrain" or not harvest.is_empty():

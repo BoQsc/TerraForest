@@ -16,6 +16,21 @@ var anchors := {}
 var vertex_count := 0
 var triangles := 0
 var local_view := false
+# First-person vest fitting is local to the material-contact yard.
+var fit_view_vest := false
+# The material yard can drive the entire raised arm chain in camera space.
+# The body and its third-person pose continue to use physical shoulders.
+var stable_view_arms := false:
+    set(value):
+        if stable_view_arms==value:return
+        stable_view_arms=value
+        _can_reuse=false
+        if value and _view_sleeve:
+            parts.UpperArmL.set_instance_shader_parameter(&"sleeve_root",0.)
+            parts.UpperArmR.set_instance_shader_parameter(&"sleeve_root",0.)
+var _arm_lens := Basis.IDENTITY
+const VIEW_SHOULDER := Vector3(0,S.SHOULDER-S.EYE,.125*1.69)
+var _stance_weight := 0.
 var stride := 0.0
 var phase := 0.0
 var reach := 0.0
@@ -322,6 +337,22 @@ func fit_skin(lead:=Transform3D.IDENTITY,upper_only:=false) -> void:
     # Anchor the base of the survivor's continuous head mesh to the actual
     # vest after interpolation, including the first-person shoulder offset.
     var torso:Transform3D=parts.Torso.transform
+    if fit_view_vest and local_view and _view_sleeve and parts.Torso.visible and not climbing and not swimming:
+        # The eye-relative reach solver supplies shoulder sockets, not a
+        # rigid transform for the waist. Fit the vest between the actual
+        # interpolated pelvis and those sockets after the stroke turns.
+        # Keep the hem level over the trousers even when looking straight
+        # down. Never move the camera, feet, wrists or the strike ray.
+        var belt:Vector3=parts.Pelvis.position
+        var collar:Vector3=lead*parts.Neck.position
+        var rise:Vector3=(collar-belt)/(S.SHOULDER-S.HIP)
+        var depth:=lead.basis.z
+        if _stance_weight>0.:
+            # Tip the back hem up with the waistband as the spine leans.
+            depth+=Vector3.UP*clampf(-rise.z,0.,.42)
+            depth=lead.basis.z.lerp(depth.normalized(),_stance_weight)
+        torso=Transform3D(Basis(lead.basis.x,rise,depth),belt)
+        parts.Torso.transform=torso
     var up:=torso.basis.y
     var head:Transform3D=parts.Head.transform
     var base:Vector3=head.origin
@@ -337,7 +368,7 @@ func fit_skin(lead:=Transform3D.IDENTITY,upper_only:=false) -> void:
     parts.Head.set_instance_shader_parameter(&"collar_pose",Vector4(pivot.y,pivot.z,up.y,up.z))
     _fit_arm(parts.UpperArmL,parts.ForearmL,parts.HandL,Vector3.LEFT,torso.basis)
     _fit_arm(parts.UpperArmR,parts.ForearmR,parts.HandR,Vector3.RIGHT,torso.basis)
-    if local_view and _view_sleeve:
+    if local_view and _view_sleeve and not using_view_arms():
         var centre:Vector3=lead*parts.Neck.position
         var half:=lead.basis.x*(S.SPAN*.5)
         _fit_seam(parts.UpperArmL,centre-half)
@@ -350,6 +381,8 @@ func fit_skin(lead:=Transform3D.IDENTITY,upper_only:=false) -> void:
         var weight:=0.0 if climbing or swimming else 1.0-arm_state.x
         var low:float=crouch_pose.amount if crouch_pose and not local_view else 0.
         cloth.set_instance_shader_parameter(&"left_calf",_fit_boot(parts.BootL,parts.ShinL.basis.y,foot_y[0],neutral,weight,on_steps,low))
+        # Survivor takes the rear load on the ball of the foot.
+        if _stance_weight>0. and crouch_pose.choice==crouch_pose.Stance.SURVIVOR:low=_stance_weight
         cloth.set_instance_shader_parameter(&"right_calf",_fit_boot(parts.BootR,parts.ShinR.basis.y,foot_y[1],neutral,weight,on_steps,low))
 
 # Keep the foot targets, stair probes and H01 transforms untouched. On
@@ -377,6 +410,7 @@ func _fit_arm(sleeve:MeshInstance3D,elbow:Node3D,hand:MeshInstance3D,out:Vector3
     # the T-pose on each side so both cuff seams keep facing down.
     var socket:=Basis(Vector3.BACK*out.x,out,Vector3.UP)
     if study_gait and not local_view:socket=chest*socket
+    elif using_view_arms():socket=_arm_lens*socket
     # Use the same chest-relative frame for the shoulder and the cuff.
     # Bending from the T-pose axis lets the sleeve drift when the chest turns.
     var shoulder:=sleeve.basis.transposed()*socket
@@ -580,6 +614,13 @@ func t_pose() -> void:
     if human:fit_skin()
     _can_reuse=false
 
+func select_crouch(index:int) -> void:
+    if not crouch_pose or crouch_pose.choice==index:return
+    crouch_pose.clear()
+    crouch_pose.choice=index
+    _can_reuse=false
+    _stance_weight=0.
+
 func first_person(value:bool) -> void:
     if local_view==value: return
     local_view = value
@@ -717,6 +758,7 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
     if stride<=.001:
         phase = 0.0
     var low:=false
+    var trial:bool=fit_view_vest and local_view and crouch_pose and crouch_pose.choice!=0
     if crouch_pose and (duck>0. or crouch_pose.amount>0.):
         if walking and not local_view and grounded:
             if crouch_pose.amount==0.:_can_reuse=false
@@ -731,6 +773,9 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
     pose_reused=still and _can_reuse and grounded==_old_ground and local_view==_old_local and duck==_old_duck and pitch==_old_pitch and reach==_old_reach and (not local_view or reach==0.0 or optical_eye==_old_eye) and foot_y[0]==_old_left and foot_y[1]==_old_right
     if on_steps or (low and crouch_pose._swing>=0):pose_reused=false
     if pose_reused: return
+    # Fade into the existing walking and stair plants as the player moves.
+    # Only the visual chain changes. Never offset the lens or strike origin.
+    _stance_weight=smoothstep(0.,1.,duck)*(1.-stride)*(1.-_step_blend if on_steps else 1.) if trial and walking and grounded else 0.
     # Third person restores the regular hand once on the view cut. Avoid
     # replacing an active fist or supporting palm on every walking tick.
     if local_view and empty_pose and human:_sync_open_hands()
@@ -771,6 +816,8 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
         hip.y+=.155*duck
         hip.z+=.027*duck-stairs*(.012+.019*_step_transfer)*(1.-duck)
         hip.x=balance*lerpf(.023,.033,stairs)
+    if _stance_weight>0.:
+        hip=hip.lerp(crouch_pose.HIPS[crouch_pose.choice],_stance_weight)
     if on_steps:
         # Settle the pelvis before solving either leg. Truncating an
         # unreachable ankle target would leave the sole above the step.
@@ -789,6 +836,10 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
     var chest:=Basis.IDENTITY
     var moving_body:=walking and not local_view and (stride>0. or duck>0.)
     var head_rotation:=Basis.IDENTITY
+    if _stance_weight>0.:
+        shoulder=shoulder.lerp(crouch_pose.COLLARS[crouch_pose.choice],_stance_weight)
+        head_rotation=Basis(Vector3.RIGHT,clampf(.55*pitch,-.80,.36)*_stance_weight)
+        eyes.z+=.08*_stance_weight
     if moving_body:
         var weight:=stride*(1.-duck)
         var uphill:=stairs if _step_facing>0. else 0.
@@ -830,13 +881,19 @@ func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:flo
             foot.x+=side*.036*duck
             foot.z=-along*forward-fp*.32
             foot.y-=lift*.34
+        var knee_spread:=.125+.04*duck if walking else .125
+        if trial:
+            var plant:Vector4=(crouch_pose.LEFT if side<0 else crouch_pose.RIGHT)[crouch_pose.choice]
+            foot.x=lerpf(foot.x,side*plant.x,_stance_weight)
+            foot.z=lerpf(foot.z,plant.y,_stance_weight)
+            knee_spread=lerpf(knee_spread,plant.z,_stance_weight)
+            parts["Boot"+tag].basis=Basis(Vector3.UP,-side*plant.w*_stance_weight)
         if not grounded:
             foot += Vector3(0,.095+side*.046,side*.12)
         if climbing: foot=Vector3(side*.12,.21-beat*.15,-.18)
         if swimming: foot=Vector3(side*.12,.24+beat*.09,.36)
         if on_steps:foot=foot.lerp(_step_feet[0 if side<0 else 1],_step_blend)
         foot = root+(foot-root).limit_length(.89995)
-        var knee_spread:=.125+.04*duck if walking else .125
         var knee := hinge(root,foot,Vector3(side*knee_spread,0,-1),.45,.45)
         bone("Thigh"+tag,root,knee)
         bone("Shin"+tag,knee,foot)
@@ -904,6 +961,12 @@ static func _shoulders(hip:Vector3,rest:Vector3,goal:Vector3) -> Vector3:
 static func level_shoulder(duck:float) -> Vector3:
     return Vector3(0,S.SHOULDER-.68*duck,.125*1.69-.055*duck)
 
+func using_view_arms() -> bool:
+    return stable_view_arms and local_view and human and not climbing and not swimming and _view_sleeve
+
+func arm_reference(eye:Transform3D) -> Vector3:
+    return VIEW_SHOULDER if using_view_arms() else level_shoulder(arm_state.x)-eye.origin
+
 # Aim the upper arm from the chest to the optical elbow. Only the
 # sleeve fabric absorbs the difference in reach.
 static func sleeve_anchor(socket:Vector3,elbow:Vector3) -> Vector3:
@@ -925,6 +988,8 @@ func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=
     var rest:=level_shoulder(duck)
     var centre:=eye*WRIST_CENTRE
     var shoulder:=(rest+hip-upright).lerp(_shoulders(upright,rest,centre),amount)
+    if _stance_weight>0.:
+        shoulder=shoulder.lerp(crouch_pose.COLLARS[crouch_pose.choice],_stance_weight)
     var base:=shoulder+(hip-shoulder).limit_length(.489)
     bone("Torso",base,shoulder)
     # Keep this marker ready for H01. The survivor bends its continuous
@@ -934,7 +999,21 @@ func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=
     # entire reach frame with the lens, including the elbow guide. A
     # body-space shoulder here would push the grip sideways on pitch.
     var view_arm:=_view_sleeve and human and not climbing and not swimming and (profile!=null or gripping)
-    var arm_base:=shoulder.lerp(eye*(rest-eye.origin),amount) if view_arm else shoulder
+    # Keep one standing, level reference for every item and for empty hands.
+    # Solve both wrists, grip limits, elbow planes and sleeves there before
+    # applying the actual lens transform once. Never move the torso or ray.
+    var optical_arms:=using_view_arms()
+    var lens:=eye
+    if optical_arms:
+        _arm_lens=lens.basis
+        eye=Transform3D.IDENTITY
+        rest=VIEW_SHOULDER
+        centre=WRIST_CENTRE
+        duck=0.
+    var arm_base:=shoulder
+    if optical_arms:arm_base=rest
+    elif view_arm:arm_base=shoulder.lerp(eye*(rest-eye.origin),amount)
+    var primary:Transform3D
     const SIDES:=[-1,1]
     const PRIMARY_FIRST:=[1,-1]
     var supported:bool=gesture!=null and gesture.support!=null
@@ -962,7 +1041,7 @@ func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=
                 parts.Torso.transform=gesture.twist*parts.Torso.transform
                 fitted=gesture.grip
             elif supported:
-                optical=gesture.support.off_hand(optical,eye.affine_inverse()*parts.HandR.transform)
+                optical=gesture.support.off_hand(optical,primary if optical_arms else eye.affine_inverse()*parts.HandR.transform)
             path=eye*optical.origin
             raised=optical.basis
         else:
@@ -1008,7 +1087,28 @@ func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=
             elif view_arm:pole=pole.lerp(eye.basis*(profile.elbow(side) if profile else pole),amount)
             elif profile:pole=pole.lerp(profile.elbow(side),amount)
             elbow=hinge(top,wrist,pole,S.ARM,S.FOREARM)
-        if view_arm:top=sleeve_anchor(seam,elbow)
+        if optical_arms:
+            var hand_pose:=Transform3D(palm,wrist)
+            if right:primary=hand_pose
+            parts["UpperArmR" if right else "UpperArmL"].transform=lens*Transform3D(frame(elbow-top),top)
+            parts["ForearmR" if right else "ForearmL"].transform=lens*Transform3D(frame(wrist-elbow),elbow)
+            parts["HandR" if right else "HandL"].transform=lens*hand_pose
+            if record:
+                anchors["ShoulderR" if right else "ShoulderL"]=lens*top
+                anchors["ElbowR" if right else "ElbowL"]=lens*elbow
+                anchors["WristR" if right else "WristL"]=lens*wrist
+            continue
+        if view_arm:
+            if _stance_weight>0. and supported:
+                # The optical pole rotates behind the neck at steep pitch.
+                # Brace from the actual shoulder without moving either grip.
+                var brace:=_stance_weight*smoothstep(.52,.96,-eye.basis.y.z)
+                if brace>0.:
+                    if not right:seam=gesture.twist*seam
+                    var guide:=Vector3(.88*side,-.35,.86)+.24*(elbow-wrist).normalized()
+                    var braced:=hinge(seam,wrist,guide,S.ARM,S.FOREARM)
+                    elbow=wrist+(elbow-wrist).slerp((braced-wrist).normalized()*S.FOREARM,brace)
+            top=sleeve_anchor(seam,elbow)
         bone("UpperArmR" if right else "UpperArmL",top,elbow)
         bone("ForearmR" if right else "ForearmL",elbow,wrist)
         parts["HandR" if right else "HandL"].transform=Transform3D(palm,wrist)

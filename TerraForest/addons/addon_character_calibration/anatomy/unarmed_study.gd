@@ -18,6 +18,7 @@ var active := false
 var _rush := false
 var pushing := false
 var contact := false
+var surface := false
 var hits := 0
 var shoves := 0
 var misses := 0
@@ -50,6 +51,11 @@ func begin_regular(yard:Node) -> void:
 	_feedback.ready_hands()
 	_prepare_splash(yard)
 	regular = true
+
+func surface_hit(item:int) -> void:
+	if not _feedback:return
+	_feedback.kick = .58 if not item else (.32 if item==4 else .8)
+	_feedback.queue_redraw()
 
 func regular_hit(yard:Node,item:int) -> void:
 	if item:
@@ -118,6 +124,7 @@ func start(yard:Node,shove:bool) -> void:
 	engage(yard)
 	if not shove and yard.infected.shared_melee:_prepare_splash(yard)
 	pushing = shove
+	surface = false
 	active = true
 	_judged = false
 	contact = false
@@ -189,12 +196,15 @@ func tick(yard:Node,dt:float) -> void:
 			if contact:shoves += 1
 		else:
 			var hp:int = yard.infected.hp
-			contact = yard.infected.try_fist(yard,1.)
+			var result:int = yard.resolve_contact(0,1.)
+			contact = result!=yard.Contact.AIR
+			surface = contact and result!=yard.Contact.FLESH
 			if contact:
 				hits += 1
-				if splash and yard.infected.hp<hp:splash.land(yard.infected,STRENGTH[0],yard.eye_actual)
+				if splash and result==yard.Contact.FLESH and yard.infected.impact and (yard.infected.hp<hp or yard.infected.impact.on_body):
+					splash.land(yard.infected,STRENGTH[0],yard.eye_actual)
 		if contact:
-			_feedback.cue(Feedback.SHOVE if pushing else Feedback.PUNCH)
+			if not surface:_feedback.cue(Feedback.SHOVE if pushing else Feedback.PUNCH)
 		else:
 			misses += 1
 			yard.infected.message("Miss   /   Out of reach or off target")
@@ -264,6 +274,7 @@ func present(yard:Node) -> void:
 		turn = smoothstep(.3*marks.w,marks.x,t)*(1.-smoothstep(.06,.99,u))
 		if contact:
 			recoil = smoothstep(.016,marks.y+.045,after)*(1.-smoothstep(.08,.26,after))
+			if surface:recoil = smoothstep(0.,.042,after)*(1.-smoothstep(.048,.22,after))*1.28
 		else:
 			span += .14*smoothstep(0.,.07,after)*(1.-smoothstep(.07,.19,after))
 		yard.view.v_offset += .006*turn-.009*load_back
@@ -280,7 +291,7 @@ func present(yard:Node) -> void:
 		var hand:MeshInstance3D = p.HandR if i else p.HandL
 		var rest:Transform3D = inverse*hand.transform
 		var seam := twist*(shoulder+Vector3.RIGHT*HALF*side)
-		var root := Figure.level_shoulder(body.arm_state.x)-eye.origin+seam-shoulder
+		var root:Vector3 = body.arm_reference(eye)+seam-shoulder
 		var goal := rest.origin
 		var basis := rest.basis
 		var pole:Vector3 = _rest.elbow(side)
@@ -305,7 +316,8 @@ func present(yard:Node) -> void:
 			var align := Quaternion(basis.y,(wrist-bend).normalized())
 			basis = Basis(Quaternion.IDENTITY.slerp(align,.97*clampf(span*1.45,0.,1.)))*basis
 		var elbow := eye*bend
-		body.bone("UpperArmR" if i else "UpperArmL",Figure.sleeve_anchor(seam,elbow),elbow)
+		var top:Vector3 = eye*root if body.using_view_arms() else Figure.sleeve_anchor(seam,elbow)
+		body.bone("UpperArmR" if i else "UpperArmL",top,elbow)
 		body.bone("ForearmR" if i else "ForearmL",elbow,eye*wrist)
 		hand.transform = eye*Transform3D(basis,wrist)
 	body.fit_skin(twist)

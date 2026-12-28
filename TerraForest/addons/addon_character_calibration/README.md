@@ -51,6 +51,12 @@ with slot 1 equipped, Heave selected and the F8 sliding grip active.
 Swing into clear air to try the [shorter downswing and follow-through](../../issues/h01-world-controls/README.md#pickaxe-downswing).
 Break the stone with two left clicks, then press
 **T** to face Zombie A with the same right-handed grip.
+For the [shared contact trial](infected/README.md#material-contacts), use
+`-- --zombie-a --grounded-voice --material-contact`. Try empty hands and
+the whole melee rack on the granite and standing log. Tap left mouse
+for one swing or hold to repeat after recovery. Aim down at the fallen
+body to check physical impacts. This trial starts paused with F8 active.
+It leaves the pickaxe-only comparison available.
 For [swing comparisons](infected/README.md#melee-swing-candidates) use
 **F6** to cycle Heave, Overhead and Original. **F7** switches
 between a lab-only long axe and the hatchet. Use **F8** to try

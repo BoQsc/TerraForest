@@ -1,0 +1,17 @@
+Timber break, calibration yard | TerraForest contributors
+SPDX-License-Identifier: CC0-1.0
+
+To the extent they hold copyright and related rights, the contributors
+dedicate the original wood effect, edits, prompt and data in
+authoring/lab_survivor/timber and the runtime timber_break.wav here
+to CC0 1.0 Universal. https://creativecommons.org/publicdomain/zero/1.0/
+
+The original post.wav was generated with OpenAI Sound from an original
+text prompt. No reference recording, voice or music was supplied.
+Generated output may overlap with other material.
+Tool terms https://openai.com/policies/terms-of-use/
+
+The mix also uses four original Stillwood CC0-1.0 recordings by
+TerraForest contributors. See addons/stillwood/NOTICE.txt. The source
+prompt and input identities are in authoring/lab_survivor/timber/source.json.
+Run cut.py there to reproduce the mono game cue. Code is 0BSD.

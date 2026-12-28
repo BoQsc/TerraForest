@@ -17,6 +17,7 @@ const PLACE:=Vector2(26,54) # FP_Place_Relaxed
 const SCOOP:=Vector2(58.2,144)
 const POUR:=Vector2(73.2,168)
 enum Action { NONE, STRIKE, POINT, BUCKET, PUNCH }
+enum Contact { AIR, STONE, FLESH, WOOD }
 var _third:=Third.new()
 var _full_body:=false
 var bucket:=Bucket.new()
@@ -27,6 +28,7 @@ var elapsed:=0.
 var contact:=0.
 var duration:=0.
 var resisted := false
+var hard_stop := false
 var arc:RefCounted
 var active:bool:
 	get:return kind!=Action.NONE
@@ -69,6 +71,7 @@ func release()->void:
 func start(c:Node,point:bool,hold:=false)->void:
 	if active:return
 	resisted = false
+	hard_stop = false
 	item=c.held_item
 	_full_body=c.third and not c.body.local_view
 	var marks:Vector2
@@ -161,7 +164,7 @@ func wrist(base:Transform3D,beat:float,centre:Vector3,offset:Vector3)->Transform
 		target=support.wrist(base)
 		yaw=.26*support.weight
 	elif kind==Action.STRIKE and arc and arc.style:
-		target=arc.single(base,_bite,elapsed,contact,duration,resisted,item)
+		target=arc.single(base,_bite,elapsed,contact,duration,resisted,item,hard_stop)
 		yaw=arc.yaw
 	elif kind==Action.STRIKE:target=_strike(base)
 	else:target=_point(base,beat)
@@ -188,6 +191,10 @@ func _strike(base:Transform3D)->Transform3D:
 	if t<1.:
 		target=base.interpolate_with(_load,load_amount).interpolate_with(_bite,drive)
 		target.origin.y+=.112*drive*(1.-drive)
+	elif hard_stop:
+		var ring := sin(67.*(elapsed-contact))*exp(-19.*(elapsed-contact))
+		target = _bite.interpolate_with(_free,smoothstep(.0,.32,back))
+		target.origin += Vector3(.005,.023,.036)*ring
 	elif back<.12:target=_bite.interpolate_with(_past,smoothstep(0.,.12,back))
 	elif back<.42:target=_past.interpolate_with(_free,smoothstep(.12,.42,back))
 	else:target=_free

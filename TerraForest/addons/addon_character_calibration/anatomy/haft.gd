@@ -6,10 +6,12 @@ const Fit = preload("hatchet.gd")
 const Stroke = preload("swing_arc.gd")
 const SCALE := .665/.35
 const LEFT := Basis.FLIP_X*Fit.SOCKET
-const STONE := 1
-const FLESH := 2
+const Contact = preload("tool_motion.gd").Contact
+const STONE := Contact.STONE
+const FLESH := Contact.FLESH
 
 var axe := false
+var lap_clearance := 0.
 var previous := false
 var drive_pick := false
 var quick := false
@@ -43,7 +45,7 @@ func mount(c:Node,cut:bool,tip:Vector3) -> void:
 	eye = c.view
 	near = eye.near
 	# Both lifts pass beside the eyes. Restore the lens on dismount.
-	eye.near = minf(near,.023)
+	if not c.third:eye.near = minf(near,.023)
 	var pair = c.study_hands.sliding_grip()
 	fitted = pair.right
 	right.mesh = fitted
@@ -82,23 +84,32 @@ func release() -> void:
 
 func _finish(hold:Transform3D,dt:float,u:float,response:int) -> Transform3D:
 	var result := strike
+	# At steep pitch, screen-down points into the player's lap. Redirect
+	# the two return controls around the knees before fitting either grip.
+	# Nothing changes on the approach or at the instant of contact.
+	var bottom := through
+	var recover := free
+	if lap_clearance>0.:
+		bottom.origin = through.origin.lerp(Vector3(-.165,-.04,-.333),lap_clearance)
+		bottom.basis = Basis(Vector3.RIGHT,.29*lap_clearance)*through.basis
+		recover.origin = free.origin.lerp(Vector3(-.14,-.066,-.27),lap_clearance)
 	if response==STONE:
 		var ring := sin(62.*dt)*exp(-dt*18.)
 		result.origin += Vector3(.001,.009,.021)*ring
 		result.basis = Basis(Vector3.RIGHT,.045*ring)*result.basis
 		# The first recoil starts the withdrawal. Avoid a dead pause
 		# at the aiming point once the vibration has died away.
-		result = result.interpolate_with(free,smoothstep(.06 if quick else .15,.55,u))
+		result = result.interpolate_with(recover,smoothstep(.06 if quick else .15,.55,u))
 	elif response==FLESH:
 		# Let the edge sink, hang up, then roll the handle to prise it free.
 		var sink := smoothstep(0.,.079,dt)
 		if quick:
 			var plunge := minf(1.,dt/.046)
 			sink = plunge*(2.-plunge)
-		result = strike.interpolate_with(through,.114*sink)
+		result = strike.interpolate_with(bottom,.114*sink)
 		var haul := smoothstep(.118 if quick else .225,.633,u)
 		var lever := sin(PI*haul)
-		result = result.interpolate_with(free,haul)
+		result = result.interpolate_with(recover,haul)
 		result.origin += Vector3(.046,.027,.071)*lever
 		result.basis = Basis(Vector3.FORWARD,.19*lever)*result.basis
 	elif drive_pick:
@@ -106,24 +117,24 @@ func _finish(hold:Transform3D,dt:float,u:float,response:int) -> Transform3D:
 		# Turn the head low, then bring the butt back around the hip.
 		var span := 7./60. if quick else 10./60.
 		var coast := 1.-pow(1.-minf(1.,dt/span),2.86 if quick else 2.14)
-		result = strike.interpolate_with(through,coast)
+		result = strike.interpolate_with(bottom,coast)
 		var arc := Vector3(0.,.143,-.022) if quick else Vector3(.03,.095,-.011)
 		result.origin += arc*coast*(1.-coast)
 		var collect := smoothstep(.037 if quick else .081,.605,u)
-		result = result.interpolate_with(free,collect)
+		result = result.interpolate_with(recover,collect)
 		result.origin += Vector3(-.052,-.015,.026)*sin(PI*collect)
 	elif not axe and not previous:
 		# Match the accelerating drop. Start pulling the knob back
 		# before the tip bottoms out, carrying it round into the return.
 		var coast := 1.-pow(1.-minf(1.,dt/.225),1.83)
 		var round_out := smoothstep(.124,.64,u)
-		result = strike.interpolate_with(through,coast).interpolate_with(free,round_out)
+		result = strike.interpolate_with(bottom,coast).interpolate_with(recover,round_out)
 		result.origin += Vector3(-.052,-.015,.026)*sin(PI*round_out)
 	else:
 		# Unopposed momentum takes the axe past the opposite thigh.
 		var coast := 1.-pow(1.-minf(1.,dt/(.208 if axe else .19)),2.)
-		result = strike.interpolate_with(through,coast)
-		result = result.interpolate_with(free,smoothstep(.28,.65,u))
+		result = strike.interpolate_with(bottom,coast)
+		result = result.interpolate_with(recover,smoothstep(.28,.65,u))
 	var return_t := smoothstep(.485,1.,u)
 	result = result.interpolate_with(hold,return_t)
 	result.origin += Vector3(.051,.021,-.04)*sin(PI*return_t)
@@ -166,7 +177,7 @@ func _phase(ratio:float) -> float:
 	var x := maxf(0.,(ratio-.65)/.35)
 	return .85*ratio+.15*x*x*(1.76-.76*x)
 
-func sample(hold:Transform3D,t:float,mark:float,end:float,response:int,support:RefCounted) -> Transform3D:
+func sample(hold:Transform3D,t:float,mark:float,end:float,response:int,support:RefCounted,body_pose:=Transform3D.IDENTITY) -> Transform3D:
 	var p := _phase(t/mark)
 	var dt := maxf(0.,t-mark)
 	var u := dt/(end-mark)
@@ -176,7 +187,9 @@ func sample(hold:Transform3D,t:float,mark:float,end:float,response:int,support:R
 	var drop := drive*drive*(1.68-.68*drive)
 	var reset := smoothstep(.25,.92,u)
 	var target:Transform3D
-	if t<mark and not axe and not previous:
+	if body_pose!=Transform3D.IDENTITY:
+		target = body_pose
+	elif t<mark and not axe and not previous:
 		wind = smoothstep(.033,.579,p)
 		drive = maxf(0.,(p-.554)/.446)
 		drop = drive*drive*(1.105-.105*drive)

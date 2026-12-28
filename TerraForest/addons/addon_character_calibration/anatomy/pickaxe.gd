@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: 0BSD
-# Original two-hand motion CC0-1.0. All coordinates in the optical frame.
+# Original two-hand motion CC0-1.0. Optical frame or player-local full body.
 extends RefCounted
 
 const Hatchet = preload("hatchet.gd")
@@ -9,9 +9,11 @@ const TIP := Vector3(.123811,.124069,.000624)
 const SCALE := .665/.35
 const MIRROR := Basis.FLIP_X
 const LEFT_SOCKET := MIRROR*Hatchet.SOCKET
-const AIR := 0
-const STONE := 1
-const FLESH := 2
+const Contact = preload("tool_motion.gd").Contact
+const AIR := Contact.AIR
+const STONE := Contact.STONE
+const FLESH := Contact.FLESH
+const WOOD := Contact.WOOD
 const CONTACT := 50./60.
 const FINISH := 102./60.
 
@@ -51,6 +53,8 @@ var carry:RefCounted
 var grip := false
 var twist := Transform3D.IDENTITY
 var mounted := false
+var full_body := false
+var strike_goal := Vector3.ZERO
 var response := AIR
 var motion:RefCounted
 var arc:RefCounted
@@ -97,6 +101,8 @@ func _init() -> void:
 
 func mount(c:Node,clock:RefCounted,long_axe:=false) -> void:
 	if mounted:return
+	full_body = c.third
+	strike_goal = Vector3.ZERO
 	motion = clock
 	axe = long_axe
 	arc = clock.arc
@@ -130,6 +136,8 @@ func mount(c:Node,clock:RefCounted,long_axe:=false) -> void:
 
 func release(c:Node) -> void:
 	if not mounted:return
+	if full_body:c.presentation.invalidate_body_pose()
+	full_body = false
 	if haft:haft.release()
 	if c.study_hands.rest.left==left:c.study_hands.rest.left = _open
 	if c.body.parts.HandL.mesh==left:c.body.parts.HandL.mesh = _open
@@ -177,16 +185,135 @@ func _step_clock(c:Node,dt:float) -> void:
 	if not _swing and mounted:c.presentation.gesture = self
 
 func advance(c:Node,dt:float) -> void:
+	if haft:
+		haft.lap_clearance = 0. if c.body.using_view_arms() else c.body._stance_weight*smoothstep(.86,1.43,-c.look_pitch)
 	if motion.active:
 		if _swing and haft and haft.drive_pick:
 			_clock = motion.elapsed
 			if c.interpolate_motion and _clock>0.:
 				_clock += _step*Engine.get_physics_interpolation_fraction()
 		else:_step_clock(c,dt)
+	if full_body:
+		# Interpolated draws share the physics tick, never its previous
+		# weight shift. Restore the gait once more at the end of recovery.
+		if _swing or _clock>0.:c.presentation.invalidate_body_pose()
+		if not _swing:_clock=0.
+		return
 	var now := Vector2(c.look_yaw,c.look_pitch)
 	var delta := Vector2(wrapf(now.x-_look.x,-PI,PI),now.y-_look.y)
+	if c.body.using_view_arms():delta.y=0.
 	_sway = _sway.lerp((delta/maxf(.001,dt)).limit_length(3.)*.017,1.-exp(-dt*11.))
 	_look = now
+
+const Body = preload("../mannequin.gd")
+const Scale = preload("../scale.gd")
+
+# One rigid shaft in player space. The actual work ray stays under the
+# motor's control. Keep the two palm seats fixed to the sliding grip.
+func pose_third(rig:Node3D,pitch:float) -> void:
+	if not full_body or not haft:return
+	var p:Dictionary = rig.parts
+	var torso:Node3D = p.Torso
+	var hip:Vector3 = p.Pelvis.position
+	var low := 1.-smoothstep(.565,.96,hip.y)
+	var t:float = _clock if _swing else 0.
+	var hit:float = motion.contact if _swing else CONTACT
+	var end:float = motion.duration if _swing else FINISH
+	var wind := minf(1.,t/hit)
+	var after := maxf(0.,(t-hit)/(end-hit))
+	var gather := smoothstep(.02,.65,wind)
+	var fall := clampf((wind-.62)/.38,0.,1.)
+	var drive := fall*fall
+	var withdraw := smoothstep(.22,.96,after)
+	var raise := gather*(1.-smoothstep(.59,.96,wind))
+	var lean := smoothstep(.55,1.,wind)*(1.-withdraw)
+	var load := smoothstep(.18,.56,wind)*(1.-smoothstep(.52,.92,wind))
+	var carry := gather*(1.-withdraw)
+	var effort:float = low*(1.-rig.stride if not rig.on_steps else 0.)
+	# Rise onto the rear leg, transfer over the front boot, then unload.
+	# The gait supplies both contacts. No foot, camera or capsule translation.
+	if effort>0. and carry>0.:
+		hip+=effort*Vector3(.048*load-.043*lean,.091*load-.046*lean,.052*load-.138*lean)
+		p.Pelvis.position=hip
+		torso.position=hip
+		for side in [-1,1]:
+			var tag := "L" if side<0 else "R"
+			var root := hip+Vector3(.098*side,0,0)
+			var boot:Vector3 = p["Boot"+tag].position
+			var pole:Vector3 = p["Shin"+tag].position-p["Thigh"+tag].position
+			var axis:Vector3 = boot-p["Thigh"+tag].position
+			# Preserve the gait's bend plane when the player starts walking.
+			var knee := Body.hinge(root,boot,pole.slide(axis.normalized()),.45,.45)
+			rig.bone("Thigh"+tag,root,knee)
+			rig.bone("Shin"+tag,knee,boot)
+	var dip := (.44+.09*smoothstep(.32,.54,-pitch))*lean-.28*load
+	var yaw := -.37*raise+.42*lean
+	torso.basis=Basis(Vector3.RIGHT,-dip)*torso.basis*Basis(Vector3.UP,yaw)*Basis(Vector3.BACK,.065*raise-.04*lean)
+	var centre := hip+torso.basis.y*(Scale.SHOULDER-Scale.HIP)
+	var half := torso.basis.x*(Scale.SPAN*.5)
+	var neck:Vector3 = p.Head.position-p.Neck.position
+	neck=Basis(Vector3.RIGHT,-.32*dip)*neck
+	p.Head.transform=Transform3D(Basis(Vector3.RIGHT,-.33*dip)*p.Head.basis,centre+neck)
+	p.Neck.transform=Transform3D(Body.frame(neck),centre)
+
+	var ready := centre+Vector3(-.084,-.244,-.34)
+	var raised := centre+Vector3(.105,.142,-.315)
+	var rest_angle := .77
+	var aim := Vector3(0,lerpf(1.68,1.,low),0)+Basis(Vector3.RIGHT,clampf(pitch,-.96,.42))*Vector3(0,0,-1.23)
+	# A steep free stroke travels ahead of the knees. Pulling the butt
+	# directly toward the feet would fold the wrists back into the face.
+	aim.z=minf(-1.145,aim.z)
+	aim.y=maxf(.27,aim.y)
+	if strike_goal!=Vector3.ZERO:aim=strike_goal
+	var goal := clampf(atan2(aim.y-centre.y,maxf(.16,centre.z-aim.z))+.39,-.75,.89)
+	var strike := _axes(goal,.025)
+	var tip:Vector3 = (TIP-Vector3(-.012,haft.low,0.))*SCALE
+	var seat := ready.lerp(raised,gather)
+	seat.x+=.112*sin(PI*gather)
+	seat=seat.lerp(aim-strike*tip,smoothstep(.57,1.,wind))
+	var angle := lerpf(lerpf(rest_angle,1.98,gather),goal,drive)
+	var across := lerpf(lerpf(.73,.245,gather),.025,drive)
+	if after>0.:
+		if response!=AIR:
+			# Short recoil into a resisted stop. Lever back before recovery.
+			var lift := smoothstep(.016,.35,after)
+			angle+=.26*lift+.052*sin(47.*after)*exp(-after*12.)
+			seat+=Vector3(.026,.043,.125)*lift
+		else:
+			var coast := 1.-pow(1.-minf(1.,after/.24),2.)
+			angle-=.42*coast
+			seat+=Vector3(-.092,-.088,.041)*coast
+		angle=lerpf(angle,rest_angle,withdraw)
+		across=lerpf(across,.73,withdraw)
+		seat=seat.lerp(ready,withdraw)+Vector3(-.04,-.075,.055)*sin(PI*withdraw)
+	var shaft := Transform3D(_axes(angle,across),seat)
+	var right:Transform3D = haft.sample(haft.ready,t,hit,end,response,support,shaft)
+	var left_pose:Transform3D = right*support.offset
+	# Move the entire tool to the intersection of both arms' reach.
+	# Clamping the wrists separately would pull the palms off the haft.
+	const LIMIT := Scale.ARM+Scale.FOREARM-.002
+	var correction := Vector3.ZERO
+	for i in 4:
+		var r := right.origin+correction-(centre+half)
+		correction+=r.limit_length(LIMIT)-r
+		var l := left_pose.origin+correction-(centre-half)
+		correction+=l.limit_length(LIMIT)-l
+		if r.length_squared()<=LIMIT*LIMIT and l.length_squared()<=LIMIT*LIMIT:break
+	right.origin+=correction
+	left_pose.origin+=correction
+	_grasp(rig,"R",centre+half,right,Vector3(.95,-.85,.56))
+	_grasp(rig,"L",centre-half,left_pose,Vector3(-.86,-1.,.51))
+
+static func _axes(angle:float,across:float) -> Basis:
+	var along := Vector3(across,sin(angle),-cos(angle)).normalized()
+	var edge := Vector3(0,-cos(angle),-sin(angle))
+	return Basis(edge,along,edge.cross(along))
+
+static func _grasp(rig:Node3D,tag:String,shoulder:Vector3,palm:Transform3D,pole:Vector3) -> void:
+	var elbow := Body.hinge(shoulder,palm.origin,pole,Scale.ARM,Scale.FOREARM)
+	rig.bone("UpperArm"+tag,shoulder,elbow)
+	rig.bone("Forearm"+tag,elbow,palm.origin)
+	rig.parts["Hand"+tag].transform=palm
 
 func wrist(_base:Transform3D,beat:float,centre:Vector3,offset:Vector3) -> Transform3D:
 	var revised:bool = arc!=null and arc.style!=0
@@ -206,15 +333,18 @@ func wrist(_base:Transform3D,beat:float,centre:Vector3,offset:Vector3) -> Transf
 	target.origin += Vector3(.009*stride+_sway.x,.008*stride+.003*sin(carry.breath)-_sway.y+carry.lift,.006*stride)
 	target.origin += Vector3(.025,-.235,.028)*draw+Vector3(.0,-.013,.028)*carry.brake
 	var yaw := 0.
+	# The axe binds in wood. Keep the actual material separate so a
+	# withdrawal from wood cannot trigger a flesh cue or blood.
+	var resistance := (FLESH if axe else STONE) if response==WOOD else response
 	if haft:
 		var hand:Transform3D = haft.sample(target,_clock if _swing else 0.,motion.contact if _swing else CONTACT,
-				motion.duration if _swing else FINISH,response,support)
+				motion.duration if _swing else FINISH,resistance,support)
 		var spin := Basis(Vector3.UP,haft.yaw)
 		var root := centre-offset*.5
 		twist = Transform3D(spin,root-spin*root)
 		return hand
 	elif revised and _swing:
-		target = arc.heavy(target,_bite,_clock,motion.contact,motion.duration,response)
+		target = arc.heavy(target,_bite,_clock,motion.contact,motion.duration,resistance)
 		yaw = arc.yaw
 	elif _swing:
 		var t := _clock
@@ -233,13 +363,13 @@ func wrist(_base:Transform3D,beat:float,centre:Vector3,offset:Vector3) -> Transf
 		else:
 			var after := t-CONTACT
 			var stop := _bite
-			if response==STONE:
+			if resistance==STONE:
 				# A hard stop kicks back up the haft, then rings out.
 				var rebound := sin(62.*after)*exp(-after*18.)
 				stop.origin += Vector3(.002,.012,.021)*rebound
 				stop.basis = Basis(Vector3.RIGHT,.038*rebound)*stop.basis
 				target = stop.interpolate_with(_out,smoothstep(.087,.38,after))
-			elif response==FLESH:
+			elif resistance==FLESH:
 				# Sink a little, bind, then haul the head clear.
 				stop = _bite.interpolate_with(_past,.129*smoothstep(0.,.07,after))
 				target = stop.interpolate_with(_out,smoothstep(.17,.475,after))

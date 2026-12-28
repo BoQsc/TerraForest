@@ -37,6 +37,18 @@ WEIGHT_MODES = ("--civilian-weight-before", "--civilian-weight", "--civilian-wei
                 "--civilian-weight-posture-pair")
 REACH_MODES = ("--civilian-reach-before", "--civilian-reach")
 DRIVE_MODES = ("--civilian-drive", "--civilian-drive-before", "--civilian-drive-sheet")
+CROUCH_TOOL_MODES = ("--civilian-surfaces-crouch", "--civilian-surfaces-crouch-sheet",
+                     "--civilian-surfaces-crouch-view")
+STANCE_MODES = ("--civilian-surfaces-crouch-poses-base", "--civilian-surfaces-crouch-poses",
+                "--civilian-surfaces-crouch-poses-pick", "--civilian-surfaces-crouch-poses-axe",
+                "--civilian-surfaces-crouch-poses-film")
+HAND_POSE_MODES = tuple("--civilian-surfaces-hands" + suffix for suffix in
+                        ("-base", "", "-sheet", "-contact", "-third"))
+BODY_MODES = ("--civilian-surfaces-body-base", "--civilian-surfaces-body",
+              "--civilian-surfaces-body-depth", "--civilian-surfaces-body-depth-sheet",
+              "--civilian-surfaces-body-sheet", "--civilian-surfaces-body-film")
+SURFACE_MODES = ("--civilian-surfaces-before", "--civilian-surfaces", "--civilian-surfaces-sheet",
+                 "--civilian-surfaces-drive", "--civilian-surfaces-repeat", "--civilian-surfaces-repeat-sheet")
 FLOW_MODES = ("--civilian-flow", "--civilian-flow-before", "--civilian-flow-film", "--civilian-flow-sheet")
 HAFT_MODES = ("--civilian-haft", "--civilian-haft-before", "--civilian-haft-film",
               "--civilian-haft-sheet", "--civilian-haft-grip")
@@ -64,11 +76,30 @@ def infected_civilian_check(command):
                                             "--civilian-motion", *ENCOUNTER_MODES, *IMPACT_MODES, *TURN_MODES,
                                             *LIMB_MODES, *FORCE_MODES, *WEIGHT_MODES, *HANDLING_MODES, *HATCHET_MODES,
                                             *VOICE_MODES, *REACH_MODES, *MELEE_MODES, *PICK_MODES, *ARC_MODES,
-                                            *HAFT_MODES, *FLOW_MODES, *DRIVE_MODES)))
+                                            *HAFT_MODES, *FLOW_MODES, *DRIVE_MODES, *SURFACE_MODES, *CROUCH_TOOL_MODES,
+                                            *STANCE_MODES, *BODY_MODES, *HAND_POSE_MODES)))
 
 
 def loading_experiment_limits(command):
     if infected_civilian_check(command):
+        if any(mode in command for mode in HAND_POSE_MODES):
+            return dict(LIMITS, reports=4500064393 + 2 * 2**20, scratch=2866741507, compiler_cache=4535549571)
+        if any(mode in command for mode in BODY_MODES):
+            # The concurrent block-capacity job owns the existing scratch and
+            # compiler limits. This check reserves only reports and no world.
+            return dict(LIMITS, scratch=2602579680 + 256 * 2**20, reports=4487724854 + 1999486 + 10 * 2**20,
+                        compiler_cache=4411254360 + 192 * 2**20)
+        if any(mode in command for mode in STANCE_MODES):
+            # Existing Town & Yard compilation only. No build or cache growth here.
+            return dict(LIMITS, scratch=2578364378 + 24215302, reports=4475074798 + 2633177 + 10 * 2**20,
+                        compiler_cache=4411254360)
+        if any(mode in command for mode in CROUCH_TOOL_MODES):
+            # Only the 32 separately funded building pair images (141658272015Z).
+            return dict(LIMITS, scratch=2578364378, reports=4460256560 + 11533407 + 4 * 2**20)
+        if any(mode in command for mode in SURFACE_MODES):
+            # Fixed measured city receipts and separately funded Town & Yard
+            # JPEGs only. The contact series keeps its original 3 MiB.
+            return dict(LIMITS, scratch=2578364378, reports=4450890387 + 2864776 + 3316561 + 1122915 + 3 * 2**20)
         if any(mode in command for mode in DRIVE_MODES):
             # Count the separately funded city-block and material receipts
             # apart from the 2 MiB pickaxe series. See DEVELOPMENT_RETENTION.md.
@@ -631,13 +662,25 @@ def survivor_study_bake(command):
 
 def planned_report_bytes(command):
     if infected_civilian_check(command):
+        if "--civilian-surfaces-hands-sheet" in command:
+            return (512 + 96) * 1024
+        if "--civilian-surfaces-body-film" in command:
+            return (3008 + 96) * 1024
+        if "--civilian-surfaces-body-sheet" in command or "--civilian-surfaces-body-depth-sheet" in command:
+            return (544 + 96) * 1024
+        if "--civilian-surfaces-crouch-poses-film" in command:
+            return (2160 + 96) * 1024
+        if any(m in command for m in ("--civilian-surfaces-crouch-poses-pick", "--civilian-surfaces-crouch-poses-axe")):
+            return (960 + 96) * 1024
         if "--civilian-arc-film" in command:
             return (4224 + 96) * 1024
         if "--civilian-arc-tools" in command:
             return (3328 + 96) * 1024
         if "--civilian-arc-sheet" in command or "--civilian-arc-grip" in command:
             return (512 + 96) * 1024
-        if "--civilian-drive-sheet" in command:
+        if any(m in command for m in ("--civilian-drive-sheet", "--civilian-surfaces-sheet",
+                                      "--civilian-surfaces-repeat-sheet", "--civilian-surfaces-crouch-sheet",
+                                      "--civilian-surfaces-crouch-view")):
             return (512 + 96) * 1024
         if "--civilian-flow-film" in command:
             return (768 + 96) * 1024
