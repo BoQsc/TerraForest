@@ -52,6 +52,129 @@ def verify_archive(expected):
     require(cursor == len(buffer), "Unexpected archive tail")
 
 
+def verify_replay():
+    published = json.loads((REPORTS / CHECKPOINT / "run.json").read_bytes())
+    for key, checks, render in (("20261228T191257549839Z", 187, False),
+                                ("20261228T191656530145Z", 169, True)):
+        data = read(key)
+        folder = REPORTS / key
+        run = json.loads((folder / "run.json").read_bytes())
+        require("--reopen-yew=" + CHECKPOINT in run["command"] and run["fixture"] == FIXTURE
+                and run["files"] == published["files"] and run["engine"] == published["engine"],
+                "Unexpected replay inputs")
+        require(data["checks"] == checks and run["result"]["isolated_render"] == render,
+                "Incorrect replay mode")
+        if not render:
+            continue
+        require(set(data["views"]) == {"grounds", "cemetery", "descent", "nave"}, "Missing views")
+        for label, view in data["views"].items():
+            image = (folder / (label + ".jpg")).read_bytes()
+            require(hashlib.sha256(image).hexdigest() == view["jpeg"], "Capture changed")
+            require(all(len(view[field]) == 32 for field in ("cpu", "gpu", "interval")),
+                    "Timing samples")
+            pool = view["resident"]
+            require(pool["capacity"] == 4 and pool["sources"] == 3
+                    and pool["active"] == (0 if label == "grounds" else 4), "Lamp selection")
+
+
+def verify_gameplay(save):
+    batch_id = "20261228T194214465404Z"
+    batch = read(batch_id)
+    root = REPORTS / batch_id
+    receipt = json.loads((root / "run.json").read_bytes())
+    original = json.loads((REPORTS / CHECKPOINT / "run.json").read_bytes())
+    path = "addons/structures/bin/structures.windows.template_debug.x86_64.dll"
+    installed_files = {name.replace("\\", "/"): value for name, value in receipt["files"].items()}
+    rejected = REPORTS / "20261228T193741148530Z"
+    previous = json.loads((rejected / "results.json").read_bytes())
+    require(not json.loads((rejected / "run.json").read_bytes())["result"]["passed"],
+            "Keep the failed identity check")
+    require(batch["source_digest"] == previous["digest"] and batch["digest"] == save["plan"]
+            and batch["mounted"] == original["files"][path]
+            and batch["installed"] == installed_files[path], "Plan identity")
+    placement = batch["publication"]
+    require(batch["props"] == 103 and batch["watchtowers"] == 2 and batch["homes"] == 50
+            and placement["ok"] and placement["buildings"] == 51 and placement["cells"] == 84573
+            and placement["checks"][-1]["soil_cover"] == 2640 and batch["snapshot"] == previous["snapshot"],
+            "Settlement publication")
+    for key in ("20261228T193711627043Z", "20261228T193954775783Z"):
+        data = read(key)
+        folder = REPORTS / key
+        proof = json.loads((folder / "run.json").read_bytes())
+        require(proof["prior"] == CHECKPOINT and proof["result"]["isolated_render"]
+                and proof["engine"] == original["engine"] and data["props"] == 103
+                and data["models"] == 152 and data["horizon"]["ready"]
+                and data["horizon"]["rendered"] == 103, "Game scene")
+        require(set(data["views"]) == {"player", "gate", "courtyard", "grounds", "stairs", "crypt"},
+                "Missing game scene views")
+        for label, view in data["views"].items():
+            image = (folder / (label + ".jpg")).read_bytes()
+            require(view["size"] == "(1920, 1080)" and hashlib.sha256(image).hexdigest() == view["hash"]
+                    and view["lights"]["capacity"] == 4 and view["lights"]["sources"] == 8,
+                    "Unexpected game scene capture")
+
+
+def generation_run(key, control):
+    data = read(key)
+    run = json.loads((REPORTS / key / "run.json").read_bytes())
+    proof = run["result"]
+    if key != "20261228T194518915842Z":
+        timing = proof["process_observer"]
+        require(timing["passed"] and timing["user_us"] > 0 and timing["kernel_us"] > 0,
+                "CPU observation")
+    require(not proof["isolated_render"] and "--temporary" in run["command"], "Isolated task")
+    require(("--yew-control" if control else "--yew-generate") in run["command"], "Task mode")
+    require(data["published"] and data["props"] == (0 if control else 103)
+            and data["places"] == (17 if control else 18) and data["roads"] == 3608
+            and data["models"] == (136 if control else 152), "World contents")
+    if not control:
+        require(data["marker"] == "(1784.0, 50.0, 1011.0)", "Marker position")
+    folder = ROOT / ".build/block_capacity/hollow_yew" / FIXTURE / "scene_review/generation" / key
+    files = proof["generation_files"]
+    for name, digest in files.items():
+        path = (folder / name).resolve()
+        require(path.is_relative_to(folder.resolve()) and hashlib.sha256(path.read_bytes()).hexdigest() == digest,
+                "Generation receipt changed")
+    def record(stem):
+        require(stem + ".json" in files, "Unverified world component")
+        return json.loads((folder / (stem + ".json")).read_bytes())
+    identity = record("generation_plan_identity")
+    require(identity["seed"] == 1703 and identity["generator"] == 35 and not identity["cache_hit"],
+            "Cold expedition plan")
+    buildings = record("building_generation")
+    require(buildings["ok"] and buildings["buildings"] == (50 if control else 51)
+            and buildings["cells"] == (82613 if control else 84573), "Batch totals")
+    if not control:
+        require(buildings["checks"][-1]["soil_cover"] == 2640, "Covered roof")
+    require(record("earthworks_bake")["completed"] == (6339 if control else 6398)
+            and record("arrival_validation")["ready"] and record("generated_lakes_bake")["lakes"] == 15,
+            "Terrain, water and arrival")
+    # Compare every output value except the embedded measurements.
+    def without_timing(value):
+        if isinstance(value, dict):
+            return {k:without_timing(v) for k,v in value.items()
+                    if not k.endswith(("_ms", "_us")) and k not in ("microseconds", "profile")}
+        if isinstance(value, list):
+            return [without_timing(x) for x in value]
+        return value
+    ordinary = [buildings["checks"][:50], identity["options"]]
+    for name in ("building_parking", "house_sleepers", "house_lights", "outdoor_objects",
+                 "exploration", "door_reinforcement", "container_locks"):
+        ordinary.append(record(name))
+    return without_timing(ordinary), data.get("ordinary_map")
+
+
+def verify_generation():
+    base, navigation = generation_run("20261228T194854280510Z", True)
+    require(navigation, "Missing baseline navigation")
+    for key, control in [("20261228T195034456193Z", True), ("20261228T194518915842Z", False),
+                         ("20261228T195156586780Z", False)]:
+        other, roads = generation_run(key, control)
+        require(base == other, "Changed settlement contents")
+        if key != "20261228T194518915842Z":
+            require(navigation == roads, "Changed roads or existing places")
+
+
 def verify():
     old = [read(i) for i in LEGACY]
     require(len({x["sha256"] for x in old}) == 1 and all(x["count"] == 45056 for x in old), "Legacy codec")
@@ -85,7 +208,10 @@ def verify():
                 and x["recipe_digest"] == save["plan"], "Regional integration")
     verify_archive(save)
     print("Verified 4 legacy checks, 36 placements, 9 rejections, 4 regional plans and one four-section archive.")
-    print("This verifies stored bytes. Reopening with Godot and normal gameplay are separate checks.")
+    verify_replay()
+    verify_gameplay(save)
+    verify_generation()
+    print("Verified traversal, 4 replay views, 51 lots, full temporary generation and 12 game scene captures. Normal activation is separate.")
 
 
 if __name__ == "__main__":

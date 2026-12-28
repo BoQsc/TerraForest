@@ -1,3 +1,24 @@
+## Hollow Yew gameplay review
+
+For the gameplay follow-up the user authorized up to 32 MiB above
+4,595,668,838 shared report bytes. All scratch, compiler and temporary
+world ceilings below remain unchanged. Preserve 2 GiB free, the existing
+archive and all player saves. No export or cleanup. Keep report receipts
+through review, then use normal receipt-owned archival.
+
+The game-scene review uses the existing block_capacity checkpoint and a
+fixture-owned descriptor pack, with up to 32 KiB of scratch for the pack
+and its companion empty region index. Only the pinned inline fixture can
+receive this index. The headless batch check reserves 1 MiB of reports and
+the isolated scene check reserves 5 MiB. Retain the original checkpoint,
+failed attempts and review views together. No player slot is opened.
+
+Each headless, in-memory creation trial reserves 1 MiB of reports and
+8 MiB of scratch for the private survey cache, world-task stage records
+and owner manifest. The receipt pins their hashes in generation_files.
+Keep them with scene_review/generation/<receipt> in the same fixture
+through comparison. No catalog export, persistent world or extra build.
+
 ## Hollow Yew native integration
 
 Only this protected review may grow reports by 48 MiB above 4,531,807,813

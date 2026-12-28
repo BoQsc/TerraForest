@@ -88,6 +88,129 @@ protected runner and private desktop. No visible launch or external input.
   surrounding districts are planned and graded. This fixture is not a
   fully populated game save.
 
+## Reopening the regional archive
+
+The fresh Godot process in 20261228T191257549839Z passed 187 checks
+with the same checkpoint and build. A corrupt archive was refused. The
+rotated approach, stair descent, six side galleries and return take
+1,579 simulated physics ticks. Collision retires and reloads. The
+replayed structure bytes and map marker match the generated survey.
+
+The independent replay in 20261228T191656530145Z passed 169 checks.
+It uses generated terrain, production materials and the shared four-light
+pool, with a review camera and sky. Its peak was 1,530,761,216 private
+bytes and 663,052,288 dedicated GPU bytes. Each view has 32 samples.
+CPU and GPU medians are renderer timings in ms, excluding world creation.
+
+| Replay view | CPU | GPU | Draws | Active lights |
+| --- | ---: | ---: | ---: | ---: |
+| [Grounds](../../../reports/checks/20261228T191656530145Z/grounds.jpg) | 0.818 | 2.629 | 319 | 0 |
+| [Court](../../../reports/checks/20261228T191656530145Z/cemetery.jpg) | 0.846 | 2.780 | 330 | 4 |
+| [Stairs](../../../reports/checks/20261228T191656530145Z/descent.jpg) | 0.829 | 4.311 | 477 | 4 |
+| [Crypt](../../../reports/checks/20261228T191656530145Z/nave.jpg) | 0.412 | 2.673 | 49 | 4 |
+
+### Game scene
+
+The process-local descriptor pack makes both script preloads and direct
+extension-manager requests use the same three native components. The
+first attempts (20261228T191713059408Z and 20261228T192526543087Z)
+registered duplicate classes. After matching the resource paths, the
+game restored the region, but 20261228T192707510090Z timed out.
+20261228T193015478632Z identified the visual preparation stall. The
+inline checkpoint has no regional index. A read-only archive can open
+without one, but the paging worker cannot start with a null store.
+Use the native store to initialize an empty companion catalog in the
+private fixture. All inline records must remain in the original file.
+Never fabricate a missing catalog for a checkpoint with external records.
+
+With the catalog, 20261228T193711627043Z and 20261228T193954775783Z
+both reached gameplay at (1788, 49.82136, 1011). The actual
+demo/world.tscn prepared 152 collections, 103 model records and 16 mesh
+pages. The world marker resolves to the gate. The production lighting
+pool has eight sources and a four-light limit. Vegetation, boulders,
+terrain, HUD and terrain collision are active. The first detached crypt
+camera exposed the normally hidden first-person body. Retain that
+[rejected framing](../../../reports/checks/20261228T193711627043Z/crypt.jpg).
+The second run uses the player's camera at three stops, with temporary
+relocation for the stairs and crypt. Its peak was 3,982,413,824 private
+bytes and 1,493,438,464 dedicated GPU bytes. The loading artwork emits
+an existing raw PNG warning about export. These are source-project runs.
+
+| In-game views, seed 1703 | What to check |
+| --- | --- |
+| [Gate](../../../reports/checks/20261228T193954775783Z/player.jpg) | First-person approach from four metres outside |
+| [Courtyard](../../../reports/checks/20261228T193954775783Z/courtyard.jpg) | Detached view of the graves and mausoleum |
+| [Grounds](../../../reports/checks/20261228T193954775783Z/grounds.jpg) | Detached view of the visible rectangular clearing and grass transition |
+| [Stairs](../../../reports/checks/20261228T193954775783Z/stairs.jpg) | First-person threshold above the buried roof |
+| [Crypt](../../../reports/checks/20261228T193954775783Z/crypt.jpg) | First-person arrival under the vault |
+
+### Publication alongside other buildings
+
+20261228T194214465404Z ran the expedition planner with its candidate
+default, the game catalog and the same lot selection function used by
+the world creation task. It placed 50 settlement lots and the cemetery
+in one transaction sequence, for 84,573 cells and 103 cemetery props.
+Two watchtowers have a separate publication step. Only the original
+settlement lots are passed to household, reinforcement, lighting and
+parking generation. The 490,563-byte structure snapshot restored exactly.
+The private process peaked at 616,669,184 bytes. Validation used 82,508
+microseconds and publication 1,026,094 microseconds on that run.
+
+Keep the rejected 20261228T193741148530Z. A canonical DLL path in the
+cache key identifies the installed library even when the descriptor
+points to a private build. The follow-up reproduces that raw digest,
+then changes only the structures DLL hash in a copy of the key and checks
+the entire serialized plan against the original private planner. Both
+runs have the same structure digest. 20261228T194131899825Z caught a
+test script variable collision before the successful rerun.
+
+### Temporary world creation
+
+20261228T194518915842Z ran generate_world_task.gd from a cold plan to
+the validated starting area with Hollow Yew enabled for that process.
+Use expedition defaults, terrain generator 35 and seed 1703. The task
+graded 6,398 edits, baked 15 lakes, placed 51 lots and two watchtowers,
+stocked homes and published navigation. It finished with 18 places and
+3,608 roads. The marker points at the gate. All 103 props are present.
+The gameplay screenshots above come from a separate run. This headless
+test creates the populated world in memory and closes it without saving.
+The survey cache, identity, placement and arrival records live under
+scene_review/generation/<receipt> inside the private fixture.
+
+The task uses the normal planner, offline earthworks and native placement,
+with a private survey folder and an uncached plan. Browser save, location
+reset baselines, map cache handoff, Last World and later live switches
+remain outside that test. Generation and gameplay on one populated save
+still need a matched end-to-end comparison.
+
+### Whole generation comparison
+
+The two installed controls and the private candidate use the same
+seed, options and temporary world creation task. Comparing their stored
+outputs after excluding profiling fields gives identical contact checks
+for all 50 settlement lots, home sleepers, parking, exploration sites,
+lighting, outdoor placements, door reinforcement and lock assignments.
+The 3,608 roads and the original 17 map entries also match after removing
+only point 7200. The cemetery adds one map entry, 1,960 cells and 59
+terrain edits.
+
+| Receipt | Buildings | CPU s | Grading ms | Placement ms | Peak private bytes | Peak Godot bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 20261228T194854280510Z | 52 | 59.33 | 3764.61 | 1178.26 | 1482391552 | 1103757984 |
+| 20261228T195034456193Z | 52 | 61.00 | 4992.55 | 1092.44 | 1473458176 | 1103742616 |
+| 20261228T195156586780Z | 53 | 90.33 | 6944.44 | 1375.46 | 1661775872 | 1249986188 |
+
+CPU is full child process kernel plus user time. Grading and placement
+are native worker and publication elapsed times. Godot allocation before
+the task was 68,095,354 bytes for each control and 212,272,839 bytes on
+the candidate. The process-local package mount had already completed.
+The controls started without that mount. This makes the whole-process
+comparison unsuitable for attributing the difference to the site.
+Concurrent Godot work also affected the wall times. The next repeat was
+refused before launch at 4,632,771,641 shared report bytes. Retain the
+failure and use identical loading paths for the next pair. These are
+headless checks. GPU and populated gameplay route costs remain open.
+
 ## Cost and rejected evidence
 
 | Private receipt | Planner ms | Grading ms | Peak private bytes | Existing lots plus cemetery |
@@ -129,6 +252,12 @@ remain local. The read-only verifier needs the pinned receipts.
 py -3 -B addons/addon_places/tools/check.py
 py -3 -B addons/addon_places/tools/compile_hollow_yew.py
 py -3 -B tools/block_capacity/verify_yew_native.py
+py -3 -B tools/block_capacity/yew_game.py --control
+py -3 -B tools/block_capacity/yew_game.py --control
+py -3 -B tools/block_capacity/yew_game.py --generate
+py -3 -B tools/block_capacity/yew_game.py --generate
+py -3 -B tools/block_capacity/yew_game.py --batch
+py -3 -B tools/block_capacity/yew_game.py --isolated-render
 py -3 -B tools/block_capacity/yew_check.py c86ed8c766dc28f8b563 reopen --prior 20261228T182326003246Z
 py -3 -B tools/block_capacity/yew_check.py c86ed8c766dc28f8b563 replay-view --prior 20261228T182326003246Z
 py -3 -B tools/block_capacity/yew_check.py c86ed8c766dc28f8b563 restore --prior 20261228T181722652987Z
@@ -144,10 +273,8 @@ Pass its receipt to the private check with `legacy --prior <receipt>`.
 
 ## Release decision
 
-The disk fell below the 2 GiB hard reserve before regional replay. No
-cleanup was authorized. Resume with the saved archive above once the
-reserve is available. Verify the fresh process, the rotated walk, native
-lights, vegetation and terrain transition views. Confirm the marker,
+The earlier disk shortage delayed the fresh process and render checks.
+The reopened archive now passes those separate checks. Confirm the marker,
 entrance, doors, repair, damage and stream-out on a populated route.
 Repeat on other supported recipes, including island water and shore
 checks. Validate ordinary creation, addon switching, older real saves,

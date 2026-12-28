@@ -6999,12 +6999,15 @@ The [original survey](../issues/building-expansion/hollow_yew/TERRAIN.md)
 exposed roof and footing failures. The [isolated contact trial](../issues/building-expansion/hollow_yew/PLACES.md)
 supports all grave markers and lamps on three seeds at four rotations.
 The [native integration check](../issues/building-expansion/hollow_yew/NATIVE.md)
-now verifies soil above the roof and air below it. The isolated expedition
-planner places the cemetery at seed 1703 without moving the other 52
-buildings. Production activation stays off. Return to the ordinary browser,
-resident lighting and interaction tests, streamed destruction and repair,
-save and Last World checks with the complete catalog. Repeat the CPU,
-GPU and memory measurements on matched populated routes before shipping.
+verifies the covered roof, the 1,579-tick route and fresh-process restore.
+The temporary expedition task reached normal starting-area validation
+with all 53 buildings on seed 1703, including 103 Hollow Yew props and
+marker 7200. Separate read-only gameplay captures use a four-section
+archive with the regional grades and cemetery. Production activation
+stays off. Return to ordinary browser creation and Last World, real save
+compatibility, addon switching, release binaries, other recipes, object
+interaction and repair. Resolve the combined-render memory failure and
+compare matched populated routes for CPU, allocations, GPU and memory.
 The rejected cottage treatment remains excluded. Complete Hollow Yew before starting Alder Run.
 
 The [stable expansion issue](../issues/building-expansion/README.md) retains the

@@ -3,9 +3,10 @@
 **Next-generation POI · Design approved 28 December 2026 · World integration pending**
 
 [Native regional integration](NATIVE.md) now passes the buried roof
-checks and places the approved cemetery on the expedition terrain in an
-isolated build. Normal generation remains disabled. The original contact
-failures below describe the earlier design review.
+checks and the full temporary expedition creation task on seed 1703.
+The [game scene captures](NATIVE.md#game-scene) use a separate read-only
+regional checkpoint. Normal generation remains disabled. The original
+contact failures below describe the earlier design review.
 
 [Design decision](../../../reviews/cemetery/approval.json) ·
 [How to make another location](../../../docs/NEXT_GENERATION_POIS.md) ·
