@@ -8,6 +8,24 @@ GPU and memory comparisons below still need follow-up before promotion.
 The linked local reports are retained playtest evidence. Run the checks
 below to generate fresh reports in another checkout.
 
+## Two-handed axe
+
+Start the standalone yard with
+`-- --zombie-a --grounded-voice --axe-study --single-pass-arms`.
+This opens B Grounded at the post with the long axe and the Working
+stance. Click to resume. Hold the left mouse button for two cuts or
+tap for one. Hold Ctrl for a low chop and aim at the lower half of the
+post. Switch views with V between strokes. T resets the samples and
+faces Zombie A. F7 swaps the long axe and the one-handed hatchet.
+
+The [axe trial](../../../issues/h01-world-controls/README.md#two-handed-axe)
+keeps the existing axe model, grip meshes and feedback. The right hand
+slides toward the left during a diagonal drive. Timber catches the blade
+while the lower hand rocks the handle loose. A body hit carries farther
+and a miss swings past the target. Omit `--single-pass-arms` to compare
+the separate first-person camera. Use `--material-contact --body-study`
+in place of `--axe-study` for the previous pickaxe setup.
+
 ### Working crouch and pickaxe
 
 The [paired camera study](../../../issues/h01-world-controls/README.md#working-crouch-and-pickaxe)

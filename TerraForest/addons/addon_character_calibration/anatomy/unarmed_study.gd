@@ -226,7 +226,7 @@ func present(yard:Node) -> void:
 			var m = yard._motion
 			var kick:float = _feedback.kick
 			var ring:float = yard.quarry.age if yard.quarry else 0.
-			if m.active and m.resisted and yard.pick and yard.pick.mounted and yard.pick.haft and yard.pick.haft.drive_pick:
+			if m.active and m.resisted and yard.pick and yard.pick.mounted and yard.pick.haft and yard.pick.haft.physics_drive():
 				# Sound and damage land on the sight crossing. Let the view
 				# kick away from that frame, never before the steel arrives.
 				ring = yard.pick.impact_age()

@@ -1,5 +1,15 @@
 ## Infected civilian A
 
+The [two-handed axe](../issues/h01-world-controls/README.md#two-handed-axe)
+is an opt-in standalone yard trial. The player approved a one-time
+lab-only checkpoint and push on 2026-12-28. Investigate the reported
+left-hand distortion on both two-handed tools. Check wrist motion and
+the wrist-to-forearm transition during the lift, strike and recovery.
+Review live chopping, the view switch,
+moving targets, range limits and steep cuts. Check matched CPU and GPU
+cost, temporary allocations and real weapon clearance before wider use.
+World harvesting, axe assets and the saved player setup stay unchanged.
+
 The [camera-relative hands](../issues/h01-world-controls/README.md#camera-relative-hands)
 trial keeps first-person posture independent of the stance. On 2026-12-28
 the player approved a one-time exception to checkpoint and push the

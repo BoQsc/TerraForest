@@ -23,6 +23,18 @@ source in the ignored-by-Godot reviews folder.
 
 ## Player views and H01
 
+The two-handed axe study reserves 10 MiB above 4,511,075,350 bytes of
+reports for isolated temporary `infected_civilian` checks. Use only
+`--civilian-surfaces-axe` and its `-base`, `-guards`, `-sheet`, `-grip`,
+`-film` and `-framing` variants. Reserve 96 KiB per check plus up to
+840 KiB for a view or grip sheet, 304 KiB for the framing sheet or
+3,520 KiB for the paired MP4. The first replay used a 4,464 KiB
+reservation within the same series. No new scratch, compiler
+output or saved worlds. Separately funded building work includes
+41,883,506 bytes already present under `.build/block_capacity/terrain`
+for the survey in 20261228T164528131020Z. Pin the receipts through
+review and then use the regular player log and media retention rules.
+
 The camera-relative hand comparison has 2 MiB above 4,500,064,393
 report bytes for temporary isolated `infected_civilian` checks with
 `--civilian-surfaces-hands` or its `-base`, `-sheet`, `-contact` and

@@ -359,7 +359,7 @@ func melee_target(yard:Node,origin:Vector3,aim:Vector3,limit:float,heavy:bool,ha
 		var along:float = (center-origin).dot(aim)
 		if along <= 0. or along > extent: continue
 		var radius := .24 if bone==gait.joints.Head else .32
-		var pick:bool = heavy and (yard.character.held_item==1 or yard.long_axe) and yard.handling and yard.handling.style==2 and not yard.character.third
+		var pick:bool = heavy and (yard.character.held_item==1 or yard.long_axe) and yard.handling and yard.handling.style==2 and (not yard.character.third or (yard.axe_study and yard.long_axe and yard.moving_grip))
 		if (hand!=0. or hatchet or pick) and bone==gait.joints.Head:
 			# Avoid counting contact under the jaw as a headshot.
 			if (origin+aim*along).y<center.y-.11:continue
@@ -380,7 +380,7 @@ func melee_target(yard:Node,origin:Vector3,aim:Vector3,limit:float,heavy:bool,ha
 					if hand and hp>0:impact.check_punch(hand,bone==gait.joints.Head)
 				else: receive(50 if heavy else 25,heavy or hp==75,signf(local.x),bone,contact,force)
 				if impact:
-					var action := "Punch" if not heavy else ("Hatchet" if yard.character.held_item==2 else "Swing")
+					var action := "Punch" if not heavy else ("Long axe" if yard.long_axe else ("Hatchet" if yard.character.held_item==2 else "Swing"))
 					message("%s   %s   %s" % [action,actor.get_bone_name(bone),note])
 			return true
 	return false

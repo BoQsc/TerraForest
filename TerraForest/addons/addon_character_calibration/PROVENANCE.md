@@ -1,5 +1,12 @@
 # Character calibration source
 
+TerraForest contributors with OpenAI Codex authored the two-handed
+diagonal axe motion, grip timing and material responses in
+`anatomy/haft.gd` and `anatomy/pickaxe.gd` and the paired choreography
+in `tests/pick_drive.gd`. Original motion data is CC0-1.0 and code is
+0BSD. The trial reuses the lab axe, hands, survivor, Zombie A, Stillwood
+cuts, timber break and contact sounds under their existing terms.
+
 The first-person arm reference and matched stance checks are original
 TerraForest work with OpenAI Codex. New code is 0BSD and the test
 choreography in `tests/pick_drive.gd` is CC0-1.0. The comparison uses the

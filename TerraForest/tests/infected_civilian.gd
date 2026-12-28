@@ -35,7 +35,7 @@ func studio() -> void:
 
 func run() -> void:
 	for arg in args:
-		if arg.begins_with("--civilian-surfaces-body") or arg.begins_with("--civilian-surfaces-hands"):pick_views = arg
+		if arg.begins_with("--civilian-surfaces-axe") or arg.begins_with("--civilian-surfaces-body") or arg.begins_with("--civilian-surfaces-hands"):pick_views = arg
 		if arg.begins_with("--check-evidence-dir="): receipt = arg.get_slice("=", 1)
 	if receipt.is_empty() or "--temporary" not in args or "--isolated-render" not in args:
 		quit(2)
@@ -685,12 +685,16 @@ func encode(frames:Array[PackedByteArray], encounter:=false, pcm:=PackedByteArra
 	if "--civilian-surfaces-body-film" in args:
 		hatchet = true
 		mode = "--body"
+	if "--civilian-surfaces-axe-film" in args:
+		hatchet = true
+		mode = "--axe"
 	var arcs := "--civilian-arc-film" in args
 	var rack := "--civilian-arc-tools" in args
 	if arcs or rack:
 		hatchet = true
 		mode = "--arcs" if arcs else "--rack"
 	var expected := 180 if contact or short_chop else (540 if handling else (360 if encounter else 270))
+	if mode=="--axe":expected = 420
 	if detail:expected = 72
 	if arcs or stances:expected = 540
 	check(frames.size()==expected and (not (contact or hatchet) or pcm.size()==expected*1600),"motion frame count")
@@ -718,6 +722,7 @@ func encode(frames:Array[PackedByteArray], encounter:=false, pcm:=PackedByteArra
 	if mode=="--haft":cap = 2400
 	if mode=="--flow":cap = 768
 	if mode=="--body":cap = 3008
+	if mode=="--axe":cap = 3520
 	if detail:cap = 152
 	if arcs or rack:cap = 4224 if arcs else 3328
 	if stances:cap = 2160
@@ -749,6 +754,7 @@ func encode(frames:Array[PackedByteArray], encounter:=false, pcm:=PackedByteArra
 	if arcs or rack:name = "swings.mp4" if arcs else "rack.mp4"
 	if stances:name = "crouch-poses.mp4"
 	if mode=="--body":name = "pick-views.mp4"
+	if mode=="--axe":name = "axe-views.mp4"
 	var out := FileAccess.open(receipt.path_join(name),FileAccess.WRITE)
 	check(out != null and out.store_buffer(video),"write video")
 	print("MOTION frames=",frames.size()," bytes=",size)
@@ -854,10 +860,12 @@ func yard_run(turns:=false,limbs:=false,forces:=false,closeup:=false,weight:=fal
 	if "--civilian-arc-tools" in args:stage.size = Vector2i(528,352)
 	var yard = load(LAB+"yard.tscn").instantiate()
 	if not pick_views.is_empty():
+		var axe_trial := pick_views.begins_with("--civilian-surfaces-axe")
+		yard.axe_study = axe_trial and not pick_views.ends_with("-base")
 		var hands_trial := pick_views.begins_with("--civilian-surfaces-hands")
-		yard.steady_hands = hands_trial and not pick_views.ends_with("-base")
-		yard.single_pass_arms = hands_trial or "-depth" in pick_views
-		yard.body_study = hands_trial or not pick_views.ends_with("-base")
+		yard.steady_hands = axe_trial or (hands_trial and not pick_views.ends_with("-base"))
+		yard.single_pass_arms = axe_trial or hands_trial or "-depth" in pick_views
+		yard.body_study = axe_trial or hands_trial or not pick_views.ends_with("-base")
 	# Keep previous studies on their respective reference performances.
 	for arg in args:
 		if arg.begins_with("--civilian-surfaces") and not arg.ends_with("-before"):yard.material_contacts = true

@@ -42,6 +42,8 @@ CROUCH_TOOL_MODES = ("--civilian-surfaces-crouch", "--civilian-surfaces-crouch-s
 STANCE_MODES = ("--civilian-surfaces-crouch-poses-base", "--civilian-surfaces-crouch-poses",
                 "--civilian-surfaces-crouch-poses-pick", "--civilian-surfaces-crouch-poses-axe",
                 "--civilian-surfaces-crouch-poses-film")
+AXE_MODES = tuple("--civilian-surfaces-axe" + suffix for suffix in
+                  ("-base", "", "-sheet", "-grip", "-film", "-guards", "-framing"))
 HAND_POSE_MODES = tuple("--civilian-surfaces-hands" + suffix for suffix in
                         ("-base", "", "-sheet", "-contact", "-third"))
 BODY_MODES = ("--civilian-surfaces-body-base", "--civilian-surfaces-body",
@@ -77,11 +79,14 @@ def infected_civilian_check(command):
                                             *LIMB_MODES, *FORCE_MODES, *WEIGHT_MODES, *HANDLING_MODES, *HATCHET_MODES,
                                             *VOICE_MODES, *REACH_MODES, *MELEE_MODES, *PICK_MODES, *ARC_MODES,
                                             *HAFT_MODES, *FLOW_MODES, *DRIVE_MODES, *SURFACE_MODES, *CROUCH_TOOL_MODES,
-                                            *STANCE_MODES, *BODY_MODES, *HAND_POSE_MODES)))
+                                            *STANCE_MODES, *BODY_MODES, *HAND_POSE_MODES, *AXE_MODES)))
 
 
 def loading_experiment_limits(command):
     if infected_civilian_check(command):
+        if any(mode in command for mode in AXE_MODES):
+            # Existing block_capacity/terrain survey only. No axe scratch allocation.
+            return dict(LIMITS, reports=4511075350 + 10 * 2**20, scratch=2866741507 + 41883506, compiler_cache=4535549571)
         if any(mode in command for mode in HAND_POSE_MODES):
             return dict(LIMITS, reports=4500064393 + 2 * 2**20, scratch=2866741507, compiler_cache=4535549571)
         if any(mode in command for mode in BODY_MODES):
@@ -662,6 +667,12 @@ def survivor_study_bake(command):
 
 def planned_report_bytes(command):
     if infected_civilian_check(command):
+        if "--civilian-surfaces-axe-framing" in command:
+            return (304 + 96) * 1024
+        if "--civilian-surfaces-axe-film" in command:
+            return (3520 + 96) * 1024
+        if "--civilian-surfaces-axe-sheet" in command or "--civilian-surfaces-axe-grip" in command:
+            return (840 + 96) * 1024
         if "--civilian-surfaces-hands-sheet" in command:
             return (512 + 96) * 1024
         if "--civilian-surfaces-body-film" in command:

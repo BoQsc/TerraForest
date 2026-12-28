@@ -1,3 +1,5 @@
+[Two-handed axe](h01-world-controls/README.md#two-handed-axe) tracks the missing long axe in third person, timing and damage differences between cameras, and the standing and crouched chopping trial. Left-hand distortion on both two-handed tools, live review and performance qualification remain open.
+
 [Camera-relative hands](h01-world-controls/README.md#camera-relative-hands) tracks first-person grip and wrist distortion while crouching and aiming down. The standalone Working trial includes a shared pose correction. Live review and performance qualification remain open.
 
 [Working crouch and pickaxe](h01-world-controls/README.md#working-crouch-and-pickaxe) covers the separate arm camera, the two-handed third-person swing and the paired replay. Lab review and performance qualification remain open.

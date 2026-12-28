@@ -17,8 +17,9 @@ var handling
 var pick:RefCounted
 var quarry:Node3D
 const Contact = Motion.Contact
-var material_contacts := "--material-contact" in OS.get_cmdline_user_args()
-var body_study := "--body-study" in OS.get_cmdline_user_args()
+var axe_study := "--axe-study" in OS.get_cmdline_user_args()
+var material_contacts := axe_study or "--material-contact" in OS.get_cmdline_user_args()
+var body_study := axe_study or "--body-study" in OS.get_cmdline_user_args()
 var steady_hands := body_study
 var single_pass_arms := "--single-pass-arms" in OS.get_cmdline_user_args()
 var _arm_pass:Node
@@ -108,6 +109,12 @@ func _ready()->void:
 				character.look_yaw = PI-.51
 				character.look_pitch = -.388
 				player.reset_at(Vector3(-2.6,.004,2.8),character.look_yaw)
+				if axe_study:
+					command(KEY_F7)
+					character.look_yaw = PI+.39
+					character.look_pitch = -.46
+					var wood:Vector3 = quarry.LOG_SITE+Basis(Vector3.UP,character.look_yaw).z*1.40
+					player.reset_at(wood,character.look_yaw)
 				character.reset_pose()
 				infected.restart()
 			elif "--hand-tools" in OS.get_cmdline_user_args():
@@ -284,9 +291,19 @@ func request_tool_strike()->void:
 				# at the physics mark can apply actual damage or feedback.
 				var start:Vector3 = player.global_position+Vector3.UP*eye_actual
 				var ray:Vector3 = -(player.global_basis*Basis(Vector3.RIGHT,character.look_pitch)).z
-				var target:Dictionary = quarry.probe(start,ray,1)
+				var target:Dictionary = quarry.probe(start,ray,character.held_item)
 				var sample:bool = not target.is_empty() and (target.collider==quarry.solid or target.collider==quarry.post)
 				pick.strike_goal = player.to_local(target.position) if sample else Vector3.ZERO
+				if pick.axe and not sample and infected and infected.hp>0:
+					# Set the arc from the visible chest without changing the ray,
+					# damage or opponent motion. At reach the arm solver limits it.
+					var actor:Skeleton3D = infected.actor
+					var chest := actor.global_transform*actor.get_bone_global_pose(infected.gait.joints.Chest).origin
+					var along := (chest-start).dot(ray)
+					var axis := start+ray*along
+					if along>.5 and along<1.6 and chest.distance_to(axis)<.4:
+						var down:Vector3 = player.global_basis*Basis(Vector3.RIGHT,character.look_pitch)*Vector3.DOWN
+						pick.strike_goal = player.to_local(axis+down*clampf((chest-axis).dot(down),-.04,.24))
 		if _motion.kind==Motion.Action.STRIKE:_prepare_melee()
 
 func _prepare_melee() -> void:
@@ -327,7 +344,7 @@ func resolve_contact(item:int,hand:=0.,hatchet:=false) -> int:
 	return Contact.AIR
 
 func _fit_pick() -> void:
-	var back:bool = body_study and material_contacts and moving_grip and character.held_item==1 and third_ready()
+	var back:bool = body_study and material_contacts and moving_grip and (character.held_item==1 or (axe_study and long_axe)) and third_ready()
 	var enabled:bool = pick_trial and handling and handling.style==2 and (character.held_item==1 or (long_axe and character.held_item==2)) \
 		and (back or (not character.third and body.local_view and character.hands and body.reach>=.999)) \
 		and body.gripping and not player.swimming and not player.climbing
@@ -342,10 +359,11 @@ func _fit_pick() -> void:
 			if pick.haft:
 				pick.haft.drive_pick = not (long_axe or archive_swings or prior_drive)
 				pick.haft.quick = pick.haft.drive_pick
+				pick.haft.chop = axe_study and long_axe
 			pick.mount(character,_motion,long_axe)
 		elif character.presentation.gesture!=pick:character.presentation.gesture = pick
 	elif not enabled and pick and pick.mounted:
-		if pick.haft and pick.haft.drive_pick and _motion.kind==Motion.Action.STRIKE:
+		if pick.haft and pick.haft.physics_drive() and _motion.kind==Motion.Action.STRIKE:
 			_motion.cancel(character)
 		pick.release(character)
 
@@ -489,7 +507,8 @@ func command(key:int) -> void:
 					refresh_readouts()
 					return
 				KEY_F6,KEY_F7,KEY_F8:
-					if not infected.impact or character.third or not body.human or not character.hands or supplies:
+					var rear_axe:bool = axe_study and key==KEY_F7 and moving_grip and third_ready()
+					if not infected.impact or not body.human or supplies or (not rear_axe and (character.third or not character.hands)):
 						say("Select the first-person survivor with hands and the tool rack")
 						return
 					if _punch.active or _motion.active or (handling and handling.busy()):
@@ -646,7 +665,7 @@ func refresh_readouts() -> void:
 			var arc_name:String = _motion.arc.NAMES[_motion.arc.style] if _motion.arc else "Original"
 			hud.text += ("\nF6   Other tools   /   " if moving_grip else "\nF6   Swing   /   ")+arc_name+"     F7   Axe / hatchet"
 			hud.text += "\nF8   Pickaxe and axe   /   "+("Sliding grip" if moving_grip else "Fixed grip")
-		if long_axe and not character.third:
+		if long_axe and (not character.third or (axe_study and moving_grip)):
 			hud.text += "\nLeft click   Two-handed axe"
 		elif character.held_item==1 and handling and handling.style==2 and not character.third:
 			hud.text += "\nLeft click   Two-handed pickaxe     T   Face Zombie A"

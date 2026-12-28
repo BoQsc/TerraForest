@@ -36,6 +36,10 @@ func run(owner:SceneTree,yard:Node,cost:RefCounted) -> void:
 	if prior:yard.pick.haft.quick = false
 	yard.quarry.cue.connect(heard)
 	for mode in owner.args:
+		if mode.begins_with("--civilian-surfaces-axe"):
+			await axe_comparison(yard,cost,mode.trim_prefix("--civilian-surfaces-axe"))
+			yard.command(KEY_F1)
+			return
 		if mode.begins_with("--civilian-surfaces-hands"):
 			if mode.ends_with("-third"):await body_comparison(yard,cost,"-depth")
 			elif mode.ends_with("-contact"):await surfaces_test(yard,cost,false)
@@ -389,6 +393,280 @@ func compare_hands(yard:Node,cost:RefCounted,baseline:bool,stills:bool) -> void:
 		proof.receipt=suite.receipt
 		proof.sheet=sheet
 		proof.save_sheet("hand-poses.jpg")
+
+# Two cuts through a post, one blow to the moving torso. Repeat at low
+# eye height. Replay identical inputs through V, measuring real contacts.
+const AXE = preload("res://addons/addon_character_calibration/anatomy/long_axe.gd")
+const AXE_PRESS := 24
+
+func axe_sound(wave:AudioStreamWAV,pitch:float) -> void:
+	# The generated timber split is 48 kHz. Match the 24 kHz voice track.
+	mix(wave,pitch*wave.mix_rate/24000.)
+
+func axe_framing(yard:Node) -> void:
+	var yaw:=PI+.39
+	yard.character.look_yaw=yaw
+	yard.character.look_pitch=-.46
+	yard.player.reset_at(yard.quarry.LOG_SITE+Basis(Vector3.UP,yaw).z*1.40,yaw)
+	yard.character.reset_pose()
+	await suite.practice(yard,30)
+	sheet=Image.create_empty(1080,960,false,Image.FORMAT_RGB8)
+	var outside:=0
+	var positions:=[0,7,10,13,16,19,22,25,29,34,40,52]
+	for t in 53:
+		if t==1:yard.request_tool_strike()
+		if t:await suite.practice(yard,1)
+		var hand:Vector3=yard.body.parts.HandL.to_global(yard.pick.LEFT_SOCKET)
+		var screen:Vector2=yard.view.unproject_position(hand)
+		if not Rect2(0,0,720,480).has_point(screen) or yard.view.is_position_behind(hand):outside+=1
+		var n:=positions.find(t)
+		if n<0:continue
+		print("AXE lift t=",t," lower grip=",screen)
+		await RenderingServer.frame_post_draw
+		var img:Image=suite.stage.get_texture().get_image()
+		img.convert(Image.FORMAT_RGB8)
+		img.resize(360,240,Image.INTERPOLATE_LANCZOS)
+		sheet.blit_rect(img,Rect2i(0,0,360,240),Vector2i((n%3)*360,(n/3)*240))
+	print("AXE lift outside=",outside)
+	suite.check(not outside,"lower hand stays on screen")
+	save_axe_sheet("axe-lift.jpg",304)
+
+func axe_grips(yard:Node) -> void:
+	var proof=preload("handling_study.gd").new()
+	proof.suite=suite
+	proof.receipt=suite.receipt
+	# Source, fitted rest and five paired poses, each bare and on wood.
+	sheet=Image.create_empty(1600,3072,false,Image.FORMAT_RGB8)
+	var marks:=[0,10,30,40,65]
+	place(yard,false)
+	var yaw:=PI+.39
+	yard.character.look_yaw=yaw
+	yard.character.look_pitch=-.46
+	yard.player.reset_at(yard.quarry.LOG_SITE+Basis(Vector3.UP,yaw).z*1.40,yaw)
+	yard.character.reset_pose()
+	await suite.practice(yard,30)
+	for row in marks.size():
+		if row==1:yard.request_tool_strike()
+		if row:await suite.practice(yard,marks[row]-marks[row-1])
+		await proof.hand_review(yard,true,true)
+		if not row:sheet.blit_rect(proof.sheet,Rect2i(0,0,1600,512),Vector2i.ZERO)
+		sheet.blit_rect(proof.sheet,Rect2i(0,512,1600,512),Vector2i(0,512+row*512))
+	suite.check(yard.quarry.timber==30,"grip check reached wood")
+	save_axe_sheet("axe-grip.jpg")
+
+func axe_guards(yard:Node,cost:RefCounted) -> void:
+	var c=yard.character
+	var axe:Mesh=c.held_visual.mesh
+	yard.command(KEY_V)
+	await suite.practice(yard,28)
+	suite.check(yard.pick.full_body and c.held_visual.mesh==axe,"same long axe after V")
+	yard.command(KEY_F7)
+	await suite.practice(yard,20)
+	suite.check(not yard.long_axe and not yard.pick.mounted and c.held_visual.mesh!=axe,"third-person hatchet restored")
+	yard.command(KEY_F7)
+	await suite.practice(yard,20)
+	yard.strike_button(true)
+	await suite.practice(yard,16)
+	yard.command(KEY_V)
+	yard.strike_button(false)
+	await suite.practice(yard,40)
+	suite.check(not yard._motion.active and yard.quarry.timber==60 and yard.infected.hp==100,"cancel before contact")
+	suite.check(yard.pick.mounted and not yard.pick.full_body and c.held_visual.mesh==axe,"eye view remounted")
+	yard.command(KEY_F7)
+	await suite.practice(yard,16)
+	suite.check(not yard.pick.mounted and c.held_visual.mesh!=axe and yard.handling.can_chop(yard),"one-handed hatchet restored")
+	await compare_hands(yard,cost,false,false)
+
+func axe_comparison(yard:Node,cost:RefCounted,mode:String) -> void:
+	prior = mode=="-base"
+	review = mode=="-sheet"
+	clip = mode=="-film"
+	var outside := Camera3D.new()
+	if review or clip:
+		suite.stage.add_child(outside)
+		outside.fov = 43.
+		make_caption()
+		caption.add_theme_font_size_override("font_size",19)
+	if review:sheet=Image.create_empty(1440,1920,false,Image.FORMAT_RGB8)
+	if clip:
+		pcm.resize(840*800)
+		yard.quarry.cue.connect(axe_sound)
+	voice_check = preload("zombie_voice.gd").new()
+	if not await voice_check.setup(suite,yard):return
+	var c = yard.character
+	var p:Dictionary = yard.body.parts
+	var tool:MeshInstance3D = c.held_visual
+	yard.command(KEY_F7)
+	await suite.practice(yard,30)
+	var pick = yard.pick
+	suite.check(yard.long_axe and pick.axe and pick.mounted and pick.haft,"long axe ready")
+	if suite.failures:return
+	var grip = preload("haft_study.gd").new()
+	grip.suite = suite
+	grip.check_grip(yard.body)
+	if mode=="-framing":
+		await axe_framing(yard)
+		voice_check.close(yard)
+		outside.free()
+		return
+	if mode=="-grip" or mode=="-guards":
+		if mode=="-grip":await axe_grips(yard)
+		else:await axe_guards(yard,cost)
+		voice_check.close(yard)
+		outside.free()
+		return
+	cost.start_cost()
+	for third in [false,true]:
+		if third:
+			if clip:yard.quarry.cue.disconnect(axe_sound)
+			yard.command(KEY_V)
+		for lane in 4:
+			var foe := lane%2==1
+			var low := lane>=2
+			var duration := 168 if foe else 252
+			yard.keys.clear()
+			yard.view.current=true
+			place(yard,foe)
+			yard.quarry.restore()
+			var yaw := PI if foe else PI+.39
+			var start:Vector3 = (yard.infected.START if foe else yard.quarry.LOG_SITE)+Basis(Vector3.UP,yaw).z*(1.28 if foe else 1.40)
+			c.look_yaw=yaw
+			c.look_pitch=(.17 if low else -.24) if foe else (-.22 if low else -.46)
+			yard.player.reset_at(start,yaw)
+			c.reset_pose()
+			if low:yard.keys[KEY_CTRL]=true
+			await suite.practice(yard,30)
+			suite.check(c.third==third and yard.body.local_view!=third and yard.player.duck==low,"camera and stance")
+			if not prior:
+				suite.check(pick.mounted and pick.axe and pick.full_body==third and tool.mesh==pick._axe_mesh,"both views retain the long axe")
+				if not pick.mounted:return
+			if clip or review:
+				if third:
+					var centre := start+Basis(Vector3.UP,yaw)*Vector3(0,.92 if low else 1.07,-.60)
+					var offset:=Vector3(-2.87,.13,1.05) if foe else Vector3(-2.69,.06,1.78)
+					if low and foe:offset=Vector3(2.91,.2,.81)
+					outside.global_position=centre+Basis(Vector3.UP,yaw)*offset
+					outside.look_at(centre)
+					outside.current=true
+				caption.text=("Third person" if third else "First person")+"    /    "+("Crouching" if low else "Standing")+"    /    "+("Zombie A" if foe else "Timber")
+			var prev:int=yard.infected.hp if foe else yard.quarry.timber
+			var marks:Array[int]=[]
+			var slip:=0.
+			var drift:=0.
+			var spine:=0.
+			var face:=INF
+			var closest:=-1
+			var arm:=0.
+			var top:=-INF
+			var floor_y:=INF
+			var error:=0.
+			var lead:Vector3=p.BootL.position
+			var rear:Vector3=p.BootR.position
+			var travel:=PackedFloat32Array()
+			var old:=Vector3.ZERO
+			for i in duration:
+				await suite.physics_frame
+				tick = (420 if low else 0)+(252 if foe else 0)+i
+				if third and (clip or review) and not foe and i==112:
+					yard.view.current=true
+					caption.text="Third person    /    Chase camera    /    Timber"
+				cost.begin_tick()
+				if i==AXE_PRESS:yard.strike_button(true)
+				if i==(AXE_PRESS+2 if foe else AXE_PRESS+102):yard.strike_button(false)
+				yard._physics_process(DT)
+				c.present(1.,DT)
+				yard.animate_hands(DT)
+				cost.end_tick()
+				var tip:=tool.to_global(AXE.EDGE)
+				var eye:Vector3=yard.view.get_camera_transform().affine_inverse()*tip
+				var sample:Vector3=tip if third else eye
+				if i>=AXE_PRESS+33 and i<=AXE_PRESS+45:travel.append(snappedf(sample.distance_to(old)*1000.,.1))
+				old=sample
+				if pick.mounted:
+					var shaft:=tool.to_global(Vector3(-.012,.133,0))
+					var head:Vector3=p.Head.global_position
+					var clearance:=head.distance_to(Geometry3D.get_closest_point_to_segment(head,tool.to_global(Vector3(-.012,-.2,0)),shaft))
+					if clearance<face:
+						face=clearance
+						closest=i
+					top=maxf(top,tip.y)
+					floor_y=minf(floor_y,tip.y)
+					slip=maxf(slip,maxf(tool.to_global(pick.haft.seat).distance_to(p.HandL.to_global(pick.LEFT_SOCKET)),
+						tool.to_global(pick.haft.guide).distance_to(p.HandR.to_global(pick.Hatchet.SOCKET))))
+					for side in ["L","R"]:
+						var elbow:Vector3=p["Forearm"+side].position
+						arm=maxf(arm,maxf(absf(elbow.distance_to(p["UpperArm"+side].position)-.30),absf(elbow.distance_to(p["Hand"+side].position)-.26)))
+				drift=maxf(drift,maxf(lead.distance_to(p.BootL.position),rear.distance_to(p.BootR.position)))
+				spine=maxf(spine,p.Torso.position.distance_to(p.Pelvis.position))
+				var hp:int=yard.infected.hp if foe else yard.quarry.timber
+				if hp!=prev:
+					marks.append(i)
+					var point:Vector3=yard.infected.impact.point if foe else yard.quarry.to_global(yard.quarry.cut)
+					var gap:=tip.distance_to(point) if third else Vector2(eye.x,eye.y).length()
+					error=maxf(error,gap)
+					print("AXE hit ",third,"/",lane," t=",i," hp=",hp," edge=",yard.player.to_local(tip)," aim=",yard.player.to_local(point)," gap=",gap)
+					if clip and not third and foe:
+						var thump=yard.handling._feedback.sounds[0]
+						axe_sound(thump.stream,thump.pitch_scale)
+					if not prior:
+						suite.check(yard._motion.resisted and pick.response==(pick.FLESH if foe else pick.WOOD),"correct resistance")
+						suite.check(prev-hp==(26 if foe else 30),"one damage event")
+					prev=hp
+				if foe:voice_check.observe(yard.infected,tick,pcm if clip and not third else PackedByteArray())
+				var shot:int=([18,46,63,71] if foe else [18,46,63,155]).find(i) if review else -1
+				if i%4==0 or shot>=0 or (clip and i%2==0):
+					await RenderingServer.frame_post_draw
+					if i%4==0:cost.sample_draw()
+					if shot>=0 or (clip and i%2==0):axe_frame(third,lane,shot)
+			print("AXE third=",third," lane=",lane," mounted=",pick.mounted," ticks=",marks," slip=",slip," arm=",arm," drift=",drift," seam=",spine," face=",face," at=",closest," y=",Vector2(floor_y,top)," error=",error)
+			if not lane:
+				print("AXE travel mm ",travel)
+				if not prior:
+					for k in range(3,7):suite.check(travel[k]>travel[k-1],"accelerate through contact")
+			suite.check(not yard._motion.active,"recovery")
+			if not prior:
+				suite.check(marks==([63] if foe else [63,153]),"same contact tick in both views")
+				suite.check(slip<.002 and arm<.002,"palms stay on shaft and arm lengths stay fixed")
+				suite.check(error<(.035 if third else .002),"axe meets the target in the active view")
+				if third:suite.check(spine<.001 and drift<.002 and face>.14 and floor_y>0.,"joined body, planted feet and clear head")
+	cost.log_cost("AXE cost")
+	yard.view.current=true
+	outside.free()
+	if clip or review:caption.queue_free()
+	voice_check.close(yard)
+	if not prior:suite.check(voice_check.hits==[315,735,315,735],"four hurt cues on contact")
+	print("AXE voice=",voice_check.hits," cues=",cues," peak=",peak_audio," voice_peak=",voice_check.peak)
+	yard.keys.clear()
+	yard.command(KEY_V)
+	await suite.practice(yard,24)
+	if clip:
+		suite.check(cues==16 and peak_audio<32767 and voice_check.peak<32767.,"cuts, splits, hits and withdrawal without clipping")
+		if not suite.failures:suite.encode(frames,true,pcm)
+	if review:save_axe_sheet("axe-views.jpg")
+
+func axe_frame(third:bool,lane:int,shot:int) -> void:
+	var img:Image=suite.stage.get_texture().get_image()
+	img.convert(Image.FORMAT_RGB8)
+	if review:
+		img.resize(360,240,Image.INTERPOLATE_LANCZOS)
+		sheet.blit_rect(img,Rect2i(0,0,360,240),Vector2i(shot*360,(lane*2+int(third))*240))
+	elif not third:frames.append(img.save_jpg_to_buffer(.94))
+	else:
+		var n:=tick>>1
+		var other:=Image.new()
+		suite.check(other.load_jpg_from_buffer(frames[n])==OK,"eye frame")
+		var pair:=Image.create_empty(1440,480,false,Image.FORMAT_RGB8)
+		pair.blit_rect(other,Rect2i(0,0,720,480),Vector2i.ZERO)
+		pair.blit_rect(img,Rect2i(0,0,720,480),Vector2i(720,0))
+		frames[n]=pair.save_jpg_to_buffer(.94)
+
+func save_axe_sheet(name:String,limit:=840) -> void:
+	var data:=sheet.save_jpg_to_buffer(.92)
+	if data.size()>limit*1024:data=sheet.save_jpg_to_buffer(.84)
+	suite.check(data.size()>0 and data.size()<=limit*1024,"axe view budget")
+	if data.size()>0 and data.size()<=limit*1024:
+		var out:=FileAccess.open(suite.receipt.path_join(name),FileAccess.WRITE)
+		suite.check(out!=null and out.store_buffer(data),"save axe views")
 
 func body_comparison(yard:Node,cost:RefCounted,mode:String) -> void:
 	var baseline := mode=="-base"

@@ -1,5 +1,76 @@
 # H01 controls, movement and reference poses
 
+## Two-handed axe
+
+**Open for playtest, 2026-12-28.** The player approved a one-time
+lab-only checkpoint and push with the performance questions below
+still open. They reported left-hand distortion while swinging both
+the axe and pickaxe. A small grip error proves attachment to the shaft.
+Check the wrist angle and the forearm silhouette separately throughout
+each swing before accepting the support hand.
+
+In the original material-contact
+yard, select B Grounded and the sliding axe with F7. Switch to V before
+swinging. The two-handed tool unmounted. The generic third-person action
+hit ten ticks earlier and counted a standing chest blow as a headshot.
+The [first replay](../../reports/checks/20261228T165244201979Z/axe-views.mp4)
+fixed the timing but lost both hands on the lift.
+
+Use the [standalone trial](../../addons/addon_character_calibration/infected/README.md#two-handed-axe).
+The [paired replay with sound](../../reports/checks/20261228T165614217888Z/axe-views.mp4)
+shows timber and Zombie A standing, then the same sequence crouched.
+First person is on the left. The right uses the third-person body
+from the side and cuts to the playable chase camera for the second
+chop. Both views replay the same inputs. Audio follows the first pass.
+
+The [yard](../../addons/addon_character_calibration/anatomy/yard_study.gd)
+keeps the same axe on V and enables F7 from the chase view. The
+[grips](../../addons/addon_character_calibration/anatomy/haft.gd)
+and [body](../../addons/addon_character_calibration/anatomy/pickaxe.gd)
+share a 40-tick drive and 50-tick recovery. A predicted target shapes
+the third-person arc. The live ray and Zombie A contact check at the
+physics mark retain authority. The chest check uses the same under-jaw
+exclusion as first person. Movement during the swing can change the
+actual contact. A target at maximum gameplay reach can also be beyond
+the physical blade. Check moving targets, slopes, obstructions, close
+and distant strikes, and repeated camera and equipment changes in play.
+
+Run `py -3 -B tools/run_godot_check.py infected_civilian --isolated-render --timeout 360 --require "CIVILIAN failures=0" -- --civilian-surfaces-axe`
+with the configured Godot executable. Use `-base` twice, then no suffix.
+The [test](../../tests/pick_drive.gd) runs 1,680 measured physics ticks
+and 420 render samples. Each camera landed two 30-point chops per post
+and one 26-point torso hit per opponent. Both stances produced the same
+ticks and vocal reactions. Grip error stayed below 0.003 mm. The tested
+third-person cuts reached the logged contact points within 1 mm.
+First person checks the projected edge against the sight line.
+
+| Private check | Mcycles | Thread / elapsed ms | Render CPU / GPU ms | Calls / primitives | Retained bytes / net objects | Static peak bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| [Control 1](../../reports/checks/20261228T164119208466Z/console.log) | 2,165 | 703 / 864 | 137 / 1,331 | 52,999 / 159,603,866 | 756,652 / 11 | 200,378,559 |
+| [Control 2](../../reports/checks/20261228T164455135043Z/console.log) | 2,658 | 1,266 / 1,078 | 168 / 1,039 | 52,999 / 159,603,866 | 756,548 / 11 | 188,094,648 |
+| [Earlier lift](../../reports/checks/20261228T165346129024Z/console.log) | 2,140 | 875 / 851 | 125 / 1,484 | 53,436 / 159,982,368 | 765,244 / 11 | 190,394,744 |
+| [Revised lift](../../reports/checks/20261228T165707672136Z/console.log) | 2,286 | 859 / 907 | 136 / 1,082 | 53,501 / 160,187,332 | 765,232 / 11 | 190,634,420 |
+
+Render work and retained memory increased with the visible axe, changed
+poses and different hit results. The final timings overlap baseline
+noise. Separate mesh and reaction costs at matching poses and measure
+transient allocations before promotion. Keep the trial opt-in.
+
+The [first sheet request](../../reports/checks/20261228T164609474937Z/run.json)
+stopped at storage admission. The [first run](../../reports/checks/20261228T164729192796Z/console.log)
+failed crouched head clearance at 124 mm. After correcting the lean
+and shaft angle, the [paired views](../../reports/checks/20261228T164902391618Z/axe-views.jpg)
+cleared 209 mm in third person. The [five-angle grip review](../../reports/checks/20261228T165110729792Z/axe-grip.jpg)
+shows each hand at matched scale, bare and on the handle. The first
+[framing revision](../../reports/checks/20261228T165523453164Z/axe-lift.jpg)
+still placed the lower socket outside the image for five ticks. The
+[revised lift](../../reports/checks/20261228T165552436404Z/axe-lift.jpg)
+keeps it visible through all 53 samples. The [switch and posture check](../../reports/checks/20261228T165802082576Z/console.log)
+cancelled a swing on V, restored the hatchet on F7 and matched the
+camera-relative poses of all ten actions across 1,808 ticks. Use `-sheet`, `-grip`,
+`-framing`, `-guards` and `-film` for those checks and the replay.
+See the [source notes](../../addons/addon_character_calibration/PROVENANCE.md).
+
 ## Camera-relative hands
 
 **Local lab check, 2026-12-28.** Crouch and aim at the floor during a
