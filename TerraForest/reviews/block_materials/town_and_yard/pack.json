@@ -1,0 +1,147 @@
+{
+  "id": "town_and_yard",
+  "title": "Town & Yard",
+  "version": 1,
+  "scope": "Standalone block material study. Apply one group to an isolated NativeBlockWorld.",
+  "asset_license": "CC0-1.0",
+  "code_license": "0BSD",
+  "creator": "TerraForest project • original AI-assisted work, 2026-12-28",
+  "origin": "OpenAI built-in ImageGen, eight independent text-only generations. No source images, sample layers or external assets. PNG files are unchanged outputs. Region is [x, y, width, height] in source pixels before the Godot resize.",
+  "source_size": 1254,
+  "layer_size": 1024,
+  "metres_per_repeat": 1,
+  "slots": [
+    "masonry",
+    "wood",
+    "floor",
+    "metal"
+  ],
+  "banks": {
+    "yard": [
+      "fieldstone",
+      "tarred_pine",
+      "granite_setts",
+      "corrugated_iron"
+    ],
+    "town": [
+      "kiln_tile",
+      "oak_parquet",
+      "linoleum",
+      "tread_plate"
+    ]
+  },
+  "textures": {
+    "fieldstone": {
+      "name": "Lichen fieldstone",
+      "description": "Local granite and lichen in deep mortar",
+      "file": "tiles/fieldstone.png",
+      "region": [
+        0,
+        0,
+        1254,
+        1254
+      ],
+      "source_id": "exec-a757870e-d9ab-4320-a5ac-d245c0f5d004.png",
+      "prompt": "Use case: photorealistic-natural. Asset type: original game block material albedo for TerraForest, Town and Yard expansion. Generate ONE separate opaque square 1024x1024 seamlessly repeating 1 metre material texture. Photographic realism of an old working town in an overcast northern forest. Grim, earthy, muted colours, tactile weathering, small crevice shading, bold value separation and natural wear which read well at street distance. Restrained art direction of a serious late 2000s survival game. A dry, convincing real surface with interlocking material detail in clusters at three different size scales and distinct history from actual use. Crisp focus everywhere. NO focal feature or dramatic repeating damage. Orthographic exact face-on material scan filling every pixel. Perfectly even diffuse illumination, no global shading, broad light effects, directional shadows or specular glare. Identical brightness at opposite borders, structures meet across all four edges. Both horizontal and vertical pattern phase must tile. No backdrop, no scene, no outline, no bevel around image, no frames, no writing or watermark. No contact sheet or demonstration object. Subject: hand-fitted irregular fieldstone masonry from a centuries-old rural foundation. A tight, interlocking pattern of split boulders, old glacial granite and gneiss of various sizes, rough surfaces with blunt worn corners and some hard fracture faces. Dark graphite and smoke brown stone, some umber and cool pewter greys. Sparse dry muted yellow-olive lichen freckles. Jagged pencil-thin mineral threads, white grit and charcoal inclusions in stone, warmer stains near irregular recessed earth-grey gritty lime pointing. Deep dark thin seams between stones. Cohesive low-key value range. Not a brick course pattern. Firmly laid irregular polygonal fieldstones about 15-35 cm across with small chinking stones between. Fill the image with about 20 medium large stones with many small ones. No mortar grid. No leafy plants, heavy green moss, gravel bed or flagstone path.",
+      "sha256": "991371b5656aa354edfadffae6c8d42def2f24ec40425c8a77bfb8b873dc9343"
+    },
+    "tarred_pine": {
+      "name": "Tarred pine",
+      "description": "Five vertical cover strips over pitch-dark boards",
+      "file": "tiles/tarred_pine.png",
+      "region": [
+        0,
+        0,
+        1244,
+        1254
+      ],
+      "source_id": "exec-fcc2d4e9-e580-431e-a80b-b746997855c6.png",
+      "prompt": "Use case: photorealistic-natural. Asset type: original game block material albedo for TerraForest, Town and Yard expansion. Generate ONE separate opaque square 1024x1024 seamlessly repeating 1 metre material texture. Photographic realism of an old working town in an overcast northern forest. Grim, earthy, muted colours, tactile weathering, small crevice shading, bold value separation and natural wear which read well at street distance. Restrained art direction of a serious late 2000s survival game. A dry, convincing real surface with interlocking material detail in clusters at three different size scales and distinct history from actual use. Crisp focus everywhere. NO focal feature or dramatic repeating damage. Orthographic exact face-on material scan filling every pixel. Perfectly even diffuse illumination, no global shading, broad light effects, directional shadows or specular glare. Identical brightness at opposite borders, structures meet across all four edges. Both horizontal and vertical pattern phase must tile. No backdrop, no scene, no outline, no bevel around image, no frames, no writing or watermark. No contact sheet or demonstration object. Subject: traditional dark tar-treated PINE BOARD AND BATTEN siding. VERTICAL architecture grain rising the full height of the picture. Exactly FIVE parallel vertical black-brown planks running top to bottom uninterrupted, covered at each joint by a distinctly narrower raised vertical 4cm timber cover batten. Each of the 5 battens runs full height, centres at x=10%, 30%, 50%, 70%, 90%. Left and right edges both cut through middle of a flat plank. Worn dark pitch brown pine tar finish, silver streaks hairline-etched into the earlywood, rough raised grain, buttery raw warm copper-umber grain emerging through worn spots and grey flaked fibres along batten edges, a few dark little knots, sporadic inset tiny old forged nail heads slightly rusted into the wood. Each plank has its own character. Rich mid-scale grain visible at a distance. Black within deep thin cracks only. No horizontal cuts, horizontal beams, joists, cross braces, vegetation or painted stripes.",
+      "sha256": "ab6b00a6bdbada720c97184fe7dfec84405a40eeca4eca71c19717c028b634ac"
+    },
+    "granite_setts": {
+      "name": "Granite setts",
+      "description": "Six staggered courses of road granite",
+      "file": "tiles/granite_setts.png",
+      "region": [
+        0,
+        0,
+        1254,
+        1062
+      ],
+      "source_id": "exec-8712cd47-0975-4338-a64d-f2ac2897ca97.png",
+      "prompt": "Use case: photorealistic-natural. Asset type: original game block material albedo for TerraForest, Town and Yard expansion. Generate ONE separate opaque square 1024x1024 seamlessly repeating 1 metre material texture. Photographic realism of an old working town in an overcast northern forest. Grim, earthy, muted colours, tactile weathering, small crevice shading, bold value separation and natural wear which read well at street distance. Restrained art direction of a serious late 2000s survival game. A dry, convincing real surface with interlocking material detail in clusters at three different size scales and distinct history from actual use. Crisp focus everywhere. NO focal feature or dramatic repeating damage. Orthographic exact face-on material scan filling every pixel. Perfectly even diffuse illumination, no global shading, broad light effects, directional shadows or specular glare. Identical brightness at opposite borders, structures meet across all four edges. Both horizontal and vertical pattern phase must tile. No backdrop, no scene, no outline, no bevel around image, no frames, no writing or watermark. No contact sheet or demonstration object. Subject: industrial town paving of well-used, almost square dark granite setts seen perfectly from overhead. Warm lead-grey and smokey blue charcoal paving stones with occasional peat brown stone, dry light wear on the high rounded shoulders and darker sides, subdued mineral specks, scattered little dull brass hues, quartz flecks, tiny pock marks, scattered old nicks, dark grit among the black narrow joints. A strong overall middle-grey tone. Stone has been worn for 80 years and its centre is smooth and pitted, with crushed flaked arrises. Slight differences in sizes and levels among stones. CONSTRUCTION: exactly EIGHT horizontal courses of 12.5cm height, SIX full stone lengths across per row, set in classic 50% staggered running bond, no fan patterns. Tiny packed earth joints, hints of dull olive just inside some cracks. Grout line precisely on the top and bottom seam. No weeds, plants, clutter, manhole covers, concrete pavers or large stone flags.",
+      "sha256": "545e61c9346181c09cd3fcdb18f2162d3faa2dcc7e875cb4ccac322a977710a2"
+    },
+    "corrugated_iron": {
+      "name": "Corrugated iron",
+      "description": "Eight vertical flutes of weathered galvanised sheet",
+      "file": "tiles/corrugated_iron.png",
+      "region": [
+        0,
+        0,
+        1254,
+        1254
+      ],
+      "source_id": "exec-6feb8e04-aecc-4a97-90e7-6462b9340ec9.png",
+      "prompt": "Use case: photorealistic-natural. Asset type: original game block material albedo for TerraForest, Town and Yard expansion. Generate ONE separate opaque square 1024x1024 seamlessly repeating 1 metre material texture. Photographic realism of an old working town in an overcast northern forest. Grim, earthy, muted colours, tactile weathering, small crevice shading, bold value separation and natural wear which read well at street distance. Restrained art direction of a serious late 2000s survival game. A dry, convincing real surface with interlocking material detail in clusters at three different size scales and distinct history from actual use. Crisp focus everywhere. NO focal feature or dramatic repeating damage. Orthographic exact face-on material scan filling every pixel. Perfectly even diffuse illumination, no global shading, broad light effects, directional shadows or specular glare. Identical brightness at opposite borders, structures meet across all four edges. Both horizontal and vertical pattern phase must tile. No backdrop, no scene, no outline, no bevel around image, no frames, no writing or watermark. No contact sheet or demonstration object. Subject: one continuous aged corrugated GALVANIZED IRON cladding sheet, deep rounded sinusoidal cross section. Vertical flutes running precisely top to bottom, no interruptions. Exactly TEN identical-pitch corrugations across the width, continuous from top to bottom with the same wave phase and valley at both side edges. Distinct dark valleys and narrow silvery worn ridges. The sheet is mostly weathered cool blue-grey zinc with visible crystalline spangle, intricate fern-like galvanizing blooms, cloudy chalky oxidation, sporadic darker iron-oxide spots and subtle vertical trails of muted burnt sienna. Tiny distributed pinholes in coating revealing dull russet underneath. Tactile coarse corrosion in small islands, warm marks against cold galvanized metal. Real utilitarian, slightly neglected, still serviceable. No through-holes, no horizontal overlaps, no seams or straight flat panels, no screw heads, no intense white shine, no bright orange.",
+      "sha256": "e12bc74ce81d574a3baac883b2d6ddc11c5b10527e77e82e926e9c0e01efe13b"
+    },
+    "kiln_tile": {
+      "name": "Bottle-green tile",
+      "description": "Two columns and four courses of crazed green glaze",
+      "file": "tiles/kiln_tile.png",
+      "region": [
+        2,
+        0,
+        837,
+        834
+      ],
+      "source_id": "exec-e0e92647-09dd-43a7-ade2-2585cdfbdd54.png",
+      "prompt": "Use case: photorealistic-natural. Asset type: original game block material albedo for TerraForest, Town and Yard expansion. Generate ONE separate opaque square 1024x1024 seamlessly repeating 1 metre material texture. Photographic realism of an old working town in an overcast northern forest. Grim, earthy, muted colours, tactile weathering, small crevice shading, bold value separation and natural wear which read well at street distance. Restrained art direction of a serious late 2000s survival game. A dry, convincing real surface with interlocking material detail in clusters at three different size scales and distinct history from actual use. Crisp focus everywhere. NO focal feature or dramatic repeating damage. Orthographic exact face-on material scan filling every pixel. Perfectly even diffuse illumination, no global shading, broad light effects, directional shadows or specular glare. Identical brightness at opposite borders, structures meet across all four edges. Both horizontal and vertical pattern phase must tile. No backdrop, no scene, no outline, no bevel around image, no frames, no writing or watermark. No contact sheet or demonstration object. Subject: historic utility wall facing. Deep, muted moss-green and bottle-green rectangular ceramic dado tiles from an old public bath, shopfront or station. Exactly SIX horizontal courses from top to bottom and THREE full tile lengths across, absolutely straight STACK BOND, even vertical and horizontal joints, aligned on a neat 3 column by 6 row grid, joint centred precisely around the perimeter of the square. Grout narrow, gritty, smoky grey lime, mildly discoloured with age. Each tile has irregular deep olive-glaze pooling at the lips, mineral inclusions, and unique patchy kiln firing depth from earthy lead-green to very dark forest green. Fine spiderweb crazing in the fired glaze and little edge nicks exposing oxblood ceramic. Occasional marks from scrubbing. No missing tiles, no printed ornament, no decorative listello, no checkerboard, no reflections of any room or window. Old and cleaned, solid and in use, varied strong individual tile character.",
+      "sha256": "a0178ad4c01add01a4937f8e5911b797692a064af21709a6acb6f766a63d1f9d"
+    },
+    "oak_parquet": {
+      "name": "Oak parquet",
+      "description": "Sixteen alternating five-strip oak squares",
+      "file": "tiles/oak_parquet.png",
+      "region": [
+        0,
+        0,
+        1254,
+        1254
+      ],
+      "source_id": "exec-ee56853c-49d7-491b-8df6-3ef32fa6021c.png",
+      "prompt": "Use case: photorealistic-natural. Asset type: original game block material albedo for TerraForest, Town and Yard expansion. Generate ONE separate opaque square 1024x1024 seamlessly repeating 1 metre material texture. Photographic realism of an old working town in an overcast northern forest. Grim, earthy, muted colours, tactile weathering, small crevice shading, bold value separation and natural wear which read well at street distance. Restrained art direction of a serious late 2000s survival game. A dry, convincing real surface with interlocking material detail in clusters at three different size scales and distinct history from actual use. Crisp focus everywhere. NO focal feature or dramatic repeating damage. Orthographic exact face-on material scan filling every pixel. Perfectly even diffuse illumination, no global shading, broad light effects, directional shadows or specular glare. Identical brightness at opposite borders, structures meet across all four edges. Both horizontal and vertical pattern phase must tile. No backdrop, no scene, no outline, no bevel around image, no frames, no writing or watermark. No contact sheet or demonstration object. Subject: oak finger parquet floor in the reading room of an old working town library. A classic mosaic basketweave pattern with exactly FOUR by FOUR square modules across this texture. EVERY square contains five tight parallel rectangular 5 x 25 cm narrow oak fingers. Directions alternate from one square to the next exactly like a chessboard, horizontal fingers beside vertical fingers, no frame or borders, aligned square to the image, no perspective. Top left horizontal, top right vertical. Perimeter cropped exactly at joints so the next repeat continues the pattern in both directions. Timber is time-darkened amber, tawny umber, tobacco brown shades with warm muted variation between each individual strip. Heavy distinct split oak grain, small knots, old dry wax residue at seams, near-black hairline joints, heel scuffs, slight scratches with pale exposed timber, a few darker stains sunk into fibres, no missing pieces. Worn in schools and homes for decades. No fancy marquetry, no diagonal herringbone planks.",
+      "sha256": "95aac4b8ba7dc53e48de651d32d34acb9819854c63c190f18586bebf58ca0cb6"
+    },
+    "linoleum": {
+      "name": "Oxide linoleum",
+      "description": "Marbled red-brown sheet flooring",
+      "file": "tiles/linoleum.png",
+      "region": [
+        0,
+        0,
+        1254,
+        1254
+      ],
+      "source_id": "exec-11ae8a29-f1e6-4276-b5fe-c9dad969d1ff.png",
+      "prompt": "Use case: photorealistic-natural. Asset type: original game block material albedo for TerraForest, Town and Yard expansion. Generate ONE separate opaque square 1024x1024 seamlessly repeating 1 metre material texture. Photographic realism of an old working town in an overcast northern forest. Grim, earthy, muted colours, tactile weathering, small crevice shading, bold value separation and natural wear which read well at street distance. Restrained art direction of a serious late 2000s survival game. A dry, convincing real surface with interlocking material detail in clusters at three different size scales and distinct history from actual use. Crisp focus everywhere. NO focal feature or dramatic repeating damage. Orthographic exact face-on material scan filling every pixel. Perfectly even diffuse illumination, no global shading, broad light effects, directional shadows or specular glare. Identical brightness at opposite borders, structures meet across all four edges. Both horizontal and vertical pattern phase must tile. No backdrop, no scene, no outline, no bevel around image, no frames, no writing or watermark. No contact sheet or demonstration object. Subject: OLD MARBLED SHEET LINOLEUM, a classic mid-century commercial floor in a worn public building. One seamless, continuous unbroken flat sheet of richly patterned linoleum with distinctive flecked cigar-brown, muted burnt ochre, coffee umber and smoke brown pressed pigmented fibres. Dark overall, warm earthy colours like fired clay, fierce local texture contrast. Characteristic random short, fine irregular jaspe streaks and little interrupted curling whiskers, irregular dark and pale fleck clusters, earthen red-brown marbling running in a loosely horizontal direction with substantially varied, scattered patches of darker pigment. Peppering of wheat-coloured and dark cork fragments. Old partly worn-off wax and the faintest crossing etched scratches and ghost scuffs. The material itself carries the pattern. No joints whatsoever, no tiles or edge, no rock, grain of wood, veins of marble, footprints, no isolated motif. The overall effect is rich yet sombre, still in service.",
+      "sha256": "34339c94a0a7c771bc8bd52ec38eb4e653d84862ab2d8cbbde114d778a467689"
+    },
+    "tread_plate": {
+      "name": "Steel tread plate",
+      "description": "Raised diagonals with polished crests and oxides in the recesses",
+      "file": "tiles/tread_plate.png",
+      "region": [
+        20,
+        42,
+        1151,
+        1166
+      ],
+      "source_id": "exec-4020e8f3-abf0-419e-8cfb-c91b799c07a8.png",
+      "prompt": "Use case: photorealistic-natural. Asset type: original game block material albedo for TerraForest, Town and Yard expansion. Generate ONE separate opaque square 1024x1024 seamlessly repeating 1 metre material texture. Photographic realism of an old working town in an overcast northern forest. Grim, earthy, muted colours, tactile weathering, small crevice shading, bold value separation and natural wear which read well at street distance. Restrained art direction of a serious late 2000s survival game. A dry, convincing real surface with interlocking material detail in clusters at three different size scales and distinct history from actual use. Crisp focus everywhere. NO focal feature or dramatic repeating damage. Orthographic exact face-on material scan filling every pixel. Perfectly even diffuse illumination, no global shading, broad light effects, directional shadows or specular glare. Identical brightness at opposite borders, structures meet across all four edges. Both horizontal and vertical pattern phase must tile. No backdrop, no scene, no outline, no bevel around image, no frames, no writing or watermark. No contact sheet or demonstration object. Subject: gunmetal HOT ROLLED STEEL CHEQUER PLATE walking surface, seen from directly above. Classic single-bar diamond floor plate: many short, slim raised pointed lozenges at 45 degrees alternating positive and negative diagonals in orderly offset rows. These diamond-shaped 45 mm long steel lozenges are raised individually, arranged like the staggered diagonal grip marks on the steel deck of a loading dock. A dense continuous periodic pattern. Horizontal and vertical pitch aligned for tiling, around 16 repeats per side of the square. Blackened blue charcoal antique iron, heavily burnished silvery edges on top of ridges, rough pitted dark steel in between, subdued sepia rust blooms clustered here and there at the bases of lozenges. Layered old black oxide, scars, fine intersecting scratches and a few patches of shoe wear. Warm and cold tones, pronounced intricate relief in the metal. No panels, no borders, no through holes, no bolts, no painted safety markings, no intense glare.",
+      "sha256": "d4c772279524fb3c9d9b119734182d8e6422ace73e00a753fddcb57bd6943601"
+    }
+  }
+}

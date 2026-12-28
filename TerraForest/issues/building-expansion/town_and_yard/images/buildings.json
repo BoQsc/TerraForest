@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-28",
+  "generator": "Godot 4.7.2 Forward+ · temporary NativePrefabPlacement on game catalogue buildings",
+  "loader": "reviews/block_materials/town_and_yard/pack.gd",
+  "fixture": "tests/town_yard_buildings.gd",
+  "pack_sha256": "38c701155f11ae7e1b4fe0be8b5a447c0530330d27b06af00040ed91150ca810",
+  "receipts": {
+    "reports/checks/20261228T141509926478Z/": {
+      "revision": "b46f4453",
+      "view": "layout, rejected",
+      "images": {
+        "fieldstone_detail_new.jpg": "e1bd2d44128ac4b5f583076d605743641338131b5853d498218640cd350349c3",
+        "fieldstone_scene_new.jpg": "ad5d620e3732a44b42bf64cb31d62d25e80aa6fdb1ff4f289eb9bd5978129c30",
+        "granite_setts_detail_new.jpg": "5aeb98b6cf0a55f711aa5f3bc5bb3d8aa42457a336d0ce28b444a0c2f12c3724",
+        "granite_setts_scene_new.jpg": "8a6b75f586ad8fa75e8582073c3f44584da7ae1c403506921a81239e4c077fc0",
+        "kiln_tile_detail_new.jpg": "7b91b2b6cc6f4e3ee8c85e20acb9028617975a893ff172660f0dd69c35f92378",
+        "kiln_tile_scene_new.jpg": "10ca8e64ddb90cd1d4f9e7fa129a46cc2e86265bd3e8594c796366c48fcf60f4",
+        "linoleum_detail_new.jpg": "da4dfc8b5f118b6bccc77904792cebdca061b5b38485534bf2dcc4a1a8778b11",
+        "linoleum_scene_new.jpg": "4a3f412c4c4ec752a400630edb123c6165a5c0ee3cbe5c96471252e8d918c0a5",
+        "oak_parquet_detail_new.jpg": "c30bc3f85d93e9be13cd4442e52d7d78a4be66af00f3eb94e0f9cc011f51c03f",
+        "oak_parquet_scene_new.jpg": "30d913c236d32347c0422f37b583beb0ac7aad98ef6f0f523dbeac54c4c9885c",
+        "tarred_pine_detail_new.jpg": "947d2b0d43df2080d5503957d583fb010d1f46f0cf2744fcd361144c8a6f29dd",
+        "tarred_pine_scene_new.jpg": "dc1e107b15902a17ee534e7e5849ecd45b244907fa9746163086ebff124f3e97",
+        "tread_plate_detail_new.jpg": "abba9f0aa1d625e47085c1e838e4d326bc22f24052470ede51ea50854e3189e2",
+        "tread_plate_scene_new.jpg": "cebd01b65a8a92a431be5492e79d55323e7c00aa804251da20666586bc433414"
+      }
+    },
+    "reports/checks/20261228T141658272015Z/": {
+      "revision": "b46f4453",
+      "view": "matched context and details",
+      "images": {
+        "corrugated_iron_detail_new.jpg": "56573079e9633d2faf0405afcbb50e0c57992ee7317264567468bb0272aa53c6",
+        "corrugated_iron_detail_stock.jpg": "c90ea2191c09589642bb0d093cadcfdb4ecf786d50ac27d0d9f71ffbb01b9ad9",
+        "corrugated_iron_scene_new.jpg": "de4c6824e32fe6f7ca47b9c0aa3e69668bd8e4e19299b7c9ea3c49215a2cd333",
+        "corrugated_iron_scene_stock.jpg": "2ae7fe31bc90eda0390f1964f16afc5b592513e1bff94186bc40dfb61c815e9e",
+        "fieldstone_detail_new.jpg": "4ed4a5a9c557a8b89aca20baffe1f9f77f31ac4ceaf483afe8f69b037306a2d1",
+        "fieldstone_detail_stock.jpg": "8eac261f340b345b65d8897b0a7cbf27595b915aac1d7bb3e8a9d6f944916f50",
+        "fieldstone_scene_new.jpg": "96e99a7e763b4b93b31bc373ebf72fc1e17156224f19f4e38b7eb60f8a36ed61",
+        "fieldstone_scene_stock.jpg": "a02ee02ea7ba23bb23df07f6a813735b09f690a919a04e0ee2eac9702720fb57",
+        "granite_setts_detail_new.jpg": "a967a15414c1ae6362f92d3ac6069ab2e7bba6fc0af71790aabd925fb05088fa",
+        "granite_setts_detail_stock.jpg": "8bf0fc86d31425bcc410dc37be701a48a2666b3b1f5da8a8cfa2e9f841cc2d0c",
+        "granite_setts_scene_new.jpg": "5cecb4c602499710ddbdb6f1de43d7f9ca6af780fc8a14ec7a8751eb2e4b2675",
+        "granite_setts_scene_stock.jpg": "9c30424cdfd28b445b9ab7314297733eff8ba1dcbc581da9d3fbe2579986939f",
+        "kiln_tile_detail_new.jpg": "2c2301ea661cf7bc3068e96ac8380acf9e483d600ec1c7e809787f17c4a08a12",
+        "kiln_tile_detail_stock.jpg": "3d867326302654e5237686aa8af6354bf0265225f3086c0422c48965c4a9c917",
+        "kiln_tile_scene_new.jpg": "b58cc50812796daaa3e20b745ea6ea43a6720efd6842626ad0c05260b025feb0",
+        "kiln_tile_scene_stock.jpg": "10ae94c7c58632ccae56e8b8d97a1ef41becdbbd8414498429d5f1d9e79e669a",
+        "linoleum_detail_new.jpg": "03a14d7f6b477461cc9231ea80b6955a2cdd8202442c3a55c21f0000a08678cb",
+        "linoleum_detail_stock.jpg": "1925468baf83d09c345f7020b36effe443d3b062de1a9f563c5cf445652d65d3",
+        "linoleum_scene_new.jpg": "1a0dffe822224b0d50c42f25dc112099d2c5ee243b7e5e9eccd657062b8d3a05",
+        "linoleum_scene_stock.jpg": "ae364d8c79bbcb0c7cb65d3b13e00f3dbf6b924257016bb48be3916767e7344e",
+        "oak_parquet_detail_new.jpg": "c219b20aac4c5d0dbf407da0b5658ec16305ca3d8eb6906bfa5a240784ae504b",
+        "oak_parquet_detail_stock.jpg": "58613aa9bf006a0931310663d5aa9628466886deedb0b503bcd8325ed3f67d6f",
+        "oak_parquet_scene_new.jpg": "7cb280042608daf1fe436aa9f848d53b87e26bcfa50e7e86f02bc5998ce82e3e",
+        "oak_parquet_scene_stock.jpg": "a6875ab857d35a87c941663ea778ebceacbfadeabe2587b5cbeb55183a2d4400",
+        "tarred_pine_detail_new.jpg": "30164cafbc65ee21100ba9a94c5c2cbe3e489e9aa8d5ba1d65ef2c004b62d55b",
+        "tarred_pine_detail_stock.jpg": "cbec36b88be7cc30ac146c7640a33bf75d3d944c7c9d94bf4f2593726d5cd75e",
+        "tarred_pine_scene_new.jpg": "095186960501c3771d6069b538f017dfc1f0cfd850e276dfed59db56fa0790ca",
+        "tarred_pine_scene_stock.jpg": "85b2e337add5098a89d80278ca45b3d90bdfc28797be31942afc234f539edb7d",
+        "tread_plate_detail_new.jpg": "62b72515eddbb327863f48a13c5094bd5e2aa3c2f606995a2feb2fc2ae421379",
+        "tread_plate_detail_stock.jpg": "ce1bc977bd177af8892fc876abc04331f952bb90a4f002485f85dcbbd9c2f357",
+        "tread_plate_scene_new.jpg": "5dd81d497036a9a3b2710bf7cd81b02087f236a42785e29d3c812dc1b0281e8a",
+        "tread_plate_scene_stock.jpg": "cc824566937b82c85af42bc96b019760cfa451b4c9d1c760f9fd6f6e960786f5"
+      }
+    },
+    "reports/checks/20261228T141922942303Z/": {
+      "revision": "4a49708d",
+      "view": "warehouse eaves and ridge",
+      "images": {
+        "corrugated_iron_detail_new.jpg": "05da1e14ed85945546fe8debfd5508e4878e308c5efefeca5d248f9f346b87fa",
+        "corrugated_iron_detail_stock.jpg": "8cd8aebe969e58ce250f007224fc6c4c5f86d0e6d22e088548cc2ba26932cef0",
+        "corrugated_iron_scene_new.jpg": "62ae9f0f21badf4e8e814aeec2a57f78294c9a96798a56baecfa061eb0f5374e",
+        "corrugated_iron_scene_stock.jpg": "34e356bdb7b2fa89bf82030b1eba6f16e272a90bb6801eeb2458da50bafcae40"
+      }
+    }
+  }
+}

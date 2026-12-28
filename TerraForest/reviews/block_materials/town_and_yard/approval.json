@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "pack": "town_and_yard",
+  "version": 1,
+  "review_date": "2026-12-28",
+  "scope": "Visual approval of seven materials in the matched building comparison. Keep the pack separate. No runtime promotion or default building edits.",
+  "user_feedback": "all approved as alright, except for this one this one makes no sense and its application",
+  "exception_image": "Village general store with green tile across the lower facade, comparison 05.",
+  "reviewed_catalogue_sha256": "38c701155f11ae7e1b4fe0be8b5a447c0530330d27b06af00040ed91150ca810",
+  "building_image_manifest": "issues/building-expansion/town_and_yard/images/buildings.json",
+  "building_image_manifest_sha256": "c010a15fc57f5abc95c462b3157ed32bf17615f4efa46f8ef1535b148bf70ffc",
+  "approved": [
+    {
+      "comparison": 1,
+      "id": "fieldstone",
+      "sha256": "991371b5656aa354edfadffae6c8d42def2f24ec40425c8a77bfb8b873dc9343",
+      "building": "church_c1",
+      "area": "Nave and tower walls"
+    },
+    {
+      "comparison": 2,
+      "id": "tarred_pine",
+      "sha256": "ab6b00a6bdbada720c97184fe7dfec84405a40eeca4eca71c19717c028b634ac",
+      "building": "cottage_a2",
+      "area": "Exterior walls"
+    },
+    {
+      "comparison": 3,
+      "id": "granite_setts",
+      "sha256": "545e61c9346181c09cd3fcdb18f2162d3faa2dcc7e875cb4ccac322a977710a2",
+      "building": "town_hall_t1",
+      "area": "Entrance paving"
+    },
+    {
+      "comparison": 4,
+      "id": "corrugated_iron",
+      "sha256": "e12bc74ce81d574a3baac883b2d6ddc11c5b10527e77e82e926e9c0e01efe13b",
+      "building": "warehouse_w1",
+      "area": "Pitched roof"
+    },
+    {
+      "comparison": 6,
+      "id": "oak_parquet",
+      "sha256": "95aac4b8ba7dc53e48de651d32d34acb9819854c63c190f18586bebf58ca0cb6",
+      "building": "house_c1",
+      "area": "Sitting room floor"
+    },
+    {
+      "comparison": 7,
+      "id": "linoleum",
+      "sha256": "34339c94a0a7c771bc8bd52ec38eb4e653d84862ab2d8cbbde114d778a467689",
+      "building": "school_s2",
+      "area": "Classroom floor"
+    },
+    {
+      "comparison": 8,
+      "id": "tread_plate",
+      "sha256": "d4c772279524fb3c9d9b119734182d8e6422ace73e00a753fddcb57bd6943601",
+      "building": "factory_f1",
+      "area": "Central loading bay"
+    }
+  ],
+  "rejected": [
+    {
+      "comparison": 5,
+      "id": "kiln_tile",
+      "sha256": "a0178ad4c01add01a4937f8e5911b797692a064af21709a6acb6f766a63d1f9d",
+      "building": "shop_b2",
+      "area": "Lower shopfront",
+      "reason": "The player rejected both this texture and its use on the shopfront.",
+      "existing_finish": "Aged brick",
+      "replacement": null
+    }
+  ]
+}

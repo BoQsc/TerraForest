@@ -1,3 +1,26 @@
+## Hollow Yew terrain survey
+
+The user allowed an isolated, in-memory terrain check, with up to 12 MiB
+above 4,511,088,998 report bytes and 96 MiB above 2,866,741,507 scratch
+bytes. Compiler cache remains at 4,535,549,571 bytes. The protected
+headless runner reserves 512 KiB per receipt. Reuse the hash-owned
+fixture under `.build/block_capacity/terrain` with its adjacent JSON
+owner record. Pin checks through the integration decision, then follow
+normal receipt-owned archival. No player saves, exports, cleanup, live
+registration or new build.
+
+## Hollow Yew cemetery review
+
+The [isolated cemetery](../issues/building-expansion/hollow_yew/README.md)
+reuses the existing 339bf5349a9129850458 fixture without writing a new build.
+The user allowed 12 MiB above 4,500,074,694 report bytes. Scratch stays
+at 2,866,741,507 bytes and compiler cache at 4,535,549,571. The dedicated
+temporary runner reserves 256 KiB for checks plus up to six 480 KiB JPEGs
+on the private desktop. No saved worlds, exports or cleanup. Pin receipts
+through visual review, then use normal receipt-owned archival. Keep references
+to the earlier views and rejected checks. The review prefab is authored
+source in the ignored-by-Godot reviews folder.
+
 ## Player views and H01
 
 The camera-relative hand comparison has 2 MiB above 4,500,064,393

@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "id": "hollow_yew",
+  "revision": 1,
+  "title": "Hollow Yew Cemetery and Crypt",
+  "classification": "next_generation_poi",
+  "category": "cemetery_and_crypt",
+  "status": "visually_approved",
+  "approved_date": "2026-12-28",
+  "authority": "User review of the cemetery, descent, crypt and burial galleries",
+  "scope": "The reviewed R3 prefab, object designs and six Godot views. Does not approve the rejected cottage, unrelated locations or a runtime migration.",
+  "world_generation_enabled": false,
+  "asset_license": "CC0-1.0",
+  "prefab": "reviews/cemetery/hollow_yew.tres",
+  "prefab_sha256": "ae95312146e6a54faacda6af30ef09d874b0e621c20fc8bd6ec091ccddd0ac9a",
+  "authoring": "tools/block_capacity/churchyard.py",
+  "model_and_scene_source": "tests/cemetery_review.gd",
+  "model_and_scene_sha256": "e4164ea8c19525de8c229a7905d4693fa6a977f73ffe7172be397dfba215b3fc",
+  "images": "issues/building-expansion/hollow_yew/images/approved",
+  "checksums": "issues/building-expansion/hollow_yew/images/manifest.json",
+  "block_count": 1956,
+  "experimental_shape_counts": {
+    "37": 20,
+    "38": 16,
+    "512": 32
+  },
+  "model_counts": {
+    "hollow_yew/beacon/v1": 4,
+    "hollow_yew/chest/v1": 9,
+    "hollow_yew/crest/v1": 1,
+    "hollow_yew/cross/v1": 11,
+    "hollow_yew/gate/v1": 2,
+    "hollow_yew/gate_finial/v1": 2,
+    "hollow_yew/grille/v1": 2,
+    "hollow_yew/leaf/v1": 2,
+    "hollow_yew/ossuary/v1": 4,
+    "hollow_yew/railing/v1": 18,
+    "hollow_yew/relief/v1": 1,
+    "hollow_yew/round/v1": 9,
+    "hollow_yew/sconce/v1": 22,
+    "hollow_yew/shrine/v1": 1,
+    "hollow_yew/stele/v1": 13,
+    "hollow_yew/vigil/v1": 2
+  },
+  "site": {
+    "surface_metres": [
+      28,
+      31
+    ],
+    "levels_below_ground": 1,
+    "lower_floor_y": -6,
+    "crypt_envelope_metres": [
+      20,
+      17
+    ],
+    "door_height_metres": 2,
+    "step_count": 24,
+    "local_origin": "Ground level at centreline of mausoleum doorway",
+    "approach_axis": "+Z"
+  },
+  "requires": {
+    "trial_block_snapshot_version": 5,
+    "base": "TerraForest",
+    "appearances": [
+      "coursed_limestone",
+      "soot_stone_trim",
+      "fieldstone",
+      "tarred_pine",
+      "granite_setts"
+    ],
+    "review_build": "da0ca3575b2da3889ade",
+    "fixture": "339bf5349a9129850458"
+  }
+}

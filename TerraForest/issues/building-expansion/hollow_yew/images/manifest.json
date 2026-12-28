@@ -1,0 +1,95 @@
+{
+  "date": "2026-12-28",
+  "purpose": "Hollow Yew. Visually approved next-generation POI. Archived from isolated Godot checks, no live publication.",
+  "reference": "reports/checks/20261228T152151427267Z/profiles.jpg",
+  "stage": "Vulkan Forward+, SSAO, 4x MSAA, 1920x1080 requested. In-memory, no world. Lighting differs between exterior and underground.",
+  "sources": {
+    "tests/cemetery_review.gd": "e4164ea8c19525de8c229a7905d4693fa6a977f73ffe7172be397dfba215b3fc",
+    "tools/block_capacity/churchyard.py": "260cb6a29672beb6928ca62364381dd62b4b610e1d0d3600e28f3ca7b74e380d",
+    "reviews/cemetery/hollow_yew.tres": "ae95312146e6a54faacda6af30ef09d874b0e621c20fc8bd6ec091ccddd0ac9a",
+    "addons/structures/textures/terraforest/concrete_albedo.png": "204c3ee3dbf15a30e7e5e89eb6fd7a3ba45b4a9bb8b7c6d6f47f36f50c6d11fc",
+    "addons/structures/textures/terraforest/metal_albedo.png": "3375c5cdde3e6f7e878ba9347c3b7e7d019b609fde6672e49e04931c4a72c862",
+    "addons/volumetric_terrain/terrain_textures/grass_albedo.trtex": "bd3bf1401c40641461ffa08c47d000c65246f2365e8daaad5008156c36fba7ee",
+    "addons/vegetation/data/source.bin": "d6264e806c4a3a0f6bc5ac65e61e98e57770e3a9578471935d82cfeb33eb639d",
+    "addons/vegetation/data/Bark.BaseColor.trtex": "99508e3e16fce1c9dcc131c3984ea9a0f6b57ff5beeaf4ab764624de762d35df",
+    "addons/vegetation/data/Needles.BaseColor.trtex": "3162dabe42544ae26a339448dd5a22a9305249a7dfe8d1a0cb22ea614fe0cfb4",
+    "reports/checks/20261228T152151427267Z/profiles.jpg": "7c7bb99b7dd83350108ce11ef08fe5e22e3a9e11ee740c0e549b51eb7ce6a039"
+  },
+  "checks": [
+    {
+      "receipt": "reports/checks/20261228T162848778352Z/run.json",
+      "build": "da0ca3575b2da3889ade",
+      "script": "03afde5a2e711d77cb80dbe4aeeb6d1f5be426cf7acb30636da872d7d017e4ca",
+      "prefab": "f77d627f18568359ba28f65bc9cb79ebbab891443633f19bb8a459733fd14157",
+      "snapshot": "96c012280afe6ea2b5882de655b6605c85c2936bb004ec9cea86169bb5edbc07",
+      "images": {
+        "cemetery.jpg": "7062de72775e6c2cb2c6c74e0e6e026aeef070e72744c888be3cf86f111faf84",
+        "descent.jpg": "e964ca66ecf9d3a8bbe8ffdf57b2201dd2ddc9c04b5acad6d6f0f1e90b18c011",
+        "grounds.jpg": "800ea9d7f40e625d9f9c6605c54552d5f5c5b935bcae30f05be056529f8619df",
+        "nave.jpg": "34ac9513003969a2c4346a52005f0f06c4fc9f135534756bc258a9075ce7321c",
+        "portal.jpg": "fdb5856cba2e1659206d02313fba0d58032cb9f5e322c851a6b7efb2ec0938f8",
+        "vault.jpg": "32a02720d36820d9d13c430f3031670b2d4196a887c4d176cb7f495600ba16e6"
+      }
+    },
+    {
+      "receipt": "reports/checks/20261228T163002584860Z/run.json",
+      "build": "da0ca3575b2da3889ade",
+      "script": "03afde5a2e711d77cb80dbe4aeeb6d1f5be426cf7acb30636da872d7d017e4ca",
+      "prefab": "f77d627f18568359ba28f65bc9cb79ebbab891443633f19bb8a459733fd14157",
+      "snapshot": "96c012280afe6ea2b5882de655b6605c85c2936bb004ec9cea86169bb5edbc07",
+      "images": {
+        "cemetery.jpg": "7062de72775e6c2cb2c6c74e0e6e026aeef070e72744c888be3cf86f111faf84",
+        "descent.jpg": "e964ca66ecf9d3a8bbe8ffdf57b2201dd2ddc9c04b5acad6d6f0f1e90b18c011",
+        "grounds.jpg": "800ea9d7f40e625d9f9c6605c54552d5f5c5b935bcae30f05be056529f8619df",
+        "nave.jpg": "34ac9513003969a2c4346a52005f0f06c4fc9f135534756bc258a9075ce7321c",
+        "portal.jpg": "fdb5856cba2e1659206d02313fba0d58032cb9f5e322c851a6b7efb2ec0938f8",
+        "vault.jpg": "32a02720d36820d9d13c430f3031670b2d4196a887c4d176cb7f495600ba16e6"
+      }
+    },
+    {
+      "receipt": "reports/checks/20261228T163100133286Z/run.json",
+      "build": "da0ca3575b2da3889ade",
+      "script": "98f5acb60949082404bcb86f22f25ef76b4b5d2a56512fb0fd34c2a5a27a1feb",
+      "prefab": "ae95312146e6a54faacda6af30ef09d874b0e621c20fc8bd6ec091ccddd0ac9a",
+      "snapshot": "55dc5df8ae070f1a95580907206b465b7ae08ae3395503f997581b613ee15e0b",
+      "images": {
+        "cemetery.jpg": "3b26e8ea9aa4f1041a99133cef4eab31be9f910631ceb9be2a5cc57aacd590df",
+        "descent.jpg": "0b0208d3d5513844d6ed2d915fe73e6096809782626b01eef581e2263b0a7527",
+        "grounds.jpg": "d363680217e0e40d1374868440fe06c250858ec33fa23a3b4e5ba3dcb7d689f8",
+        "nave.jpg": "3ad8469e629fcecba5d67cb0a9685b33997aecd1d71742557502f6ee8d3b4fbe",
+        "portal.jpg": "bbbfbabe59c54b699f7a43060715fbec3c23c59e9a7d00f4c3e457ca68d5c3c4",
+        "vault.jpg": "bf7a78e2a6580463108fa7d22b13cf9e0ed02f8905399d88fb978563b5fb41ba"
+      }
+    },
+    {
+      "receipt": "reports/checks/20261228T163217929370Z/run.json",
+      "build": "da0ca3575b2da3889ade",
+      "script": "e4164ea8c19525de8c229a7905d4693fa6a977f73ffe7172be397dfba215b3fc",
+      "prefab": "ae95312146e6a54faacda6af30ef09d874b0e621c20fc8bd6ec091ccddd0ac9a",
+      "snapshot": "55dc5df8ae070f1a95580907206b465b7ae08ae3395503f997581b613ee15e0b",
+      "images": {
+        "cemetery.jpg": "50fa000f5aeddf72190b5695bb56cc161533cfe10364893ee7689f7192cb2767",
+        "descent.jpg": "0c33a4e9c62cdf8e99e00dd4eac7f2cff1a63088200dc42fe90f532067188e21",
+        "grounds.jpg": "7e58c8b018ca19ba1efb1246b9cfdeb64ddb061ec7577ae2161b234b87e9997d",
+        "nave.jpg": "b555bf15fcf4822d33dee594fc78fe903d0d6186a8a489740ef0831f27bf381c",
+        "portal.jpg": "17375e7640bf7f493bb6d9850d85df93a47cb85ee90dba0da0478aa350cc2e55",
+        "vault.jpg": "bf7a78e2a6580463108fa7d22b13cf9e0ed02f8905399d88fb978563b5fb41ba"
+      }
+    },
+    {
+      "receipt": "reports/checks/20261228T163251157611Z/run.json",
+      "build": "da0ca3575b2da3889ade",
+      "script": "e4164ea8c19525de8c229a7905d4693fa6a977f73ffe7172be397dfba215b3fc",
+      "prefab": "ae95312146e6a54faacda6af30ef09d874b0e621c20fc8bd6ec091ccddd0ac9a",
+      "snapshot": "55dc5df8ae070f1a95580907206b465b7ae08ae3395503f997581b613ee15e0b",
+      "images": {}
+    }
+  ],
+  "archive": {
+    "reference": "reference.jpg",
+    "first": 0,
+    "second": 2,
+    "approved": 3
+  },
+  "evidence": "Receipt paths are local identifiers. The first repeat is byte-identical and the last check is headless. Archived JPEGs are relative to this manifest."
+}

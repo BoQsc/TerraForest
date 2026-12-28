@@ -1,0 +1,1188 @@
+{
+  "schema_version": 1,
+  "id": "hollow_yew",
+  "kind": "isolated_terrain_survey",
+  "world_generation_enabled": false,
+  "fit": "blocked",
+  "trials": [
+    {
+      "check_id": "20261228T164957223406Z",
+      "execution_checks": 2125,
+      "private_desktop": true,
+      "results_sha256": "f8479d6640ca97239b2426aa47b392c0f9e218a580896deb34a78fa5338f5d34",
+      "engine_static_peak_bytes": 54692458,
+      "elapsed_us": [
+        41326,
+        35886,
+        37913,
+        36715,
+        46351,
+        31559
+      ]
+    },
+    {
+      "check_id": "20261228T165009361311Z",
+      "execution_checks": 2125,
+      "private_desktop": true,
+      "results_sha256": "a537ede3bc9c5b69aea7d3df76544ea2807e43f978aaffffbddd1a2faaf92933",
+      "engine_static_peak_bytes": 54692458,
+      "elapsed_us": [
+        47041,
+        38504,
+        44786,
+        39019,
+        52692,
+        41990
+      ]
+    }
+  ],
+  "inputs": {
+    "engine": "12310c74bdda7dcd43f28e971f33047dcecadd436b68169d61ce41009006df38",
+    "fixture": "80067e135769fbfe1859",
+    "script": "e348a07f66cfa19bcd9fb89d18a1e42ea53c7343d2aad62404a626df08ab4a64",
+    "files": {
+      "project.godot": "a52239bcd28543aa6d35bf6fc3f9e654c19776fac59448d2b14c43aa21b69a73",
+      "addons/structures/bin/structures.windows.template_debug.x86_64.dll": "398449f0d78d10711440e144b973ab1e11327d46b4bc0f039c82b6604a54e550",
+      "addons/structures/structures.gdextension": "031be63522f7132b4064a94351de1ac35e9c92bb601bc1ec389480db7aec7839",
+      "addons/player_runtime/bin/player_runtime.windows.template_debug.x86_64.dll": "29ed790510aac56da18b08968be89324a310011e71cddb5ab7b5da6a4157358e",
+      "addons/player_runtime/player_runtime.gdextension": "b87a303757f17f84090820c3b3bb800f4a5e14314714ae09ab890d1c518d6a0e",
+      ".godot/extension_list.cfg": "041ab16f605913cfed70349d82a4cdbeb5171ef4d374e20888b090c721baeb20",
+      "addons/structures/textures/arrays/expansion_v2.res": "b72233f4784c474aae70efe954fd99eecf4bd6bdc451e205aa743c11b6062e00",
+      "addons/structures/textures/arrays/original.res": "051b62a81f58f52004d08d012e50fca43df2652ebc83ae2a70861348d485b91d",
+      "addons/structures/textures/arrays/terraforest.res": "6f53668caf1c502ef1f4c2b576013cc04b8b7791a1c225ca9e760353cd0ec5c1",
+      "addons/structures/textures/town_and_yard/surfaces.res": "bccbb8f250834c45d35bc9e7982d64c3d0586943745bcd226fe6bd7ea33629e3",
+      "cemetery_review.gd": "e4164ea8c19525de8c229a7905d4693fa6a977f73ffe7172be397dfba215b3fc",
+      "addons/volumetric_terrain/terrain_core.gdextension": "328648522a79525a53e12ffdaacc8818ed9959432ad321380dd522192103f267",
+      "addons/volumetric_terrain/bin/terrain_core.windows.x86_64.dll": "182eec7a5856e771d58d808e115494db287dbd2624481226b6ae667e1d58483b",
+      "addons/world_runtime/world_runtime.gdextension": "c8144b8ad766f473aca7c1be58a1176d44da8bef9c9881e12e26db299aa978e6",
+      "addons/world_runtime/bin/world_runtime.windows.template_debug.x86_64.dll": "0cb0bfbdf342788f3d07a07bf989e483c32f02da6ef6109ae325b5dbeb51a0a0",
+      "addons/volumetric_terrain/mesh_codec.gd": "e470344143c184a4d11e4cc6c6f5b2bf1ec0b95de5d62cc7fe4558f80a339e92"
+    },
+    "prefab": "ae95312146e6a54faacda6af30ef09d874b0e621c20fc8bd6ec091ccddd0ac9a"
+  },
+  "sites": [
+    {
+      "attempts": [
+        [
+          736,
+          1220,
+          57.547306060791,
+          62.6924247741699,
+          59
+        ],
+        [
+          736,
+          680,
+          46.5760765075684,
+          69.8593063354492,
+          48
+        ],
+        [
+          736,
+          1060,
+          50.5999069213867,
+          55.7129554748535,
+          52
+        ],
+        [
+          736,
+          875,
+          47.3969306945801,
+          52.9374618530273,
+          49
+        ],
+        [
+          736,
+          1470,
+          61.4532051086426,
+          71.9243011474609,
+          63
+        ],
+        [
+          736,
+          530,
+          98.4208221435547,
+          121.881225585938,
+          100
+        ],
+        [
+          736,
+          1140,
+          56.6448211669922,
+          60.5710220336914,
+          58
+        ]
+      ],
+      "before_air_in_soil": 990,
+      "buried_top_samples": 2376,
+      "changes": 38717,
+      "covered": false,
+      "cut_m": 2.69602203369141,
+      "density_sha256": "5c95aaaeb7d79051494e8042e0840ecb0ec823151c51e0e13ad0afb7246034c3",
+      "failed": [
+        "standard_surfaces",
+        "soil_over_crypt",
+        "approach_support",
+        "grave_support",
+        "base_full_20mm",
+        "base_full_50mm",
+        "lamp_posts",
+        "lamp_footing_150mm"
+      ],
+      "fill_m": 1.23017883300781,
+      "generator": 19,
+      "origin": [
+        736,
+        58,
+        1140
+      ],
+      "packets": [
+        2,
+        8,
+        64
+      ],
+      "probes": {
+        "approach_air": {
+          "count": 144,
+          "first": {},
+          "misses": 0
+        },
+        "approach_support": {
+          "count": 144,
+          "first": {
+            "at": "(734.0, 57.775, 1158.5)",
+            "density": 0.0124882347881794
+          },
+          "misses": 9
+        },
+        "base_full_20mm": {
+          "count": 5049,
+          "first": {
+            "at": "(731.8862, 57.98, 1144.901)",
+            "density": 0.0346085205674171
+          },
+          "misses": 5049
+        },
+        "base_full_50mm": {
+          "count": 5049,
+          "first": {
+            "at": "(731.8862, 57.95, 1144.901)",
+            "density": 0.0270622167736292
+          },
+          "misses": 5049
+        },
+        "deep": {
+          "count": 556,
+          "first": {},
+          "misses": 0
+        },
+        "foundation": {
+          "count": 556,
+          "first": {},
+          "misses": 0
+        },
+        "gallery_clearance": {
+          "count": 990,
+          "first": {},
+          "misses": 0
+        },
+        "gate_stair_nave": {
+          "count": 3000,
+          "first": {},
+          "misses": 0
+        },
+        "grave_clearance": {
+          "count": 297,
+          "first": {},
+          "misses": 0
+        },
+        "grave_support": {
+          "count": 297,
+          "first": {
+            "at": "(731.9226, 57.98063, 1144.97)",
+            "density": 0.0283488053828478
+          },
+          "misses": 297
+        },
+        "lamp_footing_150mm": {
+          "count": 32,
+          "first": {
+            "at": "(733.58, 57.85, 1143.4)",
+            "density": 0.0744623839855194
+          },
+          "misses": 32
+        },
+        "lamp_posts": {
+          "count": 32,
+          "first": {
+            "at": "(733.58, 57.98, 1143.4)",
+            "density": 0.118261568248272
+          },
+          "misses": 32
+        },
+        "non_roof_surfaces": {
+          "count": 5518,
+          "first": {},
+          "misses": 0
+        },
+        "six_gallery_routes": {
+          "count": 1440,
+          "first": {},
+          "misses": 0
+        },
+        "soil_over_crypt": {
+          "count": 198,
+          "first": {
+            "at": "(727.5, 57.5, 1119.5)",
+            "density": 0.44921875
+          },
+          "misses": 110
+        },
+        "standard_air": {
+          "count": 550,
+          "first": {},
+          "misses": 0
+        },
+        "standard_surfaces": {
+          "count": 7894,
+          "first": {
+            "at": "(727.5, 56.98, 1119.999)",
+            "density": -0.0379343628883362
+          },
+          "misses": 1370
+        }
+      },
+      "replay_count": 30280,
+      "seed": 1703,
+      "survey_points": 1642
+    },
+    {
+      "attempts": [
+        [
+          736,
+          1220,
+          57.547306060791,
+          62.6924247741699,
+          59
+        ],
+        [
+          736,
+          680,
+          46.5760765075684,
+          69.8593063354492,
+          48
+        ],
+        [
+          736,
+          1060,
+          50.5999069213867,
+          55.7129554748535,
+          52
+        ],
+        [
+          736,
+          875,
+          47.3969306945801,
+          52.9374618530273,
+          49
+        ],
+        [
+          736,
+          1470,
+          61.4532051086426,
+          71.9243011474609,
+          63
+        ],
+        [
+          736,
+          530,
+          98.4208221435547,
+          121.881225585938,
+          100
+        ],
+        [
+          736,
+          1140,
+          56.6448211669922,
+          60.5710220336914,
+          58
+        ]
+      ],
+      "before_air_in_soil": 990,
+      "buried_top_samples": 2376,
+      "changes": 22704,
+      "covered": true,
+      "cut_m": 2.69602203369141,
+      "density_sha256": "a2054b8ec172e5f067f829847854367951852c0d90834ca1f477cdcbbc6c7f1f",
+      "failed": [
+        "standard_surfaces",
+        "grave_support",
+        "base_full_20mm",
+        "lamp_posts"
+      ],
+      "fill_m": 1.35517883300781,
+      "generator": 19,
+      "origin": [
+        736,
+        58,
+        1140
+      ],
+      "packets": [
+        2,
+        8,
+        40
+      ],
+      "probes": {
+        "approach_air": {
+          "count": 144,
+          "first": {},
+          "misses": 0
+        },
+        "approach_support": {
+          "count": 144,
+          "first": {},
+          "misses": 0
+        },
+        "base_full_20mm": {
+          "count": 5049,
+          "first": {
+            "at": "(739.5773, 57.98, 1144.856)",
+            "density": 0.000144854187965393
+          },
+          "misses": 10
+        },
+        "base_full_50mm": {
+          "count": 5049,
+          "first": {},
+          "misses": 0
+        },
+        "deep": {
+          "count": 556,
+          "first": {},
+          "misses": 0
+        },
+        "foundation": {
+          "count": 556,
+          "first": {},
+          "misses": 0
+        },
+        "gallery_clearance": {
+          "count": 990,
+          "first": {},
+          "misses": 0
+        },
+        "gate_stair_nave": {
+          "count": 3000,
+          "first": {},
+          "misses": 0
+        },
+        "grave_clearance": {
+          "count": 297,
+          "first": {},
+          "misses": 0
+        },
+        "grave_support": {
+          "count": 297,
+          "first": {
+            "at": "(740.1595, 57.98219, 1144.868)",
+            "density": 0.000568135641515255
+          },
+          "misses": 1
+        },
+        "lamp_footing_150mm": {
+          "count": 32,
+          "first": {},
+          "misses": 0
+        },
+        "lamp_posts": {
+          "count": 32,
+          "first": {
+            "at": "(733.58, 57.98, 1143.4)",
+            "density": 0.104999542236328
+          },
+          "misses": 30
+        },
+        "non_roof_surfaces": {
+          "count": 5518,
+          "first": {},
+          "misses": 0
+        },
+        "six_gallery_routes": {
+          "count": 1440,
+          "first": {},
+          "misses": 0
+        },
+        "soil_over_crypt": {
+          "count": 198,
+          "first": {},
+          "misses": 0
+        },
+        "standard_air": {
+          "count": 550,
+          "first": {},
+          "misses": 0
+        },
+        "standard_surfaces": {
+          "count": 7894,
+          "first": {
+            "at": "(726.001, 56.98, 1118.001)",
+            "density": -0.87499988079071
+          },
+          "misses": 2376
+        }
+      },
+      "replay_count": 30280,
+      "seed": 1703,
+      "survey_points": 1642
+    },
+    {
+      "attempts": [
+        [
+          736,
+          1220,
+          69.4711837768555,
+          108.849685668945,
+          71
+        ],
+        [
+          736,
+          680,
+          73.6396255493164,
+          100.575897216797,
+          75
+        ],
+        [
+          736,
+          1060,
+          56.5353584289551,
+          62.1117362976074,
+          58
+        ],
+        [
+          736,
+          875,
+          57.1478691101074,
+          59.803596496582,
+          58
+        ]
+      ],
+      "before_air_in_soil": 990,
+      "buried_top_samples": 2376,
+      "changes": 39036,
+      "covered": false,
+      "cut_m": 1.92859649658203,
+      "density_sha256": "091ea15e355f703c0c0566cb664de8b8b7492a5f22080200fb32ecc9c2f4ffa1",
+      "failed": [
+        "standard_surfaces",
+        "soil_over_crypt",
+        "approach_support",
+        "grave_support",
+        "base_full_20mm",
+        "base_full_50mm",
+        "lamp_posts",
+        "lamp_footing_150mm"
+      ],
+      "fill_m": 0.727130889892578,
+      "generator": 19,
+      "origin": [
+        736,
+        58,
+        875
+      ],
+      "packets": [
+        2,
+        8,
+        64
+      ],
+      "probes": {
+        "approach_air": {
+          "count": 144,
+          "first": {},
+          "misses": 0
+        },
+        "approach_support": {
+          "count": 144,
+          "first": {
+            "at": "(734.0, 57.775, 893.5)",
+            "density": 0.0124882347881794
+          },
+          "misses": 9
+        },
+        "base_full_20mm": {
+          "count": 5049,
+          "first": {
+            "at": "(731.8862, 57.98, 879.9012)",
+            "density": 0.0346028544008732
+          },
+          "misses": 5049
+        },
+        "base_full_50mm": {
+          "count": 5049,
+          "first": {
+            "at": "(731.8862, 57.95, 879.9012)",
+            "density": 0.0270567238330841
+          },
+          "misses": 5049
+        },
+        "deep": {
+          "count": 556,
+          "first": {},
+          "misses": 0
+        },
+        "foundation": {
+          "count": 556,
+          "first": {},
+          "misses": 0
+        },
+        "gallery_clearance": {
+          "count": 990,
+          "first": {},
+          "misses": 0
+        },
+        "gate_stair_nave": {
+          "count": 3000,
+          "first": {},
+          "misses": 0
+        },
+        "grave_clearance": {
+          "count": 297,
+          "first": {},
+          "misses": 0
+        },
+        "grave_support": {
+          "count": 297,
+          "first": {
+            "at": "(731.9226, 57.98063, 879.9702)",
+            "density": 0.0283488053828478
+          },
+          "misses": 297
+        },
+        "lamp_footing_150mm": {
+          "count": 32,
+          "first": {
+            "at": "(733.58, 57.85, 878.4)",
+            "density": 0.0744623839855194
+          },
+          "misses": 32
+        },
+        "lamp_posts": {
+          "count": 32,
+          "first": {
+            "at": "(733.58, 57.98, 878.4)",
+            "density": 0.118261568248272
+          },
+          "misses": 32
+        },
+        "non_roof_surfaces": {
+          "count": 5518,
+          "first": {},
+          "misses": 0
+        },
+        "six_gallery_routes": {
+          "count": 1440,
+          "first": {},
+          "misses": 0
+        },
+        "soil_over_crypt": {
+          "count": 198,
+          "first": {
+            "at": "(727.5, 57.5, 854.5)",
+            "density": 0.44921875
+          },
+          "misses": 110
+        },
+        "standard_air": {
+          "count": 550,
+          "first": {},
+          "misses": 0
+        },
+        "standard_surfaces": {
+          "count": 7894,
+          "first": {
+            "at": "(727.5, 56.98, 854.999)",
+            "density": -0.0379343628883362
+          },
+          "misses": 1370
+        }
+      },
+      "replay_count": 30280,
+      "seed": 42,
+      "survey_points": 1642
+    },
+    {
+      "attempts": [
+        [
+          736,
+          1220,
+          69.4711837768555,
+          108.849685668945,
+          71
+        ],
+        [
+          736,
+          680,
+          73.6396255493164,
+          100.575897216797,
+          75
+        ],
+        [
+          736,
+          1060,
+          56.5353584289551,
+          62.1117362976074,
+          58
+        ],
+        [
+          736,
+          875,
+          57.1478691101074,
+          59.803596496582,
+          58
+        ]
+      ],
+      "before_air_in_soil": 990,
+      "buried_top_samples": 2376,
+      "changes": 21983,
+      "covered": true,
+      "cut_m": 1.92859649658203,
+      "density_sha256": "ff8226d6ef87b8869a357cd5a40e562169a1155532dca87f7a000b6614a06105",
+      "failed": [
+        "standard_surfaces",
+        "grave_support",
+        "base_full_20mm",
+        "lamp_posts"
+      ],
+      "fill_m": 0.852130889892578,
+      "generator": 19,
+      "origin": [
+        736,
+        58,
+        875
+      ],
+      "packets": [
+        2,
+        8,
+        40
+      ],
+      "probes": {
+        "approach_air": {
+          "count": 144,
+          "first": {},
+          "misses": 0
+        },
+        "approach_support": {
+          "count": 144,
+          "first": {},
+          "misses": 0
+        },
+        "base_full_20mm": {
+          "count": 5049,
+          "first": {
+            "at": "(739.5773, 57.98, 879.8559)",
+            "density": 0.000152332708239555
+          },
+          "misses": 10
+        },
+        "base_full_50mm": {
+          "count": 5049,
+          "first": {},
+          "misses": 0
+        },
+        "deep": {
+          "count": 556,
+          "first": {},
+          "misses": 0
+        },
+        "foundation": {
+          "count": 556,
+          "first": {},
+          "misses": 0
+        },
+        "gallery_clearance": {
+          "count": 990,
+          "first": {},
+          "misses": 0
+        },
+        "gate_stair_nave": {
+          "count": 3000,
+          "first": {},
+          "misses": 0
+        },
+        "grave_clearance": {
+          "count": 297,
+          "first": {},
+          "misses": 0
+        },
+        "grave_support": {
+          "count": 297,
+          "first": {
+            "at": "(740.1595, 57.98219, 879.8683)",
+            "density": 0.000575629761442542
+          },
+          "misses": 1
+        },
+        "lamp_footing_150mm": {
+          "count": 32,
+          "first": {},
+          "misses": 0
+        },
+        "lamp_posts": {
+          "count": 32,
+          "first": {
+            "at": "(733.58, 57.98, 878.4)",
+            "density": 0.104999542236328
+          },
+          "misses": 30
+        },
+        "non_roof_surfaces": {
+          "count": 5518,
+          "first": {},
+          "misses": 0
+        },
+        "six_gallery_routes": {
+          "count": 1440,
+          "first": {},
+          "misses": 0
+        },
+        "soil_over_crypt": {
+          "count": 198,
+          "first": {},
+          "misses": 0
+        },
+        "standard_air": {
+          "count": 550,
+          "first": {},
+          "misses": 0
+        },
+        "standard_surfaces": {
+          "count": 7894,
+          "first": {
+            "at": "(726.001, 56.98, 853.001)",
+            "density": -0.87499988079071
+          },
+          "misses": 2376
+        }
+      },
+      "replay_count": 30280,
+      "seed": 42,
+      "survey_points": 1642
+    },
+    {
+      "attempts": [
+        [
+          736,
+          1220,
+          64.9023590087891,
+          69.0416259765625,
+          66
+        ],
+        [
+          736,
+          680,
+          76.8688507080078,
+          112.464302062988,
+          78
+        ],
+        [
+          736,
+          1060,
+          51.4939460754395,
+          59.7075347900391,
+          53
+        ],
+        [
+          736,
+          875,
+          52.2895851135254,
+          58.5436248779297,
+          54
+        ],
+        [
+          736,
+          1470,
+          111.616088867188,
+          146.169616699219,
+          113
+        ],
+        [
+          736,
+          530,
+          75.8792953491211,
+          117.468200683594,
+          77
+        ],
+        [
+          736,
+          1140,
+          57.135814666748,
+          66.0155639648438,
+          59
+        ],
+        [
+          736,
+          760,
+          49.604248046875,
+          80.3833236694336,
+          51
+        ],
+        [
+          984,
+          1220,
+          54.4386444091797,
+          60.4258918762207,
+          56
+        ],
+        [
+          984,
+          680,
+          35.3229827880859,
+          39.0483436584473,
+          37
+        ]
+      ],
+      "before_air_in_soil": 990,
+      "buried_top_samples": 2376,
+      "changes": 39498,
+      "covered": false,
+      "cut_m": 2.17334365844727,
+      "density_sha256": "0d62f1959349a7e7b63a18e913664163cf73935653f64d535ec7b1b9517c9614",
+      "failed": [
+        "standard_surfaces",
+        "soil_over_crypt",
+        "approach_support",
+        "grave_support",
+        "base_full_20mm",
+        "base_full_50mm",
+        "lamp_posts",
+        "lamp_footing_150mm"
+      ],
+      "fill_m": 1.55201721191406,
+      "generator": 19,
+      "origin": [
+        984,
+        37,
+        680
+      ],
+      "packets": [
+        2,
+        8,
+        64
+      ],
+      "probes": {
+        "approach_air": {
+          "count": 144,
+          "first": {},
+          "misses": 0
+        },
+        "approach_support": {
+          "count": 144,
+          "first": {
+            "at": "(982.0, 36.775, 698.5)",
+            "density": 0.022327121347189
+          },
+          "misses": 9
+        },
+        "base_full_20mm": {
+          "count": 5049,
+          "first": {
+            "at": "(979.8862, 36.98, 684.9012)",
+            "density": 0.0570268407464027
+          },
+          "misses": 5049
+        },
+        "base_full_50mm": {
+          "count": 5049,
+          "first": {
+            "at": "(979.8862, 36.95, 684.9012)",
+            "density": 0.0487942881882191
+          },
+          "misses": 5049
+        },
+        "deep": {
+          "count": 556,
+          "first": {},
+          "misses": 0
+        },
+        "foundation": {
+          "count": 556,
+          "first": {},
+          "misses": 0
+        },
+        "gallery_clearance": {
+          "count": 990,
+          "first": {},
+          "misses": 0
+        },
+        "gate_stair_nave": {
+          "count": 3000,
+          "first": {},
+          "misses": 0
+        },
+        "grave_clearance": {
+          "count": 297,
+          "first": {},
+          "misses": 0
+        },
+        "grave_support": {
+          "count": 297,
+          "first": {
+            "at": "(979.9226, 36.98063, 684.9702)",
+            "density": 0.052505973726511
+          },
+          "misses": 297
+        },
+        "lamp_footing_150mm": {
+          "count": 32,
+          "first": {
+            "at": "(981.58, 36.85, 683.4)",
+            "density": 0.0744623839855194
+          },
+          "misses": 32
+        },
+        "lamp_posts": {
+          "count": 32,
+          "first": {
+            "at": "(981.58, 36.98, 683.4)",
+            "density": 0.118261568248272
+          },
+          "misses": 32
+        },
+        "non_roof_surfaces": {
+          "count": 5518,
+          "first": {},
+          "misses": 0
+        },
+        "six_gallery_routes": {
+          "count": 1440,
+          "first": {},
+          "misses": 0
+        },
+        "soil_over_crypt": {
+          "count": 198,
+          "first": {
+            "at": "(975.5, 36.5, 659.5)",
+            "density": 0.446044921875
+          },
+          "misses": 110
+        },
+        "standard_air": {
+          "count": 550,
+          "first": {},
+          "misses": 0
+        },
+        "standard_surfaces": {
+          "count": 7894,
+          "first": {
+            "at": "(975.5, 35.98, 659.999)",
+            "density": -0.0379343628883362
+          },
+          "misses": 1370
+        }
+      },
+      "replay_count": 30280,
+      "seed": 0,
+      "survey_points": 1642
+    },
+    {
+      "attempts": [
+        [
+          736,
+          1220,
+          64.9023590087891,
+          69.0416259765625,
+          66
+        ],
+        [
+          736,
+          680,
+          76.8688507080078,
+          112.464302062988,
+          78
+        ],
+        [
+          736,
+          1060,
+          51.4939460754395,
+          59.7075347900391,
+          53
+        ],
+        [
+          736,
+          875,
+          52.2895851135254,
+          58.5436248779297,
+          54
+        ],
+        [
+          736,
+          1470,
+          111.616088867188,
+          146.169616699219,
+          113
+        ],
+        [
+          736,
+          530,
+          75.8792953491211,
+          117.468200683594,
+          77
+        ],
+        [
+          736,
+          1140,
+          57.135814666748,
+          66.0155639648438,
+          59
+        ],
+        [
+          736,
+          760,
+          49.604248046875,
+          80.3833236694336,
+          51
+        ],
+        [
+          984,
+          1220,
+          54.4386444091797,
+          60.4258918762207,
+          56
+        ],
+        [
+          984,
+          680,
+          35.3229827880859,
+          39.0483436584473,
+          37
+        ]
+      ],
+      "before_air_in_soil": 990,
+      "buried_top_samples": 2376,
+      "changes": 21071,
+      "covered": true,
+      "cut_m": 2.17334365844727,
+      "density_sha256": "37b95abff658a56de98cea762fe09d507d24fc1fa8846072402e03648a835e67",
+      "failed": [
+        "standard_surfaces",
+        "grave_support",
+        "base_full_20mm",
+        "lamp_posts"
+      ],
+      "fill_m": 1.67701721191406,
+      "generator": 19,
+      "origin": [
+        984,
+        37,
+        680
+      ],
+      "packets": [
+        2,
+        8,
+        40
+      ],
+      "probes": {
+        "approach_air": {
+          "count": 144,
+          "first": {},
+          "misses": 0
+        },
+        "approach_support": {
+          "count": 144,
+          "first": {},
+          "misses": 0
+        },
+        "base_full_20mm": {
+          "count": 5049,
+          "first": {
+            "at": "(987.5773, 36.98, 684.8559)",
+            "density": 0.000152332708239555
+          },
+          "misses": 10
+        },
+        "base_full_50mm": {
+          "count": 5049,
+          "first": {},
+          "misses": 0
+        },
+        "deep": {
+          "count": 556,
+          "first": {},
+          "misses": 0
+        },
+        "foundation": {
+          "count": 556,
+          "first": {},
+          "misses": 0
+        },
+        "gallery_clearance": {
+          "count": 990,
+          "first": {},
+          "misses": 0
+        },
+        "gate_stair_nave": {
+          "count": 3000,
+          "first": {},
+          "misses": 0
+        },
+        "grave_clearance": {
+          "count": 297,
+          "first": {},
+          "misses": 0
+        },
+        "grave_support": {
+          "count": 297,
+          "first": {
+            "at": "(988.1595, 36.98219, 684.8683)",
+            "density": 0.000575629761442542
+          },
+          "misses": 1
+        },
+        "lamp_footing_150mm": {
+          "count": 32,
+          "first": {},
+          "misses": 0
+        },
+        "lamp_posts": {
+          "count": 32,
+          "first": {
+            "at": "(981.58, 36.98, 683.4)",
+            "density": 0.104999542236328
+          },
+          "misses": 30
+        },
+        "non_roof_surfaces": {
+          "count": 5518,
+          "first": {},
+          "misses": 0
+        },
+        "six_gallery_routes": {
+          "count": 1440,
+          "first": {},
+          "misses": 0
+        },
+        "soil_over_crypt": {
+          "count": 198,
+          "first": {},
+          "misses": 0
+        },
+        "standard_air": {
+          "count": 550,
+          "first": {},
+          "misses": 0
+        },
+        "standard_surfaces": {
+          "count": 7894,
+          "first": {
+            "at": "(974.001, 35.98, 658.001)",
+            "density": -0.87499988079071
+          },
+          "misses": 2376
+        }
+      },
+      "replay_count": 30280,
+      "seed": 0,
+      "survey_points": 1642
+    }
+  ],
+  "block_snapshot": "55dc5df8ae070f1a95580907206b465b7ae08ae3395503f997581b613ee15e0b"
+}

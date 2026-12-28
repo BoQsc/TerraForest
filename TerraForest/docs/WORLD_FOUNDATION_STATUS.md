@@ -6976,6 +6976,17 @@ Both earlier four-material sets are byte-identical to baseline `63337456` and
 remain selectable. Existing GPU texture/switching checks pass in
 `reports/checks/20261101T023833189351Z`; the material standard records this policy.
 
+The [Hollow Yew cemetery](../issues/building-expansion/hollow_yew/README.md)
+is a visually approved [next-generation POI](NEXT_GENERATION_POIS.md).
+World placement is blocked. The [isolated survey](../issues/building-expansion/hollow_yew/TERRAIN.md)
+on three seeds preserved the galleries and stair route but exposed buried
+roof conflicts and unsupported grave and lamp bases. Return when the native
+planner can distinguish cover from paving and the footings have been tested.
+Require the three experimental profiles, all 16 registered object types,
+measured production costs, bidirectional actor traversal, interactions,
+destruction, streaming and normal fresh-process save restoration before
+world assignment. The rejected cottage treatment remains excluded.
+
 The [stable expansion issue](../issues/building-expansion/README.md) retains the
 rejected E1 materials/images and failed checks. The user rejected the bright,
 clean procedural direction and requested individual imagegen materials matching
