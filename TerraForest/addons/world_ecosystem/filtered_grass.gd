@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
+const Fade = preload("res://addons/world_ecosystem/representation_fade.gd")
 const Surfaces = preload("res://addons/tf_runtime/engine/model_surfaces.gd")
 const Impostors = preload("res://addons/tf_runtime/engine/triangle_impostors.gd")
 const FAR_ERROR := 0.045
@@ -61,7 +62,9 @@ static func apply(mesh: ArrayMesh, authored: Array, original_lods: Dictionary, m
 			proxies.add(vertices[first], vertices[original[offset + 1]], vertices[original[offset + 2]],
 					normals[first], colors[first], tier)
 		lods[pair[0]] = proxies.finish_level()
-	var filtered := ShaderMaterial.new(); filtered.shader=coverage_shader(preload("res://addons/world_ecosystem/filtered_grass.gdshader"))
+	var filtered := ShaderMaterial.new()
+	var source := coverage_shader(preload("res://addons/world_ecosystem/filtered_grass.gdshader"))
+	filtered.shader = Fade.proxy_shader(source, seamless, true)
 	Surfaces.publish(mesh, Surfaces.Layer.new(authored, opaque_lods, material),
 			Surfaces.impostor_layer(proxies.channels(), lods, filtered, seamless, Impostors.FLAGS), far_error)
 	if near_fade:

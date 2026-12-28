@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
+const Fade = preload("res://addons/world_ecosystem/representation_fade.gd")
 
 const Surfaces = preload("res://addons/tf_runtime/engine/model_surfaces.gd")
 const Impostors = preload("res://addons/tf_runtime/engine/triangle_impostors.gd")
@@ -64,9 +65,10 @@ class Foliage:
 		_areas.append_array(bins)
 		return true
 
-	func material() -> ShaderMaterial:
+	func material(seamless := false) -> ShaderMaterial:
 		var result := ShaderMaterial.new()
-		result.shader = Grass.coverage_shader(preload("res://addons/world_ecosystem/filtered_fern.gdshader"))
+		var source := Grass.coverage_shader(preload("res://addons/world_ecosystem/filtered_fern.gdshader"))
+		result.shader = Fade.proxy_shader(source, seamless)
 		_areas.resize(35)
 		result.set_shader_parameter("filter_area_vectors", _areas)
 		return result
@@ -83,7 +85,7 @@ static func apply(mesh: ArrayMesh, authored: Array, lods: Dictionary, source_mat
 	for frond in 7:
 		if not foliage.add(frond * 22, groups, Vector3.UP):
 			return null
-	var material := foliage.material()
+	var material := foliage.material(seamless)
 	for parameter in ["distance_fade_start","distance_fade_end","wind_strength","distant_self_shade","cover_eye","cover_clock"]:
 		material.set_shader_parameter(parameter, source_material.get_shader_parameter(parameter))
 	var opaque_lods := {0.025: lods[0.025], far_error: PackedInt32Array([0, 0, 0])}
