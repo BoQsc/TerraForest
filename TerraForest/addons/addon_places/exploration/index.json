@@ -1,0 +1,6 @@
+[
+  {"key":"watchtower_w1","title":"Watchtower","reader":"prefab","source":"addons/exploration/watchtower_w1.tres"},
+  {"key":"survey_mine","title":"Abandoned survey mine","reader":"cave","source":"addons/exploration/small_locations.poi.json","note":"Structural copy only. Tunnels, entrance cuts and loot stay in the site recipe."},
+  {"key":"split_rock_cave","title":"Split-rock cave","reader":"cave","source":"addons/exploration/small_locations.poi.json","note":"Structural copy only. Tunnels, entrance cuts and loot stay in the site recipe."},
+  {"key":"coal_mine","title":"Blackridge coal mine","reader":"cave","source":"addons/exploration/small_locations.poi.json","requires_model":"resources/coal_heap/v1","note":"The coal heap is missing from the stock workshop catalogue. Excavation and loot belong to the site recipe."}
+]

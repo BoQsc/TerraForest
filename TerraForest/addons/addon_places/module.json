@@ -1,0 +1,14 @@
+{
+  "schema": 2,
+  "api": 2,
+  "id": "terraforest.places",
+  "version": "1.0.0",
+  "role": "shared",
+  "activation": "live",
+  "enabled_by_default": false,
+  "requires": {
+    "example.scene_workshop": {"min":"1.1.0","before":"2.0.0"}
+  },
+  "entry": "library.gd",
+  "providers": []
+}

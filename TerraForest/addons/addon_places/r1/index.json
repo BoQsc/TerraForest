@@ -1,0 +1,11 @@
+[
+  {"key":"cottage_a2","title":"Thin-roof cottage","reader":"prefab","source":"addons/structures/prefabs/cottage_thin_roof_a2.tres"},
+  {"key":"house_c1","title":"Large house","reader":"prefab","source":"addons/structures/prefabs/large_house_c1.tres"},
+  {"key":"shop_b2","title":"Village general store","reader":"prefab","source":"addons/structures/prefabs/village_shop_thin_roof_b2.tres"},
+  {"key":"shop_b1","title":"Hipped-roof shop","reader":"prefab","source":"addons/structures/prefabs/village_shop_hipped_r1.tres"},
+  {"key":"church_c1","title":"Church","reader":"prefab","source":"addons/structures/prefabs/civic_review_church_c1.tres"},
+  {"key":"school_s2","title":"School","reader":"prefab","source":"addons/structures/prefabs/civic_review_school_s2.tres"},
+  {"key":"town_hall_t1","title":"Town hall","reader":"prefab","source":"addons/structures/prefabs/civic_review_town_hall_t1.tres"},
+  {"key":"trader_t1","title":"Trader's house","reader":"prefab","source":"addons/structures/prefabs/civic_review_trader_t1.tres"},
+  {"key":"warehouse_w1","title":"Warehouse","reader":"prefab","source":"addons/structures/prefabs/civic_review_warehouse_w1.tres"}
+]

@@ -1,0 +1,12 @@
+[
+  {"key":"brick_cottage","title":"Brick cottage","reader":"prefab","source":"addons/structures/prefabs/brick_cottage.tres"},
+  {"key":"furnished","title":"Furnished cottage","reader":"furnished","source":"addons/structures/furniture_catalog.gd"},
+  {"key":"old_cottage","title":"Early enclosed cottage","reader":"old_cottage","source":"addons/structures/furniture_catalog.gd"},
+  {"key":"old_shop","title":"Early village shop","reader":"old_shop","source":"addons/structures/workshop_catalog.gd"},
+  {"key":"tower","title":"Furnished tower","reader":"tower","source":"addons/structures/furniture_catalog.gd","requires_model":"architecture/metal_stairrail/v1","note":"The sloping stair rail is missing from the stock workshop catalogue."},
+  {"key":"cellar","title":"Cottage with cellar","reader":"cellar","source":"addons/structures/cellar_catalog.gd","note":"Structural copy only. Its cellar needs a separate excavation."},
+  {"key":"workshop","title":"Village workshop","reader":"workshop","source":"addons/structures/workshop_catalog.gd"},
+  {"key":"mine_entrance","title":"Mine entrance","reader":"mine","source":"addons/structures/mine_catalog.gd"},
+  {"key":"footbridge","title":"Timber footbridge","reader":"bridge","source":"addons/structures/bridge_catalog.gd"},
+  {"key":"lake_bridge","title":"Lake crossing · 24 m","reader":"lake_bridge","source":"addons/structures/bridge_catalog.gd"}
+]

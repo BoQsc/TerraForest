@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "id": "place.next.hollow_yew",
+  "revision": 1,
+  "classification": "next_generation_poi",
+  "status": "visually_approved",
+  "world_generation_enabled": false,
+  "approval": "reviews/cemetery/approval.json",
+  "design": "reviews/cemetery/hollow_yew.tres",
+  "layout": "tools/block_capacity/churchyard.py",
+  "model_source": "tests/cemetery_review.gd",
+  "gallery": "issues/building-expansion/hollow_yew/gallery.html",
+  "terrain_evidence": "issues/building-expansion/hollow_yew/terrain.json",
+  "terrain": {
+    "local_min": [
+      -14,
+      -7,
+      -24
+    ],
+    "size": [
+      28,
+      16,
+      42
+    ],
+    "approach": "+Z",
+    "lower_floor_y": -6,
+    "buried_roof_top_y": -1,
+    "step_count": 24,
+    "contact_trial": {
+      "grave_base_depth_m": 0.18,
+      "lamp_pad_cells": [[-3,-1,13],[-3,-1,14],[2,-1,13],[2,-1,14]],
+      "buried_roof_xz": [[-4,-24,4,-7],[-10,-22,10,-9]]
+    },
+    "test_seeds": [
+      1703,
+      42,
+      0
+    ]
+  },
+  "requires": {
+    "trial_profiles": [
+      37,
+      38,
+      512
+    ],
+    "model_types": 16,
+    "finishes": [
+      "coursed_limestone",
+      "soot_stone_trim",
+      "fieldstone",
+      "tarred_pine",
+      "granite_setts"
+    ]
+  },
+  "gates": [
+    "block_format",
+    "prop_registry",
+    "terrain_ownership",
+    "footing_contact",
+    "navigation",
+    "persistence",
+    "world_cost",
+    "normal_generation"
+  ]
+}

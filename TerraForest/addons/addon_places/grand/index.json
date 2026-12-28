@@ -1,0 +1,6 @@
+[
+  {"key":"courtyard_flats","title":"Foundry Court","reader":"prefab","source":"addons/structures/grand_buildings/courtyard_flats.tres"},
+  {"key":"grand_cathedral","title":"Saint Brigid Cathedral","reader":"prefab","source":"addons/structures/grand_buildings/grand_cathedral.tres"},
+  {"key":"street_tower","title":"Needle Street","reader":"prefab","source":"addons/structures/grand_buildings/street_tower.tres"},
+  {"key":"homestead_manor","title":"Homestead Manor","reader":"prefab","source":"addons/structures/mansion/homestead_manor.tres"}
+]

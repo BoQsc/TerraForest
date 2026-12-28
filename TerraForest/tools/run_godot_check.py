@@ -317,6 +317,24 @@ def district_cost_check(command):
             and engine.index(script) == engine.index("--script") + 1)
 
 
+def places_workshop_bytes(command):
+    """In-memory workshop, optional three 512 KiB captures, logs and receipt."""
+    if "--" not in command or not temporary_player_check(command, "res://tests/places_library.gd"):
+        return 0
+    engine = command[:command.index("--")]
+    if engine.count("--path") != 1 or engine[-1] == "--path" or {"--main-pack", "--gpu-profile"}.intersection(engine):
+        return 0
+    if Path(engine[engine.index("--path") + 1]).resolve() != ROOT.resolve():
+        return 0
+    args = [a for a in command[command.index("--") + 1:]
+            if not a.startswith(("--world-slot=", "--derived-cache=", "--check-evidence-dir="))]
+    if "--headless" in engine and args in (["--temporary"], ["--temporary", "--control"]):
+        return 384 * 1024
+    if "--windowed" in engine and "--headless" not in engine and args == ["--temporary", "--isolated-render"]:
+        return 2 * 2**20
+    return 0
+
+
 def temporary_player_check(command, script):
     engine = command[:command.index("--")] if "--" in command else command
     return (command.count("--temporary") == 1 and command.count("--script") == 1
@@ -666,6 +684,8 @@ def survivor_study_bake(command):
 
 
 def planned_report_bytes(command):
+    if places_workshop_bytes(command):
+        return places_workshop_bytes(command)
     if infected_civilian_check(command):
         if "--civilian-surfaces-axe-framing" in command:
             return (304 + 96) * 1024
@@ -1105,6 +1125,8 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     world_bytes = 0
                 if "res://tests/server_directory.gd" in command:
                     world_bytes = 0  # Synthetic directory and loopback ENet only.
+                if places_workshop_bytes(command):
+                    world_bytes = 0
                 if "res://tests/forest_startup.gd" in command:
                     world_bytes = 0
                 if vehicle_view_check(command):

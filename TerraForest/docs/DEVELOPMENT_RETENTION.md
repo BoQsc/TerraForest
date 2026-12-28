@@ -1,3 +1,16 @@
+## Places and Hollow Yew contact review
+
+The [Places check](../issues/places-library/README.md) runs in memory.
+Reserve 384 KiB per headless check or 2 MiB for a private desktop render
+with three JPEGs capped at 512 KiB each. The unchanged authoring suite
+reserves 512 KiB. The local Hollow Yew fixture reserves 768 KiB per run.
+For this review the user allowed up to 16 MiB above 4,521,120,194 report
+bytes and 64 MiB above 2,908,625,013 scratch bytes. Compiler cache remains
+at 4,535,549,571 bytes. The survey reused fixture 80067e135769fbfe1859.
+No saves, exports, cleanup or native build. Preserve the contact receipts
+through the integration decision. Apply normal receipt-owned archival
+after review. The one-time allowance is local to these checks.
+
 ## Hollow Yew terrain survey
 
 The user allowed an isolated, in-memory terrain check, with up to 12 MiB

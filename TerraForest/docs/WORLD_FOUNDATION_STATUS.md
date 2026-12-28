@@ -6986,16 +6986,25 @@ Both earlier four-material sets are byte-identical to baseline `63337456` and
 remain selectable. Existing GPU texture/switching checks pass in
 `reports/checks/20261101T023833189351Z`; the material standard records this policy.
 
+The [Places library](../addons/addon_places/README.md) groups 55 records
+in nine collections. The [workshop checks](../issues/places-library/README.md)
+opened 40 native documents. The furnished tower and Blackridge need editor
+definitions for the stair rail and coal heap. Recheck full document fidelity
+and normal placement when those definitions are available. Verify packaged
+discovery and saved activation in a fresh launch and Last World separately.
+
 The [Hollow Yew cemetery](../issues/building-expansion/hollow_yew/README.md)
-is a visually approved [next-generation POI](NEXT_GENERATION_POIS.md).
-World placement is blocked. The [isolated survey](../issues/building-expansion/hollow_yew/TERRAIN.md)
-on three seeds preserved the galleries and stair route but exposed buried
-roof conflicts and unsupported grave and lamp bases. Return when the native
-planner can distinguish cover from paving and the footings have been tested.
-Require the three experimental profiles, all 16 registered object types,
-measured production costs, bidirectional actor traversal, interactions,
-destruction, streaming and normal fresh-process save restoration before
-world assignment. The rejected cottage treatment remains excluded.
+is the first [next-generation POI](NEXT_GENERATION_POIS.md) in Places.
+The [original survey](../issues/building-expansion/hollow_yew/TERRAIN.md)
+exposed roof and footing failures. The [isolated contact trial](../issues/building-expansion/hollow_yew/PLACES.md)
+supports all grave markers and lamps on three seeds at four rotations.
+The ordinary validator still rejects 2,376 buried roof samples per site.
+Return with explicit covered-face ownership and negative tests for blocked
+passages and missing cover. Require compatible shapes, materials and all
+16 registered prop types, measured production costs, bidirectional actor
+traversal, interactions, destruction, streaming and normal fresh-process
+save restoration before world assignment. The rejected cottage treatment
+remains excluded. Complete Hollow Yew before starting Alder Run.
 
 The [stable expansion issue](../issues/building-expansion/README.md) retains the
 rejected E1 materials/images and failed checks. The user rejected the bright,

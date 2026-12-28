@@ -1,0 +1,5 @@
+[
+  {"key":"market","title":"Central market","reader":"site","source":"addons/structures/central_market.gd","note":"Multi-building plan. Open individual shops, workshops and houses in their own collections."},
+  {"key":"metropolis","title":"Metropolis","reader":"site","source":"addons/structures/metropolis_catalog.gd","note":"District plan with streets and building lots."},
+  {"key":"regional","title":"Regional districts","reader":"site","source":"addons/structures/regional_districts.gd","note":"Regional layout with separate road and settlement plans."}
+]

@@ -1,5 +1,10 @@
 # Making a next-generation TerraForest location
 
+Start with the [Places library](../addons/addon_places/README.md) for generation
+folders, source checks and Scene workshop access. Its first next-generation
+entry links the [Hollow Yew record](../addons/addon_places/next/hollow_yew/place.json)
+and [contact trial](../issues/building-expansion/hollow_yew/PLACES.md).
+
 [Hollow Yew](../issues/building-expansion/hollow_yew/README.md) is the
 first worked example in this guide. Its [decision record](../reviews/cemetery/approval.json)
 marks the **design** as a next-generation point of interest. World generation

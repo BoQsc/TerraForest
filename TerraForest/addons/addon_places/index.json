@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "groups": [
+    {
+      "id": "next",
+      "title": "Next generation"
+    },
+    {
+      "id": "original",
+      "title": "Original"
+    },
+    {
+      "id": "r1",
+      "title": "R1 · Village and civic"
+    },
+    {
+      "id": "e1",
+      "title": "E1 · Rejected"
+    },
+    {
+      "id": "e2",
+      "title": "E2 · Expansion"
+    },
+    {
+      "id": "city",
+      "title": "City"
+    },
+    {
+      "id": "grand",
+      "title": "Grand buildings"
+    },
+    {
+      "id": "exploration",
+      "title": "Exploration"
+    },
+    {
+      "id": "districts",
+      "title": "Settlements"
+    }
+  ]
+}

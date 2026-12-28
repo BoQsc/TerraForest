@@ -1,0 +1,8 @@
+[
+  {"key":"research_r1","title":"Pharmaceutical research","reader":"city","source":"addons/structures/prefabs/city_research_r1.tres"},
+  {"key":"factory_f1","title":"Factory","reader":"city","source":"addons/structures/prefabs/city_factory_f1.tres"},
+  {"key":"medical_h1","title":"Medical centre","reader":"city","source":"addons/structures/prefabs/city_medical_h1.tres"},
+  {"key":"storage_s1","title":"Storage warehouse","reader":"city","source":"addons/structures/prefabs/city_storage_s1.tres"},
+  {"key":"police_p1","title":"Police station","reader":"city","source":"addons/structures/prefabs/city_police_p1.tres"},
+  {"key":"apartments_a3","title":"Apartments","reader":"city","source":"addons/structures/prefabs/city_apartments_a3.tres"}
+]

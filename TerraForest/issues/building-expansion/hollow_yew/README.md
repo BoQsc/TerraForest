@@ -5,6 +5,7 @@
 [Design decision](../../../reviews/cemetery/approval.json) ·
 [How to make another location](../../../docs/NEXT_GENERATION_POIS.md) ·
 [Terrain findings](TERRAIN.md) ·
+[Places integration and footing trial](PLACES.md) ·
 [Sources and terms](../../../reviews/cemetery/PROVENANCE.md)
 
 ![Approved approach through the gates](images/approved/cemetery.jpg)

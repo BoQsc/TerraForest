@@ -246,6 +246,9 @@ func request_asset(asset:Resource)->void:
 	var descriptor:Dictionary={"id":"resource."+str(asset.resource_path if not asset.resource_path.is_empty() else asset.resource_name).sha256_text().substr(0,32),"kind":"prefab"}
 	for entry:Dictionary in session.sources.sources():
 		if entry.asset==asset:descriptor=entry;break
+	request_definition(asset,descriptor)
+
+func request_definition(asset:Resource,descriptor:Dictionary)->void:
 	_request(func():_opened(_invoke(session.open_asset,[asset,descriptor,true])))
 func _opened(result:Dictionary)->void:
 	tell(result)

@@ -1,5 +1,9 @@
 # Scene workshop proof addon
 
+The optional [Places library](../addon_places/README.md) adds a generation
+browser to this workshop. Choose **Places…** to open a structural copy or
+inspect a reference and its remaining requirements.
+
 Open ESC > Authoring, choose a prefab/POI and press Open, or open a resident world
 selection. Plain cottage, furnished cottage and the structural mine entrance use
 their existing complete catalog definitions. Orbit with middle drag, zoom with

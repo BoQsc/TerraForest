@@ -1,0 +1,279 @@
+{
+  "schema": 1,
+  "place": "place.next.hollow_yew",
+  "scope": "isolated contact trial",
+  "world_generation_enabled": false,
+  "receipts": [
+    {
+      "id": "20261228T171520127861Z",
+      "private_desktop": true,
+      "checks": 3756,
+      "results_sha256": "35fd4ad42f14106b8fd9e525eae97fc776a70268156cdfad376ac3173a925291"
+    },
+    {
+      "id": "20261228T171615597003Z",
+      "private_desktop": true,
+      "checks": 3756,
+      "results_sha256": "39c0ea2aa8a73f40a6983fb36b38dc0245a5da33fc1105b65f92fcf15673d9a5"
+    }
+  ],
+  "samples_and_misses_per_site": {
+    "approach_air": [
+      144,
+      0
+    ],
+    "approach_support": [
+      144,
+      0
+    ],
+    "deep": [
+      560,
+      0
+    ],
+    "foundation": [
+      560,
+      0
+    ],
+    "gallery_clearance": [
+      990,
+      0
+    ],
+    "gate_stair_nave": [
+      3000,
+      0
+    ],
+    "grave_clearance": [
+      297,
+      0
+    ],
+    "grave_footing": [
+      5049,
+      0
+    ],
+    "lamp_air": [
+      32,
+      0
+    ],
+    "non_roof_surfaces": [
+      5554,
+      0
+    ],
+    "roof_contact": [
+      2376,
+      0
+    ],
+    "six_gallery_routes": [
+      1440,
+      0
+    ],
+    "soil_over_crypt": [
+      198,
+      0
+    ],
+    "standard_air": [
+      550,
+      0
+    ],
+    "standard_surfaces": [
+      7930,
+      2376
+    ]
+  },
+  "inputs": {
+    "engine": "12310c74bdda7dcd43f28e971f33047dcecadd436b68169d61ce41009006df38",
+    "fixture": "80067e135769fbfe1859",
+    "prefab": "ae95312146e6a54faacda6af30ef09d874b0e621c20fc8bd6ec091ccddd0ac9a",
+    "place": "c9bde81a346fb3b926ea7376bb3ec750ab1787484fccb7fdd897e82807840d7c",
+    "script": "316daef96329382de8c1c22381006a416e7f7e4a4fea0652f73a726c5892cf25"
+  },
+  "candidate_cells": 1960,
+  "document_ok": true,
+  "attachments": {
+    "hollow_yew/beacon/v1": 4,
+    "hollow_yew/chest/v1": 9,
+    "hollow_yew/crest/v1": 1,
+    "hollow_yew/cross/v1": 11,
+    "hollow_yew/gate/v1": 2,
+    "hollow_yew/gate_finial/v1": 2,
+    "hollow_yew/grille/v1": 2,
+    "hollow_yew/leaf/v1": 2,
+    "hollow_yew/ossuary/v1": 4,
+    "hollow_yew/railing/v1": 18,
+    "hollow_yew/relief/v1": 1,
+    "hollow_yew/round/v1": 9,
+    "hollow_yew/sconce/v1": 22,
+    "hollow_yew/shrine/v1": 1,
+    "hollow_yew/stele/v1": 13,
+    "hollow_yew/vigil/v1": 2
+  },
+  "sites": [
+    {
+      "seed": 1703,
+      "rotation": 0,
+      "origin": [
+        736,
+        58,
+        1140
+      ],
+      "density_sha256": "f4b7b7f84045455a3995d2aface870a6e00d5daaaadef2d3320456c521dac0c9",
+      "failed": [
+        "standard_surfaces"
+      ],
+      "replay_count": 20190
+    },
+    {
+      "seed": 1703,
+      "rotation": 1,
+      "origin": [
+        736,
+        53,
+        1060
+      ],
+      "density_sha256": "c3f801b0926c8dd613a6dee9f74d69fab414c8c11d0bbe1aaa541d6424643430",
+      "failed": [
+        "standard_surfaces"
+      ],
+      "replay_count": 20190
+    },
+    {
+      "seed": 1703,
+      "rotation": 2,
+      "origin": [
+        736,
+        59,
+        1140
+      ],
+      "density_sha256": "57e76d008a8a4c584a05a6ceab0e5e9de8eb67c3163b2cfed25533bb7d539c16",
+      "failed": [
+        "standard_surfaces"
+      ],
+      "replay_count": 20190
+    },
+    {
+      "seed": 1703,
+      "rotation": 3,
+      "origin": [
+        736,
+        53,
+        1060
+      ],
+      "density_sha256": "d641d10718a0ecabbc930aa178f548e372c42e00a7fc76901428c3fbd1b4e1b1",
+      "failed": [
+        "standard_surfaces"
+      ],
+      "replay_count": 20190
+    },
+    {
+      "seed": 42,
+      "rotation": 0,
+      "origin": [
+        736,
+        58,
+        875
+      ],
+      "density_sha256": "d27762286a8ef020924533bb07696c71d00ff7caafd0d45a1183359fac84f3d0",
+      "failed": [
+        "standard_surfaces"
+      ],
+      "replay_count": 20190
+    },
+    {
+      "seed": 42,
+      "rotation": 1,
+      "origin": [
+        736,
+        59,
+        875
+      ],
+      "density_sha256": "af0115fed877777f2018296d3aa7bdb99333fdc0544da2ff6ea98dbf4d1ccdac",
+      "failed": [
+        "standard_surfaces"
+      ],
+      "replay_count": 20190
+    },
+    {
+      "seed": 42,
+      "rotation": 2,
+      "origin": [
+        736,
+        59,
+        875
+      ],
+      "density_sha256": "58bdc9692a1c6817ef0a0087d879982d8c876476a92feeb4d7171ee1f015c7b6",
+      "failed": [
+        "standard_surfaces"
+      ],
+      "replay_count": 20190
+    },
+    {
+      "seed": 42,
+      "rotation": 3,
+      "origin": [
+        736,
+        58,
+        875
+      ],
+      "density_sha256": "c56ba5aadab722f391802d82f77fcf5d6131df95b589b25558535e9b3c491743",
+      "failed": [
+        "standard_surfaces"
+      ],
+      "replay_count": 20190
+    },
+    {
+      "seed": 0,
+      "rotation": 0,
+      "origin": [
+        984,
+        37,
+        680
+      ],
+      "density_sha256": "9c11743c1887c33714f3bbe02b233ba7daedca2459cc1e6e2a724980c075efc5",
+      "failed": [
+        "standard_surfaces"
+      ],
+      "replay_count": 20190
+    },
+    {
+      "seed": 0,
+      "rotation": 1,
+      "origin": [
+        984,
+        37,
+        680
+      ],
+      "density_sha256": "7ac74d3048eb5bf219e4182ea0c470195a53b83ffee62a0d2f7be12485cee55a",
+      "failed": [
+        "standard_surfaces"
+      ],
+      "replay_count": 20190
+    },
+    {
+      "seed": 0,
+      "rotation": 2,
+      "origin": [
+        984,
+        37,
+        680
+      ],
+      "density_sha256": "5972c54cb8e87b97bdaf694fe7ed0d0a0973c689dc1a2cca99a1fd162a6d2827",
+      "failed": [
+        "standard_surfaces"
+      ],
+      "replay_count": 20190
+    },
+    {
+      "seed": 0,
+      "rotation": 3,
+      "origin": [
+        984,
+        37,
+        680
+      ],
+      "density_sha256": "eff58c23cfde9fb2a8252d9237faa7de7bd6ba3278135a535b83c4b6213303b8",
+      "failed": [
+        "standard_surfaces"
+      ],
+      "replay_count": 20190
+    }
+  ]
+}

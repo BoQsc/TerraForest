@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-28",
+  "engine": "Godot 4.7.2 Steam",
+  "test": "tests/places_library.gd",
+  "scene": "Detached Scene workshop with the stock brick cottage, 1920x1080, isolated desktop, no world",
+  "provenance": "Unedited local project captures. New original contributions CC0-1.0. Underlying project assets and UI retain their existing terms.",
+  "images": [
+    {
+      "path": "clipped.jpg",
+      "caption": "Initial layout with actions outside the viewport. Superseded.",
+      "source": "reports/checks/20261228T171714213126Z/places.jpg",
+      "sha256": "ca6ceba1bd4438df3c21bd9a55136f35aaec0b8ca0c6fe076af3ef864f462b14"
+    },
+    {
+      "path": "places.jpg",
+      "caption": "Hollow Yew locked in the Next generation browser.",
+      "source": "reports/checks/20261228T172808095851Z/places.jpg",
+      "sha256": "b4ddcfa06513cf8c683f78d41955828b0b8ca0beeb4dbc1788b85073ac27335f"
+    },
+    {
+      "path": "opened.jpg",
+      "caption": "Brick cottage opened under its Places identity.",
+      "source": "reports/checks/20261228T172808095851Z/opened.jpg",
+      "sha256": "d3ebb53eb48d7258eabb2587d8221cf965a840be30aeeb662c4685d9741119c9"
+    }
+  ]
+}
