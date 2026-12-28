@@ -956,6 +956,9 @@ func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=
                 optical=gesture.wrist(optical,beat,shoulder,offset)
                 seam=gesture.twist*seam
                 top=eye*(rest-eye.origin+seam-shoulder)
+                if supported and gesture.support.has_method("fit_pair"):
+                    var inverse:=eye.affine_inverse()
+                    optical=gesture.support.fit_pair(optical,inverse*top,inverse*(arm_base-offset),S.ARM+S.FOREARM-.003)
                 parts.Torso.transform=gesture.twist*parts.Torso.transform
                 fitted=gesture.grip
             elif supported:

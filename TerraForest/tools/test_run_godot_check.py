@@ -35,6 +35,80 @@ class CheckLauncherTests(unittest.TestCase):
                              dict(LIMITS, scratch=2578364378, reports=4346392306 + 12 * 2**20))
             self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
             self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-actions"]))
+        for mode, kib in (("--civilian-drive-before", 96), ("--civilian-drive", 96), ("--civilian-drive-sheet", 608)):
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, scratch=2578364378, reports=4438040432 + 4183813 + 6215624 + 2 * 2**20))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-flow"]))
+        for mode, kib in (("--civilian-flow-before", 96), ("--civilian-flow", 96),
+                          ("--civilian-flow-sheet", 608), ("--civilian-flow-film", 864)):
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, scratch=2578364378, reports=4432886936 + 5 * 2**20))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-haft"]))
+        for mode, kib in (("--civilian-haft-before", 96), ("--civilian-haft", 96),
+                          ("--civilian-haft-sheet", 608), ("--civilian-haft-grip", 608),
+                          ("--civilian-haft-film", 2496)):
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, scratch=2578364378, reports=4421895881 + 8 * 2**20))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-arc"]))
+        for mode, kib in (("--civilian-arc-before", 96), ("--civilian-arc", 96),
+                          ("--civilian-arc-sheet", 608), ("--civilian-arc-grip", 608),
+                          ("--civilian-arc-film", 4320), ("--civilian-arc-tools", 3424)):
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, scratch=2578364378, reports=4411027484 + 10 * 2**20))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-pick"]))
+        for mode, kib in (("--civilian-pick-before", 96), ("--civilian-pick", 96),
+                          ("--civilian-pick-sheet", 608), ("--civilian-pick-grip", 608),
+                          ("--civilian-pick-film", 3552)):
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, scratch=2578364378, reports=4404856497 + 8 * 2**20))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-melee"]))
+        for mode, kib in (("--civilian-melee-before", 96), ("--civilian-melee", 96),
+                          ("--civilian-melee-sheet", 288)):
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, scratch=2578364378, reports=4398154844 + 2**20))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-hatchet-film"]))
+        for mode in ("--civilian-reach-before", "--civilian-reach"):
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, scratch=2578364378, reports=4397926493 + 512 * 1024))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), 96 * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-voice-film"]))
+        for mode, kib in (("--civilian-voice-before", 96), ("--civilian-voice", 96),
+                          ("--civilian-voice-film", 4352)):
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, scratch=2578364378, reports=4394008529 + 5 * 2**20))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-hatchet"]))
+        for mode, kib in (("--civilian-hatchet-before", 96), ("--civilian-hatchet", 96),
+                          ("--civilian-hatchet-sheet", 608), ("--civilian-hatchet-grip", 608),
+                          ("--civilian-hatchet-film", 3552), ("--civilian-hatchet-contact", 1248),
+                          ("--civilian-hatchet-detail", 248)):
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, scratch=2578364378, reports=4387794761 + 6 * 2**20))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-handling"]))
+        for mode, kib in (("--civilian-handling-before", 96), ("--civilian-handling", 96),
+                          ("--civilian-handling-sheet", 608), ("--civilian-handling-hands", 608),
+                          ("--civilian-handling-film", 8288), ("--civilian-handling-contact", 1632)):
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, scratch=2578364378, reports=4376122265 + 12 * 2**20))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-weight"]))
         for mode, kib in (("--civilian-weight-before", 96), ("--civilian-weight", 96),
                           ("--civilian-weight-film", 2400), ("--civilian-weight-posture-before", 96),
                           ("--civilian-weight-posture", 96), ("--civilian-weight-posture-sheet", 352),

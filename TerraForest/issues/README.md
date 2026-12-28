@@ -1,3 +1,21 @@
+[Pickaxe downswing](h01-world-controls/README.md#pickaxe-downswing) records the approved 38-tick F8 lab checkpoint. The one-time exception covers the pickaxe and its calibration dependencies. Keep it out of world play pending moving and obstructed strikes, matched GPU timing and transient allocation checks.
+
+[Hatchet and pickaxe follow-up](h01-world-controls/README.md#hatchet-and-pickaxe-follow-up) - F6 now offers Heave, Overhead and Original. The torch remembers its own choice. F8 changes the pick swing. Player and cost review remain open.
+
+[Sliding grip](h01-world-controls/README.md#sliding-grip) - The player found the first F8 pick better but staged. Preserve the F7 axe model and pick sounds.
+
+[Melee swing candidates](h01-world-controls/README.md#melee-swing-candidates) - Historical three-way comparison. The player retired Crosscut from the playable yard.
+
+[Two-handed pickaxe](h01-world-controls/README.md#two-handed-pickaxe) - Right-handed B Grounded trial with separate air, granite and Zombie A responses. Live review and performance remain open.
+
+[Shared melee reach](h01-world-controls/README.md#shared-melee-reach) - All lab punches and melee tools gain 24 cm.
+
+[Zombie A vocals](h01-world-controls/README.md#zombie-a-vocals) - F5 in the F1 yard adds spatial breathing, attack calls and damage reactions. Check live timing and performance.
+
+[One-handed hatchet](h01-world-controls/README.md#one-handed-hatchet) · B Grounded shows a directional burst and a wet cutting edge on damaging hits in the F1 lab. Live feel, GPU time and memory need review.
+
+[First-person punches](h01-world-controls/README.md#first-person-punches) · The F4 study restores the survivor's resting hands and reach. Fixed-aim checks passed. Impact feel and memory use need review.
+
 [Zombie A ground contact](zombie-a-ground-contact/README.md) - Both lab falls settle with corrected knee limits. The prone boot check passes. Clothing and hand contact remain under review.
 
 [Survivor walking in TerraForest](h01-world-controls/README.md#survivor-walking-in-terraforest) · World travel speeds preserved. Walk and crouch animation match the lab. Check third-person foot sliding in play.

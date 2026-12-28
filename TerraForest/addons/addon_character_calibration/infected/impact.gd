@@ -15,6 +15,7 @@ var _arm := -1
 var _joint_turn := Vector3.ZERO
 var _aim := Vector3.ZERO
 var _sweep := Vector3.ZERO
+var _close_punch := false
 
 func reset() -> void:
 	elapsed = 1.
@@ -46,6 +47,7 @@ func strike(player:CharacterBody3D,aim:Vector3,axe:bool) -> Vector3:
 	return velocity.limit_length(10.)*(5.6 if axe else 3.65)
 
 func begin(body:CharacterBody3D,id:int,where:Vector3,force:Vector3) -> void:
+	_close_punch = false
 	bone = id
 	point = where
 	impulse = force
@@ -79,6 +81,13 @@ func begin(body:CharacterBody3D,id:int,where:Vector3,force:Vector3) -> void:
 		_snap = (_snap*.31).limit_length(.18)
 		_joint_turn *= .51
 
+# An unarmed contact checks the struck joint quickly. Limit the turn
+# so the hips and the heavy opponent's footing still carry the attack.
+func check_punch(side:float,head:bool) -> void:
+	_close_punch = true
+	if head:_snap = (_snap+Vector3(.0,side*.17,.045*side)).limit_length(.29)
+	else:_turn = (_turn+Vector3(0.,side*.1,0.)).limit_length(.22)
+
 # Damped angular pulses about the actual local joint axes. Pose is
 # rebuilt from the live gait each tick so no impulses accumulate as drift.
 func apply(motion:Gait,dt:float) -> void:
@@ -88,8 +97,8 @@ func apply(motion:Gait,dt:float) -> void:
 	var body_wave := sin(13.*t)*exp(-5.3*t)*1.61
 	var head_wave := sin(19.*t)*exp(-6.9*t)*1.58
 	if motion.resistant:
-		body_wave = Gait.pulse(t,.14,.16,.55)
-		head_wave = Gait.pulse(t,.095,.125,.43)
+		body_wave = Gait.pulse(t,.068,.102,.41) if _close_punch else Gait.pulse(t,.14,.16,.55)
+		head_wave = Gait.pulse(t,.041,.078,.32) if _close_punch else Gait.pulse(t,.095,.125,.43)
 	var rig:Skeleton3D = motion.rig
 	var j:Dictionary = motion.joints
 	_rotate(rig,j.Lumbar,_turn*(.33*body_wave))

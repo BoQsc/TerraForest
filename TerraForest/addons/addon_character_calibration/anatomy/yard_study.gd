@@ -13,6 +13,20 @@ var supplies:=false
 var _tools_slot:=9
 var _supplies_slot:=0
 var infected
+var handling
+var pick:RefCounted
+var quarry:Node3D
+var pick_trial := true
+var long_axe := false
+var moving_grip := false
+# Only the protected historical comparisons replay the retired F6 order.
+var archive_swings := false
+var prior_drive := false
+var _torch_choice := 3
+var _rack_choice := 0
+const VOICE_SCRIPT := "res://addons/addon_character_calibration/infected/lab_voice.gd"
+var _voice_wanted := false
+var _voice_loading := false
 var resistant_zombie := true
 var upright_zombie := true
 var _bench_before := false
@@ -27,12 +41,47 @@ func _ready()->void:
 		character.settings_path = ""
 		if not body.human and character.change_model(true):_show_survivor()
 		character.hands = true
+		var grounded := "--grounded-voice" in OS.get_cmdline_user_args()
+		if grounded:
+			character.third = false
+			_select_sample(0)
 		command(KEY_F1)
+		if grounded and infected and infected.impact:
+			handling = preload("unarmed_study.gd").new()
+			handling.select(self,2)
 		await get_tree().physics_frame
 		await get_tree().physics_frame
+		if grounded and infected:
+			if "--pickaxe" in OS.get_cmdline_user_args():
+				_pick_preset()
+				character.look_yaw = PI-.51
+				character.look_pitch = -.388
+				player.reset_at(Vector3(-2.6,.004,2.8),character.look_yaw)
+				character.reset_pose()
+				infected.restart()
+			elif "--hand-tools" in OS.get_cmdline_user_args():
+				_hand_tool_preset()
+			# Leave the opening exchange for the player, including the first call.
+			pause_lab(true)
+			await _toggle_voice()
+			if infected and handling:
+				print("Lab preset: ",handling.NAMES[handling.style]," voice=",infected.voice!=null,
+					" first_person=",not character.third," hands=",character.hands,
+					" item=",character.held_item," belt=",belt!=null," paused=",paused,
+					" swing=",_motion.arc.style if _motion.arc else 0," sliding=",moving_grip)
 		if infected:
 			print("Zombie A lab ready, state=",infected.STATES[infected.state]," HP=",infected.hp)
 		return
+
+func _pick_preset()->void:
+	_select_sample(1)
+	command(KEY_F6)
+	command(KEY_F8)
+
+func _hand_tool_preset()->void:
+	_select_sample(2)
+	command(KEY_F6)
+	command(KEY_F8)
 
 func mount_belt()->void:
 	if belt or not ResourceLoader.exists("res://addons/addon_player_hud/toolbelt.gd") \
@@ -52,6 +101,9 @@ func _cancel_supply()->void:
 
 func switch_rack()->void:
 	if not belt:return
+	long_axe = false
+	if pick:pick.release(character)
+	if handling: handling.clear(self)
 	if not supplies and not character.enable_study_actions():
 		say("P   Select the study survivor to try supplies")
 		return
@@ -67,6 +119,8 @@ func switch_rack()->void:
 
 func _equip_sample(item:int)->void:
 	if item==character.held_item:return
+	if pick:pick.release(character)
+	if handling: handling.clear(self)
 	if _punch.active:_punch.cancel(body)
 	_cancel_supply()
 	if supplies and item:
@@ -78,12 +132,17 @@ func _equip_sample(item:int)->void:
 
 func _select_sample(index:int)->void:
 	if index<0:return
+	long_axe = false
+	if pick:pick.release(character)
+	if handling: handling.clear(self)
 	if supplies and index>0:switch_rack()
 	_motion.cancel(character)
 	if belt and belt.active_item!=ITEMS[index]:
 		belt.select_belt_slot(index-1 if index else 9)
 		return
 	super._select_sample(index)
+	if _motion.arc and not archive_swings:
+		_motion.arc.select(_torch_choice if character.held_item==6 else _rack_choice)
 	if character.held_item==401 and body.carry_pose and character.study_hands.shared_carry:
 		_motion.bucket.rehearsal=true
 		_motion.bucket.fill(character,1. if _motion.bucket.next_pour else 0.)
@@ -121,10 +180,13 @@ func _input(event:InputEvent)->void:
 				if not character.action_presenter().begin_use(1,character.held_item):
 					say("Wait for the current gesture or finish climbing or swimming")
 			elif character.held_item and _can_use() and body.gripping:
-				_motion.start(character,false)
+				request_tool_strike()
 			else:request_straight()
 			return
 		if event.button_index==MOUSE_BUTTON_RIGHT:
+			if handling and handling.style and not character.held_item and not character.third:
+				request_shove()
+				return
 			if character.held_item==401 and not bench.enabled:
 				if _motion.bucket.next_pour and _can_use() and body.gripping:
 					_motion.start(character,false)
@@ -133,6 +195,44 @@ func _input(event:InputEvent)->void:
 			else:say("B   Enable building to place blocks")
 			return
 	super._input(event)
+
+func request_tool_strike()->void:
+	if paused or _motion.active or not character.held_item or not _can_use() or not body.gripping:return
+	if handling and handling.can_chop(self):handling.chop(self)
+	else:
+		_motion.start(character,false)
+		if pick and pick.mounted and _motion.kind==Motion.Action.STRIKE:pick.begin(character)
+		if _motion.kind==Motion.Action.STRIKE:_prepare_melee()
+
+func _prepare_melee() -> void:
+	if not infected or not infected.shared_melee or not infected.impact:return
+	if not handling:handling = preload("unarmed_study.gd").new()
+	handling.begin_regular(self)
+
+func _fit_pick() -> void:
+	var enabled:bool = pick_trial and handling and handling.style==2 and (character.held_item==1 or (long_axe and character.held_item==2)) \
+		and not character.third and body.local_view and body.gripping and character.hands \
+		and body.reach>=.999 and not player.swimming and not player.climbing
+	if enabled and not _motion.active:
+		if not pick:
+			pick = preload("pickaxe.gd").new()
+			if moving_grip:
+				pick.haft = preload("haft.gd").new()
+				pick.haft.previous = archive_swings
+		if not quarry:
+			quarry = preload("pick_stone.gd").new()
+			quarry.live = interactive
+			add_child(quarry)
+		if not pick.mounted:
+			if pick.haft:
+				pick.haft.drive_pick = not (long_axe or archive_swings or prior_drive)
+				pick.haft.quick = pick.haft.drive_pick
+			pick.mount(character,_motion,long_axe)
+		elif character.presentation.gesture!=pick:character.presentation.gesture = pick
+	elif not enabled and pick and pick.mounted:
+		if pick.haft and pick.haft.drive_pick and _motion.kind==Motion.Action.STRIKE:
+			_motion.cancel(character)
+		pick.release(character)
 
 func _can_use()->bool:
 	return body.human and character.study_hands and character.study_hands.shared_carry \
@@ -151,7 +251,10 @@ func warp(index:int)->void:
 	super.warp(index)
 
 func pause_lab(value:bool)->void:
+	if quarry:
+		for sound in quarry.sounds:sound.stream_paused = value
 	if infected and infected.ragdoll: infected.ragdoll.pause(value)
+	if infected and infected.voice: infected.voice.stream_paused = value
 	# Focus loss clears keys, so a held point can miss its key-up event.
 	if value:
 		_cancel_supply()
@@ -161,6 +264,9 @@ func pause_lab(value:bool)->void:
 func advance(dt:float,dir:Vector3,fast:bool,jump:bool,low:bool)->void:
 	if infected and _round_pending:
 		_round_pending = false
+		if quarry:quarry.restore()
+		if pick:pick.release(character)
+		if handling: handling.select(self,handling.style)
 		_punch.cancel(body)
 		_motion.cancel(character)
 		_cancel_supply()
@@ -178,8 +284,14 @@ func advance(dt:float,dir:Vector3,fast:bool,jump:bool,low:bool)->void:
 	var count:int=bench.history.size() if placing else 0
 	super.advance(dt,dir,fast,jump,low)
 	if infected:
+		if pick or character.held_item==1 or long_axe:_fit_pick()
+		if handling: handling.tick(self,dt)
+		if pick and pick.mounted:pick.drive_tick(character,dt)
 		infected.player_action(self,dt)
+		if quarry:quarry.advance(pick,dt)
 		infected.tick(dt)
+		if infected.voice:infected.voice.advance(infected,dt)
+		if handling: handling.react(infected)
 	if placing and bench.history.size()>count and _can_use() and not _motion.active:
 		_motion.start(character,true)
 
@@ -190,10 +302,15 @@ func _can_punch()->bool:
 
 func request_straight()->void:
 	if paused or _punch.active or _motion.active:return
+	if handling and handling.style and _can_punch():
+		handling.start(self,false)
+		return
 	if third_ready() and _can_use() and not body.gripping and not character.held_item:
 		_motion.start(character,false)
+		_prepare_melee()
 	elif _can_punch():
 		_punch.start(body)
+		_prepare_melee()
 	elif not body.human:
 		say("P   Select the study survivor")
 	elif player.climbing or player.swimming:
@@ -205,11 +322,19 @@ func request_straight()->void:
 	elif body.reach<.999:
 		say("Right straight   /   Give your arm room to extend")
 
+func request_shove()->void:
+	if paused or not handling or not handling.style:return
+	if _can_punch():handling.start(self,true)
+	else:say("Empty hands   /   F to raise   /   V for first person")
+
 func _process(dt:float)->void:
 	super._process(dt)
-	if not paused and _punch.active:animate_hands(dt)
+	if not paused and (_punch.active or handling):animate_hands(dt)
 
 func animate_hands(dt:float)->void:
+	if handling and (handling.style or handling.regular):
+		handling.present(self)
+		if handling.style:return
 	if not _punch.active:return
 	if not _can_punch():
 		_punch.cancel(body)
@@ -230,8 +355,68 @@ func command(key:int) -> void:
 			return
 		if infected:
 			match key:
+				KEY_F6,KEY_F7,KEY_F8:
+					if not infected.impact or character.third or not body.human or not character.hands or supplies:
+						say("Select the first-person survivor with hands and the tool rack")
+						return
+					if _punch.active or _motion.active or (handling and handling.busy()):
+						say("Finish the movement before changing the swing")
+						return
+					if not handling:handling = preload("unarmed_study.gd").new()
+					if handling.style!=2:handling.select(self,2)
+					if not _motion.arc:
+						_motion.arc = preload("swing_arc.gd").new()
+						_motion.arc.previous = archive_swings
+						if not archive_swings and key!=KEY_F6 and character.held_item==6:
+							_motion.arc.select(_torch_choice)
+					if key==KEY_F8:
+						if pick:pick.release(character)
+						pick = null
+						moving_grip = not moving_grip
+					elif key==KEY_F6:
+						var arc = _motion.arc
+						if archive_swings:
+							arc.select((arc.style+1)%4)
+						else:
+							arc.select(arc.next_style())
+							if character.held_item==6:_torch_choice = arc.style
+							else:_rack_choice = arc.style
+						if not _motion.arc.style and long_axe and not moving_grip:_select_sample(2)
+						if handling.carrying:handling.hatchet.arc = _motion.arc
+						if pick:pick.arc = _motion.arc
+					else:
+						var use_axe := not long_axe
+						_select_sample(2)
+						long_axe = use_axe
+						if not _motion.arc.style and not moving_grip:_motion.arc.select(1)
+					_fit_pick()
+					refresh_readouts()
+					return
+				KEY_F4:
+					if not infected.impact:
+						say("The handling study uses the physical Zombie A encounter")
+						return
+					if _punch.active or _motion.active or (handling and handling.busy()):
+						say("Finish the movement before changing style")
+						return
+					if not handling: handling=preload("unarmed_study.gd").new()
+					if long_axe:_select_sample(2)
+					if moving_grip:
+						if pick:pick.release(character)
+						pick = null
+						moving_grip = false
+					_motion.arc = null
+					_torch_choice = 3
+					_rack_choice = 0
+					handling.select(self,(handling.style+1)%4)
+					refresh_readouts()
+					return
 				KEY_T:
 					_round_pending = true
+					return
+				KEY_F5:
+					_toggle_voice()
+					refresh_readouts()
 					return
 				KEY_U, KEY_O, KEY_BACKSPACE:
 					if not _round_pending:
@@ -244,6 +429,12 @@ func command(key:int) -> void:
 				KEY_B, KEY_DELETE:
 					say("F1   Leave the encounter to build")
 					return
+	if handling and not paused:
+		if key==KEY_L and handling.carrying and handling.busy():return
+		if key==KEY_L and handling.style and not character.held_item and not character.third:return
+		if key in [KEY_V,KEY_P,KEY_F,KEY_Y,KEY_C,KEY_K]:
+			if pick:pick.release(character)
+			handling.clear(self)
 	if supplies and not paused:
 		if key==KEY_Y:
 			belt.cycle_toolbelt(1)
@@ -314,7 +505,23 @@ func refresh_readouts() -> void:
 			if infected.attack>move.windup+(.52 if move.kind==move.CLUTCH else 0.): phase = "Recovering"
 		var foe := "Zombie A   %d HP     %s     %.1f m" % [infected.hp,phase,infected.distance]
 		hud.text = foe+"     You   %d HP"%infected.player_hp
-		hud.text += "\nLeft click   Punch / swing     U   Hit     O   Stagger     Backspace   Kill"
+		var mode:String = handling.NAMES[handling.style] if handling else "Original"
+		hud.text += "\nF4   Handling   /   "+mode
+		hud.text += "     F5   Voice   /   "+("On" if infected.voice else ("Loading" if _voice_wanted else "Off"))
+		if handling and handling.style==2 and not character.third:
+			var arc_name:String = _motion.arc.NAMES[_motion.arc.style] if _motion.arc else "Original"
+			hud.text += ("\nF6   Other tools   /   " if moving_grip else "\nF6   Swing   /   ")+arc_name+"     F7   Axe / hatchet"
+			hud.text += "\nF8   Pickaxe and axe   /   "+("Sliding grip" if moving_grip else "Fixed grip")
+		if long_axe and not character.third:
+			hud.text += "\nLeft click   Two-handed axe"
+		elif character.held_item==1 and handling and handling.style==2 and not character.third:
+			hud.text += "\nLeft click   Two-handed pickaxe     T   Face Zombie A"
+		elif character.held_item==2 and not character.third:
+			if handling and handling.style==2:hud.text += "\nLeft click   Hatchet   /   Grounded"
+			else:hud.text += "\nLeft click   Hatchet   /   F4 to B for weighted swing"
+		elif handling and handling.style and not character.third and not character.held_item:
+			hud.text += "\nLeft click   Punch     Right click   Shove"
+		else:hud.text += "\nLeft click   Punch / swing     U   Hit     O   Stagger     Backspace   Kill"
 		if infected.injury:
 			var wounds = infected.injury
 			var arm_status:String = ["","   Left arm down","   Right arm down","   Both arms down"][wounds.arms]
@@ -377,7 +584,55 @@ func _start_encounter() -> void:
 	_round_pending = true
 	refresh_readouts()
 
+func _toggle_voice() -> void:
+	_voice_wanted = not _voice_wanted
+	if infected.voice:
+		infected.voice.stop()
+		infected.voice.queue_free()
+		infected.voice = null
+	if not _voice_wanted or _voice_loading:return
+	# Only the explicit F5 trial requests samples. Drain a pending load
+	# even if the player leaves or cancels it before the next frame.
+	if ResourceLoader.load_threaded_request(VOICE_SCRIPT,"GDScript")!=OK:
+		_voice_wanted = false
+		say("Zombie A voice unavailable")
+		return
+	_voice_loading = true
+	while ResourceLoader.load_threaded_get_status(VOICE_SCRIPT)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await get_tree().process_frame
+	var source := ResourceLoader.load_threaded_get(VOICE_SCRIPT) as GDScript
+	var bank:Array[AudioStreamWAV] = []
+	if source and source.can_instantiate() and _voice_wanted and infected:
+		bank = await source.samples(get_tree())
+	_voice_loading = false
+	if not _voice_wanted or not infected:return
+	if bank.is_empty():
+		_voice_wanted = false
+		say("Zombie A voice unavailable")
+		return
+	infected.voice = source.new()
+	infected.actor.add_child(infected.voice)
+	infected.voice.setup(view,Time.get_ticks_usec() if interactive else 741,bank)
+	infected.voice.stream_paused = paused
+	refresh_readouts()
+
 func _leave_encounter() -> void:
+	_torch_choice = 3
+	_rack_choice = 0
+	moving_grip = false
+	_motion.arc = null
+	long_axe = false
+	if quarry:
+		quarry.queue_free()
+		quarry = null
+	if pick:
+		if pick.mounted:_motion.cancel(character)
+		pick.release(character)
+		pick = null
+	_voice_wanted = false
+	if handling:
+		handling.leave(self)
+		handling = null
 	if not infected: return
 	infected.release()
 	infected = null

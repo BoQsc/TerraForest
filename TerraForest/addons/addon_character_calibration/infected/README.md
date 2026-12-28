@@ -17,6 +17,258 @@ thread CPU, 111.21 ms of viewport CPU and 772.41 ms of GPU time, with
 87 net objects and a 265,232,776 byte Godot peak. The high GPU sample
 reinforces the need for another controlled comparison.
 
+## Sliding grip
+
+Launch the yard with `-- --zombie-a --grounded-voice --pickaxe` for
+the [downswing trial](../../../issues/h01-world-controls/README.md#pickaxe-downswing).
+It opens paused at the stone with B Grounded, Heave and F8 selected.
+Click to resume. Aim away from the stone for a full miss, then compare
+the short rebound on granite and the bind on Zombie A. Damage and
+the impact sound use the same physics tick as the point crossing.
+The player chose the shorter stroke as the lab baseline on 2026-12-28.
+It reaches contact on tick 38 and recovers on tick 84.
+It retains the overhead lift, moving grip and original sounds.
+The isolated `--civilian-drive-before` check replays the 50-tick stroke.
+
+Press **F8** in the F1 first-person encounter with the survivor's hands
+and tool rack active. This selects B Grounded and toggles a separate
+two-handed trial. **1** equips the pickaxe. Use **F7** for the long
+axe and **F7** again for the hatchet. Let each stroke finish before
+switching. **F8** returns both long tools to the earlier fixed grips.
+The trial resets on F4 or leaving the encounter.
+
+The player rejected all three fixed-grip pickaxe swings and found
+the axe lifeless. Keep the pickaxe sounds and the long axe model.
+For the [new trial](../../../issues/h01-world-controls/README.md#sliding-grip)
+watch the lower fingers open, the handle slide and the upper hand
+catch the shaft above the lower fist. Try a full miss, granite with
+the pick, then **T** and a hit on Zombie A. The axe cuts across from
+the right shoulder and has no granite action. The new motions apply
+only in the yard. Compare the **2** hatchet and **6** torch with **F6**
+independently. Heave is the current torch preference. Hatchet review
+and further refinement of the pickaxe remain open.
+
+## Melee swing candidates
+
+In the F1 yard, select the survivor in first person with the tool rack,
+raise hands and use **F6**. It selects B Grounded and cycles the tool
+motion. Aim and left click as usual. **F7** equips a two-handed axe
+using slot 2 for the lab and switches back to the one-handed hatchet.
+Use 1 for the pickaxe. The other tool slots retain their own clocks.
+Finish a swing before switching styles. F4, leaving F1 and a new session
+restore the standard motions. T resets the encounter with the current
+candidate. F5 toggles Zombie A's voice. In the hand tools preset,
+the hatchet and torch start on Heave. F6 changes the torch separately
+from the rest of the rack. F8 takes precedence for the two long tools.
+See the [previous and revised handling](../../../reports/checks/20261228T121015817108Z/handling-flow.mp4)
+and [measurements](../../../issues/h01-world-controls/README.md#hatchet-and-pickaxe-follow-up).
+
+| F6 | Movement |
+| --- | --- |
+| C · Heave | Gather low, raise the weight late and pull it free. |
+| A · Overhead | Lift up over the right brow and drop the head. |
+| Original | Return to the earlier B Grounded swing. |
+
+The player retired Crosscut from F6. It remains in the historical
+[three takes](../../../reports/checks/20261228T111714476898Z/swings.mp4)
+and [comparison record](../../../issues/h01-world-controls/README.md#melee-swing-candidates).
+These candidates cover first-person tool actions in the lab. Punches,
+shoves, bucket use, supplies, world actions and third person retain their
+own motions. The long axe adds no inventory item or saved equipment.
+
+## Two-handed pickaxe
+
+In first person, enter **F1**, select **B Grounded** with **F4** and
+equip **1**. The right hand leads the head and the left braces the
+butt. **Left click** swings. Compare a miss with the sharp rebound on
+stone and the short bind and pull on a damaging strike. **F5** toggles
+the voice. **2** keeps its separate one-handed hatchet.
+
+For the stone first, start the standalone yard with
+`-- --zombie-a --grounded-voice --pickaxe`. Resume with a click, then
+strike the granite twice. **T** restores the sample and faces Zombie A
+in the lane. From the lane the stone is behind the starting position
+at (-3.56, 0.004, 4.52). **F1** removes the fixture on exit.
+This lab sample has 60 durability, uses the pickaxe's 30 stone damage
+and 3.5 m work ray, and gives no inventory, skill, wear or world changes.
+The [motion review](../../../issues/h01-world-controls/README.md#two-handed-pickaxe)
+tracks the tests, rejected poses and remaining work.
+
+## Zombie A vocals
+
+In the standalone yard press **F1**, then **F5** for the voice trial.
+Press **T** to hear the entire approach. F5 works with every handling
+style. It starts off each time you enter F1. Choose B Grounded with F4
+and press 2 for the hatchet. Compare swinging early with a hit at close
+range. Switch to empty hands for the short punch and shove responses.
+
+[Watch the encounter](../../../reports/checks/20261228T093338202091Z/zombie-a.mp4)
+or listen to the dry edits in [WAV](../../../reports/checks/20261228T093338202091Z/zombie-a.wav)
+or [MP3](../../../reports/checks/20261228T093338202091Z/zombie-a.mp3).
+The replay mixes the same mono samples, gain, pitch and event timing.
+Live play adds spatial direction from a single emitter on the moving
+head. The level falls with distance beyond 1.65 m. Pain interrupts
+breaths and attacks. A shove only forces air out. The fatal response
+follows the falling head and no later hit on the body triggers a call.
+
+The [voice controller](lab_voice.gd) uses its own random sequence.
+The [edits](vocals/NOTICE.txt) include short and long cuts of the same
+performances. See the [checks and open work](../../../issues/h01-world-controls/README.md#zombie-a-vocals).
+For a protected check from TerraForest, set `$engine` to the Godot
+executable. Use `--civilian-voice-before` for the quiet comparison.
+The `--civilian-voice-film` mode also writes the three review files
+under the [retention policy](../../../docs/DEVELOPMENT_RETENTION.md).
+
+```powershell
+py -3 -B tools/run_godot_check.py infected_civilian --godot $engine --isolated-render --timeout 360 --require "CIVILIAN failures=0" -- --civilian-voice
+```
+
+## First-person handling
+
+The original controls remain the default. In either standalone yard,
+press **F1** and use the survivor in first person with empty hands.
+Use **P** to change model, **V** to change view, **0** on the toolbelt
+to put tools away and **F** to raise lowered hands. **F4** cycles the
+three trials and Original between actions. **T** restarts the fight
+with the current selection. Leaving the encounter resets the selection.
+
+| F4 selection | Left click uses the right fist | Punch contact | Right palm shove contact | Open-floor step |
+|---|---|---:|---:|---:|
+| A Responsive | Quick straight | 150 ms | 200 ms | 35 cm |
+| B Grounded | Shoulder-led straight | 225 ms | 310 ms | 51 cm |
+| C Heavy | Loaded cross | 335 ms | 397 ms | 65 cm |
+
+Aim at the face or chest within arm's reach. Test the shove as the
+shoulder comes back. It can interrupt an attack or break a grab and
+costs the opponent no HP. Put the sight on the upper torso. Backward
+travel takes 0.47 s and stops on a refused step. A missed punch carries
+past the contact point. A landed punch checks the wrist and drives
+the existing directional response. A hit on the player disrupts the
+guard. The player keeps control of aim. The one-handed hatchet below
+uses B. Other tools, third person and world actions are unchanged.
+
+[Watch B with sound](../../../reports/checks/20261228T083557334988Z/contact.mp4).
+This six-second exchange uses fixed F1 aim with no camera tracking.
+Two head hits, one non-damaging shove and a return swipe leave the
+player on 78 HP and the opponent on 76 HP. The audio track uses the
+same synthesized samples as the lab, mixed at the resolved physics ticks.
+
+The [motion study](../anatomy/unarmed_study.gd) preserves both fitted
+hands at rest. Only the right hand closes during a punch. All four
+F4 choices now test punches out to 1.40 m along the sight line. The
+three palm shoves use the same limit. The pickaxe, hatchet, hammer,
+assembly tool, shovel and torch reach 1.81 m. Aim, limb interception
+and cover still matter at the contact tick. Contact cues, wrist
+recoil and the faster joint reaction require a hit. Incoming damage
+adds a brief edge tint and moves the hand and view without turning aim.
+See the [pose review and measurements](../../../issues/h01-world-controls/README.md#first-person-punches).
+New code by TerraForest contributors with OpenAI Codex is 0BSD.
+Original motion, contact sounds and diagnostic frames are CC0-1.0.
+
+For a fresh measurement from TerraForest, set
+`$engine` to the Godot executable and run the protected check.
+
+```powershell
+py -3 -B tools/run_godot_check.py infected_civilian --godot $engine --isolated-render --timeout 360 --require "CIVILIAN failures=0" -- --civilian-handling
+```
+
+Replace the last argument with `--civilian-handling-before` for Original.
+Use suffixes `-hands`, `-sheet`, `-film` or `-contact` on `--civilian-handling` for
+admitted captures. The 12 MiB report allowance covers this review only.
+
+Use `--civilian-melee` for the [shared reach checks](../../../issues/h01-world-controls/README.md#shared-melee-reach),
+`--civilian-melee-before` for the previous B-only comparison, or
+`--civilian-melee-sheet` for first-person contact frames. The original
+`--civilian-reach` and `--civilian-reach-before` pair covers the B
+boundaries and approach at the new and old limits respectively. Keep the
+comparison receipts pinned through review, then use player log retention.
+
+The lab shows a directional burst when a strike deals damage.
+A shove still gives a palm thud without blood. Normal tool strikes
+slow briefly on a hit. B keeps its dedicated
+hatchet stroke, blade film and pull-out sound. Every handling style
+uses the F5 voice choice. The bucket, pointing and supplies are unchanged.
+
+### One-handed hatchet
+
+[Watch three corrected hits with sound](../../../reports/checks/20261228T091757623043Z/hatchet-detail.mp4)
+or [compare the earlier swing without blood](../../../reports/checks/20261228T085543958326Z/hatchet.mp4).
+Start F1 in the standalone yard as the survivor, use V for first person
+if needed, select **B Grounded** with F4 and press **2** on the toolbelt.
+Raise hands with F if lowered. Left click once to chop. Swing before the
+opponent arrives and compare the follow-through against the same stroke
+at the head and chest. T restarts the exchange. F4 after recovery cycles
+out of B. Only B replaces the first-person hatchet in this lab.
+
+The [right-handed stroke](../anatomy/hatchet_stroke.gd) keeps the existing
+51 cm hatchet, baked hand and attachment. The head trails a change in aim,
+loads over the shoulder and crosses the sight after 27 physics ticks.
+The [opponent](lab_actor.gd) resolves one existing heavy melee test
+at that mark, with the jaw cutoff used by the revised punch. A miss
+swings through and recovers in 1.04 s from input. Contact checks the edge,
+recoils, then draws it out and settles over 1.17 s. Resistance is an
+authored response to a resolved hit. The blade is not constrained to a
+joint. The return is independent of the later ragdoll simulation.
+
+The [contact effect](../anatomy/hatchet_contact.gd) uses the struck
+bone, the resolved point and the swing impulse. Spray starts on damage
+and falls away over 0.32 s. It stays in the scene as the player turns.
+The wet edge builds up over three hits and clears on reset or leaving
+the first-person B hatchet. A miss or a body hit after death adds no
+blood. Other weapons and empty hands keep their existing feedback.
+
+For the [replay and measurements](../../../issues/h01-world-controls/README.md#one-handed-hatchet)
+run the fixed [12-second study](../../../tests/hatchet_study.gd) with
+`$engine` set to the Godot executable. Use `--civilian-hatchet-before`
+for the original swing. Suffixes `-grip`, `-sheet`, `-film` and `-contact`
+select the grip review, pose sheet, full replay and six-second excerpt.
+The [impact review](../../../issues/h01-world-controls/README.md#visible-hatchet-hits)
+uses `-detail` for three 0.8 s crops with matching sound under the
+[retention policy](../../../docs/DEVELOPMENT_RETENTION.md).
+
+```powershell
+py -3 -B tools/run_godot_check.py infected_civilian --godot $engine --isolated-render --timeout 360 --require "CIVILIAN failures=0" -- --civilian-hatchet
+```
+
+### Rejected extended guard
+
+The player reported overextended arms and indistinct hits in the
+[first comparison](../../../reports/checks/20261228T081210880723Z/handling.mp4).
+That film followed the opponent with a preset aim path. The earlier
+[paired study](../../../reports/checks/20261228T081120595722Z/hands.jpg)
+and [contact poses](../../../reports/checks/20261228T080910091679Z/handling.jpg)
+document the superseded two-fist version. Its cost runs below each sampled three
+360-tick rounds at 60 Hz with 540 viewport samples at 720 × 480.
+CPU and GPU times are totals in ms. Net bytes and object counts are
+the sum of changes over the timed rounds. Peak is process-wide Godot
+memory in bytes. Net counts cannot measure transient allocation churn.
+
+| Run | Tick cycles M | Thread CPU | View CPU | GPU | Draws | Primitives | Net bytes / objects | Peak |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| [Original 1](../../../reports/checks/20261228T075853181744Z/console.log) | 1217 | 469 | 194 | 1235 | 53538 | 180765456 | 21964 / 1 | 265138953 |
+| [Original 2](../../../reports/checks/20261228T080252219969Z/console.log) | 1079 | 359 | 177 | 1122 | 53538 | 180765456 | 21964 / 1 | 265138937 |
+| [Original after integration](../../../reports/checks/20261228T081451506919Z/console.log) | 970 | 297 | 164 | 1234 | 53538 | 180765456 | 26944 / 1 | 265975612 |
+| [ABC 1](../../../reports/checks/20261228T081316319542Z/console.log) | 1419 | 563 | 166 | 953 | 54902 | 184309640 | 78672 / 24 | 265975584 |
+| [ABC 2](../../../reports/checks/20261228T081417178558Z/console.log) | 1340 | 578 | 170 | 1162 | 54902 | 184309640 | 74112 / 24 | 265975600 |
+
+Original delivered six head hits at ticks 57 and 254 in the three
+rounds and left the player at 42 HP each time. The repeat after
+integration matched those results and the draw counts, with a higher
+memory peak. ABC adds aim tracking, three shoves and three returns.
+Both trials recorded 228 guards, 747 sight and obstruction probes
+and six route work units against 0, 948 and 0 in Original. No ticks
+were lost. The added actions and changed opponent path affect cost.
+Thread work and retained memory rose and GPU results varied. Keep this
+local, opt-in and uncommitted pending playtest, matched work profiling
+and a separate comparison of guard, strike and retreat costs.
+
+The first [reach study](../../../reports/checks/20261228T080550456416Z/console.log)
+missed the opening and the shove. The [next pass](../../../reports/checks/20261228T080715189880Z/console.log)
+showed two misses on return. Advancing the optical elbows and following
+the returning target in the choreography corrected those misses.
+The [first paired review](../../../reports/checks/20261228T080827953861Z/console.log)
+needed an explicit viewport world. The later paired capture passed.
+
 ## Playable yard encounter
 
 Open [yard.tscn](../yard.tscn) or [yard.study.tscn](../yard.study.tscn)

@@ -1,5 +1,44 @@
 ## Infected civilian A
 
+[Pickaxe downswing](../issues/h01-world-controls/README.md#pickaxe-downswing) records the approved 38-tick F8 lab checkpoint. The one-time exception covers the pickaxe and its calibration dependencies. Keep it out of world play pending moving and obstructed strikes, matched GPU timing and transient allocation checks.
+
+[Hatchet and pickaxe follow-up](../issues/h01-world-controls/README.md#hatchet-and-pickaxe-follow-up) tracks the new hatchet framing, continuous pick stroke and independent torch choice. The player prefers Heave for the torch for now. Crosscut remains available only for historical checks. Return to the F1 trial for player review, moving and obstructed swings, transient allocation data and CPU, GPU and memory comparisons before promotion. Preserve the [sliding grip](../issues/h01-world-controls/README.md#sliding-grip) axe, original pick sounds and [earlier evidence](../issues/h01-world-controls/README.md#melee-swing-candidates). World equipment and mining stay unchanged.
+
+[Two-handed pickaxe](../issues/h01-world-controls/README.md#two-handed-pickaxe)
+is a local B Grounded first-person trial. It puts the pick and leading
+hand on the right, with a two-hit granite fixture and separate miss,
+stone and Zombie A reactions. Review live timing, movement, equip and
+transient allocation cost and repeat the CPU/GPU comparison before
+considering normal play. The world still uses its existing actions.
+
+[Shared melee reach](../issues/h01-world-controls/README.md#shared-melee-reach)
+applies in F1 to the four punch styles, palm shoves and six toolbelt
+attacks. World combat stays separate.
+
+[Zombie A vocals](../issues/h01-world-controls/README.md#zombie-a-vocals)
+are a local F5 option in the F1 yard. The normal world and its Stillwood
+sounds are unchanged. Check spatial direction and interruptions on a live
+device, memory at activation and repeated matched runs before promotion.
+
+The [first-person handling comparison](../addons/addon_character_calibration/infected/README.md#first-person-handling)
+is a local F4 trial after entering F1. The original guard remains the
+default. The player rejected the extended guard and weak feedback.
+The [revision and fixed-aim replay](../issues/h01-world-controls/README.md#first-person-punches)
+restore the fitted resting pose and original reach. Playtest contact and
+recovery. Check the first exchange's retained memory and repeat matched
+CPU, GPU and allocation measurements before promotion.
+The pickaxe exception covers the lab dependencies only.
+
+The [one-handed hatchet](../issues/h01-world-controls/README.md#one-handed-hatchet)
+uses B Grounded in first person in that same lab. A miss carries through.
+A confirmed hit checks the blade and triggers a short pull free. Repeated
+tests matched the three contacts in the replay. GPU time and retained
+memory rose. Keep the trial local while profiling and testing live feel.
+The [impact review](../issues/h01-world-controls/README.md#visible-hatchet-hits)
+covers directional spray and blade staining on damage. Check close and
+glancing contact on moving limbs in play. Repeat the matched render and
+allocation checks before considering wider use.
+
 The [local study and measurements](../addons/addon_character_calibration/infected/README.md)
 use the [57-bone rig](../addons/addon_character_calibration/anatomy/humanoid_57.gd). The separate encounter scene demonstrates
 a dragging gait, planted turn, chase, swipe and two-handed grab on a

@@ -35,6 +35,22 @@ FORCE_MODES = ("--civilian-force-before", "--civilian-force", "--civilian-force-
 WEIGHT_MODES = ("--civilian-weight-before", "--civilian-weight", "--civilian-weight-film",
                 "--civilian-weight-posture-before", "--civilian-weight-posture", "--civilian-weight-posture-sheet",
                 "--civilian-weight-posture-pair")
+REACH_MODES = ("--civilian-reach-before", "--civilian-reach")
+DRIVE_MODES = ("--civilian-drive", "--civilian-drive-before", "--civilian-drive-sheet")
+FLOW_MODES = ("--civilian-flow", "--civilian-flow-before", "--civilian-flow-film", "--civilian-flow-sheet")
+HAFT_MODES = ("--civilian-haft", "--civilian-haft-before", "--civilian-haft-film",
+              "--civilian-haft-sheet", "--civilian-haft-grip")
+ARC_MODES = ("--civilian-arc", "--civilian-arc-before", "--civilian-arc-film",
+             "--civilian-arc-tools", "--civilian-arc-sheet", "--civilian-arc-grip")
+MELEE_MODES = ("--civilian-melee-before", "--civilian-melee", "--civilian-melee-sheet")
+PICK_MODES = ("--civilian-pick-before", "--civilian-pick", "--civilian-pick-grip",
+              "--civilian-pick-sheet", "--civilian-pick-film")
+VOICE_MODES = ("--civilian-voice-before", "--civilian-voice", "--civilian-voice-film")
+HATCHET_MODES = ("--civilian-hatchet-before", "--civilian-hatchet", "--civilian-hatchet-film",
+                 "--civilian-hatchet-sheet", "--civilian-hatchet-grip", "--civilian-hatchet-contact",
+                 "--civilian-hatchet-detail")
+HANDLING_MODES = ("--civilian-handling-before", "--civilian-handling", "--civilian-handling-film",
+                  "--civilian-handling-sheet", "--civilian-handling-hands", "--civilian-handling-contact")
 
 
 def infected_civilian_check(command):
@@ -46,11 +62,35 @@ def infected_civilian_check(command):
             and set(modes) in ({"--temporary", "--isolated-render", mode}
                                for mode in ("--civilian-control", "--civilian-a", "--civilian-preview",
                                             "--civilian-motion", *ENCOUNTER_MODES, *IMPACT_MODES, *TURN_MODES,
-                                            *LIMB_MODES, *FORCE_MODES, *WEIGHT_MODES)))
+                                            *LIMB_MODES, *FORCE_MODES, *WEIGHT_MODES, *HANDLING_MODES, *HATCHET_MODES,
+                                            *VOICE_MODES, *REACH_MODES, *MELEE_MODES, *PICK_MODES, *ARC_MODES,
+                                            *HAFT_MODES, *FLOW_MODES, *DRIVE_MODES)))
 
 
 def loading_experiment_limits(command):
     if infected_civilian_check(command):
+        if any(mode in command for mode in DRIVE_MODES):
+            # Count the separately funded city-block and material receipts
+            # apart from the 2 MiB pickaxe series. See DEVELOPMENT_RETENTION.md.
+            return dict(LIMITS, scratch=2578364378, reports=4438040432 + 4183813 + 6215624 + 2 * 2**20)
+        if any(mode in command for mode in FLOW_MODES):
+            return dict(LIMITS, scratch=2578364378, reports=4432886936 + 5 * 2**20)
+        if any(mode in command for mode in HAFT_MODES):
+            return dict(LIMITS, scratch=2578364378, reports=4421895881 + 8 * 2**20)
+        if any(mode in command for mode in ARC_MODES):
+            return dict(LIMITS, scratch=2578364378, reports=4411027484 + 10 * 2**20)
+        if any(mode in command for mode in PICK_MODES):
+            return dict(LIMITS, scratch=2578364378, reports=4404856497 + 8 * 2**20)
+        if any(mode in command for mode in MELEE_MODES):
+            return dict(LIMITS, scratch=2578364378, reports=4398154844 + 2**20)
+        if any(mode in command for mode in REACH_MODES):
+            return dict(LIMITS, scratch=2578364378, reports=4397926493 + 512 * 1024)
+        if any(mode in command for mode in VOICE_MODES):
+            return dict(LIMITS, scratch=2578364378, reports=4394008529 + 5 * 2**20)
+        if any(mode in command for mode in HATCHET_MODES):
+            return dict(LIMITS, scratch=2578364378, reports=4387794761 + 6 * 2**20)
+        if any(mode in command for mode in HANDLING_MODES):
+            return dict(LIMITS, scratch=2578364378, reports=4376122265 + 12 * 2**20)
         if any(mode in command for mode in WEIGHT_MODES):
             return dict(LIMITS, scratch=2578364378, reports=4372829036 + 4 * 2**20)
         if any(mode in command for mode in FORCE_MODES):
@@ -591,6 +631,42 @@ def survivor_study_bake(command):
 
 def planned_report_bytes(command):
     if infected_civilian_check(command):
+        if "--civilian-arc-film" in command:
+            return (4224 + 96) * 1024
+        if "--civilian-arc-tools" in command:
+            return (3328 + 96) * 1024
+        if "--civilian-arc-sheet" in command or "--civilian-arc-grip" in command:
+            return (512 + 96) * 1024
+        if "--civilian-drive-sheet" in command:
+            return (512 + 96) * 1024
+        if "--civilian-flow-film" in command:
+            return (768 + 96) * 1024
+        if "--civilian-haft-film" in command:
+            return (2400 + 96) * 1024
+        if any(mode in command for mode in ("--civilian-haft-sheet", "--civilian-haft-grip", "--civilian-flow-sheet")):
+            return (512 + 96) * 1024
+        if "--civilian-pick-film" in command:
+            return (3456 + 96) * 1024
+        if "--civilian-pick-sheet" in command or "--civilian-pick-grip" in command:
+            return (512 + 96) * 1024
+        if "--civilian-melee-sheet" in command:
+            return (192 + 96) * 1024
+        if "--civilian-voice-film" in command:
+            return (3456 + 576 + 224 + 96) * 1024
+        if "--civilian-hatchet-film" in command:
+            return (3456 + 96) * 1024
+        if "--civilian-hatchet-contact" in command:
+            return (1152 + 96) * 1024
+        if "--civilian-hatchet-detail" in command:
+            return (152 + 96) * 1024
+        if "--civilian-hatchet-sheet" in command or "--civilian-hatchet-grip" in command:
+            return (512 + 96) * 1024
+        if "--civilian-handling-film" in command:
+            return (8192 + 96) * 1024
+        if "--civilian-handling-contact" in command:
+            return (1536 + 96) * 1024
+        if "--civilian-handling-sheet" in command or "--civilian-handling-hands" in command:
+            return (512 + 96) * 1024
         if "--civilian-weight-posture-sheet" in command or "--civilian-weight-posture-pair" in command:
             return (256 + 96) * 1024
         if "--civilian-limb-sheet" in command or "--civilian-force-sheet" in command:

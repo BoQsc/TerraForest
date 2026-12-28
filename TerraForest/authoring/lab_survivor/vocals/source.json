@@ -1,0 +1,105 @@
+{
+  "creator": "TerraForest contributors, AI-assisted",
+  "tool": "OpenAI Sound, text-only effects, 2026-12-28",
+  "license": "CC0-1.0 to extent held, see addons/addon_character_calibration/infected/vocals/NOTICE.txt",
+  "original_wav_sha256": "14f17e0844cba799f5ea35e533590b9a2e2eb4573f117e0ad9b0dd4d35967813",
+  "master": "zombie_a.flac",
+  "converter": "FFmpeg 9.0.2",
+  "edits_seconds_start_end_release": {
+    "rattle": [
+      0.2,
+      1.63,
+      0.085
+    ],
+    "wheeze": [
+      2.19,
+      3.39,
+      0.085
+    ],
+    "notice": [
+      5.584,
+      6.83,
+      0.07
+    ],
+    "rush": [
+      8.014,
+      8.885,
+      0.09
+    ],
+    "pant": [
+      9.648,
+      10.48,
+      0.08
+    ],
+    "lunge": [
+      12.376,
+      13.276,
+      0.053
+    ],
+    "grunt": [
+      15.696,
+      16.016,
+      0.082
+    ],
+    "gasp": [
+      18.555,
+      18.994,
+      0.087
+    ],
+    "hurt": [
+      15.696,
+      16.615,
+      0.092
+    ],
+    "snarl": [
+      18.538,
+      19.65,
+      0.085
+    ],
+    "last": [
+      21.536,
+      23.64,
+      0.18
+    ]
+  },
+  "input": {
+    "seconds": 24,
+    "caption": {
+      "description": "Original isolated game creature vocal sound effects reel. ONE recently infected adult male zombie, recognizably human, same restrained feral baritone throughout, damaged vocal cords, ragged air, wet glottal clicks and phlegmy throat fry. Natural close microphone, dry sound booth, crisp onset and decay, absolute silence in the gaps. A sequence of separate nonverbal exertions, with space to cut them apart. Serious, unsettling, intimate survival horror. No words, no dialogue, no footsteps, no weapon or impact sounds, no ambience, no music, no echo, no other sources."
+    },
+    "seed": 6813,
+    "sections": [
+      {
+        "start": 0,
+        "end": 5.5,
+        "description": "Two spaced quiet labored breathing cycles. Ragged wheezing inhale then hollow slow exhale. Pause, then a different creaky throat rattle and short breath. Silence."
+      },
+      {
+        "start": 5.5,
+        "end": 8,
+        "description": "Sudden noticing: startled sharp intake into strained rising guttural snarl. Cuts off abruptly. Silence."
+      },
+      {
+        "start": 8,
+        "end": 12.3,
+        "description": "Two separate breathless pursuit growls, heavy effort, short rhythmic heaving rasps. Pause after each."
+      },
+      {
+        "start": 12.3,
+        "end": 15.5,
+        "description": "Two distinct sharp, forceful lunge snarls with teeth and air. About half a second each, clear silence before the next."
+      },
+      {
+        "start": 15.5,
+        "end": 21.4,
+        "description": "Four different separated SHORT pain responses to being struck. A choked 'kh!', a rough grunt, a gritted wheezing bark, a harsher yelp. Sudden onset, forceful expelled breath, half a second each then a silent gap. Vocal effects only."
+      },
+      {
+        "start": 21.4,
+        "end": 24,
+        "description": "Fatal response. A strangled grunt falling into a wet rattling last breath that trails away to silence."
+      }
+    ]
+  },
+  "master_sha256": "83d2c9459c8020ecc29a9e1266bd81f7b0616329179f4dd2b34b8e4841ac68b4"
+}

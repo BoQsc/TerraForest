@@ -1,5 +1,107 @@
 ## Player views and H01
 
+The approved pickaxe downswing checks reserve up to 2 MiB above
+4,438,040,432 report bytes, no scratch growth above 2,578,364,378
+bytes and no new worlds. Isolated `infected_civilian` runs with
+`--civilian-drive` or `--civilian-drive-before` reserve 96 KiB each.
+`--civilian-drive-sheet` allows 512 KiB more for `pick-drive.jpg`.
+Pin these receipts through player review, including the rejected
+contact frames. Then use player log retention.
+
+The player approved separate accounting for concurrent city-block
+reports. The five isolated receipts on 2026-12-28 at 121753537378Z,
+122004869898Z, 122340813614Z, 122520848812Z and 122611514224Z add
+766,269, 728,120, 209,642, 205,678 and 2,274,104 bytes respectively.
+Those five total 4,183,813 bytes. The same city block's separately
+funded material checks at 124137999596Z, 124225468928Z, 124306393835Z,
+124400117388Z and 124610769219Z account for 50,578, 1,842,764,
+1,895,160, 624,023 and 1,803,099 bytes respectively. Their separate
+total is 6,215,624 bytes. Both adjustments are fixed at measured sizes.
+The entire pickaxe series including earlier tries, refusals and the
+shorter stroke stays within its original 2 MiB.
+
+The approved hatchet, torch and pickaxe comparison reserves 5 MiB
+above 4,432,886,936 report bytes, with no scratch growth above
+2,578,364,378 bytes or new worlds. Isolated `infected_civilian` runs
+use `--civilian-flow` or `--civilian-flow-before` for 96 KiB receipts.
+The `-sheet` and `-film` variants reserve 512 and 768 KiB extra for
+the JPEG and MP4 respectively. Pin the receipts until review, then
+use player log retention.
+
+The approved sliding grip comparison reserves 8 MiB above 4,421,895,881
+report bytes, no scratch growth above 2,578,364,378 bytes and no worlds.
+Only isolated `infected_civilian` runs with `--civilian-haft` or one of
+its `-before`, `-grip`, `-sheet` and `-film` variants qualify. Each reserves
+96 KiB for checks. Allow up to 512 KiB extra for a grip or motion JPEG
+or 2400 KiB for the in-memory MP4. Pin the receipts through player
+review, including the rejected views. Then use player log retention.
+
+The approved F1 melee candidate comparison reserves up to 10 MiB over
+4,411,027,484 report bytes. Protected `infected_civilian` modes
+`--civilian-arc` and `-before` use 96 KiB receipts, `-sheet` and
+`-grip` allow an additional 512 KiB each, `-film` 4224 KiB and `-tools`
+3328 KiB for the in-memory encodes. No worlds or additional scratch
+above 2,578,364,378 bytes. Pin through review, then use player log retention.
+
+The approved two-handed pickaxe study reserves up to 8 MiB above
+4,404,856,497 report bytes for isolated `infected_civilian` runs.
+Use `--civilian-pick-before` or `--civilian-pick` for 96 KiB receipts.
+The `-grip` and `-sheet` modes reserve up to 512 KiB extra for a JPEG
+and `-film` reserves up to 3456 KiB extra for the in-memory MP4.
+No new scratch above 2,578,364,378 bytes or worlds. Pin comparisons
+through review, then use player log retention.
+
+The approved melee comparison allows 1 MiB above 4,398,154,844 report
+bytes for isolated lab actions and world targeting in a temporary fixture.
+Use `infected_civilian` with `--civilian-melee-before`, `--civilian-melee`
+or `--civilian-melee-sheet`. Each reserves 96 KiB plus up to 192 KiB
+for the sheet only. No video, saved world or scratch growth above
+2,578,364,378 bytes. Pin through review, then use player log retention.
+
+In the failed 20261228T101053236916Z fixture, repeated HUD type errors
+produced 3,222,890 log bytes. After exit, both logs were verified and
+cold-retained under the receipt's `melee.archive.json` and `log_chunks`.
+The 63,903-byte receipt includes the private chunk store and pin.
+Only the verified ready log copies were retired. The check now stops
+on the first incorrect query count. The cap was unchanged.
+
+The approved B Grounded reach checks use up to 512 KiB above
+4,397,926,493 report bytes from the unused Zombie A vocal allowance.
+The overall ceiling stays unchanged. Isolated `infected_civilian` modes
+`--civilian-reach-before` and `--civilian-reach` reserve 96 KiB per
+receipt, no captures, no scratch growth above 2,578,364,378 bytes and
+no worlds. Pin comparison runs through review, then use player log retention.
+
+The approved Zombie A vocal trial reserves 5 MiB above 4,394,008,529
+report bytes, no scratch growth above 2,578,364,378 bytes and no world
+output. Only the isolated `infected_civilian` modes `--civilian-voice-before`,
+`--civilian-voice` and `--civilian-voice-film` qualify. Allow 96 KiB per
+receipt and, for the film only, 3456 KiB MP4, 576 KiB WAV and 224 KiB MP3.
+Pin through review, then use receipt-owned player log retention.
+
+The approved first-person hatchet trial reserves 6 MiB above 4,387,794,761
+report bytes, no scratch growth above 2,578,364,378 bytes and no world
+output. Isolated `infected_civilian` modes `--civilian-hatchet-before`,
+`--civilian-hatchet`, `--civilian-hatchet-sheet`, `--civilian-hatchet-grip`
+and `--civilian-hatchet-film` reserve 96 KiB for each receipt. Allow up to
+512 KiB per sheet and 3456 KiB for the in-memory encoded replay.
+The six-second impact review `--civilian-hatchet-contact` uses 96 KiB
+plus 1152 KiB for the MP4. The three contact crops together use
+96 KiB plus 152 KiB for `--civilian-hatchet-detail`. Both draw from the
+same hatchet allowance. Pin the comparisons through review, then use
+player log retention.
+
+The approved first-person handling comparison reserves 12 MiB above
+4,376,122,265 report bytes with scratch capped at 2,578,364,378 bytes
+and no world output. The isolated `infected_civilian` modes
+`--civilian-handling-before`, `--civilian-handling`, `--civilian-handling-hands`,
+`--civilian-handling-sheet` and `--civilian-handling-film` use 96 KiB per
+receipt. Each sheet allows another 512 KiB and the film allows 8 MiB.
+The short `--civilian-handling-contact` replay uses 96 KiB plus 1536 KiB
+within that same allowance. Mix the four contact cues in memory.
+Encode frames in memory. Pin comparisons for review and use player
+log retention after the run.
+
 The approved civilian A weight comparison reserves 4 MiB above
 4,372,829,036 report bytes with no growth over 2,578,364,378 scratch
 bytes and no world output. Isolated `infected_civilian` modes

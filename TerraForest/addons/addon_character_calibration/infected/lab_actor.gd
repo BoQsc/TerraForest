@@ -12,6 +12,7 @@ const Injury = preload("injury.gd")
 const Impact = preload("impact.gd")
 const Physical = preload("impact_body.gd")
 var impact:Impact
+var voice
 var ragdoll:Physical
 var _ragdoll_mask_before := false
 var injury:Injury
@@ -20,12 +21,17 @@ var pressure:Pressure
 const START := Vector3(-2.6,.004,13.6)
 const PLAYER := Vector3(-2.6,0.,6.)
 const REACH := 1.03
+const HAND_REACH := 1.16
+const TOOL_REACH := 1.57
 const NOTICE := 8.5
 const CONTACT := .72
 const SWING := 1.64
 const LAYER := 17
 const STATES := ["Unaware","Noticed you","Turning","Dragging","Limping chase","Attacking","Hit","Staggered","Falling","Dead","Lost sight","Waiting for route","Player down","Limping","Legs buckling","Crawling","Ankle bite"]
 enum { WAIT, ALERT, TURN, DRAG, CHASE, ATTACK, HIT, STAGGER, FALL, DEAD, LOST, BLOCKED, DOWN, LIMP, BUCKLE, CRAWL, LOW_BITE }
+# All player melee routes share this margin. Leave the enemy's REACH alone.
+var player_reach_bonus := .24
+var shared_melee := true
 var state := WAIT
 var hp := 100
 var player_hp := 100
@@ -33,6 +39,8 @@ var distance := 0.
 var age := 0.
 var travelled := 0.
 var speed := 0.
+var _retreat := Vector3.ZERO
+var _retreat_time := 0.
 var alert := -1.
 var attack := -1.
 var recovery := 0.
@@ -118,6 +126,9 @@ func setup(target:CharacterBody3D,seed_value:=417,classic:=false,resistant:=true
 	return true
 
 func restart() -> void:
+	if voice:voice.reset()
+	_retreat = Vector3.ZERO
+	_retreat_time = 0.
 	_clear_physics()
 	if impact: impact.reset()
 	if pressure: pressure.reset()
@@ -173,6 +184,7 @@ func _clear_physics() -> void:
 		if is_instance_valid(player): player.set_collision_mask_value(19,_ragdoll_mask_before)
 
 func release() -> void:
+	if voice:voice.stop()
 	_clear_physics()
 	if is_instance_valid(player): player.set_collision_mask_value(LAYER,_mask_before)
 	collision_layer = 0
@@ -238,6 +250,7 @@ func receive(amount:int,heavy:bool,side:=0.,bone:=-1,point:=Vector3.ZERO,force:=
 		pressure.caught = false
 		gait.impact_side = side if absf(side)>.05 else (-1. if pressure.rng.randf()<.5 else 1.)
 	hp = maxi(0,hp-amount)
+	if voice:voice.react(self,amount,bone==gait.joints.Head)
 	hit_flash = .22
 	if hp == 0:
 		forward_fall = speed > 1.05
@@ -285,26 +298,51 @@ func player_action(yard:Node,dt:float) -> void:
 	if not punch.active or punch.elapsed < yard.Straight.CONTACT: _swing_seen = false
 	if not tool.active or tool.elapsed < tool.contact: _tool_seen = false
 	if (hp <= 0 and not ragdoll) or player_hp <= 0: return
-	if impact: impact.windup(player,yard.character.look_pitch,punch.active or tool.active,dt)
+	if impact:
+		var trial = yard.handling
+		impact.windup(player,yard.character.look_pitch,punch.active or tool.active or (trial and trial.busy() and (trial.carrying or not trial.pushing)),dt)
 	if punch.active and not _swing_seen and punch.elapsed >= yard.Straight.CONTACT:
 		_swing_seen = true
-		_melee(yard,false)
+		_regular_contact(yard,false)
 	elif tool.active and not _tool_seen and tool.elapsed >= tool.contact:
 		_tool_seen = true
 		if tool.kind in [yard.Motion.Action.PUNCH,yard.Motion.Action.STRIKE]:
-			_melee(yard,tool.kind == yard.Motion.Action.STRIKE)
+			_regular_contact(yard,tool.kind == yard.Motion.Action.STRIKE)
 
-func _melee(yard:Node,heavy:bool) -> void:
+func _regular_contact(yard:Node,heavy:bool) -> void:
+	var before := hp
+	var landed := _melee(yard,heavy)
+	if not landed and heavy and yard.pick and yard.pick.mounted and not yard.pick.axe and yard.quarry.strike(yard):
+		yard.pick.response = yard.pick.STONE
+		yard._motion.resisted = true
+	elif landed and shared_melee and impact and hp<before:
+		if not yard.handling or not yard.handling.regular:yard._prepare_melee()
+		yard.handling.regular_hit(yard,yard._motion.item if heavy else 0)
+		if heavy and yard.pick and yard.pick.mounted:yard.pick.response = yard.pick.FLESH
+
+func _player_reach(yard:Node,heavy:bool,study:bool) -> float:
+	var limit := TOOL_REACH if heavy else HAND_REACH
+	# The comparison restores the earlier B-only limits.
+	if shared_melee or (study and yard.handling and yard.handling.style==2):
+		limit += player_reach_bonus
+	return limit
+
+func _melee(yard:Node,heavy:bool,hand:=0.,hatchet:=false) -> bool:
+	if player_hp<=0 or (hp<=0 and not ragdoll):return false
 	var origin:Vector3 = player.global_position+Vector3.UP*yard.eye_actual
 	var aim := -(player.global_basis*Basis(Vector3.RIGHT,yard.character.look_pitch)).z
-	var extent := 1.57 if heavy else 1.16
+	var extent := _player_reach(yard,heavy,hand!=0. or hatchet)
 	var force := impact.strike(player,aim,heavy) if impact else Vector3.ZERO
-	if injury and injury.aimed_hit(self,origin,aim,extent,heavy,force): return
+	if injury and injury.aimed_hit(self,origin,aim,extent,heavy,force): return true
 	for bone in [gait.joints.Head,gait.joints.Chest,gait.joints.Pelvis]:
 		var center := actor.global_transform*actor.get_bone_global_pose(bone).origin
 		var along:float = (center-origin).dot(aim)
 		if along <= 0. or along > extent: continue
 		var radius := .24 if bone==gait.joints.Head else .32
+		var pick:bool = heavy and (yard.character.held_item==1 or yard.long_axe) and yard.handling and yard.handling.style==2 and not yard.character.third
+		if (hand!=0. or hatchet or pick) and bone==gait.joints.Head:
+			# Avoid counting contact under the jaw as a headshot.
+			if (origin+aim*along).y<center.y-.11:continue
 		var contact := origin+aim*along
 		if heavy:
 			# Test the downward arc of the edge as it passes the aim line.
@@ -317,13 +355,61 @@ func _melee(yard:Node,heavy:bool) -> void:
 				ragdoll.push(bone,contact,force)
 				message("Body struck")
 			else:
-				if gait.resistant: melee_hit(bone,contact,force,signf(local.x),heavy,false)
+				if gait.resistant:
+					melee_hit(bone,contact,force,hand if hand else signf(local.x),heavy,false)
+					if hand and hp>0:impact.check_punch(hand,bone==gait.joints.Head)
 				else: receive(50 if heavy else 25,heavy or hp==75,signf(local.x),bone,contact,force)
 				if impact:
 					var action := "Punch" if not heavy else ("Hatchet" if yard.character.held_item==2 else "Swing")
 					message("%s   %s   %s" % [action,actor.get_bone_name(bone),note])
-			return
+			return true
 	message("Out of reach or off target")
+	return false
+
+# Only the action at the contact mark can deliver a hit.
+func try_fist(yard:Node,side:float) -> bool:
+	if not impact or hp<=0 or player_hp<=0:return false
+	return _melee(yard,false,side)
+
+func try_shove(yard:Node,push:float) -> bool:
+	if not pressure or not impact or hp<=0 or player_hp<=0 or injury.down>=0. or _retreat_time>0.:return false
+	var chest := actor.global_transform*actor.get_bone_global_pose(gait.joints.Chest)
+	var centre := chest*Vector3(0.,.065,-.045)
+	var eye:Vector3 = player.global_position+Vector3.UP*yard.eye_actual
+	var aim := -(player.global_basis*Basis(Vector3.RIGHT,yard.character.look_pitch)).z
+	var along := (centre-eye).dot(aim)
+	if along<=0. or along>_player_reach(yard,false,true) or centre.distance_to(eye+aim*along)>.34 or not _clear(eye,centre):return false
+	var away := (global_position-player.global_position).slide(Vector3.UP).normalized()
+	if away.dot(-player.global_basis.z)<.7:return false
+	receive(0,false,1.,gait.joints.Chest,centre,away*32.)
+	pressure.stop()
+	recovery = .78
+	_retreat = away*push
+	_retreat_time = .47
+	message("Shoved")
+	return true
+
+func _step_back(dt:float,offset:Vector3) -> void:
+	var u := 1.-_retreat_time/.47
+	_retreat_time = maxf(0.,_retreat_time-dt)
+	var amount := smoothstep(0.,1.,1.-_retreat_time/.47)-smoothstep(0.,1.,u)
+	var motion := _retreat*amount
+	speed = 0.
+	velocity = Vector3.ZERO
+	if _route(dt,0,true,offset).is_zero_approx():
+		_retreat_time = 0.
+		return
+	guards += 1
+	if not _nav.guard_motion(1,motion.normalized(),motion.length()):
+		_retreat_time = 0.
+		return
+	var prior := global_position
+	velocity = motion/dt+Vector3.DOWN*.16
+	_motor.move_grounded(self,dt)
+	var distance_back := (global_position-prior).slide(Vector3.UP).length()
+	# Reverse the supporting step without advancing the chase threshold.
+	travelled -= distance_back
+	speed = distance_back/dt
 
 func _contact() -> void:
 	attempts += 1
@@ -502,7 +588,9 @@ func tick(dt:float) -> void:
 		injury.crawl_tick(self,dt,delta)
 		if impact and injury.down>=Injury.RISE: impact.apply(gait,dt)
 		return
-	if attack < 0.:
+	if _retreat_time>0.:
+		_step_back(dt,delta)
+	elif attack < 0.:
 		_approach(dt,delta,_visible_target(1.49))
 	if attack >= 0.:
 		var last := attack

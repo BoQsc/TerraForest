@@ -1,0 +1,235 @@
+# SPDX-License-Identifier: 0BSD
+# Original two-hand performance CC0-1.0. Optical space, metres.
+extends RefCounted
+
+const Fit = preload("hatchet.gd")
+const Stroke = preload("swing_arc.gd")
+const SCALE := .665/.35
+const LEFT := Basis.FLIP_X*Fit.SOCKET
+const STONE := 1
+const FLESH := 2
+
+var axe := false
+var previous := false
+var drive_pick := false
+var quick := false
+var tool:MeshInstance3D
+var right:MeshInstance3D
+var left:MeshInstance3D
+var original:Mesh
+var fitted:Mesh
+var eye:Camera3D
+var near:float
+var guide:Vector3
+var seat:Vector3
+var frame := Fit.shaft_frame().transposed()
+var ready:Transform3D
+var dip:Transform3D
+var load_pose:Transform3D
+var strike:Transform3D
+var through:Transform3D
+var free:Transform3D
+var yaw := 0.
+var low := 0.
+var high := 0.
+var home := 0.
+
+func mount(c:Node,cut:bool,tip:Vector3) -> void:
+	axe = cut
+	tool = c.held_visual
+	left = c.body.parts.HandL
+	right = c.body.parts.HandR
+	original = right.mesh
+	eye = c.view
+	near = eye.near
+	# Both lifts pass beside the eyes. Restore the lens on dismount.
+	eye.near = minf(near,.023)
+	var pair = c.study_hands.sliding_grip()
+	fitted = pair.right
+	right.mesh = fitted
+	left.mesh = pair.left
+	# On pickup slide the lower hand back to the flare. The upper hand
+	# raises the head, runs down the wood and closes above the other fist.
+	low = -.148 if axe else -.141
+	high = .022 if axe else .028
+	home = -.1 if axe else -.095
+	if axe:
+		ready = Stroke.shaft(Vector3(-.025,-.156,-.283),Vector3(.64,.455,-.62),Vector3(-.38,-.1,-1.))
+		dip = Stroke.shaft(Vector3(-.105,-.18,-.294),Vector3(.77,.275,-.58),Vector3(-.29,-.48,-1.))
+		load_pose = Stroke.shaft(Vector3(.071,.032,-.281),Vector3(.67,.58,.47),Vector3(-.68,.12,-.85))
+		strike = Stroke.shaft(Vector3.ZERO,Vector3(.48,.39,-.79),Vector3(-.84,-.43,-.65))
+		through = Stroke.shaft(Vector3(-.208,-.259,-.243),Vector3(-.31,-.23,-.92),Vector3(-.85,-.7,.12))
+		free = Stroke.shaft(Vector3(-.173,-.267,-.167),Vector3(.59,.15,-.76),Vector3(-.49,-.49,-.76))
+	else:
+		ready = Stroke.shaft(Vector3(-.041,-.137,-.299),Vector3(.58,.52,-.63),Vector3(-.28,-.05,-1.))
+		dip = Stroke.shaft(Vector3(-.098,-.174,-.284),Vector3(.705,.27,-.67),Vector3(-.07,-.35,-1.))
+		load_pose = Stroke.shaft(Vector3(-.082,.116,-.29),Vector3(.439,.53,.73),Vector3(-.2,.82,-.56))
+		strike = Stroke.shaft(Vector3.ZERO,Vector3(.352,.58,-.74),Vector3(-.56,-.52,-.72))
+		through = Stroke.shaft(Vector3(-.129,-.325,-.255),Vector3(.25,-.16,-.95),Vector3(-.65,-.88,.1))
+		free = Stroke.shaft(Vector3(-.122,-.246,-.157),Vector3(.48,.08,-.87),Vector3(-.26,-.66,-.81))
+	var end := strike.basis*((tip-Vector3(-.012,low,0.))*SCALE)
+	strike.origin = Vector3(-end.x,-end.y,-.224)
+
+func release() -> void:
+	if eye:eye.near = near
+	if right and right.mesh==fitted:right.mesh = original
+	eye = null
+	fitted = null
+	right = null
+	left = null
+	tool = null
+	original = null
+
+func _finish(hold:Transform3D,dt:float,u:float,response:int) -> Transform3D:
+	var result := strike
+	if response==STONE:
+		var ring := sin(62.*dt)*exp(-dt*18.)
+		result.origin += Vector3(.001,.009,.021)*ring
+		result.basis = Basis(Vector3.RIGHT,.045*ring)*result.basis
+		# The first recoil starts the withdrawal. Avoid a dead pause
+		# at the aiming point once the vibration has died away.
+		result = result.interpolate_with(free,smoothstep(.06 if quick else .15,.55,u))
+	elif response==FLESH:
+		# Let the edge sink, hang up, then roll the handle to prise it free.
+		var sink := smoothstep(0.,.079,dt)
+		if quick:
+			var plunge := minf(1.,dt/.046)
+			sink = plunge*(2.-plunge)
+		result = strike.interpolate_with(through,.114*sink)
+		var haul := smoothstep(.118 if quick else .225,.633,u)
+		var lever := sin(PI*haul)
+		result = result.interpolate_with(free,haul)
+		result.origin += Vector3(.046,.027,.071)*lever
+		result.basis = Basis(Vector3.FORWARD,.19*lever)*result.basis
+	elif drive_pick:
+		# No collision. Keep the closing velocity through the aim point.
+		# Turn the head low, then bring the butt back around the hip.
+		var span := 7./60. if quick else 10./60.
+		var coast := 1.-pow(1.-minf(1.,dt/span),2.86 if quick else 2.14)
+		result = strike.interpolate_with(through,coast)
+		var arc := Vector3(0.,.143,-.022) if quick else Vector3(.03,.095,-.011)
+		result.origin += arc*coast*(1.-coast)
+		var collect := smoothstep(.037 if quick else .081,.605,u)
+		result = result.interpolate_with(free,collect)
+		result.origin += Vector3(-.052,-.015,.026)*sin(PI*collect)
+	elif not axe and not previous:
+		# Match the accelerating drop. Start pulling the knob back
+		# before the tip bottoms out, carrying it round into the return.
+		var coast := 1.-pow(1.-minf(1.,dt/.225),1.83)
+		var round_out := smoothstep(.124,.64,u)
+		result = strike.interpolate_with(through,coast).interpolate_with(free,round_out)
+		result.origin += Vector3(-.052,-.015,.026)*sin(PI*round_out)
+	else:
+		# Unopposed momentum takes the axe past the opposite thigh.
+		var coast := 1.-pow(1.-minf(1.,dt/(.208 if axe else .19)),2.)
+		result = strike.interpolate_with(through,coast)
+		result = result.interpolate_with(free,smoothstep(.28,.65,u))
+	var return_t := smoothstep(.485,1.,u)
+	result = result.interpolate_with(hold,return_t)
+	result.origin += Vector3(.051,.021,-.04)*sin(PI*return_t)
+	return result
+
+func _pick_lift(hold:Transform3D,p:float,wind:float,drop:float) -> Transform3D:
+	# Roll through the first pull in one sweep. The lower hand crests
+	# ahead of the steel, already hauling forward as the point turns.
+	var rise := smoothstep(0.,.533,p)
+	var pull := smoothstep(.378,1.08,p)/smoothstep(.378,1.08,1.)
+	var position := hold.origin.lerp(load_pose.origin,rise).lerp(strike.origin,pull)
+	position += Vector3(.026,-.058,-.053)*sin(PI*rise)
+	position += Vector3(.076,-.055,-.065)*sin(PI*pull)
+	if quick:
+		# Carry the butt around the shoulder, then pull it down with the
+		# sliding hand. Both wrists keep moving as the steel re-enters.
+		# Tuck the butt in first so the arm solver never has to check
+		# the pull at full extension and then suddenly release it.
+		position.z += .017*smoothstep(.48,.64,p)*(1.-smoothstep(.64,.85,p))
+		position += Vector3(.007,.023,0.)*smoothstep(.65,.78,p)*(1.-smoothstep(.78,.97,p))
+	if drive_pick and p>.69:
+		# A forward swing foreshortens in the lens. Keep the grips high
+		# until the final pull, with a little angular lag in the steel.
+		# Both offsets vanish at contact with a nonzero closing speed.
+		var x := (p-.69)/.31
+		var follow := x*x*(1.-x)
+		position += Vector3(.105,.223,.057)*follow
+		drop -= .55*x*follow
+	var turn := hold.basis.slerp(load_pose.basis,wind).slerp(strike.basis,drop)
+	# Let the head describe a loop on the right, instead of retracing
+	# the lift. The roll passes through neutral at full extension.
+	turn = Basis(Vector3.FORWARD,.137*sin(PI*wind))*turn
+	return Transform3D(turn,position)
+
+# Keep the lift broad and spend only the last 13 ticks on the throw.
+# Remap the whole pose, including fingers, shoulders and lens, with a
+# continuous slope at release and no easing into the collision.
+func _phase(ratio:float) -> float:
+	if not quick or ratio>=1.:return minf(1.,ratio)
+	var x := maxf(0.,(ratio-.65)/.35)
+	return .85*ratio+.15*x*x*(1.76-.76*x)
+
+func sample(hold:Transform3D,t:float,mark:float,end:float,response:int,support:RefCounted) -> Transform3D:
+	var p := _phase(t/mark)
+	var dt := maxf(0.,t-mark)
+	var u := dt/(end-mark)
+	var crest := .58 if axe else .6
+	var wind := smoothstep(.115,crest,p)
+	var drive := clampf((p-crest)/(1.-crest),0.,1.)
+	var drop := drive*drive*(1.68-.68*drive)
+	var reset := smoothstep(.25,.92,u)
+	var target:Transform3D
+	if t<mark and not axe and not previous:
+		wind = smoothstep(.033,.579,p)
+		drive = maxf(0.,(p-.554)/.446)
+		drop = drive*drive*(1.105-.105*drive)
+		target = _pick_lift(hold,p,wind,drop)
+	elif t<mark:
+		# The butt starts first. Its pull changes direction while the
+		# steel is still travelling up behind the shoulder.
+		target = hold.interpolate_with(dip,smoothstep(0.,.175,p))
+		target = target.interpolate_with(load_pose,wind)
+		target = target.interpolate_with(strike,drop)
+		target.origin += Vector3(.034,-.012,-.064)*sin(PI*wind)
+		target.origin += Vector3(-.034 if axe else .045,-.073,-.064)*sin(PI*drive)
+		if axe:
+			# Hips turn first, drawing the knob across the ribs before
+			# the edge whips diagonally through the sight.
+			target.origin += Vector3(-.087,-.032,-.023)*sin(PI*drive)
+			target.basis = Basis(Vector3.FORWARD,-.25*sin(PI*wind))*target.basis
+	else:
+		target = _finish(hold,dt,u,response)
+	var catch := smoothstep(.04,.31,p)*(1.-smoothstep(.59,.89,u))
+	var gather := smoothstep(.075,.316,p)*(1.-smoothstep(.54,.975,u))
+	var slide := smoothstep(.51 if axe else .425,.965,p)*(1.-smoothstep(.24,.624,u))
+	seat = Vector3(-.012,lerpf(home,low,catch),0.)
+	guide = Vector3(-.012,lerpf(lerpf(-.009,high,gather),low+.061,slide),0.)
+	var brace := wind*(1.-drop)
+	var push := drop*(1.-reset)
+	if not axe and not previous:
+		# Lead the blade with the shoulder. Keep turning through the
+		# handoff from the lift to the drive.
+		var lead := smoothstep(.515,1.,p)
+		push = lead*(1.-reset)
+		brace = wind*(1.-lead)
+	support.spread = 0. if axe else .78*smoothstep(.3,.55,p)*(1.-smoothstep(.704,.925,p))
+	yaw = (-.41 if axe else -.29)*brace+(.46 if axe else .29)*push
+	# The lower fingers feed and catch the butt, then relax once the
+	# upper hand has retaken the weight. The two releases never coincide.
+	left.set_blend_shape_value(0,.15*(1.-catch)+.84*sin(PI*catch))
+	right.set_blend_shape_value(0,.66*sin(PI*slide))
+	var palm := Basis(Vector3.UP,.33+.17*brace-.22*push-.14*sin(PI*slide))*frame
+	var turn := 1.05-(.48 if axe else .89)*brace+(.32 if axe else -.31)*push
+	var heel := Basis(Vector3.UP,turn+.46*sin(PI*catch))*Basis.FLIP_Z*frame*Basis.FLIP_X
+	var a := Transform3D(palm,(guide-seat)*SCALE-palm*Fit.SOCKET)
+	var b := Transform3D(heel,-(heel*LEFT))
+	support.offset = a.affine_inverse()*b
+	var axes := palm.transposed().scaled(Vector3.ONE*SCALE)
+	tool.transform = Transform3D(axes,Fit.SOCKET-axes*guide)
+	return target*a
+
+func transfer(view:Camera3D,clock:RefCounted) -> void:
+	var p := _phase(clock.elapsed/clock.contact)
+	var load_up := smoothstep(.145,.605,p)*(1.-smoothstep(.61,.99,p))
+	var brace := sin(PI*clampf(p/.32,0.,1.))
+	var u:float = (clock.elapsed-clock.contact)/(clock.duration-clock.contact)
+	var lean := sin(PI*smoothstep(0.,.61,u))*(.32 if clock.resisted else 1.)
+	view.h_offset += (.023 if axe else .009)*load_up-(.024 if axe else .008)*lean
+	view.v_offset += (.012 if axe else .021)*load_up-.012*brace-.022*lean

@@ -1,0 +1,19 @@
+Zombie A, first-person calibration yard | TerraForest contributors
+SPDX-License-Identifier: CC0-1.0
+
+To the extent they hold copyright and related rights, the contributors
+dedicate the original vocal effects, edits, prompts and data in
+authoring/lab_survivor/vocals and the corresponding WAVs in
+addons/addon_character_calibration/infected/vocals to CC0 1.0 Universal.
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+Original nonverbal creature effects created with OpenAI Sound for this
+project from text alone. No reference voice, third-party recording or
+music supplied. Generated output may overlap with other material.
+Tool terms https://openai.com/policies/terms-of-use/
+
+Source identity, timing and prompt are in authoring/lab_survivor/vocals/source.json.
+The lossless master is zombie_a.flac there. Each edit name in source.json
+identifies one runtime WAV in this folder. Run the adjacent cut.py in
+the authoring directory to reproduce the edits. FFmpeg and Godot are
+external tools. The scripts use 0BSD.

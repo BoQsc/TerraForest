@@ -1,5 +1,807 @@
 # H01 controls, movement and reference poses
 
+## Pickaxe downswing
+
+**Approved lab checkpoint, 2026-12-28.** The player chose the 38-tick
+stroke as the new baseline after playing it. Some refinement remains
+open without a specific remaining fault. Keep this version available
+at `baseline/pickaxe-lab-20261228` for direct comparison. The one-time
+exception covers this checkpoint and its lab dependencies only. It
+does not promote the trial into world equipment or resolve performance.
+
+**Shorter release, 2026-12-28.** The player still felt the pick
+slow down to line up the blow in the 50-tick F8 trial below. Seven
+ticks before contact the working hand was moving only 12 pixels per
+tick. The lower hand was moving 6 pixels. The speed at the sight
+crossing alone missed the earlier hesitation.
+
+Launch `res://addons/addon_character_calibration/yard.tscn` with
+`-- --zombie-a --grounded-voice --pickaxe`. Click to resume at the
+stone with the F8 pick already selected. Swing into air, strike the
+granite and press T for a round with Zombie A. This is a local
+first-person lab trial. The fixed grip, axe, hatchet, torch and world
+tools retain their previous timing.
+
+The first-person sliding pick now lands at 38 ticks (633 ms), down from
+50 (833 ms), and returns in 84 ticks total, down from 102. In
+`anatomy/haft.gd` the main pull starts around tick 25, with a continuous
+change in speed through the shoulder, sliding grip and blade.
+Keeping the butt closer during the shoulder turn reduces the reach
+correction. The stone rebound flows into withdrawal after 46 ms, down
+from 130 ms. On Zombie A the point sinks immediately, then the player
+starts levering it out after 90 ms, down from 195 ms. Audio data and
+pitch are unchanged. The rush still leads contact by eight ticks and
+the pull sound follows a flesh hit by twelve.
+
+The [first shorter stroke](../../reports/checks/20261228T124430486757Z/console.log)
+lost speed at the arm reach limit, turned 12.4° on a miss and pulled
+the pick too far out of stone at 100 ms. Reject those frames. One
+[blocked repeat](../../reports/checks/20261228T124357032190Z/run.json)
+hit the shared storage ceiling before launch. The
+[separate accounting](../../docs/DEVELOPMENT_RETENTION.md#player-views-and-h01)
+keeps the series inside its 2 MiB limit.
+
+In the corrected 720 × 480 view the front and rear grips accelerate
+from 24.9 and 7.3 to 51.3 and 45.4 pixels per tick in the last
+100 ms. The pick point travels 212 mm in the closing tick, up from
+124 mm. A miss continues 203 mm in the next tick, changing direction
+by 10.9°. After 100 ms the point has moved 615 mm in air, 22 mm on
+granite and 79 mm on Zombie A. The head still rises 39 cm above and
+12 cm behind the eye. Both grips stayed within 0.002 mm of the shaft
+seats. The stone takes 30 damage and the staged head hit deals 42 HP.
+
+Reproduce from TerraForest with
+`py -3 -B tools/run_godot_check.py infected_civilian --godot <exe> --isolated-render --timeout 360 --require "CIVILIAN failures=0" -- --civilian-drive`.
+Append `-before` for the preceding 50-tick stroke or `-sheet` for
+the [three first-person sequences](../../reports/checks/20261228T124848935152Z/pick-drive.jpg).
+Each group of three rows shows one action from left to right, first air,
+then granite and then Zombie A. The fourth frame in each middle row
+is the sight crossing. The grid comes from the project's own Godot
+scene and is pinned through review. Readback affects timings.
+
+| Run | Tick cycles M | Thread ms | Elapsed ms | View CPU / GPU ms | Draws / primitives | Net bytes / objects | Godot peak bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [50 ticks](../../reports/checks/20261228T122740594743Z/console.log) | 537.68 | 250.00 | 223.68 | 68.81 / 396.56 | 21266 / 66699188 | 659827 / 2 | 197683811 |
+| [50 ticks repeated](../../reports/checks/20261228T123435825506Z/console.log) | 705.04 | 281.25 | 282.86 | 85.76 / 374.29 | 21266 / 66699188 | 659859 / 2 | 198223981 |
+| [Rejected](../../reports/checks/20261228T124430486757Z/console.log) | 526.81 | 140.62 | 215.95 | 65.24 / 102.00 | 21266 / 66674876 | 659899 / 2 | 198245183 |
+| [38 ticks](../../reports/checks/20261228T124709305006Z/console.log) | 450.65 | 203.12 | 178.48 | 57.98 / 383.50 | 21266 / 66674876 | 660003 / 2 | 201521455 |
+| [50 ticks replay](../../reports/checks/20261228T124758161509Z/console.log) | 562.41 | 218.75 | 223.44 | 69.73 / 372.86 | 21266 / 66699188 | 659971 / 2 | 201521483 |
+| [38 ticks with grid](../../reports/checks/20261228T124848935152Z/console.log) | 508.29 | 234.38 | 208.05 | 67.37 / 327.85 | 21266 / 66674876 | 660115 / 2 | 201924349 |
+
+The timed section repeats 360 ticks and 180 viewport samples. The
+shorter stroke changes visible work by +4 draws in air, +12 at the
+stone and −16 against Zombie A. The 38-tick run took 496 µs elapsed
+per tick vs 621 µs on the 50-tick replay. GPU time was higher than
+the replay and inside the range of the first two controls. The 32
+extra retained bytes were on the stone lane. Transient allocations
+remain unmeasured. Before wider use, check moving and obstructed
+strikes and repeat matched profiles.
+The extra check outside the timed section skips the contact draw,
+presents intervening ticks twice and verifies one strike and recovery.
+
+### Previous 50-tick trial
+
+The following records the earlier timing. The current `-before`
+option reproduces that trial. The first F8 path predating the physics
+clock remains available in the isolated `--civilian-flow` study.
+
+**F1 trial, 2026-12-28.** The player felt the sliding pick brake
+just before a strike. Its tip was speeding up in 3D while the projected
+front grip slowed from 15.2 to 12.6 pixels per tick, then jumped from
+13.5 to 30.4 on a miss. Damage arrived one tick after the sight crossing.
+
+In [the yard](../../addons/addon_character_calibration/infected/README.md#sliding-grip)
+use B Grounded, 1 and F8, or launch `yard.tscn` with
+`-- --zombie-a --grounded-voice --pickaxe`. Resume with a click.
+Swing into empty space, then hit granite and use T to face Zombie A.
+F8 switches back to the fixed grip. The new path affects only the
+sliding pick in the encounter. Mining and weapons in the world are unchanged.
+
+The end of the pull in `anatomy/haft.gd` holds the handle higher and
+rolls the steel through the sight, preserving the lift and finger travel.
+On a miss the hands continue down as the point turns under. The original
+sounds, stone rebound and flesh resistance are reused. `pickaxe.gd` and
+`yard_study.gd` now advance this action once per physics tick.
+`unarmed_study.gd` starts the view recoil from contact. An
+[early grid](../../reports/checks/20261228T122116121435Z/pick-drive.jpg)
+failed both hit alignment checks when the view jumped on that frame.
+[One admission](../../reports/checks/20261228T122526767303Z/run.json)
+stopped before launch due to concurrent city-block captures.
+The [approved accounting](../../docs/DEVELOPMENT_RETENTION.md#player-views-and-h01)
+keeps the pickaxe receipts within 2 MiB.
+
+In the 720 × 480 view, the final six ticks now take the front grip
+from 14.3 to 30.1 pixels per tick, the rear from 9.7 to 26.2 and the
+point from 39.2 to 50.5. Point travel reaches 124 mm per tick in 3D.
+The first free tick takes the front grip another 30.7 pixels.
+After 100 ms the point has moved 53 cm in air, 1 mm against granite
+or 8 cm on the Zombie A hit. The head still rises 39 cm above and
+12 cm behind the eye. Both hands stay within 0.002 mm of their seats.
+The pick still deals 30 stone damage or 42 HP on this head strike.
+
+Run `py -3 -B tools/run_godot_check.py infected_civilian --godot <exe> --isolated-render --timeout 360 --require "CIVILIAN failures=0" -- --civilian-drive`.
+Use `-before` for the preceding F8 pick or `-sheet` for the grid.
+The timed section covers three strokes, 360 ticks and 180 draw samples.
+The press on index 10 reaches the sight on index 59, the 50th action
+tick. The rush leads by eight ticks and the flesh pull follows by 12.
+The revised test also skips every other draw including contact, with
+two presentations on intervening ticks, outside the measurements.
+
+The [reviewed first-person grid](../../reports/checks/20261228T122847881249Z/pick-drive.jpg)
+shows three rows each for air, granite and Zombie A, read left to
+right. Contact is the fourth image in each middle row. The lift and
+return stay on the right. The hands drop below the view on the miss.
+Both grids are local Godot captures of the original project assets,
+retained through player review. Grid readback affects timings.
+
+| Run | Tick cycles M | Thread ms | Elapsed ms | View CPU / GPU ms | Draws / primitives | Net bytes / objects | Godot peak bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Prior 1](../../reports/checks/20261228T121836977093Z/console.log) | 605.18 | 250.00 | 249.63 | 70.06 / 245.29 | 21264 / 66696560 | 658963 / 2 | 293302934 |
+| [Prior 2](../../reports/checks/20261228T121920507114Z/console.log) | 645.36 | 234.38 | 258.63 | 73.13 / 227.17 | 21264 / 66696560 | 658963 / 2 | 293302918 |
+| [Rejected grid](../../reports/checks/20261228T122116121435Z/console.log) | 619.58 | 234.38 | 255.12 | 87.17 / 427.41 | 21266 / 66699188 | 659179 / 2 | 184104011 |
+| [Revised](../../reports/checks/20261228T122740594743Z/console.log) | 537.68 | 250.00 | 223.68 | 68.81 / 396.56 | 21266 / 66699188 | 659827 / 2 | 197683811 |
+| [Revised grid](../../reports/checks/20261228T122847881249Z/console.log) | 519.54 | 171.88 | 206.19 | 66.39 / 343.72 | 21266 / 66699188 | 659971 / 2 | 197683835 |
+| [Prior replay](../../reports/checks/20261228T123003117618Z/console.log) | 513.47 | 203.12 | 202.90 | 60.45 / 439.00 | 21264 / 66696560 | 659823 / 2 | 197683839 |
+
+**Keep local and opt-in.** Both revised runs passed. The two extra
+draws and 2,628 primitives are on the granite lane as the strike
+moves forward one tick. Timings and peak memory changed substantially
+even on the old path. The earlier CPU and GPU samples disagree with
+the later control. Rerun alternating non-grid strokes under stable
+load, trace transient allocations separately from the retained counts
+and check the earlier stone effect before promotion. Player approval,
+movement, interrupted swings and nearby obstacles still need review.
+
+## Hatchet and pickaxe follow-up
+
+**Local playtest, 2026-12-28.** The player preferred Heave for the
+torch, rejected Crosscut and found the hatchet too far left and low.
+The first F8 pick improved the lift but still felt staged. In the
+[F1 yard](../../addons/addon_character_calibration/infected/README.md#melee-swing-candidates)
+use **2** for the hatchet and **6** for the torch. F6 now cycles Heave,
+Overhead and Original. The torch remembers its own choice. Crosscut
+is retained only in the earlier isolated comparisons. **1** and **F8**
+try the continuous pick stroke. The hand tools preset starts on
+Hatchet Heave with F8 already active.
+
+The [comparison with sound](../../reports/checks/20261228T121015817108Z/handling-flow.mp4)
+shows the previous handling first, then the revision at six seconds.
+The hatchet misses and hits Zombie A, the torch swings, and the pick
+hits granite. The stone persists in the background on the second
+pass. Both torch paths match over all 80 samples, including orientation.
+The head strikes take 42 HP and trigger a vocal reaction on ticks 120
+and 480. The 720 × 480 file keeps the check within the shared allowance.
+
+The prior Heave put the cutting edge at 59.3% across and 41.0% down
+the 3:2 view, with the wrist already 97.6% across. Rotating around
+the grip, lifting it and giving it a little more distance from the
+lens puts the edge at 65.2% across and 34.1% down. The wrist now fits
+at 93.6% across and 80.1% down. The strike still lands on tick 34
+of the Zombie A take. Compare the same framing at home resolution.
+
+The lower hand starts the pull while the pick head is still rising.
+The first frame after a miss now continues from 82 to 86 mm of point
+travel, previously 69 to 110 mm. Recovery begins before the tool
+bottoms out. The original stone response, grip geometry, axe model
+and sound assets remain. The pick head still clears the eyes and
+comes 12 cm behind them. The largest measured right elbow step was
+3.3 cm. Grip error stayed below 0.001 mm in the timed test.
+
+Run `py -3 -B tools/run_godot_check.py infected_civilian --godot <exe> --isolated-render --timeout 360 --require "CIVILIAN failures=0" -- --civilian-flow`
+from TerraForest. Append `-before` for the previous hand tools,
+`-sheet` for the motion grid or `-film` for the comparison. Two passes
+include a missed hatchet, a landed chop, the torch, then a pick swing
+in air or on granite. The timed work covers 720 ticks and 360 viewport
+samples. Only the movie repeats granite on both passes.
+
+| Run | Tick cycles M | Thread ms | Elapsed ms | View CPU / GPU ms | Draws / primitives | Net bytes / objects | Godot peak bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Control 1](../../reports/checks/20261228T120327826015Z/console.log) | 1151.00 | 546.88 | 458.23 | 149.11 / 957.72 | 46064 / 149733168 | 504364 / −3 | 287599878 |
+| [Control 2](../../reports/checks/20261228T120420699957Z/console.log) | 919.08 | 359.38 | 363.90 | 116.51 / 939.03 | 46064 / 149733168 | 504320 / −3 | 287599878 |
+| [Revised](../../reports/checks/20261228T120927777032Z/console.log) | 915.92 | 390.63 | 364.26 | 122.48 / 871.51 | 46066 / 149741736 | 504716 / −3 | 287641579 |
+
+Preserve the [initial contact assertion](../../reports/checks/20261228T120218284588Z/console.log)
+corrected for next-tick stone resolution, the [over-rotated lift](../../reports/checks/20261228T120525681156Z/handling-flow.jpg)
+that took the support hand out of frame, the [test parse failure](../../reports/checks/20261228T120659660083Z/console.log)
+and the [elbow](../../reports/checks/20261228T120725159943Z/console.log)
+and [crest failures](../../reports/checks/20261228T120834129812Z/handling-flow.jpg).
+The last pass used separate shoulder load and recovery weights so
+the shoulder no longer winds up again on the final frame. Timings
+were noisy and the peak and primitive count increased slightly. Keep
+the trial local and uncommitted pending live feedback, moving and
+obstructed trials, transient allocation data and steady cost evidence.
+These are local game renders with original project motion by
+TerraForest contributors with OpenAI Codex (CC0-1.0, code 0BSD).
+
+## Sliding grip
+
+**Local F8 trial, 2026-12-28.** The player rejected all three F6
+pickaxe actions. The supposed overhead action resembled a small lift.
+The lower hand looked glued on. The axe needs more life, too. Preserve
+the pickaxe sounds and axe model. The hatchet and torch remain open
+for hands-on comparison with F6. No candidate has player approval yet.
+
+Use the [yard controls](../../addons/addon_character_calibration/infected/README.md#sliding-grip).
+In F1 with first-person hands, press F8 and select 1 for the pick or F7
+for the axe. Compare a miss with a hit. Watch the lower grip slip back to
+the flare, close and draw the handle down. The right hand moves down
+to meet it and takes the weight back during recovery. The hand spacing
+now changes from 32 to 12 cm. On F6 A it stayed at 21.7 cm. The new
+pick raises its head centre 40 cm above the eyes and swings it 19 cm
+behind, compared with stopping 13 cm in front. The axe loads wider and
+cuts across to the left thigh. The pick and axe retain the original
+contact ticks, world combat is untouched and F8 starts off.
+
+* [First-person replay with sound](../../reports/checks/20261228T114829045262Z/haft.mp4)
+  opens with the pick in air, stone and a head hit. At six seconds
+  the axe misses, strikes the torso for 26 HP and strikes the head
+  for 42 HP in separate rounds. The three vocal reactions start on
+  ticks 300, 537 and 654. Decoded peak is −3.79 dB. The initial
+  1056-wide reservation (20261228T114731109970Z) exceeded the shared
+  report limit before launch. The 960 × 640 replay fits the allowance.
+* [Motion grid](../../reports/checks/20261228T114547044383Z/haft.jpg)
+  shows pick, then axe, in groups of four rows. Watch the rise, drive,
+  low follow-through and contacts at the end of each group.
+* [Paired grips](../../reports/checks/20261228T114119121880Z/hands-haft.jpg)
+  compare the unbent pair, 05B, eased left grip with closed right hand
+  and both grips with the tool, from five angles. Thumb split error
+  was zero. The [first grip](../../reports/checks/20261228T114025574781Z/hands-haft.jpg)
+  tore at the thumb because it used the relaxed index offset on the
+  closed bake. The corrected shape uses its original split indices.
+* Reject the [first pick lift](../../reports/checks/20261228T113840598277Z/haft.jpg)
+  for arm clipping and wrist bend. [Spreading the elbows](../../reports/checks/20261228T113956543943Z/haft.jpg)
+  still cut the forearm. The [revised pick](../../reports/checks/20261228T114138199406Z/haft.jpg)
+  hid too much of the initial lower hand. The [higher grip](../../reports/checks/20261228T114331031380Z/haft.jpg)
+  exposed clipping on the axe. Both F8 tools now temporarily use a
+  2.3 cm near plane. The [failed switch check](../../reports/checks/20261228T114459885439Z/console.log)
+  expected the old setting after F7 had already mounted the axe.
+  Check its saved lens on swap and the restored camera on exit.
+
+Use `py -3 -B tools/run_godot_check.py infected_civilian --godot <exe> --isolated-render --timeout 360 --require "CIVILIAN failures=0" -- --civilian-haft`
+from TerraForest. Append `-before` for F6 A, `-sheet` for the grid,
+`-grip` for paired hands or `-film` for the replay. The comparison uses
+720 deterministic ticks and 360 viewport samples across both tools.
+Both have three strokes. The pick hits stone on tick 183 and Zombie A
+on 300, the axe hits him on 294. Both head strikes cost 42 HP. Grip
+errors stayed under 0.003 mm. The final check also cycled both single
+tools through A, B, C and Original and tested the attended preset.
+
+| Run | Tick cycles M | Thread ms | Elapsed ms | View CPU / GPU ms | Draws / primitives | Net bytes / objects | Godot peak bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Control 1](../../reports/checks/20261228T113529539912Z/console.log) | 1071.85 | 265.63 | 438.19 | 130.60 / 978.57 | 45228 / 141081290 | 686967 / 16 | 281042710 |
+| [Control 2](../../reports/checks/20261228T113724724192Z/console.log) | 971.37 | 312.50 | 385.46 | 124.08 / 910.37 | 45228 / 141081290 | 686999 / 16 | 282077521 |
+| [F8](../../reports/checks/20261228T114647999240Z/console.log) | 1041.55 | 421.88 | 412.62 | 120.21 / 1210.53 | 43333 / 134201076 | 687207 / 16 | 285285567 |
+
+F8 equip retained 22,632 bytes and five objects. The changed lens and
+arm framing change the rendered work. The thread and GPU samples exceed
+the controls and the peak is higher. Repeat with stable load, isolate
+the blend and projection costs, capture transient allocations, and
+test running, low ceilings, crouching and obstructed swings before
+promotion. Keep this uncommitted in the yard. All gestures and views
+come from the local TerraForest survivor and lab with original motion
+by TerraForest contributors with OpenAI Codex (CC0-1.0, code 0BSD).
+
+## Melee swing candidates
+
+**Local comparison, 2026-12-28.** The player found the right-handed
+pickaxe stiff and the lift difficult to read. Both control runs show
+the leading grip rising just 7.8–8.4 cm on the first swing. The
+rear grip rose 3.0–3.5 cm, including movement at rest. The head mostly
+rotated around that low hand. The request covers the other melee tools.
+
+* [Pickaxe with sound](../../reports/checks/20261228T111714476898Z/swings.mp4)
+  puts Overhead, Crosscut and Heave in six-second sections. Watch how the
+  right hand leaves the edge of the frame during the high load, then drives
+  the point back through the sight. Each take uses a free swing, granite,
+  then a cut to the same Zombie A head strike. Granite and the grunt occur
+  on the resolved contact ticks. The vocal reactions started at ticks
+  300, 660 and 1020. The video has 540 frames at 30 Hz.
+* [Tool comparison](../../reports/checks/20261228T112023044914Z/rack.mp4)
+  runs the same three motions left to right with a shared sound track from
+  A. The 360 frames show pickaxe, long axe against Zombie A, hatchet,
+  hammer, assembly wrench, shovel and torch. All 21 openings put the
+  wrist and model centre on the right. Each axe caused 42 damage on
+  tick 44 of its motion. The other six comparisons show air swings.
+  All seven sections have sound. Neither movie had clipped decoded samples.
+* [Axe grips](../../reports/checks/20261228T111509426906Z/axe-grip.jpg)
+  compare unbent, rest, closed and loaded hands at the same scale in
+  five views. Each half of the last row isolates one wrist. The source
+  check passed for winding, normals, finger measurements, atlas and
+  weights. The support and guide use the same fitted pair as the pick.
+  The head overlaps some of the thumb view. There is no new finger sculpt.
+
+Use the [F1 controls](../../addons/addon_character_calibration/infected/README.md#melee-swing-candidates).
+F6 selects the motion, F7 exchanges the lab axe and hatchet, F5 toggles
+the voice and T restores the stone and returns to the zombie lane.
+Original remains the default. The [arc](../../addons/addon_character_calibration/anatomy/swing_arc.gd)
+separates torso rotation, rising wrists and trailing steel. Both grips
+stay fixed on the shaft while the elbows follow the palms. Weight
+transfer returns to neutral at contact. A miss follows through, the
+rock rebounds and a damaging strike binds before removal. The
+[long axe](../../addons/addon_character_calibration/anatomy/long_axe.gd)
+uses a separate 70.7 cm model and slot 2 damage. Its strike and return
+marks are 44 and 94. The pick retains 50 and 102. The hatchet remains
+one-handed, the wrench makes a short tap and the shovel thrusts forward.
+No changes to world mining, digging, repairs or item definitions.
+
+### Evidence and remaining work
+
+Use the [protected launcher](../../tools/run_godot_check.py) from TerraForest
+with admitted space.
+
+```powershell
+py -3 -B tools/run_godot_check.py infected_civilian --godot $engine --isolated-render --timeout 360 --require "CIVILIAN failures=0" -- --civilian-arc
+```
+
+Append `-before`, `-sheet`, `-grip`, `-film` or `-tools` to the final mode
+for [controls, views and replays](../../tests/swing_study.gd).
+Two passes on the previous player and one on the candidates each cover
+three 360-tick takes, 540 draw samples and nine swings. Each take
+removed 30 stone durability and 42 HP on ticks 183 and 300, with zero
+skipped ticks. The films include extra readback, encoding and voice work
+and are excluded from this cost table.
+
+| Run | Tick cycles M | Thread CPU ms | Viewport CPU / GPU ms | Draws / primitives | Retained bytes / objects | Godot peak bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Control 1](../../reports/checks/20261228T110917469018Z/console.log) | 1483.75 | 625.00 | 231.18 / 830.95 | 65936 / 207532098 | 696047 / 20 | 273773312 |
+| [Control 2](../../reports/checks/20261228T111231595708Z/console.log) | 1537.83 | 671.88 | 177.39 / 1883.32 | 65936 / 207532098 | 691455 / 20 | 275636603 |
+| [Candidates](../../reports/checks/20261228T112230467175Z/console.log) | 1851.99 | 750.00 | 214.62 / 1381.39 | 65813 / 207167334 | 696015 / 20 | 278894886 |
+
+Each candidate passed the same reach and timing checks. Grip error
+stayed under 0.003 mm, with no change to bone lengths. Measured from
+the resting pose on the first swing in camera space, the leading hand
+rose 23.7 cm for A, 14.5 cm for B and 21.4 cm for C. The point travelled
+37.5, 27.7 and 35.0 cm respectively in the first 100 ms of a miss.
+A stone hit limited this to 1.6–1.8 cm and a head hit to 7.0–8.4 cm.
+Thread CPU and tick cycles were higher than both controls. Peak memory
+rose by 3.3–5.1 MB.
+
+GPU time varied widely. Counts of retained objects omit temporary
+allocations. Keep the comparison local, uncommitted and out of normal
+play until live player selection, more movement and wall clearance
+checks, transient allocation measurement, matched cost checks on the
+other tools and a quieter GPU comparison. The top of the lift intentionally
+takes the head out of view. Check this at the player's preferred FOV.
+
+The [oversize sheet](../../reports/checks/20261228T111356322034Z/console.log)
+failed its JPEG limit. The [smaller draft](../../reports/checks/20261228T111545289027Z/swings.jpg)
+predates elbow guidance and weight transfer. It omitted one even tick
+per take, leaving the last cell blank. The sheet check now requests
+only rendered ticks and validates its count. The [final 54 poses](../../reports/checks/20261228T112314351360Z/swings.jpg)
+show three rows per candidate, from carry through contact and recovery.
+The first
+[axe opening](../../reports/checks/20261228T111916009466Z/console.log)
+put the shaft centre to the left on A and C. The revised axe rests
+52 mm further right and still lands on the same tick. Keep the comparison
+receipts pinned through review under the [retention rules](../../docs/DEVELOPMENT_RETENTION.md).
+
+## Two-handed pickaxe
+
+**Local first-person study, 2026-12-28.** The player wanted a heavier
+pickaxe, a distinct stop on stone and Zombie A, and the working end on
+the right. The player later rejected this short lift. It remains the
+Original control for the [F6 comparisons](#melee-swing-candidates).
+In [the yard](../../addons/addon_character_calibration/infected/README.md#two-handed-pickaxe)
+use F1, F4 to B Grounded and slot 1. For a paused stone start use
+`-- --zombie-a --grounded-voice --pickaxe`. Resume, mine twice, then
+press T for Zombie A. Slot 2 remains the one-handed hatchet.
+
+* [12-second replay with audio](../../reports/checks/20261228T110121967973Z/pickaxe.mp4)
+  shows the carry and miss, then granite from 0:03 and the two Zombie A hits
+  from 0:07. The encoded file contains 360 frames and 12 seconds of 24 kHz
+  mono audio. The impact windows were 9–12 dB louder than the miss. Both
+  vocal responses began on the damage ticks. No decoded samples clipped.
+* [Pickaxe](../../addons/addon_character_calibration/anatomy/pickaxe.gd)
+  leads with the right hand and braces the butt with the left, 21.66 cm
+  apart on the existing 66.5 cm handle. The paired reach limit pulls
+  both wrists back together along the camera axis. The point meets the
+  sight on tick 50 and recovery ends at 102. B uses the hatchet's
+  under-jaw exclusion so the upper chest can take a torso hit.
+* [Stone](../../addons/addon_character_calibration/anatomy/pick_stone.gd)
+  has a mesh ray target, native durability and fracture meshes, a fixed
+  chip pool and a simulation clock. The second strike drops the rubble
+  and removes the target. Its 60 durability is for the exercise. Full
+  world boulders, persistent mining, inventory, wear and repairs stay
+  outside this lab comparison.
+* [Paired review](../../reports/checks/20261228T110040534609Z/pick-grip.jpg)
+  shows the unbent reference, 05B rest, fitted pair and each loaded grip.
+  Compare back, palm, thumb, little finger and fingertip angles. The two
+  bottom rows show the visible rest and opening four ticks of the punch
+  and slots 1–7. All eight right wrists and object centres are on the
+  right. The pick head partly hides its own forward thumb in profile.
+  No new finger sculpt or source change. The mirror, winding, normals,
+  atlas, weights and ten digit source checks passed.
+
+Run from TerraForest with admitted space and a protected Windows render.
+
+```powershell
+py -3 -B tools/run_godot_check.py infected_civilian --godot $engine --isolated-render --timeout 360 --require "CIVILIAN failures=0" -- --civilian-pick
+```
+
+Append `-before`, `-grip`, `-sheet` or `-film` to the final argument for
+the control, hand inspection, motion sheet or sound replay. The
+[test](../../tests/pickaxe_study.gd) cut at tick 422 moves the player
+from the rock to the lane. The test drives actual swing requests,
+contacts, fractures, reactions and sounds. It simulates no approach walk.
+The film mixes the same source samples using cue tick and pitch.
+
+### Comparisons and open work
+
+Both [control 1](../../reports/checks/20261228T105835723560Z/console.log)
+and [control 2](../../reports/checks/20261228T105911380473Z/console.log)
+play the original one-handed animation with the same stone fixture,
+aim, two stone contacts, head then chest and 360 viewport samples over
+720 ticks. The [right-handed check](../../reports/checks/20261228T105946579554Z/console.log)
+also exercises round reset, interruption, re-equipping, leaving B and
+leaving F1. HP went from 100 through 58 to 32. The player took no damage.
+No lost ticks. The head remained on the right through 720 samples.
+Measured wrist socket error stayed below 0.003 mm. The sight error at
+contact stayed below 0.001 mm. The first 100 ms of travel measured
+27.2 cm free, 0.43 cm on stone and 6.4 cm on a damaging strike.
+
+| 720 ticks | Tick cycles M | Thread CPU ms | Viewport CPU / GPU ms | Draws / primitives | Retained bytes / objects | Godot peak bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control 1 | 827.55 | 250.00 | 114.19 / 987.39 | 42772 / 136566872 | 682047 / 11 | 273687232 |
+| Control 2 | 766.57 | 453.13 | 110.50 / 893.61 | 42772 / 136566872 | 682047 / 11 | 273687216 |
+| Two hands 1 | 835.50 | 328.13 | 130.84 / 951.87 | 42670 / 135251760 | 682047 / 11 | 273690272 |
+| Two hands 2 | 913.53 | 328.13 | 120.33 / 667.36 | 42670 / 135251760 | 681983 / 11 | 273690885 |
+
+The [second check](../../reports/checks/20261228T110318625848Z/console.log)
+repeated the same contacts after the protected editor import generated
+the three Godot sidecars. The editor rejected NUL as a log destination
+and skipped the nested ZombieLab project. Import finished with exit 0.
+First equip retained 834741–834773 bytes and 38 objects versus 619833 and 35
+with the same sample in the control. Viewport CPU rose, GPU varied and
+peak memory rose slightly. Object deltas do not measure transient
+allocations. Keep the study local and uncommitted. Review the live
+feel and check equip cost, transient allocations, pitch, movement and
+frame cost on a quiet machine before promotion. No world activation.
+
+### Rejected passes
+
+All IDs below refer to 2026-12-28 UTC receipts in `reports/checks`.
+Early one-handed passes at 104017227487, 104042872219 and 104158037998
+predate the stone fixture. Setup failures at 103947015242, 104124354333,
+104336919371 and 105525124086 exposed type or unindexed mesh handling
+errors. The 105214876465 admission failed before launch while the compiler
+cache was above budget. It later fell below the same limit.
+[First lift](../../reports/checks/20261228T104406591460Z/pickaxe.jpg)
+clipped the forearm. The 104652391492 probe showed 104 mm of true
+left-hand slip on the lift, plus a separate station redraw at the cut.
+[Revised reach](../../reports/checks/20261228T104817719184Z/pickaxe.jpg)
+fixed the slip. [First stone](../../reports/checks/20261228T105035089720Z/pickaxe.jpg)
+and the 105409232184 timing check still led from the left. The
+[early hand sheet](../../reports/checks/20261228T105323646120Z/pick-grip.jpg)
+mixed an equipped left hand into the rest row and overlapped the tools.
+At 105556750884 and 105642068571 the low swing landed on the head
+and thigh respectively. The [first right-handed pass](../../reports/checks/20261228T105749728310Z/pickaxe.jpg)
+still counted an upper chest aim as a headshot. Keep these records
+through review per the [retention rules](../../docs/DEVELOPMENT_RETENTION.md).
+
+## Shared melee reach
+
+* In the [F1 yard](../../addons/addon_character_calibration/infected/README.md#first-person-handling),
+  try all four F4 choices and slots 1–6. Punches and available shoves
+  reach 1.40 m. All six melee tools reach 1.81 m. F5 controls the voice.
+  The [actor](../../addons/addon_character_calibration/infected/lab_actor.gd)
+  resolves each hit once. [Handling](../../addons/addon_character_calibration/anatomy/unarmed_study.gd)
+  plays the cue on contact. Fresh damage produces a scaled burst.
+  The [tool](../../addons/addon_character_calibration/anatomy/tool_motion.gd)
+  checks the follow-through only on confirmed hits. World combat is outside this checkpoint.
+
+### Pickaxe follow-up
+
+The [right-handed study](#two-handed-pickaxe) above covers this request
+in the F1 yard. The following describes the earlier shared grip.
+
+The [attachment table](../../addons/addon_character_calibration/anatomy/hatchet.gd)
+fits a 66.5 cm pickaxe, a 51 cm hatchet and a 74 cm shovel to the same
+right-hand socket. In the top middle review frame the pickaxe head
+passes across the face while the left hand is absent. Start with the
+pickaxe. Preserve its existing contact at tick 50 and recovery by tick
+102. Check the [handle sections](../../authoring/lab_survivor/tool_sections.gd)
+for a second grip, then review the support palm against the [paired
+hand standard](../../docs/PLAYER_VIEWS.md#paired-hand-standard).
+Compare a clear miss, a head strike and a stone impact from fixed aim.
+Check hand separation, shaft slip, framing and exactly one contact in
+each view. Leave the hatchet on its one-handed stroke. The shovel needs
+a separate thrust for combat and a scoop and lift for digging.
+
+## Player melee reach
+
+**Earlier B-only trial, 2026-12-28.** The player wanted more reach against
+Zombie A. Select B Grounded with F4 in the [first-person yard](../../addons/addon_character_calibration/infected/README.md#first-person-handling).
+Aim the punch at the face or the shove at the chest. Press 2 for the
+hatchet. Compare against A or C after recovery. T resets the approach.
+The [lab actor](../../addons/addon_character_calibration/infected/lab_actor.gd)
+gives B an extra 24 cm along the sight line at the contact mark. Fists
+and shoves reach 1.40 m and the hatchet reaches 1.81 m. Poses, lateral
+tolerance, damage, enemy reach and other tools retain their earlier values.
+
+The [distance check](../../tests/handling_study.gd) holds the target
+still through contact and runs the yard afterward. For each action it
+checks 1 cm inside and outside the previous and revised limits, an
+off-axis miss and an obstructed strike. The old limits give 3 contacts.
+The revised limits give 9. Each hit registers once. Head punches take
+12 HP, shoves move the target without damage and hatchet hits take
+42 HP with one burst. No new media was recorded. Earlier videos show
+the poses and timing at the previous distances.
+
+The two unchanged runs each used 864 ticks and 432 viewport samples
+at 720 × 480. The old limits produced 478 probes, 338 guards, 44,652
+draws and 146,932,378 primitives. Timings cover all 18 attempts and
+the resulting reactions. All times are in ms. Memory reports the net
+change in Godot bytes and the process-wide Godot peak. All runs ended
+with 11 more objects.
+
+| Limits | Million cycles | Thread CPU | Tick elapsed | View CPU | GPU | Net bytes | Peak bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Old 1](../../reports/checks/20261228T095141129522Z/console.log) | 888 | 390.6 | 358.3 | 162.2 | 585.6 | 980772 | 268979030 |
+| [Old 2](../../reports/checks/20261228T095346891124Z/console.log) | 866 | 203.1 | 344.7 | 187.4 | 867.0 | 985332 | 268979030 |
+| [Longer 1](../../reports/checks/20261228T095504879708Z/console.log) | 952 | 375.0 | 383.3 | 140.7 | 721.1 | 980772 | 268985613 |
+| [Old, spacing diagnostic](../../reports/checks/20261228T095709305957Z/console.log) | 1119 | 515.6 | 464.9 | 170.2 | 730.8 | 985332 | 268986665 |
+| [Longer 2](../../reports/checks/20261228T095853361186Z/console.log) | 1058 | 484.4 | 426.5 | 161.8 | 454.4 | 985332 | 268987045 |
+| [Old, final control](../../reports/checks/20261228T100024202241Z/console.log) | 899 | 265.6 | 354.7 | 138.0 | 473.6 | 985332 | 268987073 |
+
+The diagnostic passed the stationary tests. Its follow-up expected
+misses from a 1.30 m starting gap. All three profiles hit the leaning
+head. The gap between bodies at input differs from the distance to
+the target at contact. The final pair kept this hit and added a 1.50 m
+start. Only the longer B punch landed at 1.50 m. All missed at 1.67 m
+and when turned away. The guard returned to the same rest position.
+
+Both longer runs recorded 431 probes, 354 guards, 44,698 draws and
+146,953,842 primitives with six extra reactions. The diagnostic used
+336 guards. The final stationary pair took 411 µs per tick at the old
+limit and 494 µs with the extension. In the separate 300-tick B approach
+test the old and longer runs used 423 and 506 million cycles, 125 and
+203 ms of thread CPU, 50 and 61 ms of view CPU and 178 and 217 ms of
+GPU time. Both drew 15,365 calls and 51,175,042 primitives. Net bytes
+were 3,556 and 3,696 with zero net objects.
+
+Keep the trial local and uncommitted. The functional checks pass.
+The extra reactions cost work, timings vary and temporary allocations
+are unmeasured. Repeat on a quiet machine with matched hits and misses
+to isolate the reach calculation. Confirm opening-strike feel with the
+player before wider use. To repeat from TerraForest with an admitted
+report budget, set `$engine` to the Godot executable and run
+
+```powershell
+foreach ($mode in 'reach-before','reach-before','reach','reach-before','reach') {
+    py -3 -B tools/run_godot_check.py infected_civilian --godot $engine --isolated-render --timeout 360 --require "CIVILIAN failures=0" -- "--civilian-$mode"
+    if ($LASTEXITCODE) { break }
+}
+```
+
+## Zombie A vocals
+
+**Local lab trial, 2026-12-28.** The player wanted a voice during
+the approach and an audible reaction to each strike. Enter F1 and
+turn on F5 in the [yard](../../addons/addon_character_calibration/infected/README.md#zombie-a-vocals).
+Wait for Voice On and press T. A quiet comparison remains available
+with F5 off in every style. No saved selection or world change.
+
+* [Vocal reel](../../reports/checks/20261228T093338202091Z/zombie-a.wav)
+  contains 11 edits from one nonverbal performance. The two short
+  reactions are cuts of the longer pain sounds. The [source record](../../authoring/lab_survivor/vocals/source.json)
+  includes the Sound prompt, timings and hash. See the [notice](../../addons/addon_character_calibration/infected/vocals/NOTICE.txt).
+* [Combat replay](../../reports/checks/20261228T093338202091Z/zombie-a.mp4)
+  opens on notice. The miss triggers no pain. Attacks give way to a
+  head reaction at 4.48 s, a chest reaction at 6.67 s and a final
+  breath at 8.88 s. The [event log](../../reports/checks/20261228T093338202091Z/console.log)
+  records 269, 400 and 533 as the damage ticks. The mono replay uses
+  the sampled pitch and distance at each tick. Direction and device
+  latency still need live review. The later loader and MP3 exporter
+  changes preserve the samples and cue rules.
+* The [initial check](../../reports/checks/20261228T093052016352Z/console.log)
+  showed an idle breath being cut off only 13 ticks later. A longer
+  pause after notice [removed that interruption](../../reports/checks/20261228T093239929071Z/console.log).
+  Direct activation took 29–36 ms. Loading a script with nested preloads
+  on a worker [left 11 objects at shutdown](../../reports/checks/20261228T093550207667Z/console.log).
+  The launch audit rejected starting FFmpeg directly from the test.
+  The MP3 now goes through the project's bounded Python encoder.
+
+The [gameplay checks](../../tests/zombie_voice.gd) exercise F5, idle
+breath, notice, pursuit, attack, two punches, a shove, limb damage,
+collapse, final hit, restart, pause and release. A muted bus isolates
+the real 3D player during checks. The fixed B hatchet sequence uses
+four inputs in 720 ticks and 360 viewport samples. The original and
+voiced runs finished with 271 guards, 11 route units, 36,793 draws,
+121,324,238 primitives and no lost ticks. One probe varied during
+approach. Game-thread and viewport totals in ms exclude the separate
+F5 request. Net memory and object counts are changes over the sequence.
+Peak is process-wide. Transient allocations and audio thread cost are open.
+
+| Study | Million cycles | Thread CPU | View CPU | GPU | Net bytes / objects | Peak bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| [Off 1](../../reports/checks/20261228T092521377877Z/console.log) | 1039 | 500.0 | 127.8 | 381.2 | 1304636 / 88 | 269020887 |
+| [Off 2](../../reports/checks/20261228T092745912644Z/console.log) | 867 | 406.3 | 110.8 | 582.6 | 1300076 / 88 | 269020887 |
+| [Synchronous](../../reports/checks/20261228T093239929071Z/console.log) | 1230 | 468.8 | 142.3 | 847.1 | 1313524 / 88 | 269032597 |
+| [F5 1](../../reports/checks/20261228T093747557659Z/console.log) | 1166 | 578.1 | 170.7 | 874.2 | 1300452 / 87 | 269046116 |
+| [F5 2](../../reports/checks/20261228T094023128064Z/console.log) | 1382 | 625.0 | 161.9 | 759.8 | 1300176 / 87 | 269046132 |
+
+The [F5 handler](../../addons/addon_character_calibration/anatomy/yard_study.gd)
+requests the [emitter](../../addons/addon_character_calibration/infected/lab_voice.gd)
+and collects each sample explicitly. Requests took 150 and 149 µs.
+The bank was ready in 85 and 34 ms with about 650 kB and 17 additional
+objects at activation. The matched runs used more CPU and GPU time
+with vocals. Keep the trial local and off by default. Isolate mixer
+work, head tracking and first use on a quiet machine. Check direction
+and interruption timing on a live device before wider use.
+
+## Visible hatchet hits
+
+**Local F1 trial, 2026-12-28.** The player wanted to see when a blow
+lands. Select [B Grounded](../../addons/addon_character_calibration/infected/README.md#one-handed-hatchet)
+and use 2 in first person. Compare a swing out of range with head and
+chest hits. Look for a short spray from the cut and a wet cutting edge
+during recovery. T clears the blade. No world or unarmed changes.
+
+The [effect](../../addons/addon_character_calibration/anatomy/hatchet_contact.gd)
+only fires when the hatchet lowers HP. The first draw after contact
+samples the fitted edge once. The burst stays in world space while the
+opponent moves. One reusable batch of 56 droplets lasts 20 ticks and a
+local stain covers more of the bevel on successive hits. This approximates
+the near surface from the struck part. It does not create persistent wounds.
+
+* The [capture script](../../reports/checks/20261228T090922068020Z/console.log)
+  needed an explicit boolean. The [first pass](../../reports/checks/20261228T090943170031Z/console.log)
+  confirmed one miss, three bursts and 60 active ticks.
+* The [first sheet](../../reports/checks/20261228T091011852804Z/hatchet.jpg)
+  showed an overly bright spray and a faint edge. The [darker pass](../../reports/checks/20261228T091142712550Z/hatchet-contact.mp4)
+  made the stain clearer. The last burst still began below the blade.
+* [Projecting from the intended pose](../../reports/checks/20261228T091433174586Z/console.log)
+  and [allowing more room at the neck](../../reports/checks/20261228T091615039074Z/console.log)
+  both failed the registration check by showing a 13.38 px gap.
+
+* The [corrected close-ups](../../reports/checks/20261228T091757623043Z/hatchet-detail.mp4)
+  show 0.8 s per strike at normal speed. The final rendered grip sets
+  the initial spray position. The [capture](../../reports/checks/20261228T091757623043Z/console.log)
+  and gameplay check both measured less than 0.001 px between the
+  projected source and edge on all three contacts at 720 × 480.
+
+The [script](../../tests/hatchet_study.gd) used the same four inputs,
+720 physics ticks and 360 viewport samples as the two unchanged B runs.
+One miss, three hits, 58 / 32 / 0 HP at ticks 269 / 400 / 533, 271
+movement guards and 11 route work units were unchanged. The final run
+used 460 probes against 459 before. No ticks were lost. Times are totals
+in ms. Net object and byte counts cannot measure transient allocations.
+
+| Study | Million cycles | Thread CPU | View CPU | GPU | Draws | Primitives | Net bytes / objects | Peak bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| [Dry B 1](../../reports/checks/20261228T090417198359Z/console.log) | 887 | 406.3 | 110.3 | 1039.2 | 36537 | 121234998 | 854040 / 81 | 267904345 |
+| [Dry B 2](../../reports/checks/20261228T090717324970Z/console.log) | 945 | 250.0 | 114.8 | 786.2 | 36537 | 121234998 | 858600 / 81 | 267904361 |
+| [Darker 1](../../reports/checks/20261228T091219180092Z/console.log) | 973 | 359.4 | 122.6 | 526.6 | 36793 | 121324238 | 1304540 / 88 | 268990263 |
+| [Darker 2](../../reports/checks/20261228T091255630911Z/console.log) | 863 | 281.3 | 128.2 | 785.3 | 36793 | 121324238 | 1299980 / 88 | 268990263 |
+| [Fitted edge](../../reports/checks/20261228T091826315345Z/console.log) | 881 | 234.4 | 109.6 | 838.5 | 36793 | 121324238 | 1304636 / 88 | 269019903 |
+
+Rendering added 256 draws and 89,240 primitives over the sequence.
+Timings vary and the final pass retained seven more objects and about
+440 KiB more memory. Keep the experiment in the lab. Check glancing
+limb hits and turns in play. Profile the extra surface and shader costs
+and repeat the matched run before considering promotion.
+
+## One-handed hatchet
+
+**Local lab trial, 2026-12-28.** The player preferred B Grounded for
+punches. In the [F1 yard](../../addons/addon_character_calibration/infected/README.md#one-handed-hatchet)
+select B with F4, then 2. Compare the right-handed chop in air and on
+the approaching opponent. Original remains the default.
+
+* [First-person replay with sound](../../reports/checks/20261228T085543958326Z/hatchet.mp4)
+  shows the hold, a miss at 1.35 s and hits at 4.48, 6.67 and 8.88 s.
+  The lab resolves the damage. The recording mixes the lab samples at
+  their cue ticks. Live device latency and impact feel need a playtest.
+* [Grip review](../../reports/checks/20261228T085912612291Z/grip.jpg)
+  shows five views per row of straight hands, fitted rest, the right
+  grip and that same wrist with the existing hatchet. The tool stayed
+  fixed to the palm. Maximum wrist bend was 10.64 degrees.
+* [First pass](../../reports/checks/20261228T085036452657Z/hatchet.jpg)
+  missed the sight by 7 px and carried too far across the view.
+  The [revised stroke](../../reports/checks/20261228T085257779803Z/hatchet.jpg)
+  brings the edge within 0.02 px at 720 × 480. At 100 ms past the mark
+  the edge had moved 24.4 cm on a miss and 3.4 cm on each hit, measured
+  in camera space. Only a hit triggers the catch, recoil and pull free.
+  This is an animated response to the melee test. There is no physical
+  constraint between blade and opponent.
+
+The [test](../../tests/hatchet_study.gd) used the same four inputs,
+pitch changes and 720 physics ticks with 360 viewport samples. Original
+registered three head hits one tick after the edge crossed the sight.
+B registered head, chest and head on the crossing ticks 269, 400 and
+533, leaving 58, 32 and 0 HP. Both finished with the player on 100 HP,
+271 guard steps, 11 route work units and no lost ticks. Original used
+459 and 461 probes. Both final runs used 459. Reset during windup,
+tool changes, third person, leaving B and returning to fists passed.
+
+Totals in ms except where indicated. Net changes exclude transient
+allocation counts, which remain unknown. Peak is process-wide.
+
+| Study | Million cycles | Thread CPU | View CPU | GPU | Draws | Primitives | Net bytes / objects | Peak bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| [Original 1](../../reports/checks/20261228T084645154774Z/console.log) | 897 | 265.6 | 120.8 | 569.3 | 36513 | 121125910 | 366780 / 71 | 267522333 |
+| [Original 2](../../reports/checks/20261228T084944883772Z/console.log) | 1196 | 437.5 | 155.9 | 536.8 | 36524 | 121165376 | 366780 / 71 | 267599242 |
+| [B before staging](../../reports/checks/20261228T085446063757Z/console.log) | 1130 | 453.1 | 147.5 | 511.3 | 36537 | 121234998 | 858600 / 81 | 267895497 |
+| [B final 1](../../reports/checks/20261228T085828851416Z/console.log) | 955 | 437.5 | 118.3 | 761.9 | 36537 | 121234998 | 858600 / 81 | 267904041 |
+| [B final 2](../../reports/checks/20261228T085935793807Z/console.log) | 1047 | 406.3 | 127.8 | 1063.6 | 36537 | 121234998 | 858600 / 81 | 267904057 |
+
+After filming, spreading sound preparation across the draw reduced
+the slowest equip tick from 15.50 ms to 5.36 and 5.09 ms. The motion,
+samples and cue timing are unchanged. GPU time rose in both repeats.
+Profile retained sound and feedback resources, measure transient
+allocations and repeat GPU checks with live playback before promotion.
+Keep this trial local and disabled by default.
+
+TerraForest contributors with OpenAI Codex authored the
+[stroke](../../addons/addon_character_calibration/anatomy/hatchet_stroke.gd)
+for the requested weighted one-handed swing. New original code is
+0BSD. Original motion, synthesized sounds and diagnostic recordings
+are CC0-1.0. The existing model and fitted grip are unchanged.
+
+## First-person punches
+
+**Local F4 study, 2026-12-28. Playtest pending.** In the standalone
+[yard](../../addons/addon_character_calibration/infected/README.md#first-person-handling)
+press F1 with empty hands in first person. Raise them with F if needed.
+Cycle F4 between movements. Face the approaching opponent without moving
+the mouse. Punch with the left button, shove with the right, and let him
+swipe back. T resets the encounter. Original remains the default.
+
+The player rejected the [forward guard](../../reports/checks/20261228T081210880723Z/handling.mp4)
+and reported that hits felt like misses in both directions. The original
+comparison moved aim with the opponent. At fixed aim the guard shifted
+a wrist 126–202 mm. A single knuckle test missed all three chest punches
+and A's head punch at 1.03 m. B and C awarded head contact on a chest
+attempt at 0.93 m.
+
+The [motion](../../addons/addon_character_calibration/anatomy/unarmed_study.gd)
+leaves the fitted pair untouched at rest, uses one right straight or palm
+shove and retracts earlier on contact. The [actor](../../addons/addon_character_calibration/infected/lab_actor.gd)
+tests the original melee reach with a jaw cutoff. A landed punch gets a
+shorter [joint response](../../addons/addon_character_calibration/infected/impact.gd).
+Contact has a sight tick and thump. Taking damage kicks the view, interrupts
+the resting pose and briefly tints the edges. No scripted damage or mouse
+input is used.
+
+* [Early review](../../reports/checks/20261228T083329664308Z/handling.jpg)
+  showed the fist still to the right. C struck a raised upper arm on the
+  second swing. The old assertion expecting another headshot failed.
+  The revised check requires that arm hit and the corresponding 5 HP.
+* [Hands](../../reports/checks/20261228T083749237164Z/hands.jpg) show the
+  unbent pair, fitted rest and right fist across five views.
+* [Revised contacts](../../reports/checks/20261228T083808126928Z/handling.jpg)
+  show two rows per style in F4 order, with the right wrist brought
+  closer to the sight and the open left hand kept back.
+* [B at fixed aim](../../reports/checks/20261228T083557334988Z/contact.mp4)
+  shows a punch, shove, return punch and incoming swipe. The four cues
+  follow ticks 59, 163, 256 and 286. The mixed replay verifies timing.
+  Device latency and subjective impact still need live review.
+
+Both [fixed-distance runs](../../tests/handling_study.gd) used three
+360-tick exchanges plus 24 attempts of 30 timed ticks each. Each style
+landed a head and torso punch at 0.68, 0.93 and 1.03 m, missed off-axis
+and at 1.67 m, and had zero measured wrist deviation at rest. The
+exchanges used 228 guarded movement steps and six route work units.
+Probes fell from 747 to 735. C ended at 83 HP after the arm hit.
+A and B ended at 76 HP. The player finished at 78 HP each time.
+
+Totals for 1800 measured ticks and 900 viewport samples. Times in ms.
+Net memory sums the six timed sections. Peak is process-wide. The
+meters record net changes. Transient allocation counts remain unknown.
+
+| Study | Million cycles | Thread CPU | View CPU | GPU | Draws | Primitives | Net bytes / objects | Peak bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| [Previous 1](../../reports/checks/20261228T082916838607Z/console.log) | 2276 | 859 | 261 | 2722 | 91703 | 306771766 | 94100 / 24 | 266088845 |
+| [Previous 2](../../reports/checks/20261228T083228539941Z/console.log) | 2682 | 1125 | 391 | 1908 | 91703 | 306771766 | 94100 / 24 | 266088829 |
+| [Revision 1](../../reports/checks/20261228T083421491225Z/console.log) | 2075 | 875 | 287 | 1987 | 91766 | 306894266 | 564652 / 24 | 266113582 |
+| [Revision 2](../../reports/checks/20261228T083648210652Z/console.log) | 2245 | 781 | 324 | 1591 | 91766 | 306894266 | 565420 / 24 | 266123178 |
+
+Keep the study uncommitted. Profile the first exchange's retained memory,
+cue setup and audio playback, then repeat matched measurements before
+promotion. These protected checks skip device playback. Original CC0-1.0
+motion, impact sounds and Godot captures by TerraForest contributors with
+OpenAI Codex. The linked local reports stay pinned through review.
+
 **Improved for the reproduced cases, 2026-12-21.** Local changes on
 `704fdda4`, pending user review. The reported symptoms were a wheel
 that changed field of view during gameplay and a mannequin that could

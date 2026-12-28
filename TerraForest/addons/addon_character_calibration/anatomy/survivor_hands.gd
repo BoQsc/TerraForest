@@ -12,6 +12,72 @@ var hatchet:=Hatchet.new()
 var shared_carry:=true
 var _layout:IndexFit.GripSkin
 var _standard:HandStandard
+var _guide:Mesh
+var _sliding:Rest
+
+# Give the wood room to run through a cupped hand. Work in the baked
+# power grip's original ring order, before its reflected copy. Thumb
+# split vertices share the exact final position and normal of their source.
+func sliding_grip()->Rest:
+	if _sliding:return _sliding
+	var closed:=hatchet.grip_mesh(current,null)
+	var arrays:=closed.surface_get_arrays(0)
+	var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+	var normals:PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
+	var axis:=Hatchet.Grip.seat().x
+	# Unlike the relaxed hand, the closed bake keeps the original index.
+	var first:=_layout.vertex_count-5*Rest.DIGIT
+	for digit in 5:
+		var previous:=Vector3.ZERO
+		var moved:=Vector3.ZERO
+		var angle:=0.
+		for k in Rest.SECTIONS.size():
+			var start:=first+digit*Rest.DIGIT+k*16
+			var count:=1 if k==15 else 16
+			var centre:=Vector3.ZERO
+			for j in count:centre+=points[start+j]
+			centre/=count
+			var t:float=Rest.SECTIONS[k]
+			var bend:=.165*smoothstep(.07,.31,t)+.47*smoothstep(.29,.54,t)+.21*smoothstep(.62,.84,t)
+			if digit==4:bend=-.28*smoothstep(.07,.63,t)
+			if k==0:moved=centre
+			else:moved+=Basis(axis,(angle+bend)*.5)*(centre-previous)
+			var rotate:=Basis(axis,bend)
+			for j in count:
+				points[start+j]=moved+rotate*(points[start+j]-centre)
+				normals[start+j]=rotate*normals[start+j]
+			previous=centre
+			angle=bend
+	var base:=first+5*Rest.DIGIT
+	for j in _layout.duplicates.size():
+		var source:=_layout.duplicates[j]
+		points[base+j]=points[source]
+		normals[base+j]=normals[source]
+	_sliding=Rest.new()
+	_sliding.right=_loosen(closed,points,normals)
+	_sliding.left=_loosen(shaft_guide(),Transform3D.FLIP_X*points,Transform3D.FLIP_X*normals)
+	return _sliding
+
+static func _loosen(source:Mesh,points:PackedVector3Array,normals:PackedVector3Array)->Mesh:
+	var shape:=[]
+	shape.resize(Mesh.ARRAY_MAX)
+	shape[Mesh.ARRAY_VERTEX]=points
+	shape[Mesh.ARRAY_NORMAL]=normals
+	var mesh:=ArrayMesh.new()
+	mesh.add_blend_shape("Feed")
+	mesh.blend_shape_mode=Mesh.BLEND_SHAPE_MODE_NORMALIZED
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,source.surface_get_arrays(0),[shape])
+	mesh.surface_set_material(0,source.surface_get_material(0))
+	return mesh
+
+# Close the support hand around a shaft with the fitted right grip's
+# exact palm atlas, split vertices, surface material and flex weights.
+func shaft_guide()->Mesh:
+	if not _guide:
+		var closed:=Rest.new()
+		closed.pair(hatchet.grip_mesh(current,null).duplicate(),null)
+		_guide=closed.left
+	return _guide
 
 # Both the shaft grip and intermediate poses use this survivor's originals.
 # Defer the fit until a presenter actually needs to pose an object.

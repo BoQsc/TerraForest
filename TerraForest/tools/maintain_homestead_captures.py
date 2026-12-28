@@ -168,6 +168,21 @@ PLAYER_LOGS = {
 }
 PLAYER_LOGS["game_session_controls"] += ("server_hud.jpg",)
 IMPACT_MEDIA = {"--civilian-poses": "poses.jpg", "--civilian-lab-film": "lab.mp4",
+                "--civilian-arc-film": "swings.mp4", "--civilian-arc-tools": "rack.mp4",
+                "--civilian-arc-sheet": "swings.jpg", "--civilian-arc-grip": "axe-grip.jpg",
+                "--civilian-haft-film": "haft.mp4", "--civilian-haft-sheet": "haft.jpg",
+                "--civilian-haft-grip": "hands-haft.jpg",
+                "--civilian-flow-film": "handling-flow.mp4", "--civilian-flow-sheet": "handling-flow.jpg",
+                "--civilian-drive-sheet": "pick-drive.jpg",
+                "--civilian-pick-film": "pickaxe.mp4", "--civilian-pick-sheet": "pickaxe.jpg",
+                "--civilian-pick-grip": "pick-grip.jpg", "--civilian-melee-sheet": "melee.jpg",
+                "--civilian-handling-film": "handling.mp4", "--civilian-handling-sheet": "handling.jpg",
+                "--civilian-handling-hands": "hands.jpg",
+                "--civilian-handling-contact": "contact.mp4",
+                "--civilian-hatchet-film": "hatchet.mp4", "--civilian-hatchet-sheet": "hatchet.jpg",
+                "--civilian-hatchet-grip": "grip.jpg",
+                "--civilian-hatchet-contact": "hatchet-contact.mp4",
+                "--civilian-hatchet-detail": "hatchet-detail.mp4",
                 "--civilian-turn-film": "turns.mp4",
                 "--civilian-weight-film": "weight.mp4",
                 "--civilian-weight-posture-sheet": "posture.jpg",
@@ -176,7 +191,8 @@ IMPACT_MEDIA = {"--civilian-poses": "poses.jpg", "--civilian-lab-film": "lab.mp4
                 "--civilian-force-film": "impacts.mp4", "--civilian-force-sheet": "impacts.jpg",
                 "--civilian-drag-hits": "drag-hits.mp4",
                 "--civilian-limp-hits": "limp-hits.mp4"}
-PLAYER_LOGS["infected_civilian"] = ("console.log", "engine.log") + (
+VOICE_MEDIA = ("zombie-a.mp4", "zombie-a.wav", "zombie-a.mp3")
+PLAYER_LOGS["infected_civilian"] = ("console.log", "engine.log") + VOICE_MEDIA + (
     "civilian.jpg", "drag.mp4", "encounter.mp4", "chase.jpg", *IMPACT_MEDIA.values())
 PLAYER_LOGS["player_view_selection"] += ("view-test.cfg",)
 PLAYER_LOGS["player_view_compare"] += ("original.jpg", "calibrated.jpg", "player.jpg")
@@ -322,6 +338,8 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
         if family == "infected_civilian" and "--civilian-chase" not in command:
             members = tuple(name for name in members if name != "chase.jpg")
         if family == "infected_civilian":
+            if "--civilian-voice-film" not in command:
+                members = tuple(name for name in members if name not in VOICE_MEDIA)
             members = tuple(name for name in members if all(
                 name != filename or flag in command for flag, filename in IMPACT_MEDIA.items()))
         if family == "character_calibration":

@@ -1,5 +1,53 @@
 # Character calibration source
 
+The F8 pickaxe downswing, shorter shoulder release, unopposed recovery,
+impact timing and `tests/pick_drive.gd` choreography are original TerraForest work with
+OpenAI Codex. The code is 0BSD and the motion is CC0-1.0. The lift,
+grip, tool and audio use existing project material.
+
+The revised first-person hatchet and pickaxe curves and the choreography
+in `tests/flow_study.gd` are original TerraForest work with OpenAI
+Codex (0BSD code and CC0-1.0 motion). They use the existing tool models,
+grip and sound data without bringing in external material.
+
+TerraForest contributors with OpenAI Codex authored the F8 pickaxe
+and axe performances, the finger motion in `anatomy/survivor_hands.gd`
+and the choreography in `tests/haft_study.gd`. Code including
+`anatomy/haft.gd` is 0BSD. Original pose and movement data is CC0-1.0.
+The existing power grip, axe model, pickaxe and audio are reused in
+place. No imported motion, meshes or recordings.
+
+The [F6 comparisons](infected/README.md#melee-swing-candidates) add
+original curves in `anatomy/swing_arc.gd`, a model built from original
+sections in `anatomy/long_axe.gd` and the performance in
+`tests/swing_study.gd`. TerraForest contributors with OpenAI Codex
+authored the code under 0BSD and the motion, geometry and finishes
+under CC0-1.0. Other tools, hands, stone and effects retain their
+existing terms. The two comparison movies use the project's local
+FFmpeg workflow. No external reference or motion data was imported.
+
+The [F1 pickaxe study](infected/README.md#two-handed-pickaxe) reuses the
+project's pickaxe, survivor grip, stone geometry, granite shader, fracture
+meshes, rush, pull and contact sounds under their existing terms. TerraForest
+contributors with OpenAI Codex wrote the motion, grip, stone fixture,
+in-engine effects and replay in `anatomy/pickaxe.gd`, `anatomy/pick_stone.gd`
+and `tests/pickaxe_study.gd`. New code is 0BSD. Original pose data,
+choreography and synthesized stone effects are CC0-1.0.
+
+The [F5 voice](infected/README.md#zombie-a-vocals) uses original
+nonverbal creature effects created with OpenAI Sound. See the
+[asset notice](infected/vocals/NOTICE.txt) for the CC0 dedication and
+[edit record](../../authoring/lab_survivor/vocals/source.json) for the
+prompt, master hashes and cut points. The emitter and checks are 0BSD.
+
+The [F1 hatchet impact study](infected/README.md#one-handed-hatchet)
+adds a short directional burst and a stain on the original pickup.
+TerraForest contributors with OpenAI Codex authored the effect for the
+player's request for visible contact. New code in `anatomy/hatchet_contact.gd`,
+`anatomy/hatchet_spray.gdshader` and `anatomy/hatchet_residue.gdshader`
+is 0BSD. Original particle shapes, motion, stain pattern and diagnostic
+captures are CC0-1.0. No external assets or textures were used.
+
 The [infected civilian](infected/README.md) uses the shared rig extracted from the
 existing study in `anatomy/human.gd` and defined in `anatomy/humanoid_57.gd`.
 TerraForest contributors with OpenAI Codex adapted the existing survivor,

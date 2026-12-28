@@ -26,6 +26,8 @@ var item:=0
 var elapsed:=0.
 var contact:=0.
 var duration:=0.
+var resisted := false
+var arc:RefCounted
 var active:bool:
 	get:return kind!=Action.NONE
 var _gesture:Mesh
@@ -66,6 +68,7 @@ func release()->void:
 
 func start(c:Node,point:bool,hold:=false)->void:
 	if active:return
+	resisted = false
 	item=c.held_item
 	_full_body=c.third and not c.body.local_view
 	var marks:Vector2
@@ -113,8 +116,8 @@ func cancel(c:Node,completed:=false)->void:
 	c.presentation.gesture=null
 	c.presentation.invalidate_pose()
 
-# Advance only from presented time. Do not feed the action into physics
-# samples, view transforms or previously recorded interpolation buffers.
+# One owner per action. The sliding pick advances with lab contact checks.
+# Other gestures advance on presentation. Neither changes recorded poses.
 func advance(c:Node,dt:float)->void:
 	elapsed+=dt
 	if _hold:elapsed=minf(elapsed,contact)
@@ -157,6 +160,9 @@ func wrist(base:Transform3D,beat:float,centre:Vector3,offset:Vector3)->Transform
 	if support:
 		target=support.wrist(base)
 		yaw=.26*support.weight
+	elif kind==Action.STRIKE and arc and arc.style:
+		target=arc.single(base,_bite,elapsed,contact,duration,resisted,item)
+		yaw=arc.yaw
 	elif kind==Action.STRIKE:target=_strike(base)
 	else:target=_point(base,beat)
 	var pivot:=centre-offset*.68
@@ -170,6 +176,10 @@ func wrist(base:Transform3D,beat:float,centre:Vector3,offset:Vector3)->Transform
 func _strike(base:Transform3D)->Transform3D:
 	var t:=elapsed/contact
 	var back:=(elapsed-contact)/(duration-contact)
+	# A confirmed blow checks the head briefly, then rejoins the same
+	# recovery. The contact clock and the next legal input never change.
+	if resisted and back>0.:
+		back *= smoothstep(.035,.31,back)
 	var load_amount:=smoothstep(0.,.61,t)
 	var x:=clampf((t-.61)/.39,0.,1.)
 	var drive:=x*x/.82 if x<.82 else 1.-(1.-x)*(1.-x)/.18

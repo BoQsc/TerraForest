@@ -19,8 +19,11 @@ the encounter. **Esc** pauses both actors.
 
 | While Zombie A is active | Effect |
 |---|---|
-| F, then left click with empty hands | Raise hands if lowered, aim at A and punch up close |
-| 2, then left click with the tool belt | Equip the hatchet and swing for a heavier hit |
+| F, then left click with empty hands | Raise hands if lowered, aim at A and punch within 1.40 m |
+| F4 between movements | Cycle [first-person handling](infected/README.md#first-person-handling) through A Responsive, B Grounded, C Heavy and Original |
+| F5 in the F1 encounter | Toggle [Zombie A's voice](infected/README.md#zombie-a-vocals). T restarts the exchange with the current setting |
+| Right click in A, B or C | With hands raised and empty, use the right palm to shove A in the chest during his windup |
+| 1–6, then left click with the tool belt | Strike within 1.81 m. Damaging blows and punches spray blood. Slot 2 in [B Grounded](infected/README.md#one-handed-hatchet) adds the dedicated hatchet stroke and a stained edge |
 | U / O / Backspace | Apply a light hit / stagger / fatal hit at any distance |
 | `[` / `]` | Injure his left / right leg. The second leg hit causes a fall |
 | `,` / `.` | Disable his left / right arm. Try it before the fall |
@@ -40,7 +43,24 @@ You always keep control of movement. A swipe costs 22 lab HP, a bite from
 a grab costs 36 and an ankle bite costs 16. His pace and windup vary
 between rounds. Use the same keys in
 either yard. For attended play, passing `-- --zombie-a` opens directly in
-the encounter. Add `--zombie-low` for the previous crouched stance and
+the encounter. Add `--grounded-voice` to start paused in first person
+with empty hands, B Grounded and vocals on. Click to begin. This preset
+only applies to the attended session. Add `--pickaxe` to those two
+arguments to start at the [granite sample](infected/README.md#two-handed-pickaxe)
+with slot 1 equipped, Heave selected and the F8 sliding grip active.
+Swing into clear air to try the [shorter downswing and follow-through](../../issues/h01-world-controls/README.md#pickaxe-downswing).
+Break the stone with two left clicks, then press
+**T** to face Zombie A with the same right-handed grip.
+For [swing comparisons](infected/README.md#melee-swing-candidates) use
+**F6** to cycle Heave, Overhead and Original. **F7** switches
+between a lab-only long axe and the hatchet. Use **F8** to try
+the [sliding grip](infected/README.md#sliding-grip) on **1** or the
+long axe. Compare **2** hatchet and **6** torch with **F6** independently.
+Add `--hand-tools` to `--zombie-a --grounded-voice` to start paused
+on the hatchet with Heave selected and the sliding grip ready on both
+long tools. The torch starts on Heave and remembers its own F6 selection
+during the trial. The `--pickaxe` preset takes precedence when supplied.
+Add `--zombie-low` for the previous crouched stance and
 damage, `--zombie-light` for the faster opponent or `--zombie-classic`
 for the original single-swipe opponent.
 
