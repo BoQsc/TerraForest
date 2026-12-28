@@ -72,6 +72,12 @@ func check_stencil_handoff(saved:PackedByteArray)->void:
 	var field:RefCounted=ClassDB.instantiate("TerrainCore")
 	field.execute(Codec.command(6,[1703,3]))
 	var prior:int=field.field_patch_state().revision
+	# This reader covers the donor only through its halo. Its revision
+	# predates the write, so choosing it over a full owner must fail.
+	var neighbor:=Rect2i(80,96,16,16)
+	var previous:RefCounted=field.capture_edit_field(neighbor,prior,0)
+	check(previous!=null,"older neighboring terrain reader captured")
+	if previous==null:return
 	var roof:=Vector3(101,232,101)
 	var receipt:Dictionary=field.execute_edit_with_writes(Codec.brush(roof,roof,2,0,true,1))
 	var rev:int=field.field_patch_state().revision
@@ -82,7 +88,7 @@ func check_stencil_handoff(saved:PackedByteArray)->void:
 	var area:=AABB(Vector3(101,201,101),Vector3.ONE)
 	var catalog:PackedByteArray=ClassDB.instantiate("NativeLakeCatalog").encode([])
 	var reference:=PackedByteArray()
-	for ticket:int in [22,21]:
+	for ticket:int in [22,21,23]:
 		var store:RefCounted=ClassDB.instantiate("NativeRegionalWater")
 		check(store.restore_snapshot(saved),"restored donor has a committed contact profile")
 		for attempt in 64:
@@ -93,11 +99,18 @@ func check_stencil_handoff(saved:PackedByteArray)->void:
 		var transaction:RefCounted=store.capture_local_edit(false,[area])
 		check(transaction!=null,"pending wet replacement captures the old occupancy revision")
 		if transaction==null:return
-		check(transaction.set_field([{"core":reader,"bounds":rect}],AABB(Vector3(88,184,88),Vector3(32,48,32)),{},rev,0),"immutable contact field admitted")
+		var groups:=[{"core":reader,"bounds":rect}]
+		var hulls:={}
+		if ticket==23:
+			groups.push_front({"core":previous,"bounds":neighbor})
+			hulls[Vector3i(25,50,25)]=[]
+		check(transaction.set_field(groups,AABB(Vector3(88,184,88),Vector3(32,48,32)),hulls,rev,0),"immutable contact field admitted")
 		transaction.set_terrain_writes([receipt.writes],prior,ticket)
 		transaction.prepare([])
 		store.settle_after_edit(area)
 		var result:Dictionary=store.accept_local_edit(transaction)
+		if ticket==23:
+			check(result.get("ok",false) and result.get("occupancy_regions",0)>0,"complete owner takes precedence over an earlier halo with no structure hulls")
 		check(result.get("unchanged_contact_bricks",-1)==(1 if ticket==21 else 0),"only the ticket that invalidated the donor may reuse its unaffected contact stencil")
 		if result.has("batch"):store.commit_mesh_batch(result.batch)
 		var encoded:PackedByteArray=store.capture_snapshot(catalog)
