@@ -1,27 +1,8 @@
 # SPDX-License-Identifier: 0BSD
 # Local fitting rig. Author in metres with +Y up, looking along -Z.
-extends Skeleton3D
+extends "humanoid_57.gd"
 
-const LIBRARY := "res://.build/survivor-study.res"
-const DIGITS := ["Index", "Middle", "Ring", "Little"]
-# The visible finger roots sit beyond the metacarpal heads. The fingers
-# bend inside the hand, with the skin between two rays shared by both.
-const ROOTS := [Vector3(-.029,.093,-.001), Vector3(-.008,.096,.0005),
-	Vector3(.012,.092,-.002), Vector3(.030,.086,-.006)]
-const MCP := [Vector3(-.028,.081,-.001), Vector3(-.008,.083,.0005),
-	Vector3(.011,.079,-.0015), Vector3(.028,.075,-.005)]
-const LENGTHS := [.083, .089, .084, .069]
-const FAN := [-.004,-.001,.001,.0035]
-const THUMB := [Vector3(-.032,.036,-.006), Vector3(-.056,.067,-.018), Vector3(-.068,.089,-.027)]
-const SHOULDER := Vector3(.204,1.45,0.)
-# In the second clay study the arm roots move inward. All offsets distal
-# to the shoulder stay in local bone space, including the finger bases.
-const INSET := .024
-const ELBOW := Vector3(.504,1.45,0.)
-const WRIST := Vector3(.764,1.45,0.)
-
-var joints := {}
-var origins := {}
+var LIBRARY:=preload("../mannequin.gd").survivor_path()
 var geometry := ArrayMesh.new()
 var upper_body:ArrayMesh
 var narrow_girdle:=false
@@ -32,60 +13,8 @@ var blended_count := 0
 var influences := PackedInt32Array()
 var _angles := {}
 
-func _joint(label:String, parent:String, point:Vector3) -> void:
-	var id:=add_bone(label)
-	joints[label]=id
-	origins[label]=point
-	var offset:=point
-	if parent!="":
-		set_bone_parent(id,joints[parent])
-		offset-=origins[parent]
-	set_bone_rest(id,Transform3D(Basis.IDENTITY,offset))
-
-static func lateral(p:Vector3,s:float) -> Vector3:
-	return Vector3(s*p.x,p.y,p.z)
-
-# Use right-hand coordinates on both sides. Local +Y runs toward the
-# fingers and +Z is dorsal. Both thumbs must point toward world -Z.
-static func hand_point(p:Vector3,s:float) -> Vector3:
-	return lateral(WRIST+Vector3(p.y,p.z,0.),s)+Vector3.BACK*p.x
-
-static func _ray(digit:int,t:float) -> Vector3:
-	# Subtle inward turn of the distal phalanges even at full extension.
-	return ROOTS[digit]+Vector3(FAN[digit]*t*(1.4-.4*t),LENGTHS[digit]*t,
-		-.0015*t-.002*t*t-.0008*digit*t)
-
 func _bones() -> void:
-	_joint("Root","",Vector3.ZERO)
-	_joint("Pelvis","Root",Vector3(0,.98,0))
-	_joint("Lumbar","Pelvis",Vector3(0,1.064,.014))
-	_joint("Spine","Lumbar",Vector3(0,1.205,.014))
-	_joint("Chest","Spine",Vector3(0,1.335,.020))
-	_joint("Neck","Chest",Vector3(0,1.495,.014))
-	_joint("Head","Neck",Vector3(0,1.593,.006))
-	for s in [-1.,1.]:
-		var tag:="_L" if s<0 else "_R"
-		_joint("Clavicle"+tag,"Chest",Vector3(.034*s,1.449,-.064))
-		_joint("UpperArm"+tag,"Clavicle"+tag,lateral(SHOULDER,s))
-		_joint("Deltoid"+tag,"Clavicle"+tag,lateral(SHOULDER,s))
-		_joint("Forearm"+tag,"UpperArm"+tag,lateral(ELBOW,s))
-		_joint("Twist"+tag,"Forearm"+tag,lateral(ELBOW.lerp(WRIST,.46),s))
-		_joint("Hand"+tag,"Twist"+tag,lateral(WRIST,s))
-		for digit in 5:
-			var base:String=DIGITS[digit] if digit<4 else "Thumb"
-			var parent:="Hand"+tag
-			for i in 3:
-				var p:Vector3=THUMB[i]
-				if digit<4:
-					p=MCP[digit] if i==0 else _ray(digit,[0.,.421,.718][i])
-				var label:=base+str(i+1)+tag
-				_joint(label,parent,hand_point(p,s))
-				parent=label
-		_joint("Thigh"+tag,"Pelvis",Vector3(s*.098,.98,0))
-		_joint("Shin"+tag,"Thigh"+tag,Vector3(s*.103,.53,-.014))
-		_joint("Foot"+tag,"Shin"+tag,Vector3(s*.108,.09,0))
-		_joint("Toe"+tag,"Foot"+tag,Vector3(s*.108,.031,-.108))
-	reset_bone_poses()
+	build_profile()
 	influences.resize(get_bone_count())
 
 func _angle(label:String,axis:Vector3,degrees:float) -> void:
@@ -146,6 +75,41 @@ func set_stance(amount:float,close_hand:=0.) -> void:
 func joint_position(label:String) -> Vector3:
 	return get_bone_global_pose(joints[label]).origin
 
+# Spawn a controller-free actor from the built archetype. Only the bind,
+# mesh and materials are shared. Never duplicate a live player's hierarchy
+# (cameras, input, grips, hidden limbs or the current animation state).
+func instantiate_actor() -> Skeleton3D:
+	if not body.skin or not has_node("Eyes"):return null
+	var actor := preload("humanoid_57.gd").new()
+	actor.build_profile()
+	if not validate_skin(actor,body.skin).is_empty():
+		actor.free()
+		return null
+	for id in _angles:actor.set_bone_pose_rotation(id,_angles[id])
+	for source in get_children():
+		if not source is MeshInstance3D or source.skin!=body.skin:continue
+		var part := MeshInstance3D.new()
+		part.name = source.name
+		part.mesh = source.mesh
+		part.skin = body.skin
+		part.skeleton = NodePath("..")
+		part.custom_aabb = source.custom_aabb
+		actor.add_child(part)
+	var eyes := BoneAttachment3D.new()
+	eyes.name = "Eyes"
+	actor.add_child(eyes)
+	eyes.bone_idx = actor.joints.Head
+	for source in $Eyes.get_children():
+		if not source is MeshInstance3D:continue
+		var part := MeshInstance3D.new()
+		part.name = source.name
+		part.mesh = source.mesh
+		part.transform = source.transform
+		if source.name!=&"Cap":
+			part.set_instance_shader_parameter(&"eye_pose",source.get_instance_shader_parameter(&"eye_pose"))
+		eyes.add_child(part)
+	return actor
+
 func fit_girdle(narrow:bool)->void:
 	if narrow==narrow_girdle:return
 	_skins[narrow_girdle]=body.skin
@@ -170,7 +134,7 @@ func build() -> bool:
 		var mesh:=library.get_item_mesh(library.find_item_by_name(label)) as ArrayMesh
 		for surface in mesh.get_surface_count():
 			if mesh.surface_get_name(surface)!="Cap":_surface(label,mesh,surface)
-	if geometry.get_surface_count()!=11:return false
+	if _surface_count()!=11:return false
 	_digits.clear()
 	_thumb.clear()
 	_indices.clear()
@@ -365,10 +329,19 @@ func _surface(label:String,mesh:ArrayMesh,surface:int) -> void:
 	arrays[Mesh.ARRAY_NORMAL]=normals
 	arrays[Mesh.ARRAY_BONES]=_indices
 	arrays[Mesh.ARRAY_WEIGHTS]=_weights
-	var index:=geometry.get_surface_count()
-	geometry.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{},flags)
-	geometry.surface_set_name(index,label+"_"+str(surface))
-	geometry.surface_set_material(index,mat)
+	var target:=_skin_group(label)
+	var index:=target.get_surface_count()
+	target.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{},flags)
+	target.surface_set_name(index,label+"_"+str(surface))
+	target.surface_set_material(index,mat)
+
+# The studio draws everything together. The playable skin can mask the
+# head, sleeves and hands independently for the foreground camera.
+func _skin_group(_label:String) -> ArrayMesh:
+	return geometry
+
+func _surface_count() -> int:
+	return geometry.get_surface_count()
 
 var _portrait_shader:Shader
 var _detail:Texture2D

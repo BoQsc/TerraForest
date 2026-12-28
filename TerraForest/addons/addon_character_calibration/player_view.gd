@@ -47,7 +47,7 @@ func configure_stair_entry(resolve:Callable) -> void:
 # Optional render interface. Only the local study arms and their attachments
 # can use foreground depth. The standing witness, legs and world use normal depth.
 func first_person_parts() -> Array:
-    if custom or body.survivor_library!=Figure.STUDY:return []
+    if custom or not body.uses_current_survivor():return []
     var p:=body.parts
     return [p.UpperArmL,p.UpperArmR,p.ForearmL,p.ForearmR,p.HandL,p.HandR]
 
@@ -68,7 +68,7 @@ func hold_item(id:int,model:Mesh=null,span_in_hand:=0.,verb:="") -> void:
         body.parts.HandR.add_child(held_visual)
     # Keep the hidden attachment's surfaces available for foreground depth to
     # restore. Clearing its mesh first strands the previous item's overrides.
-    if model!=null or not OS.get_cmdline_user_args().has("--rest-grip"):
+    if model!=null or not (study_hands and body.survivor_library==Figure.CURRENT or OS.get_cmdline_user_args().has("--rest-grip")):
         held_visual.mesh=model
     if model!=null:
         var bounds:=model.get_aabb()
@@ -153,7 +153,8 @@ func change_model(use_human:bool) -> bool:
     if _world_actions:_world_actions.cancel()
     if custom or not body.use_survivor(use_human):return false
     survivor=use_human
-    if body.survivor_library==Figure.STUDY:
+    if body.uses_current_survivor():
+        if use_human and body.survivor_library==Figure.CURRENT:body.enable_neck_motion()
         if use_human and not study_hands:
             study_hands=load("res://addons/addon_character_calibration/anatomy/survivor_hands.gd").new(body)
             body.traversal=load("res://addons/addon_character_calibration/anatomy/traversal.gd").new()

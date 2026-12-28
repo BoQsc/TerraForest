@@ -1,3 +1,5 @@
+[Zombie A ground contact](zombie-a-ground-contact/README.md) - Both lab falls settle with corrected knee limits. The prone boot check passes. Clothing and hand contact remain under review.
+
 [Survivor walking in TerraForest](h01-world-controls/README.md#survivor-walking-in-terraforest) · World travel speeds preserved. Walk and crouch animation match the lab. Check third-person foot sliding in play.
 
 [Lab stairs and held tools](h01-world-controls/README.md#diagonal-stair-entry-and-held-tools) · W clears the exposed exterior stairs in a read-only Last World replay. Diagonal cottage entry and sustained chopping and digging also pass.

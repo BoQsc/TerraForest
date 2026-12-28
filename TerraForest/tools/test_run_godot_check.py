@@ -10,6 +10,65 @@ from run_godot_check import survivor_study_bake, arm_studio_bytes, loading_exper
 
 
 class CheckLauncherTests(unittest.TestCase):
+    def test_infected_civilian_storage_scope(self):
+        from run_godot_check import infected_civilian_check
+        cmd = ["godot", "--script", "res://tests/infected_civilian.gd", "--", "--temporary",
+               "--check-evidence-dir=a", "--isolated-render"]
+        allowed = dict(LIMITS, scratch=2571842061, reports=4335192426 + 4 * 2**20)
+        for mode, kib in (("--civilian-control", 96), ("--civilian-a", 96), ("--civilian-preview", 448),
+                          ("--civilian-motion", 1504)):
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]), allowed)
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+        for mode, kib in (("--civilian-before", 96), ("--civilian-actions", 96), ("--civilian-encounter", 2656),
+                          ("--civilian-chase", 320)):
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, scratch=2578364378, reports=4339074119 + 8 * 2**20))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-preview"]))
+        for mode, kib in (("--civilian-impact-control", 96), ("--civilian-impact", 96),
+                          ("--civilian-lab-control", 96), ("--civilian-lab", 96), ("--civilian-lab-film", 2400),
+                          ("--civilian-poses", 512), ("--civilian-drag-hits", 2656), ("--civilian-limp-hits", 2656)):
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, scratch=2578364378, reports=4346392306 + 12 * 2**20))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-actions"]))
+        for mode, kib in (("--civilian-weight-before", 96), ("--civilian-weight", 96),
+                          ("--civilian-weight-film", 2400), ("--civilian-weight-posture-before", 96),
+                          ("--civilian-weight-posture", 96), ("--civilian-weight-posture-sheet", 352),
+                          ("--civilian-weight-posture-pair", 352)):
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, scratch=2578364378, reports=4372829036 + 4 * 2**20))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-force"]))
+        for mode, kib in (("--civilian-force-before", 96), ("--civilian-force", 96),
+                          ("--civilian-force-film", 2400), ("--civilian-force-sheet", 544), ("--civilian-force-lab", 96)):
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, scratch=2578364378, reports=4364652316 + 8 * 2**20))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-limbs"]))
+        for mode, kib in (("--civilian-limb-before", 96), ("--civilian-limbs", 96),
+                          ("--civilian-limb-film", 2400), ("--civilian-limb-sheet", 544), ("--civilian-limb-lab", 96)):
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, scratch=2578364378, reports=4361034154 + 6 * 2**20))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-turns"]))
+        for mode, kib in (("--civilian-turn-before", 96), ("--civilian-turns", 96), ("--civilian-turn-film", 2400)):
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, scratch=2578364378, reports=4358477552 + 4 * 2**20))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-lab"]))
+        for bad in (cmd[:-1], ["--headless"] + cmd, cmd + ["--civilian-control"],
+                    cmd + ["--extra"], cmd[0:2] + ["res://tests/other.gd"] + cmd[3:]):
+            self.assertFalse(infected_civilian_check(bad + ["--civilian-a"]))
+            self.assertIsNone(loading_experiment_limits(bad + ["--civilian-a"]))
+
     def test_stair_replay(self):
         from run_godot_check import world_hands_check
         base = ["godot", "--script", "res://tests/world_player_actions.gd", "--", "--temporary",

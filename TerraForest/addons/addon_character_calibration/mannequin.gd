@@ -59,15 +59,17 @@ var carry_pose:RefCounted:
 var _open_hand:Mesh
 var _closed_hand:Mesh
 const SURVIVOR:="res://addons/addon_character_calibration/survivor.res"
+const CURRENT:="res://addons/addon_character_calibration/anatomy/survivor.res"
+# Only explicit authoring checks may select the local bake.
 const STUDY:="res://.build/survivor-study.res"
 var survivor_library:=SURVIVOR
 var _tailored_arms:=false
 var _relaxed_hands:=false
 var _trousers:=false
 var plant_boots:=false
-const STUDY_TROUSERS:="res://authoring/lab_survivor/lower.gdshader"
+const STUDY_TROUSERS:="res://addons/addon_character_calibration/anatomy/lower.gdshader"
 var _study_cloth:ShaderMaterial
-const STUDY_JOINT:="res://authoring/lab_survivor/joint.gdshader"
+const STUDY_JOINT:="res://addons/addon_character_calibration/anatomy/joint.gdshader"
 var _view_sleeve:=false
 var crouch_pose:RefCounted
 var traversal:RefCounted
@@ -230,6 +232,16 @@ func advance_eyes(dt:float,target:Vector2,distance:=2.5) -> void:
 # The socket is fixed in the right palm. Its local X follows a tool shaft.
 const SOCKET:=Vector3(0,.086,.023)
 
+static func survivor_path() -> String:
+    # Production uses the packaged library even if a stale development bake exists.
+    var args:=OS.get_cmdline_user_args()
+    if "--temporary" in args and ("--study-survivor" in args or "--lab-study-survivor" in args) and ResourceLoader.exists(STUDY):
+        return STUDY
+    return CURRENT
+
+func uses_current_survivor() -> bool:
+    return survivor_library==CURRENT or survivor_library==STUDY
+
 # Only change the surfaces. Attachment nodes, the held mesh, joint frames and
 # the last two interpolated poses all stay in place, even halfway up a ladder.
 func use_survivor(enabled:bool) -> bool:
@@ -263,9 +275,9 @@ func _set_survivor_surfaces(enabled:bool,reference_parts:Dictionary) -> bool:
         # Old study bakes embed the earlier joint shader. Refresh it in
         # memory once, retaining the shared material and draw batching.
         # Only the player's instance supplies a nonzero sleeve offset.
-        if survivor_library==STUDY and FileAccess.file_exists(STUDY_JOINT):
+        if uses_current_survivor():
             var joint:Shader=models.UpperArmR.surface_get_material(0).shader
-            var source:=FileAccess.get_file_as_string(STUDY_JOINT)
+            var source:String=load(STUDY_JOINT).code
             if joint.code!=source:joint.code=source
             _view_sleeve=true
         _left_eye=_attach_eye(models,"EyeL",1)
@@ -293,16 +305,13 @@ func _set_survivor_surfaces(enabled:bool,reference_parts:Dictionary) -> bool:
 func _fit_study_cloth() -> void:
     if not parts.has("Pelvis"):return
     var pelvis:MeshInstance3D=parts.Pelvis
-    if not (study_gait and human and _trousers and survivor_library==STUDY):
+    if not (study_gait and human and _trousers and uses_current_survivor()):
         if _study_cloth:pelvis.material_override=null
         return
     if not _study_cloth:
-        if not FileAccess.file_exists(STUDY_TROUSERS):return
         var source:=pelvis.mesh.surface_get_material(0) as ShaderMaterial
-        var shader:=Shader.new()
-        shader.code=FileAccess.get_file_as_string(STUDY_TROUSERS)
         _study_cloth=ShaderMaterial.new()
-        _study_cloth.shader=shader
+        _study_cloth.shader=load(STUDY_TROUSERS)
         for param in [&"fabric",&"roughness"]:
             _study_cloth.set_shader_parameter(param,source.get_shader_parameter(param))
     pelvis.material_override=_study_cloth

@@ -11,7 +11,7 @@ const Bench = preload("bench.gd")
 @export var comparison_scene:PackedScene
 ## Inspect the local authoring bake on both the player and the reference.
 @export var survivor_study:=false
-## Standalone lab visits use the latest local human when available.
+## Standalone lab visits use the same packaged human as the world.
 ## Embedded fixtures choose their own reference via survivor_study.
 @export var prefer_local_survivor:=true
 @export var study_gait:=false
@@ -98,11 +98,11 @@ func _ready() -> void:
     course.stair_layer=1 << (stair_support_layer-1)
     course.build(comparison_scene)
     var standalone:=get_tree().current_scene==self
-    if course.witness!=null and (survivor_study or (standalone and prefer_local_survivor)):
-        if ResourceLoader.exists(course.witness.STUDY):
-            course.witness.survivor_library=course.witness.STUDY
-        elif survivor_study:
-            push_warning("Missing lab survivor study. Using the installed survivor.")
+    if standalone and prefer_local_survivor:
+        survivor_study=true
+        study_gait=true
+    if course.witness!=null and survivor_study:
+        course.witness.survivor_library=course.witness.survivor_path()
     bench.name = "BlockBench"
     add_child(bench)
     bench.stair_layer=course.stair_layer
@@ -113,7 +113,7 @@ func _ready() -> void:
     _sync_stair_mask()
     interactive = not _headless and standalone
     # First visit to the playable yard. A saved choice wins on later mounts.
-    if interactive:character.survivor=true
+    if interactive or (standalone and prefer_local_survivor):character.survivor=true
     character.mount(player, interactive, 1, course.witness)
     if survivor_study:
         character.step_provider=course.place_feet
@@ -151,7 +151,7 @@ func _ready() -> void:
 func refresh_readouts() -> void:
     var station := zone()
     var model:="H01"
-    if character.survivor:model="Study survivor" if character.study_hands else "Installed survivor"
+    if character.survivor:model="Survivor" if character.study_hands else "Previous survivor"
     var info := "%d  %s     %s     %s     Eye %.2f m     FOV %.0f°" % [(station+1)%10, S.STATIONS[station], model, player.backend, eye_actual, view.fov]
     if meter and probe.has("range_m"):
         info += "     Range %.2f m     Slope %.1f°" % [probe.range_m, probe.incline_deg]

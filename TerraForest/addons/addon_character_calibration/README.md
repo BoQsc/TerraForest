@@ -6,11 +6,47 @@ the same [player scene](player_view.tscn). Change the character, motor or
 view there to update both. The yard contains the course, meter and bench.
 The Windows preset excludes those fixtures and includes the player.
 
-The interactive yard starts with the human survivor unless you have a
-saved model preference. Both standalone yards prefer the local study
-survivor when [the study bake](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear)
-is present. The HUD identifies the active survivor. Clear **Prefer Local
-Survivor** on the ordinary yard for an installed-model comparison.
+Press **F1** in either standalone yard for [Zombie A](infected/README.md).
+The encounter starts in the open lane facing the infected civilian.
+Watch him turn into the approach, then sidestep his swipe. A can finish
+the swing through a single punch. Land two quick punches to the head
+or use the hatchet to stagger him. Two punches to the same leg or one
+chop injure it. A second leg injury brings him down. Stay clear
+of his head as he drags himself within ankle-biting range. The HUD
+reports distance, state, your lab health and his. Press **T** to reset
+or **F1** to go back to your station. Visiting another station also ends
+the encounter. **Esc** pauses both actors.
+
+| While Zombie A is active | Effect |
+|---|---|
+| F, then left click with empty hands | Raise hands if lowered, aim at A and punch up close |
+| 2, then left click with the tool belt | Equip the hatchet and swing for a heavier hit |
+| U / O / Backspace | Apply a light hit / stagger / fatal hit at any distance |
+| `[` / `]` | Injure his left / right leg. The second leg hit causes a fall |
+| `,` / `.` | Disable his left / right arm. Try it before the fall |
+| V / H | Switch perspective / hide or show the lab readout |
+
+Use the survivor for melee. Try a straight to the head, then swing
+the hatchet low or across one shoulder. Sidestep through the windup
+to change the angle. A fatal hit transfers momentum to a jointed body.
+Reach it again with the hatchet to move it. The remote reaction keys
+work with either player model. Compare Backspace during a chase with
+Backspace during a crawl. Neither combatant loses inventory or health
+in a saved world.
+
+Watch his right shoulder for a swipe. Both hands coming up together
+signal a grab. Back away before he bites, or strike him during the catch.
+You always keep control of movement. A swipe costs 22 lab HP, a bite from
+a grab costs 36 and an ankle bite costs 16. His pace and windup vary
+between rounds. Use the same keys in
+either yard. For attended play, passing `-- --zombie-a` opens directly in
+the encounter. Add `--zombie-low` for the previous crouched stance and
+damage, `--zombie-light` for the faster opponent or `--zombie-classic`
+for the original single-swipe opponent.
+
+The standalone yard uses the [packaged survivor](anatomy/survivor.res)
+and respects saved player preferences. The F1 encounter only affects
+this visit. The original world selection stays in place.
 Press **P** to compare the human and the original
 H01 mannequin in place. At station **1** the human also stands to the
 left of H01 while selected. **V** shows the back of the character and

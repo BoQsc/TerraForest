@@ -23,7 +23,48 @@ from development_storage import admit, register_worlds, LIMITS
 from maintain_homestead_captures import fixed_simulation_check, gait_frame_check, vehicle_view_check
 
 
+ENCOUNTER_MODES = ("--civilian-before", "--civilian-actions", "--civilian-encounter", "--civilian-chase")
+IMPACT_FILMS = ("--civilian-drag-hits", "--civilian-limp-hits", "--civilian-lab-film")
+IMPACT_MODES = ("--civilian-impact-control", "--civilian-impact", "--civilian-poses",
+                "--civilian-lab-control", "--civilian-lab", *IMPACT_FILMS)
+TURN_MODES = ("--civilian-turn-before", "--civilian-turns", "--civilian-turn-film")
+LIMB_MODES = ("--civilian-limb-before", "--civilian-limbs", "--civilian-limb-film",
+              "--civilian-limb-sheet", "--civilian-limb-lab")
+FORCE_MODES = ("--civilian-force-before", "--civilian-force", "--civilian-force-film",
+               "--civilian-force-sheet", "--civilian-force-lab")
+WEIGHT_MODES = ("--civilian-weight-before", "--civilian-weight", "--civilian-weight-film",
+                "--civilian-weight-posture-before", "--civilian-weight-posture", "--civilian-weight-posture-sheet",
+                "--civilian-weight-posture-pair")
+
+
+def infected_civilian_check(command):
+    if not temporary_player_check(command, "res://tests/infected_civilian.gd") or "--" not in command:
+        return False
+    engine, args = command[:command.index("--")], command[command.index("--") + 1:]
+    modes = [a for a in args if not a.startswith(("--world-slot=", "--derived-cache=", "--check-evidence-dir="))]
+    return ("--headless" not in engine and "--gpu-profile" not in command and len(modes) == 3
+            and set(modes) in ({"--temporary", "--isolated-render", mode}
+                               for mode in ("--civilian-control", "--civilian-a", "--civilian-preview",
+                                            "--civilian-motion", *ENCOUNTER_MODES, *IMPACT_MODES, *TURN_MODES,
+                                            *LIMB_MODES, *FORCE_MODES, *WEIGHT_MODES)))
+
+
 def loading_experiment_limits(command):
+    if infected_civilian_check(command):
+        if any(mode in command for mode in WEIGHT_MODES):
+            return dict(LIMITS, scratch=2578364378, reports=4372829036 + 4 * 2**20)
+        if any(mode in command for mode in FORCE_MODES):
+            return dict(LIMITS, scratch=2578364378, reports=4364652316 + 8 * 2**20)
+        if any(mode in command for mode in LIMB_MODES):
+            return dict(LIMITS, scratch=2578364378, reports=4361034154 + 6 * 2**20)
+        if any(mode in command for mode in TURN_MODES):
+            return dict(LIMITS, scratch=2578364378, reports=4358477552 + 4 * 2**20)
+        if any(mode in command for mode in IMPACT_MODES):
+            return dict(LIMITS, scratch=2578364378, reports=4346392306 + 12 * 2**20)
+        if any(mode in command for mode in ENCOUNTER_MODES):
+            return dict(LIMITS, scratch=2578364378, reports=4339074119 + 8 * 2**20)
+        # Approved 4 MiB cumulative report allowance, no scratch growth.
+        return dict(LIMITS, scratch=2571842061, reports=4335192426 + 4 * 2**20)
     if world_hands_check(command):
         if "--grip-review" in command:
             # One approval for the entire multi-item comparison, controls included.
@@ -549,6 +590,25 @@ def survivor_study_bake(command):
 
 
 def planned_report_bytes(command):
+    if infected_civilian_check(command):
+        if "--civilian-weight-posture-sheet" in command or "--civilian-weight-posture-pair" in command:
+            return (256 + 96) * 1024
+        if "--civilian-limb-sheet" in command or "--civilian-force-sheet" in command:
+            return (448 + 96) * 1024
+        if any(mode in command for mode in ("--civilian-lab-film", "--civilian-turn-film",
+                                            "--civilian-limb-film", "--civilian-force-film", "--civilian-weight-film")):
+            return (2304 + 96) * 1024
+        if any(mode in command for mode in IMPACT_FILMS):
+            return (2560 + 96) * 1024
+        if "--civilian-poses" in command:
+            return (416 + 96) * 1024
+        if "--civilian-chase" in command:
+            return (224 + 96) * 1024
+        if "--civilian-encounter" in command:
+            return (2560 + 96) * 1024
+        if "--civilian-motion" in command:
+            return (1408 + 96) * 1024
+        return (448 if "--civilian-preview" in command else 96) * 1024
     if world_hands_check(command):
         return 512 * 1024
     if third_actions_check(command):
@@ -958,6 +1018,10 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                 if mouse_log_check(command) or in_memory_cover_check(command) or ("--headless" in command and any(test in command for test in PLAYER_LOG_CHECKS)):
                     world_bytes = 0
                 extra = {"scratch_bytes": 17 * 2**20} if "--blackridge-store-check" in command else {}
+                if "res://tests/infected_civilian.gd" in command:
+                    if not infected_civilian_check(command):
+                        raise ValueError("Infected civilian requires one isolated temporary mode")
+                    world_bytes = 0
                 if "--world-hands" in command or "res://tests/world_player_actions.gd" in command:
                     if not world_hands_check(command):
                         raise ValueError("World hands require a temporary isolated gameplay replay or a log-only control")
@@ -1252,10 +1316,12 @@ def main(argv=None):
                     ("--view-batch-lab", "--view-batch-images", "--spacing-lab", "--intent-lab")))
             or args.test in {"build_stamp", "hud_packages", "player_survival_ui", "play_spikes",
                              "item_presentation", "item_hold_integration"}
+            or infected_civilian_check(command)
             or (args.test == "player_navigation" and "--quit-feedback" in command)):
         from maintain_homestead_captures import maintain
         try:
-            details["capture_retention_after"] = maintain(apply=True, only_family=args.test)
+            details["capture_retention_after"] = maintain(apply=True, only_family=args.test,
+                                                          player_logs=infected_civilian_check(command))
         except (OSError, ValueError) as error:
             details["capture_retention_after"] = {"pending": True, "reason": str(error)}
         manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")

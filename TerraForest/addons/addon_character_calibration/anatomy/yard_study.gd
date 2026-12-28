@@ -12,11 +12,27 @@ var belt:CanvasLayer
 var supplies:=false
 var _tools_slot:=9
 var _supplies_slot:=0
+var infected
+var resistant_zombie := true
+var upright_zombie := true
+var _bench_before := false
+var _round_pending := false
 
 func _ready()->void:
 	super._ready()
 	if study_gait:body.crouch_pose=preload("crouch.gd").new(body.parts)
 	if interactive:mount_belt()
+	if interactive and "--zombie-a" in OS.get_cmdline_user_args():
+		# Enter the same F1 encounter without changing saved player preferences.
+		character.settings_path = ""
+		if not body.human and character.change_model(true):_show_survivor()
+		character.hands = true
+		command(KEY_F1)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		if infected:
+			print("Zombie A lab ready, state=",infected.STATES[infected.state]," HP=",infected.hp)
+		return
 
 func mount_belt()->void:
 	if belt or not ResourceLoader.exists("res://addons/addon_player_hud/toolbelt.gd") \
@@ -129,11 +145,13 @@ func third_ready()->bool:
 	return character.third and not body.local_view and body.study_gait
 
 func warp(index:int)->void:
+	_leave_encounter()
 	_cancel_supply()
 	_motion.cancel(character)
 	super.warp(index)
 
 func pause_lab(value:bool)->void:
+	if infected and infected.ragdoll: infected.ragdoll.pause(value)
 	# Focus loss clears keys, so a held point can miss its key-up event.
 	if value:
 		_cancel_supply()
@@ -141,14 +159,32 @@ func pause_lab(value:bool)->void:
 	super.pause_lab(value)
 
 func advance(dt:float,dir:Vector3,fast:bool,jump:bool,low:bool)->void:
+	if infected and _round_pending:
+		_round_pending = false
+		_punch.cancel(body)
+		_motion.cancel(character)
+		_cancel_supply()
+		keys.clear()
+		action = ""
+		character.jump_requested = false
+		character.look_yaw = PI
+		character.look_pitch = -.13
+		player.reset_at(infected.PLAYER,PI)
+		character.reset_pose()
+		infected.restart()
+		dir = Vector3.ZERO
+		jump = false
 	var placing:=action=="place" and bench.enabled
 	var count:int=bench.history.size() if placing else 0
 	super.advance(dt,dir,fast,jump,low)
+	if infected:
+		infected.player_action(self,dt)
+		infected.tick(dt)
 	if placing and bench.history.size()>count and _can_use() and not _motion.active:
 		_motion.start(character,true)
 
 func _can_punch()->bool:
-	return body.human and body.survivor_library==body.STUDY and body.local_view and not character.third \
+	return body.human and body.uses_current_survivor() and body.local_view and not character.third \
 		and character.hands and body.reach>=.999 and not body.gripping and character.held_item==0 \
 		and not player.climbing and not player.swimming
 
@@ -184,6 +220,30 @@ func animate_hands(dt:float)->void:
 	presentation.invalidate_pose()
 
 func command(key:int) -> void:
+	if not paused:
+		if key == KEY_F1:
+			if infected:
+				_leave_encounter()
+				travel = selected
+			else:
+				_start_encounter()
+			return
+		if infected:
+			match key:
+				KEY_T:
+					_round_pending = true
+					return
+				KEY_U, KEY_O, KEY_BACKSPACE:
+					if not _round_pending:
+						infected.receive(100 if key==KEY_BACKSPACE else (30 if key==KEY_O else 10),key==KEY_O)
+					return
+				KEY_BRACKETLEFT, KEY_BRACKETRIGHT, KEY_COMMA, KEY_PERIOD:
+					if not _round_pending and infected.injury:
+						infected.injury.hit(infected,key in [KEY_COMMA,KEY_PERIOD],key in [KEY_PERIOD,KEY_BRACKETRIGHT],10,false)
+					return
+				KEY_B, KEY_DELETE:
+					say("F1   Leave the encounter to build")
+					return
 	if supplies and not paused:
 		if key==KEY_Y:
 			belt.cycle_toolbelt(1)
@@ -244,12 +304,41 @@ func _hand_name()->String:
 
 func refresh_readouts() -> void:
 	super.refresh_readouts()
+	if infected:
+		var phase:String = infected.STATES[infected.state]
+		if infected.pressure and infected.state==infected.ATTACK:
+			var move = infected.pressure
+			phase = "Swipe" if move.kind==move.SWIPE else "Grab"
+			if move.caught: phase = "Bite"
+			if infected.injury and infected.injury.arms==3: phase = "Bite"
+			if infected.attack>move.windup+(.52 if move.kind==move.CLUTCH else 0.): phase = "Recovering"
+		var foe := "Zombie A   %d HP     %s     %.1f m" % [infected.hp,phase,infected.distance]
+		hud.text = foe+"     You   %d HP"%infected.player_hp
+		hud.text += "\nLeft click   Punch / swing     U   Hit     O   Stagger     Backspace   Kill"
+		if infected.injury:
+			var wounds = infected.injury
+			var arm_status:String = ["","   Left arm down","   Right arm down","   Both arms down"][wounds.arms]
+			var leg_status := ""
+			if wounds.leg_hits>0: leg_status = "   Legs down" if wounds.leg_hits>1 else ("   Left limp" if infected.gait.bad_leg<0. else "   Right limp")
+			hud.text += "\n[ / ]   Legs L / R     , / .   Arms L / R"+arm_status+leg_status
+		hud.text += "\nT   Restart     F1   Leave     V   View     H   HUD     Esc   Pause"
+		if paused: hud.text += "\nPaused     Click or press Esc to resume"
+		elif not infected.note.is_empty(): hud.text += "\n"+infected.note
+		elif toast_time > 0.: hud.text += "\n"+toast
+		elif infected.hp == 0 or infected.player_hp == 0: hud.text += "\nT   Start another round"
+		elif infected.state == infected.LOST: hud.text += "\nReturn to the open lane or press T"
+		elif not body.human: hud.text += "\nP   Select the survivor for melee"
+		elif not character.third and not character.hands: hud.text += "\nF   Raise hands for melee"
+		else: hud.text += "\nAim at A and strike up close     U / O / Backspace work at any distance"
+		hud.modulate = Color("ff9185") if infected.player_flash>0. else (Color("ffd69a") if infected.hit_flash>0. else Color.WHITE)
+		return
+	hud.text += "\nF1   Zombie A"
 	if belt:
 		hud.text=hud.text.replace("1–6   Stations","Alt + 1–6   Stations").replace("7   Steps     8   Ladder     9   Swim     0   Items","Alt + 7   Steps     Alt + 8   Ladder     Alt + 9   Swim     Alt + 0   Items")
 		if supplies:hud.text+="\nTab   Tools     1   Drink     2–5   Eat     6–8   Read     9–0   Empty"
 		else:hud.text+="\nWheel or 1–0   Toolbelt     2   Hatchet     8–0   Empty     Alt + wheel   FOV     Tab   Supplies"
 	if zone()==5:hud.text=hud.text.replace("Left place   Right remove","Right place   Del remove")
-	if body.human and body.survivor_library==body.STUDY:
+	if body.human and body.uses_current_survivor():
 		hud.text+="\n"+_hand_name()
 		if not character.held_item:
 			hud.text+="\nLeft click   Punch     Hold L   Point"
@@ -259,3 +348,39 @@ func refresh_readouts() -> void:
 			hud.text+="     Left click   "+("Pour" if _motion.bucket.next_pour else "Scoop")+" pose"
 			if _motion.bucket.next_pour and not bench.enabled:hud.text+="     Right click   Pour"
 	if zone()==0 and course.sample==null:hud.text+="\nK   Anatomy reference   /   Relaxed, T-pose, restore"
+
+func _start_encounter() -> void:
+	var script := load("res://addons/addon_character_calibration/infected/lab_actor.gd") as Script
+	if not script or not script.can_instantiate():
+		say("Zombie A study unavailable")
+		return
+	var opponent = script.new()
+	opponent.name = "ZombieA"
+	add_child(opponent)
+	# Live rounds use their own sequence. A replay uses a fixed local seed.
+	var trial_seed := Time.get_ticks_usec() if interactive else 417
+	var classic := "--zombie-classic" in OS.get_cmdline_user_args()
+	var resistant := resistant_zombie and "--zombie-light" not in OS.get_cmdline_user_args() \
+		and "--zombie-pivot" not in OS.get_cmdline_user_args()
+	var upright := upright_zombie and "--zombie-low" not in OS.get_cmdline_user_args()
+	if not opponent.setup(player,trial_seed,classic,resistant,upright):
+		opponent.queue_free()
+		say("Zombie A requires the survivor and TerraForest native movement")
+		return
+	if opponent.pressure and "--zombie-pivot" in OS.get_cmdline_user_args():
+		opponent.pressure.moving_turns = false
+	_bench_before = bench.enabled
+	bench.enabled = false
+	travel = -1
+	toast_time = 0.
+	infected = opponent
+	_round_pending = true
+	refresh_readouts()
+
+func _leave_encounter() -> void:
+	if not infected: return
+	infected.release()
+	infected = null
+	hud.modulate = Color.WHITE
+	_round_pending = false
+	bench.enabled = _bench_before

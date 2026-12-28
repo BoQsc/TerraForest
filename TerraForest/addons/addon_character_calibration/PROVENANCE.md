@@ -1,5 +1,17 @@
 # Character calibration source
 
+The [infected civilian](infected/README.md) uses the shared rig extracted from the
+existing study in `anatomy/human.gd` and defined in `anatomy/humanoid_57.gd`.
+TerraForest contributors with OpenAI Codex adapted the existing survivor,
+clothing, eye shader, contact shapes and joint data in response to the
+request for a shared rig and a playable lab comparison. The adapter,
+profile and checks are 0BSD. Original pose data and diagnostic renders
+are CC0-1.0. No external model, animation or new artwork was imported.
+The independent gait, stance, landing, stair, climbing and swimming motion
+in `anatomy/survivor_locomotion.gd` and the reusable actor setup were
+authored in the same collaboration for the lab comparison. The driver
+and actor code are 0BSD. Original motion curves and pose data are CC0-1.0.
+
 The supplied `TerraForest_v0.17_R3_OneRecorder.zip` has SHA-256
 `1529b214329045f71c8b68741c7cce945d850c1ff9ab2daa6b099871bd066814`.
 The original TerraForest character restart work was prepared with OpenAI
@@ -38,13 +50,20 @@ identifies the original GLB, all four texture inputs, their hashes, the
 user's CC0 design reference, authoring process and build commands.
 The new model shares the lab's pose markers. H01 remains available.
 
+The playable [anatomy/survivor.res](anatomy/survivor.res) is the existing
+CC0-1.0 survivor study by TerraForest contributors with OpenAI Codex,
+SHA-256 `8c768682bcea637bc7c24275f7effbe4fe8f3cd97a5b67560e5b9c070bcdaa5a`.
+The accompanying `anatomy/{joint,lower}.gdshader` sources originate
+in `authoring/lab_survivor/` under 0BSD. Keep that license on runtime
+revisions. There are no new third-party materials.
+
 The 0BSD [grip shader](anatomy/grip.gdshader) adapts the project's
 [shaft shader](../../authoring/lab_survivor/grip.gdshader). TerraForest
 contributors with OpenAI Codex added weighted finger flex for the
 paired hands and reused the existing palm and skin textures.
 
-The 2026-12-22 [anatomy trial](anatomy/human.gd) uses the local
-`.build/survivor-study.res` library documented in the
+The 2026-12-22 [anatomy trial](anatomy/human.gd) uses this library, also
+available for isolated bake checks at `.build/survivor-study.res` in the
 [source record](../../authoring/lab_survivor/README.md). It reshapes the
 existing CC0 surfaces, reuses their original textures and facial shader
 and binds them in memory. The skeleton, skin weights, poses, shoulder

@@ -167,6 +167,17 @@ PLAYER_LOGS = {
     )
 }
 PLAYER_LOGS["game_session_controls"] += ("server_hud.jpg",)
+IMPACT_MEDIA = {"--civilian-poses": "poses.jpg", "--civilian-lab-film": "lab.mp4",
+                "--civilian-turn-film": "turns.mp4",
+                "--civilian-weight-film": "weight.mp4",
+                "--civilian-weight-posture-sheet": "posture.jpg",
+                "--civilian-weight-posture-pair": "stance.jpg",
+                "--civilian-limb-film": "crawl.mp4", "--civilian-limb-sheet": "crawl.jpg",
+                "--civilian-force-film": "impacts.mp4", "--civilian-force-sheet": "impacts.jpg",
+                "--civilian-drag-hits": "drag-hits.mp4",
+                "--civilian-limp-hits": "limp-hits.mp4"}
+PLAYER_LOGS["infected_civilian"] = ("console.log", "engine.log") + (
+    "civilian.jpg", "drag.mp4", "encounter.mp4", "chase.jpg", *IMPACT_MEDIA.values())
 PLAYER_LOGS["player_view_selection"] += ("view-test.cfg",)
 PLAYER_LOGS["player_view_compare"] += ("original.jpg", "calibrated.jpg", "player.jpg")
 PLAYER_LOGS["character_calibration"] += ("stairs.jpg", "ladder.jpg", "pool.jpg", "rack.jpg", "h01-t-pose.jpg",
@@ -277,12 +288,15 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
         if family in {"water_edit_cancellation", "water_contact_volume", "water_volume_scale"} and "--water-log-only" not in command:
             continue
         if player_logs:
+            if family == "infected_civilian" and (not single_check(command, run["result"], script)
+                                                  or "--isolated-render" not in command):
+                continue
             if family in {"player_view_compare", "player_view_selection", "character_calibration", "player_feel_trial"}:
                 if not single_check(command, run["result"], script):
                     continue
             if family == "drop_key_standard" and "--no-captures" not in command:
                 continue
-            isolated_controls = family in {"game_session_controls", "player_view_compare"} and "--isolated-render" in command
+            isolated_controls = family in {"game_session_controls", "player_view_compare", "infected_civilian"} and "--isolated-render" in command
             if family == "character_calibration" and {"--isolated-render", "--yard-review"}.issubset(command):
                 isolated_controls = True
             if not isolated_controls and family not in ("toolbelt_cycle", "drop_key_standard") and "--headless" not in command:
@@ -299,6 +313,17 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
         if any((folder / pin).exists() for pin in (".retain", "RETAIN_READY", "homestead.archive.json")):
             continue
         members = tuple(name for name in families[family] if (folder / name).is_file())
+        if family == "infected_civilian" and "--civilian-preview" not in command:
+            members = tuple(name for name in members if name != "civilian.jpg")
+        if family == "infected_civilian" and "--civilian-motion" not in command:
+            members = tuple(name for name in members if name != "drag.mp4")
+        if family == "infected_civilian" and "--civilian-encounter" not in command:
+            members = tuple(name for name in members if name != "encounter.mp4")
+        if family == "infected_civilian" and "--civilian-chase" not in command:
+            members = tuple(name for name in members if name != "chase.jpg")
+        if family == "infected_civilian":
+            members = tuple(name for name in members if all(
+                name != filename or flag in command for flag, filename in IMPACT_MEDIA.items()))
         if family == "character_calibration":
             previews = ("ladder.jpg", "pool.jpg", "rack.jpg") if "--abilities" in command else ("stairs.jpg",)
             if "--t-pose" in command:

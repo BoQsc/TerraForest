@@ -1,3 +1,29 @@
+## Infected civilian A
+
+The [local study and measurements](../addons/addon_character_calibration/infected/README.md)
+use the [57-bone rig](../addons/addon_character_calibration/anatomy/humanoid_57.gd). The separate encounter scene demonstrates
+a dragging gait, planted turn, chase, swipe and two-handed grab on a
+scripted path. The earlier chase remains available for comparison. The
+[reaction study](../addons/addon_character_calibration/infected/reactions.tscn)
+adds a separate limping pursuit, two recoverable hits and forward and
+backward deaths on a level floor. **F1** in either [yard](../addons/addon_character_calibration/README.md)
+now tests one live opponent, native movement, moving turns, variable
+pursuit and a swipe or interruptible two-hand grab and bite. The F1
+trial adds persistent limb injuries, a live fall, native crawling
+pursuit and an ankle bite on the open floor. Directional melee hits
+turn the struck joints. A fatal hit transfers the pose to a 15-part
+Jolt ragdoll with [player, limb and floor collision](../issues/zombie-a-ground-contact/README.md). Damage
+is local to the yard. The [weight study](../addons/addon_character_calibration/infected/README.md#weight-and-resistance)
+slows pursuit and lets A strike through light hits. The [stance comparison](../addons/addon_character_calibration/infected/README.md#stance-and-damage)
+puts A close to eye level, broadens the shoulders and increases damage
+from swipes and bites. The player approved this lab baseline on
+2026-12-28 with a one-time performance exception for the F1 encounter
+and its dependencies. The longer approach uses more motion guards.
+Repeat matched CPU, GPU, pose and bind memory checks and review
+floor contact before extending the baseline beyond the yard. Uneven
+ground, saved damage, population and a switchable world addon still need
+separate navigation, gameplay, performance and activation verification.
+
 ## 2026-12-21 - First-person view comparison
 
 The [survivor walking check](../issues/h01-world-controls/README.md#survivor-walking-in-terraforest)

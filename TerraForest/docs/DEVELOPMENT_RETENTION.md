@@ -1,5 +1,77 @@
 ## Player views and H01
 
+The approved civilian A weight comparison reserves 4 MiB above
+4,372,829,036 report bytes with no growth over 2,578,364,378 scratch
+bytes and no world output. Isolated `infected_civilian` modes
+`--civilian-weight-before`, `--civilian-weight` and `--civilian-weight-film`
+reserve 96 KiB each for receipts and logs. The last adds 2,304 KiB
+for one in-memory encode of weight.mp4. Use player log retention on
+exit and pin comparisons until movement and cost review.
+The same weight allowance covers follow-up stance and damage checks.
+`--civilian-weight-posture-before` and `--civilian-weight-posture` use
+96 KiB each. `--civilian-weight-posture-sheet` and `--civilian-weight-posture-pair`
+each add up to 256 KiB for `posture.jpg` or `stance.jpg` respectively.
+The overall ceiling and single replay stay unchanged.
+
+The approved civilian A impact and ragdoll checks reserve up to 8 MiB
+above 4,364,652,316 report bytes with no growth over 2,578,364,378
+scratch bytes and no world output. Isolated `infected_civilian` modes
+`--civilian-force-before`, `--civilian-force`, `--civilian-force-lab`,
+`--civilian-force-film` and `--civilian-force-sheet` reserve 96 KiB each
+for logs and receipt. The film adds 2,304 KiB for impacts.mp4 and
+the sheet adds 448 KiB for impacts.jpg. Encode in memory, use player
+log retention after exit and pin comparisons through motion review.
+
+The approved civilian A injury checks reserve up to 6 MiB over
+4,361,034,154 report bytes with no growth over 2,578,364,378 scratch
+bytes or world output. Isolated `infected_civilian` modes
+`--civilian-limb-before`, `--civilian-limbs`, `--civilian-limb-lab`,
+`--civilian-limb-film` and `--civilian-limb-sheet` reserve 96 KiB each
+for logs and receipt. The film adds 2,304 KiB for crawl.mp4 and
+the sheet adds 448 KiB for crawl.jpg. Encode in memory, use player
+log retention after exit and pin comparisons through motion review.
+
+The approved moving-turn review for civilian A uses at most 4 MiB above
+4,358,477,552 report bytes, with no growth over 2,578,364,378 scratch
+bytes and no world output. Isolated `infected_civilian` modes
+`--civilian-turn-before` and `--civilian-turns` each reserve 96 KiB.
+`--civilian-turn-film` adds 2,304 KiB for turns.mp4 encoded in memory.
+Apply receipt-owned player log retention on exit and pin comparisons
+through motion and performance review.
+
+The approved civilian reaction and alternate pursuit study reserves up to
+12 MiB above 4,346,392,306 report bytes with no growth over 2,578,364,378
+scratch bytes and no world output. Isolated `infected_civilian` modes
+`--civilian-impact-control` and `--civilian-impact` reserve 96 KiB for
+receipt and logs. `--civilian-poses` adds 416 KiB for poses.jpg.
+`--civilian-drag-hits` and `--civilian-limp-hits` each add 2,560 KiB for
+their respective MP4, encoded in memory. Apply player log retention on
+exit and pin motion and timing evidence through review.
+The same cumulative allowance includes the yard replay of the alternate
+chase and reactions. `--civilian-lab-control` and `--civilian-lab` reserve
+96 KiB each, `--civilian-lab-film` adds 2,304 KiB for lab.mp4 (down from
+2,560 KiB for the first encounter). The player
+log lifecycle applies. No extra storage allowance or saved world.
+
+The approved civilian turn, chase and strike comparison is limited to
+8 MiB over 4,339,074,119 report bytes and no growth over 2,578,364,378
+scratch bytes. The isolated `infected_civilian` modes `--civilian-before`
+and `--civilian-actions` each reserve 96 KiB for the receipt and logs.
+`--civilian-encounter` adds 2,560 KiB for `encounter.mp4` encoded in memory.
+`--civilian-chase` adds 224 KiB for one `chase.jpg` stride sheet within
+that same approved total.
+No world output. Use the same receipt-owned player log lifecycle below.
+
+The isolated `infected_civilian` lab check uses no scratch or world output.
+The approved ceiling for this prototype is 4 MiB of reports above
+4,335,192,426 bytes and zero growth over 2,571,842,061 scratch bytes.
+Control and A cost runs each reserve 96 KiB. Preview runs reserve 448 KiB
+including one `civilian.jpg` of at most 352 KiB. The isolated `--civilian-motion`
+check reserves 1,408 KiB for `drag.mp4` and 96 KiB for logs and the receipt
+within that same cumulative allowance. The encoder uses memory only.
+The first lighting pass used a 2 MiB video reservation. Use the player log lifecycle
+after exit, with two ready receipts and review pins for unresolved evidence.
+
 `player_view_compare` reads an existing snapshot with saves and derived cache
 disabled. The comparison keeps samples in memory and reserves 2 MiB for the
 receipt, logs and up to three 300 KiB JPEGs for an isolated `--view-review`

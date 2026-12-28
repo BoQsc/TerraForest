@@ -1,0 +1,44 @@
+[
+  {
+    "file": "../../../reports/checks/20261228T065416467753Z/impacts.mp4",
+    "source": "reports/checks/20261228T065416467753Z/impacts.mp4",
+    "sha256": "cabf9a8132ea7dae6b87f701b3b6951886e8b8b18a2ab1598132879c2548196b",
+    "scope": "2026-12-28 F1 calibration lab, seed 417, 1056x704 Forward+. Higher aim, turning punch, larger boot capsule. Review candidate.",
+    "provenance": "TerraForest diagnostic capture by TerraForest contributors with OpenAI Codex. Original motion and diagnostic render CC0-1.0. Existing character provenance preserved."
+  },
+  {
+    "file": "../../../reports/checks/20261228T062817361773Z/impacts.jpg",
+    "source": "reports/checks/20261228T062817361773Z/impacts.jpg",
+    "sha256": "51d29fd97dc5780f48cd9bbe21f784f7713f6ac592cb33dd3482f211a370ef02",
+    "scope": "2026-12-28 F1 calibration lab, seed 417, 640x480 Forward+. First fall, fixed side camera. Rejected.",
+    "provenance": "TerraForest diagnostic capture by TerraForest contributors with OpenAI Codex. Original motion and diagnostic render CC0-1.0. Existing character provenance preserved."
+  },
+  {
+    "file": "../../../reports/checks/20261228T063622395095Z/impacts.jpg",
+    "source": "reports/checks/20261228T063622395095Z/impacts.jpg",
+    "sha256": "47fd0d27e3420240a3a64efa1bb11cbec8142e5b452760f311e230accedd50f9",
+    "scope": "2026-12-28 F1 calibration lab, seed 417, 640x480 Forward+. Orbit, before knee correction. Rejected.",
+    "provenance": "TerraForest diagnostic capture by TerraForest contributors with OpenAI Codex. Original motion and diagnostic render CC0-1.0. Existing character provenance preserved."
+  },
+  {
+    "file": "../../../reports/checks/20261228T064000185504Z/impacts.jpg",
+    "source": "reports/checks/20261228T064000185504Z/impacts.jpg",
+    "sha256": "35606711faf7524a295e77fa76247f9ae960072ced208cd664dc079771d8edbf",
+    "scope": "2026-12-28 F1 calibration lab, seed 417, 640x480 Forward+. Orbit, revised limits. Intermediate.",
+    "provenance": "TerraForest diagnostic capture by TerraForest contributors with OpenAI Codex. Original motion and diagnostic render CC0-1.0. Existing character provenance preserved."
+  },
+  {
+    "file": "../../../reports/checks/20261228T064812365157Z/impacts.jpg",
+    "source": "reports/checks/20261228T064812365157Z/impacts.jpg",
+    "sha256": "730788805c4dc0659ba13800260359376e14e098babd27b42e9577d15aeb2e6f",
+    "scope": "2026-12-28 F1 calibration lab, seed 417, 640x480 Forward+. Rounded toe, rejected.",
+    "provenance": "TerraForest diagnostic capture by TerraForest contributors with OpenAI Codex. Original motion and diagnostic render CC0-1.0. Existing character provenance preserved."
+  },
+  {
+    "file": "../../../reports/checks/20261228T064915046117Z/impacts.jpg",
+    "source": "reports/checks/20261228T064915046117Z/impacts.jpg",
+    "sha256": "09206ffbca8f9bff4de7bfe3d5287ac6bbc84f2221d35428c1eac3fc597dc8d6",
+    "scope": "2026-12-28 F1 calibration lab, seed 417, 640x480 Forward+. Box inertia, rejected.",
+    "provenance": "TerraForest diagnostic capture by TerraForest contributors with OpenAI Codex. Original motion and diagnostic render CC0-1.0. Existing character provenance preserved."
+  }
+]
