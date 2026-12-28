@@ -18,6 +18,7 @@ var pick:RefCounted
 var quarry:Node3D
 const Contact = Motion.Contact
 var axe_study := "--axe-study" in OS.get_cmdline_user_args()
+var wrist_study := "--wrist-study" in OS.get_cmdline_user_args()
 var material_contacts := axe_study or "--material-contact" in OS.get_cmdline_user_args()
 var body_study := axe_study or "--body-study" in OS.get_cmdline_user_args()
 var steady_hands := body_study
@@ -360,6 +361,7 @@ func _fit_pick() -> void:
 				pick.haft.drive_pick = not (long_axe or archive_swings or prior_drive)
 				pick.haft.quick = pick.haft.drive_pick
 				pick.haft.chop = axe_study and long_axe
+				pick.haft.wrist_study = axe_study and wrist_study
 			pick.mount(character,_motion,long_axe)
 		elif character.presentation.gesture!=pick:character.presentation.gesture = pick
 	elif not enabled and pick and pick.mounted:

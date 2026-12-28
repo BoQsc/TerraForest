@@ -1,5 +1,89 @@
 # H01 controls, movement and reference poses
 
+## Two-handed grips
+
+**Playtested lab checkpoint, 2026-12-28.** The player approved
+`baseline/two-handed-grips-lab-20261228` under a one-time exception for
+the opt-in grip changes. The exception covers this tag and its push only.
+At 97d2f571, swing the pickaxe at stone and the long axe at timber,
+then miss with each. The supporting hand stayed on the shaft while its
+wrist folded sharply on the descent and follow-through. The old attachment
+test missed this. The [new test](../../tests/pick_drive.gd) follows each
+wrist axis relative to its own forearm through every tick.
+
+[Watch the paired replay with sound](../../reports/checks/20261228T172157570631Z/two-handed-grips.mp4).
+B Grounded, 97d2f571 modified, isolated yard. The left panel uses the
+checkpoint grip and the right uses the trial. Pickaxe starts at 0 s, axe
+at 12 s. Each sequence shows a live eye-view strike, half-speed contact
+and miss, then a real-time third-person grip. Close-ups track the lower
+socket in a studio with both hands, sleeves and tool posed from the
+actual draws. The replay uses the yard sound events once per pair at
+their original pitch, timed to the displayed action.
+
+The [supporting hand](../../addons/addon_character_calibration/anatomy/haft.gd)
+feeds the existing slide, braces and loosens during recovery. The
+[arm fit](../../addons/addon_character_calibration/anatomy/pickaxe.gd)
+keeps the previous reach correction, then rotates the lower wrist about
+the handle within arm reach. The elbow follows that hand. A missed cut
+gets additional roll. The full body uses its own elbow direction.
+
+| Peak left wrist angle | First person before / trial | Third person before / trial |
+|---|---:|---:|
+| Pickaxe on stone | 58.7° / 42.8° | 90.8° / 58.3° |
+| Pickaxe miss | 63.9° / 44.9° | 110.6° / 58.3° |
+| Axe on wood | 90.7° / 47.1° | 127.6° / 52.7° |
+| Axe miss | 90.7° / 62.6° | 115.6° / 52.7° |
+
+Across 912 ticks the [reference](../../reports/checks/20261228T172003095942Z/console.log)
+and [trial](../../reports/checks/20261228T172042858290Z/console.log)
+matched all eight trajectory hashes (tool, right wrist position and eye
+position), cue times, resistance and right wrist peaks. Lower socket
+error stayed below 0.002 mm. [Pickaxe](../../reports/checks/20261228T172312262760Z/console.log)
+kept its acceleration, stone stop and Zombie A hit. [Axe](../../reports/checks/20261228T172340708540Z/console.log)
+kept all 12 standing and crouched contacts and four vocal responses.
+The [stance and switch test](../../reports/checks/20261228T172436888386Z/console.log)
+matched all ten actions across 1808 ticks while crouching and aiming down.
+
+The [pickaxe](../../reports/checks/20261228T172238934283Z/wrist-pick.jpg)
+and [axe](../../reports/checks/20261228T172238934283Z/wrist-axe.jpg)
+sheets compare both sides at equal scale, from back, palm, thumb,
+little edge and tips. Unbent source and empty rest come first, then six
+grips with the object hidden and shown. The tool can obscure finger
+contact in the end views. The source profile, mirror and seam checks
+passed. The [first angle](../../reports/checks/20261228T171746801620Z/wrist-preview.jpg)
+hid the third-person hand behind a sleeve. The initial [release](../../reports/checks/20261228T171547452945Z/console.log)
+also peaked at 66.8° on the axe miss. The [revised release](../../reports/checks/20261228T171931243411Z/wrist-preview.jpg)
+starts earlier. The movie restores both sleeves with a closer angle.
+See [capture hashes](images/manifest.json) and [source notes](../../addons/addon_character_calibration/PROVENANCE.md).
+The first [script parse](../../reports/checks/20261228T171532129293Z/console.log)
+and [preview indexing](../../reports/checks/20261228T171725994453Z/console.log)
+failures preceded the passing runs.
+
+Run `py -3 -B tools/run_godot_check.py infected_civilian --isolated-render --timeout 360 --require "CIVILIAN failures=0" -- --civilian-surfaces-axe-wrist`.
+Append `-ref` for the old grip, `-pick`, `-chop` or `-guards` for
+gameplay, `-sheet` for paired grips, `-preview` for frames and `-film` for
+the comparison. To play, add `--wrist-study` to the [lab command](../../addons/addon_character_calibration/infected/README.md#two-handed-axe).
+Omit that switch for the checkpoint.
+
+| 912 ticks, 304 measured draws | Mcycles | Thread / elapsed ms | Render CPU / GPU ms | Calls / primitives | Retained bytes / net objects | Static peak bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| [Unchanged 1](../../reports/checks/20261228T171153861914Z/console.log) | 1139 | 500 / 452 | 102 / 817 | 48219 / 136416668 | 1068445 / 11 | 191364583 |
+| [Unchanged 2](../../reports/checks/20261228T171228354873Z/console.log) | 1383 | 438 / 548 | 124 / 795 | 48219 / 136416668 | 1068381 / 11 | 191364599 |
+| Reference without geometry trace | 1225 | 422 / 489 | 111 / 771 | 48219 / 136416668 | 1033753 / 11 | 192610028 |
+| Revised without geometry trace | 1307 | 563 / 519 | 112 / 1106 | 48209 / 136374188 | 1033785 / 11 | 192610012 |
+
+The [isolated sample and fit loop](../../reports/checks/20261228T172426568055Z/console.log)
+alternated two warmed references, trial, reference and trial. Per 2688
+pick poses it took 12.7–13.6 ms before and 15.3–16.3 ms after.
+Per 2880 axe poses it took 17.0–17.4 ms before and 20.4–27.1 ms after.
+All batches retained zero bytes and objects at a 192942171 byte static
+peak. That run overlapped other validation, so exclude its viewport
+timing from the table. The additional grip work, variable GPU cost and
+unknown transient allocations still block wider use. Keep the grip opt-in.
+Profile the second wrist transform and repeat on an idle machine.
+Review the axe miss and the unchanged leading wrist, especially in
+third person, before considering either grip finished.
+
 ## Two-handed axe
 
 **Open for playtest, 2026-12-28.** The player approved a one-time

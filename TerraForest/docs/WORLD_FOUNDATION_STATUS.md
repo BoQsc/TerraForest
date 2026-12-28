@@ -2,9 +2,12 @@
 
 The [two-handed axe](../issues/h01-world-controls/README.md#two-handed-axe)
 is an opt-in standalone yard trial. The player approved a one-time
-lab-only checkpoint and push on 2026-12-28. Investigate the reported
-left-hand distortion on both two-handed tools. Check wrist motion and
-the wrist-to-forearm transition during the lift, strike and recovery.
+lab-only checkpoint and push on 2026-12-28. A separate [supporting hand trial](../issues/h01-world-controls/README.md#two-handed-grips)
+reduces left wrist bend on the pickaxe and axe. The matched tool paths,
+feedback and stance checks passed. The fit costs more CPU time and GPU
+timing varied. The player approved a one-time lab-only exception for
+the grip checkpoint and tag push. Keep it opt-in pending further review
+of the miss and leading wrist, profiling and allocation measurements.
 Review live chopping, the view switch,
 moving targets, range limits and steep cuts. Check matched CPU and GPU
 cost, temporary allocations and real weapon clearance before wider use.

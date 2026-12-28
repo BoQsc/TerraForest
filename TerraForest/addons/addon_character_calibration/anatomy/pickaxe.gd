@@ -25,6 +25,30 @@ class ButtGrip extends RefCounted:
 	var follow := false
 	var spread := 0.
 	var offset:Transform3D
+	# Start from the old two-arm reach solution. Only the supporting hand
+	# moves around the wood. Never feed its new reach back into the swing.
+	var rolling := false
+	var roll := 0.
+	var along:Vector3
+	func roll_on_shaft(hand:Transform3D,axis:Vector3,shoulder:Vector3,limit:float) -> Transform3D:
+		var radius := hand.basis*LEFT_SOCKET
+		var pivot := hand.origin+radius
+		var turn := Basis(axis,roll)
+		if (pivot-turn*radius).distance_squared_to(shoulder)>limit*limit:
+			# The wrist traces a circle normal to the shaft. Intersect it
+			# with the sphere of reachable positions before the arm solve.
+			var arm := pivot-shoulder
+			var out := radius.slide(axis)
+			var centre := arm.slide(axis)
+			var scale := 2.*out.length()*centre.length()
+			if scale<.000001:return hand
+			var bound := (arm.length_squared()+radius.length_squared()-limit*limit-2.*arm.dot(axis)*radius.dot(axis))/scale
+			var arc := acos(clampf(bound,-1.,1.))
+			var mid := out.signed_angle_to(centre,axis)
+			turn = Basis(axis,clampf(roll,mid-arc,mid+arc))
+		hand.basis = turn*hand.basis
+		hand.origin = pivot-hand.basis*LEFT_SOCKET
+		return hand
 	func elbow(_side:float) -> Vector3:
 		return right
 	# Find the nearest common reach limit along the sight line. Neither
@@ -41,6 +65,10 @@ class ButtGrip extends RefCounted:
 				pole.x -= spread*1.83
 				right.x += spread*1.27
 		guide.origin.z += maxf(0.,maxf(_shortfall(guide.origin-r,reach),_shortfall(rear-l,reach)))
+		if rolling:
+			second = roll_on_shaft(guide*offset,guide.basis*along,l,reach)
+			pole = Vector3(.18,-.46,0.)-second.basis.y
+			offset = guide.affine_inverse()*second
 		return guide
 	func _shortfall(v:Vector3,reach:float) -> float:
 		return -v.z-sqrt(maxf(0.,reach*reach-v.x*v.x-v.y*v.y))
@@ -293,7 +321,11 @@ func pose_third(rig:Node3D,pitch:float) -> void:
 	right.origin+=correction
 	left_pose.origin+=correction
 	_grasp(rig,"R",centre+half,right,Vector3(.95,-.85,.56))
-	_grasp(rig,"L",centre-half,left_pose,Vector3(-.86,-1.,.51))
+	var elbow := Vector3(-.86,-1.,.51)
+	if support.rolling:
+		left_pose = support.roll_on_shaft(left_pose,shaft.basis.y,centre-half,LIMIT)
+		elbow = Vector3(-.82,-.7,.3)-left_pose.basis.y*.46
+	_grasp(rig,"L",centre-half,left_pose,elbow)
 
 func _pick_shaft(centre:Vector3,pitch:float,low:float,gather:float,drive:float,wind:float,after:float,withdraw:float) -> Transform3D:
 	var ready := centre+Vector3(-.084,-.244,-.34)

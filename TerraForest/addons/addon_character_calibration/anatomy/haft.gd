@@ -15,6 +15,7 @@ var lap_clearance := 0.
 var previous := false
 var drive_pick := false
 var chop := false
+var wrist_study := false
 var quick := false
 var tool:MeshInstance3D
 var right:MeshInstance3D
@@ -294,11 +295,32 @@ func sample(hold:Transform3D,t:float,mark:float,end:float,response:int,support:R
 	if chop:yaw = -.235*brace+.46*push
 	# The lower fingers feed and catch the butt, then relax once the
 	# upper hand has retaken the weight. The two releases never coincide.
-	left.set_blend_shape_value(0,.15*(1.-catch)+.84*sin(PI*catch))
+	var loose := sin(PI*catch)
+	var feed := .15*(1.-catch)+.84*loose
 	right.set_blend_shape_value(0,.66*sin(PI*slide))
 	var palm := Basis(Vector3.UP,.33+.17*brace-.22*push-.14*sin(PI*slide))*frame
 	var turn := 1.05-(.48 if axe else .89)*brace+(.32 if axe else -.31)*push
-	var heel := Basis(Vector3.UP,turn+.46*sin(PI*catch))*Basis.FLIP_Z*frame*Basis.FLIP_X
+	# Settle the heel on the lift, brace during the descent and let the
+	# palm follow the steel only when the edge actually runs past the aim.
+	support.rolling = wrist_study and physics_drive()
+	if support.rolling:
+		var carry := smoothstep(.04,.63,p)*(1.-smoothstep(.63,1.014,p+u))
+		var close := smoothstep(.735,1.032,p+u)*(1.-smoothstep(.27,.83,u))
+		var coast := 0.
+		if response==Contact.AIR:
+			var release := minf(1.,u/.208)
+			coast = release*(1.68-.68*release)*(1.-smoothstep(.208,.62,u))
+		var wrap := (.35 if axe else .55)-(.56 if axe else .78)*carry+(.87 if axe else .22)*close
+		wrap += (1.58 if axe else .49)*coast-.085*loose
+		if body_pose!=Transform3D.IDENTITY:
+			var swing := smoothstep(.69 if axe else .89,1.,p)*(1.-smoothstep(.13,.5,u))
+			wrap = (-1.08 if axe else -.62)-.52*loose-(1.38 if axe else .79)*swing+.2*brace
+		support.roll = wrap-turn-.46*loose
+		support.along = palm.transposed().y
+		var ease := smoothstep(.024,.20,u)*(1.-smoothstep(.34,.61,u))
+		feed += .23*ease+.21*sin(PI*coast)
+	left.set_blend_shape_value(0,feed)
+	var heel := Basis(Vector3.UP,turn+.46*loose)*Basis.FLIP_Z*frame*Basis.FLIP_X
 	var a := Transform3D(palm,(guide-seat)*SCALE-palm*Fit.SOCKET)
 	var b := Transform3D(heel,-(heel*LEFT))
 	support.offset = a.affine_inverse()*b

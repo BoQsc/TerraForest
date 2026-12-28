@@ -272,5 +272,36 @@
       "source": "reports/checks/20261221T224926641599Z/survivor-t-pose.jpg",
       "file": "survivor-ear-detail.jpg"
     }
-  ]
+  ],
+  "grip_review": {
+    "date": "2026-12-28",
+    "context": "97d2f571 modified. Protected Godot calibration yard, no saved world. Local review media under receipt-owned retention.",
+    "media": [
+      {
+        "source": "reports/checks/20261228T171746801620Z/wrist-preview.jpg",
+        "sha256": "855818a703fd94785b2bb8fa44dbd7784b6a992d97a4aa434bb1a6a70b5bfcc9",
+        "caption": "Rejected review angle. Sleeve masks the third-person grip and the axe release needs easing."
+      },
+      {
+        "source": "reports/checks/20261228T171931243411Z/wrist-preview.jpg",
+        "sha256": "accb9983b368eada8a1bc38e223d22c6158b557bf6f9866642f8e174296807c5",
+        "caption": "Revised release. Alternate angle without third-person sleeves, superseded by the movie."
+      },
+      {
+        "source": "reports/checks/20261228T172238934283Z/wrist-pick.jpg",
+        "sha256": "34d9b4d06769d5b79b7693e5d47e786d822029025d9a5d083e1a0ed137e62091",
+        "caption": "Pickaxe. Unbent source, fitted rest and six pairs on and off the handle."
+      },
+      {
+        "source": "reports/checks/20261228T172238934283Z/wrist-axe.jpg",
+        "sha256": "c84e91c43394f34b698e06611d3b01144dfdd1640a60c23be6584cc7d05903e8",
+        "caption": "Axe. Unbent source, fitted rest and six pairs on and off the handle."
+      },
+      {
+        "source": "reports/checks/20261228T172157570631Z/two-handed-grips.mp4",
+        "sha256": "d057abf324bab64d6b608dfbf8596a9e0cef97ba53d77e274ef7ea7aeca9c444",
+        "caption": "B Grounded. Original on left, candidate on right. First-person strike, slow contact and miss, then third-person grip for each tool."
+      }
+    ]
+  }
 }

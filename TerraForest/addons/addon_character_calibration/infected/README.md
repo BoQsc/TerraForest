@@ -18,6 +18,11 @@ tap for one. Hold Ctrl for a low chop and aim at the lower half of the
 post. Switch views with V between strokes. T resets the samples and
 faces Zombie A. F7 swaps the long axe and the one-handed hatchet.
 
+For the experimental [supporting hand](../../../issues/h01-world-controls/README.md#two-handed-grips)
+append `--wrist-study` to that command. Use **1** to equip the pickaxe.
+Omit the extra switch to replay the original grips. Both trials use
+the same tool paths, hit timing, sounds and material responses.
+
 The [axe trial](../../../issues/h01-world-controls/README.md#two-handed-axe)
 keeps the existing axe model, grip meshes and feedback. The right hand
 slides toward the left during a diagonal drive. Timber catches the blade

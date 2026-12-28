@@ -1,5 +1,11 @@
 # Character calibration source
 
+TerraForest contributors with OpenAI Codex authored the supporting wrist
+motion in `anatomy/haft.gd` and `anatomy/pickaxe.gd` and the paired grip
+review in `tests/pick_drive.gd`. Original motion data is CC0-1.0 and
+code is 0BSD. The trial uses the existing sliding hand fits, tools and
+yard sound cues under their existing terms. No new external material.
+
 TerraForest contributors with OpenAI Codex authored the two-handed
 diagonal axe motion, grip timing and material responses in
 `anatomy/haft.gd` and `anatomy/pickaxe.gd` and the paired choreography

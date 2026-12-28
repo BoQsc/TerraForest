@@ -23,6 +23,15 @@ source in the ignored-by-Godot reviews folder.
 
 ## Player views and H01
 
+For the isolated shared grip review the player approved 12 MiB above
+4,521,218,512 report bytes, counting independent building work separately.
+The temporary `infected_civilian` mode `--civilian-surfaces-axe-wrist`
+and its `-ref`, `-guards`, `-pick` and `-chop` variants admit 160 KiB each.
+Add at most 680 KiB for `-preview`, twice 832 KiB for `-sheet` or
+5,184 KiB for `-film` in the same allowance. No scratch, compiler output,
+exports or saves. The encoder streams through memory. Pin the receipts
+through review, then apply receipt-owned player log and media retention.
+
 The two-handed axe study reserves 10 MiB above 4,511,075,350 bytes of
 reports for isolated temporary `infected_civilian` checks. Use only
 `--civilian-surfaces-axe` and its `-base`, `-guards`, `-sheet`, `-grip`,

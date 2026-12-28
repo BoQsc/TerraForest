@@ -35,6 +35,14 @@ class CheckLauncherTests(unittest.TestCase):
                              dict(LIMITS, scratch=2578364378, reports=4346392306 + 12 * 2**20))
             self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
             self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-actions"]))
+        for suffix, kib in (("-ref", 160), ("", 160), ("-sheet", 1824), ("-film", 5344),
+                            ("-preview", 840), ("-pick", 160), ("-chop", 160), ("-guards", 160)):
+            mode = "--civilian-surfaces-axe-wrist" + suffix
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, reports=4521218512 + 12 * 2**20, scratch=2908625013, compiler_cache=4535549571))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-surfaces-axe"]))
         for suffix, kib in (("-base", 96), ("", 96), ("-sheet", 936), ("-grip", 936), ("-film", 3616), ("-guards", 96), ("-framing", 400)):
             mode = "--civilian-surfaces-axe" + suffix
             self.assertTrue(infected_civilian_check(cmd + [mode]))
