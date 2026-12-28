@@ -282,3 +282,27 @@ func tools_test(yard:Node,owner:SceneTree) -> void:
 			frames.append(strip.save_jpg_to_buffer(.94))
 		suite.encode(frames,true,pcm)
 	yard.command(KEY_F1)
+
+func paired_frame(third:bool,lane:int,shot:int) -> void:
+	var img:Image=suite.stage.get_texture().get_image()
+	img.convert(Image.FORMAT_RGB8)
+	if review:
+		img.resize(360,240,Image.INTERPOLATE_LANCZOS)
+		sheet.blit_rect(img,Rect2i(0,0,360,240),Vector2i(shot*360,(lane*2+int(third))*240))
+	elif not third:frames.append(img.save_jpg_to_buffer(.94))
+	else:
+		var n:=tick>>1
+		var other:=Image.new()
+		suite.check(other.load_jpg_from_buffer(frames[n])==OK,"eye frame")
+		var pair:=Image.create_empty(1440,480,false,Image.FORMAT_RGB8)
+		pair.blit_rect(other,Rect2i(0,0,720,480),Vector2i.ZERO)
+		pair.blit_rect(img,Rect2i(0,0,720,480),Vector2i(720,0))
+		frames[n]=pair.save_jpg_to_buffer(.94)
+
+func save_paired_sheet(name:String,limit:=840) -> void:
+	var data:=sheet.save_jpg_to_buffer(.92)
+	if data.size()>limit*1024:data=sheet.save_jpg_to_buffer(.84)
+	suite.check(data.size()>0 and data.size()<=limit*1024,"paired view budget")
+	if data.size()>0 and data.size()<=limit*1024:
+		var out:=FileAccess.open(suite.receipt.path_join(name),FileAccess.WRITE)
+		suite.check(out!=null and out.store_buffer(data),"save paired views")

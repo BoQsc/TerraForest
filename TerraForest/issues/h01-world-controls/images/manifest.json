@@ -303,5 +303,56 @@
         "caption": "B Grounded. Original on left, candidate on right. First-person strike, slow contact and miss, then third-person grip for each tool."
       }
     ]
+  },
+  "shovel_review": {
+    "date": "2026-12-28",
+    "context": "Godot 4.7.2 Steam on private desktops. Local lab review receipts. 94398225 modified for the initial motion, 1cea3134 modified for alignment and final motion.",
+    "media": [
+      {
+        "source": "reports/checks/20261228T180316289434Z/spade.jpg",
+        "sha256": "af82bcbbff618f7cfc70b9ab126af1722ef0ef89d3e538269bf30f138324ed85",
+        "caption": "First prototype. Standing cut stops above the second surface."
+      },
+      {
+        "source": "reports/checks/20261228T180521432138Z/spade.jpg",
+        "sha256": "557909a5f6cafa457241c4ac318e5b923893bea2e0cc4297487a51713813740f",
+        "caption": "Rejected longer approach. Two unintended head hits and a folded right wrist."
+      },
+      {
+        "source": "reports/checks/20261228T180851580928Z/spade.jpg",
+        "sha256": "02724b16fc3569c0d310dc89a8a6dbb07b4520f8c1e445fd8bb8baa76fc29e9b",
+        "caption": "Intermediate lever action. Excess rear wrist bend in the crouch."
+      },
+      {
+        "source": "reports/checks/20261228T181221031056Z/spade.jpg",
+        "sha256": "de658a0e6aaab67c7b5d4f26ab4950add3218612d7d73b1b116b1b13221c5df2",
+        "caption": "Revised grip, soil and plate view before final thrust and alignment."
+      },
+      {
+        "source": "reports/checks/20261228T181228586006Z/shovel-grips.jpg",
+        "sha256": "3ea68c866886840f026f8a3e00de7b659c261a5879b287272fbebf97aa1e39cf",
+        "caption": "Five views of each source hand and six fitted poses during digs and thrusts."
+      },
+      {
+        "source": "reports/checks/20261228T181527946848Z/shovel.mp4",
+        "sha256": "e4840a00e0519023e5bd14e5823f0ff8a79e584372e737ad52f14e2bdbc931bb",
+        "caption": "Original pitched head. Protected first person and third-person observer with audio."
+      },
+      {
+        "source": "reports/checks/20261228T181853289367Z/shovel-head.jpg",
+        "sha256": "c76d35d6cf621b2ef77032885d318cdc7f6931defd6a5de0f5752c92c45944de",
+        "caption": "Intermediate profile showing a gap under the reinforcing rib."
+      },
+      {
+        "source": "reports/checks/20261228T181958507552Z/shovel-head.jpg",
+        "sha256": "d94f2072c486c5dfb8a97e2d6de9694e07b3cdf7778d5614ef8bf5ab57c4caa1",
+        "caption": "Original and corrected profile and face with a dashed shaft centreline."
+      },
+      {
+        "source": "reports/checks/20261228T182054184474Z/shovel.mp4",
+        "sha256": "ac7a1d3d535c3f9594c33f964df3c6dd6bb9408f4320577e2587520b8d568ab5",
+        "caption": "Straightened shovel. Standing dig and thrust, then both crouched. First person left, full body right. Two work strokes and a Zombie A hit in each stance with sound."
+      }
+    ]
   }
 }

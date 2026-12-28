@@ -1,5 +1,89 @@
 # H01 controls, movement and reference poses
 
+## Two-handed shovel
+
+**Playtested lab checkpoint, 2026-12-28.** The player approved
+`baseline/two-handed-shovel-lab-20261228` as a one-time exception for the
+shovel checkpoint and tag push. During play the player saw incomplete
+or misplaced debris while turning or moving. This is open at the checkpoint.
+
+The previous slot 5 used a
+one-handed swing. In the [first](../../reports/checks/20261228T175438755819Z/console.log)
+and [second](../../reports/checks/20261228T175610283543Z/console.log)
+reference runs the same aim hit thin air over the ground and scored
+42 standing or 26 crouched on Zombie A. A shovel needs separate digging
+and thrust paths while retaining the same contact decision in both views.
+
+[Watch both views with sound](../../reports/checks/20261228T182054184474Z/shovel.mp4).
+Godot 4.7.2 Steam, 1cea3134 modified. Left is the protected first-person
+view. Right is a side camera on the actual third-person body. Standing
+dig at 0 s, thrust at 4.6 s, crouched dig at 7 s, thrust at 11.6 s.
+[Paired grips](../../reports/checks/20261228T181228586006Z/shovel-grips.jpg)
+show both source hands, rest and six fitted poses viewed from five angles.
+The D crossbar sits inside the right fist and the left hand slides on the
+shaft. The blade obscures part of the near hand in some axial views.
+
+Run the [standalone preset](../../addons/addon_character_calibration/infected/README.md#two-handed-shovel).
+The [motion](../../addons/addon_character_calibration/anatomy/spade.gd)
+seats both palms on the existing model, presses through the surface,
+levers a load up and tips it to the right. The [soil patch](../../addons/addon_character_calibration/anatomy/soil_bed.gd)
+lowers its triangles locally, releases clods from the bowl and plays
+entry, scrape and spill sounds. The aim at press selects the motion.
+The live aim at contact selects what it strikes. The thrust omits the
+downward blade sweep. The lab uses the usual hit feedback and vocals.
+
+The [initial pair](../../reports/checks/20261228T180316289434Z/spade.jpg)
+left the standing second cut 155 mm high. A [rejected take](../../reports/checks/20261228T180521432138Z/spade.jpg)
+changed the start distance and produced two unexpected head hits as the
+actor closed. The right wrist also folded by over 150°. The
+[next pass](../../reports/checks/20261228T180851580928Z/spade.jpg)
+still bent to 111° on the low pry. The [revised pass](../../reports/checks/20261228T181221031056Z/spade.jpg)
+reduced that bend and seated the soil in the protected view. The movie
+includes a further draw back of the thrust and adjusted crouch reach.
+
+The [first movie](../../reports/checks/20261228T181527946848Z/shovel.mp4)
+still had the rack's pitched blade. At the player's request the lab now
+refits the steel locally on equip and restores the original on release.
+The [profile and face comparison](../../reports/checks/20261228T181958507552Z/shovel-head.jpg)
+shows the centreline through the D-grip, ferrule and tip. The foremost
+vertex moved from 139.5 mm off-axis to 0.99 mm. The bowl keeps its
+transverse curve. The initial head capture failed to parse a camera
+expression. After correcting that test, [the first profile](../../reports/checks/20261228T181853289367Z/shovel-head.jpg)
+showed a gap at the underside rib. The final version seats the rib.
+
+The [updated check](../../reports/checks/20261228T181941754784Z/console.log)
+recorded two scoops on ticks 59 and 179 per work lane. Each thrust
+landed on tick 46 and took 26 HP with one vocal reaction. Both grip
+errors stayed under 0.002 mm. Left and right wrist peaks were 54.8°
+and 69.4° or less. Planted feet and the waist stayed joined. The
+[miss and switch check](../../reports/checks/20261228T181520565420Z/console.log)
+covered four misses, interruption, re-equipping and soil reset before
+the mesh refit. The head and movie checks run on an isolated desktop.
+
+| Same input over 1,680 ticks and 420 sampled draws | Reference 1 | Reference 2 | Straight shovel |
+|---|---:|---:|---:|
+| Tick CPU (ms) | 1,156 | 1,031 | 1,688 |
+| Render CPU / GPU (ms) | 152 / 1,184 | 141 / 1,484 | 203 / 813 |
+| Draw calls / primitives (millions) | 50,103 / 168.81 | 50,103 / 168.81 | 52,157 / 177.46 |
+| Retained bytes / object delta | 689,270 / 13 | 689,270 / 13 | 706,034 / 11 |
+| Peak bytes | 193,100,690 | 193,450,174 | 194,357,862 |
+
+The yard now renders active dirt and resolves eight additional contacts.
+Concurrent building checks and the change from 94398225 to 1cea3134
+for separate water work limit timing comparisons. CPU and draw work
+increased and temporary allocations remain unmeasured. Keep the trial
+disabled by default. Recheck equip, moving debris, repeated soil mesh
+updates, off-centre attacks, live travel and switches in isolation.
+Require player review and stable cost evidence before promotion.
+
+From TerraForest with GODOT_EXE set, use the protected check below.
+Append `-ref`, `-guards`, `-grip`, `-sheet`, `-head` or `-film` to the last
+argument for each comparison, subject to report admission.
+
+```powershell
+py -3 -B tools/run_godot_check.py infected_civilian --godot "$env:GODOT_EXE" --isolated-render --timeout 360 --require "CIVILIAN failures=0" -- --civilian-surfaces-axe-spade
+```
+
 ## Two-handed grips
 
 **Playtested lab checkpoint, 2026-12-28.** The player approved

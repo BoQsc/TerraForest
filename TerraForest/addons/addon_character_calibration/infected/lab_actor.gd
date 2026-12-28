@@ -313,10 +313,10 @@ func _regular_contact(yard:Node,heavy:bool) -> void:
 	var before := hp
 	var item:int = yard._motion.item if heavy else 0
 	var hit:int = yard.resolve_contact(item)
-	if hit==yard.Contact.STONE or hit==yard.Contact.WOOD:
+	if hit==yard.Contact.STONE or hit==yard.Contact.WOOD or hit==yard.Contact.SOIL:
 		if heavy:
 			yard._motion.resisted = true
-			yard._motion.hard_stop = hit==yard.Contact.STONE or item!=2
+			yard._motion.hard_stop = hit!=yard.Contact.SOIL and (hit==yard.Contact.STONE or item!=2)
 			if yard.pick and yard.pick.mounted:
 				yard.pick.response = hit
 	elif hit==yard.Contact.FLESH and shared_melee and impact and (hp<before or impact.on_body):
@@ -360,11 +360,12 @@ func melee_target(yard:Node,origin:Vector3,aim:Vector3,limit:float,heavy:bool,ha
 		if along <= 0. or along > extent: continue
 		var radius := .24 if bone==gait.joints.Head else .32
 		var pick:bool = heavy and (yard.character.held_item==1 or yard.long_axe) and yard.handling and yard.handling.style==2 and (not yard.character.third or (yard.axe_study and yard.long_axe and yard.moving_grip))
-		if (hand!=0. or hatchet or pick) and bone==gait.joints.Head:
+		var thrust:bool = heavy and yard.character.held_item==5 and yard.pick and yard.pick.mounted and yard.pick.shovel
+		if (hand!=0. or hatchet or pick or thrust) and bone==gait.joints.Head:
 			# Avoid counting contact under the jaw as a headshot.
 			if (origin+aim*along).y<center.y-.11:continue
 		var contact := origin+aim*along
-		if heavy:
+		if heavy and not thrust:
 			# Test the downward arc of the edge as it passes the aim line.
 			# Keep the same lateral tolerance, reach and obstruction test.
 			var down := player.global_basis*Basis(Vector3.RIGHT,yard.character.look_pitch)*Vector3.DOWN

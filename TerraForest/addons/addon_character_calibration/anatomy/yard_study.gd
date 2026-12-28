@@ -17,8 +17,9 @@ var handling
 var pick:RefCounted
 var quarry:Node3D
 const Contact = Motion.Contact
-var axe_study := "--axe-study" in OS.get_cmdline_user_args()
-var wrist_study := "--wrist-study" in OS.get_cmdline_user_args()
+var shovel_study := "--shovel-study" in OS.get_cmdline_user_args()
+var axe_study := shovel_study or "--axe-study" in OS.get_cmdline_user_args()
+var wrist_study := shovel_study or "--wrist-study" in OS.get_cmdline_user_args()
 var material_contacts := axe_study or "--material-contact" in OS.get_cmdline_user_args()
 var body_study := axe_study or "--body-study" in OS.get_cmdline_user_args()
 var steady_hands := body_study
@@ -110,7 +111,13 @@ func _ready()->void:
 				character.look_yaw = PI-.51
 				character.look_pitch = -.388
 				player.reset_at(Vector3(-2.6,.004,2.8),character.look_yaw)
-				if axe_study:
+				if shovel_study:
+					_mount_samples()
+					_select_sample(5)
+					character.look_pitch = -1.02
+					character.look_yaw = PI
+					player.reset_at(quarry.soil.SITE+Vector3.FORWARD*.88,PI)
+				elif axe_study:
 					command(KEY_F7)
 					character.look_yaw = PI+.39
 					character.look_pitch = -.46
@@ -286,16 +293,18 @@ func request_tool_strike()->void:
 	else:
 		_motion.start(character,false)
 		if pick and pick.mounted and _motion.kind==Motion.Action.STRIKE:
-			pick.begin(character)
-			if pick.full_body:
+			if pick.full_body or pick.shovel:
 				# Preview the surface for the swing arc. Only resolve_contact
 				# at the physics mark can apply actual damage or feedback.
 				var start:Vector3 = player.global_position+Vector3.UP*eye_actual
 				var ray:Vector3 = -(player.global_basis*Basis(Vector3.RIGHT,character.look_pitch)).z
 				var target:Dictionary = quarry.probe(start,ray,character.held_item)
 				var sample:bool = not target.is_empty() and (target.collider==quarry.solid or target.collider==quarry.post)
+				if pick.shovel:
+					pick.haft.digging = not target.is_empty() and target.collider==quarry.soil
+					sample = sample or pick.haft.digging
 				pick.strike_goal = player.to_local(target.position) if sample else Vector3.ZERO
-				if pick.axe and not sample and infected and infected.hp>0:
+				if (pick.axe or pick.shovel) and not sample and infected and infected.hp>0:
 					# Set the arc from the visible chest without changing the ray,
 					# damage or opponent motion. At reach the arm solver limits it.
 					var actor:Skeleton3D = infected.actor
@@ -304,7 +313,8 @@ func request_tool_strike()->void:
 					var axis := start+ray*along
 					if along>.5 and along<1.6 and chest.distance_to(axis)<.4:
 						var down:Vector3 = player.global_basis*Basis(Vector3.RIGHT,character.look_pitch)*Vector3.DOWN
-						pick.strike_goal = player.to_local(axis+down*clampf((chest-axis).dot(down),-.04,.24))
+						pick.strike_goal = player.to_local(axis if pick.shovel else axis+down*clampf((chest-axis).dot(down),-.04,.24))
+			pick.begin(character)
 		if _motion.kind==Motion.Action.STRIKE:_prepare_melee()
 
 func _prepare_melee() -> void:
@@ -320,6 +330,9 @@ func _mount_samples() -> void:
 	quarry.work_ray.collision_mask = 1 | (infected.Physical.LAYER if material_contacts else 0)
 	quarry.materials = material_contacts
 	add_child(quarry)
+	if shovel_study:
+		quarry.soil = preload("soil_bed.gd").new()
+		quarry.add_child(quarry.soil)
 
 # Called once at each gesture's contact mark. Limit the body sweep to the
 # first solid surface. Only the winner may play effects or spend durability.
@@ -331,6 +344,8 @@ func resolve_contact(item:int,hand:=0.,hatchet:=false) -> int:
 	var limit := INF
 	if quarry and (material_contacts or item==1):
 		hit = quarry.probe(origin,aim,item)
+		if item==5 and not hit.is_empty() and hit.collider==quarry.soil and not (pick and pick.mounted and pick.shovel):
+			hit = {}
 		if not hit.is_empty():limit = origin.distance_to(hit.position)
 	if material_contacts and infected.ragdoll:
 		if infected.strike_body(self,hit,limit,aim,item!=0):return Contact.FLESH
@@ -345,24 +360,27 @@ func resolve_contact(item:int,hand:=0.,hatchet:=false) -> int:
 	return Contact.AIR
 
 func _fit_pick() -> void:
-	var back:bool = body_study and material_contacts and moving_grip and (character.held_item==1 or (axe_study and long_axe)) and third_ready()
-	var enabled:bool = pick_trial and handling and handling.style==2 and (character.held_item==1 or (long_axe and character.held_item==2)) \
+	var spade:bool = shovel_study and moving_grip and character.held_item==5
+	var back:bool = body_study and material_contacts and moving_grip and (spade or character.held_item==1 or (axe_study and long_axe)) and third_ready()
+	var enabled:bool = pick_trial and handling and handling.style==2 and (spade or character.held_item==1 or (long_axe and character.held_item==2)) \
 		and (back or (not character.third and body.local_view and character.hands and body.reach>=.999)) \
 		and body.gripping and not player.swimming and not player.climbing
 	if enabled and not _motion.active:
-		if not pick:
+		if not pick or pick.shovel!=spade:
 			pick = preload("pickaxe.gd").new()
+			pick.shovel = spade
 			if moving_grip:
-				pick.haft = preload("haft.gd").new()
+				pick.haft = preload("spade.gd").new() if spade else preload("haft.gd").new()
 				pick.haft.previous = archive_swings
 		_mount_samples()
 		if not pick.mounted:
 			if pick.haft:
 				pick.haft.drive_pick = not (long_axe or archive_swings or prior_drive)
-				pick.haft.quick = pick.haft.drive_pick
+				pick.haft.quick = pick.haft.drive_pick and not spade
 				pick.haft.chop = axe_study and long_axe
 				pick.haft.wrist_study = axe_study and wrist_study
 			pick.mount(character,_motion,long_axe)
+			if spade:quarry.soil.bind(character.held_visual)
 		elif character.presentation.gesture!=pick:character.presentation.gesture = pick
 	elif not enabled and pick and pick.mounted:
 		if pick.haft and pick.haft.physics_drive() and _motion.kind==Motion.Action.STRIKE:
@@ -389,6 +407,8 @@ func pause_lab(value:bool)->void:
 	if value:_held_strike = -1
 	if quarry:
 		for sound in quarry.sounds:sound.stream_paused = value
+		if quarry.soil:
+			for sound in quarry.soil.cues:sound.stream_paused = value
 	if infected and infected.ragdoll: infected.ragdoll.pause(value)
 	if infected and infected.voice: infected.voice.stream_paused = value
 	# Focus loss clears keys, so a held point can miss its key-up event.
@@ -421,7 +441,7 @@ func advance(dt:float,dir:Vector3,fast:bool,jump:bool,low:bool)->void:
 	var count:int=bench.history.size() if placing else 0
 	super.advance(dt,dir,fast,jump,low)
 	if infected:
-		if pick or character.held_item==1 or long_axe:_fit_pick()
+		if pick or character.held_item==1 or long_axe or (shovel_study and character.held_item==5):_fit_pick()
 		if _held_strike>=0:_repeat_strike()
 		if handling: handling.tick(self,dt)
 		if pick and pick.mounted:pick.drive_tick(character,dt)
@@ -667,7 +687,9 @@ func refresh_readouts() -> void:
 			var arc_name:String = _motion.arc.NAMES[_motion.arc.style] if _motion.arc else "Original"
 			hud.text += ("\nF6   Other tools   /   " if moving_grip else "\nF6   Swing   /   ")+arc_name+"     F7   Axe / hatchet"
 			hud.text += "\nF8   Pickaxe and axe   /   "+("Sliding grip" if moving_grip else "Fixed grip")
-		if long_axe and (not character.third or (axe_study and moving_grip)):
+		if shovel_study and pick and pick.mounted and pick.shovel:
+			hud.text += "\nLeft click   Dig soil / thrust     Hold to repeat     Scoops   %d" % quarry.soil.cuts
+		elif long_axe and (not character.third or (axe_study and moving_grip)):
 			hud.text += "\nLeft click   Two-handed axe"
 		elif character.held_item==1 and handling and handling.style==2 and not character.third:
 			hud.text += "\nLeft click   Two-handed pickaxe     T   Face Zombie A"

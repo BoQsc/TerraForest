@@ -1,5 +1,13 @@
 # Character calibration source
 
+TerraForest contributors with OpenAI Codex authored the shovel poses,
+soil geometry, debris and three synthesized digging cues in
+`anatomy/spade.gd`, `anatomy/pickaxe.gd` and `anatomy/soil_bed.gd`,
+and the paired choreography in `tests/shovel_study.gd`. Original code
+is 0BSD. Original motion, procedural art and sound are CC0-1.0.
+The existing shovel, hands, actors and impact and vocal recordings
+retain their existing terms. No new external material.
+
 TerraForest contributors with OpenAI Codex authored the supporting wrist
 motion in `anatomy/haft.gd` and `anatomy/pickaxe.gd` and the paired grip
 review in `tests/pick_drive.gd`. Original motion data is CC0-1.0 and

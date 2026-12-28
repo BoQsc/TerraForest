@@ -688,6 +688,9 @@ func encode(frames:Array[PackedByteArray], encounter:=false, pcm:=PackedByteArra
 	if "--civilian-surfaces-axe-film" in args:
 		hatchet = true
 		mode = "--axe"
+	if "--civilian-surfaces-axe-spade-film" in args:
+		hatchet = true
+		mode = "--shovel"
 	if "--civilian-surfaces-axe-wrist-film" in args:
 		hatchet = true
 		mode = "--wrist"
@@ -697,7 +700,7 @@ func encode(frames:Array[PackedByteArray], encounter:=false, pcm:=PackedByteArra
 		hatchet = true
 		mode = "--arcs" if arcs else "--rack"
 	var expected := 180 if contact or short_chop else (540 if handling else (360 if encounter else 270))
-	if mode=="--axe":expected = 420
+	if mode in ["--axe","--shovel"]:expected = 420
 	if mode=="--wrist":expected = 720
 	if detail:expected = 72
 	if arcs or stances:expected = 540
@@ -727,6 +730,7 @@ func encode(frames:Array[PackedByteArray], encounter:=false, pcm:=PackedByteArra
 	if mode=="--flow":cap = 768
 	if mode=="--body":cap = 3008
 	if mode=="--axe":cap = 3520
+	if mode=="--shovel":cap = 2420
 	if mode=="--wrist":cap = 5184
 	if detail:cap = 152
 	if arcs or rack:cap = 4224 if arcs else 3328
@@ -760,6 +764,7 @@ func encode(frames:Array[PackedByteArray], encounter:=false, pcm:=PackedByteArra
 	if stances:name = "crouch-poses.mp4"
 	if mode=="--body":name = "pick-views.mp4"
 	if mode=="--axe":name = "axe-views.mp4"
+	if mode=="--shovel":name = "shovel.mp4"
 	if mode=="--wrist":name = "two-handed-grips.mp4"
 	var out := FileAccess.open(receipt.path_join(name),FileAccess.WRITE)
 	check(out != null and out.store_buffer(video),"write video")
@@ -867,7 +872,8 @@ func yard_run(turns:=false,limbs:=false,forces:=false,closeup:=false,weight:=fal
 	var yard = load(LAB+"yard.tscn").instantiate()
 	if not pick_views.is_empty():
 		var axe_trial := pick_views.begins_with("--civilian-surfaces-axe")
-		yard.wrist_study = pick_views.begins_with("--civilian-surfaces-axe-wrist") and not pick_views.ends_with("-ref")
+		yard.shovel_study = pick_views.begins_with("--civilian-surfaces-axe-spade") and not pick_views.ends_with("-ref")
+		yard.wrist_study = yard.shovel_study or pick_views.begins_with("--civilian-surfaces-axe-wrist") and not pick_views.ends_with("-ref")
 		yard.axe_study = axe_trial and not pick_views.ends_with("-base")
 		var hands_trial := pick_views.begins_with("--civilian-surfaces-hands")
 		yard.steady_hands = axe_trial or (hands_trial and not pick_views.ends_with("-base"))

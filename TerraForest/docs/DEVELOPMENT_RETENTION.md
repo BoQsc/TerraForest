@@ -23,6 +23,19 @@ source in the ignored-by-Godot reviews folder.
 
 ## Player views and H01
 
+The standalone shovel review has 12 MiB above 4,531,852,103 report bytes,
+with separately authorized building and ranged-weapons reports accounted
+independently. The 12 MiB limit includes identity and moving-debris checks.
+The temporary isolated `infected_civilian` mode `--civilian-surfaces-axe-spade`
+and its `-ref`, `-guards`, `-sheet`, `-grip`, `-head` and `-film` variants reserve
+160 KiB each. Allow another 980 KiB for paired views, 960 KiB for the
+hand study, 240 KiB for the head comparison or 2,420 KiB for the
+in-memory movie. The first movie reserved 4,400 KiB. Its replacement
+uses a lower bitrate to keep both versions inside the same cap.
+No new scratch, builds, exports or worlds. Existing Hollow Yew outputs
+remain under their own allowance. Pin receipts through review, then use
+the player log and media retention rules.
+
 For the isolated shared grip review the player approved 12 MiB above
 4,521,218,512 report bytes, counting independent building work separately.
 The temporary `infected_civilian` mode `--civilian-surfaces-axe-wrist`

@@ -36,6 +36,10 @@ func run(owner:SceneTree,yard:Node,cost:RefCounted) -> void:
 	if prior:yard.pick.haft.quick = false
 	yard.quarry.cue.connect(heard)
 	for mode in owner.args:
+		if mode.begins_with("--civilian-surfaces-axe-spade"):
+			await load("res://tests/shovel_study.gd").new().run(owner,yard,cost)
+			yard.command(KEY_F1)
+			return
 		if mode.begins_with("--civilian-surfaces-axe-wrist"):
 			var test:String=mode.trim_prefix("--civilian-surfaces-axe-wrist")
 			if test in ["-film","-preview"]:await wrist_movie(yard,test=="-film")
@@ -556,7 +560,7 @@ func wrist_sheets(yard:Node) -> void:
 			if not row:sheet.blit_rect(hands.sheet,Rect2i(0,0,1600,512),Vector2i.ZERO)
 			sheet.blit_rect(hands.sheet,Rect2i(0,512,1600,512),Vector2i(0,512+row*512))
 		suite.check(yard._motion.resisted,"material grip review")
-		save_axe_sheet("wrist-axe.jpg" if axe else "wrist-pick.jpg",832)
+		save_paired_sheet("wrist-axe.jpg" if axe else "wrist-pick.jpg",832)
 		await suite.practice(yard,20)
 
 # Follow the lower socket in a separate review viewport. Mirror the live
@@ -711,7 +715,7 @@ func wrist_movie(yard:Node,film:bool) -> void:
 		print("WRIST cues=",cues," peak=",peak_audio)
 		suite.check(cues==14 and peak_audio>1000 and peak_audio<32767,"wrist audio and impacts")
 		suite.encode(frames,true,pcm)
-	else:save_axe_sheet("wrist-preview.jpg",680)
+	else:save_paired_sheet("wrist-preview.jpg",680)
 
 func axe_sound(wave:AudioStreamWAV,pitch:float) -> void:
 	# The generated timber split is 48 kHz. Match the 24 kHz voice track.
@@ -743,7 +747,7 @@ func axe_framing(yard:Node) -> void:
 		sheet.blit_rect(img,Rect2i(0,0,360,240),Vector2i((n%3)*360,(n/3)*240))
 	print("AXE lift outside=",outside)
 	suite.check(not outside,"lower hand stays on screen")
-	save_axe_sheet("axe-lift.jpg",304)
+	save_paired_sheet("axe-lift.jpg",304)
 
 func axe_grips(yard:Node) -> void:
 	var proof=preload("handling_study.gd").new()
@@ -766,7 +770,7 @@ func axe_grips(yard:Node) -> void:
 		if not row:sheet.blit_rect(proof.sheet,Rect2i(0,0,1600,512),Vector2i.ZERO)
 		sheet.blit_rect(proof.sheet,Rect2i(0,512,1600,512),Vector2i(0,512+row*512))
 	suite.check(yard.quarry.timber==30,"grip check reached wood")
-	save_axe_sheet("axe-grip.jpg")
+	save_paired_sheet("axe-grip.jpg")
 
 func axe_guards(yard:Node,cost:RefCounted) -> void:
 	var c=yard.character
@@ -931,7 +935,7 @@ func axe_comparison(yard:Node,cost:RefCounted,mode:String) -> void:
 				if i%4==0 or shot>=0 or (clip and i%2==0):
 					await RenderingServer.frame_post_draw
 					if i%4==0:cost.sample_draw()
-					if shot>=0 or (clip and i%2==0):axe_frame(third,lane,shot)
+					if shot>=0 or (clip and i%2==0):paired_frame(third,lane,shot)
 			print("AXE third=",third," lane=",lane," mounted=",pick.mounted," ticks=",marks," slip=",slip," arm=",arm," drift=",drift," seam=",spine," face=",face," at=",closest," y=",Vector2(floor_y,top)," error=",error)
 			if not lane:
 				print("AXE travel mm ",travel)
@@ -956,31 +960,7 @@ func axe_comparison(yard:Node,cost:RefCounted,mode:String) -> void:
 	if clip:
 		suite.check(cues==16 and peak_audio<32767 and voice_check.peak<32767.,"cuts, splits, hits and withdrawal without clipping")
 		if not suite.failures:suite.encode(frames,true,pcm)
-	if review:save_axe_sheet("axe-views.jpg")
-
-func axe_frame(third:bool,lane:int,shot:int) -> void:
-	var img:Image=suite.stage.get_texture().get_image()
-	img.convert(Image.FORMAT_RGB8)
-	if review:
-		img.resize(360,240,Image.INTERPOLATE_LANCZOS)
-		sheet.blit_rect(img,Rect2i(0,0,360,240),Vector2i(shot*360,(lane*2+int(third))*240))
-	elif not third:frames.append(img.save_jpg_to_buffer(.94))
-	else:
-		var n:=tick>>1
-		var other:=Image.new()
-		suite.check(other.load_jpg_from_buffer(frames[n])==OK,"eye frame")
-		var pair:=Image.create_empty(1440,480,false,Image.FORMAT_RGB8)
-		pair.blit_rect(other,Rect2i(0,0,720,480),Vector2i.ZERO)
-		pair.blit_rect(img,Rect2i(0,0,720,480),Vector2i(720,0))
-		frames[n]=pair.save_jpg_to_buffer(.94)
-
-func save_axe_sheet(name:String,limit:=840) -> void:
-	var data:=sheet.save_jpg_to_buffer(.92)
-	if data.size()>limit*1024:data=sheet.save_jpg_to_buffer(.84)
-	suite.check(data.size()>0 and data.size()<=limit*1024,"axe view budget")
-	if data.size()>0 and data.size()<=limit*1024:
-		var out:=FileAccess.open(suite.receipt.path_join(name),FileAccess.WRITE)
-		suite.check(out!=null and out.store_buffer(data),"save axe views")
+	if review:save_paired_sheet("axe-views.jpg")
 
 func body_comparison(yard:Node,cost:RefCounted,mode:String) -> void:
 	var baseline := mode=="-base"

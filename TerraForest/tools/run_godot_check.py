@@ -42,6 +42,8 @@ CROUCH_TOOL_MODES = ("--civilian-surfaces-crouch", "--civilian-surfaces-crouch-s
 STANCE_MODES = ("--civilian-surfaces-crouch-poses-base", "--civilian-surfaces-crouch-poses",
                 "--civilian-surfaces-crouch-poses-pick", "--civilian-surfaces-crouch-poses-axe",
                 "--civilian-surfaces-crouch-poses-film")
+SHOVEL_MODES = tuple("--civilian-surfaces-axe-spade" + suffix for suffix in
+                     ("-ref", "", "-sheet", "-grip", "-film", "-guards", "-head"))
 WRIST_MODES = tuple("--civilian-surfaces-axe-wrist" + suffix for suffix in
                     ("-ref", "", "-sheet", "-film", "-guards", "-chop", "-pick", "-preview"))
 AXE_MODES = tuple("--civilian-surfaces-axe" + suffix for suffix in
@@ -81,11 +83,15 @@ def infected_civilian_check(command):
                                             *LIMB_MODES, *FORCE_MODES, *WEIGHT_MODES, *HANDLING_MODES, *HATCHET_MODES,
                                             *VOICE_MODES, *REACH_MODES, *MELEE_MODES, *PICK_MODES, *ARC_MODES,
                                             *HAFT_MODES, *FLOW_MODES, *DRIVE_MODES, *SURFACE_MODES, *CROUCH_TOOL_MODES,
-                                            *STANCE_MODES, *BODY_MODES, *HAND_POSE_MODES, *AXE_MODES, *WRIST_MODES)))
+                                            *STANCE_MODES, *BODY_MODES, *HAND_POSE_MODES, *AXE_MODES, *WRIST_MODES, *SHOVEL_MODES)))
 
 
 def loading_experiment_limits(command):
     if infected_civilian_check(command):
+        if any(mode in command for mode in SHOVEL_MODES):
+            # Separate Hollow Yew through 182500808152Z, building and ranged-weapons receipts.
+            # The shovel can reserve reports only, no scratch, builds or worlds.
+            return dict(LIMITS, reports=4531852103 + 24340309 + 33339 + 949269 + 12 * 2**20, scratch=2908625013 + 265787992, compiler_cache=4535549571 + 320 * 2**20)
         if any(mode in command for mode in WRIST_MODES):
             return dict(LIMITS, reports=4521218512 + 12 * 2**20, scratch=2908625013, compiler_cache=4535549571)
         if any(mode in command for mode in AXE_MODES):
@@ -671,6 +677,10 @@ def survivor_study_bake(command):
 
 def planned_report_bytes(command):
     if infected_civilian_check(command):
+        if any(mode in command for mode in SHOVEL_MODES):
+            extra = next((size for suffix, size in (("-sheet", 980), ("-grip", 960), ("-film", 2420), ("-head", 240))
+                          if "--civilian-surfaces-axe-spade" + suffix in command), 0)
+            return (160 + extra) * 1024
         if any(mode in command for mode in WRIST_MODES):
             extra = 0
             if "--civilian-surfaces-axe-wrist-sheet" in command:

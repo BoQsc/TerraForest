@@ -88,6 +88,7 @@ var motion:RefCounted
 var arc:RefCounted
 var haft:RefCounted
 var axe := false
+var shovel := false
 var _saved:Mesh
 var _axe_mesh:Mesh
 var left:Mesh
@@ -169,7 +170,7 @@ func release(c:Node) -> void:
 	if haft:haft.release()
 	if c.study_hands.rest.left==left:c.study_hands.rest.left = _open
 	if c.body.parts.HandL.mesh==left:c.body.parts.HandL.mesh = _open
-	if c.held_item==(2 if axe else 1):
+	if c.held_item==(5 if shovel else (2 if axe else 1)):
 		c.held_visual.transform = _attachment
 		if axe:c.held_visual.mesh = _saved
 	_saved = null
@@ -181,7 +182,10 @@ func release(c:Node) -> void:
 
 func begin(c:Node) -> void:
 	if not mounted:return
-	if axe and haft and haft.chop:
+	if shovel:
+		motion.contact = (36. if haft.digging else 23.)/60.
+		motion.duration = (120. if haft.digging else 66.)/60.
+	elif axe and haft and haft.chop:
 		motion.contact = 40./60.
 		motion.duration = 90./60.
 	elif axe:
@@ -262,7 +266,16 @@ func pose_third(rig:Node3D,pitch:float) -> void:
 	var carry := gather*(1.-withdraw)
 	var effort:float = low*(1.-rig.stride if not rig.on_steps else 0.)
 	var chop:bool = haft.chop
-	if chop:
+	var toss := 0.
+	if shovel:
+		load = smoothstep(.02,.49,wind)*(1.-smoothstep(.48,.98,wind))
+		lean = smoothstep(.42,1.,wind)*(1.-smoothstep(.12,.53 if haft.digging else .77,after))
+		if haft.digging and response==Contact.SOIL:
+			toss = smoothstep(.26,.65,after)*(1.-smoothstep(.68,1.,after))
+		raise = load+.66*toss
+		carry = load+lean+toss
+		effort = clampf(1.-rig.stride,0.,1.) if not rig.on_steps else 0.
+	elif chop:
 		gather = smoothstep(.015,.55,wind)
 		drive = haft.axe_drive(wind)
 		raise = gather*(1.-smoothstep(.495,.945,wind))
@@ -273,7 +286,9 @@ func pose_third(rig:Node3D,pitch:float) -> void:
 	# Rise onto the rear leg, transfer over the front boot, then unload.
 	# The gait supplies both contacts. No foot, camera or capsule translation.
 	if effort>0. and carry>0.:
-		if chop:
+		if shovel:
+			hip+=effort*Vector3(.053*raise-.037*lean,lerpf(-.024,.046,low)*load-lerpf(.109 if haft.digging else .047,.034,low)*lean+.038*toss,.05*raise-.089*lean)
+		elif chop:
 			# Sink into the rear leg in a standing wind-up. A low cutter
 			# rises from the squat to make room for the returning haft.
 			hip+=effort*Vector3(.048*load-.061*lean,lerpf(-.034,.072,low)*load-.054*lean,.043*load-.078*lean)
@@ -292,7 +307,10 @@ func pose_third(rig:Node3D,pitch:float) -> void:
 			rig.bone("Shin"+tag,knee,boot)
 	var dip := (.44+.09*smoothstep(.32,.54,-pitch))*lean-.28*load
 	var yaw := -.37*raise+.42*lean
-	if chop:
+	if shovel:
+		dip = ((.66-.48*low) if haft.digging else (.22-.09*low))*lean-.075*load-.09*toss
+		yaw = -.33*load-.21*lean-.48*toss
+	elif chop:
 		dip = (.29-.096*low+.23*smoothstep(.03,.61,-pitch))*lean-.12*load
 		yaw = -.61*raise+.55*lean
 	torso.basis=Basis(Vector3.RIGHT,-dip)*torso.basis*Basis(Vector3.UP,yaw)*Basis(Vector3.BACK,.065*raise-.04*lean)
@@ -304,7 +322,8 @@ func pose_third(rig:Node3D,pitch:float) -> void:
 	p.Neck.transform=Transform3D(Body.frame(neck),centre)
 
 	var shaft:Transform3D
-	if chop:shaft = _axe_shaft(centre,pitch,low,gather,drive,wind,after)
+	if shovel:shaft = haft.body_shaft(centre,pitch,low,wind,after,strike_goal,response)
+	elif chop:shaft = _axe_shaft(centre,pitch,low,gather,drive,wind,after)
 	else:shaft = _pick_shaft(centre,pitch,low,gather,drive,wind,after,withdraw)
 	var right:Transform3D = haft.sample(haft.ready,t,hit,end,response,support,shaft)
 	var left_pose:Transform3D = right*support.offset
@@ -320,7 +339,8 @@ func pose_third(rig:Node3D,pitch:float) -> void:
 		if r.length_squared()<=LIMIT*LIMIT and l.length_squared()<=LIMIT*LIMIT:break
 	right.origin+=correction
 	left_pose.origin+=correction
-	_grasp(rig,"R",centre+half,right,Vector3(.95,-.85,.56))
+	var rear := Vector3(.42,-.57,.82)-right.basis.y*1.17 if shovel else Vector3(.95,-.85,.56)
+	_grasp(rig,"R",centre+half,right,rear)
 	var elbow := Vector3(-.86,-1.,.51)
 	if support.rolling:
 		left_pose = support.roll_on_shaft(left_pose,shaft.basis.y,centre-half,LIMIT)
@@ -435,7 +455,7 @@ func wrist(_base:Transform3D,beat:float,centre:Vector3,offset:Vector3) -> Transf
 	# withdrawal from wood cannot trigger a flesh cue or blood.
 	var resistance := (FLESH if axe else STONE) if response==WOOD else response
 	if haft:
-		if haft.chop:resistance = response
+		if haft.chop or shovel:resistance = response
 		var hand:Transform3D = haft.sample(target,_clock if _swing else 0.,motion.contact if _swing else CONTACT,
 				motion.duration if _swing else FINISH,resistance,support)
 		var spin := Basis(Vector3.UP,haft.yaw)

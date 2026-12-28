@@ -17,7 +17,7 @@ const PLACE:=Vector2(26,54) # FP_Place_Relaxed
 const SCOOP:=Vector2(58.2,144)
 const POUR:=Vector2(73.2,168)
 enum Action { NONE, STRIKE, POINT, BUCKET, PUNCH }
-enum Contact { AIR, STONE, FLESH, WOOD }
+enum Contact { AIR, STONE, FLESH, WOOD, SOIL }
 var _third:=Third.new()
 var _full_body:=false
 var bucket:=Bucket.new()

@@ -8,6 +8,19 @@ GPU and memory comparisons below still need follow-up before promotion.
 The linked local reports are retained playtest evidence. Run the checks
 below to generate fresh reports in another checkout.
 
+## Two-handed shovel
+
+Use the standalone yard with
+`-- --zombie-a --grounded-voice --shovel-study --single-pass-arms`.
+The paused B Grounded preset faces the soil patch. The lab centres the
+shovel blade on the shaft while equipped. Click to resume.
+Aim at soil and hold left click to repeat a scoop. Aim at Zombie A
+for a thrust. Ctrl crouches, V changes view and T resets the encounter
+and replenishes the soil. With the sliding grip enabled, slot 5 returns
+to the shovel. The material or actor under the aim line at contact
+decides the result. A miss carries through. The soil is a lab fixture
+and does not write terrain or inventory changes.
+
 ## Two-handed axe
 
 Start the standalone yard with

@@ -1,5 +1,16 @@
 ## Infected civilian A
 
+The [two-handed shovel](../issues/h01-world-controls/README.md#two-handed-shovel)
+is a playtested lab-only checkpoint under a one-time tag exception.
+The player reported intermittent misplaced or incomplete dirt throws
+when turning or walking. Verify the release position and flight during
+movement before promotion. It fits the current shovel to a straight
+centreline, supports repeated digs on a resettable patch and tests a
+thrust against A. Keep the trial opt-in until live movement, off-centre
+hits, sustained use and visual review pass. Measure the extra CPU work,
+draw calls, allocation churn and GPU cost under matched load before
+promotion. Terrain excavation and normal world equipment are unchanged.
+
 The [two-handed axe](../issues/h01-world-controls/README.md#two-handed-axe)
 is an opt-in standalone yard trial. The player approved a one-time
 lab-only checkpoint and push on 2026-12-28. A separate [supporting hand trial](../issues/h01-world-controls/README.md#two-handed-grips)
