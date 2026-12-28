@@ -1,5 +1,17 @@
 # Infected survivor
 
+![Three recently infected civilian candidates, from left to right A, B and C](civilian_candidates.png)
+
+**A is the selected prototype.** Keep the olive vest, brown cap and rolled
+plaid sleeves. Use the full-body view for left and right. Tear the wearer's
+left shoulder, tilt his head toward his reaching right hand and leave his
+left arm hanging. The pale eyes and blood at the lip suggest a recent turn.
+
+Keep B (bareheaded, red flannel and jeans) and C (navy cap, pale vest and
+low stance) for future reference. Neither is a separate actor yet.
+
+## Original study
+
 ![Approved zombie concept with full-body pose and facial study](zombie_concept.png)
 
 The project owner approved this image as the visual reference for the
@@ -8,6 +20,18 @@ sleeves recognizable. The cloudy eyes, tilted head and dragging step show
 the infection. The torn shoulder switches sides between views.
 
 ## Source and terms
+
+TerraForest contributors created `authoring/infected_survivor/civilian_candidates.png`
+with OpenAI Codex image generation and dedicate their original contribution
+under [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/legalcode).
+The unedited authoring sheet has SHA-256
+`7c2e79da81c68e6451a612f245f7240009ae7c0a70c63aef4ed03c2a6093c24c`.
+The prompt asked for three full-length, recently infected civilians in a
+PS3-era PBR style, keeping the survivor's build and varying outfit and
+posture as above. Inputs were the original concept and head study below
+and frame 015 from the project's CC0-1.0 [H01 rig comparison](../../issues/h01-world-controls/README.md#playable-humanoid-rig)
+(`20261227T231414309605Z`, SHA-256
+`8450ebf88387ef6421fa6de652388e51a80e7675748da3787c3b7632dfa06e63`).
 
 TerraForest contributors created `authoring/infected_survivor/zombie_concept.png`
 with OpenAI Codex image generation and dedicate their original contribution
