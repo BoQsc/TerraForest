@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
+const Fade = preload("res://addons/world_ecosystem/representation_fade.gd")
 const Surfaces = preload("res://addons/tf_runtime/engine/model_surfaces.gd")
 const Fern = preload("res://addons/world_ecosystem/filtered_fern.gd")
 # Shared startup-only far details. Authored near geometry, shadows and materials
@@ -28,7 +29,8 @@ static func install_stone(mesh: ArrayMesh,saved: Dictionary,seamless:bool=false)
 	var arrays := [];arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX]=PackedVector3Array([Vector3.ZERO,Vector3.ZERO,Vector3.ZERO,Vector3.ZERO])
 	arrays[Mesh.ARRAY_TEX_UV]=PackedVector2Array([Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,1)])
-	var material := ShaderMaterial.new();material.shader=preload("res://addons/world_ecosystem/filtered_stone.gdshader")
+	var material := ShaderMaterial.new()
+	material.shader = Fade.proxy_shader(preload("res://addons/world_ecosystem/filtered_stone.gdshader"), seamless)
 	material.set_shader_parameter("stone_area_vectors",areas)
 	return split(mesh,saved,arrays,PackedInt32Array([0,2,1,0,3,2]),0,material,0.045,seamless)
 
@@ -54,7 +56,7 @@ static func install_flower(mesh: ArrayMesh, saved: Dictionary, seamless := false
 			return null
 	var proxies := foliage.proxies
 	return split(mesh, saved, proxies.channels(), proxies.finish_level(),
-			Fern.Impostors.FLAGS, foliage.material(), 0.04, seamless)
+			Fern.Impostors.FLAGS, foliage.material(seamless), 0.04, seamless)
 
 static func apply(mesh: ArrayMesh,authored: Array,lods: Dictionary,source_material: ShaderMaterial,species: int,seamless:bool=false,build_shadows:=true) -> ShaderMaterial:
 	var saved := {"arrays":authored,"lods":lods,"material":source_material,"build_shadows":build_shadows}

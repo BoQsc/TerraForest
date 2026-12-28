@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 extends "res://addons/tf_runtime/engine/model_geometry.gd"
+const Fade = preload("res://addons/world_ecosystem/representation_fade.gd")
 # Original temperate woodland sample. Shared startup authoring only;
 # all runtime transforms, identity and rendering remain in native batches.
 static var _grass_detail: ImageTexture
@@ -286,7 +287,11 @@ static func build(species: int,with_lod: bool=true,extended_lod: bool=true,low_o
 	mesh.custom_aabb=AABB(Vector3(-0.4,-0.2 if species==0 else 0,-0.4),Vector3(0.8,0.4 if species==0 else (1.1 if species==8 else 0.75),0.8))
 	if species == 0 and boulders != null and with_lod and not low_only:
 		boulders.prepare(original_arrays, indices.size(), mesh.custom_aabb)
-	var material:=ShaderMaterial.new();material.shader=preload("res://addons/world_ecosystem/woodland.gdshader");material.set_shader_parameter("stone",species==0)
+	var material := ShaderMaterial.new()
+	const Source = preload("res://addons/world_ecosystem/woodland.gdshader")
+	if not (near_fade or seamless):
+		material.shader = Source
+	material.set_shader_parameter("stone",species==0)
 	material.set_shader_parameter("grass_detail_strength",0.0)
 	if species==7: material.set_shader_parameter("wind_strength",0.0)
 	if species==0:
@@ -311,5 +316,5 @@ static func build(species: int,with_lod: bool=true,extended_lod: bool=true,low_o
 		mesh.surface_set_material(0,material)
 	if fade_other:preload("res://addons/world_ecosystem/opaque_lod_fade.gd").finish(mesh,original_arrays,original_lods,material,fade_second)
 	if near_fade or seamless:
-		preload("res://addons/world_ecosystem/representation_fade.gd").apply(mesh, species, seamless, fade_second)
+		Fade.apply(mesh, species, seamless, fade_second, Source)
 	return mesh

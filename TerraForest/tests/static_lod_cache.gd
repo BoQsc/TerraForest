@@ -161,6 +161,20 @@ func replacement() -> void:
 		check(material.shader.code.contains(marker)
 				and material.shader.code.contains("const bool cover_lod_transition = true;"),
 				"combined fade uses the current model source")
+		# A builder can finish the layout before compiling the opaque shader.
+		var pending := ShaderMaterial.new()
+		pending.set_shader_parameter("wind_strength", 0.125)
+		var fresh := ArrayMesh.new()
+		Surfaces.Layer.new(opaque.arrays, levels, pending).append_to(fresh, levels)
+		Fade.finish(fresh, opaque.arrays, levels, pending, false)
+		Transition.apply(fresh, 3, true, false, source)
+		check(pending.shader == material.shader and pending.get_shader_parameter("wind_strength") == 0.125,
+				"late binding preserves parameters and shares only the current final program")
+		var fallback := ShaderMaterial.new()
+		var single := ArrayMesh.new()
+		Surfaces.Layer.new(opaque.arrays, {}, fallback).append_to(single, {})
+		Transition.apply(single, 3, false, false, source)
+		check(fallback.shader == source, "a model without transitions keeps its original shader")
 
 func independent_views() -> void:
 	const Woodland = preload("res://addons/world_ecosystem/woodland_mesh.gd")

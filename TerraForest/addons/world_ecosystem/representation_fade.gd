@@ -17,7 +17,18 @@ static func variant(source: Shader, features: Array[String]) -> Shader:
 		shaders[code] = result
 	return shaders[code]
 
-static func apply(mesh: ArrayMesh, species: int, seamless := true, second := false) -> void:
+# The proxy provider already knows the complete program when its geometry
+# succeeds. Binding a temporary shader first would compile both programs.
+static func proxy_shader(source: Shader, seamless: bool, horizon := false) -> Shader:
+	if not seamless:
+		return source
+	var features: Array[String] = ["proxy_lod_transition"]
+	if horizon:
+		features.append("horizon_lod_transition")
+	return variant(source, features)
+
+static func apply(mesh: ArrayMesh, species: int, seamless := true, second := false,
+		source: Shader = null) -> void:
 	var opaque: ShaderMaterial = mesh.surface_get_material(0)
 	var features: Array[String] = []
 	if mesh.has_meta("near_lod_transition"):
@@ -31,8 +42,13 @@ static func apply(mesh: ArrayMesh, species: int, seamless := true, second := fal
 		features.append("shadow_distance_transition")
 		if has_proxy:
 			features.append("proxy_lod_transition")
+	# Builders supply the unbound opaque source after the actual surface
+	# layout is known. Existing materials can still be updated in place.
+	var base := source if source != null else opaque.shader
 	if not features.is_empty():
-		opaque.shader = variant(opaque.shader, features)
+		opaque.shader = variant(base, features)
+	elif source != null:
+		opaque.shader = source
 	if not seamless:
 		return
 	opaque.set_shader_parameter("shadow_fade_edges", Vector2(16, 24) if species == 2 else Vector2(36, 48))
@@ -45,9 +61,7 @@ static func apply(mesh: ArrayMesh, species: int, seamless := true, second := fal
 		mesh.set_meta("surface_lod_begin", begin)
 		opaque.set_shader_parameter("proxy_lod_edges", edges)
 		var filtered: ShaderMaterial = mesh.surface_get_material(1)
-		var proxy_features: Array[String] = ["proxy_lod_transition"]
-		if species == 2:
-			proxy_features.append("horizon_lod_transition")
-		filtered.shader = variant(filtered.shader, proxy_features)
+		if source == null:
+			filtered.shader = proxy_shader(filtered.shader, true, species == 2)
 		filtered.set_shader_parameter("proxy_lod_edges", edges)
 	mesh.set_meta("representation_fade", true)
