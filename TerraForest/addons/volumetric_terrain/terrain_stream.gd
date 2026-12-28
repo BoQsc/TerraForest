@@ -814,6 +814,29 @@ func _fail(text: String) -> void:
 	push_error(text)
 	message_changed.emit("ERROR: " + text)
 
+func _install_surface(mesh_node: MeshInstance3D, data: Dictionary, slot: Dictionary) -> Dictionary:
+	var arrays: Array = data.arrays
+	# Empty owners retain their logical identity without a rendering instance.
+	# Two-sided shadows preserve thin roofs.
+	mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+	var mesh:ArrayMesh=data.get("prepared_mesh")
+	if mesh==null:mesh=ArrayMesh.new()
+	if data.has("render_surface"):
+		mesh.set("_surfaces",[data.render_surface])
+		if mesh.get_surface_count()==1:last_worker_packed_surfaces+=1
+	if mesh.get_surface_count()==0:
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
+	mesh.surface_set_material(0, material)
+	if slot.is_empty():mesh_node.mesh=mesh
+	else:slot.mesh=mesh
+	var count: int = mesh.surface_get_array_len(0)
+	var format: int = mesh.surface_get_format(0)
+	return {"count": count, "stride": RenderingServer.mesh_surface_get_format_attribute_stride(format, count),
+		"uv": RenderingServer.mesh_surface_get_format_offset(format, count, Mesh.ARRAY_TEX_UV),
+		"uv2": RenderingServer.mesh_surface_get_format_offset(format, count, Mesh.ARRAY_TEX_UV2),
+		"color": RenderingServer.mesh_surface_get_format_offset(format, count, Mesh.ARRAY_COLOR),
+		"compressed": (format & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES) != 0}
+
 func _begin_entry(data: Dictionary) -> Dictionary:
 	if data.has("bricks"):
 		var parent:=Node3D.new()
@@ -855,26 +878,7 @@ func _begin_entry(data: Dictionary) -> Dictionary:
 	var layout: Dictionary = {}
 	if not indices.is_empty():
 		if not collision_only:
-			# Empty owners retain their logical identity without a rendering instance.
-			# Two-sided shadows preserve thin roofs.
-			mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
-			var mesh:ArrayMesh=data.get("prepared_mesh")
-			if mesh==null:mesh=ArrayMesh.new()
-			if data.has("render_surface"):
-				mesh.set("_surfaces",[data.render_surface])
-				if mesh.get_surface_count()==1:last_worker_packed_surfaces+=1
-			if mesh.get_surface_count()==0:
-				mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
-			mesh.surface_set_material(0, material)
-			if slot.is_empty():mesh_node.mesh=mesh
-			else:slot.mesh=mesh
-			var count: int = mesh.surface_get_array_len(0)
-			var format: int = mesh.surface_get_format(0)
-			layout = {"count": count, "stride": RenderingServer.mesh_surface_get_format_attribute_stride(format, count),
-				"uv": RenderingServer.mesh_surface_get_format_offset(format, count, Mesh.ARRAY_TEX_UV),
-				"uv2": RenderingServer.mesh_surface_get_format_offset(format, count, Mesh.ARRAY_TEX_UV2),
-				"color": RenderingServer.mesh_surface_get_format_offset(format, count, Mesh.ARRAY_COLOR),
-				"compressed": (format & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES) != 0}
+			layout = _install_surface(mesh_node, data, slot)
 		if slot.is_empty() and not data["collision_pieces"].is_empty():
 			body = StaticBody3D.new()
 			body.name = "MatchingCollision"
@@ -1069,6 +1073,65 @@ func _select_preparation_work() -> void:
 	elif not busy and not paused_preparations.is_empty():
 		preparation = paused_preparations.pop_front()
 
+# A returning revision can use the registered body only when all its
+# two-sided shapes match in order. A dirty stamp alone says nothing about
+# physical geometry. Limit comparisons to complete small stream packets.
+func _matches_registered_tile(data: Dictionary, live: Dictionary) -> bool:
+	var key: Vector3i = data.key
+	if key.z not in [16, 32] or data.has("bricks") or data.bytes > LIGHT_UPLOAD_BYTES:return false
+	if pending_edit or not lighting_upload.is_empty() or lighting_dirty.has(key) or lighting_in_flight.has(key):return false
+	if live.has("bricks") or live.has("resident_swap"):return false
+	if live.triangles != data.triangles or live.bytes != data.bytes or live.step != int(data.get("step", 1)):return false
+	var node := live.node as MeshInstance3D
+	var body := live.body as StaticBody3D
+	if not is_instance_valid(node) or not is_instance_valid(body) or body.get_parent() != node:return false
+	# Tree membership alone does not prove that the body is still registered.
+	# In particular, retirement can already have removed it from the space.
+	if node.get_parent() != self or node.transform != Transform3D.IDENTITY or body.transform != Transform3D.IDENTITY:return false
+	if not body.is_inside_tree() or body.collision_layer != int(live.active) or body.collision_mask != 0:return false
+	if PhysicsServer3D.body_get_space(body.get_rid()) != get_world_3d().space:return false
+	var mesh := node.mesh
+	if mesh == null or mesh.get_surface_count() != 1 or mesh.surface_get_material(0) != material:return false
+	var pieces: Array = data.collision_pieces
+	if pieces.is_empty() or pieces.size() > 4 or pieces.size() != body.get_child_count():return false
+	for index in pieces.size():
+		var collider := body.get_child(index) as CollisionShape3D
+		if collider == null or collider.disabled or collider.transform != Transform3D.IDENTITY:return false
+		var shape := collider.shape as ConcavePolygonShape3D
+		if shape == null or not shape.backface_collision:return false
+		if shape.get_faces().to_byte_array() != pieces[index].get_faces().to_byte_array():return false
+	return true
+
+# Compare the complete render input separately. A lighting or material
+# channel can change even when no physics work is needed.
+func _same_surface(installed: Array, incoming: Array) -> bool:
+	if installed.size() != Mesh.ARRAY_MAX or incoming.size() != Mesh.ARRAY_MAX:return false
+	for channel in Mesh.ARRAY_MAX:
+		var old = installed[channel]
+		var next = incoming[channel]
+		if typeof(old) != typeof(next):return false
+		if old != null and old.to_byte_array() != next.to_byte_array():return false
+	return true
+
+func _accept_streamed_tile(data: Dictionary, live: Dictionary, same_surface: bool) -> void:
+	var key: Vector3i = data.key
+	if not same_surface:
+		var started := Time.get_ticks_usec()
+		occlusion.invalidate(live.node)
+		live.attribute_layout = _install_surface(live.node, data, {})
+		live.arrays = data.arrays
+		last_mesh_upload_ms = (Time.get_ticks_usec() - started) * 0.001
+		_record_stage("mesh upload/create", last_mesh_upload_ms)
+	live.stamp = data.stamp
+	live.dirty = false
+	live.used = Time.get_ticks_msec()
+	live.cavity_visibility = data.get("cavity_visibility", true)
+	live.lighting_only = data.get("lighting_only", false)
+	collision_pieces_reused += data.collision_pieces.size()
+	_set_active(live, visible_cut.has(key))
+	_cut_dirty = _cut_dirty or visible_cut.has(key)
+	if activation_keys.has(key):schedule_timer = 0.0
+
 func _drain_staging(allowance_us:int=-1, geometry_only:bool=false) -> void:
 	if allowance_us<0:allowance_us=main_build_budget_us
 	var begin: int = Time.get_ticks_usec()
@@ -1126,6 +1189,14 @@ func _drain_staging(allowance_us:int=-1, geometry_only:bool=false) -> void:
 				lighting_upload = {"data": data, "offset": 0}
 				_apply_lighting_piece()
 				break
+			if data.kind == "mesh" and tiles.has(key) and _matches_registered_tile(data, tiles[key]):
+				var live: Dictionary = tiles[key]
+				_accept_streamed_tile(data, live, _same_surface(live.arrays, data.arrays))
+				last_mesh_ms = float(data.worker_ms)
+				worker_builds += 1
+				last_publish_ms = float(Time.get_ticks_usec() - unit_begin) * 0.001
+				_record_stage("registered tile retained", last_publish_ms)
+				continue
 			preparation = {"data": data, "entry": _begin_entry(data), "piece_at": 0}
 			var attach_begin:=Time.get_ticks_usec()
 			if not preparation.entry.has("resident_swap"):add_child(preparation.entry.node)

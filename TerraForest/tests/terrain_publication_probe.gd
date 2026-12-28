@@ -170,6 +170,7 @@ func run() -> void:
 	world._edit_visible_owners.clear()
 	world._edit_owner_cells.clear()
 	await check_publication_budget(point)
+	check_streamed_return()
 	world.shutdown()
 	world.free()
 	await process_frame
@@ -214,3 +215,102 @@ func check_publication_budget(point:Vector3)->void:
 	check(not world.pending_edit and world.published_revision==3,"available budget preserves same-call publication")
 	world._drain_staging()
 	check(world.published_revision==3,"a consumed publication cannot run twice")
+
+# Feed a fresh copy from the native decoder each time. Equal version numbers
+# or a shared array reference must never be enough to reuse a live collider.
+func check_streamed_return() -> void:
+	var key := Vector3i(1280, 1344, 32)
+	world.visible_cut.append(key)
+	world._receive(build(key, 0))
+	drain()
+	var entry: Dictionary = world.tiles[key]
+	var body: StaticBody3D = entry.body
+	var mesh: Mesh = entry.node.mesh
+	var bytes := world.cache_bytes
+	var retired := world.retired_nodes.size()
+	var pieces := body.get_child_count()
+	check(pieces > 1, "return crosses a native collision piece boundary")
+
+	world._set_active(entry, false)
+	entry.dirty = true
+	world.stamps[key] = 1
+	world._receive(build(key, 1))
+	drain()
+	var current: Dictionary = world.tiles[key]
+	check(current.body == body and current.node.mesh == mesh, "equal return preserves both registered resources")
+	check(current.stamp == 1 and not current.dirty and current.node.visible and current.body.collision_layer == 1, "return activates the complete new revision")
+	check(world.cache_bytes == bytes and world.retired_nodes.size() == retired and not world.staging_versions.has(key), "return creates no retirement or staging debt")
+
+	world.stamps[key] = 2
+	var reversed := build(key, 2)
+	reversed.collision_pieces.reverse()
+	world._receive(reversed)
+	drain()
+	current = world.tiles[key]
+	check(current.body != body and body.collision_layer == 0, "piece order change replaces the body")
+	check(current.body.get_child(0).shape.get_faces() == reversed.collision_pieces[0].get_faces(), "new first piece uses the incoming faces")
+	body = current.body
+	mesh = current.node.mesh
+	world.stamps[key] = 3
+	var relit := build(key, 3)
+	relit.collision_pieces.reverse()
+	var uv: PackedVector2Array = relit.arrays[Mesh.ARRAY_TEX_UV]
+	uv[0].x += 0.125
+	relit.arrays[Mesh.ARRAY_TEX_UV] = uv
+	world._receive(relit)
+	drain()
+	current = world.tiles[key]
+	check(current.body == body and current.node.mesh != mesh and current.arrays[Mesh.ARRAY_TEX_UV] == uv, "changed lighting replaces only the surface")
+	body = current.body
+	world.stamps[key] = 4
+	var obsolete := build(key, 4)
+	world._receive(obsolete)
+	world.stamps[key] = 5
+	drain()
+	check(world.tiles[key].stamp == 3 and world.tiles[key].body == body, "stale queued return cannot publish a revision")
+
+	# Changing a shape without changing the saved mesh must still be detected.
+	var first := body.get_child(0) as CollisionShape3D
+	first.shape.backface_collision = false
+	var corrected := build(key, 5)
+	corrected.collision_pieces.reverse()
+	world._receive(corrected)
+	drain()
+	current = world.tiles[key]
+	check(current.body != body and current.body.get_child(0).shape.backface_collision, "mutated collision shape cannot be retained")
+	body = current.body
+	world.lighting_in_flight[key] = 6
+	world.stamps[key] = 6
+	var overlapping := build(key, 6)
+	overlapping.collision_pieces.reverse()
+	world._receive(overlapping)
+	drain()
+	check(world.tiles[key].body != body and world.tiles[key].stamp == 6, "pending lighting forces regular publication")
+	world.lighting_in_flight.erase(key)
+
+	# A node can remain a child after its collision object leaves the space.
+	# Simulate the removal used by budgeted retirement, then return the same
+	# complete packet. A reported current stamp must have real support.
+	body = world.tiles[key].body
+	body.process_mode = Node.PROCESS_MODE_DISABLED
+	check(body.is_inside_tree() and not PhysicsServer3D.body_get_space(body.get_rid()).is_valid(), "detached physics owner remains in the scene")
+	world.stamps[key] = 7
+	var detached := build(key, 7)
+	detached.collision_pieces.reverse()
+	world._receive(detached)
+	drain()
+	current = world.tiles[key]
+	check(current.body != body and PhysicsServer3D.body_get_space(current.body.get_rid()) == world.get_world_3d().space, "disabled owner cannot claim a current floor")
+	body = current.body
+	world.stamps[key] = 8
+	body.position.y += 0.125
+	var shifted := build(key, 8)
+	shifted.collision_pieces.reverse()
+	world._receive(shifted)
+	drain()
+	current = world.tiles[key]
+	check(current.body != body and current.body.transform == Transform3D.IDENTITY, "translated collider cannot inherit a current stamp")
+	var start := Vector3(key.x + 16, 300, key.y + 16)
+	var query := PhysicsRayQueryParameters3D.create(start, start - 400.0 * Vector3.UP, 1)
+	var hit := world.get_world_3d().direct_space_state.intersect_ray(query)
+	check(hit.get("collider") == current.body, "returned support belongs to the published body")
