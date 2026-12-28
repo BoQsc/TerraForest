@@ -1,6 +1,9 @@
 <!-- SPDX-License-Identifier: CC0-1.0 -->
 # Where development storage goes
 
+For current draft backups, recovery commands and scheduled maintenance,
+see [Restoring and retiring test evidence](EVIDENCE_RELEASES.md).
+
 15 December 2026 · [Runtime plan](RUNTIME_FRAME_PLAN.md) · [Budgets](RESOURCE_BUDGETS.md) · [Retention](DEVELOPMENT_RETENTION.md)
 
 **Keep the reserve, show pressure earlier and use the smallest test
