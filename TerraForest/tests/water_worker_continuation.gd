@@ -38,14 +38,18 @@ func run():
  backend._execute_lake_slice(request(builder));core.epoch+=1
  backend._service_lake_slice();result=backend.poll()
  check(result.size()==1 and result[0].status==-4 and builder.calls==1 and backend._lake_pending==0,"Changed cancel epoch rejects continuation before sampling")
- core.epoch=9;builder=Builder.new();builder.required_calls=7;backend._lake_pending=1
+ # A zero time allowance may advance just one slice. With spare time,
+ # exercise the full sixteen-slice limit and retain work behind a save.
+ core.epoch=9;builder=Builder.new();builder.required_calls=19;backend._lake_pending=1
  backend.jobs.append(request(builder))
+ backend._service_lake_slice(0)
+ check(builder.calls==1 and backend._lake_pending==1 and backend.results.is_empty(),"Elapsed budget cuts service short without losing the reservation")
  backend._service_lake_slice(100000)
- check(builder.calls==4 and backend.jobs.size()==1 and backend.results.is_empty(),"Service quantum stops after four slices even with time remaining")
+ check(builder.calls==17 and backend.jobs.size()==1 and backend._lake_pending==1 and backend.results.is_empty(),"Service stops after sixteen slices even with time remaining")
  backend.jobs.push_front({"kind":"save"});backend._service_lake_slice(100000)
- check(builder.calls==4,"Multi-slice quantum still cannot cross save barrier")
+ check(builder.calls==17 and backend.jobs.size()==2 and backend.jobs.front().kind=="save" and backend.results.is_empty(),"Multi-slice service cannot cross a queued save")
  backend.jobs.pop_front();backend._service_lake_slice(100000);result=backend.poll()
- check(result.size()==1 and result[0].status==1 and backend._lake_pending==0,"Next quantum completes remaining slices")
+ check(builder.calls==19 and backend.jobs.is_empty() and result.size()==1 and result[0].status==1 and backend._lake_pending==0,"Resume completes the same request exactly once")
  core.epoch=9;builder=Builder.new();backend._lake_pending=1;backend.stopping=true
  backend._execute_lake_slice(request(builder));result=backend.poll()
  check(result.size()==1 and result[0].status==0 and backend.jobs.is_empty() and backend._lake_pending==0,"Shutdown returns unfinished reservation without requeue")
