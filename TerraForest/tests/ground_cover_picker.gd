@@ -69,6 +69,29 @@ func run() -> void:
 	var many_ids:=PackedInt64Array();var many_poses: Array[Transform3D]=[]
 	for i in range(1281): many_ids.append(i+1);many_poses.append(Transform3D(Basis.IDENTITY,Vector3(970,20,970)))
 	check(not dense.replace_cell(Vector2i(30,30),records(many_ids,many_poses)),"oversized owner rejected before replacing existing queries")
+	# Natural IDs for the base and detail layers are separate intervals.
+	# Legacy and authored roots can use any positive ID outside these ranges.
+	var cell:=Vector2i(30,30)
+	var owner:=cell.y*63+cell.x
+	var base_id:=1+owner*64
+	var detail_id:=1+63*63*64+owner*960
+	var edges:=PackedInt64Array([base_id,base_id+63,detail_id,detail_id+959,
+		base_id-1,base_id+64,detail_id-1,detail_id+960,9223372036854775807])
+	var poses_at_edge:Array[Transform3D]=[]
+	for i in edges.size():poses_at_edge.append(Transform3D(Basis.IDENTITY,Vector3(970,20,970)))
+	var edge_rows:=records(edges,poses_at_edge)
+	check(picker.replace_cell(cell,edge_rows),"natural layer boundaries and arbitrary positive roots can coexist")
+	var before:Dictionary=picker.pick(Vector3(968,20,970),Vector3(972,20,970))
+	var rejected:=true
+	for id in edges:
+		var duplicate:=records(PackedInt64Array([id]),[poses_at_edge[0]],8)
+		duplicate[0]=edge_rows[0]
+		rejected=not picker.replace_cell(cell,duplicate) and rejected
+	check(rejected and picker.pick(Vector3(968,20,970),Vector3(972,20,970))==before,
+		"a duplicate in the last species cannot replace the old picker")
+	var invalid:=records(PackedInt64Array([0]),[poses_at_edge[0]],7)
+	check(not picker.replace_cell(cell,invalid) and picker.pick(Vector3(968,20,970),Vector3(972,20,970))==before,
+		"invalid roots leave prior interactions in place")
 	var report:={"checks":checks,"failures":failures}
 	DirAccess.make_dir_recursive_absolute("res://reports")
 	var file:=FileAccess.open("res://reports/ground_cover_picker.json",FileAccess.WRITE)
