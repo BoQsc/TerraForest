@@ -2,10 +2,60 @@
 #pragma once
 #include <array>
 #include <cassert>
+#include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <queue>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 namespace terraforest {
+// A newly reached level often contains many cells with exactly the same
+// spill height. Discovery assigns increasing ids, so those entries already
+// arrive in heap order. Merge one bounded FIFO run with the ordinary heap.
+// Lower paths to old ids, revisits and overflow retain their original keys.
+class WaterDiscoveryFrontier {
+public:
+    using Entry = std::pair<double, int>;
+
+    void push(Entry value) { heap.push(value); }
+
+    void discover(double level, int id) {
+        if (count < ids.size() && (!count ||
+                (level == height && id > ids[(first + count - 1) % ids.size()]))) {
+            if (!count) height = level;
+            ids[(first + count) % ids.size()] = id;
+            ++count;
+        } else {
+            heap.emplace(level, id);
+        }
+    }
+
+    bool empty() const { return count == 0 && heap.empty(); }
+
+    Entry pop() {
+        assert(!empty());
+        if (count) {
+            const Entry next{height, ids[first]};
+            if (heap.empty() || next <= heap.top()) {
+                first = (first + 1) % ids.size();
+                --count;
+                return next;
+            }
+        }
+        const Entry next = heap.top();
+        heap.pop();
+        return next;
+    }
+
+private:
+    std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> heap;
+    std::array<int, 256> ids;
+    std::size_t first = 0, count = 0;
+    double height = 0;
+};
+
 // One immutable set of 8x8x8 owners per solve. A cell belongs to at most
 // one open component. Once committed, its temporary graph id is no longer
 // needed, so the same slot can mark it closed for all subsequent seeds.

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: CC0-1.0 -->
 # Five milestones for stable 61 FPS
 
-20 December 2026 · **M1 complete. [M2 live clock integrated](RUNTIME_IMPLEMENTATION_PLAN.md#live-world-clock). Full step blocked. Final comparison reserved. M3–M5 waiting. Zero of two routes qualified.**
+28 December 2026 · **M1 complete. [M2 live clock integrated](RUNTIME_IMPLEMENTATION_PLAN.md#live-world-clock). Full step blocked. Final comparison reserved. M3 streaming checks are under way. Qualification waits for M2. Zero of two routes qualified.**
 
 The [runtime structure and engineering rules](RUNTIME_IMPLEMENTATION_PLAN.md#runtime-structure-and-engineering-rules)
 connect the plan to the code and tests. The [decisions](RUNTIME_DECISIONS.md) close research. The
@@ -14,7 +14,7 @@ running. No content headroom has been demonstrated.
 |---|---|---:|---|
 | [M1 · Architecture](#m1-architecture) | Decided | 1 / 1 | Reproducible starting measurements, owners, rejected options and a protocol for the first comparison |
 | [M2 · Simulation](#m2-simulation) | [Blocked on complete step cost](RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt) | 1 / 2 | Every 60 Hz step ≤3 ms on both routes, identical outcomes, no work moved past its due tick |
-| [M3 · Rendering and streaming](#m3-rendering-and-streaming) | Waiting for M2 | 0 / 4 | Steady views then publication. Combined with M2, every 1× route frame ≤10 ms, no late edits or lost detail |
+| [M3 · Rendering and streaming](#m3-rendering-and-streaming) | [Edit deadlines still blocked](#decision-log). Scoring waits for M2 | 0 / 4 | Steady views then publication. Combined with M2, every 1× route frame ≤10 ms, no late edits or lost detail |
 | [M4 · Content and connected play](#m4-content-and-connected-play) | Waiting for M2 and M3 | 0 / 2 | Equivalent modules, local and connected state, 2× inside reserve and the 4× limit measured |
 | [M5 · Qualification](#m5-qualification) | Waiting for M4 | 0 / 1 | One locked release candidate passes the complete workload, pacing, hardware and human checks |
 
@@ -376,6 +376,7 @@ with the responsible milestone named. No tuning inside this campaign.
 | 17 Dec 2026 | M2 · still 1/2 | [Fixed content survey](RUNTIME_M2_WORKLOAD.md#reproduction-and-retained-evidence). Two unchanged 1,480-step runs on the original physics. | Stop. 513 and 525 steps over 3 ms, worst margins −49.984 and −42.018 ms. No content or gameplay change, no scored route. |
 | 20 Dec 2026 | M2 · still 1/2 | [World ownership and completion](RUNTIME_M2_BOUNDARY.md#individual-runs). Two unchanged controls, four separate snapshot runs and a frozen comparison in Legion Quiet Mode. | Stop. Guarded peak 2.6889 ms in the small scene. Empty host cycles regressed in five pairs. Timing control margin −1.2868 ms, snapshot control margin −1.2394 ms. Resolve completion and host cost before adding domains. No route attempt. |
 | 20 Dec 2026 | M2 · still 1/2 | [Live clock](RUNTIME_IMPLEMENTATION_PLAN.md#live-world-clock) in 0094508f. | One game turn and one server delivery per admitted request sequence. No scored run. |
+| 28 Dec 2026 | M3.2 · diagnostic only | [Water search](../addons/volumetric_water/native/water_discovery_index.hpp) saved 14–25% in six pairs. Fixed-phase images and all 588 rays and 588 sphere sweeps matched per edit. | Keep the search. 17 of 18 paired edits met both deadlines. The slowest took 35.548 ms. Stop the separate collider trial. Total CPU increased, and four draws exceeded 1 ms in the shared headless check. Retain the current registration path until both costs fall. |
 
 For each next round update the state and counter above, then record build
 and fixture hashes, commands and receipt links, measured margin, failures,
