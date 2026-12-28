@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 #include "regional_water.hpp"
 #include "water_volume_query.hpp"
+#include "water_discovery_index.hpp"
 #include "water_spill_hierarchy.hpp"
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/classes/time.hpp>
@@ -494,22 +495,14 @@ void NativeWaterEquilibriumJob::prepare(){
                 seeds.push_back(p);
             }
         }
-        struct RegionMarks {
-            std::unordered_map<uint64_t,std::bitset<512>> blocks;
-            bool count(uint64_t key)const{auto p=W::position(key);auto found=blocks.find(W::region_key(p));return found!=blocks.end()&&found->second[W::index(p)];}
-            void insert(uint64_t key){auto p=W::position(key);blocks[W::region_key(p)].set(W::index(p));}
-        } done;
         std::unordered_set<uint64_t> missing,dirty;
         for(auto k:store.meshes)if(store.regions.count(k))dirty.insert(k);
         struct Cell {Vector3i p;WaterCellProfile shape;uint64_t before=0,after=0;std::array<int,6> adjacent{{-1,-1,-1,-1,-1,-1}};double fraction=0;};
         static_assert(sizeof(Cell)<=128,"Update the graph memory charge when cell layout grows");
         const size_t resident_cells=std::min(MAX_CELLS,store.regions.size()*512);
         std::vector<Cell> cells;cells.reserve(resident_cells);
-        // One lookup block per region instead of an allocated hash node per
-        // visited cell. The immutable snapshot already bounds these blocks.
-        struct CellIndex {const W::Region *region=nullptr;std::array<int,512> values;};
-        std::unordered_map<uint64_t,CellIndex> ids;
-        for(const auto &[key,r]:store.regions){auto &block=ids[key];block.region=&r;block.values.fill(-1);}
+        WaterDiscoveryIndex<W::Region, Vector3i, W::region_key, W::index> ids;
+        for(const auto &[key,r]:store.regions)ids.bind(key,r);
         auto volume_at=[&](const Cell &c,double level){return c.shape.is_full_air()?std::clamp((level-c.p.y*.5)*250000.,0.,125000.):c.shape.volume((level-c.p.y*.5)*1000.);};
         auto connected=[&](const Cell &a,const Cell &b,int direction,double level){
             double ah=std::clamp((level-a.p.y*.5)*1000.,0.,500.),bh=std::clamp((level-b.p.y*.5)*1000.,0.,500.);
@@ -535,11 +528,11 @@ void NativeWaterEquilibriumJob::prepare(){
                     for(int u=0;u<8;++u)for(int v=0;v<8;++v){
                         auto p=base;p[axis]+=face;p[(axis+1)%3]+=u;p[(axis+2)%3]+=v;
                         const int i=W::index(p);if(!r.water[i])continue;
-                        auto q=p+steps[direction];if(done.count(W::key(q)))continue;
+                        auto q=p+steps[direction];if(ids.cell(q).settled())continue;
                         const auto &receiver=neighbor->second;
                         Cell a{p,W::profile(r,i),r.water[i]},b{q,W::profile(receiver,W::index(q)),receiver.water[W::index(q)]};
                         if(b.shape.volume((40-q.y*.5)*1000.)<=0||!connected(a,b,direction,40))continue;
-                        done.insert(W::key(q));frontier.push_back(q);
+                        ids.cell(q).settle();frontier.push_back(q);
                     }
                 }
             }
@@ -548,13 +541,13 @@ void NativeWaterEquilibriumJob::prepare(){
                 const auto p=frontier[at];const auto &r=store.regions.at(W::region_key(p));
                 Cell a{p,W::profile(r,W::index(p)),r.water[W::index(p)]};
                 for(int direction=0;direction<6;++direction){
-                    auto q=p+steps[direction];if(!W::in_domain(q)||done.count(W::key(q)))continue;
+                    auto q=p+steps[direction];if(!W::in_domain(q)||ids.cell(q).settled())continue;
                     auto found=store.regions.find(W::region_key(q));
                     if(found==store.regions.end()||!found->second.valid||found->second.ocean_state!=2)continue;
                     const auto &bregion=found->second;
                     Cell b{q,W::profile(bregion,W::index(q)),bregion.water[W::index(q)]};
                     if(!b.shape.capacity()||b.shape.volume((40-q.y*.5)*1000.)<=0||!connected(a,b,direction,40))continue;
-                    done.insert(W::key(q));frontier.push_back(q);
+                    ids.cell(q).settle();frontier.push_back(q);
                 }
             }
             for(auto p:frontier){
@@ -578,20 +571,20 @@ void NativeWaterEquilibriumJob::prepare(){
         mark(0);
         const bool reservoir_graph=store.surrounding_ocean&&std::any_of(store.regions.begin(),store.regions.end(),[](const auto &entry){return entry.second.ocean_state!=0;});
         for(auto seed:seeds){
-            if(done.count(W::key(seed)))continue;
-            cells.clear();for(auto &[key,block]:ids)block.values.fill(-1);
+            if(ids.cell(seed).settled())continue;
+            cells.clear();
             struct Outlet {int cell;double level;};
             // A resident component surrounded by sampled terrain has no external
             // donor boundary. Its first local commit can use the conserved
             // quantity and the same basin level as the full authority solve.
             bool complete_neighbourhood=true;
             std::vector<Outlet> outlets;
-            auto add=[&](Vector3i p,const W::Region &r){
-                const int i=W::index(p),id=int(cells.size());
+            auto add=[&](Vector3i p,const W::Region &r,auto slot){
+                const int i=slot.index_in_region(),id=int(cells.size());
                 if(cells.size()==cells.capacity())cells.reserve(std::min(MAX_CELLS,std::max(size_t(1),cells.capacity()+cells.capacity()/2)));
-                cells.push_back({p,W::profile(r,i),r.water[i]});ids.at(W::region_key(p)).values[i]=id;return id;
+                cells.push_back({p,W::profile(r,i),r.water[i]});slot.visit(id);return id;
             };
-            add(seed,store.regions.at(W::region_key(seed)));
+            add(seed,store.regions.at(W::region_key(seed)),ids.cell(seed));
             // Gather the existing wet component before looking for dry space.
             // Its quantity then bounds how high receiving-space discovery can
             // climb; a lake edit must not enumerate its entire maximum-head
@@ -599,19 +592,20 @@ void NativeWaterEquilibriumJob::prepare(){
             uint64_t source_quantity=0;
             if(!reservoir_graph)for(size_t cursor=0;cursor<cells.size();++cursor){
                 source_quantity+=cells[cursor].before;
-                const auto current_key=W::region_key(cells[cursor].p);const auto &current_block=ids.at(current_key);
+                const auto p=cells[cursor].p;
+                auto *owner=ids.find(p);
                 for(int direction=0;direction<6;++direction){
-                    auto q=cells[cursor].p+steps[direction];if(!W::in_domain(q)||done.count(W::key(q)))continue;
-                    const auto neighbor_key=W::region_key(q);const CellIndex *block=&current_block;
-                    if(neighbor_key!=current_key){auto found=ids.find(neighbor_key);if(found==ids.end())continue;block=&found->second;}
-                    const auto &r=*block->region;if(!r.valid)continue;
-                    const int index=W::index(q);if(!r.water[index])continue;
-                    int id=block->values[index];
+                    auto q=p+steps[direction];if(!W::in_domain(q))continue;
+                    auto slot=ids.neighbor(owner,p,q);
+                    if(!slot.region()||!slot.region()->valid||slot.settled())continue;
+                    const auto &r=*slot.region();
+                    const int index=slot.index_in_region();if(!r.water[index])continue;
+                    int id=slot.id();
                     if(id>=0){cells[cursor].adjacent[direction]=id;continue;}
                     const auto a=cells[cursor].shape,b=W::profile(r,index);
                     const double ah=a.is_full_air()?cells[cursor].before/250.:a.head(cells[cursor].before),bh=b.is_full_air()?r.water[index]/250.:b.head(r.water[index]);
                     if(!WaterCellProfile::connected(a,ah,b,bh,direction))continue;
-                    if(id<0){if(cells.size()>=MAX_CELLS){reason="Wet component exceeds reserved graph storage";return false;}id=add(q,r);}
+                    if(id<0){if(cells.size()>=MAX_CELLS){reason="Wet component exceeds reserved graph storage";return false;}id=add(q,r,slot);}
                     cells[cursor].adjacent[direction]=id;
                 }
             }
@@ -665,14 +659,14 @@ void NativeWaterEquilibriumJob::prepare(){
                         std::vector<uint8_t> seen(cells.size());std::vector<int> queue;
                         for(size_t i=0;i<cells.size();++i)if(cost[i]<=entry.first&&volume_at(cells[i],entry.first)>0){seen[i]=1;queue.push_back(int(i));break;}
                         for(size_t at=0;at<queue.size();++at){const int i=queue[at];
-                            for(int d=0;d<6;++d){auto q=cells[i].p+steps[d];auto block=ids.find(W::region_key(q));if(block==ids.end())continue;
-                                int j=block->second.values[W::index(q)];if(j<0||seen[j]||cost[j]>entry.first)continue;
+                            for(int d=0;d<6;++d){auto q=cells[i].p+steps[d];int j=ids.cell(q).id();
+                                if(j<0||seen[j]||cost[j]>entry.first)continue;
                                 if(connected(cells[i],cells[j],d,entry.first)){seen[j]=1;queue.push_back(j);}
                             }
                         }
                         for(size_t at=0;at<queue.size();++at){const int i=queue[at];
-                            for(int d=0;d<6;++d){auto q=cells[i].p+steps[d];auto block=ids.find(W::region_key(q));if(block==ids.end())continue;
-                                int j=block->second.values[W::index(q)];if(j<0||seen[j]||cost[j]>entry.first||!connected(cells[i],cells[j],d,upper))continue;
+                            for(int d=0;d<6;++d){auto q=cells[i].p+steps[d];int j=ids.cell(q).id();
+                                if(j<0||seen[j]||cost[j]>entry.first||!connected(cells[i],cells[j],d,upper))continue;
                                 double spill=connection_height(cells[i],cells[j],d);
                                 if(volume_at(cells[j],spill)<=1){seen[j]=1;queue.push_back(j);}
                             }
@@ -691,6 +685,7 @@ void NativeWaterEquilibriumJob::prepare(){
                     reason="Connected water body exceeds bounded transaction: seed="+String(seed)+" ocean="+String::num_int64(store.regions.at(W::region_key(seed)).ocean_state)+" regions="+String::num_int64(store.regions.size())+" head="+String::num_real(upper);return false;
                 }
                 const auto p=cells[cursor].p;
+                auto *owner=ids.find(p);
                 for(int direction=0;direction<6;++direction){
                     // Wet-component discovery already proved these links. Both
                     // ends have the same minimal reach cost; revisiting them
@@ -698,12 +693,14 @@ void NativeWaterEquilibriumJob::prepare(){
                     if(!reservoir_graph&&cursor<source_count&&cells[cursor].adjacent[direction]>=0)continue;
 
                     auto q=p+steps[direction];if(!W::in_domain(q))continue;
-                    auto r=store.regions.find(W::region_key(q));
-                    if(done.count(W::key(q)))complete_neighbourhood=false;
+                    auto slot=ids.neighbor(owner,p,q);
+                    const auto *r=slot.region();
+                    const int target=slot.index_in_region();
+                    if(slot.settled())complete_neighbourhood=false;
                     // Certify a local vertical path to fixed-head sea. Air
                     // above an open reservoir is an outlet too; expanding that
                     // air as finite receiving capacity walks the entire coast.
-                    if(store.surrounding_ocean&&r!=store.regions.end()&&r->second.valid&&r->second.ocean_state){
+                    if(store.surrounding_ocean&&r&&r->valid&&r->ocean_state){
                         std::vector<Cell> path;
                         auto down=q;bool reservoir=false;
                         for(int depth=0;depth<16;++depth,down+=Vector3i(0,-1,0)){
@@ -715,7 +712,7 @@ void NativeWaterEquilibriumJob::prepare(){
                             if(!path.empty()&&!connected(path.back(),cell,0,upper))break;
                             path.push_back(cell);
                             if(down.y*.5<40&&value.water[W::index(down)]&&
-                               (done.count(W::key(down))||value.ocean_state==1)){reservoir=true;break;}
+                               (ids.cell(down).settled()||value.ocean_state==1)){reservoir=true;break;}
                         }
                         if(reservoir&&connected(cells[cursor],path.front(),direction,upper)){
                             auto opens=[&](double level){
@@ -728,16 +725,16 @@ void NativeWaterEquilibriumJob::prepare(){
                             outlets.push_back({int(cursor),hi});outlet_limit=std::min(outlet_limit,std::max(cost[cursor],hi));continue;
                         }
                     }
-                    if(done.count(W::key(q)))continue;
+                    if(slot.settled())continue;
                     if(q.y*.5>=upper){
-                        if(r==store.regions.end()||!r->second.valid||!r->second.water[W::index(q)]){head_frontier.insert(int(cursor));continue;}
-                        Cell above{q,W::profile(r->second,W::index(q)),r->second.water[W::index(q)]};
+                        if(!r||!r->valid||!r->water[target]){head_frontier.insert(int(cursor));continue;}
+                        Cell above{q,W::profile(*r,target),r->water[target]};
                         double head=q.y*.5+above.shape.head(above.before)*.001;
                         if(!connected(cells[cursor],above,direction,head))continue;
                         upper=std::max(upper,head);
                         if(outlets.empty())outlet_limit=upper;
                     }
-                    if(r==store.regions.end()||!r->second.valid){
+                    if(!r||!r->valid){
                         // Test the unsampled neighbour as unobstructed air.
                         // Only a reachable face can make the basin incomplete
                         // at this head. Revisit blocked faces if the head rises.
@@ -750,16 +747,18 @@ void NativeWaterEquilibriumJob::prepare(){
                         }else if(local_response)head_frontier.insert(int(cursor));
                         continue;
                     }
-                    const int known=ids.at(W::region_key(q)).values[W::index(q)];
+                    const int known=slot.id();
                     if(known>=0){
                         int id=known;cells[cursor].adjacent[direction]=id;
-                        if(connected(cells[cursor],cells[id],direction,upper)){
+                        // A path through this edge can never have a lower spill
+                        // height than its prefix. Keep the link for the final solve.
+                        if(cost[cursor]<cost[id]&&connected(cells[cursor],cells[id],direction,upper)){
                             double value=std::max(cost[cursor],connection_height(cells[cursor],cells[id],direction));
                             if(value<cost[id]){cost[id]=value;reach.push({value,id});}
                         }
                         continue;
                     }
-                    Cell candidate{q,W::profile(r->second,W::index(q)),r->second.water[W::index(q)]};
+                    Cell candidate{q,W::profile(*r,target),r->water[target]};
                     if(candidate.shape.capacity()==0)continue;
                     if(candidate.shape.volume((upper-q.y*.5)*1000.)<=0||!connected(cells[cursor],candidate,direction,upper)){head_frontier.insert(int(cursor));continue;}
                     if(candidate.before>candidate.shape.capacity()){reason="Displaced quantity needs expanded receiving capacity";return false;}
@@ -768,7 +767,7 @@ void NativeWaterEquilibriumJob::prepare(){
                     if(outlets.empty())outlet_limit=upper;
                     double value=std::max(cost[cursor],connection_height(cells[cursor],candidate,direction));
                     if(value>outlet_limit+1e-6)continue;
-                    int id=add(q,r->second);cells[cursor].adjacent[direction]=id;cost.push_back(value);reach.push({value,id});
+                    int id=add(q,*r,slot);cells[cursor].adjacent[direction]=id;cost.push_back(value);reach.push({value,id});
                 }
                 if(reach.empty()&&upper>scanned_head){scanned_head=upper;if(outlets.empty())outlet_limit=upper;for(int i:head_frontier)reach.push({cost[i],i});}
             }
@@ -777,7 +776,7 @@ void NativeWaterEquilibriumJob::prepare(){
             if(deferred_body)break;
             // Discovery may stop before every queued cell is popped. Populate
             // all existing graph links before the connectivity/hierarchy solve.
-            for(auto &c:cells)for(int d=0;d<6;++d){if(c.adjacent[d]>=0)continue;auto q=c.p+steps[d];auto block=ids.find(W::region_key(q));if(block!=ids.end())c.adjacent[d]=block->second.values[W::index(q)];}
+            for(auto &c:cells)for(int d=0;d<6;++d){if(c.adjacent[d]>=0)continue;auto q=c.p+steps[d];c.adjacent[d]=ids.cell(q).id();}
             for(const auto &[key,value]:unknown_cost)if(outlets.empty()?value<=outlet_limit+1e-6:value<outlet_limit-1e-6)missing.insert(key);
             if(!missing.empty()){reason="seed="+String(seed)+" outlets="+String::num_int64(outlets.size())+" head="+String::num_real(upper)+" spill="+String::num_real(outlet_limit)+" cells="+String::num_int64(cells.size())+" donor_cells="+String::num_int64(source_count)+" donor_ml="+String::num_int64(source_quantity)+" snapshot_ml="+String::num_int64(store.total);required.assign(missing.begin(),missing.end());return false;}
             visited_cells+=cells.size();if(visited_cells>MAX_CELLS){reason="Water transaction work budget exceeded";return false;}
@@ -793,7 +792,10 @@ void NativeWaterEquilibriumJob::prepare(){
                     cut_layers[c.p.y].push_back(int(i));
                     volume_below[c.p.y+1]+=std::min(double(queries[i].capacity()),queries[i].volume(500.));
                 }}
-            if(!quantity)continue;
+            if(!quantity){
+                for(const auto &c:cells)ids.cell(c.p).discard();
+                continue;
+            }
             for(size_t y=0;y<air_layers.size();++y)
                 volume_below[y+1]+=volume_below[y]+125000.*air_layers[y];
             double high=upper;
@@ -896,21 +898,43 @@ void NativeWaterEquilibriumJob::prepare(){
                 // Keep the outer cell ring unchanged and taper redistribution
                 // into it. A uniform local head creates an artificial rectangular
                 // waterfall where this transaction meets untouched water.
-                std::unordered_set<uint64_t> columns;
+                // The shoreline taper depends only on the footprint at the
+                // surface. Resolve the 3x3 neighbourhood once per 4 m column.
+                auto column=[](int x,int z){return (uint64_t(uint32_t(x))<<32)|uint32_t(z);};
+                std::unordered_map<uint64_t,uint16_t> boundary;
                 const int surface_layer=int(std::floor((upper-1e-5)/4.));
-                for(const auto &[k,r]:store.regions){auto p=W::position(k);if(p.y==surface_layer)columns.insert((uint64_t(p.x)<<32)|uint32_t(p.z));}
-                std::vector<double> weights(cells.size());
+                for(const auto &[k,r]:store.regions){
+                    const auto p=W::position(k);
+                    if(p.y==surface_layer)boundary.emplace(column(p.x,p.z),0);
+                }
+                for(auto &[key,mask]:boundary){
+                    const int x=int(key>>32),z=int(uint32_t(key));
+                    for(int i=0;i<9;++i)
+                        if(!boundary.count(column(x+i%3-1,z+i/3-1)))mask|=uint16_t(1u<<i);
+                }
+                // Reach costs have served their purpose. Keep one weight
+                // per cell in the same storage and preserve discovery order.
+                auto &weights=cost;
+                std::vector<int> active;
+                active.reserve(cells.size());
                 double lower=upper;
-                for(size_t i=0;i<cells.size();++i){const auto p=cells[i].p;double distance=3.5;
-                    auto owner=W::position(W::region_key(p));
-                    for(int dz=-1;dz<=1;++dz)for(int dx=-1;dx<=1;++dx){
-                        auto x=owner.x+dx,z=owner.z+dz;
-                        if(columns.count((uint64_t(uint32_t(x))<<32)|uint32_t(z)))continue;
-                        double px=(p.x+.5)*.5,pz=(p.z+.5)*.5;
-                        double ex=std::max({x*4.-px,0.,px-(x+1)*4.}),ez=std::max({z*4.-pz,0.,pz-(z+1)*4.});
-                        distance=std::min(distance,std::sqrt(ex*ex+ez*ez));
+                for(size_t i=0;i<cells.size();++i){
+                    const auto p=cells[i].p,owner=W::position(W::region_key(p));
+                    const auto found=boundary.find(column(owner.x,owner.z));
+                    // A missing centre contributes distance zero.
+                    double distance=found==boundary.end()?0.:3.5;
+                    if(found!=boundary.end()&&found->second){
+                        const double px=(p.x+.5)*.5,pz=(p.z+.5)*.5;
+                        for(int n=0;n<9;++n)if(found->second&(1u<<n)){
+                            const int x=owner.x+n%3-1,z=owner.z+n/3-1;
+                            const double ex=std::max({x*4.-px,0.,px-(x+1)*4.});
+                            const double ez=std::max({z*4.-pz,0.,pz-(z+1)*4.});
+                            distance=std::min(distance,std::sqrt(ex*ex+ez*ez));
+                        }
                     }
-                    double t=std::clamp((distance-.5)/3.,0.,1.);weights[i]=t*t*(3-2*t);
+                    const double t=std::clamp((distance-.5)/3.,0.,1.);
+                    weights[i]=t*t*(3-2*t);
+                    if(weights[i]>0||cells[i].before)active.push_back(int(i));
                     lower=std::min(lower,p.y*.5);
                 }
                 double upper_head=upper;
@@ -921,14 +945,34 @@ void NativeWaterEquilibriumJob::prepare(){
                     double level=upper+(head-upper)*weights[i];
                     return std::min(double(queries[i].capacity()),queries[i].volume((level-cells[i].p.y*.5)*1000.));
                 };
-                for(int bracket=0;bracket<32;++bracket){double volume=0;
-                    for(size_t i=0;i<cells.size();++i)volume+=blended(i,lower);
+                // The tapered level increases monotonically with the trial
+                // head. After a successful upper bound, non-solid cells whose
+                // whole interval is below their base can contribute only zero.
+                // Keep fixed donors, clipped solids and the original sum order.
+                for(int bracket=0;bracket<32;++bracket){
+                    double volume=0;
+                    for(int i:active){
+                        volume+=blended(i,lower);
+                        if(volume>double(quantity))break;
+                    }
                     if(volume<=double(quantity))break;
                     lower=upper-std::max(1.,2*(upper-lower));
                 }
-                for(int iteration=0;iteration<48;++iteration){double middle=(lower+upper_head)*.5,volume=0;
-                    for(size_t i=0;i<cells.size();++i)volume+=blended(i,middle);
-                    if(volume<double(quantity))lower=middle;else upper_head=middle;
+                for(int iteration=0;iteration<48;++iteration){
+                    const double middle=(lower+upper_head)*.5;
+                    double volume=0;
+                    for(int i:active){
+                        volume+=blended(i,middle);
+                        if(volume>=double(quantity))break;
+                    }
+                    if(volume<double(quantity))lower=middle;
+                    else{
+                        upper_head=middle;
+                        active.erase(std::remove_if(active.begin(),active.end(),[&](int i){
+                            return weights[i]>0&&!cells[i].shape.solid&&
+                                upper+(upper_head-upper)*weights[i]<=cells[i].p.y*.5;
+                        }),active.end());
+                    }
                     if((upper_head-lower)*double(cells.size())*250000.<.25)break;
                 }
                 uint64_t filled=0;std::vector<int> fractions;
@@ -945,13 +989,13 @@ void NativeWaterEquilibriumJob::prepare(){
             }
             mark(4);
             for(const auto &c:cells){
-                done.insert(W::key(c.p));if(c.before==c.after)continue;
+                ids.cell(c.p).settle();if(c.before==c.after)continue;
                 auto k=W::region_key(c.p);store.regions.at(k).water[W::index(c.p)]=c.after;dirty.insert(k);
             }
         }
         for(auto &[k,r]:store.regions)if(r.settle_pending){
             r.settle_pending=false;const auto base=W::position(k)*8;
-            for(int i=0;i<512;++i)if(r.water[i]&&!done.count(W::key(base+Vector3i(i%8,(i/8)%8,i/64)))){r.settle_pending=true;break;}
+            for(int i=0;i<512;++i)if(r.water[i]&&!ids.cell(base+Vector3i(i%8,(i/8)%8,i/64)).settled()){r.settle_pending=true;break;}
         }
         for(const auto &[k,amount]:held){auto p=W::position(k);store.regions.at(W::region_key(p)).water[W::index(p)]+=amount;}
         uint64_t conserved=0;for(const auto &[k,r]:store.regions)for(auto amount:r.water)conserved+=amount;

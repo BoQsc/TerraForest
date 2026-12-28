@@ -141,9 +141,28 @@ void NativeWaterLocalEdit::set_terrain_writes(const Array &writes,int64_t from,i
 // Capture pins the sparse owner metadata and the terrain revision once. The
 // game thread never constructs a patch or polls a frame per group of 64.
 bool NativeWaterLocalEdit::sample_edit_occupancy(Array &patches){
+    // Resolve the sealed field once per reader. An edit owns the readers
+    // through the pool join. Patches only borrow them during that interval.
+    struct Field {
+        Rect2i bounds;
+        Ref<RefCounted> reader;
+    };
+    std::vector<Field> fields;
+    fields.reserve(field_groups.size());
+    for (int i=0;i<field_groups.size();++i) {
+        const Dictionary group=field_groups[i];
+        Ref<RefCounted> reader=group["core"];
+        if (reader.is_null())return false;
+        fields.push_back({group["bounds"],reader});
+    }
     struct Input {
-        Vector3i coordinate;Ref<RefCounted> core;Array hulls;Ref<NativeWaterTerrainPatch> patch;
-        uint8_t uniform=0;int representative=-1;bool retained=false;
+        Vector3i coordinate;
+        RefCounted *core;
+        Variant hulls;
+        Ref<NativeWaterTerrainPatch> patch;
+        uint8_t uniform=0;
+        int representative=-1;
+        bool retained=false;
     };
     std::vector<Input> inputs;
     const bool compact=store->wide_edit_bounds.empty();
@@ -152,25 +171,32 @@ bool NativeWaterLocalEdit::sample_edit_occupancy(Array &patches){
         // Include the same reconstruction collar as the live shoreline
         // operation. Leave unrelated streaming requests with their owner.
         Array coordinates=store->pending_edit_patches();
+        selected.reserve(coordinates.size());
         for(int i=0;i<coordinates.size();++i)selected.push_back(store->key(coordinates[i]));
     }else selected.assign(store->requests.begin(),store->requests.end());
+    inputs.reserve(std::min<size_t>(selected.size(),2048));
     for(auto k:selected){
         const auto coord=store->position(k);
         const Rect2i area(coord.x*4,coord.z*4,4,4);
         const AABB region(Vector3(coord)*4,Vector3(4,4,4));
         if(!field_bounds.encloses(region)){if(compact)return false;continue;}
-        if(solid_hulls.has(coord)&&solid_hulls[coord].get_type()!=Variant::ARRAY)return false;
-        Ref<RefCounted> reader;
-        for(int margin:{0,29}){
-            for(int i=0;i<field_groups.size();++i){
-                const Dictionary group=field_groups[i];
-                if(Rect2i(group["bounds"]).grow(margin).encloses(area)){reader=group["core"];break;}
-            }
-            if(reader.is_valid())break;
+        Variant hulls;
+        if(!solid_hulls.is_empty()&&solid_hulls.has(coord)){
+            const Variant value=solid_hulls[coord];
+            if(value.get_type()!=Variant::ARRAY)return false;
+            if(!Array(value).is_empty())hulls=value;
         }
-        if(reader.is_null()){if(compact)return false;continue;}
+        // Prefer a complete owner to its halo, in the same order as capture.
+        RefCounted *reader=nullptr;
+        for(int margin:{0,29}){
+            for(const auto &field:fields){
+                if(field.bounds.grow(margin).encloses(area)){reader=field.reader.ptr();break;}
+            }
+            if(reader)break;
+        }
+        if(!reader){if(compact)return false;continue;}
         if(inputs.size()>=2048)return false;
-        inputs.push_back({coord,reader,solid_hulls.get(coord,Array()),{}});
+        inputs.push_back({coord,reader,hulls,{}});
     }
     int retained_count=0;
     if(!terrain_writes.is_empty()&&!inputs.empty()){
@@ -197,16 +223,26 @@ bool NativeWaterLocalEdit::sample_edit_occupancy(Array &patches){
     // Only share geometry proved identical throughout the extraction stencil.
     // Each owner keeps its own quantity, old revision and changed-face mask.
     int uniform_count=0,layer_count=0;
-    for(int group=0;group<field_groups.size();++group){
-        Dictionary entry=field_groups[group];Ref<RefCounted> reader=entry["core"];
+    std::vector<int> rows;
+    rows.reserve(inputs.size());
+    for(const auto &field:fields){
+        auto *reader=field.reader.ptr();
         if(!reader->has_method("classify_water_bricks"))continue;
-        PackedInt32Array origins;std::vector<int> rows;
-        for(size_t i=0;i<inputs.size();++i)if(!inputs[i].retained&&inputs[i].core==reader&&inputs[i].hulls.is_empty()){
-            rows.push_back(int(i));
-            for(int axis=0;axis<3;++axis)origins.push_back(inputs[i].coordinate[axis]*4);
+        rows.clear();
+        for(size_t i=0;i<inputs.size();++i){
+            const auto &input=inputs[i];
+            if(!input.retained&&input.core==reader&&input.hulls.get_type()==Variant::NIL)
+                rows.push_back(int(i));
         }
         if(rows.empty())continue;
-        PackedByteArray certificates=classify_edit_bricks(reader.ptr(),origins,field_revision,field_epoch);
+        PackedInt32Array origins;
+        if(origins.resize(3*rows.size())!=OK)return false;
+        auto *out=origins.ptrw();
+        for(int row:rows){
+            const auto p=inputs[row].coordinate;
+            *out++=p.x*4;*out++=p.y*4;*out++=p.z*4;
+        }
+        PackedByteArray certificates=classify_edit_bricks(reader,origins,field_revision,field_epoch);
         if(certificates.size()!=17*int64_t(rows.size()))return false;
         std::map<WaterSectionSignature,int> representatives;
         for(size_t n=0;n<rows.size();++n){
@@ -229,7 +265,8 @@ bool NativeWaterLocalEdit::sample_edit_occupancy(Array &patches){
         auto &work=*static_cast<Sampling*>(data);auto &entry=work.inputs[i];auto &edit=work.edit;
         if(work.failed.load()||edit.cancelled.load())return;
         entry.patch.instantiate();
-        if(!entry.patch->configure(entry.coordinate)||(!entry.hulls.is_empty()&&!entry.patch->set_structure_hulls(entry.hulls))){
+        if(!entry.patch->configure(entry.coordinate)||
+           (entry.hulls.get_type()!=Variant::NIL&&!entry.patch->set_structure_hulls(entry.hulls))){
             work.failed.store(true);return;
         }
         if(entry.retained){
@@ -249,7 +286,7 @@ bool NativeWaterLocalEdit::sample_edit_occupancy(Array &patches){
         }
         int64_t status=0;
         while(status==0&&!edit.cancelled.load()&&!work.failed.load())
-            status=entry.patch->sample_terrain(entry.core.ptr(),2048,edit.field_revision,edit.field_epoch);
+            status=entry.patch->sample_terrain(entry.core,2048,edit.field_revision,edit.field_epoch);
         const auto &p=*entry.patch.ptr();
         const uint64_t charge=sizeof(p)+(p.contacts?p.contacts->bytes:0)+(p.structures?p.structures->bytes:0);
         if(status!=1||work.bytes.fetch_add(charge)+charge>48*1024*1024)work.failed.store(true);
@@ -259,6 +296,8 @@ bool NativeWaterLocalEdit::sample_edit_occupancy(Array &patches){
     if(task>=0)pool->wait_for_group_task_completion(task);
     else for(size_t i=0;i<inputs.size()&&!sampling.failed.load();++i)run(&sampling,i);
     if(sampling.failed.load()||cancelled.load())return false;
+    if(patches.resize(inputs.size())!=OK)return false;
+    int at=0;
     for(const auto &input:inputs){
         if(input.representative>=0){
             auto &p=*input.patch.ptr();
@@ -269,7 +308,7 @@ bool NativeWaterLocalEdit::sample_edit_occupancy(Array &patches){
             p.contacts=model.contacts;p.structures=model.structures;p.brick_geometry=model.brick_geometry;
             p.revision=field_revision;p.epoch=field_epoch;p.status=1;
         }
-        patches.push_back(input.patch);
+        patches[at++]=input.patch;
     }
     result["uniform_edit_patches"]=uniform_count;
     result["unchanged_contact_bricks"]=retained_count;
