@@ -72,4 +72,38 @@ static void verify() {
     assert(coast.cell(p).settled() && coast.cell(p).id()==-1);
 }
 
-int main() { verify(); }
+// Use the original reference heap, including its cell-id tie break.
+static void check_frontier() {
+    using Entry = terraforest::WaterDiscoveryFrontier::Entry;
+    std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> expected;
+    terraforest::WaterDiscoveryFrontier actual;
+    auto pop = [&] {
+        assert(!actual.empty());
+        const auto next = actual.pop();
+        assert(next == expected.top());
+        expected.pop();
+        assert(actual.empty() == expected.empty());
+    };
+    for (int i = 0; i < 8192; ++i) {
+        // Equal-height runs cross the ring boundary and exceed its capacity.
+        const double level = i < 1024 ? 1.0 : (i / 91) % 17 * 0.125;
+        actual.discover(level, i);
+        expected.emplace(level, i);
+        if (i % 7 == 0) {
+            // A lower path can arrive while the original entry is queued.
+            const Entry improved{level - 0.125, i / 3};
+            expected.push(improved);
+            actual.push(improved);
+        }
+        if (i >= 512) pop();
+        if (i % 503 == 502) while (expected.size() > 19) pop();
+    }
+    while (!expected.empty()) pop();
+    for (int i : {9, 0, 3, 5, 6, 8, 2, 1, 4, 7}) {
+        actual.discover(0.5, i);
+        expected.emplace(0.5, i);
+    }
+    while (!expected.empty()) pop();
+}
+
+int main() { verify(); check_frontier(); }
