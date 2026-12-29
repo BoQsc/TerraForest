@@ -276,11 +276,14 @@ int64_t NativeWaterTerrainPatch::sample_boundary(Object *core,int64_t budget,int
         const WaterContactTriangle contact(p[0],p[1],p[2]);
         auto lo=((minimum-Vector3(.75,.75,.75))*2).ceil().max(Vector3());
         auto hi=((maximum+Vector3(.75,.75,.75))*2).floor().min(Vector3(8,8,8));
-        for(int z=int(lo.z);z<=int(hi.z);++z)for(int y=int(lo.y);y<=int(hi.y);++y)for(int x=int(lo.x);x<=int(hi.x);++x){
-            auto point=Vector3(x,y,z)*.5f,delta=point-contact.closest(point);
-            float distance=delta.length_squared();int i=x+9*y+81*z;
-            if(distance<nearest[i]-1e-8){nearest[i]=distance;signed_distance[i]=delta.dot(normal);}
-            else if(std::abs(distance-nearest[i])<1e-8)signed_distance[i]+=delta.dot(normal);
+        for(int z=int(lo.z);z<=int(hi.z);++z)for(int y=int(lo.y);y<=int(hi.y);++y){
+            contact.row(int(lo.x),int(hi.x),y,z,[&](int x,Vector3 match){
+                const int i=x+9*y+81*z;
+                const auto delta=Vector3(x,y,z)*.5f-match;
+                const float distance=delta.length_squared();
+                if(distance<nearest[i]-1e-8){nearest[i]=distance;signed_distance[i]=delta.dot(normal);}
+                else if(std::abs(distance-nearest[i])<1e-8)signed_distance[i]+=delta.dot(normal);
+            });
         }
     }
     for(int i=0;i<729;++i)if(nearest[i]<.75f*.75f)
