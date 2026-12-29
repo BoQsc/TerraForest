@@ -523,10 +523,18 @@ func check_budgeted_retirement()->void:
 	check(root.world_3d.direct_space_state.intersect_ray(query).is_empty(),"retired geometry cannot answer gameplay rays while cleanup is pending")
 	stream._retire_some()
 	check(audit.payloads==1 and audit.shapes==0,"one indivisible over-budget payload does not admit the next payload or node cleanup")
-	for step in 64:
+	# Each arrival adds another expensive payload. It must not be able
+	# to jump ahead of all four original bodies on every service turn.
+	var later:Dictionary={"payloads":0,"shapes":0,"detached":true,"bodies":[]}
+	for step in 32:
+		stream._destroy_entry(retirement_entry(stream,step+4,later))
+		stream._retire_some()
+	check(audit.payloads==4 and audit.shapes==8 and audit.detached,"older payloads and bodies finish during continuous replacement")
+	for step in 256:
 		stream._retire_some()
 		if stream.retired_nodes.is_empty() and stream.retired_payloads.is_empty():break
 	check(audit.payloads==4 and audit.shapes==8 and audit.detached and stream.retired_nodes.is_empty() and stream.retired_payloads.is_empty(),"nested retirement drains every payload and shape after each body leaves physics")
+	check(later.payloads==32 and later.shapes==64 and later.detached,"deferred arrivals retire exactly once after leaving physics")
 	stream.free();await process_frame
 
 func check_root_priority()->void:
