@@ -9,6 +9,26 @@ namespace terraforest {
 class NativeGroundCover : public RefCounted {
     GDCLASS(NativeGroundCover,RefCounted)
     static uint32_t hash(uint32_t v){v^=v>>16;v*=0x7feb352du;v^=v>>15;v*=0x846ca68bu;return v^(v>>16);}
+    // The generator assigns each layer 64 consecutive IDs. A single word
+    // verifies any permutation or subset, including reverse delivery.
+    // Other callers may mix layers, so a shared bit alone cannot reject an ID.
+    static bool valid_reply(const int64_t *keys,int count) {
+        uint64_t occupied=0;
+        for(int i=0;i<count;++i) {
+            if(keys[i]<1||keys[i]>63*63*1024)return false;
+            const uint64_t bit=uint64_t(1)<<(keys[i]&63);
+            if(occupied&bit) {
+                std::array<int64_t,64> sorted;
+                std::copy_n(keys,count,sorted.begin());
+                auto end=sorted.begin()+count;
+                std::sort(sorted.begin(),end);
+                return sorted[0]>=1&&sorted[count-1]<=63*63*1024&&
+                       std::adjacent_find(sorted.begin(),end)==end;
+            }
+            occupied|=bit;
+        }
+        return true;
+    }
 protected:
     static void _bind_methods(){
         ClassDB::bind_method(D_METHOD("wanted","center"),&NativeGroundCover::wanted);
@@ -202,34 +222,57 @@ public:
     }
     Dictionary place(const PackedInt64Array &ids,const PackedVector3Array &points,const PackedVector3Array &normals) const {
         Dictionary out;out["ok"]=false;
-        if(ids.size()>64||points.size()!=ids.size()||normals.size()!=ids.size())return out;
-        std::unordered_set<int64_t> seen;
-        for(int64_t i=0;i<ids.size();++i)if(ids[i]<1||ids[i]>63*63*1024||!seen.insert(ids[i]).second)return out;
-        PackedInt64Array accepted;TypedArray<Transform3D> transforms;
-        for(int64_t i=0;i<ids.size();++i){
-            if(!points[i].is_finite()||!normals[i].is_finite()||normals[i].length_squared()<1e-12f||normals[i].normalized().y<.82f)continue;
-            uint32_t h=hash(uint32_t(ids[i]));float scale=.7f+.6f*(h&65535)/65535.f;
-            bool boulder=ids[i]<=63*63*64&&h%10==0&&hash(uint32_t(ids[i])^0xb017de5u)%24==0;
-            if(boulder&&normals[i].normalized().y<=.96f)continue;
+        // One surface reply contains at most one 64-point layer. Validate
+        // every ID, including those whose eventual support will be rejected.
+        const int64_t count=ids.size();
+        if(count>64||points.size()!=count||normals.size()!=count)return out;
+        const auto *keys=ids.ptr();
+        const auto *positions=points.ptr();
+        const auto *support=normals.ptr();
+        if(!valid_reply(keys,int(count)))return out;
+
+        // Record only indices and the decisions needed for the transform
+        // pass. Allocate both output arrays once, in source order.
+        struct Sample { int index; uint32_t hash; bool boulder; };
+        std::array<Sample,64> selected;
+        int used=0;
+        for(int i=0;i<count;++i) {
+            const Vector3 &normal=support[i];
+            if(!positions[i].is_finite()||!normal.is_finite()||normal.length_squared()<1e-12f)continue;
+            const auto up=normal.normalized().y;
+            if(up<.82f)continue;
+            const uint32_t h=hash(uint32_t(keys[i]));
+            const bool boulder=keys[i]<=63*63*64&&h%10==0&&hash(uint32_t(keys[i])^0xb017de5u)%24==0;
+            if(boulder&&up<=.96f)continue;
+            selected[used++]={i,h,boulder};
+        }
+        PackedInt64Array accepted;
+        TypedArray<Transform3D> transforms;
+        if(used&&(accepted.resize(used)!=OK||transforms.resize(used)!=OK))return out;
+        auto *output=used?accepted.ptrw():nullptr;
+        for(int slot=0;slot<used;++slot) {
+            const auto [i,h,boulder]=selected[slot];
+            const float scale=.7f+.6f*(h&65535)/65535.f;
             Basis basis(Vector3(0,1,0),float(h>>16)/65535.f*6.283185307f);
             basis=basis.scaled(Vector3(scale,scale,scale));
             // Apply shape variation before support/exclusion validation and packing.
             // Base-layer stones retain their existing shape and position.
-            if(ids[i]>63*63*64 || h%10!=0){
-                const uint32_t shape=hash(uint32_t(ids[i])^0xa92d33b1u);
+            if(keys[i]>63*63*64 || h%10!=0){
+                const uint32_t shape=hash(uint32_t(keys[i])^0xa92d33b1u);
                 basis=basis.scaled_local(Vector3(.86f+.28f*float(shape&255)/255.f,
                     .90f+.20f*float((shape>>8)&255)/255.f,
                     .88f+.24f*float((shape>>16)&255)/255.f));
             }
-            Vector3 origin=points[i]-Vector3(0,.03f,0);
+            Vector3 origin=positions[i]-Vector3(0,.03f,0);
             // A sparse subset of existing base stone identities becomes a
             // gathering boulder. Saved removals and all other plant IDs survive.
             if(boulder){
-                float size=10.f+4.f*float(hash(uint32_t(ids[i])^0x79a3u)&65535)/65535.f;
+                float size=10.f+4.f*float(hash(uint32_t(keys[i])^0x79a3u)&65535)/65535.f;
                 basis=basis.scaled_local(Vector3(size,size*(.9f+.2f*float(h&255)/255.f),size*.92f));
                 origin.y+=basis.get_column(1).length()*.12f;
             }
-            transforms.append(Transform3D(basis,origin));accepted.append(ids[i]);
+            transforms[slot]=Transform3D(basis,origin);
+            output[slot]=keys[i];
         }
         out["ok"]=true;out["ids"]=accepted;out["transforms"]=transforms;return out;
     }
