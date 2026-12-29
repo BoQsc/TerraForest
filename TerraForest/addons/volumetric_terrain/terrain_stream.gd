@@ -207,6 +207,8 @@ var preparation: Dictionary = {}
 var paused_preparations: Array[Dictionary] = []
 var retired_nodes: Array[Node] = []
 var retired_payloads: Array[Dictionary] = []
+var _payloads_left := 0
+var _nodes_left := 0
 var last_queue_ms: float = 0.0
 var last_worker_finished_us: int = 0
 var last_prepare_latency_ms: float = 0.0
@@ -349,6 +351,8 @@ func shutdown() -> void:
 			retired.free()
 	retired_nodes.clear()
 	retired_payloads.clear()
+	_payloads_left = 0
+	_nodes_left = 0
 	staging.clear()
 	_surface_replies.clear()
 
@@ -506,33 +510,58 @@ func _record_stage(label: String, ms: float) -> void:
 		print("[terrain-hitch] ", label, " ", snappedf(ms, 0.01), " ms at ", Time.get_ticks_msec())
 
 func _retire_some() -> void:
-	# Free one collision piece at a time, not an entire old collision subtree.
-	# Detach from physics only on the main thread; this budget is not preemptive.
-	var begin: int = Time.get_ticks_usec()
-	# Mesh arrays and collision-cache dictionaries can own substantial CPU data.
-	# Release detached entries under the same budget as retired scene nodes.
-	while not retired_payloads.is_empty() and Time.get_ticks_usec() - begin < retire_budget_us:
-		retired_payloads.pop_back()
-	while not retired_nodes.is_empty() and Time.get_ticks_usec() - begin < retire_budget_us:
-		var retired: Node = retired_nodes[0]
-		if not is_instance_valid(retired):
-			retired_nodes.pop_front()
-			continue
-		var next:Node=retired
-		# Brick containers add another level. Walk to one leaf rather than
-		# freeing an entire nested physics body (and all its shapes) at once.
-		while next.get_child_count()>0:
-			if next is CollisionObject3D and next.process_mode!=Node.PROCESS_MODE_DISABLED:break
-			next=next.get_child(0)
-		if next is CollisionObject3D and next.process_mode!=Node.PROCESS_MODE_DISABLED:
-			# Space removal can rebuild Jolt compounds. Charge it here, before
-			# freeing shapes, and recheck the deadline before the next operation.
-			next.process_mode=Node.PROCESS_MODE_DISABLED
-		else:
-			if next==retired:retired_nodes.pop_front()
-			next.free()
+	var begin := Time.get_ticks_usec()
+	# Only close the queues to new arrivals when payloads exhaust a turn.
+	# In an ordinary draw, release cache references before their scene nodes.
+	if _payloads_left == 0 and _nodes_left == 0:
+		while not retired_payloads.is_empty() and Time.get_ticks_usec() - begin < retire_budget_us:
+			retired_payloads.pop_back()
+		_payloads_left = retired_payloads.size()
+		_nodes_left = retired_nodes.size()
+	else:
+		while _payloads_left > 0 and Time.get_ticks_usec() - begin < retire_budget_us:
+			_payloads_left -= 1
+			if _payloads_left == retired_payloads.size() - 1:
+				retired_payloads.pop_back()
+			else:
+				# Fill the vacated slot with a later arrival. The old prefix
+				# shrinks even under continuous replacement.
+				retired_payloads[_payloads_left] = retired_payloads.pop_back()
+	if _nodes_left > 0 and Time.get_ticks_usec() - begin < retire_budget_us:
+		# Once the oldest body advances, new payloads can join next turn.
+		# Only process nodes whose cache references have been released.
+		var count := _nodes_left
+		_nodes_left = 0
+		_release_subtrees(begin, count)
 	last_retire_ms = float(Time.get_ticks_usec() - begin) / 1000.0
 	_record_stage("retire collision/mesh", last_retire_ms)
+
+func _release_subtrees(begin: int, count: int) -> void:
+	for index in count:
+		var retired: Node = retired_nodes[0]
+		var next := retired
+		if not is_instance_valid(retired):
+			retired_nodes.pop_front()
+		while is_instance_valid(next):
+			# Stay on the same branch while there is time. A new turn
+			# always starts from the oldest surviving root.
+			while next.get_child_count() > 0:
+				if next is CollisionObject3D and next.process_mode != Node.PROCESS_MODE_DISABLED:
+					break
+				next = next.get_child(0)
+			if next is CollisionObject3D and next.process_mode != Node.PROCESS_MODE_DISABLED:
+				# Charge space removal separately, before any shape exits.
+				next.process_mode = Node.PROCESS_MODE_DISABLED
+			elif next == retired:
+				retired_nodes.pop_front()
+				next.free()
+				break
+			else:
+				var leaf := next
+				next = leaf.get_parent()
+				leaf.free()
+			if Time.get_ticks_usec() - begin >= retire_budget_us:return
+		if Time.get_ticks_usec() - begin >= retire_budget_us:return
 
 func _read_stats(data: PackedByteArray) -> void:
 	if Codec.reply_ok(data) and data.size() >= 32:

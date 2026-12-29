@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: CC0-1.0 -->
 # Five milestones for stable 61 FPS
 
-28 December 2026 · **M1 complete. [M2 live clock integrated](RUNTIME_IMPLEMENTATION_PLAN.md#live-world-clock). Full step blocked. Final comparison reserved. M3 streaming checks are under way. Qualification waits for M2. Zero of two routes qualified.**
+29 December 2026 · **M1 complete. [M2 live clock integrated](RUNTIME_IMPLEMENTATION_PLAN.md#live-world-clock). Full step blocked. Final comparison reserved. M3 shared streaming exceeds 1 ms. Qualification waits for M2. Zero of two routes qualified.**
 
 The [runtime structure and engineering rules](RUNTIME_IMPLEMENTATION_PLAN.md#runtime-structure-and-engineering-rules)
 connect the plan to the code and tests. The [decisions](RUNTIME_DECISIONS.md) close research. The
@@ -14,7 +14,7 @@ running. No content headroom has been demonstrated.
 |---|---|---:|---|
 | [M1 · Architecture](#m1-architecture) | Decided | 1 / 1 | Reproducible starting measurements, owners, rejected options and a protocol for the first comparison |
 | [M2 · Simulation](#m2-simulation) | [Blocked on complete step cost](RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt) | 1 / 2 | Every 60 Hz step ≤3 ms on both routes, identical outcomes, no work moved past its due tick |
-| [M3 · Rendering and streaming](#m3-rendering-and-streaming) | [Edit deadlines still blocked](#decision-log). Scoring waits for M2 | 0 / 4 | Steady views then publication. Combined with M2, every 1× route frame ≤10 ms, no late edits or lost detail |
+| [M3 · Rendering and streaming](#m3-rendering-and-streaming) | [Shared publication still over budget](#decision-log). Scoring waits for M2 | 0 / 4 | Steady views then publication. Combined with M2, every 1× route frame ≤10 ms, no late edits or lost detail |
 | [M4 · Content and connected play](#m4-content-and-connected-play) | Waiting for M2 and M3 | 0 / 2 | Equivalent modules, local and connected state, 2× inside reserve and the 4× limit measured |
 | [M5 · Qualification](#m5-qualification) | Waiting for M4 | 0 / 1 | One locked release candidate passes the complete workload, pacing, hardware and human checks |
 
@@ -379,6 +379,8 @@ with the responsible milestone named. No tuning inside this campaign.
 | 28 Dec 2026 | M3.2 · diagnostic only | [Water search](../addons/volumetric_water/native/water_discovery_index.hpp) saved 14–25% in six pairs. Fixed-phase images and all 588 rays and 588 sphere sweeps matched per edit. | Keep the search. 17 of 18 paired edits met both deadlines. The slowest took 35.548 ms. Stop the separate collider trial. Total CPU increased, and four draws exceeded 1 ms in the shared headless check. Retain the current registration path until both costs fall. |
 | 29 Dec 2026 | M3.2 diagnostic on the same shoreline | [Water contact sampling](../addons/volumetric_water/native/water_terrain_distance.hpp) processes adjacent points together. The two builds matched every face, ray, sphere sweep, water snapshot and fixed-phase image. | All 18 paired edits finished within two draws and 33.33 ms, up from 12 of 18. Worst revised time was 23.152 ms. Keep the existing collision registration path. Optional cold publication and route qualification remain open. |
 | 29 Dec 2026 | M3.2 returned terrain | [Exact buffer comparisons](../addons/volumetric_terrain/native/terrain_collision.cpp) saved 39.5-48.6% of comparison cycles in ten pairs. Median main-thread service for 12 returning tiles and two following draws fell from 828 to 536.5 us across six rendered pairs. All ray, sphere and image checks matched. | Keep the return path. Cold registration remains open. A separate shared scheduler stayed within 706 us over 220 headless draws. The two rendered controls disagreed on the returning cover draw list. Verify draw membership and order before another comparison. |
+| 29 Dec 2026 | M3.2 terrain cleanup | [Retirement](../addons/volumetric_terrain/terrain_stream.gd) now releases four older bodies during 32 successive arrivals. [The planner test](../tests/terrain_planner.gd) failed on the previous code and passed all 672 checks in both builds. | Matching contacts and 1920 x 1080 images at cold load, refresh and return. Two of 220 stress batches still contained a call over 1 ms. The fix prevents starvation. It cannot interrupt work already in progress. |
+| 29 Dec 2026 | M3.2 shared service diagnostic, correction used | The [queue policy](../addons/tf_runtime/engine/streaming_budget.hpp) served all 72 uploads under pressure. The separate rendered scheduler drained four bursts in 266 draws within 918 us, with exact contacts. Control GPU clocks drifted. | Stop. Street publication and retirement for terrain together peaked at 728 us during play. The shared total missed 37 of 2,985 gameplay draws. A single surface reply cost 12,859 us. Seven terrain nodes still awaited cleanup. Keep the scheduler off. Reopening requires a bound on surface and cover work. |
 
 For each next round update the state and counter above, then record build
 and fixture hashes, commands and receipt links, measured margin, failures,
