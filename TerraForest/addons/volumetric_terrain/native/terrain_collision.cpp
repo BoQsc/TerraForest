@@ -22,6 +22,57 @@ static Dictionary failure(const char *message) {
     Dictionary out; out["ok"]=false; out["error"]=message; return out;
 }
 namespace {
+// Returned stream packets can share buffers with a resident tile, but
+// pointer identity is only a shortcut. Even signed zero must match the
+// serialized geometry. Compare the ordered packed elements in place.
+template<class Buffer>
+bool same_payload(const Buffer &a, const Buffer &b) {
+    if (a.size() != b.size()) return false;
+    if (a.is_empty() || a.ptr() == b.ptr()) return true;
+    const auto *left = reinterpret_cast<const unsigned char *>(a.ptr());
+    const auto *right = reinterpret_cast<const unsigned char *>(b.ptr());
+    size_t bytes = size_t(a.size()) * sizeof(*a.ptr());
+    // The pinned runtime's variable-length memcmp scans one byte at a
+    // time. Load fixed blocks safely even for unaligned packed channels.
+    while (bytes >= 32) {
+        uint64_t x[4], y[4];
+        std::memcpy(x, left, sizeof(x));
+        std::memcpy(y, right, sizeof(y));
+        if (((x[0] ^ y[0]) | (x[1] ^ y[1]) | (x[2] ^ y[2]) | (x[3] ^ y[3])) != 0) return false;
+        left += sizeof(x);
+        right += sizeof(y);
+        bytes -= sizeof(x);
+    }
+    return bytes == 0 || std::memcmp(left, right, bytes) == 0;
+}
+
+bool same_terrain_surface(const Array &a, const Array &b) {
+    if (a.size() != Mesh::ARRAY_MAX || b.size() != Mesh::ARRAY_MAX) return false;
+    for (int i = 0; i < Mesh::ARRAY_MAX; ++i) {
+        const Variant &x = a[i], &y = b[i];
+        if (x.get_type() != y.get_type()) return false;
+        // The channel types are the mesh codec's uncompressed layout.
+        // Unknown layouts must take the ordinary upload path.
+        switch (x.get_type()) {
+            case Variant::NIL: break;
+            case Variant::PACKED_VECTOR3_ARRAY:
+                if (!same_payload<PackedVector3Array>(x, y)) return false;
+                break;
+            case Variant::PACKED_VECTOR2_ARRAY:
+                if (!same_payload<PackedVector2Array>(x, y)) return false;
+                break;
+            case Variant::PACKED_COLOR_ARRAY:
+                if (!same_payload<PackedColorArray>(x, y)) return false;
+                break;
+            case Variant::PACKED_INT32_ARRAY:
+                if (!same_payload<PackedInt32Array>(x, y)) return false;
+                break;
+            default: return false;
+        }
+    }
+    return true;
+}
+
 // CPU-only upload packet for the terrain renderer's uncompressed format.
 // Device creation, material binding and scene publication stay on the main thread.
 Dictionary pack_terrain_surface(const Array &arrays){
@@ -331,6 +382,8 @@ bool matching_cut_boundary(Vector3i key,int sides,const PackedVector3Array &befo
 
 }
 void NativeTerrainCollision::_bind_methods() {
+    ClassDB::bind_static_method("NativeTerrainCollision", D_METHOD("same_terrain_faces", "a", "b"), &same_payload<PackedVector3Array>);
+    ClassDB::bind_static_method("NativeTerrainCollision", D_METHOD("same_terrain_surface", "a", "b"), &same_terrain_surface);
     ClassDB::bind_static_method("NativeTerrainCollision",D_METHOD("triangle_pages","key","arrays"),&triangle_pages);
     ClassDB::bind_static_method("NativeTerrainCollision",D_METHOD("pack_terrain_surface","arrays"),&pack_terrain_surface);
     ClassDB::bind_static_method("NativeTerrainCollision",D_METHOD("triangle_page_rim","key","pages"),&triangle_page_rim);
