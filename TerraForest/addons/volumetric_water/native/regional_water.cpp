@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: 0BSD
+#include <bitset>
 #include <map>
 #include <set>
 #include <cstring>
@@ -621,29 +622,43 @@ Dictionary NativeRegionalWater::update_ocean_residency(const Vector3 &center,int
     const uint64_t now=Time::get_singleton()->get_ticks_usec();
     for(auto it=ocean_edit_interests.begin();it!=ocean_edit_interests.end();)if(it->second<now)it=ocean_edit_interests.erase(it);else ++it;
     for(auto it=ocean_settlement_interests.begin();it!=ocean_settlement_interests.end();)if(it->second<now)it=ocean_settlement_interests.erase(it);else ++it;
-    std::unordered_set<Key> pinned_columns;
-    for(const auto &[k,r]:regions)if(r.ocean_state==2){auto p=position(k);
-        for(int z=-2;z<=2;++z)for(int x=-2;x<=2;++x){
-            int nx=p.x+x,nz=p.z+z;if(nx>=0&&nx<500&&nz>=0&&nz<500)pinned_columns.insert(key(Vector3i(nx,0,nz)));
-        }
-    }
-
+    // A pin protects every depth in a column. Build the mask only if
+    // pristine water can actually retire. Edited owners cannot be removed
+    // during this pass, so every candidate sees the same protected halo.
+    constexpr int width=500, edge=35, radius=6;
+    std::optional<std::bitset<width*width>> protected_columns;
+    bool indexed=false;
     // Hysteresis keeps near-boundary travel from continuously resampling roots.
     // Only pristine generated data may retire. Edited/ordinary regions survive.
     for(auto it=regions.begin();it!=regions.end()&&retired<budget;){
         const auto coordinate=position(it->first);auto &r=it->second;
         if(r.ocean_state!=1||(std::abs(coordinate.x-cx)<=8&&std::abs(coordinate.z-cz)<=8)){++it;continue;}
-        if(pinned_columns.count(key(Vector3i(coordinate.x,0,coordinate.z)))){++it;continue;}
         if(ocean_edit_interests.count(it->first)||ocean_settlement_interests.count(it->first)||equilibrium_dependencies.count(it->first)){++it;continue;}
+        if(!indexed){
+            for(const auto &[k,region]:regions)if(region.ocean_state==2){
+                if(!protected_columns)protected_columns.emplace();
+                const auto p=position(k);
+                for(int z=std::max(0,p.z-2);z<=std::min(width-1,p.z+2);++z)
+                    for(int x=std::max(0,p.x-2);x<=std::min(width-1,p.x+2);++x)
+                        (*protected_columns)[z*width+x]=true;
+            }
+            indexed=true;
+        }
+        if(protected_columns && coordinate.x<width && coordinate.z<width &&
+           (*protected_columns)[coordinate.z*width+coordinate.x]){++it;continue;}
         retire_pristine_ocean((it++)->first);++retired;
     }
     // Center-out admission gives the target/feet priority, bounded per call.
-    for(int ring=0;ring<=6&&admitted<budget;++ring)
+    // A complete camera window inside the inland rectangle cannot admit
+    // ocean. Retirements above must still run after a trip from the shore.
+    const int distance=std::min({cx,cz,width-1-cx,width-1-cz});
+    const int last_ring=distance>=edge+radius ? -1 : radius;
+    for(int ring=0;ring<=last_ring&&admitted<budget;++ring)
     for(int dz=-ring;dz<=ring&&admitted<budget;++dz)
     for(int dx=-ring;dx<=ring&&admitted<budget;++dx){
         if(std::max(std::abs(dx),std::abs(dz))!=ring)continue;
         const int x=cx+dx,z=cz+dz;
-        if(x<0||x>=500||z<0||z>=500||std::min({x,z,499-x,499-z})>=35)continue;
+        if(x<0||x>=width||z<0||z>=width||std::min({x,z,width-1-x,width-1-z})>=edge)continue;
         for(int y=7;y<=10&&admitted<budget;++y){
             Key k=key(Vector3i(x,y,z));if(regions.count(k)||deferred_regions.count(k))continue;
             // Pristine camera streaming is optional. Keep room for one
