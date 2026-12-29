@@ -32,7 +32,7 @@ def plain(entry, directory):
     return (stat.S_ISDIR if directory else stat.S_ISREG)(s.st_mode)
 
 
-def zig(root, cutoff, apply=False):
+def zig(root, cutoff, apply=False, *, inventory=None):
     """Only expired Zig local objects and their lookup entries. No native build outputs."""
     base = root / '.build/zig-local-cache'
     count = Counter()
@@ -63,6 +63,8 @@ def zig(root, cutoff, apply=False):
                 for f in files:
                     p = Path(f.path)
                     before = ordinary(p)
+                    if inventory is not None and before.st_nlink == 1:
+                        inventory[p] = before
                     if before.st_mtime >= cutoff or before.st_nlink != 1:
                         continue
                     count['zig_candidates'] += 1

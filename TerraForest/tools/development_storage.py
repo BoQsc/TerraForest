@@ -160,7 +160,8 @@ def admit(root=ROOT, report_bytes=256*2**20, scratch_bytes=0, limits=None, world
     planned['owned_worlds'] += world_bytes
     excess = {k:dict(bytes=planned[k], limit=v) for k,v in limits.items() if planned[k] > v}
     if excess:
-        raise OSError('Development output budget reached; verify backup and retire obsolete outputs before new work: ' + json.dumps(excess))
+        raise OSError('Development output budget reached; inspect live usage with '
+                      'py -3 -B tools/storage_registry.py before requesting more space: ' + json.dumps(excess))
     return dict(bytes=current, limits=limits, free_space=space, planned_report_bytes=report_bytes,
                 planned_scratch_bytes=scratch_bytes, planned_world_bytes=world_bytes)
 

@@ -6,6 +6,45 @@ see [Restoring and retiring test evidence](EVIDENCE_RELEASES.md).
 
 15 December 2026 · [Runtime plan](RUNTIME_FRAME_PLAN.md) · [Budgets](RESOURCE_BUDGETS.md) · [Retention](DEVELOPMENT_RETENTION.md)
 
+## Live development storage registry
+
+Before requesting more space, check which budget is short and how much
+that same budget could recover. Run the [registry](../tools/storage_registry.py)
+from `TerraForest`. Each pass reads the current files and pins. It keeps no
+database, writes no report, and never starts Godot or deletes files.
+
+```powershell
+py -3 -B tools/storage_registry.py
+py -3 -B tools/storage_registry.py --watch 60
+py -3 -B tools/storage_registry.py --under reports/checks --top 10
+py -3 -B tools/storage_registry.py --verify --json
+```
+
+`--watch` waits between completed scans. Stop with Ctrl+C. `--under` shows
+the next level while keeping project totals visible. JSON includes exact
+candidate paths, the selecting tool, logical bytes and expiry or receipt
+where applicable. A group can have several statuses, each covering different
+files. Candidate bytes are already included in the groups. Physical space
+recovered can differ because of compression and filesystem allocation.
+
+| What the registry shows | How to use it |
+| --- | --- |
+| Offline candidates | Rebuildable Zig objects and lookups past the seven-day hold. The slower pass also checks redundant report image imports. Recheck with the owning tool while idle. |
+| Waiting | The first expiry is conditional on unchanged files. New writes reset the age. |
+| Archive first | The slower pass consults the capture, player log and performance trace selectors. Only successful runs qualify here. Verify archival and restoration before retiring loose bytes. |
+| Temporary, recent or review | Investigate the owner. Even an old pending write, scratch fixture or unpinned capture can be in use or required evidence. |
+| Protected or pinned | Preserve world files, receipts, locks, archive contents and pinned subtrees. Release pins only through the review owner. |
+
+`--verify` can take several minutes. It checks paths, sizes, modification
+times and inherited pins again after selection. A scan is an observation
+over the displayed interval. Use a fresh pass before maintenance. Incomplete
+scans withhold suggestions. A clean scan covers the listed selectors only.
+Keep existing admission, backup, ownership and idle checks in force.
+Registered test worlds contribute only a total. Player saves stay outside
+the registry. See [maintenance and recovery](EVIDENCE_RELEASES.md).
+
+## Earlier free-space incident
+
 **Keep the reserve, show pressure earlier and use the smallest test
 that answers the question.** A [blocked renderer check](../reports/checks/20261215T122047584332Z/run.json)
 had 1.63 GiB free before launch. The drive later fell to about 1.05 GiB,
