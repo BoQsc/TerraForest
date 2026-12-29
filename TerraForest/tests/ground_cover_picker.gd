@@ -92,6 +92,23 @@ func run() -> void:
 	var invalid:=records(PackedInt64Array([0]),[poses_at_edge[0]],7)
 	check(not picker.replace_cell(cell,invalid) and picker.pick(Vector3(968,20,970),Vector3(972,20,970))==before,
 		"invalid roots leave prior interactions in place")
+	# Inspect the entire incoming cell before swapping the active proxy list.
+	var incomplete:=edge_rows.duplicate(true)
+	incomplete[8].erase("transforms")
+	check(not picker.replace_cell(cell,incomplete) and not incomplete[8].has("transforms")
+		and picker.pick(Vector3(968,20,970),Vector3(972,20,970))==before,
+		"an incomplete final row leaves both the input and current pick intact")
+	var shared:=records(PackedInt64Array([detail_id]),[poses_at_edge[0]],8)
+	check(picker.replace_cell(cell,shared),"last species can own the only root")
+	var expected:Dictionary=picker.pick(Vector3(968,20,970),Vector3(972,20,970))
+	shared[8].ids[0]=base_id
+	shared[8].transforms[3]=960.5
+	check(expected.hit and expected.id==detail_id and expected.species==8
+		and picker.pick(Vector3(968,20,970),Vector3(972,20,970))==expected,
+		"published interaction proxies outlive the source rows")
+	var empty:=records(PackedInt64Array(),[])
+	check(picker.replace_cell(cell,empty) and not picker.pick(Vector3(968,20,970),Vector3(972,20,970)).hit,
+		"empty replacement removes every previous root")
 	var report:={"checks":checks,"failures":failures}
 	DirAccess.make_dir_recursive_absolute("res://reports")
 	var file:=FileAccess.open("res://reports/ground_cover_picker.json",FileAccess.WRITE)
