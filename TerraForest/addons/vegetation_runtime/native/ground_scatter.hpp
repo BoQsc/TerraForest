@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 #pragma once
 #include "scatter.hpp"
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -311,10 +312,24 @@ public:
     Array pack(const PackedInt64Array &ids,const TypedArray<Transform3D> &transforms,const PackedByteArray &excluded,const PackedVector3Array &shelter=PackedVector3Array()) const {
         Array out;
         if(shelter.size()>144||ids.size()>64||ids.size()!=transforms.size()||ids.size()!=excluded.size())return out;
-        PackedInt64Array keys[9];PackedFloat32Array values[9];
-        std::unordered_set<int64_t> seen;
-        for(int64_t i=0;i<ids.size();++i){
-            if(ids[i]<1||ids[i]>63*63*1024||!seen.insert(ids[i]).second)return Array();
+        // A terrain reply has at most 64 candidates. Validate even masked
+        // identities before publishing any rows. Sort only the scratch copy.
+        const int64_t count=ids.size();
+        std::array<int64_t,64> sorted;
+        if(count>0) {
+            std::copy_n(ids.ptr(),count,sorted.begin());
+            auto end=sorted.begin()+count;
+            std::sort(sorted.begin(),end);
+            if(sorted[0]<1 || sorted[count-1]>63*63*1024 || std::adjacent_find(sorted.begin(),end)!=end)return {};
+        }
+
+        // Classify once in source order. Each species owns one final pair of
+        // packed buffers. No growing transform arrays inside the placement loop.
+        struct Sample { int species; int64_t id; float pose[12]; };
+        std::array<Sample,64> accepted;
+        std::array<int,9> sizes{};
+        int used=0;
+        for(int64_t i=0;i<count;++i){
             Transform3D t=transforms[i];if(!t.origin.is_finite()||!t.basis.is_finite()||std::abs(t.basis.determinant())<1e-12)return Array();
             if(excluded[i])continue;
             int pick=hash(uint32_t(ids[i]))%10;int species=pick==0?0:(pick<3?1:2);
@@ -338,8 +353,31 @@ public:
                 else if(accent>=180&&accent<(patch>.35f?189u:180u))species=3+int(hash(uint32_t(std::floor(t.origin.x/8))*504+uint32_t(std::floor(t.origin.z/8)))%3);
             }
             if(species==2&&accent>=190&&accent<195)species=8;
-            keys[species].append(ids[i]);
-            for(int row=0;row<3;++row){for(int col=0;col<3;++col)values[species].append(t.basis[row][col]);values[species].append(t.origin[row]);}
+            Sample &sample=accepted[used++];
+            sample.species=species;
+            sample.id=ids[i];
+            ++sizes[species];
+            for(int row=0;row<3;++row) {
+                for(int col=0;col<3;++col)sample.pose[4*row+col]=t.basis[row][col];
+                sample.pose[4*row+3]=t.origin[row];
+            }
+        }
+        PackedInt64Array keys[9];
+        PackedFloat32Array values[9];
+        int64_t *next_id[9]{};
+        float *next_pose[9]{};
+        for(int i=0;i<9;++i) {
+            if(!sizes[i])continue;
+            if(keys[i].resize(sizes[i])!=OK || values[i].resize(12*sizes[i])!=OK)return {};
+            next_id[i]=keys[i].ptrw();
+            next_pose[i]=values[i].ptrw();
+        }
+        for(int i=0;i<used;++i) {
+            const Sample &sample=accepted[i];
+            const int species=sample.species;
+            *next_id[species]++=sample.id;
+            std::memcpy(next_pose[species],sample.pose,sizeof(sample.pose));
+            next_pose[species]+=12;
         }
         for(int i=0;i<9;++i){Dictionary row;row["ids"]=keys[i];row["transforms"]=values[i];out.append(row);}return out;
     }

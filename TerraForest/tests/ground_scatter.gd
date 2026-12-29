@@ -123,6 +123,34 @@ func run() -> void:
 	var dense_restore=ClassDB.instantiate("NativeGroundCoverState")
 	check(dense_restore.restore_storage_snapshot(dense_state.capture_storage_snapshot()) and dense_restore.contains(extra_id),"added grass removal survives reload")
 	check(scatter.candidates(Vector2i(30,30),1703,16).ids.is_empty(),"out of range density layer rejects")
+	# Compare the whole stable scatter with singleton results in reverse input
+	# order. Compare bytes to cover signed zero and the complete row layout.
+	var reverse_ids:PackedInt64Array=placed.ids.duplicate()
+	var reverse_poses:Array[Transform3D]=placed.transforms.duplicate()
+	reverse_ids.reverse()
+	reverse_poses.reverse()
+	var mask:=PackedByteArray()
+	mask.resize(reverse_ids.size())
+	var single:=[]
+	for species in 9:single.append([PackedInt64Array(),PackedFloat32Array()])
+	for i in reverse_ids.size():
+		mask[i]=int(i%5==1)
+		if mask[i]:continue
+		var one:Array[Transform3D]=[reverse_poses[i]]
+		var result:Array=scatter.pack(PackedInt64Array([reverse_ids[i]]),one,PackedByteArray([0]))
+		for species in 9:
+			single[species][0].append_array(result[species].ids)
+			single[species][1].append_array(result[species].transforms)
+	var reverse_packed:Array=scatter.pack(reverse_ids,reverse_poses,mask)
+	var equal:=reverse_packed.size()==9
+	for species in reverse_packed.size():
+		equal=equal and single[species][0]==reverse_packed[species].ids and single[species][1].to_byte_array()==reverse_packed[species].transforms.to_byte_array()
+	check(equal,"sparse masks preserve per-species identity order and transform bytes")
+	mask.fill(1)
+	var empty_rows:Array=scatter.pack(reverse_ids,reverse_poses,mask)
+	check(empty_rows.size()==9 and empty_rows.all(func(r):return r.ids.is_empty() and r.transforms.is_empty()),"empty species keep both typed buffers")
+	reverse_ids[reverse_ids.size()-1]=reverse_ids[0]
+	check(scatter.pack(reverse_ids,reverse_poses,mask).is_empty(),"masked duplicate still invalidates the batch")
 	var report:={"checks":checks,"failures":failures,"world_candidates":total}
 	DirAccess.make_dir_recursive_absolute("res://reports")
 	var file:=FileAccess.open("res://reports/ground_scatter.json",FileAccess.WRITE)
