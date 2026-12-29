@@ -77,6 +77,35 @@ func run() -> void:
 	check(rejected.ok and rejected.ids.size()==61 and not rejected.ids.has(data.ids[0]) and not rejected.ids.has(data.ids[1]) and not rejected.ids.has(data.ids[2]),"missing nonfinite and steep support rejected regardless of normal magnitude")
 	var duplicate: PackedInt64Array=data.ids.duplicate();duplicate[1]=duplicate[0]
 	check(not scatter.place(duplicate,data.points,normals).ok,"duplicate placement identities reject entire batch")
+	var ids_back: PackedInt64Array=data.ids.duplicate()
+	var samples_back: PackedVector3Array=data.points.duplicate()
+	ids_back.reverse()
+	samples_back.reverse()
+	var slopes:=PackedVector3Array()
+	slopes.resize(ids_back.size())
+	slopes.fill(Vector3.UP)
+	var backwards:Dictionary=scatter.place(ids_back,samples_back,slopes)
+	var poses_back:Array=placed.transforms.duplicate()
+	poses_back.reverse()
+	check(backwards.ok and backwards.ids==ids_back and backwards.transforms==poses_back,
+		"validation keeps source order and exact transforms")
+	slopes.fill(Vector3.DOWN)
+	var bare:Dictionary=scatter.place(ids_back,samples_back,slopes)
+	check(bare.ok and bare.ids.is_empty() and bare.transforms.is_empty()
+		and bare.transforms.get_typed_builtin()==TYPE_TRANSFORM3D, "unsupported layer has typed empty outputs")
+	ids_back[-1]=ids_back[0]
+	check(not scatter.place(ids_back,samples_back,slopes).ok,
+		"invalid final ID rejects the entire unsupported layer")
+	check(scatter.place(PackedInt64Array(),PackedVector3Array(),PackedVector3Array()).ok,
+		"a zero-candidate reply is valid")
+	var across:=PackedInt64Array([1,65,129,63*63*1024])
+	var some:=PackedVector3Array([Vector3.UP,Vector3.UP,Vector3.UP,Vector3.UP])
+	var joined:Dictionary=scatter.place(across,some,some)
+	check(joined.ok and joined.ids==across,"different layers can share a slot")
+	across[3]=65
+	check(not scatter.place(across,some,some).ok,"exact duplicate in mixed layers")
+	across[3]=63*63*1024+1
+	check(not scatter.place(across,some,some).ok,"late out-of-range ID in mixed layers")
 	var state=ClassDB.instantiate("NativeHarvestState")
 	check(state.mark(data.ids[5]),"individual procedural removal recorded")
 	var fresh=ClassDB.instantiate("NativeHarvestState")
