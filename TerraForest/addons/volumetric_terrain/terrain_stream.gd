@@ -1099,19 +1099,13 @@ func _matches_registered_tile(data: Dictionary, live: Dictionary) -> bool:
 		if collider == null or collider.disabled or collider.transform != Transform3D.IDENTITY:return false
 		var shape := collider.shape as ConcavePolygonShape3D
 		if shape == null or not shape.backface_collision:return false
-		if shape.get_faces().to_byte_array() != pieces[index].get_faces().to_byte_array():return false
+		if not backend.collision_recipes.same_terrain_faces(shape.get_faces(), pieces[index].get_faces()):return false
 	return true
 
 # Compare the complete render input separately. A lighting or material
 # channel can change even when no physics work is needed.
 func _same_surface(installed: Array, incoming: Array) -> bool:
-	if installed.size() != Mesh.ARRAY_MAX or incoming.size() != Mesh.ARRAY_MAX:return false
-	for channel in Mesh.ARRAY_MAX:
-		var old = installed[channel]
-		var next = incoming[channel]
-		if typeof(old) != typeof(next):return false
-		if old != null and old.to_byte_array() != next.to_byte_array():return false
-	return true
+	return backend.collision_recipes.same_terrain_surface(installed, incoming)
 
 func _accept_streamed_tile(data: Dictionary, live: Dictionary, same_surface: bool) -> void:
 	var key: Vector3i = data.key

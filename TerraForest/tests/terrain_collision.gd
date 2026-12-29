@@ -54,10 +54,62 @@ func check_recipe_cache(original: PackedVector3Array) -> void:
 		tail[-1] -= Vector3.UP
 		check(fresh.pieces.back().get_faces()[-1] == expected, "Recipe survives source and result writes at %d triangles" % count)
 
+func check_return_buffers() -> void:
+	var vertices := PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.BACK])
+	var copy := vertices.duplicate()
+	check(recipes.same_terrain_faces(vertices, copy), "separate identical face buffers match")
+	# The script constant pool may intern -0.0 with zero. Construct the
+	# two bit patterns from the transfer bytes, as the mesh codec does.
+	var raw := vertices.to_byte_array()
+	raw.encode_u32(0, 0x80000000)
+	copy = raw.to_vector3_array()
+	check(copy.to_byte_array().decode_u32(0) == 0x80000000, "signed-zero fixture has its sign bit")
+	check(vertices.to_byte_array() != copy.to_byte_array() and not recipes.same_terrain_faces(vertices, copy),
+		"face comparison preserves signed zero")
+	check(not recipes.same_terrain_faces(vertices, vertices.slice(0, 2)), "truncated face buffer cannot match")
+	# Cover both sides of each 32-byte boundary, including the final lane.
+	for size in [0, 1, 2, 3, 5, 8, 9, 15, 16, 17]:
+		var data := PackedVector3Array()
+		data.resize(size)
+		var bytes := data.to_byte_array()
+		var exact: bool = recipes.same_terrain_faces(data, data.duplicate())
+		for at in bytes.size():
+			bytes[at] ^= 1
+			exact = exact and not recipes.same_terrain_faces(data, bytes.to_vector3_array())
+			bytes[at] ^= 1
+		check(exact, "every differing byte rejects a %d-byte face buffer" % bytes.size())
+	var original := []
+	original.resize(Mesh.ARRAY_MAX)
+	original[Mesh.ARRAY_VERTEX] = vertices
+	original[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP])
+	original[Mesh.ARRAY_COLOR] = PackedColorArray([Color.WHITE])
+	original[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2.ZERO])
+	original[Mesh.ARRAY_TEX_UV2] = PackedVector2Array()
+	original[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2])
+	var changes := {
+		Mesh.ARRAY_VERTEX: copy,
+		Mesh.ARRAY_NORMAL: PackedVector3Array([Vector3.DOWN]),
+		Mesh.ARRAY_COLOR: PackedColorArray([Color.BLACK]),
+		Mesh.ARRAY_TEX_UV: raw.slice(0, 8).to_vector2_array(),
+		Mesh.ARRAY_TEX_UV2: null,
+		Mesh.ARRAY_INDEX: PackedInt32Array([0, 2, 1]),
+	}
+	var incoming := original.duplicate()
+	for index: int in changes:incoming[index] = original[index].duplicate()
+	check(recipes.same_terrain_surface(original, incoming), "independent channel copies match")
+	for index: int in changes:
+		var changed := incoming.duplicate()
+		changed[index] = changes[index]
+		check(not recipes.same_terrain_surface(original, changed), "changed render channel %d requires upload" % index)
+	check(not recipes.same_terrain_surface(original, []), "incomplete layout cannot match")
+	incoming[Mesh.ARRAY_CUSTOM0] = PackedByteArray([1])
+	check(not recipes.same_terrain_surface(incoming, incoming), "custom layout takes the ordinary upload path")
+
 func run() -> void:
 	check(ClassDB.class_exists("NativeTerrainCollision"),"native collision recipe API registered")
 	if failures: finish(); return
 	recipes = ClassDB.instantiate("NativeTerrainCollision")
+	check_return_buffers()
 	var empty: Dictionary = recipes.prepare(PackedVector3Array(),1024)
 	check(empty.ok and empty.pieces.is_empty(),"empty geometry needs no collision pieces")
 	check(not recipes.prepare(PackedVector3Array([Vector3.ZERO]),1024).ok,"incomplete triangle rejected")
