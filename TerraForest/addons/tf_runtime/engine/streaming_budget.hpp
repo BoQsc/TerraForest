@@ -34,6 +34,7 @@ public:
     bool start(Time now, Time reserve) {
         if (phase != READY || active >= 0 || now < 0 || now < opened) return false;
         ++serial;
+        continuing = 0;
         opened = now;
         reserved = std::clamp<Time>(reserve, 0, TARGET_US);
         process_start = draw_start = -1;
@@ -61,6 +62,7 @@ public:
         if (phase == DRAW || active >= 0) return false;
         reserved = TARGET_US;
         draw_estimate = process_estimate = -1;
+        continuing = 0;
         return true;
     }
 
@@ -68,10 +70,16 @@ public:
     // before submitting a draw. Refill only after the previous submission.
     // Headless hosts can instead open explicit service periods with start().
     void physics_turn(Time now) {
-        if (start(now, TARGET_US)) phase = PHYSICS;
+        if (start(now, TARGET_US)) {
+            phase = PHYSICS;
+            if (draw_estimate >= 0) continuing = pending;
+        }
     }
     void process_turn(Time now) {
-        if (phase != PHYSICS && !start(now, TARGET_US)) return;
+        if (phase != PHYSICS) {
+            if (!start(now, TARGET_US)) return;
+            if (draw_estimate >= 0) continuing = pending;
+        }
         phase = PROCESS;
         process_start = now;
         at_process = spent_us;
@@ -112,6 +120,15 @@ public:
             reserve -= std::clamp<Time>(done, 0, process_estimate);
         }
         Time available = std::min(LIMIT_US - spent_us, TARGET_US - (now - opened) - reserve);
+        // Once a producer has waited through a submission, the shared
+        // streaming allowance guarantees service even on a saturated host.
+        // Keep the rotating owner first when the forecast cannot cover the
+        // full window. New work, unpriced contexts and explicit start()
+        // periods still have to fit in the host's available headroom.
+        if (continuing && !observe_only && available < LIMIT_US - spent_us) {
+            if (held.cost) available = 0;
+            else if (continuing & mask) available = LIMIT_US - spent_us;
+        }
         const unsigned waiting = pending & ~offered;
         if (held.cost) available -= held.cost;
         else if (turn != kind && !(mask & RELEASES) && (waiting & RELEASES)) available -= CLEANUP_US;
@@ -143,7 +160,10 @@ public:
         if (active < 0 || units < 0 || now < began) return false;
         charge(active, now - began, units);
         if (more) backlog(active);
-        else pending &= ~bit(active);
+        else {
+            pending &= ~bit(active);
+            continuing &= ~bit(active);
+        }
         if (turn < 0) turn = active;
         active = -1;
         return true;
@@ -220,7 +240,7 @@ private:
     struct Demand { int64_t first = 0; Reservation next; };
     std::array<Demand, COUNT> demand{};
     int turn = -1, active = -1;
-    unsigned pending = 0, offered = 0;
+    unsigned pending = 0, offered = 0, continuing = 0;
     Reservation held;
     enum Phase { READY, PHYSICS, PROCESS, DRAW } phase = READY;
     Time opened = -1, began = 0, reserved = 0, at_process = 0;

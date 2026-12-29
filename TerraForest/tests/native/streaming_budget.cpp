@@ -279,7 +279,70 @@ static void cover_window() {
           "observation leaves independent producer requests intact");
 }
 
+static void overloaded_host() {
+    Budget s;
+    constexpr int n = Budget::KINDS;
+    // Keep every logical owner waiting through long draws. Its last unit
+    // needs every slot and every byte, so this also exercises rotation.
+    int last[n] = {};
+    int admitted[n] = {};
+    for (int frame = 0; frame <= n * 9; ++frame) {
+        const int64_t now = frame * 50000;
+        const int turns = frame % 8;
+        for (int i = 0; i < turns; ++i) s.physics_turn(now + 1000 * i);
+        s.process_turn(now + 11000);
+        s.process_turn(now + 11050);
+        check(s.serial == frame + 1, "one clock for zero to seven physics turns");
+        for (int j = 0; j < n; ++j) {
+            const int kind = frame % 2 ? n - 1 - j : j;
+            const auto time = now + 12000 + j * 1100;
+            if (s.request(kind, 1000, 1000, Budget::MAX_BYTES, time)) {
+                check(frame > 0 && frame - last[kind] <= n, "bounded service under continuous pressure");
+                for (int u = 0; u < Budget::MAX_UPLOADS; ++u)
+                    check(s.claim_upload(Budget::MAX_BYTES / Budget::MAX_UPLOADS), "reserved owner gets its payload");
+                check(s.finish(true, 1, time + 1000), "settle under load");
+                ++admitted[kind];
+                last[kind] = frame;
+            }
+        }
+        check(s.spent_us == (frame ? 1000 : 0), "single shared window, reserve the first draw");
+        check(s.before_draw(now + 24000) && s.after_draw(now + 49000), "record the entire long draw");
+        check(!s.request(Budget::WATER_RELEASE, 600, 1, 0, now + 49000), "no second grant at retirement");
+    }
+    for (int count : admitted) check(count == 9, "no producer starved");
+    check(!s.oversize_draws, "no unreported overdraft");
+    check(s.start(5000000, Budget::TARGET_US), "open a closed explicit period");
+    for (int i = 0; i < n; ++i)
+        check(!s.request(i, 1000, 1, 0, 5000000), "explicit host denial wins over age");
+}
+
+static void interrupted_service() {
+    Budget s;
+    s.process_turn(0);
+    check(!s.request(Budget::TERRAIN, 500, 300, 0, 0), "defer cold demand");
+    check(s.before_draw(5000) && s.after_draw(28000), "expensive host");
+    s.physics_turn(30000);
+    check(s.invalidate_estimates(), "unprice changed context");
+    s.process_turn(33000);
+    check(!s.request(Budget::TERRAIN, 500, 300, 0, 34000), "do not lend stale credit");
+    check(s.before_draw(35000) && s.after_draw(57000), "first new price");
+    s.physics_turn(58000);
+    check(s.request(Budget::TERRAIN, 500, 300, 0, 58001) == 500, "carry only after a completed submission");
+    check(s.finish(false, 1, 58301), "hand back service");
+    s.physics_turn(60000);
+    s.process_turn(61000);
+    check(!s.request(Budget::TERRAIN, 500, 300, 0, 61000), "a new job cannot inherit completed work");
+    check(!s.request(Budget::TERRAIN_RELEASE, 500, 300, 0, 62000), "queue a late cleanup");
+    check(s.before_draw(63000) && s.after_draw(92000), "host is still slow");
+    s.process_turn(93000);
+    check(s.before_draw(95000) && s.after_draw(116000), "post-draw release opportunity");
+    check(s.request(Budget::TERRAIN_RELEASE, 500, 300, 0, 116000) == 500, "deferred retirement must make progress");
+    check(s.finish(true, 1, 117010) && s.oversize_draws == 1, "account the entire overrun");
+}
+
 int main() {
+    overloaded_host();
+    interrupted_service();
     cover_window();
     handoff();
     periods();
