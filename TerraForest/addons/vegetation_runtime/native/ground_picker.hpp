@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 #pragma once
 #include "scatter.hpp"
+#include "ground_cell_ids.hpp"
 #include <map>
 namespace terraforest {
 // Resident interaction proxies, not physics bodies. Queries use semantic clump bounds.
@@ -33,16 +34,40 @@ public:
         if(!valid_cell(key)||species.size()!=9)return false;
         int owner=key.y*63+key.x;
         if(!cells.count(owner)&&cells.size()>=size_t(owner_limit))return false;
-        std::vector<Item> staged;std::unordered_set<int64_t> seen;
+        // Keep the packed buffers alive for one atomic replacement. Validate
+        // all nine row lengths before allocating any interaction records.
+        struct Row {
+            PackedInt64Array ids;
+            PackedFloat32Array poses;
+            int count;
+        };
+        std::array<Row,9> rows;
+        const Variant ids_key("ids"), poses_key("transforms");
+        int count=0;
         for(int s=0;s<9;++s){
             if(species[s].get_type()!=Variant::DICTIONARY)return false;
-            Dictionary row=species[s];
-            if(!row.has("ids")||!row.has("transforms")||row["ids"].get_type()!=Variant::PACKED_INT64_ARRAY||row["transforms"].get_type()!=Variant::PACKED_FLOAT32_ARRAY)return false;
-            PackedInt64Array ids=row["ids"];PackedFloat32Array values=row["transforms"];
-            if(staged.size()+ids.size()>1280||values.size()!=ids.size()*12)return false;
-            for(int64_t i=0;i<ids.size();++i){
-                if(ids[i]<=0||!seen.insert(ids[i]).second)return false;
-                const float *p=values.ptr()+i*12;
+            const Dictionary row=species[s];
+            const Variant ids=row.get(ids_key,Variant()), poses=row.get(poses_key,Variant());
+            if(ids.get_type()!=Variant::PACKED_INT64_ARRAY||poses.get_type()!=Variant::PACKED_FLOAT32_ARRAY)return false;
+            auto &input=rows[s];
+            input.ids=PackedInt64Array(ids);
+            input.poses=PackedFloat32Array(poses);
+            const auto size=input.ids.size();
+            if(size>1280-count||input.poses.size()!=size*12)return false;
+            input.count=int(size);
+            count+=input.count;
+        }
+        GroundCellIds seen(owner);
+        std::vector<Item> staged;
+        staged.reserve(count);
+        for(int s=0;s<9;++s){
+            const auto &input=rows[s];
+            if(!input.count)continue;
+            const auto *ids=input.ids.ptr();
+            const auto *values=input.poses.ptr();
+            for(int i=0;i<input.count;++i){
+                if(!seen.insert(ids[i]))return false;
+                const float *p=values+i*12;
                 Transform3D t;for(int r=0;r<3;++r){for(int c=0;c<3;++c)t.basis[r][c]=p[r*4+c];t.origin[r]=p[r*4+3];}
                 if(!t.is_finite()||std::abs(t.basis.determinant())<.001||t.origin.x<key.x*32||t.origin.x>=(key.x+1)*32||t.origin.z<key.y*32||t.origin.z>=(key.y+1)*32)return false;
                 // Row norm bounds guarantee the proxy never extends beyond the 8m query padding, even for shear.
