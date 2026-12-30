@@ -1,3 +1,18 @@
+## KORVEN motion review
+
+The maintainer requested rigging and an idle, aim, burst and recovery
+sequence on 2026-12-30. The [motion launcher](../authoring/ranged_weapons/korven_check.py)
+uses a separate cumulative 32 MiB for this sequence only, including failed
+checks in `reports/korven_motion`. Preserve the 94 MiB ranged still and
+study allocation independently. No change to general limits, no saved
+world, source copy, scratch movie, desktop playback or game export.
+Run under the protected runtime slot and check the private desktop.
+Count all previous attempts at admission and retain the 2 GiB floor.
+Each run declares its ceiling before creating an output directory.
+The numerical sample belongs with its originating receipt. Stream frame
+buffers in memory. Keep the receipt and its `.retain` marker through
+visual review, then archive by receipt after the processes exit.
+
 ## Fitted weapon reviews
 
 The 2026-12-30 KORVEN left-hand handoff uses the maintainer's continuing
