@@ -386,6 +386,39 @@ basic lab abilities, the weapon trial and the later zombie replacement.
 The pistol and zombie still need independent implementations before
 they can switch or be removed.
 
+The [Clyoan weapon study](../authoring/ranged_weapons/README.md) keeps
+VORAN and KORVEN poses, newly generated CC0 effects and sound outside
+gameplay. The [KORVEN thumb pad](../issues/ranged-hand-rig/README.md#korven-thumb-pad)
+has six wrist-local guides and a reversible narrowing preview on the
+rounded left palm. Both rifles cleared the static checks at the same K20
+grip and pad depth. The denser mesh increased rendering cost. The maintainer
+requested a 2026-12-30 authoring snapshot and push. Keep the shared
+survivor unchanged and pause animation pending visual approval. Player use still
+needs a paired GLB deformation, contact checks through motion and verified
+costs. Earlier handling results below predate
+this surface. The [shared hand rig](../authoring/hand_rig/README.md) fits
+joint rotations to the weapon, other hand and moving magazine during
+authoring. Both grips cleared the sampled finger, hand and prop tests
+after a [thumb crossing during pickup](../issues/ranged-hand-rig/README.md).
+The VORAN grip was rejected. Keep the prior nail and wrist study for comparison.
+The later original-hand attempt still penetrated the pistol. The separate
+[workbench](../authoring/hand_rig/README.md#original-hand-workbench) now reads
+the fitted GLB for both hands. The earlier construction mesh bypassed
+the approved fit. The cylinder now seats within 0.04 mm of both palms
+and four fingers per hand. The thumbs brace against the index fingers.
+The [wrist and thumb comparisons](../issues/ranged-hand-rig/README.md#wrist-and-thumb-comparison)
+use the fitted GLB hands and actual model triangles. VORAN and both KORVEN
+variants passed the isolated pose and sampled handling checks, including
+the support thumb and index on pickup. The rifle checks now also sample
+both interphalangeal joints on each support finger. This test cycles one magazine.
+Review the remaining thumb and wrist differences with the maintainer,
+then test a separate spare, live weapon actions and both arms on the full
+body before integration. Keep this in authoring pending visual and cost
+review. Existing gameplay and shovel hands are unchanged.
+The low KORVEN carry and 600 RPM study bursts remain presentation choices.
+The linked checklist tracks third-person fit, host and co-op ammunition,
+addon activation, drops, persistence and cost checks before integration.
+
 ## 2026-12-15 - Regional water saves and failed exits
 
 [Water checkpoints](../issues/water-save-contacts/README.md) now read and

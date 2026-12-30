@@ -1,3 +1,72 @@
+## Fitted weapon reviews
+
+The 2026-12-30 KORVEN left-hand handoff uses the maintainer's continuing
+authorization for static review. The previous 89 MiB ceiling included
+the rifle stills and seven MiB for the mesh. Allow up to two additional
+MiB only for the isolated 3D guide and its fixed-camera comparisons
+(`pairs --isolated-render --guide`). Keep earlier successes and failures
+and count every receipt against the cumulative 91 MiB and static 13 MiB
+limits. No motion, world or build output. Preserve the 2 GiB floor,
+review pins and receipt-owned archival after review.
+
+The same static review authorization covers an additional three MiB
+for the thumb-root surface comparison and its unchanged control only.
+Keep both cameras, the installed GLB, previous evidence and pins. The
+cumulative ranged and static limits for this check are 94 and 16 MiB.
+This changes no general storage or world budget.
+
+On 2026-12-29 the maintainer allowed a further 5 MiB solely for matching
+the pistol wrist and rifle thumb to the supplied views. The 75 MiB ceiling
+includes all prior attempts. Reservations are 320 KiB for `align`,
+96 KiB for `alignment_check`, 2,360 KiB for `comparison` or 284 KiB for
+`pairs` without separate source views, and 318 KiB for `replay`. The two reference sheets are local review inputs only. Keep the
+pinned receipts and 2 GiB floor. No new world, build or global budget.
+
+A further 2 MiB approved on 2026-12-29 covers the joint review of the
+actual wrist angles, supporting fingers and thumb opposition. Only
+`alignment_check`, `align`, `pairs` and `replay` may use this increment.
+The 77 MiB family ceiling includes all earlier evidence. Other limits and
+the 2 GiB floor remain unchanged.
+
+On 2026-12-29 the maintainer allowed one additional MiB solely to correct
+and verify contact along the back of the primary grip and the wrapping
+fingers. The 78 MiB cumulative ceiling includes all earlier evidence and
+failed runs. Following the pause on animation, only static `grip_check`
+(64 KiB) and `pairs` (460 KiB) may draw on the remaining increment with
+`--contact-review`. The latter includes both side sheets and the annotated
+private reference comparisons. Keep the 2 GiB free-space floor and every
+pinned receipt until review, then use receipt-owned retention.
+
+For the static silhouette fit the maintainer approved another 3 MiB on
+2026-12-29. The cumulative ceiling is 81 MiB. Only `--outline-review`
+with `--contact-review` can use this increment, for up to six rounds.
+Each round reserves 64 KiB for one `grip_check` and 460 KiB for one
+`pairs` board. The first four admissions of each kind used 1,040,681
+bytes combined, including failed attempts. The two remaining refined
+or contact boards can each reserve 740 KiB within the same 3 MiB for
+full forearms and the fixed and oblique wrist details. The launcher
+checks the actual charge against both limits. Count failures. Preserve all earlier evidence,
+the existing pins and the 2 GiB floor. No motion captures, builds or
+world writes. Use receipt-owned retention following visual review.
+
+A further 12 MiB approved on 2026-12-29 brings the family ceiling to
+70 MiB for this reference and motion revision only. The launcher reserves
+96 KiB for `motion_check`, 700 KiB for `sidearm`, 1,050 KiB for `longarm`,
+1,250 KiB for `match` and 6,600 KiB for `motion_review` including the
+intermediate JPEG stream and encoded movie. The final `compact` variant
+reserves 560 KiB including up to 525 KiB of MP4 and keeps intermediate
+frames in memory. All previous receipts count
+against this ceiling. Preserve them and the 2 GiB free-space floor.
+
+On 2026-12-29 the user allowed 6 MiB beyond the 52 MiB cumulative
+ranged study cap solely for the isolated static VORAN and both KORVEN
+reviews. [The launcher](../authoring/ranged_weapons/check.py) reserves
+64 KiB for all three headless pose checks, 725 KiB for the pistol or
+1,300 KiB for both rifles. It counts all earlier evidence within the same
+58 MiB family limit. No global limit changes, builds, worlds or cleanup.
+Keep 2 GiB free and preserve each pinned receipt through visual review.
+Use the normal receipt-owned archival process after review.
+
 ## Hollow Yew terrain survey
 
 The user allowed an isolated, in-memory terrain check, with up to 12 MiB

@@ -1,0 +1,177 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: 0BSD -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clyoan weapons · TerraForest</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#eeeee9;--soft:#aab8b7;--gold:#ffcd86;--line:#364349}
+body{margin:0;background:#111b20;color:var(--ink);font:16px/1.5 "Segoe UI",sans-serif}
+main{width:min(1060px,93%);margin:4vh auto}
+header,nav,footer,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+small,b{font:600 12px/1.5 Consolas,monospace;text-transform:uppercase;letter-spacing:.11em}
+small{color:var(--soft)}b{color:var(--gold)}
+h1{font-size:clamp(24px,4vw,36px);margin:8px 0 16px;font-weight:600;letter-spacing:-.03em}
+h2{font-size:18px;margin:6px 0}
+p{color:var(--soft);margin:4px 0 14px}
+button{color:var(--ink);font:inherit;background:#1a292f;border:1px solid var(--line);border-radius:6px;padding:8px 15px;cursor:pointer}
+button:hover,button:focus-visible{border-color:var(--gold)}
+button[aria-pressed=true]{background:var(--gold);color:#152125;border-color:var(--gold)}
+nav{justify-content:start;gap:6px}
+section{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(235px,1fr);margin:18px 0;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+aside{padding:18px 22px}
+.pic{aspect-ratio:16/9;background-image:var(--sheet);background-size:400% 600%;background-repeat:no-repeat;display:block;width:100%}
+#main{background-color:#4b6269}
+video{width:100%;aspect-ratio:16/9;background:#101719;display:block}
+[hidden]{display:none}
+#clock{font-size:13px;margin:9px 0;color:var(--soft);display:block}
+#steps{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}
+#steps button{padding:3px;overflow:hidden;font-size:13px}
+#steps .pic{border-radius:4px;margin-bottom:4px}
+.controls{justify-content:start;gap:6px}
+.controls button{font-size:14px;padding:7px 10px}
+footer{border-top:1px solid var(--line);margin-top:22px;padding-top:13px;font-size:13px;color:var(--soft)}
+a{color:var(--gold)}
+@media(max-width:780px){section{grid-template-columns:1fr}#steps{grid-template-columns:repeat(4,1fr)}aside{padding:14px}nav button{padding:6px 9px;font-size:14px}}
+</style>
+<main>
+<header><b>TerraForest &nbsp; / &nbsp; Clyoan</b><a id="link" href="../../reports/ranged_weapons/20261228T200029919652Z/Clyoan-study.mp4">Earlier two-weapon film · 11 s</a></header>
+<h1>Weapon poses and sound</h1>
+<nav aria-label="VORAN close-ups" style="gap:16px;margin-bottom:16px">
+  <b>Static VORAN study</b>
+  <a href="../../reports/ranged_weapons/20261228T212319065656Z/thumb-side.jpg">Thumb side</a>
+  <a href="../../reports/ranged_weapons/20261228T212319065656Z/trigger-side.jpg">Trigger side</a>
+  <a href="../../reports/ranged_weapons/20261228T212319065656Z/grips.jpg">Paired views</a>
+  <a href="../../reports/ranged_weapons/20261228T212319065656Z/eye.jpg">Rear view</a>
+</nav>
+<small>The poses and film below show earlier grips.</small>
+<nav id="models" aria-label="Model"></nav>
+<section>
+<div class="pic" id="main" role="img"></div>
+<video id="film" playsinline controls preload="metadata" hidden></video>
+<aside aria-live="polite">
+<b id="counter"></b>
+<h2 id="name"></h2>
+<p id="note"></p>
+<div class="controls">
+<button id="shot">▶ Shot</button><button id="handling">▶ Reload</button><button id="stop">Stop</button>
+</div>
+<div class="controls"><button id="watch">▶ Watch sequence</button></div>
+<label id="clock"><input id="slow" type="checkbox"> Review film at ¼ speed, muted</label>
+</aside>
+</section>
+<nav id="steps" aria-label="Pose"></nav>
+<p id="status" role="status"></p>
+<footer><span>Shot and reload play the sound cues. The film shows the previous pistol grip and the sighted rifle.</span>
+<a href="../../reports/ranged_weapons/20261228T200029919652Z/closeups.jpg">Grip close-ups</a>
+<a href="../../reports/ranged_weapons/20261228T200029919652Z/grips.jpg">Five-angle inspection</a>
+<a href="NOTICE.md">Sources and CC0 terms</a></footer>
+</main>
+<script>
+const pistol = '../../reports/ranged_weapons/20261228T205454668673Z/pistol.jpg';
+const sheet = '../../reports/ranged_weapons/20261228T200029919652Z/study.jpg';
+const byId = id => document.getElementById(id);
+const weapons = ['VORAN R5','KORVEN KSR-7','KORVEN + sight'];
+const poses = ['Ready','Flash','Aim','Recoil','Exchange','Seat','Return','Side'];
+const info = [
+  ['All five support digits brace the firing hand and grip.','The support hand cradles the lowered fore-end.'],
+  ['One shot, a short flash and a drifting smoke trail.','A four-shot burst at 600 RPM. Each shot ejects its own case.'],
+  ['The pistol comes up to eye level.','The iron sights sit along the centre line.','The mounted reticle has its own eye height.'],
+  ['The pistol rises at the wrist as the case leaves the slide.','The rifle moves back with a shorter rise.'],
+  ['The support hand follows the same magazine out and back.','The old magazine drops as the left hand brings in the spare.'],
+  ['The fingertips push the base plate. Check how lightly they touch.','All five digits close on the incoming spare.'],
+  ['The support hand settles around the firing fingers again.','The thumb clears the side rail as the palm returns under the fore-end.'],
+  ['Side inspection of the isolated arms. Check the index finger and thumb clearance.','Side inspection of the isolated arms. Check the forward grip and the shoulder distance.']
+];
+let gun=0, step=0;
+const sound = new Audio();
+sound.volume=.42;
+const film=byId('film');
+film.src=byId('link').href;
+film.volume=.42;
+function stop(){
+  sound.pause();
+  film.pause();
+  film.hidden=true;
+  byId('main').hidden=false;
+  byId('status').textContent='';
+}
+function problem(e){
+  if(e.name!=='AbortError')byId('status').textContent='The local media could not be played.';
+}
+function play(name,pose){
+  stop();
+  step=pose;
+  display();
+  sound.src='audio/'+name+'.wav';
+  sound.play().catch(problem);
+}
+function speed(){
+  film.muted=byId('slow').checked;
+  film.playbackRate=film.muted ? .25 : 1;
+}
+byId('slow').onchange=speed;
+byId('watch').onclick=()=>{
+  stop();
+  byId('main').hidden=true;
+  film.hidden=false;
+  film.currentTime=gun?5.5:0;
+  speed();
+  byId('status').textContent=gun?'Playing KORVEN with sight · 600 RPM preview':'Playing VORAN R5 · previous grip';
+  film.play().catch(problem);
+};
+film.ontimeupdate=()=>{if(!gun && film.currentTime>=5.5 && !film.hidden)stop()};
+film.onended=stop;
+function show(pic,i){
+  const row=Math.floor(i/4);
+  pic.style.backgroundImage=gun?'var(--sheet)':'url("'+pistol+'")';
+  pic.style.backgroundSize=gun?'400% 600%':'400% 200%';
+  pic.style.backgroundPosition=(i%4)*100/3+'% '+(gun?(gun*2+row)*20:row*100)+'%';
+}
+function display(){
+  for(const [id,index] of [['models',gun],['steps',step]]){
+    Array.from(byId(id).children).forEach((el,i)=>{
+      el.setAttribute('aria-pressed',String(i===index));
+      if(id==='steps')show(el.firstChild,i);
+    });
+  }
+  show(byId('main'),step);
+  byId('shot').textContent=gun?'▶ Burst':'▶ Shot';
+  byId('watch').textContent=gun?'▶ Watch sighted rifle':'▶ Earlier pistol film';
+  byId('main').setAttribute('aria-label',weapons[gun]+' · '+poses[step]);
+  byId('counter').textContent=weapons[gun]+'   /   0'+(step+1);
+  byId('name').textContent=poses[step];
+  byId('note').textContent=info[step][gun]||info[step][1];
+}
+function buttons(id,names){
+  names.forEach((name,i)=>{
+    const button=document.createElement('button');
+    if(id==='steps'){
+      const thumb=document.createElement('span');
+      thumb.className='pic';
+      button.append(thumb);
+    }
+    button.append(name);
+    button.onclick=()=>{
+      stop();if(id==='models'){gun=i}else step=i;
+      display();
+    };
+    byId(id).append(button);
+  });
+}
+buttons('models',weapons);
+buttons('steps',poses);
+byId('shot').onclick=()=>play(gun?'burst':'sidearm',1);
+byId('handling').onclick=()=>play(gun?'load_rifle':'load_pistol',4);
+byId('stop').onclick=()=>{
+  stop();
+  if(step===1||step===4){step=0;display()}
+};
+const photo=new Image();
+photo.onerror=()=>{byId('status').textContent='The local review sheet is missing. Restore the pinned study receipt to inspect these frames.'};
+photo.onload=()=>document.documentElement.style.setProperty('--sheet','url("'+sheet+'")');
+photo.src=sheet;
+display();
+</script>
+</html>
