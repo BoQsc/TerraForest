@@ -222,7 +222,7 @@ func fire()->bool:
 	if weapon==8:
 		var spread:=tan(deg_to_rad(.25 if human.rifle_aiming else 1.15))
 		var radius:=sqrt(shot_random.randf())*spread;var angle:=shot_random.randf()*TAU
-		direction=(direction+game.camera.global_basis.x*cos(angle)*radius+game.camera.global_basis.y*sin(angle)*radius).normalized()
+		direction=(direction+eye.global_basis.x*cos(angle)*radius+eye.global_basis.y*sin(angle)*radius).normalized()
 	if not launch(origin,direction,weapon):return false
 	if not state.take_round(weapon):return false
 	_local_fire_feedback(weapon)
@@ -701,7 +701,7 @@ func _physics_process(delta:float)->void:
 		restored_support_pending=true
 	if pistol_reticle!=null and pistol_reticle.baseline==null and game.help.get_parent()!=null:
 		pistol_reticle.baseline=game.help.get_parent().get_node_or_null("Crosshair")
-	if weapon_addon and (game.equipped_tool==9 or weapon_addon.view):weapon_addon.sync()
+	if weapon_addon and (game.equipped_tool in weapon_addon.ASSETS or weapon_addon.view):weapon_addon.sync()
 	var human:=weapon_view()
 	var running:=active();effects.step(delta,running)
 	if pistol_reticle!=null:pistol_reticle.update_state(delta,game.equipped_tool==9 and pistol_trial.values.crosshair and not game.player_view.active and can_use(),human.rifle_aiming,Vector2(game.player.velocity.x,game.player.velocity.z).length(),not game.world_vehicle.driving)
@@ -763,7 +763,7 @@ func _update_label()->void:
 	var item: int = game.equipped_tool
 	ammo_label.visible = item in WEAPONS and not game.player_hud.inventory_open and not game.session_menu.visible_ui()
 	if ammo_label.visible:
-		var title:String="VORAN" if mounted_weapon() else WEAPONS[item].title
+		var title:String=weapon_addon.TITLES[item] if mounted_weapon() else WEAPONS[item].title
 		ammo_label.present_ammunition(title, displayed_count(item), int(WEAPONS[item].get("capacity",30)), rounds_in_bag(), reload_slot >= 0)
 
 func recover_ignited_barrels()->void:

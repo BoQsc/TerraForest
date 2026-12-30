@@ -1183,8 +1183,8 @@ func _equip_player_tool(item: int) -> void:
 	if session_menu.developer_hud!=null:session_menu.developer_hud.refresh()
 	if motion_driver!=null:
 		_show_lake_notice(motion_driver.item_hint(item));return
-	if item==9 and combat.mounted_weapon():
-		_show_lake_notice(combat.weapon_addon.HINT)
+	if combat.mounted_weapon():
+		_show_lake_notice(combat.weapon_addon.hint())
 		return
 	if player_hud.ItemCatalog.placement_only(item):
 		_show_lake_notice(player_hud.ItemCatalog.item_name(item)+" · Right click to place")

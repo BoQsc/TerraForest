@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: 0BSD
-# Camera-local VORAN. The combat host alone accepts shots and spends cartridges.
+# Fitted first-person pair for VORAN or KORVEN. The combat host alone accepts shots and spends cartridges.
 extends Node3D
 
 signal rifle_reload_finished
@@ -10,7 +10,12 @@ const SHOT:=124.
 const AIM:=110.
 const DRAW:=.28
 const INSPECT:=1.8
-const current:=9
+const RIFLE_AIM:=120.
+const FIRST_SHOT:=132.
+const CYCLE:=6.
+const RECOVERY:=156.
+var current:=9
+var _burst:=0
 var rifle_aiming:=false
 var handgun_empty:=false
 var action_remaining:=0.
@@ -45,17 +50,18 @@ func mount(node:Node3D,parts:RefCounted,empty:bool)->void:
 	add_child(model)
 	model.transform=model.get_meta("eye")
 	_lens=model.get_meta("lens")
-	assembly=model.get_node("VORAN_Assembly")
+	assembly=model.get_node("KORVEN_Assembly" if current==8 else "VORAN_Assembly")
 	player=model.get_node("AnimationPlayer")
 	player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_motion=player.get_animation("Motion")
-	_pos=_motion.find_track("VORAN_Assembly",Animation.TYPE_POSITION_3D)
-	_rot=_motion.find_track("VORAN_Assembly",Animation.TYPE_ROTATION_3D)
-	_aimed_inverse=_frame(AIM).affine_inverse()
-	_slide=assembly.get_node("Pistol/Body/Slide")
-	_bridge=_slide.get_node("Bridge")
-	_closed=_slide.position
-	_barrel=_bridge.position
+	_pos=_motion.find_track(model.get_path_to(assembly),Animation.TYPE_POSITION_3D)
+	_rot=_motion.find_track(model.get_path_to(assembly),Animation.TYPE_ROTATION_3D)
+	_aimed_inverse=_frame(RIFLE_AIM if current==8 else AIM).affine_inverse()
+	if current==9:
+		_slide=assembly.get_node("Pistol/Body/Slide")
+		_bridge=_slide.get_node("Bridge")
+		_closed=_slide.position
+		_barrel=_bridge.position
 	flash=Flash.new()
 	flash.position=model.get_meta("muzzle")
 	flash.rotation.y=PI
@@ -96,8 +102,10 @@ func rifle_action(action:String)->bool:
 		player.seek(0.,true)
 		return true
 	if action not in ["Fire","HipFire"]:return false
+	if current==8:_burst=mini(3,_burst+1) if _recoil<.155 else 0
 	_recoil=0.
 	_pose()
+	if current==8:flash.fire()
 	return true
 
 func flash_handgun()->void:
@@ -124,23 +132,49 @@ func _process(dt:float)->void:
 		var old:=_elapsed*RATE
 		_elapsed+=dt
 		var frame:=_elapsed*RATE
-		if old<51. and frame>=51.:handgun_event.emit("magazine_out",{})
-		if old<133. and frame>=133.:handgun_event.emit("magazine_seated",{})
-		if handgun_empty and old<154. and frame>=154.:handgun_event.emit("slide_release",{})
+		if current==9:
+			if old<51. and frame>=51.:handgun_event.emit("magazine_out",{})
+			if old<133. and frame>=133.:handgun_event.emit("magazine_seated",{})
+			if handgun_empty and old<154. and frame>=154.:handgun_event.emit("slide_release",{})
 		if action_remaining<.00001:
 			cancel_rifle_reload()
 			rifle_reload_finished.emit()
 	_pose()
 
+# A confirmed Ranger shot advances exactly one six-frame bolt cycle. On
+# release, skip the rest of the authored burst and ease out from the last
+# sampled kick. A long hold repeats the fourth cycle without restarting aim.
+func _rifle_pose()->void:
+	var pose_frame:=lerpf(54.,RIFLE_AIM,_aim)
+	var age:=_recoil*RATE
+	var shot:=FIRST_SHOT+CYCLE*_burst
+	if age>=44.:
+		player.seek(pose_frame/RATE,true)
+		return
+	var neutral:=_frame(pose_frame)
+	if age<CYCLE:
+		player.seek((shot+age)/RATE,true)
+		assembly.transform=neutral*_aimed_inverse*assembly.transform
+	else:
+		var tail:=age-CYCLE
+		player.seek((RECOVERY+tail)/RATE,true)
+		var residual:=_frame(shot+CYCLE)*_frame(RECOVERY).affine_inverse()
+		var settle:=residual.interpolate_with(Transform3D.IDENTITY,smoothstep(0.,14.,tail))
+		assembly.transform=neutral*_aimed_inverse*settle*assembly.transform
+
 func _pose()->void:
 	var focus:=smoothstep(0.,1.,_aim)
-	var lens:=lerpf(_lens,29.8,focus)
+	var lens:=lerpf(42.,32.2,focus) if current==8 else lerpf(_lens,29.8,focus)
+	var carry:=1.-focus if current==8 else 0.
 	if reloading:
 		player.seek(_elapsed,true)
 		var n:=_elapsed*RATE
 		var raised:=smoothstep(19.,69.,n)*(1.-smoothstep(166.,222.,n))
-		lens=lerpf(lens,40.,raised)
-		if _aim>0.:assembly.transform=assembly.transform.interpolate_with(_frame(AIM),focus)
+		carry*=1.-raised
+		lens=lerpf(lens,43. if current==8 else 40.,raised)
+		if _aim>0.:assembly.transform=assembly.transform.interpolate_with(_frame(RIFLE_AIM if current==8 else AIM),focus)
+	elif current==8:
+		_rifle_pose()
 	else:
 		var n:=lerpf(0.,AIM,_aim)
 		if _recoil<.33:
@@ -150,7 +184,7 @@ func _pose()->void:
 			assembly.transform=_frame(n)*_aimed_inverse*assembly.transform
 		else:
 			player.seek(n/RATE,true)
-	if handgun_empty or reloading:
+	if current==9 and (handgun_empty or reloading):
 		var lock:=1. if handgun_empty else 0.
 		if reloading:lock*=1.-smoothstep(151.,155.,_elapsed*RATE)
 		else:lock*=smoothstep(0.,.04,_recoil)
@@ -165,4 +199,5 @@ func _pose()->void:
 	var grip:Vector3=model.transform*assembly.position
 	var turn:=Basis.from_euler(Vector3(-.32*lower+.14*look,.55*look,-.48*look))
 	var offset:=Vector3(-.04*look,drift-.25*lower+.035*look,.03*look)
+	offset+=Vector3(.074,-.068,0.)*carry
 	transform=Transform3D(Basis.from_scale(Vector3(zoom,zoom,1.)),Vector3.ZERO)*Transform3D(turn,grip-turn*grip+offset)

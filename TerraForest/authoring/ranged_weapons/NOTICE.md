@@ -4,10 +4,10 @@ The [weapon hand catalog](weapon_hands.json) is CC0-1.0 authoring data
 by TerraForest contributors with Codex. The linked assets keep their own
 terms below. The offline assembly builder and check are 0BSD.
 
-## VORAN publication
+## VORAN and KORVEN publication
 
 The [runtime notice](../../addons/addon_clyoan_weapons/NOTICE.md) identifies
-the derivative scene, inputs and terms. The publisher excludes the studio,
+the derivative scenes, inputs and terms. The publisher excludes the studio,
 effect layers, audio and guides. The gameplay and authoring scripts are
 0BSD. Original interactive motion is by TerraForest contributors with
 Codex, CC0-1.0. No new external material.
