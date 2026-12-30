@@ -399,6 +399,10 @@ returns to the starting pose with no new intersections in 301 samples.
 The right index still falls 20.9 mm short at discharge. The shared survivor
 and gameplay are unchanged. Player use still needs trigger contact,
 paired GLB and full-body checks, reload validation and verified costs.
+The [VORAN grip guides](../issues/ranged-hand-rig/README.md#voran-grip-guides)
+mark both palms, thumb pads and nails against the supplied pistol view.
+The F267 grip is unchanged. Review the curves before fitting the mesh,
+then verify the hidden fingers, hand contact and both five-angle views.
 Earlier handling results below predate
 this surface. The [shared hand rig](../authoring/hand_rig/README.md) fits
 joint rotations to the weapon, other hand and moving magazine during

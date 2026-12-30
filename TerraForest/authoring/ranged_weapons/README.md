@@ -6,6 +6,47 @@ reads the original game models into memory. See [the intake record](NOTICE.md)
 and [source manifest](clyoan/MANIFEST.csv). The source folder is excluded from
 the editor scan.
 
+## VORAN grip guides
+
+The [paired curves](voran_guide.obj) sit at the VORAN model origin, in
+metres with +Y up and the muzzle along −Z. Import the OBJ as lines, keeping
+its origin and scale. The [left](voran_left_guide.obj) and
+[right](voran_right_guide.obj) sets contain the same curves in each
+F267 wrist's local coordinates. Parent each one to its corresponding
+hand frame, with no extra mirror. The saved pose and camera are unchanged.
+See the [comparison and five-angle checks](../../issues/ranged-hand-rig/README.md#voran-grip-guides).
+
+Group names start with `L_` for the support hand or `R_` for the primary.
+
+- `Edge` marks the outline and right thumb web. `Seam_Overlap` is the
+  right thumb and palm in front. `Behind_Overlap` estimates the hidden
+  left edge. `Nail`, `Fold`, `Pad` and `Palm` mark the visible surface.
+- `Axis_Thumb` keeps the three measured F267 link lengths. Five
+  `Ring_Thumb` sections mark the base, MCP, IP, pulp and tip. Four
+  `Rail_Thumb` curves follow the sides of each pad.
+- `Base`, `Wrap` and `Joint` mark the existing wrists, cuffs, knuckles
+  and finger bends. Their positions come from F267. A single image
+  leaves depth and the concealed fingers uncertain.
+
+Run from `TerraForest`. The first two checks use NumPy and the existing
+pistol and pose data. The image check also needs Pillow and `$pistolPNG`
+set to the [original reference](NOTICE.md#voran-grip-guides). Omit
+`--geometry-only` to compare against the fitted survivor as well. The
+last two commands need that survivor and produce private Godot review
+sheets under the [local allowance](../../docs/DEVELOPMENT_RETENTION.md#voran-hand-guides).
+
+```powershell
+python -B authoring/ranged_weapons/voran_guide.py --geometry-only
+python -B authoring/ranged_weapons/voran_guide.py --geometry-only --reference $pistolPNG
+py -3 -B authoring/ranged_weapons/review_voran.py front --isolated-render --reference $pistolPNG
+py -3 -B authoring/ranged_weapons/review_voran.py angles --isolated-render
+```
+
+For reproducible edits, change the controls in [voran_guide.py](voran_guide.py).
+Running it with `--write` replaces all three OBJ files, including direct
+edits. Keep the two review camera constants `CAL` in sync when changing
+the view in the generator and [Godot review](voran_view.gd).
+
 ## KORVEN motion
 
 The approved five-second animation uses the narrower K20 grip from

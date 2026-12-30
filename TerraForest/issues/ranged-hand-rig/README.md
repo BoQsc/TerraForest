@@ -1,12 +1,53 @@
 # Fingers intersect during magazine pickup
 
 **Open for reload and trigger contact. First KORVEN animation approved.**
-Updated 2026-12-30 for
-the requested idle, aim, burst and recovery sequence. The earlier rounded hands
+Updated 2026-12-30 for the VORAN grip guides and the KORVEN idle,
+aim, burst and recovery sequence. The earlier rounded hands
 were rejected. The subsequent grip could pass the weapon clearance test
 while the left thumb went through the index finger during the KORVEN reload.
 
 ## Images
+
+### VORAN grip guides
+
+**Authoring targets awaiting review, 2026-12-30.** The
+[saved F267 view](../../reports/voran_still/20261230T141946673700Z/VORAN-F267.jpg)
+still has a low left thumb, a right thumbnail turned out of view and a
+gap at the web below the slide. The [67 editable curves](../../authoring/ranged_weapons/README.md#voran-grip-guides)
+cover both hands. The pose, camera profile, skin and gameplay are unchanged.
+
+- [Reference, current grip and thumbnail detail](../../reports/voran_guides/20261230T143814564049Z/voran-guides.jpg)
+  shows the raised support thumb in teal and the overlapping primary thumb in gold.
+  The [two overlays](../../reports/voran_guides/20261230T143814564049Z/voran-match.jpg)
+  show the same contours on the image and the existing hands.
+- [Left](../../reports/voran_guides/20261230T143755454487Z/voran-left.jpg)
+  and [right](../../reports/voran_guides/20261230T143755454487Z/voran-right.jpg)
+  each compare five angles of 05B, Supply227, F267 alone, F267 mounted
+  and the construction lines over the unmodified hand. Concealed fingers
+  follow F267. Depth estimates need checking again on the posed mesh.
+
+The comparison camera was registered using only the sights. Front,
+rear left and rear right residuals were 0.23, 1.03 and 0.62 pixels at
+1672 × 941. The distance from the detected outer skin edge to the
+projected curve reached 1.47 px on the left across 370 rows and 1.35 px
+on the right across 360 rows. The median distance to the dark line between
+the hands was 0.41 px in a ±7 px search band. These numbers measure the
+guide projection in this view. The image cannot establish 3D contact.
+
+The first construction crossed the slide at the web and sank parts of
+the nail outlines into the pads. The revised web clears the slide and each
+nail sits on the near half of its distal pad. All three measured lengths
+per thumb are preserved. No guide segment pierces the pistol. In Godot
+the mounted wrist files agree with the paired set within 0.00003 mm.
+The [first render](../../reports/voran_guides/20261230T143335891557Z/run.json)
+failed on an inherited script name. After renaming it, the
+[first comparison](../../reports/voran_guides/20261230T143518595508Z/run.json)
+and [repeat](../../reports/voran_guides/20261230T143814564049Z/run.json)
+produced identical JPEGs. Review images stay local to their receipts.
+
+After review, use the curves to fit the thumb rolls, palm contact and
+wrist widths. Check both five-angle boards, finger and weapon clearance,
+trigger contact and cost on the resulting mesh before use in play.
 
 ### KORVEN motion
 

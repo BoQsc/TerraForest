@@ -1,5 +1,25 @@
 # Ranged weapon motion study
 
+## VORAN grip guides
+
+TerraForest contributors, with Codex, authored the VORAN construction
+curves and placement data under CC0-1.0 in `voran_guide.obj`,
+`voran_left_guide.obj`, `voran_right_guide.obj` and `voran_guide.py`.
+The code in `voran_guide.py`, `voran_view.gd` and `review_voran.py` is
+0BSD. The 2026-12-30 request was to match both hands and both thumbs
+to the supplied pistol reference using 3D guides like the KORVEN study.
+
+The source is the existing F267 pair in `weapon_poses.gd`, the CC0 VORAN
+model listed below and the Supply227 charts of the installed fitted
+survivor at SHA-256
+`aa1b99408b9987e8efe1ff7dc8c86a004b2f7bb024ad51be5ec76d4cbba87b2f`.
+The local 1672 × 941 reference at SHA-256
+`d255f8c1030bcd97de3afe097e2a3802a7ca5ce18da7693ace70b9f23c7759ea`
+guided the camera, silhouettes, thumbnail shapes and overlap. The original
+image and comparison boards remain private. The OBJ sets contain original
+construction curves only. No photographs, skin textures or source meshes
+are embedded.
+
 ## KORVEN rig and action
 
 TerraForest contributors, with Codex, created the K20 bone bindings,

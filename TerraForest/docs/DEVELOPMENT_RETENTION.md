@@ -59,6 +59,20 @@ No saves, exports, cleanup or native build. Preserve the contact receipts
 through the integration decision. Apply normal receipt-owned archival
 after review. The one-time allowance is local to these checks.
 
+## VORAN hand guides
+
+The 2026-12-30 request for the pistol view and its two 3D hand guides
+uses the continuing small local review allowance. Keep the 1 MiB
+`reports/voran_still` allocation for the original frame and a separate
+cumulative 6 MiB in `reports/voran_guides` for the
+[protected review](../authoring/ranged_weapons/review_voran.py).
+Count every prior attempt. Reserve 1,460 KiB for the eye comparison or
+1,490 KiB for both five-angle boards before allocation. No world, build,
+reference copy or general budget change. Retain the 2 GiB floor. Keep the
+private images with the pinned receipts through visual review. Archive by
+receipt after review and process exit. The editable guide sources are
+independent of these private comparisons.
+
 ## KORVEN motion review
 
 The maintainer requested rigging and an idle, aim, burst and recovery

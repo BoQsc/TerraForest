@@ -1984,5 +1984,35 @@
     "sha256": "f80c7761ff9c617aa142f4ba2c418a1c745deea785b695c9ebe6f9a0f6640d00",
     "receipt": "20261230T134547805912Z",
     "source": "Isolated Godot capture of KORVEN Holo early check with the narrower K20 grip. Firing gap on the trigger side. The first aim hold still had drift."
+  },
+  {
+    "path": "../../../reports/voran_still/20261230T141946673700Z/VORAN-F267.jpg",
+    "sha256": "a44a66e0c4ef335d20cd2640176b95fcec49d0d2da944a8ec7ff3cbb72d812a0",
+    "receipt": "20261230T141946673700Z",
+    "source": "Original VORAN F267 grip and eye camera. Isolated Godot capture before constructing the guides."
+  },
+  {
+    "path": "../../../reports/voran_guides/20261230T143814564049Z/voran-guides.jpg",
+    "sha256": "18ef43ca6390ddd83f4d21d8accf2fe9b9ad9eee2ec0b7d30dda73b4c253ff4b",
+    "receipt": "20261230T143814564049Z",
+    "source": "Isolated Godot reference view and thumb detail with F267 and both target curves. Includes the private supplied reference."
+  },
+  {
+    "path": "../../../reports/voran_guides/20261230T143814564049Z/voran-match.jpg",
+    "sha256": "adff0a3adbdfd55dfecea0da2630626d4dd99e5b9575be79265ec766657fe987",
+    "receipt": "20261230T143814564049Z",
+    "source": "Same VORAN wrist guides over the private supplied pistol reference and the current grip at the registered camera."
+  },
+  {
+    "path": "../../../reports/voran_guides/20261230T143755454487Z/voran-left.jpg",
+    "sha256": "0313fb759eb6fe4503579671e1d39bc87c375054da6b6732b7b9f38dcf2170ea",
+    "receipt": "20261230T143755454487Z",
+    "source": "Left support hand. Isolated Godot comparison of 05B, Supply227, VORAN F267, mounted grip and wrist guides in five views."
+  },
+  {
+    "path": "../../../reports/voran_guides/20261230T143755454487Z/voran-right.jpg",
+    "sha256": "0c10867ede73cc0114fa53cab305628e5c3b1768ce220502b710ea7777064d6b",
+    "receipt": "20261230T143755454487Z",
+    "source": "Right primary hand. Isolated Godot comparison of 05B, Supply227, VORAN F267, mounted grip and wrist guides in five views."
   }
 ]
