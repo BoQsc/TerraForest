@@ -63,9 +63,8 @@ def terrain_profile(terrain):
         profile.extend([lo, hi, y, width, clearance, 0, shoulder])
     require(profile[0] <= profile[7] <= profile[1] < profile[8] and profile[10] <= profile[3],
             "The +Z approach must start in the pad and leave it")
-    samples = sum((math.floor((2 if i else 1)*(profile[i+1]-profile[i]))+1)
-                  *(math.floor((4 if i else 2)*profile[i+3])+1) for i in (0, 7))
-    require(samples <= 8192, "Pad and approach exceed the native survey budget")
+    samples = capacity.survey_points(terrain["pad"], terrain["approach"])
+    require(samples <= capacity.SURVEY_LIMIT, "Pad and approach exceed the native survey budget")
     cuts = terrain.get("cuts", [])
     require(isinstance(cuts, list) and bool(cuts) == ("cover" in terrain),
             "Excavations require an explicit covered roof, and vice versa")

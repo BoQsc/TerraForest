@@ -117,7 +117,7 @@ def main():
             items = recipes.inputs(rows)
             result = capacity.plan(items, recipes.LIB, None if recipes.has_runtime() else recipes.outputs(items),
                                    capacity.bundled(recipes.ROOT), args.identities)
-            print(json.dumps(result, indent=2))
+            print(json.dumps(capacity.preview(result, items), indent=2))
             capacity.require_fit(result)
             return
         if args.action == "candidate":

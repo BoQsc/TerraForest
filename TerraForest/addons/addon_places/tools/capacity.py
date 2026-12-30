@@ -5,11 +5,13 @@ The actual host can also enable third-party providers. Its catalogue audit
 remains authoritative. A parked design consumes no shared slots.
 """
 import json
+import math
 
 # NativeResidentLights::configure, with four active lights per camera.
 SOURCE_LIMIT = 64
 PAD_HALF_WIDTH = 48
 STRIP_HALF_WIDTH = 16
+SURVEY_LIMIT = 8192
 
 
 def bundled(root):
@@ -45,6 +47,31 @@ def plan(items, library, files, baseline, include=()):
         raise ValueError("Duplicate light source collection")
     result.update(used=len(names), remaining=SOURCE_LIMIT-len(names))
     return result
+
+
+def survey_points(pad, approach):
+    """Count inclusive 1 m pad and 0.5 m approach samples using the compiler's input strips."""
+    def count(strip, scale):
+        lo, hi, _, half = strip[:4]
+        return (math.floor((hi-lo)*scale)+1)*(math.floor(2*half*scale)+1)
+    return count(pad, 1) + count(approach, 2)
+
+
+def preview(result, items):
+    """Compare draft requirements to the two known limits without claiming a deployed reader."""
+    new_pads = {}
+    for spec, _, _ in items:
+        if spec["id"] not in result["sites"]:
+            continue
+        terrain = spec["terrain"]
+        pad, walk = terrain["pad"], terrain["approach"]
+        used = survey_points(pad, walk)
+        new_pads[spec["id"]] = dict(width_m=2*pad[3], depth_m=pad[1]-pad[0],
+                                    survey_points=used, survey_remaining=SURVEY_LIMIT-used,
+                                    requires_wide_pad=pad[3] > STRIP_HALF_WIDTH)
+    return dict(result, target="draft", pads=new_pads, max_pad_width_m=2*PAD_HALF_WIDTH,
+                max_approach_width_m=2*STRIP_HALF_WIDTH, active_light_limit=4,
+                original_source_limit=8, requires_more_sources=result["used"] > 8)
 
 
 def require_fit(result):

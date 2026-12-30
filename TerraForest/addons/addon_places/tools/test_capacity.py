@@ -41,6 +41,22 @@ class SourceBudget(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.plan("west")
 
+    def test_survey_and_reader_requirements_are_specific_to_the_selection(self):
+        for spec, _, _ in self.items:
+            half = 48 if spec["id"] == "west" else 16
+            spec["terrain"] = {"pad":[-24,24,0,half,8,6], "approach":[23,33,0,3,8,6]}
+        original = capacity.preview(self.plan(), self.items)
+        self.assertEqual(list(original["pads"]), ["live"])
+        self.assertFalse(original["pads"]["live"]["requires_wide_pad"])
+        expanded = capacity.preview(self.plan("west"), self.items)
+        pad = expanded["pads"]["west"]
+        self.assertEqual((pad["width_m"], pad["depth_m"], pad["survey_points"]), (96,48,5026))
+        self.assertEqual(pad["survey_remaining"], 3166)
+        self.assertTrue(pad["requires_wide_pad"])
+        self.assertFalse(expanded["requires_more_sources"])
+        self.assertTrue(capacity.preview(self.plan("east"), self.items)["requires_more_sources"])
+        self.assertEqual(expanded["active_light_limit"], 4)
+
     def test_bundled_sources_are_discoverable(self):
         entries = capacity.bundled(recipes.ROOT)
         self.assertIn("terraforest.room_lamp.v1", entries)

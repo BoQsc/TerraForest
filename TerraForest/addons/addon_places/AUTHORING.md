@@ -521,8 +521,11 @@ py -3 -B $places integrate $id survey --config debug --recipe island --generator
 py -3 -B $places integrate $id contacts --config debug --recipe island --generator 38
 ```
 
-* `stage` reuses a complete, matching private build or compiles both targets
-  from the normal build plan. It never replaces an installed DLL.
+* `stage` reuses a complete, matching private build. When native inputs
+  change it checks retained library signatures and owners before compiling
+  missing targets. Use `--reuse <build>` to restrict the search to one
+  known revision. A design-only change requires no new native binaries.
+  The command never replaces an installed DLL.
 * `installed` uses normal startup. `reference` mounts the original libraries
   through the same review path as the candidate. `library` uses the proposed
   libraries without enabling an unapproved site. `debug` and `release` activate
@@ -616,9 +619,16 @@ py -3 -B $places benchmark $id providers --config release
 py -3 -B $places benchmark $id catalogue --config release --control-build $original
 py -3 -B $places benchmark $id placement --config release --control-build $original
 py -3 -B $places benchmark $id scatter --config release --control-build $original
+py -3 -B $places benchmark $id limits --config release --control-build $original
 ```
 
-For the last three commands `$original` is the 20-character key from the stage
+The `limits` comparison exercises the wide pad and light-source changes
+together. It requires the retained predecessor of those three translation
+units. The island fixture checks a 94 × 46 m floor, an approach, nine
+contact points, overlap rejection, the last of 64 light sources and a
+four-light pool. It creates no world. Run it when changing those readers.
+
+For the last four commands `$original` is the 20-character key from the stage
 immediately before the corresponding native edit. Placement and scatter
 expect a single changed translation unit. The catalogue test covers the
 shared snapshot header, which invalidates every structures translation
@@ -706,7 +716,11 @@ py -3 -B $places check
 
 The first command counts the active sites, the bundled house lights and
 every object pack with a light. Name one or more additional drafts to
-project a future combination. Each distinct light-bearing model collection
+project a future combination. The report lists each selected pad's size,
+survey points used and remaining, and whether it needs the wider pad.
+It flags a combination that would exceed the original eight source types.
+These are draft limits. The preview cannot guarantee a terrain fit or
+confirm that an installed reader understands the blocks. Each distinct light-bearing model collection
 uses one source slot even if distant. More instances of that model share
 its slot. The original catalogue supports eight types. The five bundled
 types plus three at Hollow Yew use all eight. The expanded authoring
