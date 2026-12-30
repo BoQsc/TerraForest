@@ -1317,6 +1317,38 @@ content/item/editor proofs, X01-X05 domain closures and the tested M01 candidate
 guard remain open. Per-record distant parked paint is not qualified. No staging,
 commit, budget increase or pre-existing failure repair was performed.
 
+### World component registration on 30 December 2026
+
+The original 127-component setup API remains bounded. Regional world
+persistence registers world components against the native archive's
+declared maximum, less terrain. Every hinged asset needs separate motion
+and lock ownership. Four new door types brought a populated test world
+to 135 registered components and previously blocked startup before terrain
+attachment. Live provider and package keys are disjoint. Retained sections
+still require the exact union, including any reactivated keys. This change
+preserves the section names, encoding, byte limit and validation callbacks.
+
+The [capacity regression](../tests/package_save_retention.gd) checks the
+legacy bound, active and retained owners, atomic overflow and a complete
+native encode and reopen. A private release comparison on 2026-12-30
+measured 96 sequences of the original 127 world registrations per run.
+Three pairs saved 5.704, 6.119 and 6.773 million thread cycles per
+sequence. The control difference was 1.020 million. Peak additional
+Godot memory for the common work was 129,300 bytes in all eight runs.
+See the [first control](../reports/places_integration/20261230T151824712938Z/run.json)
+and [last candidate](../reports/places_integration/20261230T152310942270Z/run.json).
+Separate boundary checks exercise 4,095 non-terrain owners and one
+terrain section. Use this number only as a file limit.
+
+The [installed registration test](../reports/places_integration/20261230T153317846527Z/results.json)
+checks the nine ownership and capacity cases. A [staged process](../reports/places_integration/20261230T155453624712Z/results.json)
+loaded 135 components and the [installed reader](../reports/places_integration/20261230T155703891716Z/results.json)
+subsequently opened the private expedition with 127. Both observed the
+same map identity, 17 markers and 3,608 road segments. The separate
+structures codec still decides whether an archive references assets that
+are absent from a different installation. Component capacity cannot
+provide compatibility for unrecognized model IDs.
+
 ## P10 live installation: qualified functional scope
 
 This closes the install/physical-absence items in earlier P09/P10 notes for the

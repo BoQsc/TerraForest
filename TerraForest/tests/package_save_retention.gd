@@ -81,6 +81,47 @@ func run_process(stage: String, path: String) -> void:
 	print("PACKAGE_SAVE_PROCESS stage=", stage, " checks=", checks, " failures=", failures)
 	quit(int(failures > 0))
 
+## Setup keeps its historical bound. The world adapter accounts for native
+## and package state in a single archive, reserving terrain's own section.
+static func world_capacity() -> Dictionary:
+	var world := World.new()
+	var store := world.saves
+	var host := preload("res://addons/world_runtime/world_persistence.gd").new(store)
+	var scope := preload("res://addons/tf_runtime/api/package_context.gd").new(world.packages, "limits", 7)
+	var owner := Counter.new("limits.state")
+	var legacy := Legacy.new()
+	var template := {"name": "", "capture": legacy.capture, "restore": legacy.restore,
+			"validator": legacy, "empty": PackedByteArray([0, 0])}
+	var limit := ClassDB.class_get_integer_constant("NativeWorldArchive", "MAX_SECTIONS") - 1
+	var rows: Array[Dictionary] = []
+	for index in limit:
+		var row := template.duplicate()
+		row.name = "assembly_%04d" % index
+		rows.append(row)
+	var result := {}
+	result.setup = store.register_components(rows.slice(0,127)) and not store.register_components(rows.slice(127,128)) and store.providers.size()==127
+	var supplied: bool = scope.provide_state(owner)
+	var plan: Dictionary = store.prepare_activation([scope])
+	result.active = supplied and plan.ok and store.commit_activation(plan)
+	var collision := template.duplicate()
+	collision.name = State.section_name(owner.identity)
+	result.collision = not host.register_components([rows[127], collision]) and store.providers.size()==127
+	var dormant := {"opaque_legacy": PackedByteArray([1, 2, 3])}
+	result.restore = store.begin_restore(dormant, 52) and store.advance_restore(0)
+	result.overflow = not host.register_components(rows.slice(127,limit-1)) and store.providers.size()==127
+	result.capacity = host.register_components(rows.slice(127,limit-2)) and store.providers.size()==limit-2
+	result.full = not host.register_components(rows.slice(limit-2,limit-1))
+	var saved: Dictionary = store.capture()
+	var data: Dictionary = saved["sections"]
+	result.preserved = data.size()==limit and data.get("opaque_legacy")==dormant.opaque_legacy and data.has(collision.name)
+	data["terrain"] = PackedByteArray([42])
+	var archive: RefCounted = ClassDB.instantiate("NativeWorldArchive")
+	var bytes: PackedByteArray = archive.encode(data)
+	result.reopened = not bytes.is_empty() and archive.decode(bytes).get("sections", {})==data
+	scope._revoke()
+	world.close()
+	return result
+
 func ownership_edges() -> void:
 	var world := World.new()
 	var scope := preload("res://addons/tf_runtime/api/package_context.gd").new(world.packages, "limits", 1)
@@ -242,5 +283,7 @@ func run() -> void:
 	restarted.close(); store.close(); future.close(); missing.close(); invalid.close(); opaque.close()
 	DirAccess.remove_absolute(path); DirAccess.remove_absolute(disk_path); DirAccess.remove_absolute(directory)
 	ownership_edges()
+	var mixed := world_capacity()
+	check(mixed.size()==9 and not mixed.values().has(false), "world registration shares the archive with legacy and dormant owners " + str(mixed))
 	print("PACKAGE_SAVE_RETENTION checks=", checks, " failures=", failures)
 	quit(int(failures > 0))

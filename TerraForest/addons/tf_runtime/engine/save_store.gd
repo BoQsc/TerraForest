@@ -118,7 +118,16 @@ class PublicProjection extends RefCounted:
 
 ## Legacy setup transaction, preserving names, validators and empty snapshots.
 func register_components(components: Array[Dictionary]) -> bool:
-	if _busy or restoring or components.is_empty() or providers.size() + components.size() > 127: return false
+	if providers.size() + components.size() > 127: return false
+	return register_world_components(components)
+
+## The regional world owns model and door sections independently of legacy
+## setup. Live owners and additions must be disjoint. Only dormant names
+## can overlap, so build a union only when some were actually restored.
+func register_world_components(components: Array[Dictionary]) -> bool:
+	if _busy or restoring or components.is_empty(): return false
+	var limit:=_section_limit()
+	if providers.size()+_states.size()+components.size()>limit:return false
 	var staged: Dictionary = {}
 	for entry: Dictionary in components:
 		for key: String in ["name", "capture", "restore", "validator", "empty"]:
@@ -130,7 +139,7 @@ func register_components(components: Array[Dictionary]) -> bool:
 		if not entry.capture.is_valid() or not entry.restore.is_valid() or not entry.validator.has_method("validate_snapshot") or not entry.validator.validate_snapshot(entry.empty): return false
 		if not entry.get("public_state",false) is bool: return false
 		staged[name] = {"capture": entry.capture, "restore": entry.restore, "validator": entry.validator, "empty": entry.empty, "public_state":entry.get("public_state",false)}
-	if _section_count(staged, _retained) > _section_limit(): return false
+	if not _retained.is_empty() and _section_count(staged, _retained)>limit:return false
 	providers.merge(staged); _revision += 1
 	return true
 

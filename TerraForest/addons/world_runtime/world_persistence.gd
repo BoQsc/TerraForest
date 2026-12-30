@@ -64,7 +64,7 @@ func register_component(name: String, capture: Callable, restore: Callable, vali
 
 # Setup-only transaction: validate all entries before publishing any provider.
 func register_components(components: Array[Dictionary]) -> bool:
-	return _terrain == null and store.register_components(components)
+	return _terrain == null and store.register_world_components(components)
 
 func attach(terrain: Node) -> Error:
 	if _terrain != null or terrain.world_ready or terrain._started:
