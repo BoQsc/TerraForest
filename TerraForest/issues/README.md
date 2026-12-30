@@ -1,4 +1,4 @@
-The [VORAN grip guides](ranged-hand-rig/README.md#voran-grip-guides) mark both hands, thumb pads and nails for the pistol. Review of the curves and fitting the F267 grip remain open.
+The [VORAN grip](ranged-hand-rig/README.md#voran-skin-detail) has curved creases at the right thumb joint and softer skin across the web. Both marked areas are closer to the first-person reference. The side silhouette is unchanged. Check the bright thumb edge in side lighting, rear lip, trigger contact, reload and render cost before player use.
 
 The [ranged hand workbench](ranged-hand-rig/README.md#wrist-and-thumb-comparison) checks both fitted survivor hands. The approved [KORVEN motion](ranged-hand-rig/README.md#korven-motion) uses the [narrower thumb pad](ranged-hand-rig/README.md#korven-thumb-pad) and preserves the K20 grip through idle, aim, a four-shot burst and recovery. The right index still misses the trigger. Reload, full-body review and gameplay costs remain open.
 

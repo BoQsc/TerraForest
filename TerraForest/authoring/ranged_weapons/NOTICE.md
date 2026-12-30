@@ -1,5 +1,114 @@
 # Ranged weapon motion study
 
+The [weapon hand catalog](weapon_hands.json) is CC0-1.0 authoring data
+by TerraForest contributors with Codex. The linked assets keep their own
+terms below. The offline assembly builder and check are 0BSD.
+
+## VORAN fitted hands
+
+TerraForest contributors, with Codex, fitted both hands and thumbs to
+the [pistol guides](#voran-grip-guides) on 2026-12-30. The meshes use the
+same CC0 survivor, F267 wrist transforms and Clyoan VORAN listed below.
+The paired guide OBJ has SHA-256
+`287ce0804ab90472729bc340f0064a517b28a3edae304a8c562089126ad62dc4`.
+The original fitted vertices, normals and contact values in these
+wrist-local OBJs are CC0-1.0.
+
+| Fitted asset | SHA-256 |
+| --- | --- |
+| `voran_left_fit.obj` | `b95c903423935d7c67964a0752133ba83b05512aa5488a62d1d055bb5a3cfaee` |
+| `voran_right_fit.obj` | `181267701316264cf319d062a4dec2a641626ca50e2674a6fd25fcdcbe3baab6` |
+| `voran_web_guide.obj` | `c1af2d40f40e964a03d7d1acf9b738ae6aa710fdaeadbaa367ff35f56e2271b2` |
+| `VORAN_Fitted.scn` | `99ac0716f18566a960a797092d08515502f1fc976fb3e52a4b519ce2a61b477e` |
+
+The right hand includes a second CC0-1.0 pass over the thumb web and
+index base, made by the same contributors from the existing fitted
+topology and guides. The first right mesh, SHA-256
+`a00aa15c649a2e0075fb04627d4945d78475ffbfbd3a51f2058aeb2db815c3cf`,
+is retained locally for the [web comparison](../../issues/ranged-hand-rig/README.md#voran-right-thumb-web).
+The added 0BSD shader changes use the same maps and fitted coordinates.
+
+The CC0-1.0 outer knuckle revision by the same contributors uses the
+web fit, SHA-256
+`f83d38bb67c654f83518510d727a0e13a3bc2806a3fcdb8408a654cc129769b5`,
+as its [control mesh](../../reports/voran_knuckle/20261230T165612162302Z/voran_right_fit.obj). It moves only the
+right index base and adjacent hand surface. The loader retains the
+existing topology and skin charts. The fitted skin code is 0BSD and
+uses no new textures. See the [knuckle comparison](../../issues/ranged-hand-rig/README.md#voran-outer-knuckle).
+
+The [right profile revision](../../issues/ranged-hand-rig/README.md#voran-smooth-right-profile)
+by the same contributors is CC0-1.0. It uses the [rounded right hand](../../reports/voran_side_fit/20261230T174628120769Z/voran_right_fit.obj),
+SHA-256 `7735d502af2f42eddbf82b1a3dd1699f218be4b8c1545da07f0345ea41b5f803`,
+and keeps its topology and UVs. The changes affect the back of the hand,
+the top of the index base and their local normals and ambient occlusion.
+Both thumbs and the support hand are unchanged.
+
+The [straight index](../../issues/ranged-hand-rig/README.md#voran-straight-index)
+by the same contributors uses the [smooth right hand](../../reports/voran_index/20261230T184002668180Z/voran_right_fit.obj),
+SHA-256 `850f6565d5ee210ca6f0f442a36a19f45295a5188d1aedeefd7c5bd2fbcee338`.
+The new CC0-1.0 data includes the right index positions, normals, local
+occlusion, centreline and two joint contours. The rest of the grip and
+the source construction guides are unchanged.
+
+The [lowered index](../../issues/ranged-hand-rig/README.md#voran-lowered-index)
+by the same contributors uses the [straight right hand](../../reports/voran_index_shape/20261230T185710096917Z/voran_right_fit.obj),
+SHA-256 `3dbfd3d6e4da6d5207b34d37370f0934755f20db16ef650cfc128d64fcdbfc3b`. The tapered
+index and adjoining back of the hand, updated surface attributes
+and three fitted curves are CC0-1.0. No new external material was added.
+
+The [back of hand](../../issues/ranged-hand-rig/README.md#voran-back-of-hand)
+revision uses the [lowered index](../../reports/voran_dorsum/20261230T193109097605Z/voran_right_fit.obj),
+SHA-256 `a9b7828745b548272f3f5f04c2468372c06f9faac0d48cec7a0ba219a9c9f4c0`.
+The [level grip](../../issues/ranged-hand-rig/README.md#voran-level-grip)
+uses the [preceding hand](../../reports/voran_level/20261230T193705239073Z/voran_right_fit.obj),
+SHA-256 `feed85fc91f12c95428a27f6a42e6dd1159a6fe300bc6907eb07062c84f27b09`.
+The same contributors adjusted the right web, thumb base and adjoining
+surface with its normals and ambient occlusion under CC0-1.0. The shader
+removes the flat colour overlay and uses the existing survivor maps.
+
+For the [thumb skin revision](../../issues/ranged-hand-rig/README.md#voran-thumb-skin),
+the same contributors smoothed normals and occlusion on the
+[level hand](../../reports/voran_thumb_skin/20261230T195154368504Z/voran_right_fit.obj),
+SHA-256 `422aecd006412c7ce48ee061dcbf8cc23a37ae02721c7e0425cc04ddcbac6fba`.
+These CC0-1.0 attributes keep the fitted positions and topology. The
+0BSD shader remaps existing survivor skin. No new texture was added.
+
+The [rear frame fit](../../issues/ranged-hand-rig/README.md#voran-rear-frame)
+by the same contributors uses the [prior thumb skin](../../reports/voran_rear_frame/20261230T200729832178Z/voran_right_fit.obj),
+SHA-256 `a884574e64b9379aa6d88d13bb1ce882af3da0a271fb96d952a4216d406d4233`.
+The adjusted right hand, local web coordinates and ten wrist-local
+polylines in [the previous guide file](../../reports/voran_web_contact/20261230T205214062326Z/voran_web_guide.obj) are CC0-1.0.
+The guides sample the fitted mesh and its texture coordinates. The
+0BSD loader and shader reuse the existing survivor maps.
+
+The [web contact revision](../../issues/ranged-hand-rig/README.md#voran-web-contact)
+by the same contributors uses the [rear frame hand](../../reports/voran_web_contact/20261230T205214062326Z/voran_right_fit.obj),
+SHA-256 `b185677f5ae1cc2b8de9bbbe4782ebaedc6cbf94e65f13db35ddbcbe93de7324`,
+and its guides, SHA-256 `5dc33e5762d5b7505ab7abe4a97bd0878036230d9e8c9b78a7bb6e7c7c86ca6f`.
+The adjusted right web, unfolded coordinates and updated
+[surface guides](voran_web_guide.obj) are CC0-1.0. The 0BSD shader
+adds procedural grain in three dimensions. There are no new source maps.
+
+The [skin detail pass](../../issues/ranged-hand-rig/README.md#voran-skin-detail)
+by the same contributors changes the 0BSD skin shader embedded in the
+[web contact scene](../../reports/voran_web_contact/20261230T210346868105Z/VORAN_Fitted.scn).
+The [previous shader](../../reports/voran_skin_detail/20261230T211039968123Z/voran_skin.gdshader)
+has SHA-256 `86c972b7e99e3e1c15c99412562939df5c9bf998f079e134a6002169a47c8e6a`.
+The joint folds and skin detail use fitted coordinates. Both hand meshes,
+their source textures, the guides and the pistol are unchanged.
+
+The portable Godot scene bundles the CC0 hand and pistol data, all 77
+curves, the camera and lights. It embeds the 0BSD skin shader. The
+survivor skin and palm maps use lossless compression at native size.
+Only the embedded 2K pistol maps are resampled to 1K and compressed
+with loss. The source GLB and hand maps remain unchanged.
+
+The added code in `check_voran_fit.py`, `voran_fitting.gd`,
+`voran_surface.gd`, `voran_bake.gd` and `voran_skin.gdshader` is 0BSD.
+The nail, crease and hair adjustments use the existing skin maps and
+procedural shading. The reference guided the shapes and lighting. No
+pixels from it are used on the model. The comparison sheets stay private.
+
 ## VORAN grip guides
 
 TerraForest contributors, with Codex, authored the VORAN construction

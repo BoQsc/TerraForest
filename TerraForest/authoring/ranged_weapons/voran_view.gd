@@ -77,7 +77,7 @@ func label(v:SubViewport,x:int,y:int,value:String,sz:=21,color:="eef5f7") -> voi
 	l.add_theme_color_override("font_color",Color(color))
 	v.add_child(l)
 
-func tile(v:SubViewport,img:Image,region:Rect2i,where:Rect2i,lines:=false,details:=false) -> void:
+func tile(v:SubViewport,img:Image,region:Rect2i,where:Rect2i,lines:=false,details:=false,web:=false) -> void:
 	var container:=Control.new()
 	container.clip_contents=true
 	container.position=where.position
@@ -98,7 +98,9 @@ func tile(v:SubViewport,img:Image,region:Rect2i,where:Rect2i,lines:=false,detail
 	var view_size:=root.get_visible_rect().size
 	for key:String in tracks:
 		var role:=key.split("_")[1]
-		if role not in ["Edge","Seam","Nail","Fold","Pad","Palm"]:continue
+		if web:
+			if role!="Web":continue
+		elif role not in ["Edge","Seam","Nail","Fold","Pad","Palm"]:continue
 		if details and role in ["Pad","Palm"]:continue
 		var point:=PackedVector2Array()
 		for q:Vector3 in tracks[key]:
@@ -106,6 +108,9 @@ func tile(v:SubViewport,img:Image,region:Rect2i,where:Rect2i,lines:=false,detail
 			point.append(((uv-start)/extent)*Vector2(where.size))
 		var ink:=Color(LEFT if key.begins_with("L_") else RIGHT)
 		var primary:=role in ["Edge","Nail","Seam"]
+		if web:
+			primary=key in ["R_Web_Slide","R_Web_Contact"]
+			ink=Color("ffce6d" if primary else "70f6e5")
 		var width:=(2.65 if details else 2.15) if primary else (1.7 if details else 1.4)
 		ink.a=1. if primary else .74
 		overlay.items.append([point,ink,width])
@@ -189,6 +194,10 @@ func angle_sheet(side:int) -> void:
 	var titles:=["Back","Palm","Thumb edge","Little edge","Fingertips"]
 	var labs:=["05B","Supply227","F267","F267","Targets"]
 	var info:=["Relaxed","Input","No pistol","Mounted","Over F267"]
+	if "--fit=views" in args:
+		labs[2]="Fitted"
+		labs[3]="Fitted"
+		info[4]="Over fit"
 	var lights:Array=stage.find_children("*","DirectionalLight3D",true,false)
 	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
 	camera.size=.246
@@ -235,6 +244,7 @@ func angle_sheet(side:int) -> void:
 				if not key.begins_with("R_" if right else "L_"):continue
 				var role:=key.split("_")[1]
 				var ink:=Color(text_color)
+				if role=="Web":ink=Color("70f6e5")
 				var width:=1.6
 				if role in ["Base","Joint","Wrap","Ring","Rail","Axis"]:
 					ink.a=.52

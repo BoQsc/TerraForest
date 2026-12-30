@@ -2014,5 +2014,1043 @@
     "sha256": "0c10867ede73cc0114fa53cab305628e5c3b1768ce220502b710ea7777064d6b",
     "receipt": "20261230T143755454487Z",
     "source": "Right primary hand. Isolated Godot comparison of 05B, Supply227, VORAN F267, mounted grip and wrist guides in five views."
+  },
+  {
+    "path": "../../../reports/voran_fit/20261230T145801568199Z/fit-compare.jpg",
+    "sha256": "75a3215c2a1420540cca546037657876615bb73e5963c6e234ebdf5944ea351d",
+    "receipt": "20261230T145801568199Z",
+    "source": "VORAN first mesh fit. The supplied reference and the isolated Godot render show the gap between palms. Superseded."
+  },
+  {
+    "path": "../../../reports/voran_fit/20261230T151005498118Z/fit-compare.jpg",
+    "sha256": "3bcb15ef44bd24af1639df25b36869180ef0ab3d4e9c475633d9b2d041645c52",
+    "receipt": "20261230T151005498118Z",
+    "source": "VORAN reseated grip with bright nails and pinched thumb base. Superseded."
+  },
+  {
+    "path": "../../../reports/voran_fit/20261230T152350379346Z/fit-compare.jpg",
+    "sha256": "67b779b1226bc963e525ad33f41bb13b2430b2ee07b84945c33215bc63636768",
+    "receipt": "20261230T152350379346Z",
+    "source": "VORAN first shaded hand study beside the supplied reference. Regular hair spacing. Superseded."
+  },
+  {
+    "path": "../../../reports/voran_fit/20261230T152517388359Z/fit-compare.jpg",
+    "sha256": "c3e24bbf61a5a761f0b5d0431c64f97f18c782a7d83ffc1eeccbf43ccc1461f0",
+    "receipt": "20261230T152517388359Z",
+    "source": "VORAN first revision of the right index and the skin material. Superseded."
+  },
+  {
+    "path": "../../../reports/voran_fit/20261230T152749019888Z/voran-left.jpg",
+    "sha256": "c3ef62fe9a3b088013f54aecb5533b3e47929c5ae408ec30938d9d7fc3bd431d",
+    "receipt": "20261230T152749019888Z",
+    "source": "VORAN intermediate support hand from five directions. 05B and Supply227 compared with grip, pistol and targets."
+  },
+  {
+    "path": "../../../reports/voran_fit/20261230T152749019888Z/voran-right.jpg",
+    "sha256": "8c84e71fde190b73ca57dce516cdf679aa5680141de14cc2834f45482a73ed8c",
+    "receipt": "20261230T152749019888Z",
+    "source": "VORAN intermediate primary hand from five directions. Stretched index root. Superseded."
+  },
+  {
+    "path": "../../../reports/voran_fit/20261230T153308628221Z/fit-compare.jpg",
+    "sha256": "a6023a67db58622297c6395ec1c3c05a7d6e01ed762d3430300c4f2201e97494",
+    "receipt": "20261230T153308628221Z",
+    "source": "VORAN rounded index before the final web correction. Superseded."
+  },
+  {
+    "path": "../../../reports/voran_fit/20261230T153727667840Z/fit-compare.jpg",
+    "sha256": "5a061ff2dd5e84c6cfa0fb3a194d5749f22c0f7a17849fc7e58e8749ed3355ea",
+    "receipt": "20261230T153727667840Z",
+    "source": "Provided pistol reference on the left. Fitted VORAN hands on the right, isolated Godot render at the same crop."
+  },
+  {
+    "path": "../../../reports/voran_fit/20261230T153727667840Z/fit-detail.jpg",
+    "sha256": "f2f03678063a870165459bd5d28e35b933d4e406cfafea48eff038425c1a10d1",
+    "receipt": "20261230T153727667840Z",
+    "source": "Provided pistol reference and fitted VORAN hand study. Detail of the two thumb pads and nails beside the slide."
+  },
+  {
+    "path": "../../../reports/voran_fit/20261230T153727667840Z/fit-eye.jpg",
+    "sha256": "ebad64691e6d7bcb481947d3a8a99b2837a92d16044f73f378ec0f511221afd4",
+    "receipt": "20261230T153727667840Z",
+    "source": "Whole 1672 by 941 supplied reference and registered full player view of the fitted VORAN grip."
+  },
+  {
+    "path": "../../../reports/voran_fit/20261230T153727667840Z/fit-overlay.jpg",
+    "sha256": "b7a9e117c8168b8a2ea66137836564c04df12f91afa209011313c6294cf5e3e5",
+    "receipt": "20261230T153727667840Z",
+    "source": "Isolated Godot F267 and fitted VORAN with the support and primary guide lines on the fitted pair."
+  },
+  {
+    "path": "../../../reports/voran_fit/20261230T153743491361Z/voran-left.jpg",
+    "sha256": "0f8ccd4492b05af5a0a136763ec4dd854bb5036608a79dec6703785badafd02e",
+    "receipt": "20261230T153743491361Z",
+    "source": "Isolated VORAN support hand from five angles. 05B, Supply227, fitted, mounted and target overlay."
+  },
+  {
+    "path": "../../../reports/voran_fit/20261230T153743491361Z/voran-right.jpg",
+    "sha256": "d78c23bd34662d17d9360b23786ccb2221da255e9e34a9d5c886e2ed13116f59",
+    "receipt": "20261230T153743491361Z",
+    "source": "Isolated VORAN primary hand from five angles. 05B, Supply227, fitted, mounted and target overlay."
+  },
+  {
+    "path": "../../../reports/voran_fit/20261230T154527944596Z/fit-reopened.jpg",
+    "sha256": "9e1102dedd876e91c1ebf48085589d1188ababf9299ff08adf278ee708c1f8f4",
+    "receipt": "20261230T154527944596Z",
+    "source": "VORAN static study after saving and reopening in Godot 4.7.2. The CC0 hands, hidden 67 curves and lens passed the array and transform checks. Compact 1K prop maps."
+  },
+  {
+    "path": "../../../reports/voran_fit/20261230T155320475747Z/fit-compare.jpg",
+    "sha256": "5a061ff2dd5e84c6cfa0fb3a194d5749f22c0f7a17849fc7e58e8749ed3355ea",
+    "receipt": "20261230T155320475747Z",
+    "source": "Private VORAN reference and full-resolution model after storing both wrist frames as Projection values. Identical to the first final comparison."
+  },
+  {
+    "path": "../../../reports/voran_fit/20261230T155338712444Z/fit-reopened.jpg",
+    "sha256": "9e1102dedd876e91c1ebf48085589d1188ababf9299ff08adf278ee708c1f8f4",
+    "receipt": "20261230T155338712444Z",
+    "source": "Fresh protected Godot process loading the authoring copy of VORAN_Fitted.scn. Identical to the reopened bake."
+  },
+  {
+    "path": "../../../reports/voran_web/20261230T161648788296Z/voran-web.jpg",
+    "sha256": "f725d5891ea5802ba72b209cffd571c234e5e7526bfdaad026060aff02fc30e1",
+    "receipt": "20261230T161648788296Z",
+    "source": "Reference, first fitted VORAN and the raised web trial. Rejected for the pointed ridge by the rear of the slide."
+  },
+  {
+    "path": "../../../reports/voran_web/20261230T161753973611Z/voran-web.jpg",
+    "sha256": "41d3a1aaed80c8edca7574d22435171d25b26c85ff6378675ec3de358329df19",
+    "receipt": "20261230T161753973611Z",
+    "source": "Second web trial with better face alignment and a conspicuous high point in the skin."
+  },
+  {
+    "path": "../../../reports/voran_web/20261230T162222554831Z/voran-web.jpg",
+    "sha256": "8c95301abb6593e698bfb573933b4d44f63f2d298228532593584ee994c31caa",
+    "receipt": "20261230T162222554831Z",
+    "source": "Smoother VORAN web. The diagonal fold and the dark index root remained visible."
+  },
+  {
+    "path": "../../../reports/voran_web/20261230T163358149501Z/voran-web.jpg",
+    "sha256": "5f44c79787b55dc7efea4010daf7ebcd4f3243c3739ce7a6c0b69d80ccf39313",
+    "receipt": "20261230T163358149501Z",
+    "source": "Fourth web trial with local skin falloff. The hand rises too diagonally and the upper web forms a ledge."
+  },
+  {
+    "path": "../../../reports/voran_web/20261230T163943279607Z/voran-web.jpg",
+    "sha256": "a32031dc1586a574a70ab9a13e1f2de561d5fd291d663392e2b85fc08c657efd",
+    "receipt": "20261230T163943279607Z",
+    "source": "VORAN web and index base fitted together. The thumb root correction moved the far edge of the palm overlap."
+  },
+  {
+    "path": "../../../reports/voran_web/20261230T164428000094Z/voran-web.jpg",
+    "sha256": "c1f874c4d09e28cdef60b2a07f8fed0819eab5921d1c640c43c0be98a33f15e9",
+    "receipt": "20261230T164428000094Z",
+    "source": "Restored VORAN palm overlap and softened the web, with a square ledge at the bottom of the slide."
+  },
+  {
+    "path": "../../../reports/voran_web/20261230T164925765803Z/voran-web.jpg",
+    "sha256": "253c8d9f2b18532c6bec4f26ac88f8ace3617dbd3240a4debe0b180b63073031",
+    "receipt": "20261230T164925765803Z",
+    "source": "Reference, preserved first fit and revised VORAN grip after exposing the lower slide bevel."
+  },
+  {
+    "path": "../../../reports/voran_web/20261230T165140242880Z/fit-compare.jpg",
+    "sha256": "c779ac272bdad5f7573bdaa3c349b8d381e75ad69c1fe3b726c0511e7c297e37",
+    "receipt": "20261230T165140242880Z",
+    "source": "VORAN web and index base beside the supplied pistol reference. Same F267 camera and lighting as the first fitted pair."
+  },
+  {
+    "path": "../../../reports/voran_web/20261230T165140242880Z/fit-detail.jpg",
+    "sha256": "4c6603029e72a47da90963eedf6aa048dc75f85f881a601099f8c19d4119284e",
+    "receipt": "20261230T165140242880Z",
+    "source": "Both thumb pads and the revised web, with the supplied reference on the left."
+  },
+  {
+    "path": "../../../reports/voran_web/20261230T165140242880Z/fit-eye.jpg",
+    "sha256": "c7285bf78207b1776fa59cafe60a8cf89b3995efa1e71ce93a7f9bbc98bd663a",
+    "receipt": "20261230T165140242880Z",
+    "source": "Full reference and isolated player view of the revised VORAN grip."
+  },
+  {
+    "path": "../../../reports/voran_web/20261230T165140242880Z/fit-overlay.jpg",
+    "sha256": "a1e88d025e4942047dc7597fca20ba760d9d3cc1de58d59d6791bbf3f950a70c",
+    "receipt": "20261230T165140242880Z",
+    "source": "F267 source, revised VORAN grip and registered guides in the same camera."
+  },
+  {
+    "path": "../../../reports/voran_web/20261230T165158496204Z/voran-left.jpg",
+    "sha256": "7dba14f53f2170484e3b4d7d8c17a242cfd8e54c977169f14aae15f21a27b336",
+    "receipt": "20261230T165158496204Z",
+    "source": "Five views of the unchanged support hand with the original poses, fitted surface, pistol and guides."
+  },
+  {
+    "path": "../../../reports/voran_web/20261230T165158496204Z/voran-right.jpg",
+    "sha256": "07192b3f88a6276e86243e5e33e93246e942543b64cb42ab09a142521f1c9052",
+    "receipt": "20261230T165158496204Z",
+    "source": "Five views of the right hand, including the revised web and index base with the pistol and guides."
+  },
+  {
+    "path": "../../../reports/voran_web/20261230T165148245540Z/fit-reopened.jpg",
+    "sha256": "3370b1b6cdb7128895b28e1c921aa70728f90f06ae7366752c9857a3bf9d0b03",
+    "receipt": "20261230T165148245540Z",
+    "source": "Freshly packed VORAN scene loaded from disk with native hand maps and 1K pistol maps."
+  },
+  {
+    "path": "../../../reports/voran_web/20261230T165232907738Z/fit-reopened.jpg",
+    "sha256": "3370b1b6cdb7128895b28e1c921aa70728f90f06ae7366752c9857a3bf9d0b03",
+    "receipt": "20261230T165232907738Z",
+    "source": "Independent reload of the authoring copy of VORAN_Fitted.scn with the revised web."
+  },
+  {
+    "path": "../../../reports/voran_knuckle/20261230T170508750625Z/voran-knuckle.jpg",
+    "sha256": "e845f802d9726dad834ff0673724848e2756fefbb31607ec60cb2e13444372da",
+    "receipt": "20261230T170508750625Z",
+    "source": "First rounded VORAN mesh with the web finish. The lower knuckle still has a red strip. Private reference at left, previous web fit in the middle and Godot trial at right."
+  },
+  {
+    "path": "../../../reports/voran_knuckle/20261230T170926805317Z/voran-knuckle.jpg",
+    "sha256": "8272eeeee26bd65ec6128e5a90223579f82c4da2d3ad969a02f2160c018a74d0",
+    "receipt": "20261230T170926805317Z",
+    "source": "Second VORAN knuckle trial. The local skin falloff brightens too much of the back of the hand. Private reference at left, previous web fit in the middle and Godot trial at right."
+  },
+  {
+    "path": "../../../reports/voran_knuckle/20261230T171053010934Z/voran-knuckle.jpg",
+    "sha256": "6eec5dabc1a4dfebdf203afc8b2f018d2b297eed1a1bb50a5bce2a841323ef07",
+    "receipt": "20261230T171053010934Z",
+    "source": "Third VORAN knuckle trial, with the falloff narrowed to the outside of the index base. Private reference at left, previous web fit in the middle and Godot trial at right."
+  },
+  {
+    "path": "../../../reports/voran_knuckle/20261230T171142125646Z/voran-knuckle.jpg",
+    "sha256": "dd9198ddc7603a3e95baeda3994791b53e0a47252f4e7289700922ff917455d8",
+    "receipt": "20261230T171142125646Z",
+    "source": "Fourth VORAN knuckle trial with a softer diagonal texture and a deeper fold. Private reference at left, previous web fit in the middle and Godot trial at right."
+  },
+  {
+    "path": "../../../reports/voran_knuckle/20261230T171437579406Z/voran-knuckle.jpg",
+    "sha256": "074801ec90a4540e9edb85218009d89f65fe11460cbc93c802531759de4166bb",
+    "receipt": "20261230T171437579406Z",
+    "source": "Fifth VORAN knuckle trial with less stretched edges below the contour. Private reference at left, previous web fit in the middle and Godot trial at right."
+  },
+  {
+    "path": "../../../reports/voran_knuckle/20261230T171642908385Z/voran-knuckle.jpg",
+    "sha256": "de4f658c0703348ae4461216e18a1419db773f188a868a63d4b37cfad4022ab3",
+    "receipt": "20261230T171642908385Z",
+    "source": "Sixth VORAN knuckle trial with filtered pore shading and a hard light boundary on the crown. Private reference at left, previous web fit in the middle and Godot trial at right."
+  },
+  {
+    "path": "../../../reports/voran_knuckle/20261230T172111495929Z/voran-knuckle.jpg",
+    "sha256": "574bd617045a7731bddfc1f40998fcd3a204e2333d21b3c0bc7e8cdc9d523be8",
+    "receipt": "20261230T172111495929Z",
+    "source": "Seventh VORAN knuckle trial with the crown light interpolated along the surface. Private reference at left, previous web fit in the middle and Godot trial at right."
+  },
+  {
+    "path": "../../../reports/voran_knuckle/20261230T172738986539Z/fit-compare.jpg",
+    "sha256": "fc080d4ac5b3ebf7b3d466c76f2fc731ad6270fd0cd261727d8051401587c184",
+    "receipt": "20261230T172738986539Z",
+    "source": "VORAN outer knuckle. Private pistol reference at left and the fitted static grip at right."
+  },
+  {
+    "path": "../../../reports/voran_knuckle/20261230T172738986539Z/fit-detail.jpg",
+    "sha256": "d5f655dc312517a9b300eb9f2b7de73942069948ccbe32496843ef2536b54551",
+    "receipt": "20261230T172738986539Z",
+    "source": "VORAN outer knuckle. Both fitted thumbs and the edge beside the slide in the reference crop."
+  },
+  {
+    "path": "../../../reports/voran_knuckle/20261230T172738986539Z/fit-eye.jpg",
+    "sha256": "c053791d98d5d96dfe0f71ac5177daf92219688dd6be4aaa3a3682e194cde962",
+    "receipt": "20261230T172738986539Z",
+    "source": "VORAN outer knuckle. Complete first-person view against the private pistol reference."
+  },
+  {
+    "path": "../../../reports/voran_knuckle/20261230T172738986539Z/fit-overlay.jpg",
+    "sha256": "664a0718b04d449933ee23c08aa69a9d0f534743a217ad0e5e06eaaf63adebe8",
+    "receipt": "20261230T172738986539Z",
+    "source": "VORAN outer knuckle. Mounted F267, fitted hands and 67 guide curves over the grip."
+  },
+  {
+    "path": "../../../reports/voran_knuckle/20261230T172758553308Z/voran-right.jpg",
+    "sha256": "bade654180da4e504779c77840ae5c20f9c17d4042200e5e5f47718ebd783bc3",
+    "receipt": "20261230T172758553308Z",
+    "source": "VORAN right index base and thumb, five directions with the pistol hidden and mounted, against 05B, input and guide curves."
+  },
+  {
+    "path": "../../../reports/voran_knuckle/20261230T172758553308Z/voran-left.jpg",
+    "sha256": "7dba14f53f2170484e3b4d7d8c17a242cfd8e54c977169f14aae15f21a27b336",
+    "receipt": "20261230T172758553308Z",
+    "source": "Unchanged VORAN support hand. Five directions with the pistol hidden and mounted, against 05B, input and guide curves."
+  },
+  {
+    "path": "../../../reports/voran_knuckle/20261230T172748100526Z/fit-reopened.jpg",
+    "sha256": "2bdd0e0d5cd9927685aae425bdc0cb3b42fa0879b8eeef63da2adaf869abaef4",
+    "receipt": "20261230T172748100526Z",
+    "source": "Rounded VORAN grip reopened from the new portable Godot scene."
+  },
+  {
+    "path": "../../../reports/voran_knuckle/20261230T172825752793Z/fit-reopened.jpg",
+    "sha256": "2bdd0e0d5cd9927685aae425bdc0cb3b42fa0879b8eeef63da2adaf869abaef4",
+    "receipt": "20261230T172825752793Z",
+    "source": "Rounded VORAN grip reopened independently from the authoring copy."
+  },
+  {
+    "path": "../../../reports/voran_right_side/20261230T173655202251Z/voran-right-profile.jpg",
+    "sha256": "9e6b3dae44457d881afb388e0e16a9955de27c0bec2f282f27c40a7bf33f92c6",
+    "receipt": "20261230T173655202251Z",
+    "source": "VORAN fitted grip from the right, orthographic along the pistol X axis. Both hands visible. Local review from the reopened study, no pose change."
+  },
+  {
+    "path": "../../../reports/voran_right_side/20261230T173655202251Z/voran-right-knuckle.jpg",
+    "sha256": "9ca49ffa83f941814627b74e4f9d4594c85e73921c262fcb4a0a33f928dba141",
+    "receipt": "20261230T173655202251Z",
+    "source": "VORAN fitted grip from above and behind the right hand. The index base shows two peaks beside the slide in this perspective view."
+  },
+  {
+    "path": "../../../reports/voran_side_fit/20261230T175129805815Z/right-compare.jpg",
+    "sha256": "06de3496702e7a655e023ed594e7f2ccc98fcd01e66e35836b6013ef8e658db5",
+    "receipt": "20261230T175129805815Z",
+    "source": "VORAN F267. First profile trial and earlier grip in the same 90 degree view. The index slope still had a corner."
+  },
+  {
+    "path": "../../../reports/voran_side_fit/20261230T175555313042Z/right-compare.jpg",
+    "sha256": "fa65f20a16af81521929302df12c0080544d8318102c54c8044e48ba8d8537bb",
+    "receipt": "20261230T175555313042Z",
+    "source": "VORAN F267. Second profile trial. Rounded the upper index into the finger while keeping the first-person outlines."
+  },
+  {
+    "path": "../../../reports/voran_side_fit/20261230T175909478844Z/right-compare.jpg",
+    "sha256": "fa65f20a16af81521929302df12c0080544d8318102c54c8044e48ba8d8537bb",
+    "receipt": "20261230T175909478844Z",
+    "source": "VORAN F267. Earlier grip and selected right profile in the same 90 degree view."
+  },
+  {
+    "path": "../../../reports/voran_side_fit/20261230T175909478844Z/right-profile.jpg",
+    "sha256": "41f37d010bf04c0a98f7894f38a034d40474fe4dcbd5428b0e66fbb2d81b2064",
+    "receipt": "20261230T175909478844Z",
+    "source": "VORAN F267. Full right orthographic view of the selected two-handed static grip."
+  },
+  {
+    "path": "../../../reports/voran_side_fit/20261230T175909478844Z/right-quarter.jpg",
+    "sha256": "44a456107d4f8fc9db55097a23993fa14f605de847c07218431fb59893ead15b",
+    "receipt": "20261230T175909478844Z",
+    "source": "VORAN F267. Rear-right perspective of the index base and hand leading into the wrist."
+  },
+  {
+    "path": "../../../reports/voran_side_fit/20261230T175936179676Z/fit-compare.jpg",
+    "sha256": "7e6cd1bbdd6967feaa46d70f3bbb2ba38192cc90379fb2d13bd81ffd8c14515f",
+    "receipt": "20261230T175936179676Z",
+    "source": "VORAN F267. Private pistol reference and the selected static grip after smoothing the right profile."
+  },
+  {
+    "path": "../../../reports/voran_side_fit/20261230T175936179676Z/fit-detail.jpg",
+    "sha256": "29392f9ee8a2ba43a1716fac5871f45f88d05c558450a6a28a7d16d502f1cb8e",
+    "receipt": "20261230T175936179676Z",
+    "source": "VORAN F267. Thumb and index detail from the private reference and the revised grip."
+  },
+  {
+    "path": "../../../reports/voran_side_fit/20261230T175936179676Z/fit-eye.jpg",
+    "sha256": "6680a1a50ac87159fd4e4e31be65c5d5297f92d5cbd22fb787f5ad4cff0dc7de",
+    "receipt": "20261230T175936179676Z",
+    "source": "VORAN F267. Complete first-person frame. Private reference and revised static VORAN grip."
+  },
+  {
+    "path": "../../../reports/voran_side_fit/20261230T175936179676Z/fit-overlay.jpg",
+    "sha256": "18f01928714ba2bdec138574516f0efdd3fb3d5a40eea2c6eafa9af3be3fe54e",
+    "receipt": "20261230T175936179676Z",
+    "source": "VORAN F267. F267 pose, revised fitted hands and the fitted hands with the 67 guides."
+  },
+  {
+    "path": "../../../reports/voran_side_fit/20261230T175956072998Z/voran-right.jpg",
+    "sha256": "aa754420e487925e76982a2403f06fd07641f128caa2a8f43c2e5fdfb3cc36f9",
+    "receipt": "20261230T175956072998Z",
+    "source": "VORAN F267. Five angles of the primary hand after rounding the side and wrist, with and without the pistol."
+  },
+  {
+    "path": "../../../reports/voran_side_fit/20261230T175956072998Z/voran-left.jpg",
+    "sha256": "7dba14f53f2170484e3b4d7d8c17a242cfd8e54c977169f14aae15f21a27b336",
+    "receipt": "20261230T175956072998Z",
+    "source": "VORAN F267. Unmodified support hand in the same five views."
+  },
+  {
+    "path": "../../../reports/voran_side_fit/20261230T175945441623Z/fit-reopened.jpg",
+    "sha256": "bb9d662a15ea909352d74a84a185c922a6b4edc9c7500707102ccd43aa06e639",
+    "receipt": "20261230T175945441623Z",
+    "source": "VORAN F267. Freshly saved portable Godot scene reloaded with embedded skins and 1K pistol maps."
+  },
+  {
+    "path": "../../../reports/voran_side_fit/20261230T180025573772Z/fit-reopened.jpg",
+    "sha256": "bb9d662a15ea909352d74a84a185c922a6b4edc9c7500707102ccd43aa06e639",
+    "receipt": "20261230T180025573772Z",
+    "source": "VORAN F267. Independent reopening of the updated authoring scene with no guide overlay."
+  },
+  {
+    "path": "../../../reports/voran_index/20261230T184526301896Z/right-compare.jpg",
+    "sha256": "17104bdaf7bec96f3f51c28512197266966ad1287491f3851d154960be34ea1a",
+    "receipt": "20261230T184526301896Z",
+    "source": "VORAN F267. Initial side check of the extended right index compared with the earlier bent finger."
+  },
+  {
+    "path": "../../../reports/voran_index/20261230T184636493542Z/right-compare.jpg",
+    "sha256": "17104bdaf7bec96f3f51c28512197266966ad1287491f3851d154960be34ea1a",
+    "receipt": "20261230T184636493542Z",
+    "source": "VORAN F267. Selected straight index and earlier grip photographed from the right with identical framing."
+  },
+  {
+    "path": "../../../reports/voran_index/20261230T184636493542Z/right-profile.jpg",
+    "sha256": "b7ef63d79a678670429c7c040b3c9a400ed66e149341b59bcaa44a21bacaaa6a",
+    "receipt": "20261230T184636493542Z",
+    "source": "VORAN F267. Full 90 degree profile of both hands with the extended right index."
+  },
+  {
+    "path": "../../../reports/voran_index/20261230T184636493542Z/right-quarter.jpg",
+    "sha256": "d70bac61733a6749492e508c627b83b8790ad1f1a42a01861072993b3a7a7d2a",
+    "receipt": "20261230T184636493542Z",
+    "source": "VORAN F267. Rear-right perspective of index and frame placement."
+  },
+  {
+    "path": "../../../reports/voran_index/20261230T184646457404Z/fit-compare.jpg",
+    "sha256": "7e6cd1bbdd6967feaa46d70f3bbb2ba38192cc90379fb2d13bd81ffd8c14515f",
+    "receipt": "20261230T184646457404Z",
+    "source": "VORAN F267. Private pistol reference and the extended index in the unchanged first-person grip."
+  },
+  {
+    "path": "../../../reports/voran_index/20261230T184646457404Z/fit-detail.jpg",
+    "sha256": "29392f9ee8a2ba43a1716fac5871f45f88d05c558450a6a28a7d16d502f1cb8e",
+    "receipt": "20261230T184646457404Z",
+    "source": "VORAN F267. Thumb and knuckle detail from the private reference and unchanged first-person view."
+  },
+  {
+    "path": "../../../reports/voran_index/20261230T184646457404Z/fit-eye.jpg",
+    "sha256": "6680a1a50ac87159fd4e4e31be65c5d5297f92d5cbd22fb787f5ad4cff0dc7de",
+    "receipt": "20261230T184646457404Z",
+    "source": "VORAN F267. Complete first-person frame. Private reference and VORAN with straight index."
+  },
+  {
+    "path": "../../../reports/voran_index/20261230T184646457404Z/fit-overlay.jpg",
+    "sha256": "18f01928714ba2bdec138574516f0efdd3fb3d5a40eea2c6eafa9af3be3fe54e",
+    "receipt": "20261230T184646457404Z",
+    "source": "VORAN F267. F267 pose, fitted hands and first-person projection of the fitted guides."
+  },
+  {
+    "path": "../../../reports/voran_index/20261230T184708664796Z/voran-right.jpg",
+    "sha256": "89c3e262d60aa1f64dd7d05260c73afde5a54a5f8d22f044b9aa2096308f951f",
+    "receipt": "20261230T184708664796Z",
+    "source": "VORAN F267. Five angles of the primary hand with the extended index and updated finger guides."
+  },
+  {
+    "path": "../../../reports/voran_index/20261230T184708664796Z/voran-left.jpg",
+    "sha256": "7dba14f53f2170484e3b4d7d8c17a242cfd8e54c977169f14aae15f21a27b336",
+    "receipt": "20261230T184708664796Z",
+    "source": "VORAN F267. Unchanged support hand, five views with and without the pistol."
+  },
+  {
+    "path": "../../../reports/voran_index/20261230T184658997509Z/fit-reopened.jpg",
+    "sha256": "bb9d662a15ea909352d74a84a185c922a6b4edc9c7500707102ccd43aa06e639",
+    "receipt": "20261230T184658997509Z",
+    "source": "VORAN F267. Freshly saved straight index study reloaded with embedded skins and 1K pistol maps."
+  },
+  {
+    "path": "../../../reports/voran_index/20261230T184735050390Z/fit-reopened.jpg",
+    "sha256": "bb9d662a15ea909352d74a84a185c922a6b4edc9c7500707102ccd43aa06e639",
+    "receipt": "20261230T184735050390Z",
+    "source": "VORAN F267. Independent reload of the same straight index study."
+  },
+  {
+    "path": "../../../reports/voran_index_shape/20261230T185931470807Z/right-compare.jpg",
+    "sha256": "428ecd664638cf3c8dcee54a73321e3f22fb58feb40c05d534ad55c1a8fb20a4",
+    "receipt": "20261230T185931470807Z",
+    "source": "VORAN initial lowered tip with a thick proximal joint, superseded"
+  },
+  {
+    "path": "../../../reports/voran_index_shape/20261230T190426230030Z/right-compare.jpg",
+    "sha256": "d1653598cbd9f30046fd232a6f8d02fcfbd89b9c7044a19dee86535852978d3c",
+    "receipt": "20261230T190426230030Z",
+    "source": "VORAN smoothed index, rejected for remaining mass at the base"
+  },
+  {
+    "path": "../../../reports/voran_index_shape/20261230T191626587631Z/right-profile.jpg",
+    "sha256": "e95765dc0308488f4f8e50b7d62c859435abb5c6b966cfb65e6c264d82f1ad54",
+    "receipt": "20261230T191626587631Z",
+    "source": "Lowered VORAN index, right orthographic profile"
+  },
+  {
+    "path": "../../../reports/voran_index_shape/20261230T191626587631Z/right-quarter.jpg",
+    "sha256": "b3b706d5961080d97bb3b17324b7bbe0c722f8c6d367daab7390ea223b66f301",
+    "receipt": "20261230T191626587631Z",
+    "source": "Lowered VORAN index, rear right"
+  },
+  {
+    "path": "../../../reports/voran_index_shape/20261230T191626587631Z/right-compare.jpg",
+    "sha256": "ed5c8139a298dd50717876bbcc809ba73c8f73b43f05a89155e6d6dcae939798",
+    "receipt": "20261230T191626587631Z",
+    "source": "VORAN straight and lowered index at the same scale"
+  },
+  {
+    "path": "../../../reports/voran_index_shape/20261230T191645306723Z/fit-eye.jpg",
+    "sha256": "c15ba3e973f514c2b70c16638d63d192569f0748ac8eff8466d3d1816065466c",
+    "receipt": "20261230T191645306723Z",
+    "source": "Lowered index, original VORAN camera"
+  },
+  {
+    "path": "../../../reports/voran_index_shape/20261230T191645306723Z/fit-detail.jpg",
+    "sha256": "53230ffdd21555fd9b44dfb393bf74f15f996f92393b90f5796e8ee839d09a10",
+    "receipt": "20261230T191645306723Z",
+    "source": "VORAN thumbs on lowered grip and private reference"
+  },
+  {
+    "path": "../../../reports/voran_index_shape/20261230T191645306723Z/fit-compare.jpg",
+    "sha256": "a80f25d7d0e6a16689e17778b4cc59c0d2cc020d7619e3dcc6468bbe07e4f3f9",
+    "receipt": "20261230T191645306723Z",
+    "source": "VORAN lowered index and private reference"
+  },
+  {
+    "path": "../../../reports/voran_index_shape/20261230T191645306723Z/fit-overlay.jpg",
+    "sha256": "97585234413961586ef7169f14f4b48aa76040cad94ab351a480773942bde7f1",
+    "receipt": "20261230T191645306723Z",
+    "source": "VORAN projected grip guides after lowering the index"
+  },
+  {
+    "path": "../../../reports/voran_index_shape/20261230T191703868070Z/voran-left.jpg",
+    "sha256": "7dba14f53f2170484e3b4d7d8c17a242cfd8e54c977169f14aae15f21a27b336",
+    "receipt": "20261230T191703868070Z",
+    "source": "Support hand, five angles with the lowered VORAN index"
+  },
+  {
+    "path": "../../../reports/voran_index_shape/20261230T191703868070Z/voran-right.jpg",
+    "sha256": "91b0812585c5e5972feb170149a6a2799a26f8f2ca54fa9bfc29c0c76015291e",
+    "receipt": "20261230T191703868070Z",
+    "source": "Primary hand, five angles with the lowered VORAN index"
+  },
+  {
+    "path": "../../../reports/voran_index_shape/20261230T191653875222Z/fit-reopened.jpg",
+    "sha256": "c7be52127c1deedd0636f32af15b31672da5246b53050889f07b9fe272a88590",
+    "receipt": "20261230T191653875222Z",
+    "source": "VORAN lowered index, scene loaded from bake"
+  },
+  {
+    "path": "../../../reports/voran_index_shape/20261230T191731901469Z/fit-reopened.jpg",
+    "sha256": "c7be52127c1deedd0636f32af15b31672da5246b53050889f07b9fe272a88590",
+    "receipt": "20261230T191731901469Z",
+    "source": "VORAN lowered index, independent load of the authored scene"
+  },
+  {
+    "path": "../../../reports/voran_dorsum/20261230T193253283827Z/right-compare.jpg",
+    "sha256": "9a3ea37ed1c860dfccc0ef2699f332f5b96fd98d07e89ffc2b283135e42b058b",
+    "receipt": "20261230T193253283827Z",
+    "source": "VORAN unchanged lowered pose with the flat shader colour removed"
+  },
+  {
+    "path": "../../../reports/voran_dorsum/20261230T193327790747Z/right-profile.jpg",
+    "sha256": "6ccde3f4a42391dfdfcc6fa1147638dc41403a07d3e3bbde2c71601b6330f3f5",
+    "receipt": "20261230T193327790747Z",
+    "source": "VORAN revised hand, right orthographic profile"
+  },
+  {
+    "path": "../../../reports/voran_dorsum/20261230T193327790747Z/right-quarter.jpg",
+    "sha256": "8a7c1c7a96df4d6acaffc3db05fc280ccb8045f980183cb424bc0b2cb8677d1a",
+    "receipt": "20261230T193327790747Z",
+    "source": "VORAN revised hand, rear right"
+  },
+  {
+    "path": "../../../reports/voran_dorsum/20261230T193327790747Z/right-compare.jpg",
+    "sha256": "2c3dd10aa25e7180b3c10f70657adb0fe3682f6361c96521a2a7da3a793e1fa6",
+    "receipt": "20261230T193327790747Z",
+    "source": "VORAN previous and revised profile at the same scale"
+  },
+  {
+    "path": "../../../reports/voran_dorsum/20261230T193337380784Z/fit-eye.jpg",
+    "sha256": "bc6151d91e8bcc675d14687c8f28437afafa42afdc9aab314083b8bf165493fa",
+    "receipt": "20261230T193337380784Z",
+    "source": "Revised hand, original VORAN camera"
+  },
+  {
+    "path": "../../../reports/voran_dorsum/20261230T193337380784Z/fit-detail.jpg",
+    "sha256": "57c395518628e3690c725af41e8f7ae2c389dc22d34d2667912b0cdf992be2e9",
+    "receipt": "20261230T193337380784Z",
+    "source": "VORAN thumbs with revised web and private reference"
+  },
+  {
+    "path": "../../../reports/voran_dorsum/20261230T193337380784Z/fit-compare.jpg",
+    "sha256": "98650384db0677e66a6ebadc8d56347feb789fae5f1a82384a7a53efd9227b09",
+    "receipt": "20261230T193337380784Z",
+    "source": "VORAN back of hand and private reference"
+  },
+  {
+    "path": "../../../reports/voran_dorsum/20261230T193337380784Z/fit-overlay.jpg",
+    "sha256": "b14b1e55d2d4fac6c3c76eced51d9df5e323bbb13332b531f8df036097ba4c79",
+    "receipt": "20261230T193337380784Z",
+    "source": "VORAN projected grip guides with revised web"
+  },
+  {
+    "path": "../../../reports/voran_dorsum/20261230T193402084081Z/voran-left.jpg",
+    "sha256": "7dba14f53f2170484e3b4d7d8c17a242cfd8e54c977169f14aae15f21a27b336",
+    "receipt": "20261230T193402084081Z",
+    "source": "Support hand, five angles with the revised VORAN grip"
+  },
+  {
+    "path": "../../../reports/voran_dorsum/20261230T193402084081Z/voran-right.jpg",
+    "sha256": "1ca8b9f346344124b065fd0f88028c4594a97ab80802d886ee1e143404d0106b",
+    "receipt": "20261230T193402084081Z",
+    "source": "Primary hand, five angles with the revised VORAN grip"
+  },
+  {
+    "path": "../../../reports/voran_dorsum/20261230T193351918838Z/fit-reopened.jpg",
+    "sha256": "0920f53d025c3c476a93f04bccd0e83976d2ba7d3116c08ae37dc60232f9a2e8",
+    "receipt": "20261230T193351918838Z",
+    "source": "VORAN back of hand, scene loaded from bake"
+  },
+  {
+    "path": "../../../reports/voran_dorsum/20261230T193428647828Z/fit-reopened.jpg",
+    "sha256": "0920f53d025c3c476a93f04bccd0e83976d2ba7d3116c08ae37dc60232f9a2e8",
+    "receipt": "20261230T193428647828Z",
+    "source": "VORAN back of hand, independent load of the authored scene"
+  },
+  {
+    "path": "../../../reports/voran_level/20261230T194201305742Z/right-profile.jpg",
+    "sha256": "7aec7ad4841c62f42ed61700b7c404cfde28af9a4d578da0bf6dba7f8bf65e16",
+    "receipt": "20261230T194201305742Z",
+    "source": "VORAN level grip, right orthographic profile"
+  },
+  {
+    "path": "../../../reports/voran_level/20261230T194201305742Z/right-quarter.jpg",
+    "sha256": "0bed8370ba3e2e7597569f8c476d9c55e55b1848f9d27b2ecbf8f81386d30d18",
+    "receipt": "20261230T194201305742Z",
+    "source": "VORAN level grip, rear right"
+  },
+  {
+    "path": "../../../reports/voran_level/20261230T194201305742Z/right-compare.jpg",
+    "sha256": "d6f04d8f965d8b89a83e3545eca0b15069389b16a6b7c69fc54a4442b43a9662",
+    "receipt": "20261230T194201305742Z",
+    "source": "VORAN earlier and level profile at the same scale"
+  },
+  {
+    "path": "../../../reports/voran_level/20261230T194213017712Z/fit-eye.jpg",
+    "sha256": "53a02b0ba740fa700a35e9f0c99994e6f3d3de7f79ab515dd403240fda4223ca",
+    "receipt": "20261230T194213017712Z",
+    "source": "Level grip, original VORAN camera"
+  },
+  {
+    "path": "../../../reports/voran_level/20261230T194213017712Z/fit-detail.jpg",
+    "sha256": "5922356cd91e12cc853f48c69bf12b10fce0dec5d3cce95f5f012839d26d144a",
+    "receipt": "20261230T194213017712Z",
+    "source": "VORAN thumbs with level grip and private reference"
+  },
+  {
+    "path": "../../../reports/voran_level/20261230T194213017712Z/fit-compare.jpg",
+    "sha256": "299dbad78ed42a0f3bbe4169c35a893342749089c058855b0eb31695e5f9a4a9",
+    "receipt": "20261230T194213017712Z",
+    "source": "VORAN level grip and private reference"
+  },
+  {
+    "path": "../../../reports/voran_level/20261230T194213017712Z/fit-overlay.jpg",
+    "sha256": "c90042e00d2b4e51d562626eb9eebb1eb45b99614c64b9f2d9593eaa99754ecd",
+    "receipt": "20261230T194213017712Z",
+    "source": "VORAN projected grip guides with level grip"
+  },
+  {
+    "path": "../../../reports/voran_level/20261230T194243371982Z/voran-left.jpg",
+    "sha256": "7dba14f53f2170484e3b4d7d8c17a242cfd8e54c977169f14aae15f21a27b336",
+    "receipt": "20261230T194243371982Z",
+    "source": "Support hand, five angles with the level VORAN grip"
+  },
+  {
+    "path": "../../../reports/voran_level/20261230T194243371982Z/voran-right.jpg",
+    "sha256": "7cb3c8ff27e236b500ee73905843b4db6b85a3218aecc4f81c7b1411782f4e42",
+    "receipt": "20261230T194243371982Z",
+    "source": "Primary hand, five angles with the level VORAN grip"
+  },
+  {
+    "path": "../../../reports/voran_level/20261230T194221649617Z/fit-reopened.jpg",
+    "sha256": "b16fafbf4ae3e16fa82bbfc7681e5e943a78366369ca9368d664727e899f71b5",
+    "receipt": "20261230T194221649617Z",
+    "source": "VORAN level grip, scene loaded from bake"
+  },
+  {
+    "path": "../../../reports/voran_level/20261230T194311720256Z/fit-reopened.jpg",
+    "sha256": "b16fafbf4ae3e16fa82bbfc7681e5e943a78366369ca9368d664727e899f71b5",
+    "receipt": "20261230T194311720256Z",
+    "source": "VORAN level grip, independent load of the authored scene"
+  },
+  {
+    "path": "../../../reports/voran_thumb_skin/20261230T195321928436Z/fit-compare.jpg",
+    "sha256": "6365465586eb71199ea2f62c5bc0ade797ea5cbf3f50c01777607166a524daf8",
+    "receipt": "20261230T195321928436Z",
+    "source": "VORAN skin study, First web remap with wrist crease"
+  },
+  {
+    "path": "../../../reports/voran_thumb_skin/20261230T195436227535Z/fit-compare.jpg",
+    "sha256": "be4cccd6d99c0001d9ac40e4a88d4908fdc523923e2e557b04d613f362d581d9",
+    "receipt": "20261230T195436227535Z",
+    "source": "VORAN skin study, Smoothed thumb and slide"
+  },
+  {
+    "path": "../../../reports/voran_thumb_skin/20261230T195533533355Z/fit-compare.jpg",
+    "sha256": "8f55b5e473e8d627d7bc01e9fc4306e2f479b3cfdc8c58dc1c2bf7557f770e2a",
+    "receipt": "20261230T195533533355Z",
+    "source": "VORAN skin study, Outer edge blend"
+  },
+  {
+    "path": "../../../reports/voran_thumb_skin/20261230T195625998836Z/fit-compare.jpg",
+    "sha256": "59cb152ffb8fff231958389be11a5087afa59f95b5cc29324d3e2c992d759c85",
+    "receipt": "20261230T195625998836Z",
+    "source": "VORAN skin study, Wider blend over the wrist"
+  },
+  {
+    "path": "../../../reports/voran_thumb_skin/20261230T195708568624Z/fit-compare.jpg",
+    "sha256": "917069c44bc02691384414552c077da9895eaeca46da1a3b77c2edde488304a8",
+    "receipt": "20261230T195708568624Z",
+    "source": "VORAN skin study, Thumb highlight test"
+  },
+  {
+    "path": "../../../reports/voran_thumb_skin/20261230T195445850682Z/right-compare.jpg",
+    "sha256": "ec974446e1ddb9323b1615a847bfda3315f6295ea284c985e300544040c89b32",
+    "receipt": "20261230T195445850682Z",
+    "source": "VORAN skin study, diagonal streak on right profile"
+  },
+  {
+    "path": "../../../reports/voran_thumb_skin/20261230T195542850110Z/right-compare.jpg",
+    "sha256": "ce1b5adb92c09bac3611e4d4d4a65beb4181bb1035dd7da1d8ca80f7cfa3e14c",
+    "receipt": "20261230T195542850110Z",
+    "source": "VORAN skin study, second side blend"
+  },
+  {
+    "path": "../../../reports/voran_thumb_skin/20261230T195749734357Z/right-profile.jpg",
+    "sha256": "309be3ca268c41d9b2721eaa10eb6322404b58a8f7765d6a09e35b54940df06b",
+    "receipt": "20261230T195749734357Z",
+    "source": "VORAN thumb skin, right orthographic profile"
+  },
+  {
+    "path": "../../../reports/voran_thumb_skin/20261230T195749734357Z/right-quarter.jpg",
+    "sha256": "11c949f3c5d8599226b9053a522faeffbbce958e6dd7dc63dcc0d66cc9cc67d3",
+    "receipt": "20261230T195749734357Z",
+    "source": "VORAN thumb skin, rear right"
+  },
+  {
+    "path": "../../../reports/voran_thumb_skin/20261230T195749734357Z/right-compare.jpg",
+    "sha256": "7075a19dbb240bbe5bdbadffe6bfd1e2a5dc99620f8451defeae16a29a3f5367",
+    "receipt": "20261230T195749734357Z",
+    "source": "VORAN previous and remapped skin at the same scale"
+  },
+  {
+    "path": "../../../reports/voran_thumb_skin/20261230T195802315187Z/fit-eye.jpg",
+    "sha256": "18220fdcf8ffb298fd4fa5a7c85b1c165081baeb4fa925bf827394504f3ae5ab",
+    "receipt": "20261230T195802315187Z",
+    "source": "Thumb skin, original VORAN camera"
+  },
+  {
+    "path": "../../../reports/voran_thumb_skin/20261230T195802315187Z/fit-detail.jpg",
+    "sha256": "3d2e9e2efe7ae5e7dcb4763623a61b6faa10b5f4a4c8b91975bf9824cdf9b8a1",
+    "receipt": "20261230T195802315187Z",
+    "source": "VORAN thumbs with revised web and private reference"
+  },
+  {
+    "path": "../../../reports/voran_thumb_skin/20261230T195802315187Z/fit-compare.jpg",
+    "sha256": "e8990b82344b58551cc3cb8dea6ae88dd4c2cf5dd6968a7d074736467c9b5769",
+    "receipt": "20261230T195802315187Z",
+    "source": "VORAN thumb skin and private reference"
+  },
+  {
+    "path": "../../../reports/voran_thumb_skin/20261230T195802315187Z/fit-overlay.jpg",
+    "sha256": "2e21811a9efb3657e50b54ebff3be51970a0ce0cb912f378a99ee777dae2bf57",
+    "receipt": "20261230T195802315187Z",
+    "source": "VORAN projected grip guides with revised web"
+  },
+  {
+    "path": "../../../reports/voran_thumb_skin/20261230T195823064947Z/voran-left.jpg",
+    "sha256": "7dba14f53f2170484e3b4d7d8c17a242cfd8e54c977169f14aae15f21a27b336",
+    "receipt": "20261230T195823064947Z",
+    "source": "Support hand, five angles with the revised VORAN skin"
+  },
+  {
+    "path": "../../../reports/voran_thumb_skin/20261230T195823064947Z/voran-right.jpg",
+    "sha256": "b2709a0c3fb967b77e32daa6e005871c8752463cb32ba08dab68759bd8db54f8",
+    "receipt": "20261230T195823064947Z",
+    "source": "Primary hand, five angles with the revised VORAN skin"
+  },
+  {
+    "path": "../../../reports/voran_thumb_skin/20261230T195813358147Z/fit-reopened.jpg",
+    "sha256": "03c521f98f1251a54c16ec9ab99143966dd1983139fc8311ba87c44cde706d60",
+    "receipt": "20261230T195813358147Z",
+    "source": "VORAN thumb skin, scene loaded from bake"
+  },
+  {
+    "path": "../../../reports/voran_thumb_skin/20261230T195848808494Z/fit-reopened.jpg",
+    "sha256": "03c521f98f1251a54c16ec9ab99143966dd1983139fc8311ba87c44cde706d60",
+    "receipt": "20261230T195848808494Z",
+    "source": "VORAN thumb skin, independent load of the authored scene"
+  },
+  {
+    "path": "../../../reports/voran_rear_frame/20261230T201202777413Z/fit-compare.jpg",
+    "sha256": "dde7b292c402c615a6983c1c506fe72c90ac4d1491e9b72a308f8cf27fc05080",
+    "receipt": "20261230T201202777413Z",
+    "source": "VORAN rear frame study, First curve"
+  },
+  {
+    "path": "../../../reports/voran_rear_frame/20261230T201437828950Z/fit-compare.jpg",
+    "sha256": "1f203961bd5f623a5995011706b7ab6750a2a98885db86efb7eefd95dc460dca",
+    "receipt": "20261230T201437828950Z",
+    "source": "VORAN rear frame study, Fitted web coordinates"
+  },
+  {
+    "path": "../../../reports/voran_rear_frame/20261230T201607496591Z/fit-compare.jpg",
+    "sha256": "30407fdfe93701de955a1e895f4e076f081af009fc68ea960d404c4c8bfe5439",
+    "receipt": "20261230T201607496591Z",
+    "source": "VORAN rear frame study, Revised wrist blend"
+  },
+  {
+    "path": "../../../reports/voran_rear_frame/20261230T201719987426Z/fit-compare.jpg",
+    "sha256": "62984b9a5937b9f9631bc800c0abb89d77efd366b44f165f0fc0043c0d6142c2",
+    "receipt": "20261230T201719987426Z",
+    "source": "VORAN rear frame study, Adjusted slide and shoulder"
+  },
+  {
+    "path": "../../../reports/voran_rear_frame/20261230T201211940498Z/right-compare.jpg",
+    "sha256": "8dc6c80e8fa1bce90dc3bfe1de63328730d50ba1c76769d7648835c107d10c46",
+    "receipt": "20261230T201211940498Z",
+    "source": "VORAN first rounded contour and previous side"
+  },
+  {
+    "path": "../../../reports/voran_rear_frame/20261230T201452457901Z/right-compare.jpg",
+    "sha256": "56e537beed12f065912e676aa8fa84cd766c58936bd2acc3085f258cbf315204",
+    "receipt": "20261230T201452457901Z",
+    "source": "VORAN web coordinates and previous side"
+  },
+  {
+    "path": "../../../reports/voran_rear_frame/20261230T201927011874Z/right-profile.jpg",
+    "sha256": "f92bf8fb1e608c1770c6617f01335311edadf0f34f24fbece4ffabb3603a9314",
+    "receipt": "20261230T201927011874Z",
+    "source": "VORAN rear frame, right orthographic profile"
+  },
+  {
+    "path": "../../../reports/voran_rear_frame/20261230T201927011874Z/right-quarter.jpg",
+    "sha256": "67c69669ad37193c3887b3d5c9101d4bb0a6aa8b4940777a08be9f494b33b389",
+    "receipt": "20261230T201927011874Z",
+    "source": "VORAN rear frame, rear right"
+  },
+  {
+    "path": "../../../reports/voran_rear_frame/20261230T201927011874Z/right-compare.jpg",
+    "sha256": "f626e619b68615a30884fcf82ed224c95b376b71ba73a835ec7875817b09d614",
+    "receipt": "20261230T201927011874Z",
+    "source": "VORAN previous and rounded web at the same scale"
+  },
+  {
+    "path": "../../../reports/voran_rear_frame/20261230T201939027581Z/fit-eye.jpg",
+    "sha256": "bd87257b2c2f5490f2f7051fd9f3f52dd380b58bf82f1eedd4a94f5bb55c263f",
+    "receipt": "20261230T201939027581Z",
+    "source": "Rounded web, original VORAN camera"
+  },
+  {
+    "path": "../../../reports/voran_rear_frame/20261230T201939027581Z/fit-detail.jpg",
+    "sha256": "1e117c6aadb90dd20a3e2a16c79dba5082b9d80e1b578f319da05197c1d83478",
+    "receipt": "20261230T201939027581Z",
+    "source": "VORAN thumbs with rounded web and private reference"
+  },
+  {
+    "path": "../../../reports/voran_rear_frame/20261230T201939027581Z/fit-compare.jpg",
+    "sha256": "62984b9a5937b9f9631bc800c0abb89d77efd366b44f165f0fc0043c0d6142c2",
+    "receipt": "20261230T201939027581Z",
+    "source": "VORAN rear frame and private reference"
+  },
+  {
+    "path": "../../../reports/voran_rear_frame/20261230T201939027581Z/fit-overlay.jpg",
+    "sha256": "d68073bfa2459a0c6ca6c44b43610e0997c04aac4dd9128247b93f6946aee471",
+    "receipt": "20261230T201939027581Z",
+    "source": "VORAN projected grip guides and fitted texture grid"
+  },
+  {
+    "path": "../../../reports/voran_rear_frame/20261230T202002850117Z/voran-left.jpg",
+    "sha256": "7dba14f53f2170484e3b4d7d8c17a242cfd8e54c977169f14aae15f21a27b336",
+    "receipt": "20261230T202002850117Z",
+    "source": "Support hand, five angles with the rounded VORAN web"
+  },
+  {
+    "path": "../../../reports/voran_rear_frame/20261230T202002850117Z/voran-right.jpg",
+    "sha256": "6acdf2071ed2cfa39cfd1cd2aac943fadf0100631c87124ef56c2bbd4c749a94",
+    "receipt": "20261230T202002850117Z",
+    "source": "Primary hand, five angles with the rounded VORAN web"
+  },
+  {
+    "path": "../../../reports/voran_rear_frame/20261230T201947535510Z/fit-reopened.jpg",
+    "sha256": "cb46f256a39b2a1c0cc64a357b8d4ca366416d28d568281f84852e344f3b3684",
+    "receipt": "20261230T201947535510Z",
+    "source": "VORAN rear frame, scene loaded from bake"
+  },
+  {
+    "path": "../../../reports/voran_rear_frame/20261230T202032866483Z/fit-reopened.jpg",
+    "sha256": "cb46f256a39b2a1c0cc64a357b8d4ca366416d28d568281f84852e344f3b3684",
+    "receipt": "20261230T202032866483Z",
+    "source": "VORAN rear frame, independent load of the authored scene"
+  },
+  {
+    "path": "../../../reports/voran_web_contact/20261230T205946094986Z/fit-compare.jpg",
+    "sha256": "f3cb584e54887f0c525f2082c6b00e81a0b24d13c26fa4e53b8c7cdb2480bad0",
+    "receipt": "20261230T205946094986Z",
+    "source": "VORAN web contact, first spatial grain trial"
+  },
+  {
+    "path": "../../../reports/voran_web_contact/20261230T210318769320Z/right-profile.jpg",
+    "sha256": "2ec915032e849d17f95f8c532999b0973bd11af039f36c7a1690c0019e5336fe",
+    "receipt": "20261230T210318769320Z",
+    "source": "VORAN thumb contact, right orthographic profile"
+  },
+  {
+    "path": "../../../reports/voran_web_contact/20261230T210318769320Z/right-quarter.jpg",
+    "sha256": "a6fba2b5b29ae7c8c68f2b82af4277c37c021c2bef8c50f88e8110c0a928fed0",
+    "receipt": "20261230T210318769320Z",
+    "source": "VORAN thumb contact, rear right"
+  },
+  {
+    "path": "../../../reports/voran_web_contact/20261230T210318769320Z/right-compare.jpg",
+    "sha256": "27eafa6ae93204d4bf579faa543f3de4ebadbd72da94df105b536f3fea12434c",
+    "receipt": "20261230T210318769320Z",
+    "source": "VORAN previous and fitted thumb contact at the same scale"
+  },
+  {
+    "path": "../../../reports/voran_web_contact/20261230T210338429655Z/fit-eye.jpg",
+    "sha256": "551252370d6ee5db658aabfb6027743d570e019b3442a41516b1c755e251f146",
+    "receipt": "20261230T210338429655Z",
+    "source": "Thumb contact, original VORAN camera"
+  },
+  {
+    "path": "../../../reports/voran_web_contact/20261230T210338429655Z/fit-detail.jpg",
+    "sha256": "e4ff337bc6795146472cd64f69117ab08d20fccc1703a66c045547c59c223263",
+    "receipt": "20261230T210338429655Z",
+    "source": "VORAN thumbs with revised web contact and private reference"
+  },
+  {
+    "path": "../../../reports/voran_web_contact/20261230T210338429655Z/fit-compare.jpg",
+    "sha256": "ee57e7ffc9bc77d25273246ee07a2c07eeec6cf885e78f54035fe83b75a8d489",
+    "receipt": "20261230T210338429655Z",
+    "source": "VORAN thumb contact and private reference"
+  },
+  {
+    "path": "../../../reports/voran_web_contact/20261230T210338429655Z/fit-overlay.jpg",
+    "sha256": "8afdd6b2ee6be7aa0528382dddc301f38f17c61c65e10277a57852e38f4ee446",
+    "receipt": "20261230T210338429655Z",
+    "source": "VORAN projected grip guides and fitted texture grid"
+  },
+  {
+    "path": "../../../reports/voran_web_contact/20261230T210357145267Z/voran-left.jpg",
+    "sha256": "7dba14f53f2170484e3b4d7d8c17a242cfd8e54c977169f14aae15f21a27b336",
+    "receipt": "20261230T210357145267Z",
+    "source": "Support hand, five angles with the fitted VORAN thumb"
+  },
+  {
+    "path": "../../../reports/voran_web_contact/20261230T210357145267Z/voran-right.jpg",
+    "sha256": "d42b23478f870bf45868b72953e3e3a9c898e96520f56e00ba10d1c8bfaf3bfe",
+    "receipt": "20261230T210357145267Z",
+    "source": "Primary hand, five angles with the fitted VORAN thumb"
+  },
+  {
+    "path": "../../../reports/voran_web_contact/20261230T210346868105Z/fit-reopened.jpg",
+    "sha256": "83faf8d6b721bebba86614d40faf0fc27a96341826317dd0a3b87bd220486f94",
+    "receipt": "20261230T210346868105Z",
+    "source": "VORAN thumb contact, scene loaded from bake"
+  },
+  {
+    "path": "../../../reports/voran_web_contact/20261230T210424220996Z/fit-reopened.jpg",
+    "sha256": "83faf8d6b721bebba86614d40faf0fc27a96341826317dd0a3b87bd220486f94",
+    "receipt": "20261230T210424220996Z",
+    "source": "VORAN thumb contact, independent load of the authored scene"
+  },
+  {
+    "path": "../../../reports/voran_skin_detail/20261230T211242805078Z/fit-compare.jpg",
+    "sha256": "0d52b75ef7e4e4d684c21ed60230ceacc7b2790d2302ddb075287819a8591efc",
+    "receipt": "20261230T211242805078Z",
+    "source": "VORAN skin study, Thumb folds and broad lighting, high contrast web"
+  },
+  {
+    "path": "../../../reports/voran_skin_detail/20261230T211346251050Z/fit-compare.jpg",
+    "sha256": "9ad80c86d98e08fb2f5eb84060ec19155419311875249b86fee1acb114a4f645",
+    "receipt": "20261230T211346251050Z",
+    "source": "VORAN skin study, Reduced texture contrast, dark band at knuckle"
+  },
+  {
+    "path": "../../../reports/voran_skin_detail/20261230T211445058600Z/fit-compare.jpg",
+    "sha256": "45261088bf95a230ef50f9b79444bb06c81855c08af1b5efd22bc924bb8835d0",
+    "receipt": "20261230T211445058600Z",
+    "source": "VORAN skin study, Revised pore direction and thumb edge lighting"
+  },
+  {
+    "path": "../../../reports/voran_skin_detail/20261230T211547095148Z/fit-compare.jpg",
+    "sha256": "5072acca4681a4de896e7624d88008a41af537b583c3af9d1f8b6188f19ae2c7",
+    "receipt": "20261230T211547095148Z",
+    "source": "VORAN skin study, Balanced web, dark thumb base"
+  },
+  {
+    "path": "../../../reports/voran_skin_detail/20261230T211624171967Z/fit-compare.jpg",
+    "sha256": "08f997fa3cd8ed670ec645e626f7614a5b8a078765aeb161b19fd11bd9659029",
+    "receipt": "20261230T211624171967Z",
+    "source": "VORAN skin study, Final thumb and web preview"
+  },
+  {
+    "path": "../../../reports/voran_skin_detail/20261230T211641398073Z/right-profile.jpg",
+    "sha256": "94a872164a9df77b28cfbd902e608674b5587d43e18e883fe1efcba4b9b9b52d",
+    "receipt": "20261230T211641398073Z",
+    "source": "Right profile with updated skin"
+  },
+  {
+    "path": "../../../reports/voran_skin_detail/20261230T211641398073Z/right-quarter.jpg",
+    "sha256": "0f8f083c08b55d213d4c2cb5f36f4a9333d23bceca8b1f0245bf9a536ce392e0",
+    "receipt": "20261230T211641398073Z",
+    "source": "Right rear quarter with updated skin"
+  },
+  {
+    "path": "../../../reports/voran_skin_detail/20261230T211641398073Z/right-compare.jpg",
+    "sha256": "8ab3057664ed32dfa1964995dce83fe7d6822497ec3ec3fe6d27b9065e2472bd",
+    "receipt": "20261230T211641398073Z",
+    "source": "Right side with the default study crop"
+  },
+  {
+    "path": "../../../reports/voran_skin_detail/20261230T211650746233Z/fit-eye.jpg",
+    "sha256": "01fe66d78f5e7a5030f9407dfce21b9d3a20e23b85103600a91520c74f4e38a3",
+    "receipt": "20261230T211650746233Z",
+    "source": "Full first-person VORAN skin study"
+  },
+  {
+    "path": "../../../reports/voran_skin_detail/20261230T211650746233Z/fit-detail.jpg",
+    "sha256": "45688a23193d04596a43533586e9df542367f7d6b4b9461f6ef0c7e7201b8bfd",
+    "receipt": "20261230T211650746233Z",
+    "source": "VORAN thumb and web close-up"
+  },
+  {
+    "path": "../../../reports/voran_skin_detail/20261230T211650746233Z/fit-compare.jpg",
+    "sha256": "08f997fa3cd8ed670ec645e626f7614a5b8a078765aeb161b19fd11bd9659029",
+    "receipt": "20261230T211650746233Z",
+    "source": "Fitted VORAN skin and private reference"
+  },
+  {
+    "path": "../../../reports/voran_skin_detail/20261230T211650746233Z/fit-overlay.jpg",
+    "sha256": "0e5d13076f4a2c9b2f73140fc244c255cdb66818398fe0b30d4bf50a8bf51f72",
+    "receipt": "20261230T211650746233Z",
+    "source": "VORAN contours and texture grid"
+  },
+  {
+    "path": "../../../reports/voran_skin_detail/20261230T211707857588Z/voran-left.jpg",
+    "sha256": "7dba14f53f2170484e3b4d7d8c17a242cfd8e54c977169f14aae15f21a27b336",
+    "receipt": "20261230T211707857588Z",
+    "source": "Five views of the support hand"
+  },
+  {
+    "path": "../../../reports/voran_skin_detail/20261230T211707857588Z/voran-right.jpg",
+    "sha256": "2c09840c96c79eb1e9393562fd918c0eeaf87c390b389c2d87a8df5e11f7e65d",
+    "receipt": "20261230T211707857588Z",
+    "source": "Five views of the right hand with revised skin"
+  },
+  {
+    "path": "../../../reports/voran_skin_detail/20261230T211658209151Z/fit-reopened.jpg",
+    "sha256": "421628e6bc34e2ccbfc88b9b3c00e3bb81f0c4c1581c8d9d490a3dae78d44684",
+    "receipt": "20261230T211658209151Z",
+    "source": "Fitted VORAN skin after bake"
+  },
+  {
+    "path": "../../../reports/voran_skin_detail/20261230T211737498764Z/fit-reopened.jpg",
+    "sha256": "421628e6bc34e2ccbfc88b9b3c00e3bb81f0c4c1581c8d9d490a3dae78d44684",
+    "receipt": "20261230T211737498764Z",
+    "source": "Fitted VORAN skin after independent reload"
+  },
+  {
+    "path": "../../../reports/voran_skin_detail/20261230T211754696506Z/right-compare.jpg",
+    "sha256": "d58b8607a0a62f9597a7ea9b3b041d838ee113da09ade2e7b6eecbd66d2f12ec",
+    "receipt": "20261230T211754696506Z",
+    "source": "VORAN right-side shading before and after, matched index crop"
   }
 ]
