@@ -12,6 +12,29 @@ All packages share `addons/`. `tf_` folders supply reusable foundation services;
 people. The stable ID, dependencies and activation policy come from `module.json`.
 Keep stable IDs when releasing an update: saves refer to those identities.
 
+## Normal addon activation
+
+Use the saved addon selection as the main entry point for every addon.
+Enabling it loads the current verified implementation and its declared
+dependencies, assets and behaviors together. Keep the installation default
+separate from what an enabled addon provides. For example, selecting
+[Survivor](PLAYER_VIEWS.md) activates the current body, paired hands, grips
+and gestures together. Preserve an explicit choice of Original (legacy).
+
+* Load the same provider on a live switch, a fresh launch, a restored save
+  and Last World. Keep the user's explicit options. Use one runtime path
+  for the game and a standalone preview.
+* Ship runtime resources in the addon or a declared dependency. Keep lab
+  fixtures, authoring inputs and diagnostic switches separate. A player
+  must be able to use the current behavior without a developer launch
+  option, environment variable, ignored build folder or editor.
+* Check clean startup and a return to the previous provider. Verify the
+  actual game consumer with the saved choice, without additional feature
+  arguments. Check existing saves, missing optional providers and exports.
+  Keep isolated comparisons available for development.
+
+## Creating and testing a package
+
 See [player HUD packages](PLAYER_HUD.md) to add a widget, replace one slot
 or take over the entire in-game HUD.
 

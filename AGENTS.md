@@ -19,6 +19,15 @@ When asked to create a location, place, POI or building, use TerraForest’s
 Places authoring pipeline. Start with the
 [Places authoring guide](TerraForest/addons/addon_places/AUTHORING.md).
 
+## Addon activation
+
+The saved addon selection is the normal way to enable a feature. Ship its
+current verified behavior and runtime assets with the addon. A normal
+launch, Last World and a live switch must activate the same implementation
+without developer flags, environment variables or local build output.
+Respect explicit settings and keep the fallback switchable. See the
+[activation checks](TerraForest/docs/ADDON_WORKFLOW.md#normal-addon-activation).
+
 ## Gameplay frame stability
 
 **Measure the actual computational cost of the changed system using
