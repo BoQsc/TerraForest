@@ -7139,6 +7139,11 @@ reserved for a later vehicle. [Revision 6](../issues/places-library/ALDER_RUN_FO
 uses wider native groves and understory from the [Places woodland kit](../addons/addon_places/AUTHORING.md#woodland-around-a-place).
 New sites can request mature groves when the island is created. The
 ground finish and low planting also follow existing depot markers.
+[Revision 7](../issues/places-library/ALDER_RUN_DRIVEWAY.md) connects
+the gravel drive to the surveyed road and clears wild plants from the
+turn. Performance data remain limited to the scoped development checks.
+[Places entrance checks](../addons/addon_places/AUTHORING.md#connect-the-entrance-to-a-road)
+distinguish missing connections from intentional off-road access.
 
 The [stable expansion issue](../issues/building-expansion/README.md) retains the
 rejected E1 materials/images and failed checks. The user rejected the bright,

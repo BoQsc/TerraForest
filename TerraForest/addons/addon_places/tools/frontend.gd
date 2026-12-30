@@ -341,7 +341,7 @@ func inspect() -> void:
 			var collection:Node3D=game.structures.model(name)
 			if collection!=null:loaded[name]=collection.get_ids().size()
 		if loaded!=expected:continue
-		if entry.landscape and (grounds==null or not grounds.ready_for_view):continue
+		if entry.landscape and (grounds==null or not grounds.ready_for_view or grounds.road_pending):continue
 		if not entry.landscape:
 			var frames:=Review.published_frames(game.structures.blocks,source,gate,entry.site.PROFILE[7])
 			if frames.is_empty():continue
@@ -355,7 +355,7 @@ func inspect() -> void:
 	if not check(loaded==expected and not game.loading_active and (entry.landscape or report.has("basis")),
 			"building orientation and model counts after paging"):return
 	if entry.landscape:
-		if not check(grounds!=null and grounds.ready_for_view,"authored planting after paging"):return
+		if not check(grounds!=null and grounds.ready_for_view and not grounds.road_pending,"authored planting and road survey after paging"):return
 		site_frame=grounds.frame
 		check((site_frame*Vector3(0,0,entry.site.PROFILE[7])).distance_to(gate)<.02,"marker aligned with landscape")
 		report.basis=str(site_frame)
@@ -367,6 +367,26 @@ func inspect() -> void:
 				"requests_us":grounds.request_usec,"workers_us":grounds.worker_usec,
 				"surface_us":grounds.surface_usec,"publish_us":grounds.publish_usec,
 				"max_callback_us":grounds.max_callback_usec}
+	var problem:String=grounds.road_problem if entry.landscape else ""
+	var connection:=Review.connection(entry.site.DATA,report.road_access,problem)
+	if entry.site.DATA.get("landscape",{}).get("driveway",false):
+		connection.edge=[grounds.road_edge.x,grounds.road_edge.y,grounds.road_edge.z]
+		connection.survey_us=grounds.survey_usec
+		connection.surveys=grounds.survey_count
+		if render and report.road_access:
+			var prefix:String=grounds.layer_prefix
+			var mat:ShaderMaterial=game.terrain.material
+			connection.bound=mat.get_shader_parameter(prefix+"access")==true and \
+				mat.get_shader_parameter(prefix+"road")==grounds.road_edge and \
+				mat.get_shader_parameter(prefix+"drive")==Vector2(entry.site.PROFILE[7],entry.site.PROFILE[10])
+			if not connection.bound:
+				connection.state="missing"
+				connection.reason="driveway survey is not bound to the terrain material"
+	report.road_connection=connection
+	print("PLACES ROAD ",entry.id," ",connection)
+	if connection.state=="missing" and connection.has("kind"):
+		check(false,"Missing required road link for "+entry.id+" - "+connection.reason)
+		return
 	stage("resident")
 	if request.mode in ["inspect","resume","interact","recreate"]:
 		record_woodland()
@@ -389,7 +409,9 @@ func inspect() -> void:
 		await review.run(self,grounds)
 	elif render and request.mode in ["create","recreate","resume"]:
 		await pictures()
-		if report.road_access and entry.site.DATA.landscape.trail:await preload("approach_audit.gd").installed(self)
+		if report.road_access:
+			await preload("approach_audit.gd").installed(self)
+			report.path_work={"candidates":grounds.path_checked,"hits":grounds.path_cleared,"us":grounds.path_usec}
 
 # Read the published native tree owners after paging. This is diagnostic work
 # outside creation, movement and capture. The actual forest owns every trunk.
@@ -447,7 +469,16 @@ func pictures() -> void:
 	game._clear_motion()
 	report.pictures=[]
 	var selection:Array=Review.recipe(entry.site).get("in_game",[])
-	for shot:Array in Review.views(entry.site):
+	var views:=Review.views(entry.site)
+	if request.get("connection_views",false):
+		# Keep the surveyed shoulder clear of the HUD in both comparisons.
+		selection=[]
+		var exit_z:float=entry.site.PROFILE[8]
+		views=[
+			["junction",Vector3(0,29,exit_z+17),Vector3(0,0,exit_z+16),54.0],
+			["approach",Vector3(1.7,4.0,exit_z+25.75),Vector3(0,1.3,exit_z+7),60.0],
+			["access",Vector3(0,86,exit_z+2),Vector3(0,0,exit_z+1),57.0]]
+	for shot:Array in views:
 		if not selection.is_empty() and not selection.has(shot[0]):continue
 		if report.pictures.size()>=7:break
 		if shot[0]=="street":

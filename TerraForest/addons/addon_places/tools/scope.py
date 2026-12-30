@@ -23,7 +23,8 @@ SHARED = {
     "saves": ("tf_runtime/engine/save_store.gd", "world_runtime/world_persistence.gd"),
     "landscape": ("world_ecosystem/ground_cover.gd", "world_ecosystem/woodland_mesh.gd",
                   "volumetric_terrain/terrain.gdshader", "volumetric_terrain/runtime_assets.gd",
-                  "addon_places/runtime/landscape.gd", "addon_places/runtime/roadside.gdshaderinc"),
+                  "addon_places/runtime/landscape.gd", "addon_places/runtime/roadside.gdshaderinc",
+                  "addon_places/runtime/driveway.gdshaderinc"),
 }
 AFFECTED = {
     "generation": "Compare the changed planner and resulting world data.",
@@ -99,6 +100,7 @@ def describe(items, identity):
         if spec["id"] != identity:
             continue
         result = assess(baseline, engine(recipes.ROOT), identity, sites[identity], spec)
+        result["road_connection"] = recipes.connection_notice(spec)
         previous = baseline.get("sites", {})
         siblings = sorted(k for k in set(sites) | set(previous)
                           if k != identity and sites.get(k) != previous.get(k))

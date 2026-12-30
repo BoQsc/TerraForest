@@ -9,7 +9,10 @@ static func installed(flow:RefCounted)->void:
 	var profile:Array=flow.entry.site.PROFILE
 	var gate:float=profile[7]
 	var end:float=profile[8]+22.
-	var bounds:AABB=flow.site_frame*AABB(Vector3(-3,-4,gate),Vector3(6,8,end-gate))
+	var driveway:bool=flow.entry.site.DATA.landscape.get("driveway",false)
+	var half:float=profile[10] if driveway else 3.
+	var span:=half*2. if driveway else 3.
+	var bounds:AABB=flow.site_frame*AABB(Vector3(-span,-4,gate),Vector3(2*span,8,end-gate))
 	var until:=Time.get_ticks_msec()+90000
 	while Time.get_ticks_msec()<until and not cover.ground_replay_ready(bounds):await flow.tree.process_frame
 	if not flow.check(cover.ground_replay_ready(bounds),"resident approach"):return
@@ -30,7 +33,11 @@ static func installed(flow:RefCounted)->void:
 				for i:int in rows[kind].ids.size():
 					var k:=i*12
 					var p:=inverse*Vector3(a[k+3],a[k+7],a[k+11])
-					if absf(p.x)>3 or absf(p.y)>3.6 or p.z<gate or p.z>end:continue
+					if absf(p.x)>span or absf(p.y)>3.6 or p.z<gate or p.z>end:continue
+					if driveway:
+						if absf(p.x)<half*.96:centres.append([str(p),kind,str(rows[kind].ids[i])])
+						elif absf(p.x)>half*1.6:side.append(str(rows[kind].ids[i]))
+						continue
 					var along:float=p.z-profile[8]+27
 					var centre:=lerpf(.41*sin(along*.68)*smoothstep(gate+1,gate+7,p.z),
 							.79*sin((along-34)*.27)+.13*sin(along*.91),smoothstep(25,33,along))

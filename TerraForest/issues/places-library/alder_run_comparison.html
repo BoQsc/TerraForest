@@ -3,7 +3,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Alder Run · Woodland review</title>
+<title>Alder Run · Woodland and road</title>
 <style>
 *{box-sizing:border-box}body{margin:0 auto;padding:clamp(16px,3vw,56px);background:#101715;color:#ece9d9;font:16px/1.5 system-ui,sans-serif;max-width:2050px}
 header,nav,.top,.captions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -24,15 +24,15 @@ input{display:none}.split input{display:block;position:absolute;inset:0;width:10
 <header><div><small>TerraForest &nbsp; / &nbsp; Places &nbsp; / &nbsp; 7201</small><h1>Alder Run Forestry Depot</h1>
 <p>Inhabited Island · Seed 1703 · Terrain 38</p></div><small>Godot gameplay · 1920 × 1080</small></header>
 <main>
-<nav class="versions" aria-label="Compare revisions"><button data-pair="56">Three groves → Forest</button><button data-pair="46">Original → Forest</button><button data-pair="45">Original → Three groves</button></nav>
+<nav class="versions" aria-label="Compare revisions"><button data-pair="67">Driveway connection</button><button data-pair="56">Three groves → Forest</button><button data-pair="46">Original → Forest</button><button data-pair="45">Original → Three groves</button></nav>
 <div class="top"><nav aria-label="View" id="views"></nav><nav aria-label="Layout"><button id="side" aria-pressed="true">Side by side</button><button id="wipe" aria-pressed="false">Drag to compare</button></nav></div>
 <div class="captions"><a id="left" target="_blank" rel="noopener"><b id="beforeLabel">Before</b>Open original ↗</a><a id="right" target="_blank" rel="noopener"><b id="afterLabel">After</b>Open original ↗</a></div>
 <div class="pair" id="pair" style="--at:50%"><img id="a" alt=""><img id="b" alt=""><input type="range" min="0" max="100" value="50" aria-label="Reveal original view"></div>
 <p id="text" aria-live="polite"></p>
 </main>
-<footer>Matching game cameras and placement. Both frames are unedited local captures. The game clock, movement and HUD counters can vary. The two saves share a seed and terrain layout. Choose either original for a full-resolution view.</footer>
+<footer>Matching game cameras and placement. Both frames are unedited local captures. The game clock, movement and HUD counters can vary. The driveway pair uses the same saved island. The woodland pairs share a seed and terrain layout. Choose either original for a full-resolution view.</footer>
 <script>
-const data=[
+const woodland=[
  ["yard","Entrance","Look past the loading fence, between the shed and the lookout. The working centre and the view of dispatch stay open."],
  ["district","Woodland","Follow the woodland beyond the tower and down both sides to the road. Native trees within a 128 m square went from 7 to 34 to 77."],
  ["plan","Yard overhead","Compare the tree line behind the shed and the ground beside the log stacks. The gate, steps and loading apron stay clear."],
@@ -40,18 +40,24 @@ const data=[
  ["stock","Timber","The pull-in between the log bunks and the saw shed is reserved for a future forestry vehicle."],
  ["tower","Lookout","The upper walk sits twelve metres above the yard."],
  ["office","Dispatch","Low planting along the porch protects the view of the entrance and sign."]];
+const street=[
+ ["junction","Junction","Check the road edge across the full width of the gravel. The two wheel tracks continue to the asphalt."],
+ ["approach","From the road","Follow the turn from the road to the loading yard. The entrance widens where a truck would turn."],
+ ["access","Site overhead","Check the entire route from the road to the depot against the same trees and buildings."]];
 const byId=id=>document.getElementById(id);
 const base="../../reports/places_integration/";
 const revisions={4:["Original","20261230T214840261122Z"],5:["Three groves","20261230T215030743180Z"],6:["Forest","20261230T221437681534Z"]};
+const driveway=[["Grass gap","20261230T231002573026Z"],["Joined driveway","20261230T231540666658Z"]];
 const versions=[...document.querySelectorAll("[data-pair]")];
 let pair=new URLSearchParams(location.search).get("pair");
-if(!versions.some(v=>v.dataset.pair===pair))pair="56";
+if(!versions.some(v=>v.dataset.pair===pair))pair=street.some(r=>r[0]===location.hash.slice(1))?"67":"56";
 for(const v of versions)v.onclick=()=>{pair=v.dataset.pair;show()};
+const data=[...woodland,...street];
 const buttons=data.map(([key,name,detail])=>{
  const button=document.createElement("button");button.textContent=name;button.onclick=()=>{
   for(const other of buttons) other.setAttribute("aria-pressed",String(other===button));
   for(const v of versions)v.setAttribute("aria-pressed",String(v.dataset.pair===pair));
-  const [left,before]=revisions[pair[0]],[right,after]=revisions[pair[1]];
+  const [[left,before],[right,after]]=pair==="67"?driveway:[revisions[pair[0]],revisions[pair[1]]];
   byId("beforeLabel").textContent="Before · "+left;
   byId("afterLabel").textContent="After · "+right;
   byId("a").src=byId("left").href=base+before+"/"+key+".jpg";
@@ -60,8 +66,19 @@ const buttons=data.map(([key,name,detail])=>{
   location.hash=key;
  };byId("views").appendChild(button);return button;
 });
-function show(){buttons[Math.max(0,data.findIndex(r=>r[0]===location.hash.slice(1)))].click()}
-window.onhashchange=show;show();
+function show(){
+  const group=pair==="67"?street:woodland;
+  buttons.forEach((b,i)=>b.hidden=!group.includes(data[i]));
+  const view=group.find(r=>r[0]===location.hash.slice(1))||group[0];
+  buttons[data.indexOf(view)].click();
+}
+window.onhashchange=()=>{
+ const key=location.hash.slice(1);
+ if(street.some(r=>r[0]===key))pair="67";
+ else if(pair==="67")pair="56";
+ show();
+};
+show();
 for(const id of ["side","wipe"]) byId(id).onclick=()=>{
  byId("pair").classList.toggle("split",id==="wipe");
  for(const v of ["side","wipe"])byId(v).setAttribute("aria-pressed",String(v===id));

@@ -109,6 +109,7 @@ def setup(parser):
     parser.add_argument("--input-pairs", action="store_true", help="Repeat the two cold texture queues with the same model data")
     parser.add_argument("--support", choices=("existing", "revised"), help="Private Blackridge support comparison")
     parser.add_argument("--checkpoint", help="Pre-library read-only replay receipt")
+    parser.add_argument("--connection-views", action="store_true", help="Frame the junction and the whole approach on a private reload")
     parser.add_argument("--preview-map", action="store_true", help="Verify actual browser map, cached plan and published gate")
     parser.add_argument("--route-msaa", choices=(4,8), type=int,
                         help="Higher multisampling in a private replay, for a paired graphics diagnostic")
@@ -231,6 +232,8 @@ def planting_preview(home, stamp, bindings):
     for path in (sheet,log,receipt):
         ordinary_ancestors(path)
     proof = json.loads(receipt.read_bytes())
+    if (home/"landscaping.preview.json").exists():
+        raise ValueError("A planting bake requires its exact landscaping.json, without a separate preview layout")
     source = f"PLANTING SOURCE res://{home.relative_to(ROOT).as_posix()}/ {digest(home/'planting.gd')} {digest(home/'landscaping.json')}"
     lines = log.read_text(encoding="utf-8").splitlines()
     if not (proof["result"]["passed"] and proof["result"]["private_desktop"] and
@@ -242,18 +245,14 @@ def planting_preview(home, stamp, bindings):
     paths = [sheet,log,receipt]
     with zipfile.ZipFile(stream, "a") as archive:
         archive.writestr(zipfile.ZipInfo((home/"planting.res").relative_to(ROOT).as_posix()),sheet.read_bytes())
-        surface = home/"ground.preview.txt"
-        if surface.exists():
-            ordinary_ancestors(surface)
-            recipes.validate_finish(surface)
-            archive.writestr(zipfile.ZipInfo((home/"ground.gdshaderinc").relative_to(ROOT).as_posix()),surface.read_bytes())
-            paths.append(surface)
     return stream.getvalue(), paths
 
 
 def landscape_preview(home):
     """Compile the next landscape against an admitted Place without changing its live bindings."""
-    source = home / "landscaping.json"
+    source = home / "landscaping.preview.json"
+    if not source.exists():
+        source = home / "landscaping.json"
     ordinary_ancestors(source)
     if not source.is_file() or b"const ENABLED = true" not in (home/"site.gd").read_bytes():
         raise ValueError("A landscape comparison needs landscaping.json and an active Place")
@@ -261,7 +260,10 @@ def landscape_preview(home):
     spec, row, _ = next(item for item in items if recipes.LIB/item[2] == home)
     spec["revision"] += 1
     spec["landscape"] = json.loads(source.read_bytes())
-    recipes.validate(spec["id"], row, spec, home)
+    surface = home/"ground.preview.txt"
+    if surface.exists():
+        ordinary_ancestors(surface)
+    recipes.validate(spec["id"], row, spec, home, preview=surface if surface.exists() else None)
     recipes.grove_budget(items)
     outputs = recipes.outputs(items)
     site = home/"site.gd"
@@ -270,6 +272,8 @@ def landscape_preview(home):
     with zipfile.ZipFile(overlay, "w") as archive:
         for path in (site, home/"landscape.gd", recipes.LIB/"runtime/world_index.gd"):
             archive.writestr(zipfile.ZipInfo(path.relative_to(ROOT).as_posix()), outputs[path])
+        if surface.exists():
+            archive.writestr(zipfile.ZipInfo((home/"ground.gdshaderinc").relative_to(ROOT).as_posix()),surface.read_bytes())
     return overlay.getvalue()
 
 
@@ -407,6 +411,8 @@ def execute_review(args, *, replay_conditions=None):
             raise ValueError("Only a replay may load a regional checkpoint")
         if args.mode=="recreate" and b"const ENABLED = true" not in (home/"site.gd").read_bytes():
             raise ValueError("Recreation needs an admitted Place in ordinary generation")
+        if args.connection_views and args.mode != "resume":
+            raise ValueError("Use --connection-views on a rendered reload")
         if args.preview_map and (args.mode not in ("create","resume","recreate")
                                  or args.mode=="resume" and (not prior or not prior.get("created_with_site"))):
             raise ValueError("Check preview in a rendered creation or a published private Place")
@@ -441,7 +447,7 @@ def execute_review(args, *, replay_conditions=None):
             if time.monotonic() > deadline:
                 raise OSError("Runtime already in use, no new process launched")
             time.sleep(.5)
-        with storage.allowance(spec["id"], args.mode):
+        with storage.allowance(spec["id"], args.mode, connection_views=args.connection_views):
             return launch(args, spec, home, prior, replay_conditions=replay_conditions)
 
 
@@ -599,10 +605,13 @@ def launch(args, spec, home, prior, *, replay_conditions=None):
     files.extend(inputs(home))
     if args.config == "landscape":
         files += [recipes.LIB/"kits/woodland.gd", Path(recipes.__file__)]
+        if (home/"ground.preview.txt").exists():
+            files.append(home/"ground.preview.txt")
     hashed = {f.relative_to(ROOT).as_posix(): digest(f) for f in set(files)}
     gate = admit(ROOT, limits=storage.limits(), **{k:v for k,v in plan.items() if k.endswith("_bytes")})
     data = dict(utc=stamp, mode=mode, identity=spec["id"], marker=spec["marker"], seed=args.seed, grove_build=args.grove_build or "",
                 planting_bake=args.planting_bake or "",
+                connection_views=args.connection_views,
                 object_profiles=args.object_profiles, motion_stills=args.motion_stills, bench_core=args.bench_core,
                 phase_timing=args.phase_timing, snapshot=args.snapshot,
                 prefetch=args.prefetch, input_pairs=args.input_pairs, diagnose_layout=args.diagnose_layout, route_msaa=args.route_msaa or 0, preview_map=args.preview_map or mode=="recreate",

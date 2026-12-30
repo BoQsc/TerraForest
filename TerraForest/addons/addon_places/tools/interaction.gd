@@ -32,6 +32,10 @@ func run(flow:RefCounted)->void:
 	var guide:Dictionary=Review.crossing(game.terrain.backend.native,frame,entry.site,game.generated_region.store)
 	if not check(guide.ok,str(guide.get("reason","street access"))):return
 	report.access=guide.access
+	var link:Dictionary=report.get("road_connection",{})
+	if link.get("kind")=="driveway":
+		if not check(guide.access.has("road") and absf(guide.access.road-link.edge[1])<=.5,
+				"driveway and walking survey agree on road edge"):return
 	var normal:bool=game.is_physics_processing()
 	var door_ticks:bool=game.doors.is_physics_processing()
 	game.set_physics_process(false)
@@ -61,7 +65,7 @@ func run(flow:RefCounted)->void:
 	for kind:String in hinges:
 		total+=int(report.expected.get(entry.key+"/"+kind+"/v1",0))
 	check(total==opened.size(),"walk operated every authored door")
-	check(player.is_on_floor() and absf(player.position.y-frame.origin.y-guide.origin.y)<.12,"returned to original road")
+	check(player.is_on_floor() and absf(player.position.y-frame.origin.y-guide.origin.y)<.12,"returned to approach start")
 
 func operate(goal:Vector3)->bool:
 	if not exercise.is_empty() and not report.has("repaired") and goal.is_equal_approx(Review.point(exercise.at)):

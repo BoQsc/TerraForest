@@ -30,6 +30,15 @@ var bounds:AABB
 var source:Shader
 var finish:Shader
 var road_access:=false
+const DRIVE_SAMPLES:=45
+var road_edge:=Vector3.ZERO
+var road_problem:=""
+var survey_usec:=0
+var survey_count:=0
+var road_pending:=false
+var drive_index:RefCounted
+var retries:=0
+var survey_serial:=0
 var path_checked:=0
 var path_cleared:=0
 var path_usec:=0
@@ -66,6 +75,10 @@ func _ready()->void:
 	terrain.density_batch_ready.connect(_contact)
 
 func _reset()->void:
+	survey_serial+=1
+	road_pending=false
+	retries=0
+	road_problem=""
 	_set_access(false)
 	if spec.landscape.finish and finish!=null:terrain.material.set_shader_parameter(layer_prefix+"origin",INACTIVE)
 	finish=null
@@ -79,9 +92,11 @@ func _refresh(change:AABB,_revision:int=0)->void:
 		if not bounds.has_volume():return
 		# Changes near the road only affect the appearance of the path.
 		# Never rebuild the site plants in response to a verge edit.
-		if spec.landscape.trail and finish!=null and (frame*AABB(Vector3(-2,-4,exit_z),Vector3(4,8,23))).intersects(change):
+		var driveway:bool=spec.landscape.get("driveway",false)
+		var half:float=profile[10] if driveway else 2.
+		if (spec.landscape.trail or driveway) and finish!=null and (frame*AABB(Vector3(-half,-4,exit_z),Vector3(2*half,8,23))).intersects(change):
 			_set_access(_road_access())
-			if spec.landscape.finish:terrain.material.set_shader_parameter(layer_prefix+"access",road_access)
+			if spec.landscape.finish:_bind_road()
 		if not bounds.intersects(change):return
 	token=-1
 	cursor=0
@@ -129,8 +144,23 @@ func _set_access(active:bool)->void:
 	if road_access==active:return
 	road_access=active
 	var gate:=float(profile[7])
+	if spec.landscape.get("driveway",false):
+		var side:=float(profile[10])*1.6
+		var bounds_local:=AABB(Vector3(-side,-4,gate-side),Vector3(side*2,8,exit_z+23.+side-gate))
+		cover.reserve_path(frame*bounds_local,_driveway_mask,active,true)
+		if not active:drive_index=null
+		return
+	if not spec.landscape.trail:return
 	var path:=AABB(Vector3(-2.25,-4,gate),Vector3(4.5,8,exit_z+23.-gate))
 	cover.reserve_path(frame*path,_assemble_path,active)
+
+func _driveway_mask(poses:Array)->PackedByteArray:
+	var start:=Time.get_ticks_usec()
+	var mask:PackedByteArray=drive_index.placement_mask(poses,0.)
+	path_checked+=mask.size()
+	path_cleared+=mask.count(1)
+	path_usec+=Time.get_ticks_usec()-start
+	return mask
 
 func _assemble_path(layers:Array)->Array:
 	var start:=Time.get_ticks_usec()
@@ -143,7 +173,79 @@ func _assemble_path(layers:Array)->Array:
 	path_usec+=Time.get_ticks_usec()-start
 	return result.rows
 
+# Probe the existing native road and water masks once per relevant edit.
+# Rows span the graded approach to its survey crossing, in local +Z.
+static func driveway_edge(road:PackedByteArray,wet:PackedByteArray,clearance:PackedByteArray,end:float)->Dictionary:
+	if road.size()!=3*DRIVE_SAMPLES or wet.size()!=road.size() or clearance.size()!=1:
+		return {"reason":"incomplete corridor survey (road %d, water %d, structure %d)" % [road.size(),wet.size(),clearance.size()]}
+	if clearance[0]!=0:return {"reason":"structure in driveway"}
+	if wet.has(1):return {"reason":"water in driveway"}
+	var edge:=Vector3.ZERO
+	for lane in 3:
+		var start:=lane*DRIVE_SAMPLES
+		var first:=road.find(1,start)
+		if first<start or first>=start+DRIVE_SAMPLES:
+			return {"reason":"no road at lane "+str(lane)}
+		var gap:=road.find(0,first)
+		if first-start<=28 or (gap>=0 and gap<start+DRIVE_SAMPLES):
+			return {"reason":"road crosses or leaves the approach at lane "+str(lane)}
+		edge[lane]=end+float(first-start)*.5
+	return {"edge":edge}
+
+func _retry_driveway(serial:int)->void:
+	if serial!=survey_serial or finish==null or terrain.stopping:return
+	_set_access(_survey_driveway())
+	_bind_road()
+
+func _survey_driveway()->bool:
+	var start:=Time.get_ticks_usec()
+	survey_serial+=1
+	survey_count+=1
+	road_pending=false
+	var half:float=profile[10]
+	var footprint:Array[Transform3D]=[frame.translated_local(Vector3(0,0,exit_z+11))]
+	var clearance:PackedByteArray=cover.structures.overlap_mask(footprint,AABB(Vector3(-half,-3.6,-11),Vector3(2*half,7.2,22)))
+	# An unloaded structure page queues a native read. Do not mark the site
+	# missing or accept a clear corridor before the query has a result.
+	if clearance.is_empty() and retries<12 and cover.structures.exclusion_stats().state=="pending":
+		road_pending=true
+		retries+=1
+		get_tree().create_timer(.25).timeout.connect(_retry_driveway.bind(survey_serial))
+		survey_usec+=Time.get_ticks_usec()-start
+		return false
+	retries=0
+	var probes:Array[Transform3D]=[]
+	for x:float in [-half,0.,half]:
+		for i in DRIVE_SAMPLES:
+			probes.append(frame.translated_local(Vector3(x,0,exit_z+i*.5)))
+	var result:=driveway_edge(cover.road_regions.placement_mask(probes,0.0),
+			cover.water.placement_mask(probes),clearance,exit_z)
+	road_edge=result.get("edge",Vector3.ZERO)
+	var reason:String=result.get("reason","")
+	if reason.is_empty() and drive_index==null:
+		# Private spatial index for two exclusion capsules only. Never change
+		# the published route graph, save records or the world's pavement.
+		drive_index=ClassDB.instantiate("NativeGeneratedRegion")
+		var join:=frame*Vector3(0,0,road_edge.y)
+		var strips:=[{"a":frame*Vector3(0,0,profile[7]),"b":join,"width":half*2.15},
+				{"a":frame*Vector3(0,0,road_edge.y-1.),"b":join,"width":half*3.1}]
+		if not drive_index.set_plan(0,spec.minimum_generator,[],strips):
+			drive_index=null
+			reason="unable to register the driveway clearing"
+	survey_usec+=Time.get_ticks_usec()-start
+	if reason!=road_problem and not reason.is_empty():
+		push_warning(spec.id+" | MISSING road connection | "+reason)
+	road_problem=reason
+	return reason.is_empty()
+
+func _bind_road()->void:
+	terrain.material.set_shader_parameter(layer_prefix+"access",road_access)
+	if spec.landscape.get("driveway",false):
+		terrain.material.set_shader_parameter(layer_prefix+"road",road_edge)
+		terrain.material.set_shader_parameter(layer_prefix+"drive",Vector2(profile[7],profile[10]))
+
 func _road_access()->bool:
+	if spec.landscape.get("driveway",false):return _survey_driveway()
 	if not spec.landscape.trail:return false
 	# Query the actual registered corridor and clearance once per refresh.
 	var crossing:=frame.translated_local(Vector3(0,0,exit_z+22))
@@ -168,7 +270,7 @@ func show_finish(active:bool)->void:
 		terrain.material.shader=source
 		return
 	if terrain.material.shader!=finish:terrain.material.shader=finish
-	terrain.material.set_shader_parameter(layer_prefix+"access",road_access)
+	_bind_road()
 	terrain.material.set_shader_parameter(layer_prefix+"origin",frame.origin)
 	terrain.material.set_shader_parameter(layer_prefix+"forward",Vector2(frame.basis.z.x,frame.basis.z.z))
 

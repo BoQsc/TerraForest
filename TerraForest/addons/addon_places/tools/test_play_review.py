@@ -117,6 +117,14 @@ class PlayReviewTests(unittest.TestCase):
         self.assertEqual(step.support,"revised")
         self.assertFalse(play.command(s,"inspect",42,"island",38,"source").motion_stills)
 
+    def test_walk_alone_does_not_prove_a_road_surface(self):
+        visit = dict(navigation="a",places=8,roads=22,models=101,marker="here",ticks=12,route=[1])
+        for bad in ({"state":"missing","reason":"water"}, {"state":"intentional","reason":""}):
+            with self.assertRaises(ValueError):
+                play.audit(dict(visit,road_connection=bad), {}, "interact")
+        for ok in ({"state":"intentional","reason":"Boat access"}, {"state":"connected","kind":"driveway"}):
+            play.audit(dict(visit,road_connection=ok), {}, "interact")
+
     def test_unchanged_world_and_no_untested_steps(self):
         seen = {}
         basics = dict(navigation="a",places=8,roads=22,models=101,marker="(2, 4, -1)")

@@ -98,6 +98,33 @@ class WorkshopFlow(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "Stale"):
                 command("check")
 
+    def test_road_notice_and_new_admission_gate(self):
+        site = recipes.LIB / "next/test_jetty"
+        identity = "place.next.test_jetty"
+        files = {site / "building.tres": kiosk()}
+        with virtual_files(files):
+            command("new", identity, "--title", "Test jetty", "--write")
+            self.assertIn(identity + " - MISSING", command("connections"))
+            command("build", "--write")
+            decision = json.loads(command("candidate", identity))
+            decision["world_generation_enabled"] = True
+            decision["evidence"] = dict.fromkeys(decision["evidence"],"addons/addon_places/AUTHORING.md")
+            files[site / "admission.json"] = json.dumps(decision).encode()
+            with self.assertRaisesRegex(SystemExit, "MISSING road"):
+                command("build", "--write")
+            self.assertIn(b"const ENABLED = false", files[site / "site.gd"])
+            source = json.loads(files[site / "world.json"])
+            source["no_road"] = "Access by boat"
+            files[site / "world.json"] = json.dumps(source).encode()
+            self.assertIn(identity + " - INTENTIONALLY DISCONNECTED - Access by boat", command("connections"))
+            files.pop(site / "admission.json")
+            command("build", "--write")
+            decision.update(sha256=json.loads(command("candidate",identity))["sha256"])
+            files[site / "admission.json"] = json.dumps(decision).encode()
+            command("build", "--write")
+            self.assertIn(b"const ENABLED = true", files[site / "site.gd"])
+            self.assertIn(b"Access by boat", files[site / "site.gd"])
+
     def test_partial_runtime_is_rejected(self):
         registry = recipes.LIB / "runtime/registry.gd"
         with patch.object(Path, "is_file", lambda path: path == registry), \

@@ -57,6 +57,7 @@ def start(args):
     recipes.require(marker not in markers, f"Marker {marker} already in use")
     spec = draft(args.identity, row["title"], building.read_bytes(), marker)
     recipes.validate(args.identity, row, spec, folder)
+    print(f"{args.identity} - {recipes.connection_notice(spec)}", file=sys.stderr)
     text = json.dumps(spec, indent=2, ensure_ascii=False) + "\n"
     if not args.write:
         print("Preview only. Review +Z orientation, pad dimensions, gate and marker text before building.")
@@ -81,6 +82,7 @@ def main():
     new.add_argument("--title")
     new.add_argument("--marker", type=int)
     new.add_argument("--write", action="store_true", help="Add recipe and any missing generation index row")
+    sub.add_parser("connections", help="List road requirements, missing links and off-road reasons for all world recipes")
     sub.add_parser("check", help="Check all sources and detect stale compiled assets")
     build = sub.add_parser("build", help="Verify or regenerate the runtime registry and compact prefabs")
     build.add_argument("--write", action="store_true", help="Write changed generated sources")
@@ -101,7 +103,21 @@ def main():
         if args.action == "new":
             return start(args)
         writing = args.action == "build" and args.write
+        if args.action == "connections":
+            # Make omissions visible even when the changed design has stale bindings.
+            rows, _ = check.catalogue(verify_recipes=False)
+            missing = False
+            for spec, row, folder in recipes.inputs(rows):
+                print(f"{spec['id']} - {recipes.connection_notice(spec)}")
+                preview = recipes.preview_connection(recipes.LIB / folder, row, spec)
+                if preview:
+                    print(f"{spec['id']} (preview only) - {preview}")
+                missing |= recipes.connection(spec) == "missing"
+            return int(missing)
         rows, groups = check.catalogue(build=writing)
+        if args.action in ("build", "check"):
+            for spec, _, _ in recipes.inputs(rows):
+                print(f"{spec['id']} - {recipes.connection_notice(spec)}")
         if args.action in ("build","check") and recipes.has_runtime():
             # Read the just-generated registry, including relative site links.
             tools = str(recipes.ROOT / "tools")

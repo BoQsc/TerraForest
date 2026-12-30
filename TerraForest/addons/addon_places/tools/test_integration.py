@@ -32,6 +32,15 @@ class PrivateReview(unittest.TestCase):
         with storage.allowance("place.next.alder_run", "travel"):
             self.assertEqual(storage.ceilings(), default)
 
+    def test_junction_space_only_on_alder_run_connection_captures(self):
+        for identity, mode in (("place.next.alder_run", "resume"), ("place.next.alder_run", "create"),
+                               ("place.next.hollow_yew", "resume")):
+            with storage.allowance(identity, mode):
+                reports, scratch, worlds = storage.ceilings()
+            with storage.allowance(identity, mode, connection_views=True):
+                extra = 12*storage.M if identity == "place.next.alder_run" and mode == "resume" else 0
+                self.assertEqual(storage.ceilings(), (reports + extra, scratch, worlds))
+
     def test_isolation(self):
         for mode, budget in {**storage.HEADLESS, **storage.RENDER}.items():
             cmd = self.command(mode)

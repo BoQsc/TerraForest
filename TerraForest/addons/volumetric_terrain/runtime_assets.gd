@@ -43,6 +43,12 @@ static func load_terrain_shader(ground_includes: PackedStringArray = PackedStrin
 		if surface.is_empty() or code.count("// PLACE_GROUND_FUNCTION") != 1:
 			push_error("Missing or incompatible terrain finish")
 			return null
+		if surface.contains("place_driveway("):
+			var driveway:=FileAccess.get_file_as_string("res://addons/addon_places/runtime/driveway.gdshaderinc")
+			if not driveway.contains("vec2 place_driveway("):
+				push_error("Missing Place driveway")
+				return null
+			surface=driveway+"\n"+surface
 		if surface.contains("place_verge("):
 			var verge:=FileAccess.get_file_as_string("res://addons/addon_places/runtime/roadside.gdshaderinc")
 			if not verge.contains("float place_verge("):

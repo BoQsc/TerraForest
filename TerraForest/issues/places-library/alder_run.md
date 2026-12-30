@@ -1,6 +1,6 @@
 # Alder Run · Lookout Yard
 
-**30 December 2026 · Next generation · Revision 6 enabled in development**
+**31 December 2026 · Next generation · Revision 7 enabled in development**
 
 The player chose direction C and requested reusable tower stairs, wood
 stock and a future vehicle note. [Location source and reproduction steps](../../addons/addon_places/next/alder_run/README.md)
@@ -10,6 +10,13 @@ catalogue through the existing native structures pipeline. The editor index
 keeps workshop copying disabled until its stock catalogue has these
 objects. The [development decision](ALDER_RUN_DEVELOPMENT.md) enables
 the site for new worlds. The truck bay stays empty.
+
+## Road connection
+
+[Revision 7](ALDER_RUN_DRIVEWAY.md) carries the gravel and wheel tracks
+to the road. [Compare the driveway in the game](alder_run_comparison.html#junction)
+to see the change in surface and wild vegetation. The earlier walking
+results only proved that the player could cross the verge.
 
 ## Woodland in the game
 

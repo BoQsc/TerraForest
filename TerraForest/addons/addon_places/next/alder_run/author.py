@@ -195,7 +195,7 @@ def design():
 
 def outputs():
     site,path=design()
-    recipe = {"schema":1,"license":"CC0-1.0","id":"place.next.alder_run","revision":6,
+    recipe = {"schema":1,"license":"CC0-1.0","id":"place.next.alder_run","revision":7,
               "marker":7201,"label":"Alder Run Forestry Depot",
               "description":"Follow the loading apron past the saw shed to dispatch and the lookout stairs.",
               "minimum_generator":29,"terrain":{"pad":[-16,12,0,22,12,6],"approach":[10,20,0,3,8,6]},

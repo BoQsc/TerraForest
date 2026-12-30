@@ -5,6 +5,8 @@
 uniform vec3 plot_origin = vec3(-2048.0,0.0,-2048.0);
 uniform vec2 plot_forward;
 uniform bool plot_access = false;
+uniform vec3 plot_road;
+uniform vec2 plot_drive;
 
 vec4 place_ground(vec3 point, float up, float planar, vec2 dx, vec2 dy, float reserved) {
  vec3 rel = point - plot_origin;
@@ -18,7 +20,7 @@ vec4 place_ground(vec3 point, float up, float planar, vec2 dx, vec2 dy, float re
  // The old apron stops at the low planting. The larger footprint fades
  // through irregular islands of moss, fallen needles and surviving grass.
  float rim = length(vec2(p.x*.87,(z+22.)*1.12));
- if(rim>99. || z>41.) return vec4(0.0);
+ if(rim>99. || z>45.) return vec4(0.0);
  // Leave masonry, ore, wood and road materials alone. Keep the fit tied
  // to the live surface so digging below the pad exposes the normal soil.
  float weight = smoothstep(0.24,0.68,up)*smoothstep(0.1,0.75,planar);
@@ -39,7 +41,6 @@ vec4 place_ground(vec3 point, float up, float planar, vec2 dx, vec2 dy, float re
  // Hold the shade away from the work yard, road and two sunlit verges.
  float opening = min(pad,x-4.+(1.-smoothstep(5.,14.,z))*36.);
  wood *= smoothstep(-1.,8.5,opening+1.6*swell+1.9*patch);
- weight *= max(verge,wood);
  // The mill return and dispatch stoop retain a narrow strip of swept stone.
  float pad_body = max(abs(p.x-.5)-20.55,abs(z+3.)-7.16);
  float yard = max(abs(p.x-1.85)-17.08,abs(z-6.5)-2.54);
@@ -50,11 +51,13 @@ vec4 place_ground(vec3 point, float up, float planar, vec2 dx, vec2 dy, float re
  float skirting = min(min(stoop,saw),min(apron,tower));
  float drift = .72*sin(p.x*.68+z*.37)+.61*sin(z*.94-p.x*.27);
  float scuff = 1.0-smoothstep(-.43,1.03,skirting+.76*wear+.55*drift);
- float offset = abs(p.x-.28*sin((z-10.)*.29));
- float width = 3.08+1.32*(1.0-smoothstep(10.,15.,z));
- float drive = (1.0-smoothstep(width-.54,width+.89,offset+.68*wear))*smoothstep(7.,10.5,z);
- drive *= 1.-smoothstep(30.,36.,z);
- float track = (1.0-smoothstep(.22,.66,abs(offset-1.09)+.26*wear))*drive;
+ vec2 contact = vec2(0.);
+ if(plot_access && z>plot_drive.x-3. && x<8.) {
+  contact = place_driveway(p,plot_road,plot_drive,wear);
+ }
+ float drive = contact.x;
+ float track = contact.y;
+ weight *= max(max(verge,wood),drive);
  float swept = max(scuff,drive*(.89+.11*track));
  vec3 loam = grit*vec3(.39,.26,.16);
  vec3 moss = turf*vec3(.53,.69,.62);

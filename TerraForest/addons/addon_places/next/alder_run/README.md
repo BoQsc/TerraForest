@@ -1,6 +1,6 @@
 # Alder Run Forestry Depot
 
-**Next generation · Direction C, Lookout Yard · Development revision 6**
+**Next generation · Direction C, Lookout Yard · Development revision 7**
 
 Place ID `place.next.alder_run` uses marker 7201 on eligible lots in new
 development worlds. On Inhabited Island 1703, terrain 38, the entrance is
@@ -36,6 +36,15 @@ low plants without adding grove records to those saves.
 
 See the [in-game comparison](../../../../issues/places-library/ALDER_RUN_FOREST.md)
 for the private island pair, scope and measured work.
+
+## Driveway review
+
+Revision 7 connects the [gravel finish](ground.gdshaderinc) to the live
+road using the shared three-lane survey. The approach remains six metres
+wide and flares at the junction. The [review](../../../../issues/places-library/ALDER_RUN_DRIVEWAY.md)
+keeps the previous gap, the corrected views and the scope of the checks.
+Use the [entrance guide](../../AUTHORING.md#connect-the-entrance-to-a-road)
+for new locations and explicit off-road exceptions.
 
 ## Future vehicle
 

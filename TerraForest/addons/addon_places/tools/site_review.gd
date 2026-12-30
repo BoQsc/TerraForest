@@ -90,8 +90,9 @@ static func recipe(site:Script)->Dictionary:
 	var exit_z:float=site.PROFILE[8]
 	var mid:float=(site.PROFILE[0]+site.PROFILE[1])*.5
 	var span:float=maxf(site.PROFILE[3]*2,site.PROFILE[1]-site.PROFILE[0])
-	return {"seeds":[1703,42,0],"approach":[[0,exit_z+12],[0,exit_z],[0,gate+1]],
-		"interior":[],"return":[[0,exit_z],[0,exit_z+12]],
+	var outside:=exit_z if site.DATA.has("no_road") else exit_z+12.
+	return {"seeds":[1703,42,0],"approach":[[0,outside],[0,exit_z],[0,gate+1]],
+		"interior":[],"return":[[0,exit_z],[0,outside]],
 		"views":[["gate",[1.5,1.8,exit_z],[0,1.3,gate],60],
 			["overhead",[0,span+16,mid],[0,0,mid],55],
 			["street",[-3,1.8,exit_z+22],[0,1,exit_z+8],62]]}
@@ -100,6 +101,7 @@ static func views(site:Script,include_road:bool=true)->Array:
 	var out:=[]
 	for shot:Array in recipe(site).views:
 		if not include_road and shot[0] in ["street","district"]:continue
+		if site.DATA.has("no_road") and shot[0]=="street":continue
 		out.append([shot[0],point(shot[1]),point(shot[2]),float(shot[3])])
 	return out
 
@@ -141,22 +143,41 @@ static func deck(core:RefCounted,local:Transform3D,profile:Array)->Dictionary:
 		last=strip
 	return {"ok":probes>0,"probes":probes,"flat":flat,"slope":rad_to_deg(atan(2*rise)),"bank":rad_to_deg(atan(2*bank))}
 
+static func connection(data:Dictionary,active:bool,problem:String="")->Dictionary:
+	if data.has("no_road"):
+		return {"state":"intentional","reason":data.no_road}
+	var land:Dictionary=data.get("landscape",{})
+	var kind:="driveway" if land.get("driveway",false) else ("trail" if land.get("trail",false) else "")
+	if kind.is_empty():return {"state":"missing","reason":"no surface connection declared"}
+	if not active:
+		return {"state":"missing","kind":kind,"reason":problem if not problem.is_empty() else "corridor unavailable"}
+	return {"state":"connected","kind":kind}
+
 static func crossing(core:RefCounted,local:Transform3D,site:Script,roads:RefCounted)->Dictionary:
 	var exit_z:float=site.PROFILE[8]
 	var lateral:float=minf(1.25,site.PROFILE[10]*.6)
-	var origin:=Vector3(0,0,exit_z+22)
+	var off_road:bool=site.DATA.has("no_road")
+	var origin:=Vector3(0,0,exit_z if off_road else exit_z+22)
 	var samples:Array[Transform3D]=[]
 	var profile:=[]
-	for i in 47:
+	var count:=1 if off_road else 47
+	for i in count:
 		var pos:=local*Vector3(0,0,exit_z+i*.5)
 		var y:=height(core,pos)
 		if not is_finite(y):return {"ok":false,"reason":"Ground missing before the road"}
 		profile.append(y)
 		samples.append(Transform3D(Basis(),pos+Vector3.UP*y))
-	var mask:PackedByteArray=roads.placement_mask(samples,0.0)
-	if mask.size()!=samples.size() or mask[-3]!=1 or mask[0]!=0:
-		return {"ok":false,"reason":"Approach does not reach a registered road"}
-	origin.y=profile[-3]
+	var access:={"surface":profile,"lanes":[]}
+	if off_road:
+		origin.y=profile[0]
+		access.no_road=site.DATA.no_road
+	else:
+		var mask:PackedByteArray=roads.placement_mask(samples,0.0)
+		if mask.size()!=samples.size() or mask[-3]!=1 or mask[0]!=0:
+			return {"ok":false,"reason":"Approach does not reach a registered road"}
+		origin.y=profile[-3]
+		access.road=exit_z+mask.find(1)*.5
+		access.lanes=[-lateral,0,lateral]
 	var data:=recipe(site)
 	var stops:Array[Vector3]=[]
 	for p:Array in data.approach:
@@ -169,7 +190,8 @@ static func crossing(core:RefCounted,local:Transform3D,site:Script,roads:RefCoun
 		if p.size()==2:pos.y=height(core,local*pos)
 		stops.append(pos)
 	stops.append(origin)
-	for side:float in [-lateral,lateral]:
+	var shoulders:=[] if off_road else [-lateral,lateral]
+	for side:float in shoulders:
 		for z:float in [exit_z+22,exit_z+11,exit_z+22]:
 			var lane:=Vector3(side,0,z)
 			lane.y=height(core,local*lane)
@@ -177,8 +199,7 @@ static func crossing(core:RefCounted,local:Transform3D,site:Script,roads:RefCoun
 	stops.append(origin)
 	for goal:Vector3 in stops:
 		if not goal.is_finite():return {"ok":false,"reason":"No terrain at waypoint"}
-	return {"ok":true,"origin":origin,"stops":stops,
-		"access":{"surface":profile,"road":exit_z+mask.find(1)*.5,"lanes":[-lateral,0,lateral]}}
+	return {"ok":true,"origin":origin,"stops":stops,"access":access}
 
 static func walk(tree:SceneTree,player:CharacterBody3D,motor:RefCounted,local:Transform3D,stops:Array[Vector3],visit:Callable=Callable())->Dictionary:
 	var ticks:=0

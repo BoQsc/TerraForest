@@ -88,7 +88,7 @@ func run() -> void:
 		return
 	report.native_grounds = ClassDB.class_exists("NativePlaceGrounds")
 	report.private_profile = scoped
-	for name:String in ["frontend.gd","lifecycle.gd","contact_audit.gd","interaction.gd","activation.gd","placement_cost.gd","fixture_probe.gd","catalogue_audit.gd","asset_actions.gd","route_review.gd","checkpoint_review.gd","approach_audit.gd","scatter_cost.gd","grove_audit.gd","startup_probe.gd"]:
+	for name:String in ["frontend.gd","lifecycle.gd","contact_audit.gd","interaction.gd","activation.gd","placement_cost.gd","fixture_probe.gd","catalogue_audit.gd","asset_actions.gd","route_review.gd","checkpoint_review.gd","approach_audit.gd","scatter_cost.gd","grove_audit.gd","startup_probe.gd","../runtime/driveway.gdshaderinc"]:
 		var file:=TOOLS+name
 		if FileAccess.file_exists(file) and not FileAccess.file_exists(file+".uid"):
 			FileAccess.open(file+".uid", FileAccess.WRITE).store_line(ResourceUID.id_to_text(ResourceUID.create_id()))

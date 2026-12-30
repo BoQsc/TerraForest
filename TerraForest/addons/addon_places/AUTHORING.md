@@ -171,6 +171,69 @@ For planted sites, extend [planting.gd](tools/planting.gd) in the place folder. 
 
 A custom ground finish supplies `place_ground` with a `plot_` uniform prefix. Keep work outside the plot to an early return. The first layer keeps its original shader text. Additional layers receive independent function and uniform names. Avoid helper globals outside this interface. The winding trail uses the approach exit as its reference. Regrade the actual density field before adjusting its appearance. For a graded street connection use [place_verge](runtime/roadside.gdshaderinc) to blend turf over the wider support. Supply local X and Z in metres, the approach end plus the survey setback of 19 m, the drive half-width and a small surface variation. Keep the pavement mask and the access check active.
 
+### Connect the entrance to a road
+
+Run `py -3 -B addons/addon_places/tools/author.py connections` from the project root.
+It lists every world recipe, including disabled drafts. It exits unsuccessfully
+when a connection is missing and reports private previews separately. An
+unconnected draft can still be edited. A new or changed enabled recipe must
+resolve the omission before publication. Review these notices with the author.
+
+* **REQUIRED driveway** uses `"driveway": true, "trail": false, "finish": true` in
+  the landscape. Use the driveway for a truck apron or a wider drive. Put
+  local +Z through the entrance and set the half-width in `terrain.approach`.
+  At each refresh the [landscape owner](runtime/landscape.gd) sends three
+  rows of 45 probes to the native road and water masks. Each row runs from
+  the end of the approach to the survey crossing in half-metre steps.
+  The three edge distances can differ on a diagonal. Obstructions in the
+  approach volume, water, broken corridors and missing samples disable the
+  surface and report why. Allow a pending structure page to load before
+  diagnosing a blocked corridor. A local road mask excludes wild growth
+  from the lane and its flared mouth. The registered road network, rock
+  rows and player plantings stay intact. Keep authored root positions
+  and trees clear of the drive as well. Check `wild_cover.blocked` and
+  the shoulder count on a rendered reload.
+* **REQUIRED trail** uses `"trail": true, "finish": true`. See
+  [Hollow Yew](next/hollow_yew/ground.gdshaderinc) for a winding footpath.
+* **INTENTIONALLY DISCONNECTED** requires an explicit top-level reason in
+  `world.json`, for example `"no_road": "Boat landing reached from the lake"`.
+  Leave both connection switches off. The walking review starts at the end of
+  the local approach. This exception describes the surface and access test.
+  It does not change the lot planner or prove an alternative route is usable.
+* **MISSING** means the author has supplied neither a connector nor a reason,
+  or the gameplay survey found a required connection unavailable. A walkable
+  patch of grass alone cannot pass the connected entrance review.
+
+For a driveway, declare `uniform bool plot_access = false;`, `uniform vec3 plot_road;`
+and `uniform vec2 plot_drive;` in the ground finish. Pass local X and +Z in
+metres to [place_driveway](runtime/driveway.gdshaderinc). Use the two returned
+weights for the surface and tyre marks. Extend the footprint to cover the
+entire drive, retaining the native pavement, material and slope masks.
+
+```glsl
+vec2 contact = vec2(0.);
+if (plot_access) {
+    contact = place_driveway(p,plot_road,plot_drive,wear);
+}
+weight *= max(footprint,contact.x);
+```
+
+Use `author.py integrate <id> resume --config installed --source <stamp> --connection-views`
+on an approved private profile. Check the junction, the approach from the
+pavement and the whole lot overhead. Then use `interact` to walk the route.
+Read `road_connection` in the receipt alongside the images. A surveyed
+connection only establishes that the road was found and the parameters
+were supplied. Inspect the final surface for gaps, abrupt seams and grass
+before recording visual approval.
+
+For a private finish study on the same saved lot, use `--config landscape`
+with `ground.preview.txt` and an optional complete `landscaping.preview.json`
+beside the installed sources. It never writes these files into the published
+recipe. Keep the saved grove table, anchors and planting unchanged for this
+comparison. Use the separate planting workflow below for a new sheet. Once
+approved, promote the chosen sources, increment the design revision, update
+the evidence and fingerprint, and verify an ordinary installed reload.
+
 ### Woodland around a Place
 
 Start with [Alder Run](next/alder_run/README.md#woodland) for a working yard with a clear approach. Use two layers. Low plants and a ground finish follow the saved marker when the Place loads. A mature grove influences the world's native trees when the site is first placed. Those trees use the ordinary scatter, visibility, felling and persistence systems.

@@ -100,6 +100,55 @@ def validate_finish(path):
     shader = path.read_text(encoding="utf-8")
     require(shader.count("#define PLACE_GROUND") == 1 and shader.count("vec4 place_ground(") == 1
             and "plot_origin" in shader and "plot_forward" in shader, "Invalid ground finish interface")
+    return shader
+
+
+def connection(spec, surface=None):
+    """The terrain approach alone says nothing about a visible link to the street."""
+    land = spec.get("landscape", {})
+    trail, drive = land.get("trail", False), land.get("driveway", False)
+    require(type(drive) is bool and type(trail) is bool, "Expected boolean driveway and trail switches")
+    require(not (trail and drive), "Choose either a winding trail or a driveway")
+    if "no_road" in spec:
+        require(not (trail or drive), "Cannot combine no_road with a road connection")
+        require(readable(spec["no_road"], 192), "Explain the intentionally disconnected entrance in no_road")
+        return "intentional"
+    if not (drive or trail):
+        return "missing"
+    require(land.get("finish"), "The road connection needs a ground finish")
+    if surface is not None:
+        code = re.sub(r"/\*.*?\*/|//[^\n]*", "", surface, flags=re.S)
+        require(re.search(r"uniform\s+bool\s+plot_access\b", code) and len(re.findall(r"\bplot_access\b", code)) > 1,
+                "The entrance finish must respect live road access")
+        if drive:
+            require(re.search(r"uniform\s+vec3\s+plot_road\s*;", code)
+                    and re.search(r"uniform\s+vec2\s+plot_drive\s*;", code)
+                    and re.search(r"\bplace_driveway\(\s*\w+\s*,\s*plot_road\s*,\s*plot_drive\s*,", code),
+                    "Missing shared driveway with the surveyed road and approach dimensions")
+    return "driveway" if drive else "trail"
+
+
+def connection_notice(spec):
+    kind = connection(spec)
+    if kind == "missing":
+        return "MISSING road connection. Provide a driveway, a trail or an explicit no_road reason."
+    if kind == "intentional":
+        return "INTENTIONALLY DISCONNECTED - " + spec["no_road"]
+    return f"REQUIRED {kind}. Verify the live road edge and inspect the surface in game."
+
+
+def preview_connection(folder, row, spec):
+    """Inspect candidate sources without publishing bindings or launching the game."""
+    layout, finish = folder / "landscaping.preview.json", folder / "ground.preview.txt"
+    if not layout.exists() and not finish.exists():
+        return None
+    for path in (layout, finish):
+        require(path.resolve() == path, "Redirected landscape preview")
+    candidate = spec.copy()
+    if layout.exists():
+        candidate["landscape"] = json.loads(layout.read_bytes())
+    validate(spec["id"], row, candidate, folder, preview=finish if finish.exists() else None)
+    return connection_notice(candidate)
 
 
 def validate_groves(groves, *, terrain):
@@ -117,10 +166,10 @@ def validate_groves(groves, *, terrain):
         require(distance >= radius, "Keep groves out of the surveyed approach")
 
 
-def validate(identity, row, spec, folder):
+def validate(identity, row, spec, folder, *, preview=None):
     fields(spec, ["schema", "license", "id", "revision", "marker", "label", "description",
                   "minimum_generator", "terrain"],
-           ["models", "materials", "no_shadow", "lights", "landscape", "paired_doors"])
+           ["models", "materials", "no_shadow", "lights", "landscape", "paired_doors", "no_road"])
     require(spec["id"] == identity and spec["license"] == "CC0-1.0" and integer(spec["schema"], 1, 1),
             "Wrong identity, license or schema")
     require(integer(spec["revision"], 1, 65535) and integer(spec["minimum_generator"], 29, 38)
@@ -165,9 +214,10 @@ def validate(identity, row, spec, folder):
                 and type(shadow) is bool, f"Bad light {name}")
         used.add(name)
     door_pairs.descriptors(spec)
+    surface = None
     if "landscape" in spec:
         land = spec["landscape"]
-        fields(land, ["anchors", "min_distance", "bounds", "trail", "finish"], ["groves"])
+        fields(land, ["anchors", "min_distance", "bounds", "trail", "finish"], ["groves", "driveway"])
         if "groves" in land:
             validate_groves(land["groves"], terrain=spec["terrain"])
         require(type(land["trail"]) is bool and type(land["finish"]) is bool, "Invalid landscape switches")
@@ -176,7 +226,8 @@ def validate(identity, row, spec, folder):
         box = vector(land["bounds"], 6)
         require(min(box[3:]) > 0 and (folder / "planting.res").is_file(), "Invalid planting volume or missing sheet")
         if land["finish"]:
-            validate_finish(folder / "ground.gdshaderinc")
+            surface = validate_finish(preview or folder / "ground.gdshaderinc")
+    connection(spec, surface)
     review = folder / "review.json"
     if review.exists():
         details = json.loads(review.read_bytes())
@@ -432,6 +483,14 @@ def check(rows, write=False):
     items = inputs(rows)
     files = outputs(items)
     admission.apply(items, files, LIB, ROOT)
+    if write:
+        for spec, _, folder in items:
+            site = LIB / folder / "site.gd"
+            # Existing unchanged buildings remain readable while a missing
+            # connection is under review. Refuse new or revised admissions.
+            if b"const ENABLED = true" in files[site] and connection(spec) == "missing":
+                require(site.is_file() and site.read_bytes().replace(b"\r\n", b"\n") == files[site],
+                        spec["id"] + " - " + connection_notice(spec))
     capacity.require_fit(capacity.plan(items, LIB, files, capacity.bundled(ROOT)))
     # The authoring checkout still compiles and validates every binding
     # in memory. Publish only native prefabs until their adapters exist.

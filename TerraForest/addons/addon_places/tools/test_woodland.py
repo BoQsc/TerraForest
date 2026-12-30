@@ -15,6 +15,31 @@ class WoodlandTests(unittest.TestCase):
     def setUp(self):
         self.spec = json.loads((HOME / "world.json").read_bytes())
         self.planting = json.loads((HOME / "landscaping.json").read_bytes())
+        self.drive = dict(self.planting, driveway=True)
+
+    def test_road_notice_distinguishes_omission_from_choice(self):
+        for spec in ({}, {"landscape":{"trail":False, "finish":True}}):
+            self.assertIn("MISSING", recipes.connection_notice(spec))
+        reason = "Reach the fishing camp by boat"
+        message = recipes.connection_notice({"no_road": reason})
+        self.assertIn("INTENTIONALLY DISCONNECTED", message)
+        self.assertIn(reason, message)
+        self.assertIn("REQUIRED trail", recipes.connection_notice({"landscape":{"trail":True,"finish":True}}))
+        for bad in ({"no_road":" "}, {"no_road":False}, {"no_road":"Foot only", "landscape":self.drive},
+                    {"landscape":dict(self.drive,trail=True)}, {"landscape":dict(self.drive,finish=False)},
+                    {"landscape":dict(self.planting,driveway=1)}):
+            with self.assertRaises(ValueError):
+                recipes.connection(bad)
+
+    def test_driveway_requires_live_mask_and_shared_finish(self):
+        design = {"landscape":self.drive}
+        path = HOME/"ground.preview.txt"
+        surface = recipes.validate_finish(path if path.exists() else HOME/"ground.gdshaderinc")
+        self.assertEqual(recipes.connection(design, surface),"driveway")
+        for bad in (surface.replace("plot_access","fixed"),surface.replace("plot_road","fake"),
+                    surface.replace("place_driveway","legacy")+" // place_driveway(p,plot_road,plot_drive,w)"):
+            with self.assertRaises(ValueError):
+                recipes.connection(design,bad)
 
     def test_native_constraints(self):
         validate = lambda v: recipes.validate_groves(v, terrain=self.spec["terrain"])
@@ -76,11 +101,16 @@ class WoodlandTests(unittest.TestCase):
     def test_preview_only_supplies_compiled_bindings(self):
         original = (HOME/"site.gd").read_bytes()
         with zipfile.ZipFile(io.BytesIO(runtime_review.landscape_preview(HOME))) as pack:
-            self.assertEqual(sorted(name.split("/")[-1] for name in pack.namelist()),
-                             ["landscape.gd", "site.gd", "world_index.gd"])
+            expected = ["landscape.gd", "site.gd", "world_index.gd"]
+            preview = HOME/"ground.preview.txt"
+            if preview.exists():
+                expected.append("ground.gdshaderinc")
+                self.assertEqual(pack.read("addons/addon_places/next/alder_run/ground.gdshaderinc"), preview.read_bytes())
+            self.assertEqual(sorted(name.split("/")[-1] for name in pack.namelist()), sorted(expected))
             candidate = pack.read("addons/addon_places/next/alder_run/site.gd")
             self.assertIn(b"const ENABLED = true", candidate)
             self.assertIn(b'"groves":', candidate)
+            self.assertIn(b'"driveway":true', candidate)
         self.assertEqual((HOME/"site.gd").read_bytes(), original)
         with self.assertRaises(ValueError):
             runtime_review.bundle("landscape", HOME, None, None, replay={"injected": b"x"})

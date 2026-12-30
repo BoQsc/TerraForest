@@ -40,6 +40,9 @@ var retain_plant_tiers:=false
 # Optional natural-cover filters owned by local places. Never apply them
 # to player placements or rock rows, even in mixed-species layers.
 var _place_masks:Dictionary={}
+# Driveways use native corridor masks on candidate transforms, before
+# packing discards them. Registered only in cells touched by a driveway.
+var _place_corridors:Dictionary={}
 var rock_collision:Node3D
 var fractures:Node3D
 var rock_damage:RefCounted
@@ -461,18 +464,19 @@ func _step_collision_only()->void:
 			if not _wanted.has(key):_retire(key);resident.erase(key);_dirty.erase(key)
 	_advance_scatter()
 
-func reserve_path(bounds:AABB,filter:Callable,active:bool)->void:
+func reserve_path(bounds:AABB,filter:Callable,active:bool,prepack:bool=false)->void:
+	var owners:=_place_corridors if prepack else _place_masks
 	var lo:=Vector2i(floori(bounds.position.x/32),floori(bounds.position.z/32))
 	var hi:=Vector2i(floori(bounds.end.x/32),floori(bounds.end.z/32))
 	for z in range(lo.y,hi.y+1):
 		for x in range(lo.x,hi.x+1):
 			var key:=Vector2i(x,z)
-			var filters:Array=_place_masks.get(key,[])
+			var filters:Array=owners.get(key,[])
 			if filters.has(filter)==active:continue
 			if active:filters.append(filter)
 			else:filters.erase(filter)
-			if filters.is_empty():_place_masks.erase(key)
-			else:_place_masks[key]=filters
+			if filters.is_empty():owners.erase(key)
+			else:owners[key]=filters
 			if _wanted.has(key):_dirty_owner(key)
 			else:
 				_retired_cells.erase(key)
@@ -503,6 +507,22 @@ func _surface_ready(token: int,points: PackedVector3Array,normals: PackedVector3
 	var packed: Array=native.pack_masked(placed.ids,placed.transforms,mask,structure_mask,water_mask,road_mask,_scatter_job.shelter)
 	if profiling_enabled:terrain._record_stage("cover packing",(Time.get_ticks_usec()-measured)/1000.0);measured=Time.get_ticks_usec()
 	if packed.size()!=Catalog.COUNT: rejected_batches+=1;_scatter_job.clear();return
+	if _place_corridors.has(request.key):
+		var filtered:=false
+		for corridor:Callable in _place_corridors[request.key]:
+			var flags:PackedByteArray=corridor.call(placed.transforms) if corridor.is_valid() else PackedByteArray()
+			if flags.size()!=mask.size():
+				rejected_batches+=1;_scatter_job.clear();return
+			if not flags.has(1):continue
+			# Native OR over at most 64 candidate flags, with no boulder probes.
+			mask=native.boulder_exclusion_mask(mask,flags,PackedByteArray(),PackedByteArray())
+			filtered=true
+		if filtered:
+			# Keep the original rock row. Player plantings join later in _publish.
+			var stones:Dictionary=packed[0]
+			packed=native.pack_masked(placed.ids,placed.transforms,mask,structure_mask,water_mask,road_mask,_scatter_job.shelter)
+			if packed.size()!=Catalog.COUNT:rejected_batches+=1;_scatter_job.clear();return
+			packed[0]=stones
 	if boulders!=null:packed[0]=native.boulder_rows(packed[0],false)
 	# Replies may arrive in any order; concatenate by original layer for stable IDs.
 	if _scatter_job.packed.is_empty():_scatter_job.packed.resize(_scatter_job.layers)

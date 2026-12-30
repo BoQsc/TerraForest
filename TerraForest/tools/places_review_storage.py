@@ -40,11 +40,15 @@ _review = ContextVar("places_review_limits", default=_DEFAULT)
 
 
 @contextmanager
-def allowance(identity, mode):
+def allowance(identity, mode, *, connection_views=False):
     selected = identity == "place.next.alder_run" and mode in {
         "survey", "plan", "contacts", "validate", "generate", "inspect",
         "interact", "switch", "resume", "create", "recreate"}
-    token = _review.set(_ALDER if selected else _DEFAULT)
+    limits = _ALDER if selected else _DEFAULT
+    # 31 December. Only the matched driveway reloads on the same island.
+    if selected and mode == "resume" and connection_views:
+        limits = (limits[0]+12*M, *limits[1:])
+    token = _review.set(limits)
     try:
         yield
     finally:

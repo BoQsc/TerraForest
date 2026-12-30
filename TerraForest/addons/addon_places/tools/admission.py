@@ -21,6 +21,8 @@ def fingerprint(spec, folder, outputs):
         files["planting.res"] = (folder / "planting.res").read_bytes()
         if spec["landscape"]["finish"]:
             files["ground.gdshaderinc"] = (folder / "ground.gdshaderinc").read_bytes()
+            if b"place_driveway(" in files["ground.gdshaderinc"]:
+                files["runtime/driveway.gdshaderinc"] = (folder.parents[1] / "runtime/driveway.gdshaderinc").read_bytes()
             if b"place_verge(" in files["ground.gdshaderinc"]:
                 files["runtime/roadside.gdshaderinc"] = (folder.parents[1] / "runtime/roadside.gdshaderinc").read_bytes()
     for name, data in files.items():

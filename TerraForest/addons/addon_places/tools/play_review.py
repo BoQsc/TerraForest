@@ -79,6 +79,12 @@ def audit(results, seen, mode):
         return
     for name in ("navigation","places","roads","models","marker"):
         require(results[name] == seen.setdefault(name, results[name]), f"Changed {name} during {mode}")
+    link = results.get("road_connection")
+    if link is not None:
+        require(link.get("state") in ("connected", "intentional"),
+                "Missing road connection - " + link.get("reason", "check access"))
+        require(link["state"] != "intentional" or bool(link.get("reason", "").strip()),
+                "Explain the intentionally disconnected entrance")
     if mode=="switch":
         require(results["library_at_start"] != results["library_at_exit"], "Library toggle failed")
     if mode=="interact":
