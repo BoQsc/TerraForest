@@ -1,8 +1,8 @@
 # Clyoan weapons · First-person motion study
 
 This folder contains the authoring sources. The separate [Clyoan weapons
-addon](../../addons/addon_clyoan_weapons/README.md) consumes a published
-VORAN scene. The standalone motion studies stay independent of gameplay.
+addon](../../addons/addon_clyoan_weapons/README.md) consumes the published
+VORAN and iron-sight KORVEN scenes. The standalone motion studies stay independent of gameplay.
 See [the intake record](NOTICE.md) and [source manifest](clyoan/MANIFEST.csv).
 The source folder is excluded from the editor scan.
 
@@ -48,9 +48,11 @@ weapon playback and restore the character's own presentation. A missing
 or incompatible pair leaves the existing equipment view in charge. The
 host keeps inventory, ammunition and action timing. See the [provider
 contract](../../docs/PLAYER_VIEWS.md) and [normal activation checks](../../docs/ADDON_WORKFLOW.md#normal-addon-activation).
-The [VORAN publisher](bake_pistol.gd) uses this catalog at build time
+The [weapon publisher](bake_pistol.gd) uses this catalog at build time
 and adds a silent copy of the reload keys. Both clips run on the same
-two skeletons. KORVEN remains an authoring study.
+two skeletons. Run the [saved-world launcher](check_game.py) with
+`bake --korven --isolated-render` for the K20 iron-sight rifle.
+The Holo model remains an authoring study.
 
 ## Reload trials
 

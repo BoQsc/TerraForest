@@ -31,7 +31,7 @@ func equip(id:int)->bool:
 func run()->void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--check-evidence-dir="):folder=arg.trim_prefix("--check-evidence-dir=")
-		if arg.begins_with("--pistol-check="):mode=arg.trim_prefix("--pistol-check=")
+		if arg.begins_with("--weapon-check="):mode=arg.trim_prefix("--weapon-check=")
 	if folder.is_empty() or mode.is_empty() or "--temporary" not in OS.get_cmdline_user_args():
 		quit(1)
 		return
@@ -73,7 +73,7 @@ func run()->void:
 		game.zombies.population_enabled=false
 		game.zombies.clear()
 		game.fly=false
-		print("PISTOL save=",slot," hash=",before," view=",game.player_view.selection.active)
+		print("WEAPON save=",slot," hash=",before," view=",game.player_view.selection.active)
 		game.combat.set_physics_process(false)
 		game.player_view.set_physics_process(false)
 		game.player_view.set_process(false)
@@ -84,7 +84,7 @@ func run()->void:
 	game.free()
 	await process_frame
 	check(FileAccess.get_sha256(file)==before,"source save unchanged")
-	print("PISTOL ",("PASS " if failures==0 else "FAIL "),mode," checks=",checks)
+	print("WEAPON ",("PASS " if failures==0 else "FAIL "),mode," checks=",checks)
 	quit(1 if failures else 0)
 
 # Older installs can have Original selected. Use the same view picker as
@@ -106,7 +106,7 @@ func exercise()->void:
 	if not check(bag.grant(228,40,bag.get_revision()).ok and equip(9),"native belt and ammunition"):return
 	game.player_view._physics_process(DT)
 	game.player_view.update(DT)
-	print("PISTOL blocked=",not combat.can_use()," first_person_parts=",game.first_person_view.parts!=null," human=",game.tool_view.human.current," third=",game.character_driver.third if game.character_driver else false)
+	print("WEAPON blocked=",not combat.can_use()," first_person_parts=",game.first_person_view.parts!=null," human=",game.tool_view.human.current," third=",game.character_driver.third if game.character_driver else false)
 	if mode=="baseline":
 		if combat.get("weapon_addon")!=null:combat.weapon_addon.set_enabled(false)
 		check(not combat.can_use() and not combat.reload(),"Survivor firearm gate reproduced")
@@ -137,7 +137,7 @@ func capture(label:String)->void:
 	for quality in [.85,.79,.69,.59]:
 		if bytes.size()<=440000:break
 		bytes=image.save_jpg_to_buffer(quality)
-	print("PISTOL view ",label," size=",image.get_size()," bytes=",bytes.size())
+	print("WEAPON view ",label," size=",image.get_size()," bytes=",bytes.size())
 	if check(bytes.size()>0 and bytes.size()<=440000,"bounded image "+label):
 		var file:=FileAccess.open(folder.path_join(label+".jpg"),FileAccess.WRITE)
 		file.store_buffer(bytes)
@@ -173,7 +173,7 @@ func gameplay(actor:Node)->void:
 	actor._process(.5)
 	await RenderingServer.frame_post_draw
 	check("VORAN" in hud.action_hint.text,"active VORAN controls")
-	check(game._lake_notice==addon.HINT,"active VORAN equip notice")
+	check(game._lake_notice==addon.hint(),"active VORAN equip notice")
 	await capture("idle")
 	check(parts._replacement==actor and parts._masked.size()>=6,"one equipped pair")
 	for mesh in parts._masked:check(mesh.layers==0,"original hidden")
@@ -276,7 +276,7 @@ func gameplay(actor:Node)->void:
 	hud.publish_equipment(0)
 	var remaining:RefCounted=game.first_person_view.parts
 	check(game.equipped_tool==0 and addon.view==null and (not remaining or remaining._replacement==null),"empty hands")
-	print("PISTOL cues=",signals," reserve=",reserve," final=",combat.rounds_in_bag(9)," save_revision=",bag.get_revision())
+	print("WEAPON cues=",signals," reserve=",reserve," final=",combat.rounds_in_bag(9)," save_revision=",bag.get_revision())
 
 func read_preference(combat:Node,path:String)->bool:
 	var selection:=load("res://addons/addon_clyoan_weapons/selection.gd").new() as RefCounted
@@ -317,10 +317,13 @@ func check_previous_body(combat:Node,addon:RefCounted)->void:
 # Repeat with the ordinary physics and presentation clocks. Neither the
 # animation nor the combat timer is manually advanced during this interval.
 func live_actions(combat:Node,addon:RefCounted)->void:
-	var reserve:int=combat.rounds_in_bag(9)
+	var item:int=game.equipped_tool
+	var capacity:=30 if item==8 else 15
+	var reserve:int=combat.rounds_in_bag(item)
 	var shots:int=combat.shots
+	var flashes:int=addon.view.flash.bursts
 	var state:RefCounted=combat.state
-	var rounds:int=state.get_rounds(9)
+	var rounds:int=state.get_rounds(item)
 	game.player_view.set_process(true)
 	game.player_view.set_physics_process(true)
 	combat.set_physics_process(true)
@@ -334,15 +337,16 @@ func live_actions(combat:Node,addon:RefCounted)->void:
 		await physics_frame
 	button(MOUSE_BUTTON_LEFT,false)
 	var accepted:int=combat.shots-shots
-	check(accepted>=2 and accepted<=3 and state.get_rounds(9)==rounds-accepted and addon.view.flash.bursts==accepted,"held fire and matching debit")
+	var minimum:=5 if item==8 else 2
+	check(accepted>=minimum and accepted<=minimum+1 and state.get_rounds(item)==rounds-accepted and addon.view.flash.bursts-flashes==accepted,"held fire and matching debit")
 	key(KEY_R)
 	check(addon.view.reloading and combat.reload_slot>=0,"live reload starts")
 	var deadline:=Time.get_ticks_msec()+12000
 	while combat.reload_slot>=0 and Time.get_ticks_msec()<deadline:
 		game.app_focused=true
 		await process_frame
-	check(combat.shots-shots==accepted and combat.reload_slot<0 and state.get_rounds(9)==15 and combat.rounds_in_bag(9)==reserve-(15-rounds+accepted),"live reload finishes once")
-	print("PISTOL live shots=",accepted," loaded=",state.get_rounds(9)," reserve_spent=",reserve-combat.rounds_in_bag(9))
+	check(combat.shots-shots==accepted and combat.reload_slot<0 and state.get_rounds(item)==capacity and combat.rounds_in_bag(item)==reserve-(capacity-rounds+accepted),"live reload finishes once")
+	print("WEAPON live shots=",accepted," loaded=",state.get_rounds(item)," reserve_spent=",reserve-combat.rounds_in_bag(item))
 
 func profile(actor:Node)->void:
 	var combat:Node=game.combat
@@ -385,12 +389,17 @@ func profile(actor:Node)->void:
 	RenderingServer.viewport_set_measure_render_time(viewport,false)
 
 func compare()->void:
+	await compare_weapon(9)
+
+func compare_weapon(item:int,controls_only:=false)->void:
 	var combat:Node=game.combat
 	var addon:RefCounted=combat.weapon_addon
 	var pass_view:Node=game.first_person_view
 	pass_view.set_shadows_enabled(true,false)
-	for id:String in ["original","original","lab","original","lab"]:
-		if not check(game.player_view.switch_view(id,false)==OK,"load "+id):return
+	var sequence:=["original","original"] if controls_only else ["original","original","lab","original","lab"]
+	var fire_ticks:=[15,52,79] if item==9 else [15,52,58,64,70,76]
+	for id:String in sequence:
+		if not check(select_survivor() if id=="lab" else game.player_view.switch_view(id,false)==OK,"load "+id):return
 		game.app_focused=true
 		game.player_view.set_process(false)
 		game.player_view.set_physics_process(false)
@@ -404,7 +413,7 @@ func compare()->void:
 		actor.handgun_empty=false
 		for i in 90:actor._process(DT)
 		for i in 16:await RenderingServer.frame_post_draw
-		if not check(pass_view.overlay_active and actor.current==9 and combat.mounted_weapon()==(id=="lab"),"active foreground "+id):return
+		if not check(pass_view.overlay_active and actor.current==item and combat.mounted_weapon()==(id=="lab"),"active foreground "+id):return
 		# The same protected hand pass with a matching scene and resolution.
 		# Exclude the world's separate shadows and changing terrain from the GPU counter.
 		var target:RID=pass_view.viewport.get_viewport_rid()
@@ -421,10 +430,10 @@ func compare()->void:
 		var items:=0
 		for n in 360:
 			actor.rifle_aiming=n>=30 and n<90
-			if n in [15,52,79]:
+			if n in fire_ticks:
 				if actor.rifle_action("Fire" if actor.rifle_aiming else "HipFire"):
 					issued+=1
-					actor.flash_handgun()
+					if item==9:actor.flash_handgun()
 			if n==110:check(actor.rifle_action("Reload"),"reload "+id)
 			var start:=Time.get_ticks_usec()
 			actor._process(DT)
@@ -438,5 +447,5 @@ func compare()->void:
 				primitives+=pass_view.viewport.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)
 				items+=pass_view.viewport.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
 		RenderingServer.viewport_set_measure_render_time(target,false)
-		check(issued==3 and actor.action_remaining<.001 and primitives>0 and gpu>0.,"complete measured pass "+id)
+		check(issued==fire_ticks.size() and actor.action_remaining<.001 and primitives>0 and gpu>0.,"complete measured pass "+id)
 		print("METRIC ",id," cpu_us=",total," gpu_ms=",gpu," render_ms=",render_time," frames=",draws," shots=",issued," draws=",items," triangles=",primitives," peak_extra=",peak-bytes," objects_delta=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects)

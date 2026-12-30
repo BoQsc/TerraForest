@@ -59,6 +59,19 @@ No saves, exports, cleanup or native build. Preserve the contact receipts
 through the integration decision. Apply normal receipt-owned archival
 after review. The one-time allowance is local to these checks.
 
+## KORVEN in a saved world
+
+The 2026-12-31 KORVEN approval covers 16 MiB across all attempts under
+`reports/korven_game` and 12 MiB of temporary packing under
+`.build/korven_game`. The [protected checks](../authoring/ranged_weapons/check_game.py)
+use `--korven` for this separate allowance. Reserve 2,200 KiB per world
+replay and 400 KiB per other check. Use the existing save read-only.
+Hash the published scene and remove any failed staging file after exit.
+A temporary player compatibility pack counts against the same scratch
+allowance and expires at exit. Pin receipts until review, then archive
+only receipt members, verify recovery and keep the latest two ordinary
+runs. Shared limits and unrelated evidence stay unchanged.
+
 ## VORAN in a saved world
 
 The maintainer approved 16 MiB across all attempts under

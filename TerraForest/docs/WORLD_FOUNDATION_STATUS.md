@@ -386,13 +386,14 @@ basic lab abilities, the weapon trial and the later zombie replacement.
 The pistol and zombie still need independent implementations before
 they can switch or be removed.
 
-The [Clyoan addon](../addons/addon_clyoan_weapons/README.md) enables VORAN
-by default with Survivor in first person. It uses the existing PX9 item,
-cartridges and combat logic. A saved opt-out stays off. Original keeps
-PX9. The [saved-world checks and cost comparison](../issues/ranged-hand-rig/README.md#voran-in-a-saved-world)
-document the approved GPU increase of about 0.22 ms per frame.
-The [authoring study](../authoring/ranged_weapons/README.md) keeps KORVEN
-and the studio effects and sound outside gameplay. The [KORVEN thumb pad](../issues/ranged-hand-rig/README.md#korven-thumb-pad)
+The [Clyoan addon](../addons/addon_clyoan_weapons/README.md) enables KORVEN
+and VORAN by default with Survivor in first person. The iron-sight rifle
+uses the Ranger item and cartridges, and the pistol uses PX9. Both keep
+the existing combat rules and save format. A saved opt-out stays off.
+Original keeps Ranger and PX9. [KORVEN gameplay](../issues/ranged-hand-rig/README.md#korven-in-a-saved-world)
+and [VORAN gameplay](../issues/ranged-hand-rig/README.md#voran-in-a-saved-world)
+record each weapon's approved rendering cost. The [authoring study](../authoring/ranged_weapons/README.md)
+keeps the Holo variant, studio effects and sound outside gameplay. The [KORVEN thumb pad](../issues/ranged-hand-rig/README.md#korven-thumb-pad)
 has six wrist-local guides and a reversible narrowing preview on the
 rounded left palm. Both rifles cleared the static checks at the same K20
 grip and pad depth. The denser mesh increased rendering cost. The maintainer
@@ -400,9 +401,9 @@ requested the 2026-12-30 authoring snapshot in `c6d5f364` and approved the first
 [KORVEN motion](../issues/ranged-hand-rig/README.md#korven-motion). The isolated
 iron and Holo clips bind both hands to the narrower grip. The four-shot action
 returns to the starting pose with no new intersections in 301 samples.
-The right index still falls 20.9 mm short at discharge. The shared survivor
-and gameplay are unchanged. Player use still needs trigger contact,
-paired GLB and full-body checks, reload validation and verified costs.
+The right index still falls 20.9 mm short at discharge. A new primary
+grip needs a fresh clearance check across aim, fire and magazine changes.
+The first-person addon preserves the approved K20 fit.
 The [VORAN grip](../issues/ranged-hand-rig/README.md#voran-skin-detail)
 keeps the right index extended at rest. The back of the hand now lies
 within 1 mm of its base height across the marked span. The thumb base
@@ -422,8 +423,7 @@ for the KORVEN iron rifle and VORAN pistol received authoring approval
 on 2026-12-31. Each four-second magazine change returns to the fitted
 grip and passed 241 sampled hand clearance checks. The pistol's loose
 carry and the rifle wrist still warrant visual review. The reload views
-took more GPU time than the firing views. KORVEN still needs matched
-gameplay measurements before activation. Full-body alignment remains
+took more GPU time than the firing views. Full-body alignment remains
 open for both weapons. F267 remains available.
 Earlier handling results below predate
 this surface. The [shared hand rig](../authoring/hand_rig/README.md) fits

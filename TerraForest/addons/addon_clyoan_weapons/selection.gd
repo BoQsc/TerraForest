@@ -2,8 +2,9 @@
 # Local display preference only. The save and multiplayer item IDs stay intact.
 extends RefCounted
 
-const Pistol=preload("voran.gd")
-const ASSET:="res://addons/addon_clyoan_weapons/voran.scn"
+const WeaponView=preload("weapon_view.gd")
+const ASSETS:={9:"res://addons/addon_clyoan_weapons/voran.scn",8:"res://addons/addon_clyoan_weapons/korven.scn"}
+const TITLES:={9:"VORAN",8:"KORVEN"}
 const DEFAULT:=true
 const Parts=preload("res://addons/player_runtime/first_person_parts.gd")
 const PREVIOUS_BODY:="res://addons/addon_character_calibration/survivor.res"
@@ -12,9 +13,9 @@ var enabled:=DEFAULT
 var settings_path:=""
 var toggle:CheckButton
 var host:Node
-var view:Pistol
-var _resource:PackedScene
-var _failed:=false
+var view:WeaponView
+var _resources:Dictionary
+var _failed:Dictionary
 
 func prepare(combat:Node,path:String)->void:
 	host=combat
@@ -28,8 +29,8 @@ func prepare(combat:Node,path:String)->void:
 func add_control(parent:Control)->void:
 	toggle=CheckButton.new()
 	toggle.name="ClyoanWeapons"
-	toggle.text="Clyoan weapons · VORAN"
-	toggle.tooltip_text="Use VORAN with Survivor in first person. Equip the PX9 pistol and PX9 cartridges. Original keeps its legacy pistol."
+	toggle.text="Clyoan weapons · VORAN and KORVEN"
+	toggle.tooltip_text="With Survivor in first person, equip PX9 for VORAN or Ranger AR for KORVEN. Each uses its usual cartridges."
 	toggle.button_pressed=enabled
 	toggle.toggled.connect(set_enabled)
 	parent.add_child(toggle)
@@ -50,27 +51,30 @@ func set_enabled(value:bool)->void:
 	enabled=value
 	if toggle:toggle.set_pressed_no_signal(value)
 	sync()
-	if view:host.game._show_lake_notice(HINT)
+	if view:host.game._show_lake_notice(hint())
 
-const HINT:="VORAN · Hold left to fire · Right to aim · R reload · I inspect · G drop · PX9 cartridges"
+func hint()->String:
+	if host.game.equipped_tool==8:return "KORVEN · Hold left for automatic fire · Right to aim · R reload · G drop · Ranger cartridges"
+	return "VORAN · Hold left to fire · Right to aim · R reload · I inspect · G drop · PX9 cartridges"
 
-func _label(text:String)->void:
+func _label(item:int,active:bool)->void:
 	var hud:Node=host.game.player_hud
 	if not is_instance_valid(hud) or host.game.shutdown_requested:return
-	hud.equipped_weapon_name=text
+	hud.equipped_weapon_name=TITLES[item] if active else ""
+	hud.equipped_weapon_id=item if active else 0
 	# On a live character switch the camera can become current one tick
-	# after equip. Correct only the pending pistol notice.
+	# after equip. Correct only the pending weapon notice.
 	var game:Node=host.game
 	if Time.get_ticks_msec()<game._lake_notice_until:
-		if not text.is_empty() and game._lake_notice==game.session_menu.DESCRIPTIONS.get(9):
-			game._show_lake_notice(HINT)
-		elif text.is_empty() and game._lake_notice==HINT:
+		if active and game._lake_notice==game.session_menu.DESCRIPTIONS.get(item):
+			game._show_lake_notice(hint())
+		elif not active and game._lake_notice.begins_with(TITLES[item]+" · "):
 			game._lake_notice_until=0
 	if not hud.equipping_inventory:hud.refresh.call_deferred()
 
 func _equipped(item:int)->void:
-	if item!=9:withdraw()
-	elif enabled:sync()
+	if item in ASSETS and enabled:sync()
+	else:withdraw()
 
 func withdraw()->void:
 	if not is_instance_valid(view):return
@@ -81,7 +85,8 @@ func withdraw()->void:
 func _release()->void:
 	if not is_instance_valid(view):return
 	if view.tree_exiting.is_connected(_release):view.tree_exiting.disconnect(_release)
-	if host.reload_weapon==9:host.cancel_reload()
+	var item:=view.current
+	if host.reload_weapon==item:host.cancel_reload()
 	view.unmount()
 	view=null
 	if _borrowed:
@@ -90,11 +95,12 @@ func _release()->void:
 			renderer.parts=null
 			_borrowed.dispose()
 		_borrowed=null
-	_label("")
+	_label(item,false)
 
 func available()->bool:
 	var game:Node=host.game
-	if not enabled or _failed or game.equipped_tool!=9 or game.character_driver==null:return false
+	var item:int=game.equipped_tool
+	if not enabled or item not in ASSETS or _failed.has(item) or game.character_driver==null:return false
 	var c:Node3D=game.character_driver
 	if game.motion_driver!=null or game.world_vehicle.driving or game.player_life.dead \
 			or game.shutdown_requested or game.loading_active or not c.hands or not c.view.current:return false
@@ -116,26 +122,31 @@ func _matches(character:Node3D,node:Node3D)->bool:
 
 func sync()->void:
 	var game:Node=host.game
+	var item:int=game.equipped_tool
+	if is_instance_valid(view) and view.current!=item:withdraw()
 	if not available():
 		withdraw()
 		return
 	if is_instance_valid(view):return
-	if not _resource and ResourceLoader.exists(ASSET):_resource=load(ASSET) as PackedScene
-	var node:Node3D=_resource.instantiate() if _resource else null
+	var path:String=ASSETS[item]
+	if not _resources.has(item) and ResourceLoader.exists(path):_resources[item]=load(path) as PackedScene
+	var scene:PackedScene=_resources.get(item)
+	var node:Node3D=scene.instantiate() if scene else null
 	if not _matches(game.character_driver,node):
 		if node:node.free()
-		_failed=true
-		game._show_lake_notice("VORAN unavailable for this Survivor build. Use Original for PX9.")
+		_failed[item]=true
+		game._show_lake_notice(TITLES[item]+" unavailable for this Survivor build. Use Original.")
 		return
 	if not game.first_person_view.parts:
 		var p:Dictionary=game.character_driver.body.parts
 		_borrowed=Parts.new(game.character_driver,[p.UpperArmL,p.UpperArmR,p.ForearmL,p.ForearmR,p.HandL,p.HandR])
 		game.first_person_view.parts=_borrowed
-	view=Pistol.new()
-	view.name="ClyoanVORAN"
+	view=WeaponView.new()
+	view.current=item
+	view.name="Clyoan"+TITLES[item]
 	view.rifle_reload_finished.connect(host.finish_reload)
 	view.handgun_event.connect(game.tool_view.human.handgun_event.emit)
 	game.character_driver.view.add_child(view)
-	view.mount(node,game.first_person_view.parts,host.displayed_count(9)==0)
+	view.mount(node,game.first_person_view.parts,item==9 and host.displayed_count(9)==0)
 	view.tree_exiting.connect(_release)
-	_label("VORAN")
+	_label(item,true)

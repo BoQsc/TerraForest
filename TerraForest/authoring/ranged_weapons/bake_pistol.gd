@@ -7,6 +7,8 @@ const Take=preload("voran_action.gd")
 const Reload=preload("reload_action.gd")
 const Writer=preload("korven_bake.gd")
 
+var rifle:=false
+
 func _initialize()->void:
 	run.call_deferred()
 
@@ -14,13 +16,15 @@ func run()->void:
 	var output:=""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--output="):output=arg.trim_prefix("--output=")
+	rifle="--weapon=korven" in OS.get_cmdline_user_args()
 	var data:=Assembly.catalog()
-	var spec:Dictionary=data.weapons.voran
+	var spec:Dictionary=data.weapons.korven if rifle else data.weapons.voran
 	if output.is_empty() or FileAccess.get_sha256(Assembly.HOME+data.source.file)!=data.source.sha256:
 		quit(1)
 		return
 	PortableCompressedTexture2D.set_keep_all_compressed_buffers(true)
-	var stage:Node3D=load(Assembly.HOME+Take.FILE).instantiate()
+	var file_name:String=spec.variants.iron if rifle else Take.FILE
+	var stage:Node3D=load(Assembly.HOME+file_name).instantiate()
 	root.add_child(stage)
 	var ok:bool=stage.get_meta("survivor_sha256","")==data.source.sha256 and bake(stage,spec,data,output)
 	stage.free()
@@ -32,10 +36,10 @@ func run()->void:
 			var copy:=file.instantiate()
 			var player:AnimationPlayer=copy.get_node("AnimationPlayer")
 			ok=player.has_animation("Reload") and player.has_animation("Motion") and copy.find_child("FreshMagazine",true,false)!=null
-			print("PISTOL runtime clips=",player.get_animation_list()," camera=",copy.get_meta("lens")," meshes=",copy.find_children("*","MeshInstance3D",true,false).size())
+			print("WEAPON runtime clips=",player.get_animation_list()," camera=",copy.get_meta("lens")," meshes=",copy.find_children("*","MeshInstance3D",true,false).size())
 			copy.free()
 	if ok:
-		for script in ["selection.gd","voran.gd"]:
+		for script in ["selection.gd","weapon_view.gd"]:
 			var identity:String="res://addons/addon_clyoan_weapons/"+script+".uid"
 			if FileAccess.file_exists(identity):continue
 			var file:=FileAccess.open(identity,FileAccess.WRITE)
@@ -44,23 +48,32 @@ func run()->void:
 				return
 			file.store_line(ResourceUID.id_to_text(ResourceUID.create_id()))
 			file.close()
-	print("PISTOL ",("PASS" if ok else "FAIL")," bake")
+	print("WEAPON ",("PASS" if ok else "FAIL")," bake")
 	quit(0 if ok else 1)
 
 func bake(stage:Node3D,spec:Dictionary,data:Dictionary,output:String)->bool:
 	var reload:=Reload.new()
-	if not reload.build(stage,false,true):return false
+	if not reload.build(stage,rifle,true):return false
 	var player:=reload.player
 	player.stop()
 	var clip:=player.get_animation(reload.title)
 	clip.loop_mode=Animation.LOOP_NONE
 	for i in range(clip.get_track_count()-1,-1,-1):
 		if clip.track_get_path(i).get_name(0)!=reload.base.name:clip.remove_track(i)
-	stage.name="VORAN"
+	stage.name="KORVEN" if rifle else "VORAN"
 	stage.set_meta("lens",reload.lens)
 	stage.set_meta("eye",reload.cam.transform.affine_inverse())
-	stage.set_meta("muzzle",Take.NOZZLE)
-	stage.set_meta("sights",PackedVector3Array([Take.REAR,Take.FRONT]))
+	if rifle:
+		var nozzle:=reload.base.find_child("Flash",true,false) as Node3D
+		if not nozzle:return false
+		stage.set_meta("muzzle",reload.base.to_local(nozzle.global_position))
+		stage.set_meta("sights",PackedVector3Array([Vector3(0.,.135,.161),Vector3(0.,.14005,-.329)]))
+		for id in ["Flash","SpentCase","SpentCaseB","SpareMagazine"]:
+			var extra:=reload.base.find_child(id,true,false)
+			if extra:extra.free()
+	else:
+		stage.set_meta("muzzle",Take.NOZZLE)
+		stage.set_meta("sights",PackedVector3Array([Take.REAR,Take.FRONT]))
 	if not Assembly._strip_stage(stage,spec,data.hand_nodes_relative_to_assembly):return false
 	var library:=player.get_animation_library("")
 	library.rename_animation(spec.animation,"Motion")
@@ -70,7 +83,12 @@ func bake(stage:Node3D,spec:Dictionary,data:Dictionary,output:String)->bool:
 	writer.player.free()
 	writer.sound.free()
 	writer.stage=stage
-	if not batch_rigid(reload.base.get_node("Pistol/Body")):return false
+	var body:Node3D=reload.base.find_child("Housing",true,false) if rifle else reload.base.get_node("Pistol/Body")
+	if not body or not batch_rigid(body):return false
+	for motion:Animation in [player.get_animation("Motion"),clip]:
+		for track in motion.get_track_count():
+			var path:=motion.track_get_path(track)
+			if not stage.has_node(NodePath(path.get_concatenated_names())):return false
 	writer.set_owners(stage)
 	for mesh:MeshInstance3D in stage.find_children("*","MeshInstance3D",true,false):
 		mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -84,6 +102,8 @@ func bake(stage:Node3D,spec:Dictionary,data:Dictionary,output:String)->bool:
 			# Skip procedural folds and hair where their authored mask is zero.
 			# Keep derivatives and all texture samples outside divergent branches.
 			var code:=shader.code
+			code=code.replace("float h = relief(p) * region * 1.08;",
+				"float h = 0.; if (region > 0.) h = relief(p) * region * 1.08;")
 			code=code.replace("float h = .83*knuckle(pos)*thumb*(1.-nail);",
 				"float h = 0.; if (thumb > 0. && nail < 1.) h = .83*knuckle(pos)*thumb*(1.-nail);")
 			code=code.replace("h = mix(h,thumb_lines(p),joint);",
@@ -100,8 +120,11 @@ func bake(stage:Node3D,spec:Dictionary,data:Dictionary,output:String)->bool:
 # Rigid children can share one surface per material and moving part. Keep
 # every keyed node, both independent magazines and all skeletons intact.
 func batch_rigid(body:Node3D)->bool:
-	var moving:Array[Node3D]=[body,body.get_node("Slide"),body.get_node("Slide/Bridge"),
-		body.get_node("Trigger"),body.find_child("Magazine",true,false),body.find_child("FreshMagazine",true,false)]
+	var moving:Array[Node3D]=[body,body.find_child("Slide",true,false),
+		body.find_child("Control" if rifle else "Trigger",true,false),
+		body.find_child("Magazine",true,false),body.find_child("FreshMagazine",true,false)]
+	if not rifle:moving.append(body.get_node("Slide/Bridge"))
+	if null in moving:return false
 	var groups:={}
 	var pieces:=body.find_children("*","MeshInstance3D",true,false)
 	if body is MeshInstance3D:pieces.append(body)
@@ -134,5 +157,5 @@ func batch_rigid(body:Node3D)->bool:
 	for i in range(pieces.size()-1,-1,-1):
 		var part:=pieces[i] as MeshInstance3D
 		if part.mesh==null and not part.get_child_count():part.free()
-	print("PISTOL rigid islands=",groups.size()," original meshes=",pieces.size())
+	print("WEAPON rigid islands=",groups.size()," original meshes=",pieces.size())
 	return true

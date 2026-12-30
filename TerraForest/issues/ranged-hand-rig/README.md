@@ -2,10 +2,89 @@
 
 **KORVEN and VORAN firing and magazine changes approved for authoring.**
 Updated 2026-12-31. The latest standalone reloads pass sampled clearance.
-VORAN is now the default pistol with Survivor in first person. KORVEN
-trigger contact, full-body motion and rifle gameplay cost remain open. An
+KORVEN and VORAN are enabled by default with Survivor in first person.
+KORVEN trigger contact and full-body motion remain open. An
 earlier KORVEN grip cleared the weapon while the support thumb passed
 through the index finger during pickup. Those rejected views remain below.
+
+## KORVEN in a saved world
+
+With Survivor in first person, equip the Ranger assault rifle (item 8)
+and carry Ranger cartridges (223). The [Clyoan addon](../../addons/addon_clyoan_weapons/README.md)
+uses the iron-sight K20 grip, its moving bolt and trigger, two fitted
+hands and the four-second magazine take. The shared addon switch respects
+a saved opt-out. Original keeps Ranger. Changing weapon, leaving first
+person or disabling the addon interrupts any unfinished reload.
+
+The [unchanged control](../../reports/korven_game/20261230T232118214367Z/run.json)
+reproduced the blocked Survivor rifle. Two Ranger passes fired six shots
+each with a reload, 1,566 draws and 1,850,064 primitives in 120 frames.
+The [initial bake](../../reports/korven_game/20261230T232234816880Z/run.json)
+grouped 92 meshes into five rigid parts. The [first cost check](../../reports/korven_game/20261230T232406774845Z/run.json)
+passed 27 checks. The [initial replay](../../reports/korven_game/20261230T232511672984Z/run.json)
+passed 60 but the [hip grip](../../reports/korven_game/20261230T232511672984Z/idle.jpg)
+covered the crosshair. The replay advanced the recoil clock without
+advancing the muzzle pulse, leaving a [stale flash in its reload capture](../../reports/korven_game/20261230T232511672984Z/reload.jpg).
+The fixed replay advances both clocks and checks that the flash expires.
+The revised carry moves down and right and blends back into the authored
+iron sights and magazine change. The [revised bake](../../reports/korven_game/20261230T232637977709Z/run.json)
+skips fold calculations outside the palm mask. Its [replay](../../reports/korven_game/20261230T232739640032Z/run.json)
+passed 61 checks.
+
+The [matched foreground comparison](../../reports/korven_game/20261230T232647033553Z/run.json)
+ran two Ranger controls, KORVEN, Ranger and KORVEN in Hidden Haven. Each
+pass used 360 fixed ticks, one hip shot, five aimed shots, one reload
+and 120 measured foreground frames with detailed shadows enabled.
+
+| Per pass | Ranger | KORVEN |
+| --- | ---: | ---: |
+| Animation CPU, ms | 86.28–121.35 | 11.85–13.71 |
+| Rendering CPU, ms | 49.44–114.25 | 92.62–136.63 |
+| GPU per frame, ms | 1.341–1.375 | 1.478–1.547 |
+| Draw calls | 1,566 | 829–830 |
+| Primitives | 1,850,064 | 4,088,414–4,088,416 |
+| Scene object delta | +3 to +100 | +50 to +64 |
+| Additional peak static memory, bytes | 401,742–7,166,828 | 847,907–2,391,820 |
+
+The sampled process working set peaked at 2,907,000,832 bytes. Scene
+memory and object counts include asynchronous world work. Median GPU
+time increased about 0.16 ms per foreground frame. Rendering CPU time
+rose and median animation CPU time fell about 87%. On 2026-12-31 the
+maintainer explicitly approved these costs for the first-person KORVEN
+default. Repeat the matched test after changing the grip or materials.
+
+The [default replay](../../reports/korven_game/20261230T232903155772Z/run.json)
+passed 63 checks. With one continuous press it fired the remaining 29
+rounds, loaded 30 from reserve and resumed fire. A separate real-time
+hold fired six rounds. The next reload spent seven cartridges to bring
+the magazine from 23 to 30. The original save digest stayed unchanged.
+
+| Equipped | Held aim | Confirmed shot | Reload |
+| --- | --- | --- | --- |
+| [Hip clearance](../../reports/korven_game/20261230T232903155772Z/idle.jpg) | [Centred iron sights](../../reports/korven_game/20261230T232903155772Z/aim.jpg) | [Bolt cycle](../../reports/korven_game/20261230T232903155772Z/fire.jpg) | [Magazine approach](../../reports/korven_game/20261230T232903155772Z/reload.jpg) |
+
+The [compatibility replay](../../reports/korven_game/20261230T233002069277Z/run.json)
+passed 60 checks using the 27 player scripts listed in its receipt from
+`622ffc8f`. It began on Original, selected the published Survivor and
+exercised the same controls. Both versions ran in the working world on
+a private desktop. No standalone export was built.
+
+The [default cost replay](../../reports/korven_game/20261230T233002891191Z/run.json)
+passed all 28 checks. Median foreground GPU time was 1.301 ms for Ranger
+and 1.450 ms for KORVEN. Median animation CPU time fell from 121.23 to
+11.93 ms per 360 ticks. Median rendering CPU time rose from 76.54 to
+88.72 ms per 120 frames. Each KORVEN pass drew 830 calls and 4,088,416
+primitives. The process peaked at 2,776,317,952 bytes of working set.
+
+The [VORAN regression replay](../../reports/voran_game/20261230T233244785514Z/run.json)
+passed 67 checks with the shared camera script and selector. Its three
+live shots and refill to 15 used only PX9 ammunition.
+
+The approved K20 primary pose still leaves the index 20.9 mm short at
+discharge. Refit the primary grip and repeat the [hand clearance checks](#korven-motion)
+before claiming trigger contact. Full-body motion, remote poses and the
+Holo model need independent review. This delivery covers first-person
+Survivor in a local saved world.
 
 ## VORAN in a saved world
 

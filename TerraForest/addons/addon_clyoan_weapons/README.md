@@ -1,14 +1,24 @@
 # Clyoan weapons
 
-## Play VORAN
+## Play KORVEN and VORAN
 
-**VORAN is enabled by default with Survivor in first person.** Open a
-saved game, including Last World, and equip the existing PX9 pistol.
-The active belt slot, hints and ammunition display show VORAN. Carry
-PX9 cartridges. An empty magazine reloads automatically when ammunition
-is available. Crafting, loot and saves keep item 9 and cartridge 228.
+**Both weapons are enabled by default with Survivor in first person.**
+Open a saved game, including Last World. Craft or find the usual weapon
+and matching cartridges. Equip the weapon to see its Clyoan name on the
+belt, controls and ammunition counter. Existing inventory and saves keep
+the same item numbers.
 
-Use **Esc → Addons → Clyoan weapons · VORAN** to switch the addon off
+| Equip | Survivor shows | Cartridges | Magazine |
+| --- | --- | --- | ---: |
+| Ranger assault rifle (8) | KORVEN K20 iron sights | Ranger (223) | 30 |
+| PX9 pistol (9) | VORAN | PX9 (228) | 15 |
+
+Hold left mouse for automatic fire with KORVEN. It fires at the Ranger
+rate of ten rounds per second. Release to stop. If you hold through an
+empty magazine, the rifle reloads with available cartridges and resumes
+fire. VORAN also reloads on empty with available cartridges.
+
+Use **Esc → Addons → Clyoan weapons · VORAN and KORVEN** to switch the addon off
 or back on. An explicit off setting survives relaunch. The addon leaves
 the selected character, camera mode, Raise hands and Human survivor
 settings alone. Earlier versions put Human survivor under the Calibration
@@ -17,14 +27,14 @@ are required.
 
 | Control | Action |
 | --- | --- |
-| Left mouse | Fire once or hold to repeat at the game's pistol cadence |
+| Left mouse | Fire once or hold to keep firing |
 | Right mouse | Hold to align the sights, release to lower |
-| R | Reload up to 15 rounds |
-| I | Inspect |
+| R | Reload with matching cartridges |
+| I | Inspect VORAN |
 | G | Drop the equipped item |
 
 The weapon preference is independent of the selected player. Original
-keeps the existing PX9 implementation. Changing items, disabling the addon
+keeps the existing Ranger and PX9. Changing items, disabling the addon
 or leaving the supported camera releases the pair and cancels any unfinished
 reload. Weapons outside this first-person integration keep their prior
 requirements. The multiplayer and third-person rigs have separate poses.
@@ -33,8 +43,8 @@ requirements. The multiplayer and third-person rigs have separate poses.
 
 [Selection](selection.gd) reads the saved `weapons/clyoan` preference
 from `user://player_view.cfg`. Both a fresh profile and an existing
-profile without that key inherit the default. The addon loads only its
-bundled `voran.scn`. The shared Survivor hand library must match the
+profile without that key inherit the default. The addon loads the equipped
+weapon’s bundled `korven.scn` or `voran.scn`. The shared Survivor hand library must match the
 scene's GLB digest. After a source change, verify the fitted pair and
 republish together. The earlier shipped Survivor has no hand library.
 For that body the addon temporarily binds its six arm roots to the same
@@ -47,8 +57,15 @@ increase](../../issues/ranged-hand-rig/README.md#voran-in-a-saved-world)
 of approximately 0.22 ms per frame over PX9 for this full-detail VORAN
 presentation. This decision covers this first-person pistol only.
 
-[The camera rig](voran.gd) samples the approved take under player
-control. Each confirmed shot uses one kick, one slide cycle and one
+Separately, on 2026-12-31 the maintainer accepted KORVEN's [measured
+rendering costs](../../issues/ranged-hand-rig/README.md#korven-in-a-saved-world)
+for the first-person iron sights. The comparison showed about 0.16 ms
+more GPU time per frame and higher rendering CPU time, with about 87%
+less animation CPU time. The K20 grip retains its existing index gap.
+The Holo model and third-person poses remain outside this addon.
+
+[The camera rig](weapon_view.gd) samples the approved take under player
+control. Each confirmed shot uses one kick, one slide or bolt cycle and one
 muzzle event. A held aim can continue indefinitely. Reload is the
 four-second magazine take. The host checks the active slot and world
 epoch before applying ammunition once at completion. The visible eye
@@ -62,6 +79,9 @@ The bake requires the approved authoring sources. The game uses only
 the published resource. See [asset provenance](NOTICE.md).
 
 ```powershell
+py -3 -B authoring/ranged_weapons/check_game.py bake --korven --isolated-render
+py -3 -B authoring/ranged_weapons/check_game.py world --korven --isolated-render
+py -3 -B authoring/ranged_weapons/check_game.py gates --korven --isolated-render
 py -3 -B authoring/ranged_weapons/check_game.py bake --isolated-render
 py -3 -B authoring/ranged_weapons/check_game.py world --isolated-render
 py -3 -B authoring/ranged_weapons/check_game.py gates --isolated-render

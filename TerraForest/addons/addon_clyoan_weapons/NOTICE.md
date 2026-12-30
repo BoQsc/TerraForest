@@ -1,4 +1,19 @@
-# VORAN runtime assets
+# KORVEN and VORAN runtime assets
+
+`korven.scn` derives from the [iron-sight K20 grip and firing take](../../authoring/ranged_weapons/NOTICE.md#korven-rig-and-action)
+and the [fitted magazine change](../../authoring/ranged_weapons/NOTICE.md#reload-trials).
+TerraForest contributors with Codex, 2026-12-31. The original fitted
+hands, motion and scene arrangement are CC0-1.0. The embedded skin shader,
+authoring and interactive playback code are 0BSD. The game uses existing
+Ranger effects and audio. No reference images or studio recordings are
+embedded in the package.
+
+| Rifle input | SHA-256 |
+| --- | --- |
+| [Clyoan KORVEN Lite](../../authoring/ranged_weapons/clyoan/korven.glb) | `c4c01ec8802f264ecfa2630007f86298616368d772b917153a13f9545f942e68` |
+| [Iron-sight motion](../../authoring/ranged_weapons/KORVEN_K20_Iron.scn) | `2e10560820aa6d3245c93b01de08d5616ea716f40f449ce218a1285daae05df8` |
+
+Both scenes use the shared Survivor and reload sources listed below.
 
 `voran.scn` is the game derivative of the [VORAN performance](../../authoring/ranged_weapons/NOTICE.md#voran-rig-and-action)
 and [magazine change](../../authoring/ranged_weapons/NOTICE.md#reload-trials).
