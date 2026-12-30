@@ -63,7 +63,7 @@ def check_review(row, identity, folder):
     return record
 
 
-def catalogue():
+def catalogue(*, verify_recipes=True, build=False):
     manifest = read(LIBRARY / "index.json")
     require(manifest["schema"] == 1 and 0 < len(manifest["groups"]) <= 32, "Invalid Places index")
     groups, rows, paths, layouts, reviews = set(), {}, set(), set(), set()
@@ -91,9 +91,21 @@ def catalogue():
             if path.startswith("addons/addon_places/"):
                 require(reader == "prefab" and path == f"addons/addon_places/{folder}/building.tres",
                         f"Cross-generation source {identity}")
+                recipe = LIBRARY / folder / "world.json"
+                spec = read(recipe) if recipe.is_file() else {}
+                if "cover" in spec.get("terrain", {}) or spec.get("paired_doors"):
+                    # Only the coordinated compiler can own this derived resource.
+                    paths.add(f"addons/addon_places/{folder}/site.tres")
             if "record" in row:
                 reviews.add(row["record"])
                 row["review"] = check_review(row, identity, folder)
+            if "candidate" in row:
+                candidate = row["candidate"]
+                require("review" in row and candidate == f"addons/addon_places/{folder}/site.tres"
+                        and candidate not in paths, f"Unowned placement asset for {identity}")
+                if not build:
+                    source(candidate)
+                paths.add(candidate)
             rows[identity] = row
     require(groups == {p.parent.name for p in LIBRARY.glob("*/index.json")}, "Unlisted generation")
     require(reviews == {p.relative_to(LIBRARY).as_posix() for p in LIBRARY.glob("*/*/place.json")},
@@ -108,6 +120,9 @@ def catalogue():
             with path.open("rb") as stream:
                 if b' type="NativeBlockPrefab"' in stream.read(96):
                     require(path.relative_to(ROOT).as_posix() in paths, f"Unlisted building {path}")
+    if verify_recipes:
+        import recipes
+        recipes.check(rows, write=build)
     return rows, len(groups)
 
 

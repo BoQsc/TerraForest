@@ -1,0 +1,748 @@
+# From a building to a Place
+
+Use the Places authoring pipeline for new **locations/places/pois/buildings**.
+
+Start in [the Places library](README.md). The collection and folder own a stable ID such as `place.next.hollow_yew`. A place can be browsable, usable in a private world or approved for normal generation. Each decision is separate. A model approval alone leaves generation off.
+
+## Check the available tools
+
+Run `py -3 -B addons/addon_places/tools/author.py --help` from TerraForest.
+The shared workshop includes `list`, `show`, `new`, `build`, `check`, `capacity`,
+`footprint` and `candidate`. Run `check` to see which target is available.
+
+* **Authoring only** validates the catalogue, creates drafts, compiles covered
+  prefabs and verifies the proposed bindings in memory. It never writes
+  runtime scripts, launches the game or changes the live map.
+* **Runtime bindings** also checks generated scripts and startup dependencies
+  when the complete runtime adapters are available. Private game review
+  commands in the later sections appear in help only with the review tools.
+  Those sections describe the integration checkout, including its local
+  files and evidence. A partially installed runtime fails validation.
+
+Hollow Yew is a design reference. It remains disabled for normal world
+generation. A fresh authoring checkout can inspect the original record
+with `show place.next.hollow_yew`. For a new building use its own ID for
+`capacity` and `candidate` after drafting the recipe.
+
+## Make the first pass
+
+Use the existing Scene workshop to assemble the structure from TerraForest blocks and registered objects. Put its script-free NativeBlockPrefab in `<generation>/<key>/building.tres`. Put the front at positive Z. Keep the centre of the entrance on X = 0 and the walking surface at Y = 0. One cell measures one metre. The example below assumes a new folder named `next/example`. It does not add an example to the game.
+
+Run these commands from the TerraForest directory. The first command only previews a recipe.
+
+```powershell
+$places = "addons/addon_places/tools/author.py"
+py -3 -B $places new place.next.example --title "Example"
+py -3 -B $places new place.next.example --title "Example" --write
+```
+
+The command derives a pad from occupied cells, chooses an unused map marker and adds a missing collection row. An existing row keeps its title and source. An existing recipe is protected from overwrite. Edit the new `world.json` before compiling. Check which side faces the road, the path width, the clearance against trees and masonry, and the map description a player will see.
+
+```powershell
+py -3 -B $places build --write
+py -3 -B $places check
+py -3 -B $places show place.next.example
+py -3 -B -m unittest discover -s addons/addon_places/tools -p "test_*.py"
+```
+
+The compiler checks all registered generations. With the runtime adapters it emits per-place bindings and [one ordered index](runtime/world_index.gd). The shared [registry](runtime/registry.gd) supplies the cache identity, native surveys, map markers, lots for the generator and map preview, models, lights, planting and ground materials. A new combination of supported parts needs no edits to the world planner, terrain controller, light catalogue or shape list. A new behaviour, native shape family or reader still needs its own implementation and tests.
+
+## Which files belong where
+
+| Owner | Inputs | Derived or shared work |
+| --- | --- | --- |
+| Collection | `index.json` lists key, title, reader and structural source | Browser, source audit and stable ID |
+| Each Place | `building.tres` or the protected source referenced by `place.json` | `site.tres` for covered structures |
+| Each Place | [world.json](next/hollow_yew/world.json) sets terrain, map marker and optional object and landscape settings | Generated `site.gd`, `fixtures.gd` for custom props and `landscape.gd` for planted sites |
+| Each Place | Optional `props.res`, [planting design](next/hollow_yew/planting.gd), `planting.res` and [ground finish](next/hollow_yew/ground.gdshaderinc) | Shared model registration, collision, contact, paging, lighting and distance detail |
+| Each Place | Optional [review.json](next/hollow_yew/review.json) names cameras and local waypoints | [Shared camera, terrain and player checks](tools/site_review.gd) with default viewpoints for a simple building |
+| Places | [Authoring tools](tools/author.py) and [runtime modules](runtime) | Validation, compilation and the bridge to native systems |
+
+Keep original designs and approvals immutable. The existing city, district and exploration sources stay with their owning addons and keep their stable paths. Use `author.py list` to find them from one catalogue. Put new independent work in the appropriate generation folder. A test fixture, draft or rejected sample does not need a permanent library entry.
+
+## Fit the site before furnishing it
+
+* The pad and approach each specify `[start_z, end_z, height, half_width, clearance, shoulder]` in metres. Keep height zero. Overlap the two strips, continue the approach beyond the pad, leave room for both shoulders and check the whole footprint. Draft a level pad up to 96 m wide, including both one-metre margins. Above 32 m the pad needs whole-metre edges and a positive shoulder. The approach and each cut still have a maximum half-width of 16 m. A survey has 8,192 points for the whole pad and walk combined. The wider pad needs the expanded native reader, currently under review.
+* The marker sits at the start of the approach. The native map accepts printable ASCII, up to 96 bytes for the title and 192 for its description. Rotation uses the half-cell pivot used by blocks and attachments. A change to the geometry or surveyed parameters changes the placement cache key. The minimum generator controls eligibility. Reserved sites, roads and previously accepted Places constrain subsequent surveys.
+* The native fit rejects more than 2 m of fill or 3 m of cut. A safe street landing ends short of pavement. A road nearby does not prove access. Check both edges and use the registered road mask. A missing fit can skip a site. Malformed input fails the plan.
+* A surface-only building needs just the two strips. Covered designs also need `cuts` and `cover`. A cut is `[start_z, end_z, floor_y, half_width, clearance]`. A repeated stair entry moves one metre back and down per step and extends clearance to keep the ceiling height. Terrain owns the soil. Structural cells own the cap and exposed floors. The native publisher independently verifies roof soil, support and clear air after the bake.
+* Hollow Yew's [design record](next/hollow_yew/place.json) retains the original bounds, test seeds, trial lamp pads and roof rectangles. Its [gameplay recipe](next/hollow_yew/world.json) specifies which paving cell supplies those pads, the occupied footprint below the cap and the expected 264 owned cells. Its compact conversion keeps all 103 attachments and all seven approved Town & Yard finishes available. The rejected finish and the wide-word trial stay excluded.
+
+### Add a room below an ordinary building
+
+Keep the workshop's `building.tres` as the editable source. Add the room to
+that prefab with structural blocks. A floor with a walking surface at −6 m
+uses blocks at Y = −7. A roof with its top at −1 m uses full cubes at Y = −2.
+Leave the layer immediately above the cap available for soil.
+
+For example, the small [test cellar](tools/test_recipes.py) uses the following
+`terrain` object. The first and last X and Z limits in each rectangle are
+inclusive and exclusive respectively. The 6 by 6 roof contains 36 cubes.
+The clear area inside its perimeter walls measures 4 by 4 m.
+
+```json
+{
+  "pad": [-6, 6, 0, 4, 8, 6],
+  "approach": [5, 15, 0, 3, 8, 6],
+  "cuts": [[-4.125, 0.125, -6.125, 2.125, 4.35]],
+  "cover": {
+    "roof_top_y": -1,
+    "lower_floor_y": -6,
+    "roof_xz": [[-3, -5, 3, 1]],
+    "clear_floor_xz": [[-2, -4, 2, 0]],
+    "expected_cells": 36
+  }
+}
+```
+
+Combine rectangles to describe the actual cap. Leave stair openings out.
+The compiler checks their union against the count and the blocks. It also
+checks that the interior stays inside the cap and that the walking surface
+has a floor. It derives sorted ownership in `site.tres`. A surface-only
+building continues to use `building.tres` directly. Neither workflow
+requires a historical design record or experimental shapes.
+
+This sealed test room checks soil and clearance. A playable cellar also
+needs an entrance, stair clearance and a player route through it. See
+[Hollow Yew's six steps](next/hollow_yew/world.json) and
+[the walk through its galleries](next/hollow_yew/review.json).
+
+## Add identity only where it helps the place
+
+Use stock blocks and catalogue objects first. Use a per-place prop catalogue when a distinct object needs a real silhouette, collision, durability or salvage. Declare `[display name, material, health]` once per fixed prop. The compiler adds the tool damage category and stable `<key>/<model>/v1` binding to each record. Keep the construction material separate from tool response. A concrete object takes stone damage, metal takes other damage and wood takes wood damage. Bind prop materials by array and layer. Refer to the base, expansion and yard arrays without duplicating texture pixels. Attach light sources in priority order with local offsets, colour, energy, range and shadow preference. All Places share the existing resident-light pool. Offsets must stay within 4 m of the source. Energy is positive up to 8, range is positive up to 16 m. A full catalogue audit catches omitted source types when the global pool is full.
+
+For planted sites, extend [planting.gd](tools/planting.gd) in the place folder. Seed the layout, compose small drifts, exclude paving, thresholds and masonry in `_band`, then compare a repeated bake against the stored sheet. A band of zero rejects a point. The sheet stores local roots and species, radius, size and yaw. Keep plant identities stable through a reload. Native contacts, water, structures and road masks decide which roots survive. A streamed architectural anchor recovers the local axes from the map marker. Choose several long-lived anchors close to the entrance centre line.
+
+A custom ground finish supplies `place_ground` with a `plot_` uniform prefix. Keep work outside the plot to an early return. The first layer keeps its original shader text. Additional layers receive independent function and uniform names. Avoid helper globals outside this interface. The winding trail uses the approach exit as its reference. Regrade the actual density field before adjusting its appearance. For a graded street connection use [place_verge](runtime/roadside.gdshaderinc) to blend turf over the wider support. Supply local X and Z in metres, the approach end plus the survey setback of 19 m, the drive half-width and a small surface variation. Keep the pavement mask and the access check active.
+
+### Give double doors a working hinge
+
+Use one centred mesh for each pair. The model's X axis runs across the
+panel, Y points up and the latch is toward positive X. Author both panels
+fully open in the structural source. Facing into the building, list the
+left panel first with its local X pointing out, then the right panel with X
+pointing in. The panels must stand upright, parallel and the same distance
+from the floor. Pairs can face any direction. Use a distinct model key for
+fixed panels. Keep the swing clear of masonry, stairs and loot.
+
+In `world.json` add the distance in metres from the panel centre to its
+hinge. Hollow Yew uses the following values.
+
+```json
+"paired_doors": {"gate": 0.913, "leaf": 0.426}
+```
+
+The [compiler](tools/door_pairs.py) checks matching transforms and generates
+closed positions in `site.tres`. It reuses the mesh for a second binding
+with the suffix `_right`. Each side has its own persistent ID. Keep both
+IDs stable after shipping. The existing native door controller, animated
+collision, reinforcement, durability and save providers handle both leaves.
+A pair uses two model bindings and four save sections. Include a stop in
+`review.json` outside each swing and within three metres of both faces.
+Check the blocked swing, both working leaves and the return trip on foot.
+
+## Keep release approval attached to the right version
+
+`author.py candidate place.next.hollow_yew` prints a **disabled** decision
+template and the digest of the candidate. It writes nothing. The digest covers
+the compiled bindings before activation, structural resource, model pack and
+any planting sheet or ground finish. Recompiling the same inputs preserves it.
+
+Only a reviewed decision in the Place folder named `admission.json` can
+promote the compiled binding. Reference the checked-in records for visual
+quality, generation, interaction, compatibility and performance with paths
+relative to TerraForest. The team must review those results on the relevant
+engine build, including the saved addon selection and fallback. The compiler
+checks file ownership, evidence paths and asset identity. It cannot judge
+the results or grant approval. A changed candidate with a stale decision
+fails the build. There is no world decision for Hollow Yew yet.
+
+## Find the last local check
+
+```powershell
+$places = "addons/addon_places/tools/author.py"
+$id = "place.next.hollow_yew"
+py -3 -B $places status $id
+py -3 -B $places status $id --recipe island --seed 1703
+py -3 -B $places cost $id $inspection
+py -3 -B $places cost $id $journey
+```
+
+Use the receipt names from the status table for `$inspection` and
+`$journey`. These commands only read local data. They start no game and
+grant no release approval. A site with no matching work still shows the
+candidate fingerprint, normal generation switch and any verified private stage.
+
+* Read the **reader** column before reusing a result. An installed visit,
+  a staged release visit and an old save without the site are different
+  checks. `status` keeps the newest attempt for each step, reader and world
+  type. It keeps failed, unfinished and older-format attempts visible.
+  Optional steps may have no entry. Filters match all cases in a grouped
+  survey, even if the primary case differs.
+* **Changed inputs** compares the local sources with each receipt. It
+  distinguishes the selected design, runtime, native stage and test code.
+  `match` covers the inputs tracked at launch. Checkpoints have a separate
+  source check. A latest launch alone cannot establish a full matrix,
+  a successful comparison or performance approval.
+* For an inspection, `cost` separates geometry types from placed cells,
+  material and orientation encodings and live objects. A terrain page
+  contains 4,096 sample positions. Only the active index is counted.
+  Earlier records or inline saves may lack that number. Stored samples
+  are independent of how many ecosystem cells are currently visible.
+* For a journey, read per-frame main-thread time and cycles before the
+  full totals. Slow intervals include scheduling and waits. The report
+  retains every interval, tracks consecutive deadline misses and resets
+  streaks between laps. Use the complete paired replay for comparisons.
+
+## Check a Place through the game browser
+
+Use the same [authoring command](tools/author.py) for every site. Start
+with a preview of the steps, the chosen recipe, seed and storage estimates.
+The examples run from the TerraForest folder.
+
+```powershell
+$places = "addons/addon_places/tools/author.py"
+$id = "place.next.hollow_yew"
+py -3 -B $places check
+py -3 -B $places play $id --config release --views --motion --tools --preview
+# Continue a successful browser receipt stored in $created.
+py -3 -B $places play $id --config release --source $created --views --motion --tools
+```
+
+Omit `--preview` when the required runner space and private build are
+available. Every step obtains its own storage admission and protected slot.
+A failed launch or missing expected result stops the sequence. Each step
+prints its dated receipt. Use `--source` with a successful browser receipt
+to continue in that test profile. The profile lives inside the private
+fixture directory. The system never selects the player's world folder.
+
+| Phase | Evidence |
+| --- | --- |
+| Plan | Survey the declared street, reload the cache and compare placements and ordinary navigation. An explicit no-fit result stops creation. |
+| Generate | Open the game browser, use its creation form, wait for the real handoff and count the authored blocks and objects. |
+| Switch twice | Change the authoring library live, reopen Last World with the saved choice, then restore the starting choice. Check map and object identities throughout. |
+| Interact | Follow the recorded walking route, including both road shoulders. Operate each declared hinge from the standing player. |
+| Optional views | Refresh the browser map. Compare the displayed pixels and building count to the cached plan, reopen the saved world and match the entrance. Photograph the requested in-game views. |
+| Optional motion | Check both directions at gameplay and uncapped cadence. Record six motion samples after timing. A single trip is a diagnostic. |
+| Optional tools | Exercise the target in the selected private test slot. Verify damage, repair and any requested removal and salvage. |
+| Inspect | Open Last World in a fresh process. Compare the map, doors, objects and inventory. With a pre-Places receipt the command runs this compatibility check alone. |
+
+Use `--recipe island`, `expedition` or `metropolis`. The initial seed is
+the first one in the Place review or 1703 for a bare prefab. An explicit
+`--seed` overrides that choice. For a continuation the receipt supplies
+both. Reserve `--config installed` for the normal target. It permits no
+runtime overlays. The two private configurations are `debug` and `release`.
+The [Hollow Yew evidence](../../issues/building-expansion/hollow_yew/PLAY.md)
+records the exact pre-admission controls used for that case.
+
+The optional `in_game` list in `review.json` selects up to seven distinct
+camera names from `views`. Without it the first seven are used. The street
+camera follows the actual terrain. A plain prefab needs no decorative
+anchor to be photographed. The review matches the map entrance and a
+sample of loaded blocks at all four turns. Ambiguity is a review failure.
+Choose a gate position that distinguishes the frontage. Planted sites
+use their streamed architectural anchors.
+
+For tool checks put a standing point from `interior` in `damage.at` and
+the local point to hit in `damage.aim`. Use a declared `model` key.
+Set `destroy` to false for repair alone or true to check removal and
+salvage after repair. Run destructive checks last. Keep this data with the
+site. See the [complete recipe](next/hollow_yew/review.json).
+
+For a single step use `integrate`. For a cost comparison use `cost`
+with two receipt names. It includes every trial of the same kind in that
+interval. For one movement diagnostic supply the same receipt twice.
+Release evidence still needs complete paired runs and review of the
+images and gameplay. A successful command cannot enable spawning.
+
+## Review with the game systems
+
+Start with existing evidence when the inputs have not changed. This command
+checks Hollow Yew together with the two small test buildings on every seed
+in [its review recipe](next/hollow_yew/review.json).
+
+```powershell
+$places = "addons/addon_places/tools/author.py"
+py -3 -B $places verify place.next.hollow_yew --all-seeds --kiosk --cellar --recorded
+```
+
+`--recorded` reads the newest matching receipt for each seed. It compares
+the selected entries, generator, private build, resource overlay and recorded
+game inputs. Missing evidence, a newer failure or changed inputs stop the
+check. It launches nothing and writes no reports. A skipped street remains
+visible as a gap. This command cannot grant release approval.
+
+Omit `--recorded` to collect fresh results after checking the available
+storage. `--all-seeds` runs each distinct seed in the selected recipes once.
+Entries without a review recipe contribute 1703, 42 and 0. Each seed has
+its own protected run and storage check. A failure stops the batch.
+Use `--seed` for one run while iterating.
+
+The protected adapter selects the private runtime whose native source list and hashes match the checkout. It checks both library hashes and requires exactly one match. A stale build is rejected. To choose between matching receipts, pass `--build` with the reviewed ID. The command uses the project's storage admission and profiling slot. It never builds or installs a binary.
+
+```powershell
+$places = "addons/addon_places/tools/author.py"
+py -3 -B $places verify place.next.hollow_yew --seed 1703 --generator 35 --kiosk --cellar
+```
+
+Select one or more Place IDs. Leave off `--kiosk` and `--cellar` for the selected content alone. The extra surface and underground structures exist only in the private resource overlay. They use the regular index compiler and marker order. The check uses the native terrain core, verifies pivots and reservations at four rotations, submits one combined set of earthworks, samples each deck and publishes the selected lots together. It also checks that a fully reserved area leaves no partial lot or terrain edit. This isolated check never selects a player world. See [retention limits](../../docs/DEVELOPMENT_RETENTION.md) before allocating a report.
+
+Camera names also become file names. Use lowercase identifiers and
+reserve the `_pair` suffix for side-by-side images.
+
+A [shared surface and underground test](../../reports/yew_banks/20261229T143621945624Z/results.json)
+on seed 1703 published three entries together. The same test passed on
+[42](../../reports/yew_banks/20261229T144824814130Z/results.json) and
+[0](../../reports/yew_banks/20261229T144922012440Z/results.json). Each run
+checked four rotations per entry, 62 earthworks and 2,196 building cells.
+The 264 owned crypt cells required 2,640 cover samples. The 36 owned
+cellar cells required 360. The kiosk required none. The blocked version
+left the terrain unchanged and published no lots. The survey is an
+in-memory test. The next step checks a real road in a populated world.
+
+### Test the standard blocks by themselves
+
+To isolate a terrain or publication problem, omit all Place IDs. This uses
+a private index with just the selected stock structures. No authored
+candidate is registered in the test. The on-disk index stays untouched.
+
+```powershell
+py -3 -B $places verify --kiosk --cellar --seed 1703 --recorded
+```
+
+The [stock control](../../reports/yew_banks/20261229T153632821096Z/results.json)
+published 236 cells and applied 10 terrain edits with special shapes
+disabled. The 72-block kiosk and 164-block cellar used the same compiler,
+native survey, street, reservation, roof and publication checks. The
+cellar had 360 cover probes. Both street profiles matched the seed 1703
+results below with Hollow Yew present. The room tests cover and
+clearance only. It has no playable entrance. If this control fails,
+inspect the shared stages before changing the design of the next Place.
+
+### Check a street before entering the game
+
+The [protected test](tools/verify_sites.gd) also tries a straight test road
+beside each recipe. The road sits one metre below the sampled ground,
+rounded to a quarter metre and limited to the survey range. Its bed and
+paving share endpoints. The check compares a reserved crossing with a
+permitted one in separate fresh copies of the same terrain. Only the extra
+landing may change. The survey uses the first safe heading. If no heading
+fits, the street result records a skip. Treat that as missing road evidence.
+
+The table reports the greatest rise or drop along any half-metre step on
+five lines across the path. Each cell gives the reserved result followed
+by the result with a landing, in centimetres. The opening remained 40 cm
+short of the paved edge. None of the 35 pavement height samples moved by
+more than 1 mm in any case.
+
+| Seed | Hollow Yew | Kiosk | Cellar |
+| --- | ---: | ---: | ---: |
+| [1703](../../reports/yew_banks/20261229T150232301162Z/results.json) | 77.4 → 10.7 | 84.2 → 13.5 | 97.1 → 21.6 |
+| [42](../../reports/yew_banks/20261229T150940616505Z/results.json) | 94.2 → 14.3 | 92.0 → 14.9 | 92.6 → 15.1 |
+| [0](../../reports/yew_banks/20261229T151033240835Z/results.json) | 49.2 → 6.8 | 85.2 → 17.7 | 66.6 → 15.6 |
+
+These fixtures expose the former step without creating another game world.
+A real road may curve, cross another road, sit beside water or be too far
+from the door. Verify those conditions in the generated region itself.
+
+Keep a second, populated-world test. Confirm the full recipe still produces the intended roads, buildings, minerals, vegetation and story objects. Inspect the road, entrance, sides, yard and overhead view under identical conditions. Test the player capsule from the road, through the interior and back, then page the site out and return. Reopen a generated snapshot in a fresh process. Confirm collision, damage, repair and valid access after edits. Record exact stamps, terrain digests, counts, CPU, allocations, GPU and peak memory. Repeat the original twice and compare the same work with the candidate. Keep failed attempts with the evidence.
+
+## Compare actual game captures
+
+Use one full revised capture followed by any focused updates, oldest first.
+Pass the receipt folders for those captures. Each one records the earlier
+capture it used. For the [Hollow Yew comparison](../../issues/building-expansion/hollow_yew/entrance.html#district)
+the final three views update only the road edge.
+
+```powershell
+py -3 -B $places compare place.next.hollow_yew `
+  reports/yew_banks/20261229T143250575950Z `
+  reports/yew_banks/20261229T144142693848Z
+```
+
+Open the printed local link to switch between two full frames or drag
+a divider across the same shot. The [viewer](tools/compare.html) and
+[receipt check](tools/comparison.py) work offline. The command reads
+existing images in place. It writes no files and starts no game.
+
+A capture adapter supplies the protected `before` and `after` receipts,
+the `fullbase` and `fullgrade` world receipts and the individual 1080p
+pictures plus pairs. The command checks the scene, engine, input images,
+camera transforms, fields of view and every image digest. A missing angle
+or a mismatched world fails the comparison. A focused update can replace
+individual views of the same candidate world. Recapture all angles if the
+underlying terrain or structures change. The tool checks evidence for a
+visual review. Performance and release decisions have separate requirements.
+
+### Check gameplay timings from the same command
+
+Give the first and last trip folders. The [reader](tools/travel.py)
+includes every recorded `oldroute` and `newroute` receipt for that Place
+between them, in time order. It reads both cadences without launching
+Godot or unpacking a copy to disk. Start with two unchanged originals
+to measure variability. Alternate the two versions for three or more
+pairs. This example uses the same scene as the seven comparisons above.
+
+```powershell
+py -3 -B $places travel place.next.hollow_yew `
+  reports/yew_banks/20261229T150432852940Z `
+  reports/yew_banks/20261229T153120901400Z
+```
+
+The command checks the scene, camera path, recording digest, population,
+world sections and presentation settings for each phase. It marks
+incomplete pairs or unmatched GPU frequencies as inconclusive. The peak
+column locates the longest interval. The window column gives the lap
+and first frame of the slowest 60 intervals. Both indices start at zero. Use them with the stored camera route to
+locate a bend, view change or entrance that needs investigation.
+
+A new adapter must also check its own workload, including which objects
+and plants are visible and what changed in the terrain. See the [Hollow
+Yew results](../../issues/building-expansion/hollow_yew/NATIVE.md#gameplay-cost-on-the-road).
+A timing table cannot authorize admission.
+
+## Repeat the acceptance checks
+
+A useful review reproduces a failure. At Hollow Yew the old ten-metre
+approach ended before the road, so a walk from the meadow passed while a
+walk from the asphalt failed. Capture both nearby detail and the whole
+connection to the rest of the world. Store the shots and player stops in
+`review.json`. Set their positions in local metres. Route points with two
+numbers use sampled ground height. Supply all three coordinates inside
+buildings so an underground target cannot accidentally select the roof.
+
+Use the same controller, route, cameras, simulation work and image quality
+for each version. Record the baseline twice, then alternate versions.
+Measure the isolated operation as well as a complete region. Keep separate
+records of edits, changed terrain pages, collision, visible instances, CPU,
+GPU and memory. The [route analysis](tools/review_metrics.py) keeps every
+measured interval and calculates the worst 60-frame average within each
+continuous lap. It separates the two baseline observations from subsequent
+pairs and identifies pairs with incompatible GPU clocks. A faster still
+view alone cannot establish smoother travel.
+
+```powershell
+py -3 -B -m unittest discover -s addons/addon_places/tools -p 'test_*.py'
+```
+
+The [command test](tools/test_author_flow.py) runs the full authoring
+workflow with in-memory writes. A new surface structure and a buried room
+go through `new`, `build`, `check` and `candidate`. It checks that a second
+build leaves identical files, a changed source needs another build, and the
+original workshop inputs remain intact. It never writes a new library row
+to disk.
+
+The [route recorder](tools/route_capture.gd) accepts precomputed camera
+poses, the live game and optional plant counters. Its paired mode runs
+four gameplay laps and four uncapped laps at identical image quality,
+then restores the previous pacing in the test process. It compresses the
+complete timeline after measurement. The reader checks the digest,
+coverage, cadence, timestamp order and clock variability independently
+of the scene. The camera test and the player movement test answer
+different questions. Perform both.
+
+New full route comparisons run two controls followed by A/B, B/A and A/B
+to expose order effects. Each lap needs clock coverage with gaps no longer
+than two seconds. A spread above 10% within a full cadence or between the
+two medians in a pair stops further launches. Older consecutive-pair
+records remain readable and identify their own order. A diagnostic with
+`--phase-timing` separates elapsed time and main-thread cycles at the
+process, pre-draw and post-draw signals. Its individual `cost` report
+includes the slowest pose. The tool rejects it from paired comparisons.
+
+### Repeat a trip without changing a test world
+
+Start with a successful `inspect` on a runner-owned slot that already
+contains the site. It records a digest of every file in that slot,
+including its history and terrain catalogue. To diagnose a slow pose
+without advancing that world, use the same release reader and receipt.
+
+```powershell
+py -3 -B $places integrate $id travel --config release --source $inspection --snapshot --phase-timing
+py -3 -B $places cost $id $trip
+```
+
+The runner checks the digest before the launch and after shutdown. It
+rejects a different reader, a missing site or a changed slot. Reuse the
+inspection as the source for every visit. A snapshot never becomes the
+source of a writable session. Keep the ordinary browser, Last World and
+live switch checks in the review. Those exercise paths a read-only
+session deliberately skips.
+
+For a terrain or planting revision, keep an inspection of each private
+generation. Choose the same seed, game build, site, orientation and
+player actions. Verify the gate, surrounding map, doors and inventory
+first. Compare the two independent inputs from the same command.
+
+```powershell
+py -3 -B $places benchmark $id replay --config release --inspections $before $after --preview
+py -3 -B $places benchmark $id replay --config release --inspections $before $after
+```
+
+The pair uses the two original saved slots unchanged. It takes the recipe,
+seed and generator from each inspection. It rejects a missing archive,
+changed sidecar, duplicate input, different map or different action history
+before launching. The two controls precede three comparisons in AB, BA,
+AB order. Every trip must repeat the same 608 camera poses at full quality,
+with equal coverage, player location and health. A changed route, damaged
+observer or excessive graphics clock variation stops the series. Do not
+discard a slow frame or combine partial attempts. Use a single diagnostic
+trip to investigate failures. Historical `--checkpoints` are only for
+replaying the pre-library Hollow Yew terrain comparison.
+
+An optional `observer` in `review.json` is a local [x, y, z] foot position
+on a supported surface. The actual character stays there while a detached
+camera covers the road. Use a safe spot close to the route to keep the
+same near-field objects resident. If omitted, the player remains at the
+entrance. Verify ground contact, any door poses and the saved prop count
+before starting. The capture checks the body position, health and death
+counter across the full trip. It never grants immunity or disables
+hostile actors. A separate `interact` visit tests the playable approach.
+
+Use the [Hollow Yew field report](../../issues/building-expansion/hollow_yew/NATIVE.md) for the actual gameplay and performance trials. The private adapter is temporary. Ordinary creation, preview, publication, interaction, previous saves, Last World and addon switching must agree with the supported runtime and assets before release. See [world acceptance](../../docs/WORLD_BUILDING_STANDARD.md), [terrain contact](../../docs/TERRAIN_BUILDING_CONTRACT.md) and [frame headroom](../../docs/FRAME_HEADROOM.md).
+
+Original scripts and generated code use 0BSD. Original authoring data uses CC0-1.0. Preserve provenance for every inherited design and asset.
+
+## Test a real generated world
+
+From TerraForest, use `author.py integrate` to test a specific entry against
+the game. The check owns its entire profile, including Last World, caches
+and any test save. Never pass a personal slot. The launcher checks the
+[development limits](../../docs/DEVELOPMENT_RETENTION.md) before allocating
+space and tracks new writes during the run. A receipt records the exact
+engine, native libraries, source hashes and generated products.
+
+```powershell
+$places = "addons/addon_places/tools/author.py"
+$id = "place.next.hollow_yew"
+py -3 -B $places stage
+py -3 -B $places integrate $id compat --config release
+py -3 -B $places integrate $id survey --config debug --recipe island --generator 38
+py -3 -B $places integrate $id contacts --config debug --recipe island --generator 38
+```
+
+* `stage` reuses a complete, matching private build or compiles both targets
+  from the normal build plan. It never replaces an installed DLL.
+* `installed` uses normal startup. `reference` mounts the original libraries
+  through the same review path as the candidate. `library` uses the proposed
+  libraries without enabling an unapproved site. `debug` and `release` activate
+  the selected candidate only inside this check.
+* `survey` runs the regional planner from scratch. `plan` also checks a
+  second read from the generated cache. `contacts` replays the actual
+  earthworks and reports the site, turn, position and density down through
+  the support band. Use these before an expensive browser run.
+* `validate` executes the complete preparation task in a temporary world.
+  It checks the marker, navigation, resident model counts and absence of
+  save files. Compare two unchanged runs first, then alternate the matched
+  control and candidate. Pass receipt names in chronological order to
+  `author.py audit <id> <control1> <control2> <candidate> …`. The report
+  checks the original routes, map entries, building contacts, lake volumes,
+  parking, lights, locks, sleepers, exploration and outdoor placements.
+  It lists the work counts and cost for each pass. The process total includes
+  private startup. The task window brackets generation after the libraries
+  are mounted. Read its lower and upper CPU bounds together with the task's
+  elapsed time. A slow test launch can hide a fast planner. Approval still
+  requires a review of the timing variation, memory and the resulting gameplay.
+* `create` goes through the normal browser, preparation, publication and
+  entry with graphics. `generate` runs that path headless. Follow with
+  `inspect` or `resume` in a fresh process, keeping the seed, recipe and
+  generator unchanged and providing `--source <creation-receipt>`. Inspect
+  is headless and resume captures in-game images. Use an earlier installed
+  creation to verify an older world retains its map and content. Use a fresh
+  creation to verify new placement. When a marker exists, `inspect` counts
+  each block in the source prefab and decodes each distinct word using the
+  actual native reader. Check `prefab.shapes`, `below_origin` and
+  `attachments`. A placed model may be missing from `loaded` after a player
+  edit. The original source count stays the same.
+
+### Compare an entire new world
+
+```powershell
+py -3 -B $places benchmark $id validate --recipe island --seed 1703 --preview
+py -3 -B $places benchmark $id validate --recipe island --seed 1703
+```
+
+Choose a seed with a successful placement in the survey. This runs eight
+fresh generation tasks, with two controls and three paired comparisons.
+It never opens the player's world. The default control turns off just
+this Place and uses the same staged debug libraries. A Place that also
+needs new native code can use `--reference` before activation to take
+the installed debug libraries as the control. That comparison includes
+both changes. Keep the two questions separate in the report.
+
+The command stops on any failed launch. It prints the receipt list for
+`audit`, checks for changed source inputs and verifies the generated
+products. Compare the work per edit, total task CPU range, object counts
+and downstream gameplay. For storage planning use the per-task
+reservations in [the runner](../../tools/places_review_storage.py). All
+eight processes require individual admission.
+
+### Preserve old worlds as the catalogue grows
+
+Declare meshes and aliases once in the recipe. Shared registration assigns
+each a stable model ID, including any independently hinged leaves. It marks
+these Place collections as optional for storage. Keep required owners on
+the ordinary registration path. Never make an existing required owner
+optional as a shortcut around a missing model.
+
+The writer still requires every collection in the input. It can leave out
+a validated, empty resident optional collection. Any object, region on
+disk, bootstrap record or pinned checkpoint must survive. The old reader
+must accept a re-saved world with no new content. A world that uses new
+content needs a reader with that content. Do not mask an unknown asset or
+convert a failed page read into an empty collection.
+
+Use `integrate $id catalogue --config release` to check missing, malformed,
+placed and fully paged cases before trying a full game save. For a real
+compatibility check start with a private creation from the installed game.
+Open it with the candidate, save twice to exercise both roots, then use
+`inspect --config installed` on that same profile. Compare its navigation,
+object counts and terrain shader with the original. Run a second check on
+a newly generated world with the site present. The normal player directory
+is never an input to these commands.
+
+### Repeat the same comparison on another Place
+
+Run `benchmark` once for the operation that changed. The command starts with
+two unmodified measurements and then runs three alternating pairs in fresh
+processes. Add `--preview` to print the commands without starting the game.
+The program never installs a library, enables a site or edits a real profile.
+
+```powershell
+py -3 -B $places benchmark $id compat --preview
+py -3 -B $places benchmark $id compat
+py -3 -B $places benchmark $id fixtures --config release
+py -3 -B $places benchmark $id providers --config release
+py -3 -B $places benchmark $id catalogue --config release --control-build $original
+py -3 -B $places benchmark $id placement --config release --control-build $original
+py -3 -B $places benchmark $id scatter --config release --control-build $original
+```
+
+For the last three commands `$original` is the 20-character key from the stage
+immediately before the corresponding native edit. Placement and scatter
+expect a single changed translation unit. The catalogue test covers the
+shared snapshot header, which invalidates every structures translation
+unit. Check the original source manifest alongside the build signatures.
+Unrelated libraries must match.
+On a hybrid CPU the optional `--bench-core` selects one logical CPU for
+a private microbenchmark. Set the same index on both sides. Gameplay and
+generation always use their ordinary scheduling.
+
+Review the first and last receipt with `author.py cost <id> <first> <last>`.
+It checks every attempt of that type within the interval, exact inputs,
+ordered work and output identity. Repeat spread estimates measurement noise.
+Read the per-operation timings, allocations and process peaks before drawing
+conclusions. For multiple copies in a placement test the report divides
+batch time by copy count. For a route it divides main-thread work by all
+measured frames. These are averages. Use the complete interval statistics
+to find stalls. The viewport covers the whole scene and all its passes. A successful command validates the comparison data. It grants
+no approval to ship.
+
+### Check where each Place can appear
+
+```powershell
+py -3 -B $places survey $id --preview
+py -3 -B $places survey $id
+py -3 -B $places survey $id --receipts $a $repeat $b
+py -3 -B $places survey $id --recipe island --seed 42
+py -3 -B $places survey $id --recipe island --seed 42 --receipts $a $repeat $b
+```
+
+Omit `--seed` to use every seed in the local review recipe. Omit
+`--recipe` to include each supported regional preset. The survey runs the
+uncached planner twice with the selected entry disabled and once with it
+enabled, using the same staged debug libraries. It never writes a world.
+The command groups up to nine scenarios per process. All three passes
+start separate processes. For nine scenarios this takes three launches
+instead of 27. Use `--separate` to investigate an individual cold start
+or to review receipts collected one scenario at a time. The ordinary
+creation defaults are generator 33 for Expedition and Metropolis and 38
+for Inhabited Island. Explicit historical scenarios keep their recorded
+version. A failed plan stays in the grouped report. The runner finishes
+the other cases in that group and withholds the next launch.
+Supply every trio in execution order to `--receipts` with the original
+options. It verifies
+coverage without repeating the surveys.
+
+Watch `PLACES SURVEY` in the protected console for slow plans. A baseline can
+reject a district before optional placement begins. Use `--diagnose-layout`
+to compare a bounded lot-search refusal across all three passes. It requires
+the same reason and rejection counters each time. It returns exit code 2
+if any such region could not be built. This explains a failed baseline.
+It cannot qualify the region. All other errors still stop the group.
+
+Every group needs the same original navigation, roads and lake audit. A
+successful placement must add exactly one building and one corresponding
+map marker. An unsuitable seed must produce a specific skip reason and
+leave the map unchanged. Check the recorded entrance, turn and earthworks
+before spending time on a full publication. This is a map comparison. Use
+`validate` and `play` for later checks.
+
+### Separate the size of a Place from its test storage
+
+```powershell
+py -3 -B $places footprint place.next.hollow_yew
+```
+
+This read-only command lists files in the chosen source folder in bytes.
+It reports the whole library's private builds, terrain caches, maps, test
+worlds and other fixtures separately. It creates no report or world.
+The folder total includes documentation and excludes shared dependencies.
+Only a measured export comparison can establish the final download size.
+
+Use the same compiled libraries across designs with unchanged native inputs.
+Start with the checks in memory. Reuse an owned profile for another visit
+to the same world. Reserve a fresh creation for changes to generation
+or a final check that actually needs a new world.
+
+### Check shared limits before a new design
+
+```powershell
+py -3 -B $places capacity
+py -3 -B $places capacity $id
+py -3 -B $places build --write
+py -3 -B $places check
+```
+
+The first command counts the active sites, the bundled house lights and
+every object pack with a light. Name one or more additional drafts to
+project a future combination. Each distinct light-bearing model collection
+uses one source slot even if distant. More instances of that model share
+its slot. The original catalogue supports eight types. The five bundled
+types plus three at Hollow Yew use all eight. The expanded authoring
+target supports 64, leaving 56 for additional types in that combination.
+Both versions keep at most four lights active. Check the target reader
+before publishing a design that needs the extra capacity.
+
+The compiler checks all active sites **before** writing generated files.
+A private candidate check includes its own sources alongside all active
+sites. The browser audit checks the bindings against the actual loaded
+host, including any external providers. The build command refreshes the
+shared startup index, including relative script imports. The check command
+detects a stale index without writing it.
+
+### Rehearse persistence and ordinary travel
+
+Start on an older private creation that lacks the site. Keep the installation
+on the old reader for this compatibility test.
+
+```powershell
+py -3 -B $places play $id --config release --source $originalWorld --legacy-return
+py -3 -B $places integrate $id sprint --config installed --source $originalWorld
+py -3 -B $places integrate $id flats --config installed --source $originalWorld
+```
+
+The return trip runs two candidate saves, then opens the same world under
+the installed reader. The motion checks reuse the normal walking lab in a
+private desktop. They fingerprint all source files, including sidecars,
+before and after a read-only 30-second sprint and jump. The commands shown
+use the default expedition. For an island supply `--recipe island --generator 38`
+and use the correct seed and a reader that supports the saved content.
+The game checks movement and occlusion coverage. The analysis retains every
+interval. A valid route may still miss the frame target.
+
+Use `play --tools` only on a runner world with an intact target. It runs
+after the requested views and motion, checks repair and any destructive edit,
+then verifies the edit in a fresh process. For further visits use the last
+successful inspection receipt. The original, unedited world remains a
+separate test case. Never select a personal save.

@@ -13,6 +13,12 @@ during automation. Reserve interactive launches, real desktop input and
 `--visible-render` for explicitly requested attended work.
 See the [mouse capture checks](TerraForest/issues/mouse-capture/README.md#background-checks-on-windows).
 
+## Authoring locations/places/pois/buildings
+
+When asked to create a location, place, POI or building, use TerraForest’s
+Places authoring pipeline. Start with the
+[Places authoring guide](TerraForest/addons/addon_places/AUTHORING.md).
+
 ## Gameplay frame stability
 
 **Measure the actual computational cost of the changed system using
