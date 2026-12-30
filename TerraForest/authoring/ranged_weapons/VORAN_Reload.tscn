@@ -1,0 +1,8 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://authoring/ranged_weapons/VORAN_Motion.scn" id="1_source"]
+[ext_resource type="Script" path="res://authoring/ranged_weapons/reload_scene.gd" id="2_keys"]
+
+[node name="VORAN_Reload" instance=ExtResource("1_source")]
+script = ExtResource("2_keys")
+automatic = false

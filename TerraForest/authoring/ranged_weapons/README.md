@@ -50,6 +50,49 @@ host keeps inventory, ammunition and action timing. See the [provider
 contract](../../docs/PLAYER_VIEWS.md) and [normal activation checks](../../docs/ADDON_WORKFLOW.md#normal-addon-activation).
 No game provider reads this catalog yet.
 
+## Reload trials
+
+**Approved authoring snapshot, 2026-12-31.** The approval covers the
+first-person magazine changes for KORVEN with iron sights and VORAN.
+Both run for 240 frames at 60 Hz with the existing stereo cues. The
+standalone scenes leave the character, equipment and gameplay unchanged.
+
+The [KORVEN iron rifle](KORVEN_Reload.tscn) and [VORAN pistol](VORAN_Reload.tscn)
+each inherit the weapon's approved firing scene. [The scene script](reload_scene.gd)
+builds the [reload keys](reload_action.gd) in memory when the scene
+starts. The player exposes `Handling/KORVEN_Reload` or
+`Handling/VORAN_Reload` in its animation library at runtime.
+The original scenes and the weapon catalog retain the firing actions.
+
+The right hand keeps its grip. The left releases, reaches below the
+frame and returns with a second instance of the source magazine. The
+empty magazine falls away. The replacement seats at frame 133, then
+the support hand clears the base and returns. These are magazine-only
+studies. They omit a slide or charging-handle pull, pouch pickup,
+body rig and ammunition logic.
+
+From `TerraForest`, use the [protected launcher](reload_review.py).
+Run `-play` to check the inherited scene or `-film` to watch a rendered
+copy from the resulting receipt. The `-angles` comparison also needs
+the fitted survivor identified by [the catalog](weapon_hands.json).
+Substitute `voran` for `korven` to check the pistol. Use a completed
+`trial` timestamp to run the NumPy geometry check.
+
+```powershell
+py -3 -B authoring/ranged_weapons/reload_review.py korven-trial --isolated-render
+python -B authoring/ranged_weapons/verify_reload.py $trialTimestamp
+py -3 -B authoring/ranged_weapons/reload_review.py korven-angles --isolated-render
+py -3 -B authoring/ranged_weapons/reload_review.py korven-play --isolated-render
+py -3 -B authoring/ranged_weapons/reload_review.py korven-film --isolated-render
+```
+
+The trial produces a 16-frame overview and captures the real skin
+weights and transforms. The playback check runs the inherited scene
+with its audio cue. Movie encoding uses FFmpeg and ffprobe. Use the
+`-rest` and `-profile` modes twice each to compare the original firing
+action and the reload across 240 samples each. These actions have
+different outputs. See [measurements and remaining checks](../../issues/ranged-hand-rig/README.md#reload-trials).
+
 ## VORAN motion
 
 Open [VORAN_Motion.scn](VORAN_Motion.scn) in Godot 4.7.2 and select
