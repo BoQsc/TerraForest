@@ -22,27 +22,29 @@ dimensions, marker 7200, texture bindings, model definitions and lights.
 Its [review file](next/hollow_yew/review.json) owns the camera and walk points.
 An ordinary above-ground Place needs none of the crypt data.
 
-An author can [test a stock surface and cellar](AUTHORING.md#test-the-standard-blocks-by-themselves)
-before adding any work to the library. Then combine the same two structures
-with a new recipe to check that they can coexist.
+For a new design begin with [scope](AUTHORING.md#choose-checks-for-a-building).
+The [historical surface and cellar comparison](AUTHORING.md#test-the-standard-blocks-by-themselves)
+documents the original multi-site experiment and its optional local adapter.
 
 From the TerraForest directory, use one entry point for all generations.
 
 ```powershell
 py -3 -B addons/addon_places/tools/author.py list
 py -3 -B addons/addon_places/tools/author.py show place.next.hollow_yew
+py -3 -B addons/addon_places/tools/author.py scope place.next.hollow_yew
 py -3 -B addons/addon_places/tools/author.py status place.next.hollow_yew
 py -3 -B addons/addon_places/tools/author.py check
 ```
 
-For a new entry, complete these checks in order.
+Select the relevant checks for each entry. Reuse earlier results for unchanged systems.
 
 | Question | Shared authoring command |
 | --- | --- |
+| Is this a content edit or did the shared runtime change? | [`scope`](AUTHORING.md#choose-checks-for-a-building) |
 | Which checks exist, and what changed since they ran? | [`status`](AUTHORING.md#find-the-last-local-check) |
 | Where does it fit, and did existing routes or water change? | [`survey`](AUTHORING.md#check-where-each-place-can-appear) |
 | Can the real world loader build and restore it? | [`play`](AUTHORING.md#check-a-place-through-the-game-browser) |
-| Did the changed operation become cheaper without losing work? | [`benchmark` and `cost`](AUTHORING.md#repeat-the-same-comparison-on-another-place) |
+| For an engine change, what did the affected operation cost? | [`benchmark` and `cost`](AUTHORING.md#repeat-the-same-comparison-on-another-place) |
 | Which assets and evidence would a world decision cover? | `candidate` and the [site record](next/hollow_yew/README.md) |
 
 Use `--preview` on survey, play or benchmark to inspect the requested steps
@@ -53,7 +55,7 @@ Use [the comparison command](AUTHORING.md#compare-actual-game-captures) to
 check the same camera views against an earlier version and inspect them side
 by side or with a slider. The [travel command](AUTHORING.md#check-gameplay-timings-from-the-same-command)
 finds motion stalls in the recorded game. Use
-[recorded checks](AUTHORING.md#review-with-the-game-systems) to revisit
+[survey receipts](AUTHORING.md#check-where-each-place-can-appear) to revisit
 several seeds without launching another test.
 
 Saving a variant, adding a library row and compiling

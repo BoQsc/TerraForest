@@ -33,7 +33,16 @@ $places = "addons/addon_places/tools/author.py"
 py -3 -B $places check
 py -3 -B $places scope place.next.hollow_yew
 py -3 -B $places capacity place.next.hollow_yew
+py -3 -B $places survey place.next.hollow_yew --recipe island --preview
+py -3 -B $places play place.next.hollow_yew --config installed --preview
 ```
+
+The two previews list proposed checks without launching Godot. Use
+`--config debug` for an unapproved draft in the private runner. A normal
+installed check uses the compiled admission. Use [status](#find-the-last-local-check)
+to find existing results before launching anything. Each launch still needs
+storage admission. The historical private allowance in the runner covers
+Hollow Yew only. It grants no additional storage for a later project.
 
 * **New or edited content on the same runtime** — review the footprint,
   materials, capacity, access and placement across the recipe's seeds.
@@ -290,6 +299,12 @@ Release evidence still needs complete paired runs and review of the
 images and gameplay. A successful command cannot enable spawning.
 
 ## Review with the game systems
+
+For a current Place use [survey](#choose-checks-for-a-building) and the
+[game browser](#check-a-place-through-the-game-browser). The following
+`verify` examples reproduce the historical kiosk and cellar experiment.
+They require the optional local banks adapter from that experiment. The
+ordinary workflow has no dependency on that private build.
 
 Start with existing evidence when the inputs have not changed. This command
 checks Hollow Yew together with the two small test buildings on every seed

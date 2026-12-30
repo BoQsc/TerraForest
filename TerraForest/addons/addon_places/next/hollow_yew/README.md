@@ -26,17 +26,17 @@ TerraForest directory.
 $places = "addons/addon_places/tools/author.py"
 py -3 -B $places show place.next.hollow_yew
 py -3 -B $places check
-py -3 -B $places verify place.next.hollow_yew --all-seeds --kiosk --cellar --recorded
+py -3 -B $places scope place.next.hollow_yew
+py -3 -B $places status place.next.hollow_yew --recipe island --seed 1703
+py -3 -B $places survey place.next.hollow_yew --recipe island --preview
+py -3 -B $places play place.next.hollow_yew --config installed --preview
 ```
 
-The last command [checks saved evidence](../../AUTHORING.md#review-with-the-game-systems)
-for all three seeds. For a fresh test on one seed use
-`py -3 -B $places verify place.next.hollow_yew --seed 1703 --kiosk --cellar`.
-A fresh test needs storage admission and a matching private native build.
-It also runs the [shared roadside check](../../AUTHORING.md#check-a-street-before-entering-the-game).
-It verifies a generated lot and native publication in memory. Reproducing
-the full seed-1703 expedition and its real player walk requires the
-[separate populated-world checks](../../../../issues/building-expansion/hollow_yew/NATIVE.md#reproduce-the-bank-review).
+These commands read existing inputs and outline the checks. See
+[the installed results](../../../../issues/building-expansion/hollow_yew/PLAY.md#installed-development-world)
+for the ordinary island walk. The earlier [stock fixtures](../../AUTHORING.md#review-with-the-game-systems)
+and [expedition](../../../../issues/building-expansion/hollow_yew/NATIVE.md#reproduce-the-bank-review)
+describe the optional historical adapter.
 
 For frame pacing, [read the two-way road checks](../../AUTHORING.md#check-gameplay-timings-from-the-same-command).
 The [field record](../../../../issues/building-expansion/hollow_yew/NATIVE.md#gameplay-cost-on-the-road)

@@ -609,7 +609,8 @@ def analyze(meta, rows):
     return result
 
 
-def read_run(folder):
+def read_samples(folder):
+    """Check capture bytes and shape. A comparison also needs the owning receipt."""
     def owned_bytes(name):
         path = folder/name
         if path.is_file():
@@ -636,6 +637,11 @@ def read_run(folder):
     size = len(meta['columns'])
     if len(data) != meta['frames'] * size * 8:
         raise ValueError('Trace shape mismatch')
+    return meta, list(struct.iter_unpack('<'+'d'*size, data))
+
+
+def read_run(folder):
+    meta, rows = read_samples(folder)
     receipt = json.loads((folder/'run.json').read_text())
     # Reanalysis must not turn a failed engine run into a valid capture merely
     # because its timing file was flushed before the cleanup error occurred.
@@ -648,7 +654,7 @@ def read_run(folder):
         meta['failures'].append('Profiling isolation failed: overlapping engine or unavailable ownership telemetry')
     if receipt.get('jobs_after') and not (slot.get('exclusive') and slot.get('qualified')):
         meta['failures'].append('Another render/build job active at completion')
-    return meta, list(struct.iter_unpack('<'+'d'*size, data))
+    return meta, rows
 
 
 def main():

@@ -20,6 +20,7 @@ from run import ROOT, parse_args
 from cache_retention import finalize_cache
 from resource_limits import ResourceMonitor, require_free_space
 from development_storage import admit, register_worlds, LIMITS
+import places_review_storage
 from maintain_homestead_captures import fixed_simulation_check, gait_frame_check, vehicle_view_check
 
 
@@ -83,6 +84,8 @@ def infected_civilian_check(command):
 
 
 def loading_experiment_limits(command):
+    if places_review_storage.review_bytes(command):
+        return places_review_storage.limits()
     if infected_civilian_check(command):
         if any(mode in command for mode in AXE_MODES):
             # Existing block_capacity/terrain survey only. No axe scratch allocation.
@@ -684,6 +687,8 @@ def survivor_study_bake(command):
 
 
 def planned_report_bytes(command):
+    if places_review_storage.review_bytes(command):
+        return places_review_storage.review_bytes(command)
     if places_workshop_bytes(command):
         return places_workshop_bytes(command)
     if infected_civilian_check(command):
@@ -1170,6 +1175,12 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                 if mouse_log_check(command) or in_memory_cover_check(command) or ("--headless" in command and any(test in command for test in PLAYER_LOG_CHECKS)):
                     world_bytes = 0
                 extra = {"scratch_bytes": 17 * 2**20} if "--blackridge-store-check" in command else {}
+                if places_review_storage.claimed(command):
+                    review = places_review_storage.request(command)
+                    if not review or review["report"] != folder:
+                        raise ValueError("Invalid Places integration request")
+                    world_bytes = review["world_bytes"]
+                    extra["scratch_bytes"] = review["scratch_bytes"]
                 if "res://tests/infected_civilian.gd" in command:
                     if not infected_civilian_check(command):
                         raise ValueError("Infected civilian requires one isolated temporary mode")
@@ -1232,8 +1243,11 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                 result['preflight_seconds'] = time.monotonic() - started
                 started = time.monotonic()  # Slot/admission waits are not engine startup timing.
                 result['engine_started_unix_s'] = time.time()
+                child_options = {}
+                if places_review_storage.claimed(command):
+                    child_options["env"] = places_review_storage.environment(command, folder)
                 return godot_process.start(command, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT,
-                                           isolated_render=isolated_render)
+                                           isolated_render=isolated_render, **child_options)
             process = launch(spawn) if launch is not None else spawn()
             result["pid"] = process.pid
             result["private_desktop"] = getattr(process, "private_desktop", False) is True
@@ -1299,7 +1313,12 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
         result['world_budget_registry_error'] = str(error)
         result['passed'] = False
     try:
-        result["cache_retention"] = finalize_cache(command, result["passed"])
+        if places_review_storage.claimed(command):
+            # The runner has its own APPDATA tree. Retain every private cache
+            # with that profile, outside the user's temporary-cache registry.
+            result["cache_retention"] = {"managed": False, "reason": "Private Places profile retained"}
+        else:
+            result["cache_retention"] = finalize_cache(command, result["passed"])
     except (OSError, ValueError) as error:
         result["cache_retention"] = {"error": str(error), "retained": True}
     return result

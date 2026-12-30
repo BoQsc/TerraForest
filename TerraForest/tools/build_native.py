@@ -1,5 +1,6 @@
 """Incremental native builds with one pinned godot-cpp Dictionary lifetime repair."""
 from pathlib import Path
+from types import SimpleNamespace
 from contextlib import contextmanager
 import argparse
 import hashlib
@@ -77,10 +78,10 @@ def dictionary_binding(sdk, target, compiler, flags, env, lock_hash):
                     object_sha256=digest(obj),compiled=compiled)
 
 
-def build(target, addon_name='world_runtime', check_only=False):
+def build_plan(target, addon_name, info):
+    """Use one ABI, source selection and dependency key for staging and installation."""
     if addon_name == 'vehicle_runtime': addon_name = 'tf_vehicles'
     binary_name = 'vehicle_runtime' if addon_name == 'tf_vehicles' else addon_name
-    info=bootstrap()
     sdk=Path(info['godot_cpp'])/'godot-cpp'
     metadata=json.loads((sdk/'BUILD_INFO.json').read_text())
     expected={'api_version':'4.7','godot_cpp_sha':LOCK['godot_cpp_commit'],'variant':'windows-x86_64-zig','compiler':'zig-0.16.0','platform':'windows','arch':'x86_64','precision':'single'}
@@ -101,8 +102,6 @@ def build(target, addon_name='world_runtime', check_only=False):
     env=os.environ.copy()
     env['ZIG_GLOBAL_CACHE_DIR']=str(CACHE/'zig-global-cache')
     env['ZIG_LOCAL_CACHE_DIR']=str(ROOT/'.build/zig-local-cache')
-    state_path=work/'state.json'
-    state=json.loads(state_path.read_text()) if state_path.exists() else {}
     system_libs=['-luser32','-lcomctl32'] if addon_name=='tf_runtime' else []
     fingerprint=hashlib.sha256((info['lock_sha256']+json.dumps(flags+system_libs)+digest(library)).encode())
     shared_headers = [ROOT/'addons'/name for name in SHARED_HEADERS.get(addon_name, ())]
@@ -116,6 +115,27 @@ def build(target, addon_name='world_runtime', check_only=False):
                 for source in sources}
     report_name=f'native_build_{target}.json' if addon_name=='world_runtime' else f'{addon_name}_build_{target}.json'
     report_path=ROOT/'reports'/report_name
+    return SimpleNamespace(target=target, addon=addon_name, info=info, sdk=sdk, metadata=metadata,
+                           work=work, output=output, report=report_path, library=library, compiler=compiler,
+                           flags=flags, env=env, system_libs=system_libs, sources=sources,
+                           signatures=signatures)
+
+
+def link_plan(plan, objects, binding, output, log):
+    # Resolve the complete Dictionary TU before archive extraction so the
+    # defective prebuilt Dictionary object is not linked into this DLL.
+    run_logged(plan.compiler+['-shared',*map(str,objects),str(binding),str(plan.library),
+                              *plan.system_libs,'-Wl,--no-undefined','-o',str(output)],plan.env,log)
+
+
+def build(target, addon_name='world_runtime', check_only=False):
+    plan=build_plan(target,addon_name,bootstrap())
+    addon_name,info,sdk,metadata=plan.addon,plan.info,plan.sdk,plan.metadata
+    work,output,report_path=plan.work,plan.output,plan.report
+    library,compiler,flags,env=plan.library,plan.compiler,plan.flags,plan.env
+    sources,signatures=plan.sources,plan.signatures
+    state_path=work/'state.json'
+    state=json.loads(state_path.read_text()) if state_path.exists() else {}
     if check_only:
         if not output.is_file() or not report_path.is_file():
             return False
@@ -144,9 +164,7 @@ def build(target, addon_name='world_runtime', check_only=False):
     if linked:
         pending=work/(addon_name+'.pending.dll')
         print('Linking extension against prebuilt:',library.name,flush=True)
-        # Resolve the complete Dictionary TU before archive extraction so the
-        # defective prebuilt Dictionary object is not linked into this DLL.
-        run_logged(compiler+['-shared',*map(str,objects),str(binding),str(library),*system_libs,'-Wl,--no-undefined','-o',str(pending)],env,work/'link.log')
+        link_plan(plan,objects,binding,pending,work/'link.log')
         pending.replace(output)
     records['link']=signature
     state_path.write_text(json.dumps(records,indent=2))
