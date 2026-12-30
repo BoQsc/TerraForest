@@ -206,6 +206,10 @@ func run()->void:
  if native_lakes and not game.terrain.backend.initial_lakes_result.get("ok",false):print("OFFLINE_LAKE_DATA_FAILED ",game.terrain.backend.initial_lakes_result);game.free();quit(1);return
  if not reopen and generator==38:
   if not game.ecosystem.configure_shores(game.terrain.backend.native.shore_habitat_program()):print("SHORE_HABITAT_CONFIGURATION_FAILED");game.free();quit(1);return
+ if not reopen and prepared.has("placed_sites"):
+  var place_groves:=preload("res://addons/addon_places/runtime/registry.gd").grove_regions(prepared)
+  if not place_groves.is_empty() and not game.ecosystem.configure_groves(place_groves):
+   print("PLACE_GROVES_REJECTED");game.free();quit(1);return
  progress("Loading water sources")
  if not await wait_until(func():return game.lakes.statistics().ready==game.lakes.statistics().lakes and not game.lakes.capture_snapshot().is_empty(),120):print("GENERATED_WATER_BAKE_FAILED ",game.lakes.statistics());game.free();quit(1);return
  if not qualification:

@@ -171,6 +171,22 @@ For planted sites, extend [planting.gd](tools/planting.gd) in the place folder. 
 
 A custom ground finish supplies `place_ground` with a `plot_` uniform prefix. Keep work outside the plot to an early return. The first layer keeps its original shader text. Additional layers receive independent function and uniform names. Avoid helper globals outside this interface. The winding trail uses the approach exit as its reference. Regrade the actual density field before adjusting its appearance. For a graded street connection use [place_verge](runtime/roadside.gdshaderinc) to blend turf over the wider support. Supply local X and Z in metres, the approach end plus the survey setback of 19 m, the drive half-width and a small surface variation. Keep the pavement mask and the access check active.
 
+### Woodland around a Place
+
+Start with [Alder Run](next/alder_run/README.md#woodland) for a working yard with a clear approach. Use two layers. Low plants and a ground finish follow the saved marker when the Place loads. A mature grove influences the world's native trees when the site is first placed. Those trees use the ordinary scatter, visibility, felling and persistence systems.
+
+1. In the Place folder, put the `landscape` object in [landscaping.json](next/alder_run/landscaping.json). Choose unambiguous anchors and allow enough vertical clearance in `bounds` for uneven ground. Extend [kits/woodland.gd](kits/woodland.gd) in `planting.gd`. Seed the generator and clear both exclusion lists at the start of `_plan()`. Call `keep_open` on doors, paving, the vehicle bay and the full approach before placing any `copse` clusters or `seam` strips. A shrubs-only exclusion still allows grass and ferns. These rectangles govern low planting only.
+2. Add optional `groves` as unique integer `[local X, local Z, radius]` circles in metres. Centres must be within ±96 m and radii within 4–64 m. Leave the surveyed approach clear. Check the working space and reserved volumes separately. The compiler budgets 32 circles across the full catalogue. The registry rotates centres about the same half-cell pivot as the blocks and skips off-map centres. Use groups with an irregular outline. The outer four metres taper off. The density setting, custom biome fields, shore habitat and ordinary clearance tests still apply.
+3. Bake with [compile_sheet(home)](tools/bake_planting.gd) in a protected studio check. Pass the resource directory with its trailing slash. The compiler checks a repeated bake against native contacts and bounds, then verifies the saved sheet. The example command below rebakes Alder Run. Use the same compiler in other Place studios. Edit `ground.gdshaderinc` only if a finish is needed.
+
+```powershell
+py -3 -B tools/run_godot_check.py places_studio --timeout 100 --require "PLACES STUDIO PASS" --headless -- --planting
+```
+
+For an admitted site, keep the current island as a control. With storage approval for one matched private world, run `author.py integrate <id> recreate --config landscape --source <control>`. This previews the next revision of the site and index privately. Follow it with `interact` and `resume` using each successful receipt as the next source. Keep camera positions unchanged. If a second island is now Last World, use `resume --config installed --snapshot --source <inspection>` on the original before promotion. It requires the unchanged private save from a successful installed or landscape inspection and verifies the digest again on exit. Inspect the canopy from above and check the entrance and work areas at player height. Check both the saved circles and the live tree counts. An older save with no circles can show the new undergrowth while retaining its old canopy.
+
+For admission copy the same landscape object into the authoring recipe, increment the revision once, rebuild the bindings and compare them to the preview. Follow the normal scope and admission steps. Further sites using this vocabulary need no new engine dispatch, native class or save format. See the [Alder Run evidence](../../issues/places-library/ALDER_RUN_WOODS.md) for a worked example.
+
 ### Give double doors a working hinge
 
 Use one centred mesh for each pair. The model's X axis runs across the

@@ -9,11 +9,12 @@ import recipes
 # The generated index and per-site scripts belong to the content side.
 # Keep the groups explicit so an unrelated tool or UI change does not
 # invalidate successful reader tests for every building.
-NATIVE = ("world_runtime", "structures", "volumetric_terrain", "player_runtime")
+NATIVE = ("world_runtime", "structures", "volumetric_terrain", "player_runtime", "vegetation_runtime")
 SHARED = {
     "generation": ("world_runtime/custom_world_plan.gd", "world_runtime/world_generation_plan.gd",
                    "world_runtime/generate_world_task.gd", "world_runtime/world_recipe.gd",
-                   "world_runtime/survey_cache.gd", "addon_places/runtime/registry.gd"),
+                   "world_runtime/survey_cache.gd", "addon_places/runtime/registry.gd",
+                   "world_ecosystem/world_ecosystem.gd"),
     "models": ("world_runtime/world_services.gd", "structures/structures_world.gd",
                "structures/shape_catalog.gd", "house_lights/catalog.gd", "addon_places/runtime/recipe.gd"),
     "materials": ("structures/textures/arrays/terraforest.res", "structures/textures/arrays/original.res",
@@ -26,6 +27,7 @@ SHARED = {
 }
 AFFECTED = {
     "generation": "Compare the changed planner and resulting world data.",
+    "vegetation_runtime": "Check saved grove packets, tree identity, clearance and native vegetation work.",
     "models": "Compare object registration, placement and light selection.",
     "materials": "Verify palette IDs, appearance on existing buildings and affected rendering.",
     "saves": "Check old-world round trips and the changed save path.",

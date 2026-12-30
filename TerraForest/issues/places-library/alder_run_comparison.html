@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: 0BSD -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alder Run · Woodland review</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:clamp(16px,3vw,56px);background:#101715;color:#ece9d9;font:16px/1.5 system-ui,sans-serif;max-width:2050px}
+header,nav,.top,.captions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+small,b{font-size:.77rem;letter-spacing:.14em;text-transform:uppercase;color:#b6cfb7}h1{font:normal clamp(30px,4vw,60px)/1.08 Georgia,serif;margin:12px 0}
+p,footer{margin:0;color:#aab8af}footer{font-size:14px;border-top:1px solid #39483e;padding:20px 0}main{margin:30px 0}
+nav{justify-content:flex-start;gap:6px}button,a{color:inherit;text-decoration:none}
+button{font:inherit;border:1px solid #4d5d53;border-radius:4px;padding:.42rem .85rem;background:transparent;cursor:pointer}
+button:hover,a:hover{text-decoration:underline}button[aria-pressed=true]{color:#102318;background:#c0d8bd;border-color:#c0d8bd}
+.captions{margin:20px 0 8px;display:grid;grid-template-columns:1fr 1fr}.captions a{font-size:.92rem;color:#c5d0c7}
+.captions a:last-child{text-align:right}b{color:#ebc185;margin-right:8px}.captions a:last-child b{color:#b7d9bb}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;position:relative;background:#161f1c}
+img{display:block;width:100%;aspect-ratio:16/9}.split{display:block}.split img+img{position:absolute;inset:0;clip-path:inset(0 0 0 var(--at))}
+.split:after{content:"";position:absolute;inset:0 auto 0 var(--at);width:2px;background:#fff;pointer-events:none}
+input{display:none}.split input{display:block;position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+.split:focus-within{outline:2px solid #ecb679}#text{margin-top:14px;color:#dedbc9}.top{border-top:1px solid #39483e;padding-top:20px}
+@media(max-width:700px){.pair:not(.split){grid-template-columns:1fr}.captions a{font-size:.76rem}body{font-size:14px}}
+</style>
+<header><div><small>TerraForest &nbsp; / &nbsp; Places &nbsp; / &nbsp; 7201</small><h1>Alder Run Forestry Depot</h1>
+<p>Inhabited Island · Seed 1703 · Terrain 38</p></div><small>Godot gameplay · 1920 × 1080</small></header>
+<main>
+<div class="top"><nav aria-label="View" id="views"></nav><nav aria-label="Layout"><button id="side" aria-pressed="true">Side by side</button><button id="wipe" aria-pressed="false">Drag to compare</button></nav></div>
+<div class="captions"><a id="left" target="_blank" rel="noopener"><b>Before</b>Open original ↗</a><a id="right" target="_blank" rel="noopener"><b>After</b>Open original ↗</a></div>
+<div class="pair" id="pair" style="--at:50%"><img id="a" alt=""><img id="b" alt=""><input type="range" min="0" max="100" value="50" aria-label="Reveal original view"></div>
+<p id="text" aria-live="polite"></p>
+</main>
+<footer>Matching game cameras and placement. Both frames are unedited local captures. The game clock, movement and HUD counters can vary. The two saves share a seed and terrain layout. Choose either original for a full-resolution view.</footer>
+<script>
+const data=[
+ ["yard","Entrance","Look past the loading fence, between the shed and the lookout. The working centre and the view of dispatch stay open."],
+ ["district","Woodland","Compare the two flanks and the stand behind the lookout. The depot stays open toward the road."],
+ ["plan","Yard overhead","The wheel tracks lead up to the gate. Gravel now follows the work areas, leaving space for plants behind the shed."],
+ ["stairs","Stairs","The steel stair and lower landings retain their original clearance."],
+ ["stock","Timber","The pull-in between the log bunks and the saw shed is reserved for a future forestry vehicle."],
+ ["tower","Lookout","The upper walk sits twelve metres above the yard."],
+ ["office","Dispatch","Low planting along the porch protects the view of the entrance and sign."]];
+const byId=id=>document.getElementById(id);
+const base="../../reports/places_integration/",before="20261230T214840261122Z",after="20261230T215030743180Z";
+const buttons=data.map(([key,name,detail])=>{
+ const button=document.createElement("button");button.textContent=name;button.onclick=()=>{
+  for(const other of buttons) other.setAttribute("aria-pressed",String(other===button));
+  byId("a").src=byId("left").href=base+before+"/"+key+".jpg";
+  byId("b").src=byId("right").href=base+after+"/"+key+".jpg";
+  byId("a").alt=name+" before";byId("b").alt=name+" after";byId("text").textContent=detail;
+  location.hash=key;
+ };byId("views").appendChild(button);return button;
+});
+function show(){buttons[Math.max(0,data.findIndex(r=>r[0]===location.hash.slice(1)))].click()}
+window.onhashchange=show;show();
+for(const id of ["side","wipe"]) byId(id).onclick=()=>{
+ byId("pair").classList.toggle("split",id==="wipe");
+ for(const v of ["side","wipe"])byId(v).setAttribute("aria-pressed",String(v===id));
+};
+document.querySelector("input").oninput=e=>byId("pair").style.setProperty("--at",e.target.value+"%");
+</script>
+</html>

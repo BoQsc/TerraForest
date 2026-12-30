@@ -48,6 +48,27 @@ static func lots(plan:Dictionary,entries:Array=Index.ENTRIES) -> Array:
 			if plan.placed_sites.has(row.id):out.append(row.site.lot(plan.placed_sites[row.id]))
 	return out
 
+# Transform authored woodland circles once, during generation only. The native
+# ecosystem keeps its ordinary candidate grid, masks, harvest IDs and save data.
+static func grove_regions(plan:Dictionary,entries:Array=Index.ENTRIES) -> PackedVector3Array:
+	var regions:=PackedVector3Array()
+	var lots_by_id:Dictionary=plan.get("placed_sites",{})
+	for row:Dictionary in entries:
+		if not row.site.ENABLED or not row.landscape or not lots_by_id.has(row.id):continue
+		var placement:Dictionary=lots_by_id[row.id]
+		var circles:Array=row.site.DATA.landscape.get("groves",[])
+		# Use the same half-cell rotation pivot as the gate and placed blocks.
+		var turn:=Basis(Vector3.UP,-placement.rotation*PI*.5)
+		var pivot:=Vector3(.5,0,.5)
+		for circle:Array in circles:
+			var point:Vector3=Vector3(placement.origin)+pivot+turn*(Vector3(circle[0],0,circle[1])-pivot)
+			point=point.round()
+			# Native scatter owns centres inside the playable region. Never move
+			# an off-map group to an unrelated position at the world boundary.
+			if point.x<2 or point.x>1998 or point.z<2 or point.z>1998:continue
+			regions.append(Vector3(point.x,circle[2],point.z))
+	return regions
+
 static func register_models(structures:Node3D) -> bool:
 	for row:Dictionary in Index.ENTRIES:
 		if not row.site.ENABLED or not row.props:continue

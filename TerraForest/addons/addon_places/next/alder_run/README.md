@@ -1,6 +1,6 @@
 # Alder Run Forestry Depot
 
-**Next generation · Direction C, Lookout Yard · Development revision 4**
+**Next generation · Direction C, Lookout Yard · Development revision 5**
 
 Place ID `place.next.alder_run` uses marker 7201 on eligible lots in new
 development worlds. On Inhabited Island 1703, terrain 38, the entrance is
@@ -15,6 +15,24 @@ and perimeter walk 12 m above the yard. The shed has banded lumber,
 an idle saw with feed rollers, and a short flight of loading steps. There
 are three loaded log bunks and one loose sawlog. Dispatch has a tally board,
 a waiting bench and separate office and manager finishes.
+
+## Woodland
+
+The grove behind the tower and two flanking stands frame the mill without
+closing its road entrance. The track has paired wheel marks, worn gravel
+at the loading areas and a broken edge of ferns, grass and hazel. The
+depot, four flights of stairs, reserved bay and map position are unchanged.
+
+[landscaping.json](landscaping.json) supplies the landscape recipe for
+[author.py](author.py). [planting.gd](planting.gd) uses the shared
+[woodland kit](../../AUTHORING.md#woodland-around-a-place). Rebake
+`planting.res` with the protected `--planting` check when roots change.
+The ground finish follows the live terrain and respects roads. The native
+groves are stored at creation. Earlier depots get the ground finish and
+low plants without adding grove records to those saves.
+
+See the [in-game comparison](../../../../issues/places-library/ALDER_RUN_WOODS.md)
+for the private island pair, scope and measured work.
 
 ## Future vehicle
 
@@ -76,7 +94,7 @@ catalogue supports the depot objects.
 
 TerraForest contributors, 30 December 2026. AI-assisted original work.
 Code and generated binding scripts are 0BSD. Original authoring data,
-concept brief, assembly layout and geometry are contributed under CC0-1.0 to
+concept brief, planting coordinates, assembly layout and geometry are contributed under CC0-1.0 to
 the extent rights are held. [Wood sources and material terms](../../kits/README.md#art-source-and-terms)
 cover the embedded stock texture. Existing assets keep their original terms.
 The selected concept image is a design reference outside the game assets.

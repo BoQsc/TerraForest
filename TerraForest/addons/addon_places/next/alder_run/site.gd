@@ -11,16 +11,17 @@ const PROFILE = [
 ]
 const DATA = {
 	"id":"place.next.alder_run",
-	"revision":4,
+	"revision":5,
 	"marker":7201,
 	"label":"Alder Run Forestry Depot",
 	"description":"Follow the loading apron past the saw shed to dispatch and the lookout stairs.",
 	"minimum_generator":29,
 	"models":["sawlog","log_bunk","board_pack","stair_side","guard","leg","sash_1","sash_2","pendant","fork_post","sign","tally","bandsaw","mast","bench","desk","rim","yard_fence","cross_brace","jamb","head"],
 	"materials":{"iron":["expansion",5],"zinc":["expansion",5],"strap":["yard",6],"paint":["expansion",5]},
+	"landscape":{"anchors":["sash_2","guard"],"min_distance":12,"bounds":[-31,-4,-26,62,8,61],"trail":false,"finish":true,"groves":[[-40,-3,20],[40,-2,19],[-6,-43,30]]},
 	"key":"alder_run",
 	"file":"res://addons/addon_places/next/alder_run/building.tres",
-	"digest":"e369a4b81c711d8d3554c6ba79a7cf6871e2a65e215c57f948fef7a0959d32ce",
+	"digest":"88af4e74cd2850c9741cbc9599e695f0fce478f4b58911f146737473574e9452",
 }
 
 static func asset() -> Resource:

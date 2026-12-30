@@ -25,7 +25,7 @@ def planned(command):
     folder = Path(args[3].split("=", 1)[1])
     if folder.parent != REPORTS or not re.fullmatch(r"\d{8}T\d{12}Z", folder.name):
         return 0
-    if "--headless" in engine and len(args)==5 and args[4] in ("--bake", "--check"):
+    if "--headless" in engine and len(args)==5 and args[4] in ("--bake", "--check", "--planting"):
         return 192 * 1024
     if "--windowed" in engine and args[4:] == ["--views","--isolated-render"]:
         return 3 * 2**20
@@ -45,6 +45,6 @@ def limits():
 def reserve(command):
     size = planned(command)
     if not size:
-        raise ValueError("Expected Alder Run studio --bake, --check or isolated --views or --view=NAME")
+        raise ValueError("Expected Alder Run studio --bake, --planting, --check or isolated --views or --view=NAME")
     with scan_session():
         admit(ROOT, report_bytes=size, world_bytes=0, scratch_bytes=0, limits=limits())

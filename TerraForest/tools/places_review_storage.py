@@ -33,7 +33,7 @@ def totals():
 # Scoped 30 December development review. Count all lifecycle growth against
 # the approved starting totals, including worlds inside private profiles.
 _DEFAULT = (REPORT_LIMIT, FIXTURE_LIMIT, 57959237+256*M)
-_ALDER = (68378153+24*M, 2196743815+640*M, 57959237+203206637+144*M)
+_ALDER = (68378153+24*M, 2196743815+640*M, 57959237+203206637+208*M)
 _review = ContextVar("places_review_limits", default=_DEFAULT)
 
 
@@ -41,7 +41,7 @@ _review = ContextVar("places_review_limits", default=_DEFAULT)
 def allowance(identity, mode):
     selected = identity == "place.next.alder_run" and mode in {
         "survey", "plan", "contacts", "validate", "generate", "inspect",
-        "interact", "switch", "resume", "create"}
+        "interact", "switch", "resume", "create", "recreate"}
     token = _review.set(_ALDER if selected else _DEFAULT)
     try:
         yield

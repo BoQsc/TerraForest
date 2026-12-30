@@ -180,9 +180,11 @@ func run(owner:SceneTree, options:Dictionary) -> void:
 # an arrival photo or writing a new generation of the active terrain index.
 # The separate browser visit verifies Last World and the addon selection.
 func snapshot_route(slot:String)->void:
-	if not check(render and request.mode=="travel" and request.created_with_site
-			and request.has("read_only_world") and OS.get_cmdline_user_args().has("--isolated-render"),
-			"read-only camera trip"):return
+	var visit:bool=request.mode=="inspect" and not render
+	var stills:bool=request.mode=="resume" and request.config=="installed"
+	var trip:bool=(request.mode=="travel" or stills) and render and OS.get_cmdline_user_args().has("--isolated-render")
+	if not check((visit or trip) and request.created_with_site and request.has("read_only_world"),
+			"read-only inspection or camera trip"):return
 	Session.set_arguments(PackedStringArray(["--world-slot="+slot,"--snapshot-readonly","--temporary",
 			"--no-derived-cache","--no-audio","--ground-cover","--gameplay-construction",
 			"--actors","--vehicle-fleet"]),true)
@@ -357,7 +359,18 @@ func inspect() -> void:
 		report.road_access=grounds.road_access
 		report.roots=grounds.placed
 		report.plot_max_us=grounds.max_update_usec
+		report.plant_work={"setup_us":grounds.setup_usec,"batches":grounds.checks,
+				"requests_us":grounds.request_usec,"workers_us":grounds.worker_usec,
+				"surface_us":grounds.surface_usec,"publish_us":grounds.publish_usec,
+				"max_callback_us":grounds.max_callback_usec}
 	stage("resident")
+	if request.mode in ["inspect","resume","interact","recreate"]:
+		record_woodland()
+		if request.mode in ["inspect","interact"] and not entry.site.DATA.get("landscape",{}).get("groves",[]).is_empty():
+			var audit:Dictionary=preload("grove_audit.gd").inspect(game)
+			if not check(not audit.is_empty(),"groves must preserve wild tree IDs and positions"):return
+			report.grove_audit=audit
+			print("PLACES GROVE AUDIT ",audit.wild," wild, ",audit.added.size()," added ",audit.us)
 	if request.has("expected_open") and not verify_hinges():return
 	if request.has("removed") and not preload("asset_actions.gd").restored(self,request.removed):return
 	if request.mode in ["interact","damage"]:
@@ -373,6 +386,30 @@ func inspect() -> void:
 	elif render and request.mode in ["create","recreate","resume"]:
 		await pictures()
 		if report.road_access and entry.site.DATA.landscape.trail:await preload("approach_audit.gd").installed(self)
+
+# Read the published native tree owners after paging. This is diagnostic work
+# outside creation, movement and capture. The actual forest owns every trunk.
+func record_woodland()->void:
+	var region:PackedByteArray=game.ecosystem._scatter().capture_storage_snapshot()
+	var count:int=region.decode_u32(4)
+	var circles:=[]
+	for i in count:
+		var at:=8+i*12
+		circles.append([region.decode_u32(at),region.decode_u32(at+4),region.decode_u32(at+8)])
+	var inverse:=site_frame.affine_inverse()
+	var local:={}
+	var nearby:=0
+	var window:=AABB(site_frame.origin-Vector3(65,64,65),Vector3(130,128,130))
+	for key:Vector2i in game.ecosystem._sample_keys(window):
+		var owner:Dictionary=game.ecosystem._samples[key]
+		for i in owner.active.size():
+			var p:Vector3=inverse*owner.active_transforms[i].origin
+			if maxf(absf(p.x),absf(p.z))>64:continue
+			local[str(owner.active[i])]=[snappedf(p.x,.01),snappedf(p.z,.01)]
+			if maxf(absf(p.x),absf(p.z))<=36:nearby+=1
+	report.woodland={"groves":circles,"bytes":region.size(),"nearby":nearby,"trees":local,
+			"snapshot":Survey.digest(region).hex_encode()}
+	print("PLACES WOODLAND ",circles," trees within 36 m square radius ",nearby)
 
 func verify_hinges() -> bool:
 	var poses:={}

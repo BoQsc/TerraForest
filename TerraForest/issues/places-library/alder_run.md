@@ -1,6 +1,6 @@
 # Alder Run · Lookout Yard
 
-**30 December 2026 · Next generation · Revision 4 accepted for development**
+**30 December 2026 · Next generation · Revision 5 enabled in development**
 
 The player chose direction C and requested reusable tower stairs, wood
 stock and a future vehicle note. [Location source and reproduction steps](../../addons/addon_places/next/alder_run/README.md)
@@ -10,6 +10,14 @@ catalogue through the existing native structures pipeline. The editor index
 keeps workshop copying disabled until its stock catalogue has these
 objects. The [development decision](ALDER_RUN_DEVELOPMENT.md) enables
 the site for new worlds. The truck bay stays empty.
+
+## Woodland in the game
+
+[Revision 5](ALDER_RUN_WOODS.md) adds native groves, a broken shrub and
+fern border and a worked gravel entrance. [Compare the live game views](alder_run_comparison.html)
+from the same seven cameras on two private copies of island seed 1703.
+The [woodland authoring steps](../../addons/addon_places/AUTHORING.md#woodland-around-a-place)
+apply to other sites.
 
 ## Visual review
 

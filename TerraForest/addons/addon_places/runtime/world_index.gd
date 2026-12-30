@@ -8,5 +8,5 @@ const ENABLED = SITE_7200.ENABLED or SITE_7201.ENABLED
 const DETAILS = SITE_7200.ENABLED
 const ENTRIES = [
 	{"key":"hollow_yew","id":"place.next.hollow_yew","generator":29,"marker":7200,"label":"Hollow Yew","props":true,"landscape":true,"finish":true,"site":SITE_7200},
-	{"key":"alder_run","id":"place.next.alder_run","generator":29,"marker":7201,"label":"Alder Run Forestry Depot","props":true,"landscape":false,"finish":false,"site":SITE_7201},
+	{"key":"alder_run","id":"place.next.alder_run","generator":29,"marker":7201,"label":"Alder Run Forestry Depot","props":true,"landscape":true,"finish":true,"site":SITE_7201},
 ]

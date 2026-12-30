@@ -58,6 +58,29 @@ use the wood atlas and the existing metal finishes. The atlas is embedded
 once per baked catalogue. Share the catalogue or extract a common resource
 before admitting another copy of the same stock.
 
+## Woodland edges
+
+[Woodland](woodland.gd) is an offline extension of the shared planting
+author. Begin with [the Alder Run layout](../next/alder_run/planting.gd).
+Use the same frame and metre units as the blocks. Reset the random seed,
+`clearings` and `canopy_gaps` at the start of every `_plan()`.
+
+* `keep_open(x0,z0,x1,z1)` excludes individual roots inside a rectangle.
+  Pad the building outline by the width of overhanging leaves. Include
+  unloading spaces and future vehicle reservations.
+* Pass `true` as a fifth argument to block only woody growth. Use this
+  at signs, windows and across long sightlines.
+* `copse(x,z,radius,stems,height)` scatters woody bushes around a taller
+  core and interleaves ferns. Height is a scale, with a native maximum of
+  4. Keep the requested height below 3.7 to leave room for variation.
+* `seam(a,b,width,groups,height)` breaks up straight edges with staggered
+  tufts. The endpoints are local X/Z vectors. Leave gaps at thresholds.
+
+The existing contact reader handles at most 2,048 proposed plants per
+sheet. Each woodland root gets a 3 m vertical search either side of the
+grade. Widen the refresh bounds for these probes. Use the separate
+[grove recipe](../AUTHORING.md#woodland-around-a-place) for mature trees.
+
 ## Art source and terms
 
 TerraForest contributors, 30 December 2026. Original code is 0BSD.

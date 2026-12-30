@@ -195,12 +195,13 @@ def design():
 
 def outputs():
     site,path=design()
-    recipe = {"schema":1,"license":"CC0-1.0","id":"place.next.alder_run","revision":4,
+    recipe = {"schema":1,"license":"CC0-1.0","id":"place.next.alder_run","revision":5,
               "marker":7201,"label":"Alder Run Forestry Depot",
               "description":"Follow the loading apron past the saw shed to dispatch and the lookout stairs.",
               "minimum_generator":29,"terrain":{"pad":[-16,12,0,22,12,6],"approach":[10,20,0,3,8,6]},
               "models":MODELS,"materials":{"iron":["expansion",5],"zinc":["expansion",5],"strap":["yard",6],"paint":["expansion",5]},
               "lights":[["pendant",[0,-.22,0],"ffb667",1.4,5.2,False]]}
+    recipe["landscape"] = json.loads((HOME / "landscaping.json").read_bytes())
     walk=[[0,0,10],[0,0,3],[6,0,0],[7.35,0,-3.6],[7.65,0,-6],[10,0,-6]]+path
     review={"schema":1,"license":"CC0-1.0","seeds":[1703,42,0],"observer":[.5,2,7],
             "approach":[[0,16],[0,12]],"interior":walk,
@@ -210,7 +211,8 @@ def outputs():
                      ["stock",[-2.8,2.8,10.35],[-12.6,1.36,.3],48],
                      ["tower",[17.6,15.2,3.6],[6.8,11.55,-8.6],43],
                      ["office",[7.5,1.95,16],[13.2,1.6,5],44],
-                     ["plan",[0,51,2],[0,0,-2],51]]}
+                     ["plan",[0,51,2],[0,0,-2],51],
+                     ["district",[0,93,6],[0,0,-6],58]]}
     # Keep this staging space clear without creating a gameplay object or a spawn.
     reserved = {"schema":1,"license":"CC0-1.0","clearances":[
         {"name":"Future forestry utility truck","min":[-18,0,0],"size":[7,3.5,3.5],"forward":"+X"}]}

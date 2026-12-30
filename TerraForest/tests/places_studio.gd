@@ -18,9 +18,20 @@ func run()->void:
 	for arg in args:
 		if arg.begins_with("--check-evidence-dir="):output=arg.get_slice("=",1)
 	if output.is_empty():quit(1);return
-	for file in ["res://tests/places_studio.gd",KIT,HOME+"site.gd",HOME+"fixtures.gd"]:
+	for file in ["res://tests/places_studio.gd",KIT,HOME+"site.gd",HOME+"fixtures.gd","res://addons/addon_places/tools/bake_planting.gd"]:
 		if FileAccess.file_exists(file) and not FileAccess.file_exists(file+".uid"):
 			FileAccess.open(file+".uid", FileAccess.WRITE).store_line(ResourceUID.id_to_text(ResourceUID.create_id()))
+	if "--planting" in args:
+		for file in ["res://addons/addon_places/kits/woodland.gd",HOME+"planting.gd",HOME+"landscape.gd",HOME+"ground.gdshaderinc"]:
+			if FileAccess.file_exists(file) and not FileAccess.file_exists(file+".uid"):
+				FileAccess.open(file+".uid", FileAccess.WRITE).store_line(ResourceUID.id_to_text(ResourceUID.create_id()))
+		if not ClassDB.class_exists("NativePlaceGrounds"):
+			if GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")!=OK:quit(1);return
+		var baker:Script=load("res://addons/addon_places/tools/bake_planting.gd")
+		if baker==null or not baker.can_instantiate() or not baker.compile_sheet(HOME):quit(1);return
+		print("PLACES STUDIO PASS planting")
+		quit(0)
+		return
 	if "--bake" in args:
 		var script:Script=load(KIT)
 		if script==null or not script.can_instantiate():quit(1);return
@@ -257,8 +268,10 @@ func photos(checks:Dictionary,models:Array)->bool:
 	camera.current=true
 	camera.near=.04
 	camera.far=210
-	var views:Array=checks.views
-	for arg in OS.get_cmdline_user_args():
+	# The studio has a six-frame budget. Wider world views can also be requested individually.
+	var args:=OS.get_cmdline_user_args()
+	var views:Array=checks.views.slice(0,6) if "--views" in args else checks.views
+	for arg in args:
 		if arg.begins_with("--view="):
 			var requested:=arg.get_slice("=",1)
 			views=views.filter(func(v):return v[0]==requested)

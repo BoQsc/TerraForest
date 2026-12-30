@@ -15,6 +15,7 @@
 #include <godot_cpp/variant/aabb.hpp>
 #include <unordered_set>
 #include <algorithm>
+#include <array>
 #include <vector>
 #include <cmath>
 #include "../../world_runtime/native/shore_habitat.hpp"
@@ -179,6 +180,15 @@ public:
         if(cell.x>=0&&cell.x<32&&cell.y>=0&&cell.y<32&&std::isfinite(density)&&density>=0&&density<=1&&biome_profile>=0&&biome_profile<=2){
             Ref<RandomNumberGenerator> rng;rng.instantiate();
             rng->set_seed(uint64_t(seed)^uint64_t((int64_t(cell.y)*32+cell.x+1)*73856093));
+            // Both the configure and restore paths cap the packet at 32 circles.
+            // Reject distant groves once per owner, before the 36 native draws.
+            std::array<const Vector3 *,32> local;
+            size_t nearby=0;
+            for(const auto &grove:groves){
+                const double reach=32.0+grove.y;
+                if(std::abs(grove.x-(cell.x*64+32))<reach && std::abs(grove.z-(cell.y*64+32))<reach)
+                    local[nearby++]=&grove;
+            }
             for(int z=0;z<6;++z)for(int x=0;x<6;++x){
                 // Preserve legacy RNG draw order, including rejected candidates.
                 // GDScript promotes RNG floats to doubles before arithmetic.
@@ -196,12 +206,16 @@ public:
                     const double edge=woodland_noise(px/65.0,pz/65.0,uint32_t(seed)^0x1b873593u);
                     biome=std::clamp((broad*.8+edge*.2-.34)*4.0,0.0,1.0);
                 }
-                for(const auto &grove:groves){
+                // The built-in mosaic governs wild woodland. Apply authored
+                // groves locally afterwards, then honour custom biome and shore masks.
+                if(!biome_extension.enabled && biome_profile>0)
+                    biome=std::min(biome,biome_woodland(px,pz,uint32_t(seed),biome_profile));
+                for(size_t i=0;i<nearby;++i){
+                    const Vector3 &grove=*local[i];
                     const double dx=px-grove.x,dz=pz-grove.z;
                     biome=std::max(biome,std::clamp((double(grove.y)-std::sqrt(dx*dx+dz*dz))/4.0,0.0,1.0));
                 }
                 if(biome_extension.enabled)biome=std::min(biome,biome_extension.woodland(px,pz,uint32_t(seed)));
-                else if(biome_profile>0)biome=std::min(biome,biome_woodland(px,pz,uint32_t(seed),biome_profile));
                 if(!shore_program.is_empty())biome=shore_habitat.woodland(px,pz,biome);
                 if(roll>=density*biome||point.x<2||point.z<2||point.x>=1998||point.z>=1998)continue;
                 points.append(point);ids.append(1+(cell.y*32+cell.x)*36+z*6+x);

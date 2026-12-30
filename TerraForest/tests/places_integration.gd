@@ -48,7 +48,7 @@ func run() -> void:
 	var original:="Places_"+profile.left(16)
 	var sibling:String=request.get("sibling","")
 	var initial:bool=request.slot==original and sibling.is_empty() and mode!="recreate"
-	var second:bool=request.slot==original+"_2" and sibling==original and request.config=="installed" \
+	var second:bool=request.slot==original+"_2" and sibling==original and request.config in ["installed","landscape"] \
 			and mode in ["recreate","inspect","resume","travel","switch","interact","damage","sprint","flats"]
 	if not check(scoped and request.utc==stamp and request.mode==mode and request.profile==profile
 			and (initial or second),"private runner profile"):
@@ -88,7 +88,7 @@ func run() -> void:
 		return
 	report.native_grounds = ClassDB.class_exists("NativePlaceGrounds")
 	report.private_profile = scoped
-	for name:String in ["frontend.gd","lifecycle.gd","contact_audit.gd","interaction.gd","activation.gd","placement_cost.gd","fixture_probe.gd","catalogue_audit.gd","asset_actions.gd","route_review.gd","checkpoint_review.gd","approach_audit.gd","scatter_cost.gd","startup_probe.gd"]:
+	for name:String in ["frontend.gd","lifecycle.gd","contact_audit.gd","interaction.gd","activation.gd","placement_cost.gd","fixture_probe.gd","catalogue_audit.gd","asset_actions.gd","route_review.gd","checkpoint_review.gd","approach_audit.gd","scatter_cost.gd","grove_audit.gd","startup_probe.gd"]:
 		var file:=TOOLS+name
 		if FileAccess.file_exists(file) and not FileAccess.file_exists(file+".uid"):
 			FileAccess.open(file+".uid", FileAccess.WRITE).store_line(ResourceUID.id_to_text(ResourceUID.create_id()))
@@ -110,8 +110,19 @@ func mount() -> bool:
 	# The loader isolation test compares only a script. It leaves the
 	# installed libraries and their classes in place on both sides.
 	var textures:bool=request.config=="reference" and request.mode in ["textureio","prefetchio","inputio"]
-	if textures and not check(ProjectSettings.load_resource_pack(work+"/bindings.zip",true),"loader inputs"):return false
-	if textures or request.config=="installed":
+	var bindings_only:bool=textures or request.config=="landscape"
+	var grove_build:String=request.get("grove_build","")
+	var grove_descriptor:="res://addons/vegetation_runtime/vegetation_runtime.gdextension"
+	if not grove_build.is_empty():
+		if not check(request.config=="landscape" and grove_build.length()==20 and grove_build.is_valid_hex_number(false),"vegetation stage identity"):return false
+		if GDExtensionManager.is_extension_loaded(grove_descriptor):
+			if not check(GDExtensionManager.unload_extension(grove_descriptor)==GDExtensionManager.LOAD_STATUS_OK,"detach tree scatter"):return false
+	if bindings_only and not check(ProjectSettings.load_resource_pack(work+"/bindings.zip",true),"private authoring inputs"):return false
+	if not grove_build.is_empty():
+		var prefix:=DIRECTORY+"vegetation/"+grove_build+"/vegetation_runtime.windows."
+		if not check(FileAccess.get_file_as_string(grove_descriptor).count(prefix)==2,"private vegetation paths"):return false
+		if not check(GDExtensionManager.load_extension(grove_descriptor)==GDExtensionManager.LOAD_STATUS_OK,"load tree scatter"):return false
+	if bindings_only or request.config=="installed":
 		for addon:String in EXTENSIONS:
 			if not check(GDExtensionManager.is_extension_loaded("res://addons/"+addon+".gdextension"),"installed "+addon):return false
 		return true

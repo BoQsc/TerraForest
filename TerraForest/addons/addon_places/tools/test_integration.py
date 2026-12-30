@@ -22,12 +22,14 @@ class PrivateReview(unittest.TestCase):
         default = storage.ceilings()
         with storage.allowance("place.next.alder_run", "interact"):
             self.assertEqual(storage.ceilings(), (68378153+24*storage.M,
-                             2196743815+640*storage.M, 57959237+203206637+144*storage.M))
+                             2196743815+640*storage.M, 57959237+203206637+208*storage.M))
             with storage.allowance("place.next.hollow_yew", "interact"):
                 self.assertEqual(storage.ceilings(), default)
             self.assertNotEqual(storage.ceilings(), default)
         self.assertEqual(storage.ceilings(), default)
         with storage.allowance("place.next.alder_run", "recreate"):
+            self.assertEqual(storage.ceilings()[2], 57959237+203206637+208*storage.M)
+        with storage.allowance("place.next.alder_run", "travel"):
             self.assertEqual(storage.ceilings(), default)
 
     def test_isolation(self):
@@ -79,7 +81,17 @@ class PrivateReview(unittest.TestCase):
                 runtime_review.check_snapshot(selection,bad,"unchanged")
         with self.assertRaises(ValueError):
             runtime_review.check_snapshot(selection,prior,"changed")
+        selection.mode = "inspect"
+        runtime_review.check_snapshot(selection,prior,"unchanged")
         selection.mode = "resume"
+        with self.assertRaises(ValueError):
+            runtime_review.check_snapshot(selection,prior,"unchanged")
+        selection.config = "installed"
+        for config in ("landscape", "installed"):
+            inspected = dict(prior,config=config)
+            runtime_review.check_snapshot(selection,inspected,"unchanged")
+            with self.assertRaises(ValueError):
+                runtime_review.check_snapshot(selection,inspected,"different")
         with self.assertRaises(ValueError):
             runtime_review.check_snapshot(selection,prior,"unchanged")
 

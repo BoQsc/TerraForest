@@ -96,6 +96,21 @@ def terrain_profile(terrain):
     return profile
 
 
+def validate_groves(groves, *, terrain):
+    """Native circles are a biome preference. Leave the entire approach unseeded."""
+    require(isinstance(groves, list) and 1 <= len(groves) <= 32, "Expected 1 to 32 grove circles")
+    start, end, _, half, *_ = terrain["approach"]
+    unique = set()
+    for circle in groves:
+        x, z, radius = vector(circle, 3)
+        require(integer(x, -96, 96) and integer(z, -96, 96) and integer(radius, 4, 64),
+                "Groves require integer [x, z, radius] with radius in 4..64 m")
+        require((x, z) not in unique, "Repeated grove centre")
+        unique.add((x, z))
+        distance = math.hypot(max(0, abs(x)-half), max(0, start-z, z-end-22))
+        require(distance >= radius, "Keep groves out of the surveyed approach")
+
+
 def validate(identity, row, spec, folder):
     fields(spec, ["schema", "license", "id", "revision", "marker", "label", "description",
                   "minimum_generator", "terrain"],
@@ -146,7 +161,9 @@ def validate(identity, row, spec, folder):
     door_pairs.descriptors(spec)
     if "landscape" in spec:
         land = spec["landscape"]
-        fields(land, ["anchors", "min_distance", "bounds", "trail", "finish"])
+        fields(land, ["anchors", "min_distance", "bounds", "trail", "finish"], ["groves"])
+        if "groves" in land:
+            validate_groves(land["groves"], terrain=spec["terrain"])
         require(type(land["trail"]) is bool and type(land["finish"]) is bool, "Invalid landscape switches")
         require(land["anchors"] and set(land["anchors"]) <= models.keys()
                 and 0 < vector([land["min_distance"]], 1)[0] < 96, "Missing orientation anchor")
@@ -358,9 +375,17 @@ def inputs(rows, library=LIB):
         markers.add(spec["marker"])
         items.append((spec, row, folder))
     require(len(items) <= 32, "At most 32 registered recipes")
+    grove_budget(items)
     require(all("candidate" not in row or identity in {spec["id"] for spec, _, _ in items}
                 for identity, row in rows.items()), "Missing candidate recipe")
     return sorted(items, key=lambda x: x[0]["marker"])
+
+
+def grove_budget(items):
+    # All potential sites must fit the existing saved native scatter format.
+    count = sum(len(spec.get("landscape", {}).get("groves", [])) for spec, _, _ in items)
+    require(count <= 32, f"Native world grove budget exceeded ({count}/32)")
+    return count
 
 
 def outputs(items, library=LIB):

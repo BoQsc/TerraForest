@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: 0BSD
+"""Offline contract between a Place, the native grove packet and the private preview."""
+import io
+import json
+import unittest
+import zipfile
+
+import recipes
+import runtime_review
+
+HOME = recipes.LIB / "next/alder_run"
+
+
+class WoodlandTests(unittest.TestCase):
+    def setUp(self):
+        self.spec = json.loads((HOME / "world.json").read_bytes())
+        self.planting = json.loads((HOME / "landscaping.json").read_bytes())
+
+    def test_native_constraints(self):
+        validate = lambda v: recipes.validate_groves(v, terrain=self.spec["terrain"])
+        validate(self.planting["groves"])
+        validate([[-33, 1, 4], [80, -48, 64]])
+        for bad in ([], [1, 2, 3], [[False, 50, 5]], [[40, 4, 3]], [[-65, 48, 65]],
+                    [[40, 1.5, 6]], [[40, 0, 9], [40, 0, 10]], [[-97, -28, 4]],
+                    [[0, 11, 6]], [[8, 41, 12]], [[6, 14, 4]]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                validate(bad)
+
+    def test_whole_world_capacity(self):
+        def row(n):
+            return ({"landscape": {"groves": [[36, -4, 7]] * n}}, {}, "")
+        self.assertEqual(recipes.grove_budget([row(15), row(17), ({}, {}, "")]), 32)
+        with self.assertRaises(ValueError):
+            recipes.grove_budget([row(16), row(17)])
+
+    def test_groves_avoid_depot_working_space(self):
+        boxes = json.loads((HOME/"reservations.json").read_bytes())["clearances"]
+        boxes.append({"min": [-18, 0, -11], "size": [36, 1, 22]})
+        for x, z, radius in self.planting["groves"]:
+            for box in boxes:
+                x0, _, z0 = box["min"]
+                sx, _, sz = box["size"]
+                dx, dz = max(x0-x, 0, x-x0-sx), max(z0-z, 0, z-z0-sz)
+                self.assertGreaterEqual(dx*dx+dz*dz, radius*radius)
+
+    def test_every_orientation_anchor_recovers_the_same_forward_axis(self):
+        import runpy
+        author = runpy.run_path(str(HOME/"author.py"))
+        scene, _ = author["design"]()
+        gate = self.spec["terrain"]["approach"][0]
+        distance = self.planting["min_distance"]
+        for kind in self.planting["anchors"]:
+            anchors = [(t[9], gate-t[11]) for m, t in scene.parts if m == kind]
+            self.assertTrue(any(abs(x) <= 1.5 and z >= distance for x, z in anchors))
+            self.assertFalse(any(abs(z) <= 1.5 and abs(x) >= distance for x, z in anchors))
+            self.assertFalse(any(abs(x) <= 1.5 and z <= -distance for x, z in anchors))
+
+    def test_preview_only_supplies_compiled_bindings(self):
+        original = (HOME/"site.gd").read_bytes()
+        with zipfile.ZipFile(io.BytesIO(runtime_review.landscape_preview(HOME))) as pack:
+            self.assertEqual(sorted(name.split("/")[-1] for name in pack.namelist()),
+                             ["landscape.gd", "site.gd", "world_index.gd"])
+            candidate = pack.read("addons/addon_places/next/alder_run/site.gd")
+            self.assertIn(b"const ENABLED = true", candidate)
+            self.assertIn(b'"groves":', candidate)
+        self.assertEqual((HOME/"site.gd").read_bytes(), original)
+        with self.assertRaises(ValueError):
+            runtime_review.bundle("landscape", HOME, None, None, replay={"injected": b"x"})

@@ -26,7 +26,7 @@ from storage_scan_session import scan_session
 from windows_process_metrics import ProcessMetrics, ticks
 
 ROOT = recipes.ROOT
-CONFIGS = ("installed", "reference", "library", "debug", "release")
+CONFIGS = ("installed", "reference", "library", "debug", "release", "landscape")
 # At creation the browser checks both ocean and buildable ground.
 # A saved or replayed world owns the original terrain version instead.
 GENERATORS = {"expedition":33, "metropolis":33, "island":38}
@@ -101,6 +101,7 @@ def setup(parser):
     parser.add_argument("identity", help="Compiled Place identity")
     parser.add_argument("mode", choices=[*storage.HEADLESS, *storage.RENDER])
     parser.add_argument("--config", choices=CONFIGS, default="installed")
+    parser.add_argument("--grove-build", help="Private vegetation build digest, only for a landscape reload")
     parser.add_argument("--providers", choices=tuple(review_inputs.PROVIDERS), help="Private save-component admission comparison")
     parser.add_argument("--bench-core",type=int,help="Pin just the private CPU microbenchmark process to this logical CPU")
     parser.add_argument("--prefetch", choices=tuple(review_inputs.STARTUP), help="Private texture loader comparison")
@@ -110,7 +111,7 @@ def setup(parser):
     parser.add_argument("--preview-map", action="store_true", help="Verify actual browser map, cached plan and published gate")
     parser.add_argument("--route-msaa", choices=(4,8), type=int,
                         help="Higher multisampling in a private replay, for a paired graphics diagnostic")
-    parser.add_argument("--snapshot", action="store_true", help="Travel through a previously inspected private save without updating it")
+    parser.add_argument("--snapshot", action="store_true", help="Reinspect, photograph or travel through an inspected private save without updating it")
     parser.add_argument("--phase-timing", action="store_true", help="Diagnostic only. Split frame intervals and main-thread cycles at process and pre-draw signals")
     parser.add_argument("--motion-stills", action="store_true", help="Record six full-size views after both trips")
     parser.add_argument("--object-profiles", choices=("original", "compiled"), help="Private object binding control")
@@ -188,7 +189,66 @@ def source_receipt(stamp):
     return record
 
 
+def grove_binding(revision, bindings):
+    """Only allow both verified vegetation targets from the same source revision."""
+    info = json.loads((ROOT/".build/native_toolchain.json").read_bytes())
+    plans = [native.build_plan(t, "vegetation_runtime", info) for t in native.TARGETS]
+    if revision != native.key(plans) or info["lock_sha256"] != digest(ROOT/"native_toolchain.lock.json"):
+        raise ValueError("Vegetation stage differs from current sources")
+    folder = storage.FIXTURES / "vegetation" / revision
+    receipt = folder / "ready.json"
+    ordinary_ancestors(receipt)
+    proof = json.loads(receipt.read_bytes())
+    descriptor = ROOT / "addons/vegetation_runtime/vegetation_runtime.gdextension"
+    replacement = descriptor.read_bytes()
+    paths = [descriptor, receipt]
+    if proof["key"] != revision:
+        raise ValueError("Incorrect vegetation receipt")
+    for p in plans:
+        dll = folder/p.output.name
+        ordinary_ancestors(dll)
+        row = proof["outputs"][dll.name]
+        record = dict(p.signatures, dictionary_binding=row["binding_repair"]["object_sha256"])
+        name = p.output.relative_to(ROOT).as_posix().encode()
+        if (row["sources"] != p.signatures or digest(dll) != row["sha256"]
+                or row["link_signature"] != native.hash_record(record) or replacement.count(name) != 1):
+            raise ValueError("Unverified vegetation extension")
+        replacement = replacement.replace(name, dll.relative_to(ROOT).as_posix().encode())
+        paths.extend((dll, p.output))
+    stream = io.BytesIO(bindings)
+    with zipfile.ZipFile(stream, "a") as archive:
+        archive.writestr(zipfile.ZipInfo(descriptor.relative_to(ROOT).as_posix()), replacement)
+    return stream.getvalue(), paths
+
+
+def landscape_preview(home):
+    """Compile the next landscape against an admitted Place without changing its live bindings."""
+    source = home / "landscaping.json"
+    ordinary_ancestors(source)
+    if not source.is_file() or b"const ENABLED = true" not in (home/"site.gd").read_bytes():
+        raise ValueError("A landscape comparison needs landscaping.json and an active Place")
+    items = recipes.inputs(check.catalogue()[0])
+    spec, row, _ = next(item for item in items if recipes.LIB/item[2] == home)
+    spec["revision"] += 1
+    spec["landscape"] = json.loads(source.read_bytes())
+    recipes.validate(spec["id"], row, spec, home)
+    recipes.grove_budget(items)
+    outputs = recipes.outputs(items)
+    site = home/"site.gd"
+    outputs[site] = outputs[site].replace(b"const ENABLED = false", b"const ENABLED = true")
+    overlay = io.BytesIO()
+    with zipfile.ZipFile(overlay, "w") as archive:
+        for path in (site, home/"landscape.gd", recipes.LIB/"runtime/world_index.gd"):
+            archive.writestr(zipfile.ZipInfo(path.relative_to(ROOT).as_posix()), outputs[path])
+    return overlay.getvalue()
+
+
 def bundle(config, home, support, providers, control_build=None, changes=(), object_profiles=None, replay=None, prefetch=None):
+    if config == "landscape":
+        if any((support, providers, control_build, changes, object_profiles, replay, prefetch)):
+            raise ValueError("Landscape review uses unchanged installed libraries")
+        build, paths, _, libraries = bundle("installed", home, None, None)
+        return build, paths, landscape_preview(home), libraries
     staged = config != "installed"
     if (control_build or changes) and (not control_build or not changes or config in ("reference", "installed")):
         raise ValueError("A control requires staged libraries and an exact list of native changes")
@@ -267,7 +327,10 @@ def bundle(config, home, support, providers, control_build=None, changes=(), obj
 def inputs(home):
     paths = [ROOT / "tests/places_integration.gd", ROOT / "tests/package_save_retention.gd", ROOT / "project.godot", ROOT / "addons/tf_runtime/engine/save_store.gd", Path(__file__), Path(review_inputs.__file__),
              ROOT / "tools/places_review_storage.py", ROOT / "demo/worlds.gd", ROOT / "demo/world_launch.gd",
-             ROOT / "addons/world_ecosystem/ground_cover.gd",
+             ROOT / "addons/world_ecosystem/ground_cover.gd", ROOT / "addons/world_ecosystem/world_ecosystem.gd",
+             ROOT / "addons/vegetation_runtime/vegetation_runtime.gdextension",
+             *(ROOT / f"addons/vegetation_runtime/bin/vegetation_runtime.windows.{target}.x86_64.dll"
+               for target in native.TARGETS),
              ROOT / "demo/world.gd", ROOT / "demo/controller.gd", ROOT / "addons/exploration/coal_mine.gd",
              ROOT / "addons/exploration/generation.gd", ROOT / "addons/exploration/cave_layouts.gd"]
     for folder in (recipes.LIB/"runtime", home, ROOT/"addons/world_runtime", ROOT/"addons/structures",
@@ -293,6 +356,8 @@ def execute_review(args, *, replay_conditions=None):
         if len(selected) != 1 or not 0 <= args.seed <= 2147483647 or not 29 <= args.generator <= 38:
             raise ValueError("Choose one compiled Place, seed and supported generator")
         spec, home = selected[0]
+        if args.config == "landscape" and args.mode not in ("inspect","resume","interact","recreate","survey","validate","contacts"):
+            raise ValueError("Choose a scoped landscape review")
         if args.config in ("debug", "release"):
             capacity.require_fit(capacity.plan(items,recipes.LIB,None,capacity.bundled(ROOT),(args.identity,)))
         if args.diagnose_layout and (args.mode!="survey" or args.config not in ("library","debug")):
@@ -356,8 +421,8 @@ def browser_slot(mode, profile, prior, config):
     if slot not in (stem, stem+"_2"):
         raise ValueError("Invalid private slot")
     if mode == "recreate":
-        if config != "installed" or not prior or slot != stem or not prior.get("created_with_site"):
-            raise ValueError("Recreation needs an original private Place profile and an installed runtime")
+        if config not in ("installed", "landscape") or not prior or slot != stem or not prior.get("created_with_site"):
+            raise ValueError("Recreation needs an original private Place profile and installed libraries")
         return stem+"_2", stem
     return slot, stem if slot != stem else ""
 
@@ -374,10 +439,16 @@ def validate_route(mode, prior, last):
 
 def check_snapshot(args, prior, fingerprint):
     """Only revisit the exact world that the ordinary saved-game reader inspected."""
-    if (args.mode!="travel" or not prior or prior["mode"]!="inspect" or
-            not prior.get("created_with_site") or prior["config"]!=args.config or
+    # A retained first island can cease to be Last World after its matched
+    # sibling is made. Read it directly for stills without changing either save.
+    # An installed reader may also photograph the original after a private
+    # landscape inspection. The digest check still binds the exact same bytes.
+    photos = args.mode=="resume" and args.config=="installed"
+    compatible = {args.config, "landscape"} if photos else {args.config}
+    if ((args.mode not in ("travel","inspect") and not photos) or not prior or prior["mode"]!="inspect" or
+            not prior.get("created_with_site") or prior["config"] not in compatible or
             not fingerprint or fingerprint!=prior.get("world_digest")):
-        raise ValueError("A read-only journey needs an unchanged inspection from this reader")
+        raise ValueError("A read-only visit needs an unchanged inspection from a compatible reader")
 
 
 def world_files(profile, slot):
@@ -457,6 +528,11 @@ def launch(args, spec, home, prior, *, replay_conditions=None):
             loader.read_bytes(),review_inputs.STARTUP,"existing")
     build, files, bindings, libraries = bundle(args.config, home, args.support, args.providers,
                                                 args.control_build, args.changed_native, args.object_profiles, overlay, args.prefetch)
+    if args.grove_build:
+        if args.config != "landscape" or mode not in ("inspect", "resume", "interact"):
+            raise ValueError("Choose a private landscape reload for a vegetation stage")
+        bindings, checked_paths = grove_binding(args.grove_build, bindings)
+        files.extend(checked_paths)
     files.extend(legacy)
     if args.survey_case:
         import survey_review
@@ -472,9 +548,11 @@ def launch(args, spec, home, prior, *, replay_conditions=None):
         if mode=="coalmine":
             files.extend(ROOT/"tests"/f for f in ("exploration_layouts.gd", "terrain_block_contract.gd"))
     files.extend(inputs(home))
+    if args.config == "landscape":
+        files += [recipes.LIB/"kits/woodland.gd", Path(recipes.__file__)]
     hashed = {f.relative_to(ROOT).as_posix(): digest(f) for f in set(files)}
     gate = admit(ROOT, limits=storage.limits(), **{k:v for k,v in plan.items() if k.endswith("_bytes")})
-    data = dict(utc=stamp, mode=mode, identity=spec["id"], marker=spec["marker"], seed=args.seed,
+    data = dict(utc=stamp, mode=mode, identity=spec["id"], marker=spec["marker"], seed=args.seed, grove_build=args.grove_build or "",
                 object_profiles=args.object_profiles, motion_stills=args.motion_stills, bench_core=args.bench_core,
                 phase_timing=args.phase_timing, snapshot=args.snapshot,
                 prefetch=args.prefetch, input_pairs=args.input_pairs, diagnose_layout=args.diagnose_layout, route_msaa=args.route_msaa or 0, preview_map=args.preview_map or mode=="recreate",
