@@ -1942,5 +1942,47 @@
     "sha256": "65fd964e05719d2ea219770cd8f6638e2801fd4716be9e2303ca42fa0639adf0",
     "receipt": "20261230T131209073756Z",
     "source": "Isolated Godot capture of the static KORVEN support hand. Narrower thumb-pad preview with K20 controls."
+  },
+  {
+    "path": "../../../reports/korven_motion/20261230T140238269668Z/sequence.jpg",
+    "sha256": "482a4fc0c532a45c2a967aca1e1b1af7290acdef08a3a82dc97a2e710f2fa132",
+    "receipt": "20261230T140238269668Z",
+    "source": "Isolated Godot capture of KORVEN Holo with the narrower K20 grip. Eight moments from ready through return."
+  },
+  {
+    "path": "../../../reports/korven_motion/20261230T140238269668Z/reopened.jpg",
+    "sha256": "5f8b374abd14c5a175439f80223b4f40d5125d4181e690663ee01257f5680565",
+    "receipt": "20261230T140238269668Z",
+    "source": "Isolated Godot capture of KORVEN Holo with the narrower K20 grip. First-person idle at 1920 by 1080."
+  },
+  {
+    "path": "../../../reports/korven_motion/20261230T140238269668Z/support.jpg",
+    "sha256": "32d98e2d6614feca882fc581a452629936906fb19012d15d0fffe46e2cb1d796",
+    "receipt": "20261230T140238269668Z",
+    "source": "Isolated Godot capture of KORVEN Holo with the narrower K20 grip. Left support hand against the source in five views at rest and firing."
+  },
+  {
+    "path": "../../../reports/korven_motion/20261230T140238269668Z/primary.jpg",
+    "sha256": "dc8f2529703c50f5744ed22c067a7b788149c859b1ecf4f26b58d4df09509730",
+    "receipt": "20261230T140238269668Z",
+    "source": "Isolated Godot capture of KORVEN Holo with the narrower K20 grip. Right hand against the source in five views with index articulation."
+  },
+  {
+    "path": "../../../reports/korven_motion/20261230T140252984915Z/sequence.jpg",
+    "sha256": "9f94993ca14dda2ca51ec5d6ccbea67b4e6e767df068d43d9f003d1315a59c9c",
+    "receipt": "20261230T140252984915Z",
+    "source": "Isolated Godot capture of KORVEN iron sights with the narrower K20 grip. Eight moments from ready through return."
+  },
+  {
+    "path": "../../../reports/korven_motion/20261230T140252984915Z/reopened.jpg",
+    "sha256": "51d0cb8dca9206c09a328e3025d87338b357356cea0080eea44ed4d9b0823457",
+    "receipt": "20261230T140252984915Z",
+    "source": "Isolated Godot capture of KORVEN iron sights with the narrower K20 grip. First-person idle at 1920 by 1080."
+  },
+  {
+    "path": "../../../reports/korven_motion/20261230T134547805912Z/index-132.jpg",
+    "sha256": "f80c7761ff9c617aa142f4ba2c418a1c745deea785b695c9ebe6f9a0f6640d00",
+    "receipt": "20261230T134547805912Z",
+    "source": "Isolated Godot capture of KORVEN Holo early check with the narrower K20 grip. Firing gap on the trigger side. The first aim hold still had drift."
   }
 ]

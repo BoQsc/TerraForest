@@ -1,11 +1,122 @@
 # Fingers intersect during magazine pickup
 
-**Open. Static grip review in progress. Animation is paused.** Updated
-2026-12-30 for the requested authoring baseline. The earlier rounded hands
+**Open for reload and trigger contact. First KORVEN animation approved.**
+Updated 2026-12-30 for
+the requested idle, aim, burst and recovery sequence. The earlier rounded hands
 were rejected. The subsequent grip could pass the weapon clearance test
 while the left thumb went through the index finger during the KORVEN reload.
 
 ## Images
+
+### KORVEN motion
+
+**Approved authoring checkpoint, 2026-12-30.** The maintainer approved
+the [iron](../../authoring/ranged_weapons/KORVEN_K20_Iron.scn) and
+[Holo](../../authoring/ranged_weapons/KORVEN_K20_Holo.scn) study for commit
+and push. This approval covers the existing K20 grip and the first
+action after the [narrower thumb-pad baseline](#korven-thumb-pad) in
+`c6d5f364`. [The workbench](../../authoring/ranged_weapons/README.md#korven-motion)
+contains the timing, reproduction commands and
+[provenance](../../authoring/ranged_weapons/NOTICE.md#korven-rig-and-action).
+The take covers idle, sight alignment, four automatic shots at frames
+132, 138, 144 and 150, recovery and a return to the bind pose at 300.
+The films have 300 frames at 60 fps. Their first decoded burst transient
+is at 2.19925 s, with the first flash at 2.20000 s.
+
+| Local evidence | Review |
+| --- | --- |
+| [Iron sights](../../reports/korven_motion/20261230T135731759018Z/korven-film.mp4) · [Godot scene](../../reports/korven_motion/20261230T135632561146Z/KORVEN_K20.scn) | [Eight frames](../../reports/korven_motion/20261230T140252984915Z/sequence.jpg) and [full eye](../../reports/korven_motion/20261230T140252984915Z/reopened.jpg) after reopening. |
+| [Holo](../../reports/korven_motion/20261230T135023300840Z/korven_holo-film.mp4) · [Godot scene](../../reports/korven_motion/20261230T135229576012Z/KORVEN_K20.scn) | [Eight frames](../../reports/korven_motion/20261230T140238269668Z/sequence.jpg) and [full eye](../../reports/korven_motion/20261230T140238269668Z/reopened.jpg) after reopening. |
+| [Support close-up](../../reports/korven_motion/20261230T140554933067Z/korven_holo-detail.mp4) | The side camera follows the fore-end. Check thumb, heel and wrist relative to the handguard throughout the action. |
+| [Support](../../reports/korven_motion/20261230T140238269668Z/support.jpg) · [Primary](../../reports/korven_motion/20261230T140238269668Z/primary.jpg) | Back, palm, thumb edge, little edge and fingertips. Compare the 05B and fitted sources with idle, firing, rifle mounted and return. |
+
+**Grip and contact.** Each hand uses an 18-bone Skeleton3D with a Skin.
+The meshes keep 11,070 left vertices and 3,087 right vertices. The
+[unrigged bind sample](../../reports/korven_motion/20261230T133920296090Z/run.json)
+and [motion sample](../../reports/korven_motion/20261230T135301267073Z/run.json)
+have identical `hands.bin` bytes. The wrist transforms remain fixed to
+the rifle. Forearms articulate, the free surface of the left thumb pad
+compresses up to 0.32 mm and three right index joints curl. Joint
+deformation restores the rest surface within 0.00001 mm.
+
+[The independent check](../../authoring/ranged_weapons/verify_korven.py)
+reconstructs the uploaded weights and bone matrices at all 301 samples.
+It found no new triangle crossings within or between hands, or against
+the rifle, moving bolt or trigger. The maximum measured change in digit
+arc length was 0.017 mm left and 0.077 mm right. This is a sampled check.
+It does not prove continuous clearance or finger contact.
+
+**Still open.** The right index chain is 77.2 mm. Its first joint is
+87.7 mm from the nearest trigger surface at rest and 84.4 mm away when
+the trigger is pulled. The fingertip samples
+are 35.0 mm away in idle and 20.9 mm away when firing. See the [early
+trigger-side view](../../reports/korven_motion/20261230T134547805912Z/index-132.jpg).
+The trigger moves independently. A closer right-hand fit needs a separate
+pose change and another clearance review. Preserve the existing grip as
+requested. The take leaves the shared survivor, reload and gameplay alone.
+
+**Playback checks.** The final [iron](../../reports/korven_motion/20261230T140735586591Z/console.log)
+and [Holo](../../reports/korven_motion/20261230T140834161641Z/console.log)
+timing checks counted four discharges and four bolt cycles in 301 samples.
+Both scenes bundle their dependencies. The saved
+[Holo](../../reports/korven_motion/20261230T135229576012Z/run.json)
+and [iron](../../reports/korven_motion/20261230T135632561146Z/run.json)
+scenes preserve the 77 tracks and 2,833 keys, with one embedded stereo
+burst. Comparing 300 frames and 13 non-sequential seeks gave a maximum
+position difference below 0.00015 mm. The independent camera checks
+measured less than 0.0001 pixel of aim offset at frame 120. The initial
+bake checks warned about setting autoplay on a live node and reported
+34 objects still live at exit after repeated seeks.
+The [in-memory recheck](../../reports/korven_motion/20261230T140348792430Z/console.log)
+sets autoplay before mounting and mutes only the inspection copy.
+The [saved Holo](../../reports/korven_motion/20261230T140933588994Z/console.log)
+and [saved iron](../../reports/korven_motion/20261230T141036401011Z/console.log)
+also autoplayed through a complete loop in fresh processes without
+warnings or manual seeks. Both activated the camera, moved the index,
+showed the flash and four cases, and reached −10.26 dB on the dummy
+audio bus. The first sample after wrap was within 0.00042 mm of rest.
+The [iron](../../reports/korven_motion/20261230T141338353824Z/run.json)
+and [Holo](../../reports/korven_motion/20261230T141418141045Z/run.json)
+playback checks also passed from the approved authoring files with no
+local bake receipt or fitted character as input.
+
+**Rejected passes.** The [first script](../../reports/korven_motion/20261230T134451979934Z/console.log)
+collided with the engine easing function. The [first sight hold](../../reports/korven_motion/20261230T134547805912Z/console.log)
+still drifted before the brace ramp was corrected. A [backward seek](../../reports/korven_motion/20261230T135151268564Z/console.log)
+could leave the flash on. Visibility now samples the current time.
+The [wide side view](../../reports/korven_motion/20261230T135940825695Z/korven_holo-detail.mp4)
+exposes the cut ends of the first-person arms and is for diagnosis only.
+
+#### Measured cost
+
+Each isolated Holo run warms 24 samples then takes the same 300 frames
+using the same camera, bolt, effects and shot schedule. The controls
+keep both hands rigid. The two rigged runs change wrist, pad and index
+geometry. These figures measure procedural pose updates and rendering,
+not an in-game budget or the standalone player's load cost.
+
+| Receipt | Pose CPU total µs | Render CPU median / p95 ms | GPU median / p95 ms | Process CPU s | Sampled peak working set B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Rigid A](../../reports/korven_motion/20261230T135312462007Z/run.json) | 27,882 | 0.372 / 0.507 | 3.720 / 4.320 | 6.500 | 1,150,124,032 |
+| [Rigid B](../../reports/korven_motion/20261230T135330522628Z/run.json) | 27,749 | 0.371 / 0.482 | 3.699 / 5.419 | 7.625 | 1,151,197,184 |
+| [Rig A](../../reports/korven_motion/20261230T135433228529Z/run.json) | 34,438 | 0.380 / 0.499 | 3.692 / 4.489 | 7.453 | 1,150,730,240 |
+| [Rig B](../../reports/korven_motion/20261230T140449659899Z/run.json) | 33,032 | 0.377 / 0.457 | 3.692 / 4.283 | 7.406 | 1,151,234,048 |
+
+All four runs drew 28,077 calls and 10,026,530 primitives. The rig writes
+six bones per frame, 1,944 updates with warmup, with zero mesh rebuilds.
+Bind took 141–147 ms for support and 9.8–10.2 ms for primary. The two
+binds retained 9,944,842 and 2,794,338 bytes in the authoring process.
+During the measured action, the static memory delta rose from 3,991,915
+to 4,038,166–4,038,230 bytes, with net object count changes of +5 and +3
+respectively. The engine reported peaks of 650,380,414 and 650,380,310
+bytes. Render buffers rose from 29,097,848 to 30,384,104 bytes.
+Transient allocation counts remain unmeasured.
+
+Pose CPU increased about 17–22 µs per frame. GPU results are within
+control noise. Keep this approved authoring checkpoint isolated. Before player use,
+measure the saved scene in the intended first-person rig, including
+allocation counts, equivalent visible outputs, full-body costs and
+contacts in motion. The prior reload defect remains open.
 
 ### KORVEN thumb pad
 
@@ -75,8 +186,8 @@ and push of this isolated study. Keep the preview out of gameplay.
 
 **Still open.** The reverse fingernail angles and lower thumb creases
 differ from the reference. The static study has no animation weights.
-Keep motion paused until visual approval. A paired GLB implementation,
-moving contact, pickup, full-body checks and cost qualification remain.
+Only the separate K20 take above proceeds to motion. A paired GLB,
+trigger contact, pickup, full-body checks and cost qualification remain.
 No shared survivor, game or other weapon was changed by this study.
 
 ### KORVEN 3D guide
@@ -127,8 +238,8 @@ The thumbnail and two fingertips face differently, the reverse side needs
 more distinct joint folds, and slight speckling remains in the thumb shadow.
 Review both crops and the neutral surface before accepting the static shape.
 The pose controls passed their rigid-chain test before the separate sculpt.
-The new OBJ has no animation weights. Preserve the reference GLB and keep
-motion paused until the static fit is approved. A paired GLB implementation,
+The OBJ has no animation weights. Preserve the reference GLB. The new
+take binds the mesh separately in memory. A paired GLB implementation,
 moving contact, costs and the earlier pickup and integration checks remain.
 
 #### Isolated authoring cost
@@ -347,7 +458,7 @@ local DOWN after mirroring the hand. The rear grip samples measured
 All three assemblies cleared the static crossing and contact checks.
 The right VORAN wrist and KORVEN index still miss their reference
 edges. These comparisons change the pose and camera together.
-The hand pose remains unapproved and animation stays paused.
+This earlier trial remains unapproved and static.
 
 #### Registered camera trial on the original fitted checkpoint
 

@@ -1,5 +1,31 @@
 # Ranged weapon motion study
 
+## KORVEN rig and action
+
+TerraForest contributors, with Codex, created the K20 bone bindings,
+weights, camera path, recoil and pose keys for this isolated action
+under CC0-1.0. The source is the [fitted hand](#korven-left-hand-mesh)
+and `korven_palm.obj` at SHA-256
+`054f05506563dcdbabcf34ec2c7035839a3e3ba0919f65d669d45c91de1a08ff`
+with the six local guides and 6.5% taper. The prop, bolt curve, cases
+and materials use the two CC0 KORVEN files recorded below. The take
+reuses this study's effects and `audio/burst.wav`. No new external
+assets were imported. FFmpeg and ffprobe remain external review tools.
+
+The two editable PackedScenes below are the approved Godot 4.7.2
+authoring sources for the iron and Holo versions. They contain the CC0
+hands, Clyoan model, materials, effects, performance and audio. Embedded
+shaders retain their 0BSD notices. Neither scene includes reference art.
+
+| Scene | SHA-256 |
+| --- | --- |
+| `KORVEN_K20_Iron.scn` | `2e10560820aa6d3245c93b01de08d5616ea716f40f449ce218a1285daae05df8` |
+| `KORVEN_K20_Holo.scn` | `bc473855f4b162c9e0efc4ca547d4c2f4e82fe9484ea4ebba347d27363797243` |
+
+The added code in `korven_take.gd`, `korven_skin.gd`, `korven_action.gd`,
+`korven_sequence.gd`, `korven_bake.gd`, `korven_replay.gd`,
+`korven_check.py`, `korven_movie.py` and `verify_korven.py` is 0BSD.
+
 ## KORVEN left-hand mesh
 
 TerraForest contributors, with Codex, reshaped the CC0 survivor's fitted

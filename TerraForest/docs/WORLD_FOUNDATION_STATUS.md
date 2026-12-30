@@ -392,10 +392,14 @@ gameplay. The [KORVEN thumb pad](../issues/ranged-hand-rig/README.md#korven-thum
 has six wrist-local guides and a reversible narrowing preview on the
 rounded left palm. Both rifles cleared the static checks at the same K20
 grip and pad depth. The denser mesh increased rendering cost. The maintainer
-requested a 2026-12-30 authoring snapshot and push. Keep the shared
-survivor unchanged and pause animation pending visual approval. Player use still
-needs a paired GLB deformation, contact checks through motion and verified
-costs. Earlier handling results below predate
+requested the 2026-12-30 authoring snapshot in `c6d5f364` and approved the first
+[KORVEN motion](../issues/ranged-hand-rig/README.md#korven-motion). The isolated
+iron and Holo clips bind both hands to the narrower grip. The four-shot action
+returns to the starting pose with no new intersections in 301 samples.
+The right index still falls 20.9 mm short at discharge. The shared survivor
+and gameplay are unchanged. Player use still needs trigger contact,
+paired GLB and full-body checks, reload validation and verified costs.
+Earlier handling results below predate
 this surface. The [shared hand rig](../authoring/hand_rig/README.md) fits
 joint rotations to the weapon, other hand and moving magazine during
 authoring. Both grips cleared the sampled finger, hand and prop tests

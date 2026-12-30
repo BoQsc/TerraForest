@@ -6,13 +6,85 @@ reads the original game models into memory. See [the intake record](NOTICE.md)
 and [source manifest](clyoan/MANIFEST.csv). The source folder is excluded from
 the editor scan.
 
+## KORVEN motion
+
+The approved five-second animation uses the narrower K20 grip from
+`c6d5f364`. [The review](../../issues/ranged-hand-rig/README.md#korven-motion)
+records the checks, limitations and local film and comparison receipts.
+Approval covers this authoring checkpoint only. The shared character and
+gameplay are unchanged.
+
+Open [KORVEN Iron](KORVEN_K20_Iron.scn) or [KORVEN Holo](KORVEN_K20_Holo.scn)
+in Godot 4.7.2 and use
+`AnimationPlayer` to scrub `KORVEN_Idle_Aim_Burst_Recovery`. The assets and
+audio are embedded. The saved take plays on load. The original, narrower
+mesh and both grip transforms are the bind pose. Under `KORVEN_Assembly`,
+`Support` and `Primary` each own a skinned hand with 18 bones. Each digit
+has three joints. The wrists, forearms and thumb pads are separate.
+Seeking to the beginning restores the starting grip.
+
+| Frames at 60 Hz | Action |
+| --- | --- |
+| 0–53 | Ready with breathing and lateral sway. |
+| 54–103 | Raise and roll in, bringing the sight to the eye. |
+| 104–131 | Hold aim, brace, curl the right index and take up the trigger. |
+| 132, 138, 144, 150 | Four discharges on a continuous squeeze. The bolt cycles each time, with delayed ejection and overlapping kick and recovery. |
+| 151–199 | Release, settle and hold the sight. |
+| 200–260 | Lower the rifle. |
+| 261–300 | Return to ready. The film ends at 299 to avoid repeating the seam at 300. |
+
+The right index curls within reach. Its pad still falls short of
+`Control` and the trigger has its own track. Do not treat this clip as a
+contact solution for reloads or full-body use.
+
+Run the protected playback checks from TerraForest. These use the two
+approved scenes and do not require a separate fitted character or any
+local reports.
+
+```powershell
+py -3 -B authoring/ranged_weapons/korven_check.py play --isolated-render --iron
+py -3 -B authoring/ranged_weapons/korven_check.py play --isolated-render
+```
+
+Rebuilding from the fitted mesh and generating comparison panels require
+the separate survivor at the digest in [NOTICE](NOTICE.md#korven-left-hand-mesh).
+The launcher admits each write against the separate
+[motion allowance](../../docs/DEVELOPMENT_RETENTION.md#korven-motion-review).
+Use the retained receipts first. The commands below are individual checks,
+not a batch to repeat into the same allowance.
+
+```powershell
+py -3 -B authoring/ranged_weapons/korven_check.py check
+py -3 -B authoring/ranged_weapons/korven_check.py sweep
+python -B authoring/ranged_weapons/verify_korven.py reports/korven_motion/<sweep-receipt>
+py -3 -B authoring/ranged_weapons/korven_check.py film --isolated-render
+py -3 -B authoring/ranged_weapons/korven_check.py detail --isolated-render
+py -3 -B authoring/ranged_weapons/korven_check.py pack --isolated-render
+py -3 -B authoring/ranged_weapons/korven_check.py bake --isolated-render
+py -3 -B authoring/ranged_weapons/korven_check.py angles --isolated-render --reopen <bake-receipt>
+py -3 -B authoring/ranged_weapons/korven_check.py play --isolated-render --reopen <bake-receipt>
+py -3 -B authoring/ranged_weapons/korven_check.py profile --isolated-render --control
+py -3 -B authoring/ranged_weapons/korven_check.py profile --isolated-render
+```
+
+Replace the placeholders with receipt directory names. Add `--iron`
+for the plain rifle, using its own matching bake for playback. The sweep
+verifier needs NumPy. It reconstructs the skinned vertices from the
+uploaded weights and bone matrices and checks both rifle surfaces.
+Film and detail use FFmpeg and ffprobe. The pack check compares the
+editable tracks with the procedural action in memory. Bake also writes
+and reopens a scene. Angles checks a saved scene in a fresh process.
+Play lets the scene advance through a full loop and checks the camera,
+index motion, four cases, muzzle, audio output and return to rest.
+Profile compares the same camera and action with and without skinning.
+
 ## 2026-12-30 authoring baseline
 
 The maintainer requested a snapshot of the Clyoan study at the narrower
 KORVEN thumb-pad preview. Keep the rounded parent, the six target curves
 and the reversible width change together. This checkpoint leaves the
 shared survivor and gameplay untouched. Static visual approval, animation
-and cost qualification remain open.
+and cost qualification were open at that checkpoint.
 
 From TerraForest with Python and NumPy, verify the saved models and
 grip geometry independently of the installed character.
@@ -106,7 +178,7 @@ The [earlier editable left hand](korven_left.obj) is a static surface in metres
 in the left wrist frame. The `sculpt` review holds the K20 (`wrap`) grip
 controls, camera, right hand and forearm fixed. It uses this surface for
 both rifles. The K21 (`firm`) thumb-only experiment remains a separate
-rejected comparison. No profile here is approved for animation.
+rejected comparison. These earlier profiles remain static.
 
 Edit the OBJ with vertex order and triangulation preserved. The loader
 maps its 2,926 welded vertices and 5,848 faces onto the existing 3,087
@@ -345,7 +417,7 @@ both before and after the wrist bend, including the magazine transition.
 The rifle log also shows distances to the fore-end at six thumb sections,
 from the base to the pad. These readings saturate at 24 mm.
 
-Motion review is paused pending static approval. The cumulative
+This earlier comparison remains static. The cumulative
 [one-time allowance](../../docs/DEVELOPMENT_RETENTION.md#fitted-weapon-reviews)
 includes earlier tests and may preclude a rerun. The contact flag admits
 only the two static commands above and identifies those receipts.
