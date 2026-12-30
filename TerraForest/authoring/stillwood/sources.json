@@ -8,91 +8,227 @@
   "inputs": {
     "duff": {
       "source": "source/duff.flac",
-      "original_sha256": "f30336ccc37c260eb473effc1ef2b76340c68382f0f8eefd26cb785b04373840",
+      "original_sha256": "bb849cc2424e2f23a518aa829ed676dee30c639f33a7576e745d14a4693e62c1",
       "request": {
-        "seconds": 5.2,
+        "seconds": 6.4,
         "caption": {
-          "description": "Five evenly spaced footsteps. Heavy hiking boots settling into a forest floor of damp pine needles and dead leaves. Firm heel with a soft papery shuffle. Quiet gaps between the steps. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
-        }
+          "description": "Isolated realistic footsteps on soft grassy forest floor over firm earth, a low padded thud and a short soft brush of blades of grass. One adult in rubber-soled hiking boots. Walking, then running on the same surface. Close, constant volume, dry studio foley for a first person survival game. Clear separated impacts with silence between, no other sounds, clothes, voices, ambience, music or echo."
+        },
+        "sections": [
+          {
+            "start": 0,
+            "end": 3.3,
+            "description": "Five relaxed walking footsteps, soft heel-to-toe weight transfer, distinct individual contacts."
+          },
+          {
+            "start": 3.3,
+            "end": 3.8,
+            "description": "Brief silence."
+          },
+          {
+            "start": 3.8,
+            "end": 6.4,
+            "description": "Quick powerful running footsteps, short punchy impacts with a deeper thud and sharper push off."
+          }
+        ]
       },
-      "flac_sha256": "204f92dea4c6a57082cf5313b997616befbc1ca99e320909490f5fe289dcd5d6"
+      "flac_sha256": "0817b51bc48d7247adedd1c8f8cb1e633ef12af555389688a260a75a8cf2c88e"
     },
     "trail": {
       "source": "source/trail.flac",
-      "original_sha256": "2c134d7c9c15733e60b1d39ffd729a6e31452535644a7bb39757499fdd306e9e",
+      "original_sha256": "27f2fc76c7d89d201887ce3e9d7ab1bdf55901848c730c13887a3c9c9ca1dbff",
       "request": {
-        "seconds": 4.8,
+        "seconds": 6.4,
         "caption": {
-          "description": "One person in heavy work boots walking deliberately on a hard packed dirt path with a few small stones. Six distinct solid steps. Very crisp gritty scuff at the toe and weight in the heel. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
-        }
+          "description": "Isolated realistic footsteps on packed dirt trail, a solid earthy thud and a little dry grit crunching under the tread. One adult in rubber-soled hiking boots. Walking, then running on the same surface. Close, constant volume, dry studio foley for a first person survival game. Clear separated impacts with silence between, no other sounds, clothes, voices, ambience, music or echo."
+        },
+        "sections": [
+          {
+            "start": 0,
+            "end": 3.3,
+            "description": "Five relaxed walking footsteps, soft heel-to-toe weight transfer, distinct individual contacts."
+          },
+          {
+            "start": 3.3,
+            "end": 3.8,
+            "description": "Brief silence."
+          },
+          {
+            "start": 3.8,
+            "end": 6.4,
+            "description": "Quick powerful running footsteps, short punchy impacts with a deeper thud and sharper push off."
+          }
+        ]
       },
-      "flac_sha256": "5624a868caa8405c702ba8f4d17a92402fad2b578ddf62f02ba8964aad28f677"
+      "flac_sha256": "c2ef3d1c3cd36d584310fedab0b184a6f254b5a9cf2f75c17504eb271ac0d30d"
     },
     "plank": {
       "source": "source/plank.flac",
-      "original_sha256": "0e0050172a71cb78198801d70175d945a7601edc0fcd93286a3bf53444844dc2",
+      "original_sha256": "261854dcfa661598a9f94915d5dc89c4816877833e1a98f5c022734d2f1b7f71",
       "request": {
-        "seconds": 4.9,
+        "seconds": 6.4,
         "caption": {
-          "description": "Five individual boot footsteps on heavy weathered floorboards of a cabin. Short woody resonance, bass-rich sole impact, tiny flex with each foot plant. Spaced apart. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
-        }
+          "description": "Isolated realistic footsteps on solid wood floorboards, muted woody knock with a short warm hollow resonance. One adult in rubber-soled hiking boots. Walking, then running on the same surface. Close, constant volume, dry studio foley for a first person survival game. Clear separated impacts with silence between, no other sounds, clothes, voices, ambience, music or echo."
+        },
+        "sections": [
+          {
+            "start": 0,
+            "end": 3.3,
+            "description": "Five relaxed walking footsteps, soft heel-to-toe weight transfer, distinct individual contacts."
+          },
+          {
+            "start": 3.3,
+            "end": 3.8,
+            "description": "Brief silence."
+          },
+          {
+            "start": 3.8,
+            "end": 6.4,
+            "description": "Quick powerful running footsteps, short punchy impacts with a deeper thud and sharper push off."
+          }
+        ]
       },
-      "flac_sha256": "bf7f8691008d168119b5bcbb0796f19ef9e591cbb546b7e856dc02697aae76ab"
+      "flac_sha256": "9f2465af4b5b490742e20e7712582778a948f9cd1c751cdb52cc6ddfb40473cd"
     },
     "stone": {
       "source": "source/stone.flac",
-      "original_sha256": "4bf766897f5fe8250873bd11f4f49f4661b2565d5a3dfdbd8d2c7aaea430912e",
+      "original_sha256": "d005a2da548ddbc08385583a8b934031fec7ffcd76a91cf65c91d3e11d1ca6e3",
       "request": {
-        "seconds": 4.9,
+        "seconds": 6.4,
         "caption": {
-          "description": "Six heavy footfalls. Walking in leather combat boots over rough dry concrete. Hard and weighty foot plants, gritty toe scrapes. Audible silence between steps. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
-        }
+          "description": "Isolated realistic footsteps on hard flat rock, a tight firm rubber sole slap with a little sand grinding on stone. One adult in rubber-soled hiking boots. Walking, then running on the same surface. Close, constant volume, dry studio foley for a first person survival game. Clear separated impacts with silence between, no other sounds, clothes, voices, ambience, music or echo."
+        },
+        "sections": [
+          {
+            "start": 0,
+            "end": 3.3,
+            "description": "Five relaxed walking footsteps, soft heel-to-toe weight transfer, distinct individual contacts."
+          },
+          {
+            "start": 3.3,
+            "end": 3.8,
+            "description": "Brief silence."
+          },
+          {
+            "start": 3.8,
+            "end": 6.4,
+            "description": "Quick powerful running footsteps, short punchy impacts with a deeper thud and sharper push off."
+          }
+        ]
       },
-      "flac_sha256": "b5014a880e75427be620c1b34885ef5347bdfdeaf95a5e6c9a9d6d15fe4e563c"
+      "flac_sha256": "0d6a2c2247230be0024e66a9bb7d4493d2ed3455f5b89dcb0d1be1c2ff42a45b"
     },
     "shallows": {
       "source": "source/shallows.flac",
-      "original_sha256": "191ea985c40c50819ab22aba2c5a15399baaa25728274afb74a912932fe180ee",
+      "original_sha256": "53c0be3f4b9a66da0701a18a5b4fdeabf612240cb8cf451816b27ef90eb9aca7",
       "request": {
-        "seconds": 5.3,
+        "seconds": 6.4,
         "caption": {
-          "description": "Five slow deliberate steps through ankle deep water in heavy boots. Each foot lands with a defined wet splash and pulls free. Clear quiet gaps. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
-        }
+          "description": "Isolated realistic footsteps on a very shallow puddle over gravel, a tight splash on impact and a few small droplets. One adult in rubber-soled hiking boots. Walking, then running on the same surface. Close, constant volume, dry studio foley for a first person survival game. Clear separated impacts with silence between, no other sounds, clothes, voices, ambience, music or echo."
+        },
+        "sections": [
+          {
+            "start": 0,
+            "end": 3.3,
+            "description": "Five relaxed walking footsteps, soft heel-to-toe weight transfer, distinct individual contacts."
+          },
+          {
+            "start": 3.3,
+            "end": 3.8,
+            "description": "Brief silence."
+          },
+          {
+            "start": 3.8,
+            "end": 6.4,
+            "description": "Quick powerful running footsteps, short punchy impacts with a deeper thud and sharper push off."
+          }
+        ]
       },
-      "flac_sha256": "d4c87f9addb73dfff00efb5735c4a4d9d9dab0f23326f30808a988b1080d3cf0"
+      "flac_sha256": "b63bf0d1d9e9f97b87b1b4b91d24812c2474de518ce2dcc5e276a752dec32490"
     },
     "steel": {
       "source": "source/steel.flac",
-      "original_sha256": "76a826b2b20ecc870d6b40aab97927ade631c0543a744be0f22b65ce90602819",
+      "original_sha256": "fc1c4126e0aeb76d72fb2e806331385ff0052ac174a3aabc75da07a9757a0819",
       "request": {
-        "seconds": 5,
+        "seconds": 6.4,
         "caption": {
-          "description": "Five slow heavy boot steps on a sheet steel gantry, slight hollow metallic vibration after the thick rubber sole lands, no squeaking. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
-        }
+          "description": "Isolated ringing metal footstep sound effects. One adult in hiking boots on an elevated steel grating. A brief bright metallic CLINK and rattling resonance with every weighty boot strike. Alternating distinct footsteps with quiet gaps. Close crisp foley, constant perspective. No other sounds, voices, ambience or music."
+        },
+        "sections": [
+          {
+            "start": 0,
+            "end": 3.3,
+            "description": "Five slow walking steps on resonant metal grating. Short, clear metal sounds under each sole."
+          },
+          {
+            "start": 3.3,
+            "end": 3.8,
+            "description": "Brief silence."
+          },
+          {
+            "start": 3.8,
+            "end": 6.4,
+            "description": "Running rapidly across that same metal grating. Firm quick impacts ringing with a short steel rattle."
+          }
+        ]
       },
-      "flac_sha256": "05253b96f04bcbf69a9bcae0c2f9cd4f65720b20ec5996e936cf159780ca5b8e"
+      "flac_sha256": "8fb26103c4cb1404f09c3bbd16803e6802e2afeae76c29d0d6265ae6fa032d8a"
     },
     "snow": {
       "source": "source/snow.flac",
-      "original_sha256": "9a56e36b8b1cd5f8449a213b30cc4924c482f1c069659d629b892d4ef11a4bbb",
+      "original_sha256": "50fa6cce40451fe572fbd3fdea8f85c2e43450030c34eb3d319efd5815427660",
       "request": {
-        "seconds": 5,
+        "seconds": 6.4,
         "caption": {
-          "description": "Five deliberate steps in deep packed snow wearing heavy boots, short distinctive squeaking snow compaction with a muffled low footfall. Each step isolated. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
-        }
+          "description": "Isolated realistic footsteps on fresh snow over a firm path, soft weighty impact and a short powdery compressed snow crunch. One adult in rubber-soled hiking boots. Walking, then running on the same surface. Close, constant volume, dry studio foley for a first person survival game. Clear separated impacts with silence between, no other sounds, clothes, voices, ambience, music or echo."
+        },
+        "sections": [
+          {
+            "start": 0,
+            "end": 3.3,
+            "description": "Five relaxed walking footsteps, soft heel-to-toe weight transfer, distinct individual contacts."
+          },
+          {
+            "start": 3.3,
+            "end": 3.8,
+            "description": "Brief silence."
+          },
+          {
+            "start": 3.8,
+            "end": 6.4,
+            "description": "Quick powerful running footsteps, short punchy impacts with a deeper thud and sharper push off."
+          }
+        ]
       },
-      "flac_sha256": "9e464f2a1976c7655d0cb3a8db7aab965a709c03ac2f41050070e3cd3ec3d54d"
+      "flac_sha256": "6d6c34bf63bb34d0bb4db075d7de118f1c035bf1c08d01b96406fe7f9669f676"
     },
     "mud": {
       "source": "source/mud.flac",
-      "original_sha256": "47eb3541244ad79498761a3ff94f3e8473b5eaeb428f02a004be54c967390e12",
+      "original_sha256": "4b46516732c5f17afcb036c3867a77c4c67cef09d638cfdab93b5029339ef7ca",
       "request": {
-        "seconds": 4.9,
+        "seconds": 6.4,
         "caption": {
-          "description": "Five slow heavy boots walking in wet muddy ground. Each thick wet step ends with a soft sticky lift. No standing water. Clear gaps. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
-        }
+          "description": "Isolated realistic footsteps on sticky wet mud, a soft squelching thump with a little wet suction on release. One adult in rubber-soled hiking boots. Walking, then running on the same surface. Close, constant volume, dry studio foley for a first person survival game. Clear separated impacts with silence between, no other sounds, clothes, voices, ambience, music or echo."
+        },
+        "sections": [
+          {
+            "start": 0,
+            "end": 3.3,
+            "description": "Five relaxed walking footsteps, soft heel-to-toe weight transfer, distinct individual contacts."
+          },
+          {
+            "start": 3.3,
+            "end": 3.8,
+            "description": "Brief silence."
+          },
+          {
+            "start": 3.8,
+            "end": 6.4,
+            "description": "Quick powerful running footsteps, short punchy impacts with a deeper thud and sharper push off."
+          }
+        ]
       },
-      "flac_sha256": "03f38dd08f5dee8be9495f066d4af82363fe79f5d774220310f0f42c8beeff9d"
+      "flac_sha256": "268c7f303b62c1c57aa573d6c9e2333d3c62ab2a8dc8dd230f697c612fb25b12"
     },
     "land": {
       "source": "source/land.flac",

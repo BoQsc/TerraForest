@@ -4,9 +4,14 @@ extends Node3D
 ## Decoding and allocation of players belong to preparation, never to an impact.
 const ROOT := "res://addons/stillwood/"
 const ROUTES := ["Effects","Weapons","Ambience","Voices","UI"]
-const SURFACES := {
-	"rock":"stone","stone":"stone","wood":"boards","snow":"snow","water":"wade",
-	"metal":"grate","grass":"needles","leaves":"needles","mud":"mire","soil":"track"
+const TRAIL := ["sole/track","sole/track-run"]
+const GRASS := ["sole/needles","sole/needles-run"]
+const STONE := ["sole/stone","sole/stone-run"]
+const FOOTSTEPS := {
+	"rock":STONE, "stone":STONE, "grass":GRASS, "leaves":GRASS, "soil":TRAIL,
+	"wood":["sole/boards","sole/boards-run"], "snow":["sole/snow","sole/snow-run"],
+	"water":["sole/wade","sole/wade-run"], "metal":["sole/grate","sole/grate-run"],
+	"mud":["sole/mire","sole/mire-run"]
 }
 const CLOSE := 10
 const SPATIAL := 22
@@ -81,10 +86,10 @@ func prepare() -> bool:
 	return true
 
 func near(key: String, trim := 0.0) -> int:
-	return _start(key,listener,true,trim,1.0)
+	return _start(key,listener,true,trim)
 
 func at(key: String, point: Vector3, trim := 0.0) -> int:
-	return _start(key,point,false,trim,1.0)
+	return _start(key,point,false,trim)
 
 func prepare_shift_bell() -> void:
 	if _cues.has("shelter/bell"): return
@@ -101,12 +106,12 @@ func set_blast_reach(metres: float) -> void:
 		_cues["fight/blast"].reach = metres
 
 func step(surface: String, point: Vector3, running: bool, local: bool, laden := false) -> int:
-	var key: String = "sole/" + str(SURFACES.get(surface,"track"))
-	var h := _start(key,point,local,0.0 if running else -2.0,1.04 if running else 1.0)
-	if h and laden: _start("carry/straps",point,local,-3,1.0)
+	var key: String = FOOTSTEPS.get(surface,TRAIL)[int(running)]
+	var h := _start(key,point,local,0.0)
+	if h and laden: _start("carry/straps",point,local,-3)
 	return h
 
-func _start(key: String, point: Vector3, local: bool, trim: float, speed: float) -> int:
+func _start(key: String, point: Vector3, local: bool, trim: float) -> int:
 	if not enabled or not _cues.has(key) or not point.is_finite() or not is_finite(trim): return 0
 	var cue: Dictionary = _cues[key]
 	if not local and (cue.reach <= 0 or listener.distance_squared_to(point) > cue.reach*cue.reach):
@@ -143,7 +148,6 @@ func _start(key: String, point: Vector3, local: bool, trim: float, speed: float)
 	if slot.handle: player.stop()
 	player.stream = cue.choices[variant]
 	player.volume_db = cue.db + clampf(trim,-60,0)
-	player.pitch_scale = speed
 	player.bus = cue.bus
 	if not local:
 		player.global_position = point

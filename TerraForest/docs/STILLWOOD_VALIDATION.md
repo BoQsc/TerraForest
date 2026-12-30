@@ -1,5 +1,72 @@
 # Stillwood playback measurements
 
+## Walking and running
+
+30 December 2026. At `c4e5cf27` both gaits drew from the same pool.
+All 38 files lasted longer than one step at full speed, even at the
+1.04× run pitch. The new walk cuts last 280–310 ms and the run cuts
+220–250 ms. The first 5 ms window within 18 dB of each clip's loudest
+window starts at 5–15 ms. The other 158 media hashes match. The library
+went from 4,755,731 to 4,565,355 bytes. The new library and index SHA-256
+prefixes are `93150a293ce5` and `f25f1c8071f9`.
+
+Use the [protected commands](../addons/stillwood/README.md#rebuild-and-verify)
+with the same tests against each bank, mixer and cadence helper. Godot
+4.7.2 Steam ed1daf0bf ran headless on a private Windows desktop at 60 Hz
+with seed 44017, 44.1 kHz mix rate and no GPU work. Timings use warm files
+and a fresh process for each run. Console results only, no saved world.
+
+The [step test](../tests/stillwood_cost.gd) runs 1.8 million movement ticks.
+Each surface gets 125 repeats of ten seconds at each of 5.5, 9.9 and 2.6 m/s.
+Queued local starts are cancelled before mixing. Walk/run/crouch counts
+went from 31/37/15 to 21/31/15 per ten seconds. The second pass starts
+and decodes 1,600 contacts independently of cadence. It uses the selected
+streams and their actual pitch with one playback per contact. The two
+initial unchanged decode runs took 656 and 625 ms of thread CPU.
+
+| Alternating runs, old / new | Pair 1 | Pair 2 | Pair 3 |
+| --- | ---: | ---: | ---: |
+| Travel and dispatch, thread CPU ms | 1250 / 1188 | 1203 / 1125 | 1547 / 1391 |
+| Travel and dispatch, elapsed ms | 1237 / 1206 | 1276 / 1127 | 1625 / 1399 |
+| Fixed contacts, thread CPU ms | 516 / 219 | 516 / 203 | 656 / 281 |
+| Fixed contacts, elapsed ms | 516 / 218 | 519 / 219 | 666 / 279 |
+| Peak working set MiB | 119.9 / 119.4 | 120.1 / 119.3 | 120.1 / 119.2 |
+
+Median thread time per decoded contact fell from 322 to 137 µs. Shorter
+recordings reduced output from 45,640,454 to 18,856,110 frames. No voices
+dropped. Setup retained 334 objects either way. Engine peak fell from
+68,821,824 to 68,663,184 bytes. Both travel passes retained 10,648 bytes.
+An earlier cadence-only trial was slightly slower in three pairs. Checking
+the valid distance range once and skipping stride selection below the
+shortest stride resolved that cost in the combined travel test above.
+
+The [session test](../tests/stillwood_session_cost.gd) with `--steps --audio-ticks`
+forces identical contact times for both banks including simultaneous
+local and remote steps on every surface, plus combat, fire and ambience.
+Two initial unchanged runs used 2.468 and 2.470 billion process cycles
+during playback. Three alternating pairs used 2.460/2.287, 2.339/2.402 and
+2.398/2.339 billion cycles. Process CPU varied from 422–781 ms before and
+453–594 ms after. These session measurements show ordinary variation.
+The direct test above isolates the decoding change.
+
+All six sessions completed 114 starts, 72 loop updates and 720 ticks with
+zero drops, discarded frames or extra live objects after drain. Setup
+registered 353 objects and play registered 838 in both versions. These
+counts exclude raw heap calls. Setup heap fell from 5,439,850 to 5,271,046
+bytes. Peak engine memory stayed below 98 MB. The new stereo peaks were
+0.811–0.881. The first trial of the library test read the older cue sheet
+and missed 19 run edits. Matching the sheet to the bank verified all 196.
+The headless checks do not cover device latency or player listening approval.
+
+After removing the comparison switch, the normal bank passed 12 cadence
+checks, 2,526 library and integration checks, 16 world checks and three
+silent-world checks. The fixed workload decoded the same 18,856,110 frames
+and the mixed session completed 114 starts with no losses. The offline
+rebuild matched all files. The existing [CC0 notice](../addons/stillwood/NOTICE.txt)
+covers the eight original text-only Sound takes and their edits.
+
+## Earlier comparisons
+
 27 December 2026 · [audio status](AUDIO_STATUS.md#populated-island-comparison)
 
 The comparison tables below describe the two systems available at

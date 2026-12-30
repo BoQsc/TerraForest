@@ -2,6 +2,7 @@
 extends SceneTree
 # Fixed world, combat and ambience callbacks on a single mixer.
 const Fixtures = preload("res://tests/stillwood.gd")
+const FLOORS := ["grass","soil","wood","rock","water","metal","snow","mud"]
 
 class SessionHost extends "res://addons/stillwood/world.gd":
 	func soundscape() -> void: _environment(Vector3.ZERO,true,false)
@@ -30,7 +31,8 @@ func check_counter() -> bool:
 	return object_generation()-before==129
 
 func run() -> void:
-	var sustained := "--sustained" in OS.get_cmdline_user_args()
+	var steps := "--steps" in OS.get_cmdline_user_args()
+	var sustained := steps or "--sustained" in OS.get_cmdline_user_args()
 	var trace_ticks := sustained and "--audio-ticks" in OS.get_cmdline_user_args()
 	var seconds := 12 if sustained else 4
 	if not check_counter():
@@ -94,7 +96,16 @@ func run() -> void:
 		host.tick()
 		if i==0: fire = host._flame(point)
 		if i%10==0 and m.update_loop(fire,point,-6): updates += 1
-		if i%20==1: host._contact("wood",Vector3.ZERO,"walk",true)
+		if steps:
+			# One 90-tick stretch per material. Two walks and two runs
+			# at the local listener and at a fixed nearby player's position.
+			var tick := i%90
+			if tick in [1,21,41,57]:
+				var gait := "walk" if tick<41 else "run"
+				var floor_name: String = FLOORS[i/90]
+				host._contact(floor_name,Vector3.ZERO,gait,true)
+				host._contact(floor_name,point,gait,false)
+		elif i%20==1: host._contact("wood",Vector3.ZERO,"walk",true)
 		if i%60==8:
 			host.infected_idle(Vector3(9,0,0))
 		if i%60==28:
@@ -127,7 +138,8 @@ func run() -> void:
 		for sample in buffer:
 			high = maxf(high,maxf(absf(sample.x),absf(sample.y)))
 	actions = m.played
-	var ok: bool = actions==seconds*7+2 and updates==seconds*6 and m.dropped==0 and frames>AudioServer.get_mix_rate()*(seconds-.4) and high>0 and high<1 and capture.get_discarded_frames()==0
+	var contacts := FLOORS.size()*8 if steps else seconds*3
+	var ok: bool = actions==seconds*4+2+contacts and updates==seconds*6 and m.dropped==0 and frames>AudioServer.get_mix_rate()*(seconds-.4) and high>0 and high<1 and capture.get_discarded_frames()==0
 	AudioServer.remove_bus_effect(0,index)
 	ok = m.stop(fire) and ok
 	host.reset_world()

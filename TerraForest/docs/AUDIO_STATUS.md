@@ -1,12 +1,26 @@
 # Audio direction and status
 
-## Stillwood, 27 December 2026
+## Stillwood, 30 December 2026
 
 [Stillwood](../addons/stillwood/README.md) is the only gameplay audio system.
-Its library holds 196 edits for 78 actions, including 189 one-shots and
+Its library holds 196 edits for 86 actions, including 189 one-shots and
 seven loops. The axe cuts are provisionally accepted and the tree fall is
 approved. The rest of the library still needs listening feedback. Night and
 rain are manual audio previews until the world supplies those conditions.
+
+### Walking and running
+
+The [footstep recordings](../authoring/stillwood/sources.json) cover grass
+and leaves, dirt, boards, stone, water, steel, snow and mud. Each has a
+walking and running performance with two or three variations. Starts still
+trigger after 0.15 m. At normal speeds a walk now sounds about twice per
+second and a sprint about three times. Crouch keeps the short stride.
+Movement speed, hearing rules and the surface probe are unchanged.
+
+The [playback checks](STILLWOOD_VALIDATION.md#walking-and-running) cover
+both local and nearby players. First-person listening on the player's
+hardware remains open. Check the transition to a sprint, the first step
+after a stop and the change from grass to boards.
 
 ### Starting a session
 

@@ -61,6 +61,16 @@ def rotate_loop(a, channels):
 
 
 def selection(master, region, speed, stereo):
+    # Keep a little material detail under the boot impact in the same voice.
+    # Both cuts have their own fades and level matching, before the 2:1 mix.
+    if "+" in region:
+        impact, texture = region.split("+")
+        layers = []
+        for cut in (impact, texture):
+            with wave.open(io.BytesIO(selection(master, cut, speed, stereo))) as w:
+                layers.append(array.array("h", w.readframes(w.getnframes())))
+        samples = array.array("h", (round((2*x+y)/3) for x,y in zip(*layers, strict=True)))
+        return wave_file(samples.tobytes())
     loop = region.startswith("loop:")
     a,b = map(int, region.removeprefix("loop:").split("-"))
     channels = 2 if stereo else 1

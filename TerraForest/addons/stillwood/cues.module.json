@@ -6,119 +6,199 @@
     "sole/needles": {
       "source": "duff",
       "bus": "Effects",
-      "db": -7,
+      "db": -12,
       "reach": 22,
       "loop": false,
       "priority": 40,
       "files": [
         "audio/sole/needles-01.wav",
         "audio/sole/needles-02.wav",
-        "audio/sole/needles-03.wav",
-        "audio/sole/needles-04.wav",
-        "audio/sole/needles-05.wav"
+        "audio/sole/needles-03.wav"
+      ]
+    },
+    "sole/needles-run": {
+      "source": "duff",
+      "bus": "Effects",
+      "db": -5,
+      "reach": 22,
+      "loop": false,
+      "priority": 40,
+      "files": [
+        "audio/sole/needles-run-01.wav",
+        "audio/sole/needles-run-02.wav",
+        "audio/sole/needles-run-03.wav"
       ]
     },
     "sole/track": {
       "source": "trail",
       "bus": "Effects",
-      "db": -7,
+      "db": -10,
       "reach": 23,
       "loop": false,
       "priority": 40,
       "files": [
         "audio/sole/track-01.wav",
         "audio/sole/track-02.wav",
-        "audio/sole/track-03.wav",
-        "audio/sole/track-04.wav",
-        "audio/sole/track-05.wav",
-        "audio/sole/track-06.wav"
+        "audio/sole/track-03.wav"
+      ]
+    },
+    "sole/track-run": {
+      "source": "trail",
+      "bus": "Effects",
+      "db": -6,
+      "reach": 23,
+      "loop": false,
+      "priority": 40,
+      "files": [
+        "audio/sole/track-run-01.wav",
+        "audio/sole/track-run-02.wav",
+        "audio/sole/track-run-03.wav"
       ]
     },
     "sole/boards": {
       "source": "plank",
       "bus": "Effects",
-      "db": -6,
+      "db": -10,
       "reach": 28,
       "loop": false,
       "priority": 40,
       "files": [
         "audio/sole/boards-01.wav",
-        "audio/sole/boards-02.wav",
-        "audio/sole/boards-03.wav"
+        "audio/sole/boards-02.wav"
+      ]
+    },
+    "sole/boards-run": {
+      "source": "plank",
+      "bus": "Effects",
+      "db": -5,
+      "reach": 28,
+      "loop": false,
+      "priority": 40,
+      "files": [
+        "audio/sole/boards-run-01.wav",
+        "audio/sole/boards-run-02.wav"
       ]
     },
     "sole/stone": {
       "source": "stone",
       "bus": "Effects",
-      "db": -7,
+      "db": -10,
       "reach": 26,
       "loop": false,
       "priority": 40,
       "files": [
         "audio/sole/stone-01.wav",
         "audio/sole/stone-02.wav",
-        "audio/sole/stone-03.wav",
-        "audio/sole/stone-04.wav",
-        "audio/sole/stone-05.wav"
+        "audio/sole/stone-03.wav"
+      ]
+    },
+    "sole/stone-run": {
+      "source": "stone",
+      "bus": "Effects",
+      "db": -6,
+      "reach": 26,
+      "loop": false,
+      "priority": 40,
+      "files": [
+        "audio/sole/stone-run-01.wav",
+        "audio/sole/stone-run-02.wav",
+        "audio/sole/stone-run-03.wav"
       ]
     },
     "sole/wade": {
       "source": "shallows",
       "bus": "Effects",
-      "db": -6,
+      "db": -11,
       "reach": 30,
       "loop": false,
       "priority": 40,
       "files": [
         "audio/sole/wade-01.wav",
-        "audio/sole/wade-02.wav",
-        "audio/sole/wade-03.wav",
-        "audio/sole/wade-04.wav",
-        "audio/sole/wade-05.wav"
+        "audio/sole/wade-02.wav"
+      ]
+    },
+    "sole/wade-run": {
+      "source": "shallows",
+      "bus": "Effects",
+      "db": -8,
+      "reach": 30,
+      "loop": false,
+      "priority": 40,
+      "files": [
+        "audio/sole/wade-run-01.wav",
+        "audio/sole/wade-run-02.wav"
       ]
     },
     "sole/grate": {
       "source": "steel",
       "bus": "Effects",
-      "db": -7,
+      "db": -11,
       "reach": 33,
       "loop": false,
       "priority": 40,
       "files": [
         "audio/sole/grate-01.wav",
-        "audio/sole/grate-02.wav",
-        "audio/sole/grate-03.wav",
-        "audio/sole/grate-04.wav"
+        "audio/sole/grate-02.wav"
+      ]
+    },
+    "sole/grate-run": {
+      "source": "steel",
+      "bus": "Effects",
+      "db": -10,
+      "reach": 33,
+      "loop": false,
+      "priority": 40,
+      "files": [
+        "audio/sole/grate-run-01.wav",
+        "audio/sole/grate-run-02.wav"
       ]
     },
     "sole/snow": {
       "source": "snow",
       "bus": "Effects",
-      "db": -8,
+      "db": -11,
       "reach": 19,
       "loop": false,
       "priority": 40,
       "files": [
         "audio/sole/snow-01.wav",
-        "audio/sole/snow-02.wav",
-        "audio/sole/snow-03.wav",
-        "audio/sole/snow-04.wav",
-        "audio/sole/snow-05.wav"
+        "audio/sole/snow-02.wav"
+      ]
+    },
+    "sole/snow-run": {
+      "source": "snow",
+      "bus": "Effects",
+      "db": -5,
+      "reach": 19,
+      "loop": false,
+      "priority": 40,
+      "files": [
+        "audio/sole/snow-run-01.wav",
+        "audio/sole/snow-run-02.wav"
       ]
     },
     "sole/mire": {
       "source": "mud",
       "bus": "Effects",
-      "db": -8,
+      "db": -11,
       "reach": 21,
       "loop": false,
       "priority": 40,
       "files": [
         "audio/sole/mire-01.wav",
-        "audio/sole/mire-02.wav",
-        "audio/sole/mire-03.wav",
-        "audio/sole/mire-04.wav",
-        "audio/sole/mire-05.wav"
+        "audio/sole/mire-02.wav"
+      ]
+    },
+    "sole/mire-run": {
+      "source": "mud",
+      "bus": "Effects",
+      "db": -6,
+      "reach": 21,
+      "loop": false,
+      "priority": 40,
+      "files": [
+        "audio/sole/mire-run-01.wav",
+        "audio/sole/mire-run-02.wav"
       ]
     },
     "sole/landing": {
@@ -981,44 +1061,44 @@
     }
   },
   "sha256": {
-    "audio/sole/needles-01.wav": "71c29020576df95c54ec83d702700b77a7ca7b8e8772e173d4a156e8294c6f10",
-    "audio/sole/needles-02.wav": "3e03f70ec0e82e7534b27765f251c4b7361de9ea7798256f04b25aaa9e094c78",
-    "audio/sole/needles-03.wav": "d27a636d32fc819dd2f8ec8eb6ee832bcabb074eaeb3fdb15792f1e83edbf75f",
-    "audio/sole/needles-04.wav": "64bbe86c916c309c2d099a42fee6e151d27d39c11932824681231f3f27404ebe",
-    "audio/sole/needles-05.wav": "745c5fb7597940fcf412b94de34b39f9d33fca00f40f1456f45e8ddede8467c4",
-    "audio/sole/track-01.wav": "503d2b76b88d29faa7b5ce059774aecf6af41bc6abf4e51e74e3f3130d3ab132",
-    "audio/sole/track-02.wav": "0ae8f3c5d5cad15be612408b1c707a78def15d079d6dbe0714eff2c1e1bbb131",
-    "audio/sole/track-03.wav": "5cbd27cbe8283a5ebc77c907d8a1571ffdd78f87a3b5698fc2a0abe68334f79a",
-    "audio/sole/track-04.wav": "f7a1df3fe5a16137cba3e97668f08adba6e8c565b99a56a3fb4fd566d1834657",
-    "audio/sole/track-05.wav": "b19b2f9a692bef8edc5d397913fb4980325a479ee33ed1456ee750497ab5deeb",
-    "audio/sole/track-06.wav": "af41c1a8da6b7b5509429e7baa4ed486153aee48e042ece65b02445254fe9398",
-    "audio/sole/boards-01.wav": "90fbf5a456ccc6542eb070cd0155830a8d524b279c5a33b3c6a3bbd70353da4f",
-    "audio/sole/boards-02.wav": "d6d7e487c0561104569182f31c52e63cfe56a2e5b9fde13e6531ff021deaa051",
-    "audio/sole/boards-03.wav": "47f73b6fb4a231553580b59ff5e1b970bcda5ba2f6f3320cf0337ab37b032f2c",
-    "audio/sole/stone-01.wav": "077c4d1a6a8fa6599f9e6d76c01998a36cf1c10d561a7dfa637ea0d6205e8e92",
-    "audio/sole/stone-02.wav": "45692e45d0b5c6eb42fa2cec6f9dffe31b5044e4f7ee9c2616ef7d7d9051805c",
-    "audio/sole/stone-03.wav": "d25fcadda659cce30685fd3d0d7d0dd8cc06c922e0c08619444d28e5995a69ef",
-    "audio/sole/stone-04.wav": "4c4cc2f1b5219f8850aa3684c555f0b3b6bd7ba67bc95a5e5b6a5c7c2fe84b74",
-    "audio/sole/stone-05.wav": "a4b95e89e1e6105095159736bf9cebb13f4bcb18dd06ca71a256891e0f969342",
-    "audio/sole/wade-01.wav": "cd3af207a4e1b677346dd72b7009fa7a1f61a13e55fa39ca94708fdafc57d817",
-    "audio/sole/wade-02.wav": "092597628dd45a42a5027dee2215523ededfbaca69ca24e38ecd9f91936905de",
-    "audio/sole/wade-03.wav": "e810443df8ad19baf9d5cda4d1de00166960053ae4310c69a6a6f33857f6b78f",
-    "audio/sole/wade-04.wav": "4afb3d5fd9e0d77a86b8376f4c0d7d78af44b8021c0a0cdaf3aebe41560b01a9",
-    "audio/sole/wade-05.wav": "e214caa0b1292aa3dc3256c9a48ceb098408b89111a6564216759ab2e40e8dbe",
-    "audio/sole/grate-01.wav": "cd76cf26687c1f714bf75f5e9f7d6b9eac53da211b896b27b0cf256727c7d6f1",
-    "audio/sole/grate-02.wav": "7c90cda0c9a8816a2710d86c3bb03dcfbca9ae6f7d72a5ae68856d1b7d61bb1d",
-    "audio/sole/grate-03.wav": "95192bb5f09715e49fe9f9b73a0ec3d0bfa326e129732cf6f1d4ae14254fdf2a",
-    "audio/sole/grate-04.wav": "cb4f59d93541c6933f2e68f6b703ecf2dd012c6dfd002a4225f3b4d8e4570c56",
-    "audio/sole/snow-01.wav": "61116c5379d0cd505e30771970157ef69bb074694db39933d23763b8b65f7767",
-    "audio/sole/snow-02.wav": "7ba459dd8d86c81f2df0f661e068e152d3c65e8ef0799354dd829b31e6e6aa20",
-    "audio/sole/snow-03.wav": "b63d0233c752570ff2bbbff598bc0ffafd9907f6749c815dc4d6c608dbaac8a7",
-    "audio/sole/snow-04.wav": "71fad6bf4a5306739f5732487ff88dcaaf0402b63837bc156fb8b3e02dc58f77",
-    "audio/sole/snow-05.wav": "a93b773864546883e7003105390a07eaa608689cc44b74687721a8d192513391",
-    "audio/sole/mire-01.wav": "2beb1fa006b856cd277f8c80e83b0192c824ac5f2f0cb31eb503974ba30f5549",
-    "audio/sole/mire-02.wav": "06c0258a65f1750b2a53557d54cadcab76721bfb763a59e487690e0ef9be36c1",
-    "audio/sole/mire-03.wav": "7bd78ad559a22914c32ed3fddd5637fa630a87187efc525215d82997876e4474",
-    "audio/sole/mire-04.wav": "b5efcbb7ffcc2614249b6982cd8bc43e911088aed8b1d4e158dbaa59082186a7",
-    "audio/sole/mire-05.wav": "9de3b6d9c1b1d359d39a22f7ef8e13c2311445a48568fbc00b10089350768891",
+    "audio/sole/needles-01.wav": "84a159b8e1556bbca532a137811e7a833b802c988f8281c07487b555b7ea9328",
+    "audio/sole/needles-02.wav": "aa4809dcaf300898df2e409011ba4cd9f855a8a7e080a760ce60f2e713b264f8",
+    "audio/sole/needles-03.wav": "03842e8447dece3d035e5fca6f6c87be6ef136aef25c778893f3ce3271ac94cf",
+    "audio/sole/needles-run-01.wav": "dcf0fa06efef06a6aa17e35ffa1ca80a7735791e7459ad857fc496ab6e99a776",
+    "audio/sole/needles-run-02.wav": "a4fbb39570b3511132d58c2cd68b181cac192b7fc4e63ecb1972e30cdc152069",
+    "audio/sole/needles-run-03.wav": "1d31c9d78294dd52cf0dc2003851e9320ab9bef2eb1fa7823b125c5d609c4493",
+    "audio/sole/track-01.wav": "f2225a065174f8856dbcc4de6c6d3a24eea1a1624e579fa10b5346dd0ac6eba5",
+    "audio/sole/track-02.wav": "a14ecc9f78da182a00a7605d178488bbda95f1e697ca6532db7b06e46ddf584e",
+    "audio/sole/track-03.wav": "7f677132cc839fe19ebd245f57a6d6d5087ec079adbbf147d9563774ffc78415",
+    "audio/sole/track-run-01.wav": "b16e826c753246b5a9e98805a2eb6358fc10b4f8896d837403f7d12b1c83809d",
+    "audio/sole/track-run-02.wav": "c44ced6883696f11a79861afdc9333032563a0bd5eef28927edc5e2c5f7150f6",
+    "audio/sole/track-run-03.wav": "e36c72371c2a3ce2cb856a135d8ebfb8176cf5e0e7e1b5c9c7510b011a0576c0",
+    "audio/sole/boards-01.wav": "b97c915c04748ba64c195785f73a91d973997f05be8372821f3e586bc327b322",
+    "audio/sole/boards-02.wav": "8b20d880a3715fe4249c16e68e0a9ae5df2a37ca05fd045b078c6d39a9177daa",
+    "audio/sole/boards-run-01.wav": "8a93ad9ac44c8adb6593f0251117b3bb20440a48201f7154e826282ca53a61ea",
+    "audio/sole/boards-run-02.wav": "07acdbebaab00e61832ccb3e1adfbf7f702a707043af51d40d5e1115e5e2bfbf",
+    "audio/sole/stone-01.wav": "d68593a18b64bb8e8d0be13221cd4ed3f0d686955b773a30fc937c44147d02bb",
+    "audio/sole/stone-02.wav": "48401caafa9955503ad0ce8c19a40eaf23a647fce63a73ab8551d7dee2ad97bb",
+    "audio/sole/stone-03.wav": "ae8d2e6aaef5cfc4ffd7564aed1f61d7ddc0267ba7ad2bd050cd3ef9fb0b9b1d",
+    "audio/sole/stone-run-01.wav": "0e8a5064ad53ddfa2599407a6cdb698b1b19d306bd735d92d6779114e898c6dc",
+    "audio/sole/stone-run-02.wav": "0c83713bfd7520bfefcb3ccaedd9469077e9b20834dd655a606bb787f4b7e2de",
+    "audio/sole/stone-run-03.wav": "f29eb46f3fd9c4b9de323fc858efde0cd2c10b36e018c2cf773c70184645d766",
+    "audio/sole/wade-01.wav": "8522933f0ed4cfbfc5d5492e62c995d88f8dc2a7c72f1cdd5eb1c729a9c57e24",
+    "audio/sole/wade-02.wav": "adb4ed97fc871d37ad1c1b1fde53dbc3d6832accaae3f46da6cda4049a36aaa5",
+    "audio/sole/wade-run-01.wav": "00617877056829b4c0c486333bea165d49c9aa5e74c69a89c34b7b04a951037f",
+    "audio/sole/wade-run-02.wav": "ca16c95fc97ecf4faa2181dc22ddf39fadb95f26b9f9cc94875067c4aba627ec",
+    "audio/sole/grate-01.wav": "d80022f2e1de9888c234aab45694d27ba78611da89e0fca92f23a347112a67c1",
+    "audio/sole/grate-02.wav": "bc19775893bb024964f3b6cc4bb3bdc2fba6b2ae5653fba779c04ea4003de930",
+    "audio/sole/grate-run-01.wav": "8dff3c0e07821531c316cdf2574aab47cf4be5dbec3f2342fd24537a9d4805db",
+    "audio/sole/grate-run-02.wav": "d83b395f6dd6582a0b44bd8cf27e9346a6cbaa5e87363bee2e1e1d0583d5b636",
+    "audio/sole/snow-01.wav": "98931206452d2693f304663e56b17702bdf2f9f16dcbe7408d5557d141d63ac0",
+    "audio/sole/snow-02.wav": "57facb5375e0884ce342a935e224faed5c6306294d08847b20dcbe3b1d76f88d",
+    "audio/sole/snow-run-01.wav": "25c9ae453ea865d231040cd3ad7e6999801c2e3d73587a5065b98974a718882d",
+    "audio/sole/snow-run-02.wav": "bf9c58e0bca73b344b82363c99618bcb4919d4f01507b0b3d082e8cc20f6a8c1",
+    "audio/sole/mire-01.wav": "46d61536db7732afc8575152bcd0385c37574d8655d2ada9619d24176c858f02",
+    "audio/sole/mire-02.wav": "00d18509b0bd57fed48138318a2a7a25c872e5703352611b269a069d40d5f71b",
+    "audio/sole/mire-run-01.wav": "3e61c39f53809632ea36659f637035937243173e0bb9e5ed001fb11f1da27fb4",
+    "audio/sole/mire-run-02.wav": "94d963a824ec4cf2fa19e4d1107d7869d96355b714c3dc3eca2bcc4ddbab7cde",
     "audio/sole/landing-01.wav": "9d395eea5c8c038af9d56575fdf1d56e69affb3c93a6c72b5d0e6bb77344b528",
     "audio/sole/landing-02.wav": "66c9630b88b48605cfe02100af5c885a37aa7544f07f571dd656d546d0731a2b",
     "audio/sole/landing-03.wav": "86fcda11b4393c7f22734b0326758b5654135789fea44afd089446bcaddd2872",

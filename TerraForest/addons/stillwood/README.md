@@ -29,11 +29,11 @@ topple. Quiet between actions is intentional.
 
 ## What is available
 
-There are 196 distinct edits across 78 actions. Files in [audio](audio)
+There are 196 distinct edits across 86 actions. Files in [audio](audio)
 are ordinary WAV one-shots and looping Ogg Vorbis beds. Each action's gain,
 range, priority, bus, source and variants are in [cues.module.json](cues.module.json).
-Counts include alternative performances. All 78 actions have playback
-routes. **76 actions with 194 clips** use gameplay or environmental inputs.
+Counts include alternative performances. All 86 actions have playback
+routes. **84 actions with 194 clips** use gameplay or environmental inputs.
 The two additional loops are manual outdoor previews. In the Audio menu,
 turn on **Night** or **Rain** under **Ambience preview** and resume play.
 Both controls start off. They change sound for this session only. No
@@ -41,7 +41,7 @@ weather, time, world state or save data changes.
 
 | Family | Actions | Clips | Triggers |
 | --- | ---: | ---: | --- |
-| sole | 9 | 41 | Local and remote contacts on eight surfaces. A local landing after a descent of at least 4.5 m/s plays one impact or a water splash. |
+| sole | 17 | 41 | Separate local and remote walk and run sounds on eight surfaces. A local landing after a descent of at least 4.5 m/s plays one impact or a water splash. |
 | carry | 3 | 10 | Equipment and brush contact. Every third local step can move the straps when six or more backpack slots beyond the belt are occupied. |
 | work | 15 | 37 | Axe, felling, missed swings, shovel, stone, metal, repairs, demolition, crafting a tool or masonry and collecting twigs. |
 | infected | 8 | 29 | Actor idle, breath, cough, rush, injury, death, transition to crawling and attack contact against an obstacle. |
@@ -59,6 +59,10 @@ weather, time, world state or save data changes.
 
 ### Listening checks
 
+- Start on grass, walk onto boards and sprint back. Listen for a softer
+  rolling contact at about two steps per second and a shorter, firmer
+  strike at about three. Stop and start again to check the first step.
+  The local player and nearby actors use the same recordings.
 - Put six items in separate backpack slots. Run for fourteen or more
   footfalls, then stop. The strap shifts should stop with the feet, followed
   by one recovery breath. The load threshold uses occupied slots.
@@ -118,7 +122,9 @@ half a second after the topple signal. A reset cancels any pending fall.
 ## Rebuild and verify
 
 Run from the TerraForest directory. The [lossless sources and cut sheet](../../authoring/stillwood)
-record provenance and edit points in hundredths of a second. Use Python 3
+record provenance and edit points in hundredths of a second. A `+` joins
+two equal-length regions of the same take into one pre-mixed step. Grass,
+snow and mud retain ground texture underneath the running impact. Use Python 3.10+
 and FFmpeg with libvorbis. The reference build used FFmpeg 9.0.2.
 `--check` renders in memory and compares all files and hashes. Omit it to
 write the reviewed edits after a source or cut change.
@@ -157,7 +163,9 @@ py -3 -B tools/run_godot_check.py stillwood --headless --require "STILLWOOD fail
 py -3 -B tools/run_godot_check.py grass_pickup_priority --headless --require "failures=0"
 py -3 -B tools/run_godot_check.py player_survival --headless --require "PLAYER_SURVIVAL"
 py -3 -B tools/run_godot_check.py stillwood_activity --headless --require "plays=1100 drops=0"
-py -3 -B tools/run_godot_check.py audio_runtime --headless --require "AUDIO_RUNTIME checks=8 failures=0"
+py -3 -B tools/run_godot_check.py audio_runtime --headless --require "AUDIO_RUNTIME checks=12 failures=0"
+py -3 -B tools/run_godot_check.py stillwood_cost --headless --require "STEPS count=1600" -- --steps
+py -3 -B tools/run_godot_check.py stillwood_session_cost --headless --require "SESSION actions=114 updates=72 drops=0" -- --steps
 py -3 -B tools/run_godot_check.py stillwood_cost --headless --require "voices=7000 updates=1000 drops=0"
 py -3 -B tools/run_godot_check.py stillwood_session_cost --headless --require "SESSION actions=86 updates=72 drops=0" -- --sustained
 ```

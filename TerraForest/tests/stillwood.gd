@@ -388,6 +388,26 @@ func check_selection() -> void:
 	for key in saved:
 		ProjectSettings.set_setting(key,saved[key])
 
+func check_footsteps(m: Mixer) -> void:
+	var surfaces := {"grass":"needles","leaves":"needles","soil":"track","unknown":"track",
+		"wood":"boards","stone":"stone","rock":"stone","metal":"grate",
+		"water":"wade","snow":"snow","mud":"mire"}
+	for surface: String in surfaces:
+		var walk: String = "sole/"+surfaces[surface]
+		var run_key := walk+"-run"
+		for key in [walk,run_key]:
+			var running: bool = key==run_key
+			verify(m._cues[key].choices.size()>=2,key+" has alternate contacts")
+			for clip: AudioStream in m._cues[key].choices:
+				verify(clip.get_length()<=(.26 if running else .32),key+" single short contact")
+				if running: verify(clip not in m._cues[walk].choices,key+" distinct performance")
+			for local in [true,false]:
+				var handle := m.step(surface,Vector3.RIGHT,running,local)
+				var slot := m._lookup(handle)
+				verify(slot!=null and slot.key==key and slot.pending==local and slot.node.pitch_scale==1.0,
+					surface+" routes to "+key+" at recorded speed")
+				m.stop(handle)
+
 func run() -> void:
 	check_selection()
 	for script in ["world_runtime/world_session","player_runtime/world_attack","player_runtime/combat_world","world_ecosystem/world_ecosystem","characters/runtime/remote_avatar","player_runtime/player_hud","world_runtime/material_pickups","world_ecosystem/ground_interaction","volumetric_water/lake_world"]:
@@ -429,6 +449,7 @@ func run() -> void:
 				verify(m.stop(h),k+" stop")
 		verify(selected.size()==cue.choices.size(),k+" every stream is selectable")
 	verify(count==sheet.sha256.size() and count>=100,"all performances")
+	check_footsteps(m)
 	verify(m.at("air/rain",Vector3.ZERO)==0,"no spatial environmental bed")
 	verify(m.at("infected/rest",Vector3(100,0,0))==0,"distant voice culled")
 	verify(m.at("infected/rest",Vector3.INF)==0 and m.near("unknown")==0,"invalid request")
