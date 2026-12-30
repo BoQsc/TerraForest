@@ -21,14 +21,14 @@ class PrivateReview(unittest.TestCase):
     def test_content_allowance_is_local_to_this_development_check(self):
         default = storage.ceilings()
         with storage.allowance("place.next.alder_run", "interact"):
-            self.assertEqual(storage.ceilings(), (68378153+24*storage.M,
-                             2196743815+640*storage.M, 57959237+203206637+208*storage.M))
+            self.assertEqual(storage.ceilings(), (68378153+40*storage.M,
+                             2196743815+768*storage.M, 57959237+203206637+288*storage.M))
             with storage.allowance("place.next.hollow_yew", "interact"):
                 self.assertEqual(storage.ceilings(), default)
             self.assertNotEqual(storage.ceilings(), default)
         self.assertEqual(storage.ceilings(), default)
         with storage.allowance("place.next.alder_run", "recreate"):
-            self.assertEqual(storage.ceilings()[2], 57959237+203206637+208*storage.M)
+            self.assertEqual(storage.ceilings()[2], 57959237+203206637+288*storage.M)
         with storage.allowance("place.next.alder_run", "travel"):
             self.assertEqual(storage.ceilings(), default)
 

@@ -48,10 +48,10 @@ func run() -> void:
 	var original:="Places_"+profile.left(16)
 	var sibling:String=request.get("sibling","")
 	var initial:bool=request.slot==original and sibling.is_empty() and mode!="recreate"
-	var second:bool=request.slot==original+"_2" and sibling==original and request.config in ["installed","landscape"] \
+	var comparison:bool=request.slot in [original+"_2",original+"_3"] and sibling==original and request.config in ["installed","landscape"] \
 			and mode in ["recreate","inspect","resume","travel","switch","interact","damage","sprint","flats"]
 	if not check(scoped and request.utc==stamp and request.mode==mode and request.profile==profile
-			and (initial or second),"private runner profile"):
+			and (initial or comparison),"private runner profile"):
 		finish()
 		return
 	if not check((DisplayServer.get_name()=="headless")!=args.has("--isolated-render"),"protected display"):

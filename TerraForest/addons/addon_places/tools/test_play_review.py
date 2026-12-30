@@ -68,7 +68,7 @@ class PlayReviewTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 play.legacy_audit(original,bad,False)
 
-    def test_private_browser_uses_only_two_distinct_slots(self):
+    def test_private_browser_preserves_control_slots(self):
         profile="0123456789abcdef"*2
         slot, none = play.runner.browser_slot("generate",profile,None,"debug")
         self.assertEqual(none,"")
@@ -81,6 +81,14 @@ class PlayReviewTests(unittest.TestCase):
         for bad in [None, dict(prior,slot="Other"), dict(prior,created_with_site=False), dict(prior,slot=other)]:
             with self.assertRaises(ValueError):
                 play.runner.browser_slot("recreate",profile,bad,"installed")
+
+        second=dict(prior,slot=other,sibling=slot)
+        third=play.runner.browser_slot("recreate",profile,second,"landscape")
+        self.assertEqual(third,(slot+"_3",slot))
+        self.assertEqual(play.runner.browser_slot("resume", profile, dict(second,slot=third[0]), "installed"), third)
+        for previous in [dict(second,slot=third[0]),dict(second,sibling="other"),dict(prior,slot=slot+"_4")]:
+            with self.assertRaises(ValueError):
+                play.runner.browser_slot("recreate",profile,previous,"landscape")
 
     def test_browser_and_restoration(self):
         stages = play.sequence(selected("--views","--motion","--tools"),None,{"damage":{"destroy":True}})

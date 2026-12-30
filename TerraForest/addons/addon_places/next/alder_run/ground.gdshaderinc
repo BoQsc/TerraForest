@@ -8,14 +8,17 @@ uniform bool plot_access = false;
 
 vec4 place_ground(vec3 point, float up, float planar, vec2 dx, vec2 dy, float reserved) {
  vec3 rel = point - plot_origin;
- if(max(abs(rel.x),abs(rel.z))>36.0 || abs(rel.y)>3.6 || up<0.24 || reserved>=0.999) return vec4(0.0);
+ if(max(abs(rel.x),abs(rel.z))>115.0 || abs(rel.y)>3.6 || up<0.24 || reserved>=0.999) return vec4(0.0);
  vec2 p = vec2(dot(rel.xz,vec2(plot_forward.y,-plot_forward.x)), dot(rel.xz,plot_forward));
  float x = abs(p.x);
  float z = p.y;
  float pad = length(max(vec2(x-22.0,abs(z+2.0)-14.0),vec2(0.0)));
  float neck = length(max(vec2(x-3.0,abs(z-15.0)-5.0),vec2(0.0)));
  float edge = min(pad,neck);
- if(edge>12.0) return vec4(0.0);
+ // The old apron stops at the low planting. The larger footprint fades
+ // through irregular islands of moss, fallen needles and surviving grass.
+ float rim = length(vec2(p.x*.87,(z+22.)*1.12));
+ if(rim>99. || z>41.) return vec4(0.0);
  // Leave masonry, ore, wood and road materials alone. Keep the fit tied
  // to the live surface so digging below the pad exposes the normal soil.
  float weight = smoothstep(0.24,0.68,up)*smoothstep(0.1,0.75,planar);
@@ -28,7 +31,15 @@ vec4 place_ground(vec3 point, float up, float planar, vec2 dx, vec2 dy, float re
  float patch = clamp((grain-.19)*4.3,-.74,.74)+.33*sin(p.x*1.24+sin(z)) * sin(z*.83-p.x*.37);
  float fleck = clamp((grit.g-.19)*2.65,-.48,.48);
  float wear = fleck+patch*.65;
- weight *= 1.0-smoothstep(6.6,11.0,edge+patch);
+ float verge = 1.0-smoothstep(6.6,11.0,edge+patch);
+ float swell = sin(p.x*.187+sin(z*.203))+sin(z*.275+p.x*.123);
+ float duff = clamp(.5+.18*swell+.37*patch+.29*fleck,0.,1.);
+ float wood = (1.-smoothstep(65.,94.,rim+6.*swell+4.*patch))*
+              (1.-smoothstep(26.,38.,z+2.*swell+2.*patch));
+ // Hold the shade away from the work yard, road and two sunlit verges.
+ float opening = min(pad,x-4.+(1.-smoothstep(5.,14.,z))*36.);
+ wood *= smoothstep(-1.,8.5,opening+1.6*swell+1.9*patch);
+ weight *= max(verge,wood);
  // The mill return and dispatch stoop retain a narrow strip of swept stone.
  float pad_body = max(abs(p.x-.5)-20.55,abs(z+3.)-7.16);
  float yard = max(abs(p.x-1.85)-17.08,abs(z-6.5)-2.54);
@@ -42,6 +53,7 @@ vec4 place_ground(vec3 point, float up, float planar, vec2 dx, vec2 dy, float re
  float offset = abs(p.x-.28*sin((z-10.)*.29));
  float width = 3.08+1.32*(1.0-smoothstep(10.,15.,z));
  float drive = (1.0-smoothstep(width-.54,width+.89,offset+.68*wear))*smoothstep(7.,10.5,z);
+ drive *= 1.-smoothstep(30.,36.,z);
  float track = (1.0-smoothstep(.22,.66,abs(offset-1.09)+.26*wear))*drive;
  float swept = max(scuff,drive*(.89+.11*track));
  vec3 loam = grit*vec3(.39,.26,.16);
@@ -50,6 +62,10 @@ vec4 place_ground(vec3 point, float up, float planar, vec2 dx, vec2 dy, float re
  vec3 floor_tint = mix(moss,loam,litter);
  float clearing = min(skirting,neck+2.);
  floor_tint = mix(floor_tint,turf,smoothstep(1.3,9.3,clearing+drift*2.+patch*2.7));
+ vec3 needles = grit*vec3(.39,.275,.165);
+ vec3 understory = mix(turf*vec3(.37,.51,.36),needles,smoothstep(.22,.84,duff));
+ understory = mix(understory,turf,.64*(1.-smoothstep(.0,.43,duff)));
+ floor_tint = mix(floor_tint,understory,wood/max(.001,max(verge,wood)));
  vec3 ballast = grit*mix(vec3(.71,.61,.49),vec3(.48,.37,.26),track);
  return vec4(mix(floor_tint,ballast,clamp(swept,0.,1.)),weight);
 }

@@ -33,7 +33,9 @@ def totals():
 # Scoped 30 December development review. Count all lifecycle growth against
 # the approved starting totals, including worlds inside private profiles.
 _DEFAULT = (REPORT_LIMIT, FIXTURE_LIMIT, 57959237+256*M)
-_ALDER = (68378153+24*M, 2196743815+640*M, 57959237+203206637+208*M)
+# One further matched woodland revision, reusing the existing profile and
+# installed libraries. The world allowance is part of the private space.
+_ALDER = (68378153+40*M, 2196743815+768*M, 57959237+203206637+288*M)
 _review = ContextVar("places_review_limits", default=_DEFAULT)
 
 

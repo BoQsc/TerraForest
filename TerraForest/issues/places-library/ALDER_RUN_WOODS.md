@@ -2,7 +2,7 @@
 
 30 December 2026 · Places revision 5 · Marker 7201 · 0BSD code and CC0-1.0 original data. See [provenance](../../addons/addon_places/next/alder_run/README.md#provenance).
 
-[Open the local game comparison](alder_run_comparison.html) for the entrance, overhead, wider setting, staircase, stock, lookout and dispatch. The images are unedited Godot 4.7.2 Forward+ captures on an isolated desktop with the game HUD. Both use Inhabited Island seed 1703, terrain 38. The local reports are retained separately. The [building review](ALDER_RUN_DEVELOPMENT.md) covers the earlier revision, its wider limitations and reserved truck bay.
+[Open the local game comparison](alder_run_comparison.html?pair=45) for the entrance, overhead, wider setting, staircase, stock, lookout and dispatch. The images are unedited Godot 4.7.2 Forward+ captures on an isolated desktop with the game HUD. Both use Inhabited Island seed 1703, terrain 38. The local reports are retained separately. The [building review](ALDER_RUN_DEVELOPMENT.md) covers the earlier revision, its wider limitations and reserved truck bay.
 
 ## What changes in the world
 
@@ -45,4 +45,4 @@ The user authorized scoped development admission for this landscape and the rela
 
 The installed camera and map pass used the ordinary game with no overlay. [The studio check](../../reports/places_studio/alder_run/20261230T215045919313Z/console.log) confirmed all four rotations and the restored prefab. All 147 Places tests and three protected-launch policy tests passed. The compiler checked all 56 entries and two world recipes. With the unrelated working edits excluded, the startup graph is unchanged from the tracked index. The shared checkout also reported stale startup entries for zombie style, zombie world and developer spawn during this review. Their owner should regenerate that shared index with the corresponding scripts and rerun `author.py check`.
 
-Visual acceptance of this landscape is still open. Recheck the gate and canopy on additional seeds before making a wider claim. Keep the existing design and vehicle limitations from the [original admission](ALDER_RUN_DEVELOPMENT.md). For another site use the [authoring guide](../../addons/addon_places/AUTHORING.md#woodland-around-a-place) and a fresh scoped review. This run establishes placement and restoration on the matched seed only.
+The player found this version too open. See [the denser forest](ALDER_RUN_FOREST.md) for the next revision. Recheck the gate and canopy on additional seeds before making a wider claim. Keep the existing design and vehicle limitations from the [original admission](ALDER_RUN_DEVELOPMENT.md). For another site use the [authoring guide](../../addons/addon_places/AUTHORING.md#woodland-around-a-place) and a fresh scoped review. This run establishes placement and restoration on the matched seed only.

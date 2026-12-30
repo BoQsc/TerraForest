@@ -21,14 +21,14 @@ func run()->void:
 	for file in ["res://tests/places_studio.gd",KIT,HOME+"site.gd",HOME+"fixtures.gd","res://addons/addon_places/tools/bake_planting.gd"]:
 		if FileAccess.file_exists(file) and not FileAccess.file_exists(file+".uid"):
 			FileAccess.open(file+".uid", FileAccess.WRITE).store_line(ResourceUID.id_to_text(ResourceUID.create_id()))
-	if "--planting" in args:
+	if "--planting" in args or "--planting-preview" in args:
 		for file in ["res://addons/addon_places/kits/woodland.gd",HOME+"planting.gd",HOME+"landscape.gd",HOME+"ground.gdshaderinc"]:
 			if FileAccess.file_exists(file) and not FileAccess.file_exists(file+".uid"):
 				FileAccess.open(file+".uid", FileAccess.WRITE).store_line(ResourceUID.id_to_text(ResourceUID.create_id()))
 		if not ClassDB.class_exists("NativePlaceGrounds"):
 			if GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")!=OK:quit(1);return
 		var baker:Script=load("res://addons/addon_places/tools/bake_planting.gd")
-		if baker==null or not baker.can_instantiate() or not baker.compile_sheet(HOME):quit(1);return
+		if baker==null or not baker.can_instantiate() or not baker.compile_sheet(HOME,output if "--planting-preview" in args else ""):quit(1);return
 		print("PLACES STUDIO PASS planting")
 		quit(0)
 		return

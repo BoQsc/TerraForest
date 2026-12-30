@@ -1,6 +1,6 @@
 # Alder Run Forestry Depot
 
-**Next generation · Direction C, Lookout Yard · Development revision 5**
+**Next generation · Direction C, Lookout Yard · Development revision 6**
 
 Place ID `place.next.alder_run` uses marker 7201 on eligible lots in new
 development worlds. On Inhabited Island 1703, terrain 38, the entrance is
@@ -18,10 +18,13 @@ a waiting bench and separate office and manager finishes.
 
 ## Woodland
 
-The grove behind the tower and two flanking stands frame the mill without
-closing its road entrance. The track has paired wheel marks, worn gravel
-at the loading areas and a broken edge of ferns, grass and hazel. The
-depot, four flights of stairs, reserved bay and map position are unchanged.
+Alder Run sits in a forest clearing. Three inner stands frame the mill.
+Eleven overlapping groups continue the woods behind the lookout, down
+both shoulders and toward the road. Regrowth follows the taller trees
+in broken bands of hazel, ferns, grass and dry twigs. Moss and brown
+needle litter give way to grass, wheel tracks and worn gravel around
+the apron. The depot, four stair flights, reserved bay and map position
+are unchanged.
 
 [landscaping.json](landscaping.json) supplies the landscape recipe for
 [author.py](author.py). [planting.gd](planting.gd) uses the shared
@@ -31,7 +34,7 @@ The ground finish follows the live terrain and respects roads. The native
 groves are stored at creation. Earlier depots get the ground finish and
 low plants without adding grove records to those saves.
 
-See the [in-game comparison](../../../../issues/places-library/ALDER_RUN_WOODS.md)
+See the [in-game comparison](../../../../issues/places-library/ALDER_RUN_FOREST.md)
 for the private island pair, scope and measured work.
 
 ## Future vehicle

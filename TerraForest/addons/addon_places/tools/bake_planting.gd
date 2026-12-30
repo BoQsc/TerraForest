@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
 ## Offline only. Share one compiler for local, deterministic Place planting.
-static func compile_sheet(home:String)->bool:
+static func compile_sheet(home:String,preview:String="")->bool:
 	var script:Script=load(home+"planting.gd")
 	if script==null or not script.can_instantiate():return false
 	var design:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(home+"landscaping.json"))
@@ -19,6 +19,12 @@ static func compile_sheet(home:String)->bool:
 		var extent:Vector3=Vector3.UP*author.banks[i]
 		if not plot.has_point(roots[i]-extent) or not plot.has_point(roots[i]+extent):return false
 	var path:=home+"planting.res"
+	if not preview.is_empty():
+		# A private studio receipt can carry an alternative sheet without
+		# changing the file covered by the live site's admission.
+		path=ProjectSettings.localize_path(preview).path_join("planting.res")
+		if not path.begins_with("res://reports/places_studio/") or FileAccess.file_exists(path):return false
+		print("PLANTING SOURCE ",home," ",FileAccess.get_sha256(home+"planting.gd")," ",FileAccess.get_sha256(home+"landscaping.json"))
 	var stored:Resource
 	if FileAccess.file_exists(path):
 		stored=ResourceLoader.load(path,"",ResourceLoader.CACHE_MODE_IGNORE)

@@ -2,6 +2,7 @@
 extends "../tools/planting.gd"
 ## Offline woodland edges. All offsets are metres in the same frame as the prefab.
 ## The native scatterer owns every live contact, mask and foliage batch.
+const TWIGS:=7
 var clearings:Array[Rect2]=[]
 var canopy_gaps:Array[Rect2]=[]
 
@@ -41,3 +42,21 @@ func seam(a:Vector2,b:Vector2,width:float,groups:int,height:float)->void:
 		var p:=a.lerp(b,(i+rng.randf())/groups)+normal*rng.randf_range(-width,width)
 		var accent:=FERNS if i%4 else GRASS
 		_drift(p.x,p.y,rng.randf_range(.42,1.16),6,accent,height*rng.randf_range(.75,1.25))
+
+
+func thicket(a:Vector2,b:Vector2,width:float,groups:int)->void:
+	# Leave occasional windows between tall groups. A short ray of lower
+	# stems runs away from each crown, with ferns and dry stems at its edge.
+	var normal:=(b-a).orthogonal().normalized()
+	for i in groups:
+		var root:=a.lerp(b,(i+rng.randf())/groups)+normal*rng.randf_range(-width,width)
+		var heading:=rng.randf()*TAU
+		var height:=rng.randf_range(2.85,3.98)
+		for j in 5:
+			var r:=float(j)*rng.randf_range(.58,.93)
+			var pos:=root+Vector2.from_angle(heading+j*2.4+rng.randf_range(-.46,.46))*r
+			_shrub(pos.x,pos.y,height*(1.0-.12*r))
+		_drift(root.x,root.y,3.6,2,FERNS,rng.randf_range(1.42,1.94))
+		if i%2==0:
+			var dry:=root+Vector2.from_angle(heading)*2.6
+			_plant(TWIGS,dry.x,dry.y,rng.randf_range(.89,1.96))

@@ -15,10 +15,10 @@
     "vegetation_runtime": "841048f13a33181df361ec776515aaea7d42320285b36a65896cb7405b068b2f"
   },
   "site_references": {
-    "place.next.alder_run": "issues/places-library/ALDER_RUN_WOODS.md"
+    "place.next.alder_run": "issues/places-library/ALDER_RUN_FOREST.md"
   },
   "sites": {
-    "place.next.alder_run": "75c3f6c6f436b19f4991ca74ceed728b5b2fb7c0fa0990a3dc6b4e1e732faa88",
+    "place.next.alder_run": "41cf0976860331ad40461bde3f9a73467438db0c8849aa112fea48af8cd24056",
     "place.next.hollow_yew": "b40035ac97ab7e366678cd32efb24a44f1f96b4323e1c9214db39556010c20b6"
   }
 }

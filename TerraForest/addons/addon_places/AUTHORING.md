@@ -187,6 +187,16 @@ For an admitted site, keep the current island as a control. With storage approva
 
 For admission copy the same landscape object into the authoring recipe, increment the revision once, rebuild the bindings and compare them to the preview. Follow the normal scope and admission steps. Further sites using this vocabulary need no new engine dispatch, native class or save format. See the [Alder Run evidence](../../issues/places-library/ALDER_RUN_WOODS.md) for a worked example.
 
+#### Making a clearing feel enclosed
+
+Look at [Alder Run's forest](../../issues/places-library/ALDER_RUN_FOREST.md) from both the entrance and a wide aerial camera. At ground level, look for gaps that show distant buildings and sky between the trunks. From above, check for isolated circles, rows and open meadow between the yard and the canopy.
+
+* Keep the small stands that already work. Extend them with larger, offset groups behind and to each side. Let the edges overlap beyond the camera frame. Overlapping circles raise the woodland preference to the strongest of the local values. They never multiply the density. A wider connected footprint can support more trees while preserving the original native candidates.
+* Leave windows at the road and important signs. Use short runs of `thicket(a,b,width,groups)` for woody regrowth inside the tree line. Each group uses up to eight of the 2,048 root slots. Reserve the full extent of the plants and the vertical probes in `bounds`. Keep the terrain blend irregular and let grass break through between the darker patches.
+* A changed grove table needs a matched new island. The private reviewer supports the original and two successive comparisons in an owned profile. Use the latest receipt as the source for `recreate --config landscape` and obtain storage approval before another creation. Each comparison verifies the earlier slots and their sidecars. Do not reuse a player world.
+* To try a new understory on that island, the studio's `--planting-preview` check writes a verified `planting.res` under its own receipt. Keep the site and ground finish installed during review. A draft replacement for the finish may be supplied in the Place folder as `ground.preview.txt`. Add `--planting-bake <studio stamp>` to `resume` and `interact` with `--config landscape`. Use the same candidate recipe, including grove coordinates, for those reloads. Changing the circles after generation requires a new comparison world.
+* On approval, publish the reviewed planting resource and rename the finish draft to `ground.gdshaderinc` preserving its existing UID. Compare both by hash to the overlay before running the installed reader. No draft or report is needed for normal play.
+
 ### Give double doors a working hinge
 
 Use one centred mesh for each pair. The model's X axis runs across the

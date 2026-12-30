@@ -7132,8 +7132,8 @@ cover island plans on 1703 and 42, plus a road crossing, climb to the
 The user allowed this content revision for development. Seed 0 remains
 unverified after a stalled control in Westhaven. Keep the workshop entry
 read-only until its stock catalogue supports the objects. The bay is
-reserved for a later vehicle. [Revision 5](../issues/places-library/ALDER_RUN_WOODS.md)
-uses the [Places woodland kit](../addons/addon_places/AUTHORING.md#woodland-around-a-place).
+reserved for a later vehicle. [Revision 6](../issues/places-library/ALDER_RUN_FOREST.md)
+uses wider native groves and understory from the [Places woodland kit](../addons/addon_places/AUTHORING.md#woodland-around-a-place).
 New sites can request mature groves when the island is created. The
 ground finish and low planting also follow existing depot markers.
 

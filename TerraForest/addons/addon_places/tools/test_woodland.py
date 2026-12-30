@@ -55,6 +55,24 @@ class WoodlandTests(unittest.TestCase):
             self.assertFalse(any(abs(z) <= 1.5 and abs(x) >= distance for x, z in anchors))
             self.assertFalse(any(abs(x) <= 1.5 and z <= -distance for x, z in anchors))
 
+    def test_denser_forest_keeps_a_clear_approach(self):
+        # A low bias in the meadow used to leave sightlines open all the way
+        # through the original three small groves. Check the footprint before
+        # spending a new island on the native scatter.
+        groups = self.planting["groves"]
+        for x_min, z_min in [(-64,-30), (26,-30), (-19,-64)]:
+            samples = [(x,z) for x in range(x_min,x_min+38,2) for z in range(z_min,z_min+40,2)]
+            hits = sum(any((x-a)**2+(z-b)**2 <= (r-4)**2 for a,b,r in groups) for x,z in samples)
+            self.assertGreater(hits, .82*len(samples))
+        for x,z,r in groups:
+            distance = max(abs(x)-3,0)**2 + max(10-z,0,z-42)**2
+            self.assertGreaterEqual(distance,r*r)
+
+    def test_preview_bake_requires_a_studio_receipt(self):
+        for stamp in ("", "other", "../20261230T120100000001Z"):
+            with self.assertRaises(ValueError):
+                runtime_review.planting_preview(HOME,stamp,b"")
+
     def test_preview_only_supplies_compiled_bindings(self):
         original = (HOME/"site.gd").read_bytes()
         with zipfile.ZipFile(io.BytesIO(runtime_review.landscape_preview(HOME))) as pack:

@@ -101,6 +101,7 @@ def setup(parser):
     parser.add_argument("identity", help="Compiled Place identity")
     parser.add_argument("mode", choices=[*storage.HEADLESS, *storage.RENDER])
     parser.add_argument("--config", choices=CONFIGS, default="installed")
+    parser.add_argument("--planting-bake", help="Protected studio receipt for a private landscape planting sheet")
     parser.add_argument("--grove-build", help="Private vegetation build digest, only for a landscape reload")
     parser.add_argument("--providers", choices=tuple(review_inputs.PROVIDERS), help="Private save-component admission comparison")
     parser.add_argument("--bench-core",type=int,help="Pin just the private CPU microbenchmark process to this logical CPU")
@@ -218,6 +219,35 @@ def grove_binding(revision, bindings):
     stream = io.BytesIO(bindings)
     with zipfile.ZipFile(stream, "a") as archive:
         archive.writestr(zipfile.ZipInfo(descriptor.relative_to(ROOT).as_posix()), replacement)
+    return stream.getvalue(), paths
+
+
+def planting_preview(home, stamp, bindings):
+    """Use only the verified offline bake for this exact design, in a private overlay."""
+    if not re.fullmatch(storage.STAMP, stamp):
+        raise ValueError("Invalid planting receipt")
+    folder = ROOT/"reports/places_studio"/home.name/stamp
+    sheet, log, receipt = (folder/name for name in ("planting.res","console.log","run.json"))
+    for path in (sheet,log,receipt):
+        ordinary_ancestors(path)
+    proof = json.loads(receipt.read_bytes())
+    source = f"PLANTING SOURCE res://{home.relative_to(ROOT).as_posix()}/ {digest(home/'planting.gd')} {digest(home/'landscaping.json')}"
+    lines = log.read_text(encoding="utf-8").splitlines()
+    if not (proof["result"]["passed"] and proof["result"]["private_desktop"] and
+            "--planting-preview" in proof["command"] and source in lines and
+            0 < sheet.stat().st_size <= 128 * 1024 and
+            any(re.fullmatch(r"PLANTING [1-9][0-9]* roots "+digest(sheet), line) for line in lines)):
+        raise ValueError("Missing or stale protected planting sheet")
+    stream = io.BytesIO(bindings)
+    paths = [sheet,log,receipt]
+    with zipfile.ZipFile(stream, "a") as archive:
+        archive.writestr(zipfile.ZipInfo((home/"planting.res").relative_to(ROOT).as_posix()),sheet.read_bytes())
+        surface = home/"ground.preview.txt"
+        if surface.exists():
+            ordinary_ancestors(surface)
+            recipes.validate_finish(surface)
+            archive.writestr(zipfile.ZipInfo((home/"ground.gdshaderinc").relative_to(ROOT).as_posix()),surface.read_bytes())
+            paths.append(surface)
     return stream.getvalue(), paths
 
 
@@ -418,13 +448,27 @@ def execute_review(args, *, replay_conditions=None):
 def browser_slot(mode, profile, prior, config):
     stem = "Places_" + profile[:16]
     slot = prior["slot"] if prior else stem
-    if slot not in (stem, stem+"_2"):
+    if slot not in (stem, stem+"_2", stem+"_3"):
         raise ValueError("Invalid private slot")
+    if slot == stem+"_3" and prior.get("sibling") != stem:
+        raise ValueError("Missing original control for the third slot")
     if mode == "recreate":
-        if config not in ("installed", "landscape") or not prior or slot != stem or not prior.get("created_with_site"):
+        if config not in ("installed", "landscape") or not prior or not prior.get("created_with_site"):
             raise ValueError("Recreation needs an original private Place profile and installed libraries")
-        return stem+"_2", stem
+        if slot == stem:
+            return stem+"_2", stem
+        if slot == stem+"_2" and prior.get("sibling")==stem and config=="landscape":
+            return stem+"_3", stem
+        raise ValueError("No unused comparison slot for this private profile")
     return slot, stem if slot != stem else ""
+
+
+def retained_controls(profile, slot, stem):
+    """Seal both earlier saves, including their sidecars, for a third visual revision."""
+    if not stem:
+        return {}
+    controls = [stem, stem+"_2"] if slot == stem+"_3" else [stem]
+    return {name: immutable_world(profile, name) for name in controls}
 
 
 def validate_route(mode, prior, last):
@@ -495,7 +539,7 @@ def launch(args, spec, home, prior, *, replay_conditions=None):
     mode = args.mode
     profile = prior["profile"] if prior else uuid.uuid4().hex
     slot, sibling = browser_slot(mode, profile, prior, args.config)
-    retained = immutable_world(profile, sibling) if sibling else {}
+    retained = retained_controls(profile, slot, sibling)
     render = mode in storage.RENDER
     sprint = mode in storage.SPRINTS
     if mode == "flats":
@@ -528,6 +572,11 @@ def launch(args, spec, home, prior, *, replay_conditions=None):
             loader.read_bytes(),review_inputs.STARTUP,"existing")
     build, files, bindings, libraries = bundle(args.config, home, args.support, args.providers,
                                                 args.control_build, args.changed_native, args.object_profiles, overlay, args.prefetch)
+    if args.planting_bake:
+        if args.config != "landscape":
+            raise ValueError("A planting preview requires a private landscape comparison")
+        bindings, checked_paths = planting_preview(home, args.planting_bake, bindings)
+        files.extend(checked_paths)
     if args.grove_build:
         if args.config != "landscape" or mode not in ("inspect", "resume", "interact"):
             raise ValueError("Choose a private landscape reload for a vegetation stage")
@@ -553,6 +602,7 @@ def launch(args, spec, home, prior, *, replay_conditions=None):
     hashed = {f.relative_to(ROOT).as_posix(): digest(f) for f in set(files)}
     gate = admit(ROOT, limits=storage.limits(), **{k:v for k,v in plan.items() if k.endswith("_bytes")})
     data = dict(utc=stamp, mode=mode, identity=spec["id"], marker=spec["marker"], seed=args.seed, grove_build=args.grove_build or "",
+                planting_bake=args.planting_bake or "",
                 object_profiles=args.object_profiles, motion_stills=args.motion_stills, bench_core=args.bench_core,
                 phase_timing=args.phase_timing, snapshot=args.snapshot,
                 prefetch=args.prefetch, input_pairs=args.input_pairs, diagnose_layout=args.diagnose_layout, route_msaa=args.route_msaa or 0, preview_map=args.preview_map or mode=="recreate",
@@ -618,7 +668,7 @@ def launch(args, spec, home, prior, *, replay_conditions=None):
     budget.refresh()
     result["live_storage"] = budget.report()
     result["changed"] = [name for name, old in hashed.items() if digest(ROOT/name) != old]
-    if sibling and retained != immutable_world(profile, sibling):
+    if sibling and retained != retained_controls(profile, slot, sibling):
         result["changed"].append("original runner world")
     if mode=="inspect" and result["passed"]:
         data["world_digest"]=immutable_world(profile,slot)

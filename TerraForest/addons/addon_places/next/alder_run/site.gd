@@ -11,17 +11,17 @@ const PROFILE = [
 ]
 const DATA = {
 	"id":"place.next.alder_run",
-	"revision":5,
+	"revision":6,
 	"marker":7201,
 	"label":"Alder Run Forestry Depot",
 	"description":"Follow the loading apron past the saw shed to dispatch and the lookout stairs.",
 	"minimum_generator":29,
 	"models":["sawlog","log_bunk","board_pack","stair_side","guard","leg","sash_1","sash_2","pendant","fork_post","sign","tally","bandsaw","mast","bench","desk","rim","yard_fence","cross_brace","jamb","head"],
 	"materials":{"iron":["expansion",5],"zinc":["expansion",5],"strap":["yard",6],"paint":["expansion",5]},
-	"landscape":{"anchors":["sash_2","guard"],"min_distance":12,"bounds":[-31,-4,-26,62,8,61],"trail":false,"finish":true,"groves":[[-40,-3,20],[40,-2,19],[-6,-43,30]]},
+	"landscape":{"anchors":["sash_2","guard"],"min_distance":12,"bounds":[-47,-4,-46,94,8,79],"trail":false,"finish":true,"groves":[[-40,-3,20],[40,-2,19],[-6,-43,30],[-77,-11,56],[81,8,59],[1,-74,59],[-56,-59,52],[53,-56,48],[-47,39,35],[49,34,32],[-20,24,13],[27,23,12],[-82,61,36],[72,69,34]]},
 	"key":"alder_run",
 	"file":"res://addons/addon_places/next/alder_run/building.tres",
-	"digest":"88af4e74cd2850c9741cbc9599e695f0fce478f4b58911f146737473574e9452",
+	"digest":"35fe37aa708620ed9645f7c4ce1c6f492071e7cc5824cfb66d88e6584469b09f",
 }
 
 static func asset() -> Resource:

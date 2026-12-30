@@ -54,10 +54,14 @@ func run(owner:SceneTree, options:Dictionary) -> void:
 	while form.library.loading and Time.get_ticks_msec()<until:await tree.process_frame
 	if not check(not form.library.loading,"browser catalog deadline"):return
 	var sibling:String=request.get("sibling","")
+	var expected_slots:=int(not creating)
 	if not sibling.is_empty():
-		if not check(slot==sibling+"_2" and FileAccess.file_exists("user://worlds/"+sibling+".trw")
-				and form.slots.has(sibling),"original private slot"):return
-	var expected_slots:=int(not creating)+int(not sibling.is_empty())
+		var controls:=[sibling]
+		if slot==sibling+"_3":controls.append(sibling+"_2")
+		for name:String in controls:
+			if not check(FileAccess.file_exists("user://worlds/"+name+".trw")
+					and form.slots.has(name),"missing private control "+name):return
+		expected_slots+=controls.size()
 	if not check(form.slots.size()==expected_slots and (creating or form.slots.has(slot)),
 			"only known runner slots in the browser"):return
 	var preview_requested:bool=request.get("preview_map",false)
@@ -458,9 +462,17 @@ func pictures() -> void:
 			shot[1]=eye
 			shot[2]=aim
 			report.street={"camera":str(eye),"target":str(aim)}
+		Review.aim(camera,site_frame,shot)
+		camera.reset_physics_interpolation()
+		var expected:=camera.global_transform
 		for i in 48:
-			Review.aim(camera,site_frame,shot)
+			# Player view can reclaim the viewport during its idle update.
+			# Bind the review pose after that update, only for this draw.
+			await RenderingServer.frame_pre_draw
+			if tree.root.get_camera_3d()!=camera:camera.make_current()
 			await RenderingServer.frame_post_draw
+		var matched:=tree.root.get_camera_3d()==camera and camera.global_transform.is_equal_approx(expected) and is_equal_approx(camera.fov,float(shot[3]))
+		if not check(matched,"review camera for "+str(shot[0])):break
 		var rgb:Image=tree.root.get_texture().get_image()
 		if not check(rgb!=null and rgb.get_width()==1920 and rgb.get_height()==1080,"full-size game view"):break
 		var path:String=tree.output.path_join(shot[0]+".jpg")

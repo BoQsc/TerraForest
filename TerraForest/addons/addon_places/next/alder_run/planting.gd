@@ -40,3 +40,14 @@ func _plan()->void:
 		copse(p.x,p.z,2.45,4,p.y)
 	for side:float in [-1.,1.]:
 		seam(Vector2(side*5.45,13),Vector2(side*4.85,30),1.08,13,1.12)
+
+
+	# Young growth beneath the mature canopy, from the rear tree line
+	# down both shoulders. Keep gaps at the tracks and the dispatch sign.
+	thicket(Vector2(-38,-31),Vector2(-13,-22),4.6,7)
+	thicket(Vector2(-19,-20),Vector2(12,-29),4.1,8)
+	thicket(Vector2(15,-22),Vector2(37,-34),4.3,6)
+	thicket(Vector2(-29,-25),Vector2(-31,11),4.8,9)
+	thicket(Vector2(32,-19),Vector2(28,16),5.4,8)
+	thicket(Vector2(-33,18),Vector2(-14,23),3.7,6)
+	thicket(Vector2(33,23),Vector2(22,16),3.2,4)

@@ -96,6 +96,12 @@ def terrain_profile(terrain):
     return profile
 
 
+def validate_finish(path):
+    shader = path.read_text(encoding="utf-8")
+    require(shader.count("#define PLACE_GROUND") == 1 and shader.count("vec4 place_ground(") == 1
+            and "plot_origin" in shader and "plot_forward" in shader, "Invalid ground finish interface")
+
+
 def validate_groves(groves, *, terrain):
     """Native circles are a biome preference. Leave the entire approach unseeded."""
     require(isinstance(groves, list) and 1 <= len(groves) <= 32, "Expected 1 to 32 grove circles")
@@ -170,9 +176,7 @@ def validate(identity, row, spec, folder):
         box = vector(land["bounds"], 6)
         require(min(box[3:]) > 0 and (folder / "planting.res").is_file(), "Invalid planting volume or missing sheet")
         if land["finish"]:
-            shader = (folder / "ground.gdshaderinc").read_text(encoding="utf-8")
-            require(shader.count("#define PLACE_GROUND") == 1 and shader.count("vec4 place_ground(") == 1
-                    and "plot_origin" in shader and "plot_forward" in shader, "Invalid ground finish interface")
+            validate_finish(folder / "ground.gdshaderinc")
     review = folder / "review.json"
     if review.exists():
         details = json.loads(review.read_bytes())

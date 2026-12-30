@@ -2,7 +2,7 @@
   "schema": 1,
   "license": "CC0-1.0",
   "id": "place.next.alder_run",
-  "revision": 5,
+  "revision": 6,
   "marker": 7201,
   "label": "Alder Run Forestry Depot",
   "description": "Follow the loading apron past the saw shed to dispatch and the lookout stairs.",
@@ -171,12 +171,12 @@
     ],
     "min_distance": 12,
     "bounds": [
-      -31,
+      -47,
       -4,
-      -26,
-      62,
+      -46,
+      94,
       8,
-      61
+      79
     ],
     "trail": false,
     "finish": true,
@@ -195,6 +195,61 @@
         -6,
         -43,
         30
+      ],
+      [
+        -77,
+        -11,
+        56
+      ],
+      [
+        81,
+        8,
+        59
+      ],
+      [
+        1,
+        -74,
+        59
+      ],
+      [
+        -56,
+        -59,
+        52
+      ],
+      [
+        53,
+        -56,
+        48
+      ],
+      [
+        -47,
+        39,
+        35
+      ],
+      [
+        49,
+        34,
+        32
+      ],
+      [
+        -20,
+        24,
+        13
+      ],
+      [
+        27,
+        23,
+        12
+      ],
+      [
+        -82,
+        61,
+        36
+      ],
+      [
+        72,
+        69,
+        34
       ]
     ]
   }

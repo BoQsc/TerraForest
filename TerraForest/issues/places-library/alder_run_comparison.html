@@ -9,7 +9,7 @@
 header,nav,.top,.captions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 small,b{font-size:.77rem;letter-spacing:.14em;text-transform:uppercase;color:#b6cfb7}h1{font:normal clamp(30px,4vw,60px)/1.08 Georgia,serif;margin:12px 0}
 p,footer{margin:0;color:#aab8af}footer{font-size:14px;border-top:1px solid #39483e;padding:20px 0}main{margin:30px 0}
-nav{justify-content:flex-start;gap:6px}button,a{color:inherit;text-decoration:none}
+nav{justify-content:flex-start;gap:6px}.versions{margin:0 0 18px;font-size:.92em}button,a{color:inherit;text-decoration:none}
 button{font:inherit;border:1px solid #4d5d53;border-radius:4px;padding:.42rem .85rem;background:transparent;cursor:pointer}
 button:hover,a:hover{text-decoration:underline}button[aria-pressed=true]{color:#102318;background:#c0d8bd;border-color:#c0d8bd}
 .captions{margin:20px 0 8px;display:grid;grid-template-columns:1fr 1fr}.captions a{font-size:.92rem;color:#c5d0c7}
@@ -24,8 +24,9 @@ input{display:none}.split input{display:block;position:absolute;inset:0;width:10
 <header><div><small>TerraForest &nbsp; / &nbsp; Places &nbsp; / &nbsp; 7201</small><h1>Alder Run Forestry Depot</h1>
 <p>Inhabited Island · Seed 1703 · Terrain 38</p></div><small>Godot gameplay · 1920 × 1080</small></header>
 <main>
+<nav class="versions" aria-label="Compare revisions"><button data-pair="56">Three groves → Forest</button><button data-pair="46">Original → Forest</button><button data-pair="45">Original → Three groves</button></nav>
 <div class="top"><nav aria-label="View" id="views"></nav><nav aria-label="Layout"><button id="side" aria-pressed="true">Side by side</button><button id="wipe" aria-pressed="false">Drag to compare</button></nav></div>
-<div class="captions"><a id="left" target="_blank" rel="noopener"><b>Before</b>Open original ↗</a><a id="right" target="_blank" rel="noopener"><b>After</b>Open original ↗</a></div>
+<div class="captions"><a id="left" target="_blank" rel="noopener"><b id="beforeLabel">Before</b>Open original ↗</a><a id="right" target="_blank" rel="noopener"><b id="afterLabel">After</b>Open original ↗</a></div>
 <div class="pair" id="pair" style="--at:50%"><img id="a" alt=""><img id="b" alt=""><input type="range" min="0" max="100" value="50" aria-label="Reveal original view"></div>
 <p id="text" aria-live="polite"></p>
 </main>
@@ -33,17 +34,26 @@ input{display:none}.split input{display:block;position:absolute;inset:0;width:10
 <script>
 const data=[
  ["yard","Entrance","Look past the loading fence, between the shed and the lookout. The working centre and the view of dispatch stay open."],
- ["district","Woodland","Compare the two flanks and the stand behind the lookout. The depot stays open toward the road."],
- ["plan","Yard overhead","The wheel tracks lead up to the gate. Gravel now follows the work areas, leaving space for plants behind the shed."],
+ ["district","Woodland","Follow the woodland beyond the tower and down both sides to the road. Native trees within a 128 m square went from 7 to 34 to 77."],
+ ["plan","Yard overhead","Compare the tree line behind the shed and the ground beside the log stacks. The gate, steps and loading apron stay clear."],
  ["stairs","Stairs","The steel stair and lower landings retain their original clearance."],
  ["stock","Timber","The pull-in between the log bunks and the saw shed is reserved for a future forestry vehicle."],
  ["tower","Lookout","The upper walk sits twelve metres above the yard."],
  ["office","Dispatch","Low planting along the porch protects the view of the entrance and sign."]];
 const byId=id=>document.getElementById(id);
-const base="../../reports/places_integration/",before="20261230T214840261122Z",after="20261230T215030743180Z";
+const base="../../reports/places_integration/";
+const revisions={4:["Original","20261230T214840261122Z"],5:["Three groves","20261230T215030743180Z"],6:["Forest","20261230T221437681534Z"]};
+const versions=[...document.querySelectorAll("[data-pair]")];
+let pair=new URLSearchParams(location.search).get("pair");
+if(!versions.some(v=>v.dataset.pair===pair))pair="56";
+for(const v of versions)v.onclick=()=>{pair=v.dataset.pair;show()};
 const buttons=data.map(([key,name,detail])=>{
  const button=document.createElement("button");button.textContent=name;button.onclick=()=>{
   for(const other of buttons) other.setAttribute("aria-pressed",String(other===button));
+  for(const v of versions)v.setAttribute("aria-pressed",String(v.dataset.pair===pair));
+  const [left,before]=revisions[pair[0]],[right,after]=revisions[pair[1]];
+  byId("beforeLabel").textContent="Before · "+left;
+  byId("afterLabel").textContent="After · "+right;
   byId("a").src=byId("left").href=base+before+"/"+key+".jpg";
   byId("b").src=byId("right").href=base+after+"/"+key+".jpg";
   byId("a").alt=name+" before";byId("b").alt=name+" after";byId("text").textContent=detail;

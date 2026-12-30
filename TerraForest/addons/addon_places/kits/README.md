@@ -76,6 +76,12 @@ Use the same frame and metre units as the blocks. Reset the random seed,
 * `seam(a,b,width,groups,height)` breaks up straight edges with staggered
   tufts. The endpoints are local X/Z vectors. Leave gaps at thresholds.
 
+* `thicket(a,b,width,groups)` fills in the space below mature crowns.
+  Each group places a tall woody core and four shorter stems, with ferns,
+  grass and occasional dry twigs. Allow up to eight roots per group and
+  four metres of spread beyond the centre line and its lateral variation.
+  Preserve gaps for sightlines with `keep_open`.
+
 The existing contact reader handles at most 2,048 proposed plants per
 sheet. Each woodland root gets a 3 m vertical search either side of the
 grade. Widen the refresh bounds for these probes. Use the separate
