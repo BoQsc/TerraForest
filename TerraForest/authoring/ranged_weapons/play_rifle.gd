@@ -2,6 +2,17 @@
 # Use the same read-only slot, input, camera and isolated foreground pass as VORAN.
 extends "play_pistol.gd"
 
+# Test the barrel itself in eye space. Projectiles already follow the
+# camera, even if a presentation error points the model somewhere else.
+func check_rest(actor:Node,label:String)->void:
+	var pose:Transform3D=actor.transform*actor.model.transform*actor.assembly.transform
+	var muzzle:Vector3=pose*Vector3(actor.model.get_meta("muzzle"))
+	var forward:Vector3=-pose.basis.z
+	var hit:=muzzle+forward*((-12.-muzzle.z)/forward.z)
+	print("WEAPON ",label," muzzle=",muzzle," bore_at_12m=",hit)
+	check(muzzle.x>0. and muzzle.y<0. and forward.z<0. and Vector2(hit.x,hit.y).length()<.008,
+			label+" barrel converges on crosshair within idle sway")
+
 func exercise()->void:
 	if not check(select_survivor(),"Survivor player selected"):return
 	var combat:Node=game.combat
@@ -39,6 +50,7 @@ func exercise()->void:
 	check(hud.equipped_weapon_id==8 and "KORVEN" in hud.action_hint.text and "inspect" not in hud.action_hint.text,"rifle belt")
 	check(game._lake_notice==addon.hint(),"KORVEN equip notice")
 	for mesh in parts._masked:check(mesh.layers==0,"original hidden")
+	check_rest(actor,"idle")
 	await capture("idle")
 	var tally:int=combat.shots
 	button(MOUSE_BUTTON_RIGHT,true)
@@ -71,6 +83,7 @@ func exercise()->void:
 		combat._physics_process(DT)
 		actor._process(DT)
 	actor.flash.advance(55.*DT)
+	check_rest(actor,"recovery")
 	check(not actor.flash.lamp.visible,"muzzle light ends before reload")
 	check(not actor.rifle_aiming and combat.shots-tally==6 and slide.position.is_equal_approx(closed),"release ends fire and recovers")
 	key(KEY_R)
@@ -90,6 +103,7 @@ func exercise()->void:
 	actor._process(3.95)
 	check(state.get_rounds(8)==24 and not combat.reload(),"no early or repeated refill")
 	actor._process(.06)
+	check_rest(actor,"reloaded")
 	check(state.get_rounds(8)==30 and combat.rounds_in_bag(8)==reserve-6 and combat.rounds_in_bag(9)==pistol_reserve and combat.reload_slot<0,"one matching refill")
 	check(actor.assembly.find_child("Magazine",true,false).visible and not actor.assembly.find_child("FreshMagazine",true,false).visible,"magazine restored")
 	while state.get_rounds(8)>1:state.take_round(8)

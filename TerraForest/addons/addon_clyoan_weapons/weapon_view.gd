@@ -11,6 +11,10 @@ const AIM:=110.
 const DRAW:=.28
 const INSPECT:=1.8
 const RIFLE_AIM:=120.
+# Point the bore from the lower right at the centre ray, 12 m ahead.
+# These are camera-space metres before the presentation lens is applied.
+const REST_BORE:=Vector3(.112,-.115,-.455)
+const REST_TARGET:=Vector3(0.,0.,-12.)
 const FIRST_SHOT:=132.
 const CYCLE:=6.
 const RECOVERY:=156.
@@ -33,6 +37,8 @@ var _motion:Animation
 var _pos:int
 var _rot:int
 var _aimed_inverse:Transform3D
+var _rifle_rest:Transform3D
+var _sighted:Transform3D
 var _draw:=0.
 var _aim:=0.
 var _recoil:=1.
@@ -56,8 +62,15 @@ func mount(node:Node3D,parts:RefCounted,empty:bool)->void:
 	_motion=player.get_animation("Motion")
 	_pos=_motion.find_track(model.get_path_to(assembly),Animation.TYPE_POSITION_3D)
 	_rot=_motion.find_track(model.get_path_to(assembly),Animation.TYPE_ROTATION_3D)
-	_aimed_inverse=_frame(RIFLE_AIM if current==8 else AIM).affine_inverse()
-	if current==9:
+	_sighted=_frame(RIFLE_AIM if current==8 else AIM)
+	_aimed_inverse=_sighted.affine_inverse()
+	if current==8:
+		# K20's barrel runs along local -Z. Move the entire fitted pair
+		# in one rigid transform, keeping both wrists and every key intact.
+		var muzzle:Vector3=model.get_meta("muzzle")
+		var bore:=Transform3D(Basis.looking_at(REST_TARGET-REST_BORE),REST_BORE)
+		_rifle_rest=model.transform.affine_inverse()*bore.translated_local(Vector3(-muzzle.x,-muzzle.y,0.))
+	else:
 		_slide=assembly.get_node("Pistol/Body/Slide")
 		_bridge=_slide.get_node("Bridge")
 		_closed=_slide.position
@@ -144,14 +157,16 @@ func _process(dt:float)->void:
 # A confirmed Ranger shot advances exactly one six-frame bolt cycle. On
 # release, skip the rest of the authored burst and ease out from the last
 # sampled kick. A long hold repeats the fourth cycle without restarting aim.
-func _rifle_pose()->void:
-	var pose_frame:=lerpf(54.,RIFLE_AIM,_aim)
+func _rifle_pose(focus:float)->void:
+	var neutral:=_rifle_rest
+	if focus>=1.:neutral=_sighted
+	elif focus>0.:neutral=_rifle_rest.interpolate_with(_sighted,focus)
 	var age:=_recoil*RATE
 	var shot:=FIRST_SHOT+CYCLE*_burst
 	if age>=44.:
-		player.seek(pose_frame/RATE,true)
+		player.seek(lerpf(54.,RIFLE_AIM,_aim)/RATE,true)
+		assembly.transform=neutral
 		return
-	var neutral:=_frame(pose_frame)
 	if age<CYCLE:
 		player.seek((shot+age)/RATE,true)
 		assembly.transform=neutral*_aimed_inverse*assembly.transform
@@ -165,16 +180,17 @@ func _rifle_pose()->void:
 func _pose()->void:
 	var focus:=smoothstep(0.,1.,_aim)
 	var lens:=lerpf(42.,32.2,focus) if current==8 else lerpf(_lens,29.8,focus)
-	var carry:=1.-focus if current==8 else 0.
 	if reloading:
 		player.seek(_elapsed,true)
 		var n:=_elapsed*RATE
 		var raised:=smoothstep(19.,69.,n)*(1.-smoothstep(166.,222.,n))
-		carry*=1.-raised
+		if current==8 and raised<1.:
+			# The magazine take starts and ends at the original identity.
+			assembly.transform=_rifle_rest.interpolate_with(Transform3D.IDENTITY,raised)*assembly.transform
 		lens=lerpf(lens,43. if current==8 else 40.,raised)
-		if _aim>0.:assembly.transform=assembly.transform.interpolate_with(_frame(RIFLE_AIM if current==8 else AIM),focus)
+		if _aim>0.:assembly.transform=assembly.transform.interpolate_with(_sighted,focus)
 	elif current==8:
-		_rifle_pose()
+		_rifle_pose(focus)
 	else:
 		var n:=lerpf(0.,AIM,_aim)
 		if _recoil<.33:
@@ -199,5 +215,4 @@ func _pose()->void:
 	var grip:Vector3=model.transform*assembly.position
 	var turn:=Basis.from_euler(Vector3(-.32*lower+.14*look,.55*look,-.48*look))
 	var offset:=Vector3(-.04*look,drift-.25*lower+.035*look,.03*look)
-	offset+=Vector3(.074,-.068,0.)*carry
 	transform=Transform3D(Basis.from_scale(Vector3(zoom,zoom,1.)),Vector3.ZERO)*Transform3D(turn,grip-turn*grip+offset)

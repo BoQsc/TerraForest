@@ -7,6 +7,44 @@ KORVEN trigger contact and full-body motion remain open. An
 earlier KORVEN grip cleared the weapon while the support thumb passed
 through the index finger during pickup. Those rejected views remain below.
 
+## KORVEN resting angle
+
+The [before replay](../../reports/korven_game/20261230T234048551919Z/run.json)
+of `9bc9a88f` showed the front sight high above the crosshair. The carry
+offset moved the whole K20 assembly without compensating for the studio
+camera pitch. The [updated replay](../../reports/korven_game/20261230T234201622516Z/run.json)
+passed 66 checks in the same read-only Hidden Haven save.
+
+| Resting pose | Iron sights |
+| --- | --- |
+| [Same view before and after the correction](../../reports/korven_game/20261230T234351428987Z/KORVEN-idle.jpg) | [Held aim before and after](../../reports/korven_game/20261230T234453722020Z/KORVEN-aim.jpg) |
+
+The [camera rig](../../addons/addon_clyoan_weapons/weapon_view.gd) places
+the rifle and both hands together. The barrel points toward the camera's
+centre ray at 12 m. This is a visual reference distance. Projectile direction
+and spread are unchanged. Fully aimed iron sights still use frame 120.
+The [world check](../../authoring/ranged_weapons/play_rifle.gd) projects
+the actual muzzle axis after draw, recovery and reload. The largest
+deviation at 12 m was 3.6 mm including breathing. Run
+`py -3 -B authoring/ranged_weapons/check_game.py world --korven --isolated-render`
+from TerraForest to repeat the checks. The two sheets pair unretouched
+game captures at the same scale.
+
+[Control gates](../../reports/korven_game/20261230T233932349670Z/run.json)
+and [updated gates](../../reports/korven_game/20261230T234300811761Z/run.json)
+passed 28 checks each. A [same-session comparison](../../reports/korven_game/20261230T234441389629Z/console.log)
+loaded the previous and current camera scripts against the same scene.
+It ran two controls before alternating versions with the same six shots,
+reload and seeded muzzle effects. Both wrist transforms and the local
+bone poses matched on all 360 ticks. The full aimed transform matched.
+Median animation CPU was 12.53 ms before and 12.51 ms after. For 120
+frames, median foreground GPU was 87.41 and 82.15 ms, and rendering CPU
+was 96.35 and 86.59 ms. The new framing drew one more 108-triangle part
+over the pass, 704 draws and 4,088,270 primitives in total. Both final
+passes ended with zero net new scene objects. Peak additional static
+memory in those passes was 156,112 and 114,848 bytes respectively.
+The process peaked at 2,808,885,248 bytes of working set.
+
 ## KORVEN in a saved world
 
 With Survivor in first person, equip the Ranger assault rifle (item 8)
