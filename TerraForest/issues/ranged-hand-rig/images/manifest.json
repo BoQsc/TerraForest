@@ -3052,5 +3052,29 @@
     "sha256": "d58b8607a0a62f9597a7ea9b3b041d838ee113da09ade2e7b6eecbd66d2f12ec",
     "receipt": "20261230T211754696506Z",
     "source": "VORAN right-side shading before and after, matched index crop"
+  },
+  {
+    "path": "../../../reports/voran_motion/20261230T213849980073Z/sequence.jpg",
+    "sha256": "2d36f01b209d99277f564eb19924dabd4437fdc64555f291f8f03f44bcf03399",
+    "receipt": "20261230T213849980073Z",
+    "source": "VORAN animation, saved first-person camera at eight samples from ready to return. Original TerraForest motion on the fitted Clyoan pistol."
+  },
+  {
+    "path": "../../../reports/voran_motion/20261230T213849980073Z/trigger.jpg",
+    "sha256": "96772a1c74d5cbb0426049e0eff749483a6b4ca9e03b3cca3ac15ba859708943",
+    "receipt": "20261230T213849980073Z",
+    "source": "VORAN right-side inspection. Rest, approach, trigger reach and squeeze with the fitted hands."
+  },
+  {
+    "path": "../../../reports/voran_motion/20261230T213849980073Z/support.jpg",
+    "sha256": "a5b1c9bb3acdfdffd097a1f35ad6f9979a442bf2e40aad6f5b2d54d0c73eceb9",
+    "receipt": "20261230T213849980073Z",
+    "source": "Left support hand in five views. 05B and Supply227 compared with the VORAN animation, isolated and mounted."
+  },
+  {
+    "path": "../../../reports/voran_motion/20261230T213849980073Z/primary.jpg",
+    "sha256": "ca5eb8005e45f359891c9162c8c94aa451efb3fcc3d237fb841b8f745db382b6",
+    "receipt": "20261230T213849980073Z",
+    "source": "Right hand in five views. 05B and Supply227 compared with the VORAN index movement, isolated and mounted."
   }
 ]

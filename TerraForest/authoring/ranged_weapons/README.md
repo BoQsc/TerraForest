@@ -19,7 +19,7 @@ The [offline builder](weapon_hand_assembly.gd) prepares a Godot
 `PackedScene` per catalog entry in memory. It retains the prop, both
 hands, wrist transforms, materials and any rig and motion tracks. It
 removes review cameras, lighting, guides, sound and effects. The KORVEN
-clip plays once on request. VORAN has a static fit only. The original
+and VORAN clips play once on request. The original
 review scenes keep their cameras and playback settings. The
 [assembly check](check_weapon_hands.gd) exercises all three variants.
 Ship prepared resources with the addon. A build must never read the
@@ -37,7 +37,7 @@ func prepare_grip(weapon: String, variant: String) -> PackedScene:
 | Weapon | Variant | Prepared content |
 | --- | --- | --- |
 | `korven` | `iron` or `holo` | K20 grip, two 18-bone rigs and one idle to recovery clip |
-| `voran` | `standard` | Level grip with two static surfaces |
+| `voran` | `standard` | Level grip, two 18-bone rigs and one three-shot clip |
 
 An unknown item or variant returns `null`. The catalog pins the source GLB
 digest. Run the headless check after a source change to catch stale fits.
@@ -49,6 +49,52 @@ or incompatible pair leaves the existing equipment view in charge. The
 host keeps inventory, ammunition and action timing. See the [provider
 contract](../../docs/PLAYER_VIEWS.md) and [normal activation checks](../../docs/ADDON_WORKFLOW.md#normal-addon-activation).
 No game provider reads this catalog yet.
+
+## VORAN motion
+
+Open [VORAN_Motion.scn](VORAN_Motion.scn) in Godot 4.7.2 and select
+`AnimationPlayer` to scrub `VORAN_Idle_Aim_Fire_Recovery`. This self-contained
+review loops for five seconds. The [fitted scene](#voran-fitted-hands)
+remains the editable source for the rest pose, material and guides.
+See the [movies, hand checks and timings](../../issues/ranged-hand-rig/README.md#voran-motion).
+
+| Frames at 60 Hz | Action |
+| --- | --- |
+| 0–42 | Hold the fitted grip with slight breathing. |
+| 43–110 | Align the sights and curl the right index into the guard. |
+| 111–206 | Squeeze, fire and reset three times. Discharges fall on 124, 155 and 190. |
+| 207–299 | Extend the index and lower the pistol. Frame 300 closes the loop. |
+
+[Skin weights](voran_rig.gd) preserve the fitted charts and duplicate
+the weights at seams. [Motion keys](voran_action.gd) drive both arms,
+the index, trigger, slide and bridge. The review also animates the lens,
+flash, ejected cases, smoke and two stereo tracks. The right-side
+inspection movie follows the pistol and hides the flash so the finger
+and trigger remain visible. The clip has no reload.
+
+Run these checks individually from `TerraForest`. The [protected launcher](voran_motion.py)
+prints the receipt timestamp. A bake writes a candidate under
+`reports/voran_motion` and leaves the existing scene untouched. Check the
+receipt and re-open the candidate before replacing the authoring asset.
+All playback modes use the current authoring asset. Pass the printed
+sweep timestamp to the Python and NumPy geometry check.
+
+```powershell
+py -3 -B authoring/ranged_weapons/voran_motion.py bake
+py -3 -B authoring/ranged_weapons/voran_motion.py sweep
+python -B authoring/ranged_weapons/verify_voran_motion.py $sweepTimestamp
+py -3 -B authoring/ranged_weapons/voran_motion.py assembly
+py -3 -B authoring/ranged_weapons/voran_motion.py play --isolated-render
+py -3 -B authoring/ranged_weapons/voran_motion.py inspect --isolated-render
+py -3 -B authoring/ranged_weapons/voran_motion.py film --isolated-render
+py -3 -B authoring/ranged_weapons/voran_motion.py detail --isolated-render
+```
+
+For timing, run `rest --isolated-render` twice on the static scene and
+`profile --isolated-render` twice on the motion scene. The launcher checks
+the [cumulative allowance](../../docs/DEVELOPMENT_RETENTION.md#voran-motion-review)
+before every run. Reuse matching review files. The movies require FFmpeg
+and ffprobe on PATH.
 
 ## VORAN fitted hands
 

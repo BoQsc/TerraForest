@@ -1,12 +1,88 @@
 # Fingers intersect during magazine pickup
 
-**Open for reload and trigger contact. First KORVEN animation approved.**
-Updated 2026-12-30 for VORAN skin detail and the KORVEN idle,
-aim, burst and recovery sequence. The earlier rounded hands
+**VORAN and KORVEN firing sequences approved for authoring snapshots.**
+Updated 2026-12-30 for both firing sequences. Reload and trigger
+contact remain open. The earlier rounded hands
 were rejected. The subsequent grip could pass the weapon clearance test
 while the left thumb went through the index finger during the KORVEN reload.
 
 ## Images
+
+### VORAN motion
+
+**Authoring snapshot requested, 2026-12-30.** The [editable Godot scene](../../authoring/ranged_weapons/VORAN_Motion.scn)
+uses the [static fit](#voran-skin-detail) from `fd8eb427`. The two
+18-bone rigs preserve the surfaces, chart seams, skin shader, thumbs and
+initial wrist transforms. The right index begins straight, bends inside the
+guard, squeezes and resets three times, then returns alongside the frame.
+The support grip stays fixed while both forearms adjust for aim and recoil.
+[Reproduction commands](../../authoring/ranged_weapons/README.md#voran-motion)
+cover the isolated authoring scene and the stripped weapon assembly.
+
+| Review | What to check |
+| --- | --- |
+| [First person](../../reports/voran_motion/20261230T214340021104Z/voran.mp4) · [eight frames](../../reports/voran_motion/20261230T213849980073Z/sequence.jpg) | Sights align, then three separate discharges on frames 124, 155 and 190. Check the slide, brass, smoke and return. |
+| [Right side](../../reports/voran_motion/20261230T214608123941Z/trigger.mp4) · [index positions](../../reports/voran_motion/20261230T213849980073Z/trigger.jpg) | The right camera follows the pistol with the flash hidden. Compare reach and squeeze with the straight index at rest. |
+| [Support](../../reports/voran_motion/20261230T213849980073Z/support.jpg) · [Primary](../../reports/voran_motion/20261230T213849980073Z/primary.jpg) | Five angles per hand show 05B, Supply227, idle, squeeze, mounted aim, recoil and return. The bright thumb edge under side lighting remains visible. |
+
+**Geometry.** The [first bend](../../reports/voran_motion/20261230T213521999275Z/run.json)
+compressed one triangle to 14.1% of its area. The revised
+[weights](../../authoring/ranged_weapons/voran_rig.gd) follow the uneven
+spacing of index rings 11–19. The [saved take](../../reports/voran_motion/20261230T213835071775Z/run.json)
+reopened without external resources. The [sweep](../../reports/voran_motion/20261230T213847706185Z/run.json)
+and [geometry check](../../authoring/ranged_weapons/verify_voran_motion.py)
+use the actual weights and joint transforms at 301 samples including the
+loop boundary. Left triangle areas span 91.8–107.7% of rest and right
+areas span 55.5–127.6%. The right index centreline changes by at most
+0.287 mm. No sampled face reversals, self intersections, hand crossings
+or intersections with the pistol, slide, bridge or trigger. The closest
+index vertex to the trigger is 0.168–0.521 mm away across frames 110–206.
+The index also cleared the trigger, guard and body at 516 intermediate
+positions reconstructed by rotating the three finger joints at quarter
+frames from 72 to 244. These are discrete checks. Exact skin contact
+and continuous clearance remain unproven.
+
+**Playback.** [The loop](../../reports/voran_motion/20261230T214403460535Z/run.json)
+uses the scene's own camera, audio and autoplay settings on the private
+desktop. The two review movies each contain 300 frames at 60 Hz with
+48 kHz stereo. The [assembly check](../../reports/voran_motion/20261230T214029617942Z/run.json)
+passed both KORVEN variants and VORAN. The prepared animation keeps ten
+tracks, starts on request and stops at rest. This review does not modify the local survivor GLB, empty hands,
+tools or gameplay. The paired source check needs the catalogued local
+GLB. The saved animation scene plays without it.
+
+**Cost.** Isolated Forward+ at 1920 × 1080 with 24 warm-up frames and
+300 measured frames. CPU and GPU columns give per-frame viewport median
+and p95 in ms. The motion pass seeks the clip with audio tracks muted
+for sampling. Process CPU and peak working set include startup.
+
+| Run | Seek total ms | CPU ms | GPU ms | Process CPU s | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Static 1](../../reports/voran_motion/20261230T212818192264Z/run.json) | 0.239 | 0.332 / 0.417 | 0.822 / 1.599 | 2.719 | 719.1 |
+| [Static 2](../../reports/voran_motion/20261230T212825236192Z/run.json) | 0.227 | 0.330 / 0.438 | 0.819 / 1.286 | 2.813 | 720.0 |
+| [Motion 1](../../reports/voran_motion/20261230T213858612705Z/run.json) | 26.970 | 0.307 / 0.410 | 0.872 / 1.326 | 3.422 | 739.1 |
+| [Motion 2](../../reports/voran_motion/20261230T213911634258Z/run.json) | 25.452 | 0.252 / 0.404 | 0.865 / 0.921 | 2.672 | 740.8 |
+
+The static control submitted 9,300 draws and 5,307,600 primitives. Motion
+submitted 9,487 draws and 5,308,722 primitives. Live object count held
+steady. Static memory grew by 5,104 versus 672,292 bytes across the
+sample. The engine buffer counter rose from 28,444,556 to 28,623,836
+bytes. These are net counters. Allocation churn was not measured.
+Median GPU time increased and whole-process CPU varied. Keep this in
+authoring pending reload and full-body work and
+matched gameplay cost checks.
+
+**Earlier attempts.** Retained the [script failure](../../reports/voran_motion/20261230T213224600755Z/console.log),
+[first export missing texture buffers](../../reports/voran_motion/20261230T213403190712Z/console.log),
+[initial autoplay teardown warning](../../reports/voran_motion/20261230T213917928629Z/console.log),
+[failed assembly launch](../../reports/voran_motion/20261230T213931957841Z/run.json)
+and [movie with an incomplete verification receipt](../../reports/voran_motion/20261230T213957442851Z/run.json).
+The revised bake embeds the five source texture maps and checks skin
+map readback. The fresh movie run verifies both streams. The
+[first side camera](../../reports/voran_motion/20261230T214308255426Z/trigger.mp4)
+showed a horizontal streak behind the slide at discharge. Only the
+side detail pass hides the flash. The original effect remains in the
+first-person take.
 
 ### VORAN skin detail
 

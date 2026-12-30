@@ -28,12 +28,15 @@
     "voran": {
       "assembly": "VORAN_Assembly",
       "variants": {
-        "standard": "VORAN_Fitted.scn"
+        "standard": "VORAN_Motion.scn"
       },
-      "skeletons_relative_to_assembly": null,
-      "animation_player": null,
-      "animation": null,
-      "stage": "static_fit",
+      "skeletons_relative_to_assembly": {
+        "left": "Support/SupportRig",
+        "right": "Primary/PrimaryRig"
+      },
+      "animation_player": "AnimationPlayer",
+      "animation": "VORAN_Idle_Aim_Fire_Recovery",
+      "stage": "animation_review",
       "gameplay_ready": false
     }
   }

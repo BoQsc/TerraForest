@@ -59,6 +59,18 @@ No saves, exports, cleanup or native build. Preserve the contact receipts
 through the integration decision. Apply normal receipt-owned archival
 after review. The one-time allowance is local to these checks.
 
+## VORAN motion review
+
+The requested first pistol sequence uses the same per-sequence review
+allowance as the [rifle take](#korven-motion-review). Bound all attempts
+under `reports/voran_motion` to 32 MiB. The [launcher](../authoring/ranged_weapons/voran_motion.py)
+reserves 128 KiB per timing or playback check, 640 KiB per joint sweep,
+2,300 KiB per review sheet set, 4,608 KiB for the portable animation
+and 6,500 KiB per first-person film or 3,328 KiB per right-side detail.
+Stream frames through memory. No extra scratch,
+world, build, source copy or general budget change. Retain the free space
+floor. Pin all receipts through review, then archive by receipt after exit.
+
 ## VORAN skin detail
 
 The 2026-12-30 request to match the marked right thumb and back of the

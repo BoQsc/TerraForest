@@ -400,7 +400,7 @@ The right index still falls 20.9 mm short at discharge. The shared survivor
 and gameplay are unchanged. Player use still needs trigger contact,
 paired GLB and full-body checks, reload validation and verified costs.
 The [VORAN grip](../issues/ranged-hand-rig/README.md#voran-skin-detail)
-keeps the right index extended. The back of the hand now lies
+keeps the right index extended at rest. The back of the hand now lies
 within 1 mm of its base height across the marked span. The thumb base
 wraps forward. Ten 3D guides follow the web and the revised texture
 coordinates under the thumb. The right thumb creases and the web
@@ -408,12 +408,14 @@ shading are closer to the first-person reference. The upper side
 profile is unchanged. The square corner remains visible in first
 person and the thumb edge still catches a bright highlight from the side.
 The [weapon assemblies](../authoring/ranged_weapons/README.md#weapon-hands)
-remain separate from the shared survivor. Both hands clear the pistol
-and each other. Check the
-skin around the index base through the transition to the trigger and
-back before binding. Trigger motion, reload clearance and performance
-remain open. The detailed skin adds vertex data and its measured GPU cost
-needs a further comparison before any change in play. F267 remains available.
+remain separate from the shared survivor. The first
+[VORAN animation](../issues/ranged-hand-rig/README.md#voran-motion)
+binds both wrists and curls the right index through three shots.
+All 301 samples cleared the pistol and the opposite hand. The closest
+index vertex stays within 0.53 mm of the trigger through the firing phase.
+Review the visible contact and wrist motion before planning the reload.
+The animated review costs more GPU time than the static pose. Full-body
+alignment and gameplay measurements remain open. F267 remains available.
 Earlier handling results below predate
 this surface. The [shared hand rig](../authoring/hand_rig/README.md) fits
 joint rotations to the weapon, other hand and moving magazine during

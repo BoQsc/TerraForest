@@ -4,6 +4,21 @@ The [weapon hand catalog](weapon_hands.json) is CC0-1.0 authoring data
 by TerraForest contributors with Codex. The linked assets keep their own
 terms below. The offline assembly builder and check are 0BSD.
 
+## VORAN rig and action
+
+TerraForest contributors with Codex, 2026-12-30. The two skeletons,
+skin weights, action keys and scene arrangement in
+[VORAN_Motion.scn](VORAN_Motion.scn) are CC0-1.0.
+SHA-256 `a798c18820d376c106a3b8fb18bd4ec216d3a2f1e9d740d4526cc48648caddf6`.
+The [source fit](#voran-fitted-hands) supplies the meshes, Clyoan VORAN,
+skin, shader, camera and studio lighting. The existing effect cards,
+brass and the two local cues `audio/sidearm.wav` and
+`audio/pistol_field.wav` retain the credits and terms below.
+No reference photograph is embedded. The scripts `voran_rig.gd`,
+`voran_action.gd`, `voran_motion.gd`, `voran_motion.py`, `voran_movie.gd`,
+`voran_movie.py` and `verify_voran_motion.py` are 0BSD. FFmpeg and ffprobe
+are external review tools.
+
 ## VORAN fitted hands
 
 TerraForest contributors, with Codex, fitted both hands and thumbs to
