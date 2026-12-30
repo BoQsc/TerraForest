@@ -4,6 +4,19 @@ The [weapon hand catalog](weapon_hands.json) is CC0-1.0 authoring data
 by TerraForest contributors with Codex. The linked assets keep their own
 terms below. The offline assembly builder and check are 0BSD.
 
+## Reload trials
+
+TerraForest contributors with Codex, 2026-12-30. The original timing,
+joint motion and scene arrangements in `KORVEN_Reload.tscn`,
+`VORAN_Reload.tscn` and `reload_action.gd` are CC0-1.0.
+The source scenes are [KORVEN K20 Iron](#korven-rig-and-action) and
+[VORAN Motion](#voran-rig-and-action). Each reuses the Clyoan magazine,
+fitted hands and the corresponding `audio/load_rifle.wav` or
+`audio/load_pistol.wav` cue under the existing terms below. No new
+external assets. Code in `reload_scene.gd`, `reload_action.gd`,
+`reload_review.gd`, `reload_angles.gd`, `reload_review.py`, `verify_reload.py` and
+`reload_movie.py` is 0BSD. FFmpeg and ffprobe are external review tools.
+
 ## VORAN rig and action
 
 TerraForest contributors with Codex, 2026-12-30. The two skeletons,

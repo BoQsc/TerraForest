@@ -59,6 +59,18 @@ No saves, exports, cleanup or native build. Preserve the contact receipts
 through the integration decision. Apply normal receipt-owned archival
 after review. The one-time allowance is local to these checks.
 
+## Weapon reload studies
+
+The two approved reload studies share one 32 MiB authoring allowance
+under `reports/weapon_reload`, following the KORVEN and VORAN motion
+reviews. Include failed attempts. Reserve 128 KiB per timing or playback
+check, 1,536 KiB per contact sheet and palette sweep or paired angle
+review and 5,376 KiB per movie. Stream all frames through memory.
+The [launcher](../authoring/ranged_weapons/reload_review.py)
+checks admission, free space and isolated rendering before any capture.
+Keep receipts pinned until review, then archive by receipt after exit.
+No new world, build, general limit, or export.
+
 ## VORAN motion review
 
 The requested first pistol sequence uses the same per-sequence review

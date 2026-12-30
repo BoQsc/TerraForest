@@ -1,4 +1,6 @@
-The [VORAN animation](ranged-hand-rig/README.md#voran-motion) keeps the [fitted grip](ranged-hand-rig/README.md#voran-skin-detail) at rest. The right index approaches, squeezes and releases the trigger for three shots. Both hands cleared the pistol and each other at 301 samples. Review the small contact gap, thumb highlight, rear lip, reload and gameplay cost before player use.
+The [KORVEN and VORAN reloads](ranged-hand-rig/README.md#reload-trials) were approved for authoring on 2026-12-31. Both magazine changes return to the fitted grip. Review the pistol palm, rifle wrist, full-body motion and cost before enabling either in play.
+
+The [VORAN animation](ranged-hand-rig/README.md#voran-motion) keeps the [fitted grip](ranged-hand-rig/README.md#voran-skin-detail) at rest. The right index approaches, squeezes and releases the trigger for three shots. Both hands cleared the pistol and each other at 301 samples. Review the small contact gap, thumb highlight, rear lip and gameplay cost before player use.
 
 The [ranged hand workbench](ranged-hand-rig/README.md#wrist-and-thumb-comparison) checks both fitted survivor hands. The approved [KORVEN motion](ranged-hand-rig/README.md#korven-motion) uses the [narrower thumb pad](ranged-hand-rig/README.md#korven-thumb-pad) and preserves the K20 grip through idle, aim, a four-shot burst and recovery. The right index still misses the trigger. Reload, full-body review and gameplay costs remain open.
 

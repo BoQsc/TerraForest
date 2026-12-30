@@ -3076,5 +3076,53 @@
     "sha256": "ca5eb8005e45f359891c9162c8c94aa451efb3fcc3d237fb841b8f745db382b6",
     "receipt": "20261230T213849980073Z",
     "source": "Right hand in five views. 05B and Supply227 compared with the VORAN index movement, isolated and mounted."
+  },
+  {
+    "path": "../../../reports/weapon_reload/20261230T220302635433Z/sequence.jpg",
+    "sha256": "5ea01c3dc54f79986c3ecf36ee1e2250c0cb18249ddc25812e15f6055adfad50",
+    "receipt": "20261230T220302635433Z",
+    "source": "KORVEN magazine change. 16 first-person frames of the replacement and return. Original motion with the fitted hands and Clyoan model."
+  },
+  {
+    "path": "../../../reports/weapon_reload/20261230T220502900266Z/support.jpg",
+    "sha256": "7de69e547c77c6dbac40d5f2b15119fc4624b8eac60223dac2613c70c741dc8c",
+    "receipt": "20261230T220502900266Z",
+    "source": "KORVEN magazine change. support hand in five views from 05B and the fitted input through release, carry, seating and return."
+  },
+  {
+    "path": "../../../reports/weapon_reload/20261230T220502900266Z/primary.jpg",
+    "sha256": "ee77575570bf30a42cccaa553a2635a9da9c153dc6a83c4e61c0ed27f0081967",
+    "receipt": "20261230T220502900266Z",
+    "source": "KORVEN magazine change. primary hand in five views from 05B and the fitted input through release, carry, seating and return."
+  },
+  {
+    "path": "../../../reports/weapon_reload/20261230T220250043264Z/sequence.jpg",
+    "sha256": "98a7a2ea57e0410b45354257ea1eb6b001f917f11ffccee06dc813fbc4ad1b4f",
+    "receipt": "20261230T220250043264Z",
+    "source": "VORAN magazine change. 16 first-person frames of the replacement and return. Original motion with the fitted hands and Clyoan model."
+  },
+  {
+    "path": "../../../reports/weapon_reload/20261230T220511262428Z/support.jpg",
+    "sha256": "e4813aea99947098f4c7f864f1e73cbb19c7994391a8642786e77c6237e13be8",
+    "receipt": "20261230T220511262428Z",
+    "source": "VORAN magazine change. support hand in five views from 05B and the fitted input through release, carry, seating and return."
+  },
+  {
+    "path": "../../../reports/weapon_reload/20261230T220511262428Z/primary.jpg",
+    "sha256": "e92671bd7ecbfc1970b2a76f2b84c6448f98933162cd28df8a0c697a21f2c06e",
+    "receipt": "20261230T220511262428Z",
+    "source": "VORAN magazine change. primary hand in five views from 05B and the fitted input through release, carry, seating and return."
+  },
+  {
+    "path": "../../../reports/weapon_reload/20261230T215524221843Z/sequence.jpg",
+    "sha256": "32645182c1f1bced4e367e7c8ac1f7c700653c6ab61fe17d2e61419541ad624e",
+    "receipt": "20261230T215524221843Z",
+    "source": "KORVEN reload, rejected stock and wrist alignment."
+  },
+  {
+    "path": "../../../reports/weapon_reload/20261230T215528221032Z/sequence.jpg",
+    "sha256": "b23d8959c87c620c91737dba149f115d52fb4057ddc7bcfbbab4a89c6514cdd4",
+    "receipt": "20261230T215528221032Z",
+    "source": "VORAN reload, early open palm before thumb adjustment."
   }
 ]

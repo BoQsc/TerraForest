@@ -413,7 +413,13 @@ remain separate from the shared survivor. The first
 binds both wrists and curls the right index through three shots.
 All 301 samples cleared the pistol and the opposite hand. The closest
 index vertex stays within 0.53 mm of the trigger through the firing phase.
-Review the visible contact and wrist motion before planning the reload.
+The [reload scenes](../issues/ranged-hand-rig/README.md#reload-trials)
+for the KORVEN iron rifle and VORAN pistol received authoring approval
+on 2026-12-31. Each four-second magazine change returns to the fitted
+grip and passed 241 sampled hand clearance checks. Review the pistol's
+loose carry, the rifle wrist and full-body motion before player use.
+The reload views took more GPU time than the firing views. Measure
+matched gameplay workloads before enabling either in an addon.
 The animated review costs more GPU time than the static pose. Full-body
 alignment and gameplay measurements remain open. F267 remains available.
 Earlier handling results below predate

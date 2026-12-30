@@ -1,12 +1,69 @@
 # Fingers intersect during magazine pickup
 
-**VORAN and KORVEN firing sequences approved for authoring snapshots.**
-Updated 2026-12-30 for both firing sequences. Reload and trigger
-contact remain open. The earlier rounded hands
-were rejected. The subsequent grip could pass the weapon clearance test
-while the left thumb went through the index finger during the KORVEN reload.
+**KORVEN and VORAN firing and magazine changes approved for authoring.**
+Updated 2026-12-31. The latest standalone reloads pass sampled clearance.
+Full-body motion, trigger contact and gameplay cost remain open. An
+earlier KORVEN grip cleared the weapon while the support thumb passed
+through the index finger during pickup. Those rejected views remain below.
 
 ## Images
+
+### Reload trials
+
+**Approved for commit and push, 2026-12-31.** The two [authoring scenes](../../authoring/ranged_weapons/README.md#reload-trials)
+sit beside the approved firing sequences. VORAN uses the `b196571e`
+snapshot. Neither reload is selected in the weapon catalog or in play.
+Both four-second loops show the old magazine dropping, the support hand
+bringing a second magazine up from below the camera, the seating tap and
+the return to the original grip. They use the existing handling sounds.
+
+| Trial | First-person review | Paired hand inspection | Scene check |
+| --- | --- | --- | --- |
+| [KORVEN iron](../../authoring/ranged_weapons/KORVEN_Reload.tscn) | [Movie](../../reports/weapon_reload/20261230T220227430940Z/korven.mp4) · [16 frames](../../reports/weapon_reload/20261230T220302635433Z/sequence.jpg) | [Support](../../reports/weapon_reload/20261230T220502900266Z/support.jpg) · [Primary](../../reports/weapon_reload/20261230T220502900266Z/primary.jpg) | [Playback](../../reports/weapon_reload/20261230T220307398975Z/run.json) |
+| [VORAN](../../authoring/ranged_weapons/VORAN_Reload.tscn) | [Movie](../../reports/weapon_reload/20261230T220333676570Z/voran.mp4) · [16 frames](../../reports/weapon_reload/20261230T220250043264Z/sequence.jpg) | [Support](../../reports/weapon_reload/20261230T220511262428Z/support.jpg) · [Primary](../../reports/weapon_reload/20261230T220511262428Z/primary.jpg) | [Playback](../../reports/weapon_reload/20261230T220254578504Z/run.json) |
+
+**Contact.** [The verifier](../../authoring/ranged_weapons/verify_reload.py)
+reconstructs the skinned vertices from the [rifle](../../reports/weapon_reload/20261230T220302635433Z/run.json)
+and [pistol](../../reports/weapon_reload/20261230T220250043264Z/run.json)
+palettes. At 241 samples per weapon including both endpoints there
+were no hand crossings or cuts through the weapon or visible magazine.
+Both hands cleared their own non-adjacent triangles at 16 key poses.
+During frames 86–137 the closest support vertex to the inserted magazine
+stayed within 0.30 mm on the rifle and 0.43 mm on the pistol.
+The test checks magazine alignment at rest and seating. It does not
+establish a physical grasp, continuous clearance or a working feed mechanism.
+
+**Before gameplay integration.** On KORVEN, inspect the left wrist as it turns
+under the replacement. On VORAN, the base rests on the open palm and
+the fingers look loose during pickup. Review both with the full arms
+before adding pouch pickup, charging or an empty-weapon state. The earlier
+[rifle](../../reports/weapon_reload/20261230T215524221843Z/sequence.jpg)
+had a primary forearm intersection with the stock. Reducing the wrist
+rotation cleared it. The [first pistol palm](../../reports/weapon_reload/20261230T215528221032Z/sequence.jpg)
+was wider. The [initial launcher error](../../reports/weapon_reload/20261230T215516648556Z/console.log)
+is retained with the other attempts.
+
+**Isolated review cost.** Forward+ at 1920 × 1080 with 24 warm-up
+frames and 240 timed seeks. Values show two runs. Viewport timings
+are medians in ms, followed by p95 in parentheses. The firing clips
+and reloads have different coverage and visible parts.
+
+| Action | Seek total ms | CPU ms | GPU ms | Process CPU s | Peak MiB |
+| --- | --- | --- | --- | --- | --- |
+| KORVEN firing [1](../../reports/weapon_reload/20261230T215531728155Z/run.json) [2](../../reports/weapon_reload/20261230T215537250548Z/run.json) | 16.54 / 18.00 | .232 (.267) / .241 (.321) | .921 (1.431) / 1.062 (1.608) | 2.44 / 2.17 | 769 / 743 |
+| KORVEN reload [1](../../reports/weapon_reload/20261230T220203641736Z/run.json) [2](../../reports/weapon_reload/20261230T220211158226Z/run.json) | 15.76 / 17.87 | .284 (.490) / .299 (.566) | 1.413 (2.219) / 1.359 (2.130) | 2.89 / 3.00 | 745 / 746 |
+| VORAN firing [1](../../reports/weapon_reload/20261230T215550472388Z/run.json) [2](../../reports/weapon_reload/20261230T215555650486Z/run.json) | 16.34 / 12.53 | .208 (.285) / .182 (.207) | .867 (.918) / .867 (1.758) | 2.44 / 1.84 | 758 / 736 |
+| VORAN reload [1](../../reports/weapon_reload/20261230T220314630472Z/run.json) [2](../../reports/weapon_reload/20261230T220328031270Z/run.json) | 11.02 / 11.59 | .202 (.366) / .209 (.349) | 1.325 (2.105) / 1.236 (1.730) | 2.73 / 2.67 | 759 / 761 |
+
+KORVEN draws changed from 19,090 to 20,513 and primitives from
+7,966,534 to 8,067,524. VORAN draws changed from 7,627 to 7,352 and
+primitives from 4,247,202 to 4,237,224. Live object counts stayed flat.
+Net engine memory growth changed from 720,396 to 45,376 bytes on
+KORVEN and from 672,292 to 5,104 on VORAN. Allocation churn remains
+unmeasured. Median GPU time was higher in both reload views. The
+comparison covers different actions. Keep the approved scenes in
+authoring until matched gameplay measurements and full-body clearance
+checks support integration.
 
 ### VORAN motion
 
