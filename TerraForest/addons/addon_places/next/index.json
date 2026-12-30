@@ -4,7 +4,8 @@
     "title":"Hollow Yew · Cemetery and crypt",
     "reader":"review",
     "source":"reviews/cemetery/hollow_yew.tres",
-    "note":"Design approved. Trial footings passed. World placement still needs buried roof support, three new shapes and 16 registered prop types.",
+    "note":"Development worlds can place Hollow Yew on eligible lots. Its design record is read-only.",
+    "candidate":"addons/addon_places/next/hollow_yew/site.tres",
     "record":"next/hollow_yew/place.json",
     "contact_evidence":"issues/building-expansion/hollow_yew/places_contact.json"
   }

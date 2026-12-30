@@ -1,4 +1,15 @@
 {
+  "res://addons/addon_places/next/hollow_yew/site.gd": [
+    "res://addons/addon_places/runtime/recipe.gd"
+  ],
+  "res://addons/addon_places/runtime/recipe.gd": [],
+  "res://addons/addon_places/runtime/registry.gd": [
+    "res://addons/addon_places/runtime/world_index.gd",
+    "res://addons/volumetric_terrain/runtime_assets.gd"
+  ],
+  "res://addons/addon_places/runtime/world_index.gd": [
+    "res://addons/addon_places/next/hollow_yew/site.gd"
+  ],
   "res://addons/characters/runtime/held_item.gd": [
     "res://addons/player_runtime/held_supplies.gd",
     "res://addons/player_runtime/item_models.gd",
@@ -48,8 +59,22 @@
     "res://addons/characters/runtime/muzzle_smoke.gdshader"
   ],
   "res://addons/characters/runtime/obstacle_target.gd": [],
-  "res://addons/characters/runtime/px9/item_instance.gd": [],
-  "res://addons/characters/runtime/px9/item_mount.gd": [],
+  "res://addons/characters/runtime/px9/item_definition.gd": [],
+  "res://addons/characters/runtime/px9/item_human_layer.gd": [
+    "res://addons/characters/runtime/px9/item_definition.gd"
+  ],
+  "res://addons/characters/runtime/px9/item_instance.gd": [
+    "res://addons/characters/runtime/px9/item_definition.gd",
+    "res://addons/characters/runtime/px9/item_mount.gd",
+    "res://addons/characters/runtime/px9/item_motion.gd",
+    "res://addons/characters/runtime/px9/item_human_layer.gd"
+  ],
+  "res://addons/characters/runtime/px9/item_motion.gd": [
+    "res://addons/characters/runtime/px9/item_definition.gd"
+  ],
+  "res://addons/characters/runtime/px9/item_mount.gd": [
+    "res://addons/characters/runtime/px9/item_definition.gd"
+  ],
   "res://addons/characters/runtime/px9_aim_layer.gd": [],
   "res://addons/characters/runtime/px9_grip_preview.gd": [
     "res://addons/characters/runtime/px9/item_mount.gd"
@@ -111,7 +136,8 @@
     "res://addons/tf_runtime/engine/package_manifest.gd",
     "res://addons/house_lights/flame.gdshader",
     "res://addons/structures/object_catalog.gd",
-    "res://addons/structures/pack_registry.gd"
+    "res://addons/structures/pack_registry.gd",
+    "res://addons/addon_places/runtime/registry.gd"
   ],
   "res://addons/house_lights/generation.gd": [
     "res://addons/house_lights/catalog.gd",
@@ -161,7 +187,9 @@
     "res://addons/characters/runtime/zombie.gd",
     "res://addons/player_runtime/storage.gd"
   ],
-  "res://addons/player_runtime/crafting.gd": [],
+  "res://addons/player_runtime/crafting.gd": [
+    "res://addons/player_runtime/progression_rules.gd"
+  ],
   "res://addons/player_runtime/destination_guide.gd": [
     "res://addons/player_runtime/compass.gd"
   ],
@@ -213,7 +241,9 @@
     "res://addons/characters/runtime/assets/first_person/shirt_arms.res",
     "res://addons/player_runtime/first_person_depth.gd"
   ],
-  "res://addons/player_runtime/first_person_parts.gd": [],
+  "res://addons/player_runtime/first_person_parts.gd": [
+    "res://addons/player_runtime/first_person_depth.gd"
+  ],
   "res://addons/player_runtime/first_person_shadows.gd": [],
   "res://addons/player_runtime/first_person_view.gd": [
     "res://addons/player_runtime/first_person_meshes.gd",
@@ -274,7 +304,9 @@
   ],
   "res://addons/player_runtime/item_preview.gd": [],
   "res://addons/player_runtime/map_markers.gd": [],
-  "res://addons/player_runtime/mining_rewards.gd": [],
+  "res://addons/player_runtime/mining_rewards.gd": [
+    "res://addons/player_runtime/world_action_context.gd"
+  ],
   "res://addons/player_runtime/object_inspector.gd": [
     "res://addons/player_runtime/durability_catalog.gd"
   ],
@@ -338,6 +370,10 @@
   "res://addons/player_runtime/reading_journal.gd": [],
   "res://addons/player_runtime/salvage_catalog.gd": [],
   "res://addons/player_runtime/salvage_mesh.gd": [],
+  "res://addons/player_runtime/server_hud.gd": [
+    "res://addons/world_runtime/mouse_ownership.gd",
+    "res://addons/player_runtime/text_input_focus.gd"
+  ],
   "res://addons/player_runtime/session_menu.gd": [
     "res://addons/player_runtime/text_input_focus.gd",
     "res://addons/world_runtime/mouse_ownership.gd",
@@ -346,6 +382,7 @@
     "res://addons/player_runtime/developer_bag.gd",
     "res://addons/player_runtime/developer_shapes.gd",
     "res://addons/player_runtime/developer_spawn.gd",
+    "res://addons/player_runtime/server_hud.gd",
     "res://addons/player_runtime/tool_workspace.gd",
     "res://addons/player_runtime/developer_hud.gd",
     "res://addons/player_runtime/player_actions.gd",
@@ -426,7 +463,11 @@
     "res://addons/player_runtime/view_provider.gd"
   ],
   "res://addons/player_runtime/window_navigation.gd": [],
+  "res://addons/player_runtime/world_action_context.gd": [
+    "res://addons/player_runtime/item_catalog.gd"
+  ],
   "res://addons/player_runtime/world_attack.gd": [
+    "res://addons/player_runtime/world_action_context.gd",
     "res://addons/world_ecosystem/ground_catalog.gd",
     "res://addons/player_runtime/durability_catalog.gd",
     "res://addons/player_runtime/progression_rules.gd",
@@ -441,8 +482,12 @@
     "res://addons/structures/construction_catalog.gd",
     "res://addons/world_runtime/material_deposits.gd"
   ],
-  "res://addons/presentation/build_stamp.gd": [],
-  "res://addons/presentation/frame_pacing.gd": [],
+  "res://addons/presentation/build_stamp.gd": [
+    "res://addons/presentation/fullscreen_policy.gd"
+  ],
+  "res://addons/presentation/frame_pacing.gd": [
+    "res://addons/presentation/fullscreen_policy.gd"
+  ],
   "res://addons/presentation/fullscreen_policy.gd": [],
   "res://addons/structures/bridge_catalog.gd": [],
   "res://addons/structures/building_lod.gd": [
@@ -483,6 +528,7 @@
   "res://addons/structures/construction_palette.gd": [
     "res://addons/structures/shape_catalog.gd",
     "res://addons/player_runtime/text_input_focus.gd",
+    "res://addons/structures/textures/town_and_yard/icons.res",
     "res://addons/player_runtime/shape_orientations.gd",
     "res://addons/player_runtime/building_assemblies.gd",
     "res://addons/player_runtime/shape_icons.gd"
@@ -584,7 +630,10 @@
     "res://addons/structures/terrain_lot_planner.gd"
   ],
   "res://addons/structures/render_bake.gd": [],
-  "res://addons/structures/shape_catalog.gd": [],
+  "res://addons/structures/shape_catalog.gd": [
+    "res://addons/addon_places/runtime/world_index.gd",
+    "res://addons/structures/textures/town_and_yard/catalog.gd"
+  ],
   "res://addons/structures/site_plan.gd": [
     "res://addons/structures/terrain_contact.gd"
   ],
@@ -609,6 +658,7 @@
     "res://addons/structures/terrain_contact.gd",
     "res://addons/structures/site_plan.gd"
   ],
+  "res://addons/structures/textures/town_and_yard/catalog.gd": [],
   "res://addons/structures/wall_object_placement.gd": [],
   "res://addons/structures/window_catalog.gd": [],
   "res://addons/structures/workshop_catalog.gd": [
@@ -621,17 +671,45 @@
   ],
   "res://addons/tf_ranger/vehicle_item.gd": [],
   "res://addons/tf_runtime/api/command.gd": [],
-  "res://addons/tf_runtime/api/state_provider.gd": [],
+  "res://addons/tf_runtime/api/package_context.gd": [
+    "res://addons/tf_runtime/api/state_provider.gd"
+  ],
+  "res://addons/tf_runtime/api/state_provider.gd": [
+    "res://addons/tf_runtime/engine/package_manifest.gd"
+  ],
   "res://addons/tf_runtime/api/world_queries.gd": [],
+  "res://addons/tf_runtime/engine/api_description.gd": [],
+  "res://addons/tf_runtime/engine/command_dispatch.gd": [
+    "res://addons/tf_runtime/api/command.gd"
+  ],
   "res://addons/tf_runtime/engine/model_bake.gd": [],
   "res://addons/tf_runtime/engine/model_buffers.gd": [],
   "res://addons/tf_runtime/engine/model_geometry.gd": [],
   "res://addons/tf_runtime/engine/model_surfaces.gd": [],
-  "res://addons/tf_runtime/engine/package_host.gd": [],
+  "res://addons/tf_runtime/engine/package_archive.gd": [
+    "res://addons/tf_runtime/engine/package_manifest.gd"
+  ],
+  "res://addons/tf_runtime/engine/package_download.gd": [
+    "res://addons/tf_runtime/engine/package_archive.gd",
+    "res://addons/tf_runtime/engine/package_manifest.gd"
+  ],
+  "res://addons/tf_runtime/engine/package_host.gd": [
+    "res://addons/tf_runtime/engine/package_manifest.gd",
+    "res://addons/tf_runtime/api/package_context.gd",
+    "res://addons/tf_runtime/engine/api_description.gd"
+  ],
   "res://addons/tf_runtime/engine/package_manifest.gd": [],
-  "res://addons/tf_runtime/engine/save_store.gd": [],
+  "res://addons/tf_runtime/engine/save_store.gd": [
+    "res://addons/tf_runtime/api/state_provider.gd"
+  ],
   "res://addons/tf_runtime/engine/triangle_impostors.gd": [],
-  "res://addons/tf_runtime/engine/world_context.gd": [],
+  "res://addons/tf_runtime/engine/world_context.gd": [
+    "res://addons/tf_runtime/engine/package_host.gd",
+    "res://addons/tf_runtime/engine/save_store.gd",
+    "res://addons/tf_runtime/engine/command_dispatch.gd",
+    "res://addons/tf_runtime/api/world_queries.gd",
+    "res://addons/tf_runtime/engine/package_download.gd"
+  ],
   "res://addons/tf_ui/hud_host.gd": [
     "res://addons/tf_runtime/engine/package_manifest.gd"
   ],
@@ -743,17 +821,20 @@
     "res://addons/world_runtime/coverage_window.gd"
   ],
   "res://addons/world_ecosystem/filtered_detail.gd": [
+    "res://addons/world_ecosystem/representation_fade.gd",
     "res://addons/tf_runtime/engine/model_surfaces.gd",
     "res://addons/world_ecosystem/filtered_fern.gd",
     "res://addons/world_ecosystem/filtered_stone.gdshader"
   ],
   "res://addons/world_ecosystem/filtered_fern.gd": [
+    "res://addons/world_ecosystem/representation_fade.gd",
     "res://addons/tf_runtime/engine/model_surfaces.gd",
     "res://addons/tf_runtime/engine/triangle_impostors.gd",
     "res://addons/world_ecosystem/filtered_grass.gd",
     "res://addons/world_ecosystem/filtered_fern.gdshader"
   ],
   "res://addons/world_ecosystem/filtered_grass.gd": [
+    "res://addons/world_ecosystem/representation_fade.gd",
     "res://addons/tf_runtime/engine/model_surfaces.gd",
     "res://addons/tf_runtime/engine/triangle_impostors.gd",
     "res://addons/world_ecosystem/filtered_grass.gdshader"
@@ -781,12 +862,12 @@
   ],
   "res://addons/world_ecosystem/woodland_mesh.gd": [
     "res://addons/tf_runtime/engine/model_geometry.gd",
+    "res://addons/world_ecosystem/representation_fade.gd",
     "res://addons/world_ecosystem/opaque_lod_fade.gd",
     "res://addons/world_ecosystem/woodland.gdshader",
     "res://addons/world_ecosystem/filtered_grass.gd",
     "res://addons/world_ecosystem/filtered_fern.gd",
-    "res://addons/world_ecosystem/filtered_detail.gd",
-    "res://addons/world_ecosystem/representation_fade.gd"
+    "res://addons/world_ecosystem/filtered_detail.gd"
   ],
   "res://addons/world_ecosystem/world_ecosystem.gd": [
     "res://addons/volumetric_terrain/surface_tokens.gd",
@@ -809,6 +890,7 @@
   ],
   "res://addons/world_runtime/coverage_window.gd": [],
   "res://addons/world_runtime/custom_world_plan.gd": [
+    "res://addons/addon_places/runtime/registry.gd",
     "res://addons/exploration/watchtower_sites.gd",
     "res://addons/exploration/cave_layouts.gd",
     "res://addons/structures/civic_catalog.gd",
@@ -834,6 +916,7 @@
   "res://addons/world_runtime/generate_world_task.gd": [
     "res://addons/world_runtime/scene_task.gd",
     "res://addons/world_runtime/generation_progress.gd",
+    "res://addons/addon_places/runtime/registry.gd",
     "res://addons/world_runtime/world_presentation.gd",
     "res://addons/world_runtime/survey_cache.gd",
     "res://addons/structures/terrain_lot_planner.gd",
@@ -955,6 +1038,7 @@
     "res://addons/player_runtime/art/drops/6.res"
   ],
   "res://addons/world_runtime/mouse_ownership.gd": [],
+  "res://addons/world_runtime/native_libraries.gd": [],
   "res://addons/world_runtime/navigation_residency.gd": [],
   "res://addons/world_runtime/prepare_combined_world_task.gd": [
     "res://addons/world_runtime/scene_task.gd",
@@ -1036,11 +1120,13 @@
     "res://addons/volumetric_terrain/generated_layout.gd",
     "res://addons/structures/regional_route_planner.gd",
     "res://addons/volumetric_terrain/generated_lakes.gd",
+    "res://addons/addon_places/runtime/registry.gd",
     "res://addons/exploration/watchtower_sites.gd",
     "res://addons/world_runtime/survey_patch_cache.gd",
     "res://addons/world_runtime/generation_earthworks.gd",
     "res://addons/structures/lake_crossings.gd"
   ],
+  "res://addons/world_runtime/world_identity.gd": [],
   "res://addons/world_runtime/world_map.gd": [
     "res://addons/world_runtime/mouse_ownership.gd",
     "res://addons/world_runtime/survey_cache.gd",
@@ -1064,6 +1150,9 @@
   "res://addons/world_runtime/world_presentation.gd": [],
   "res://addons/world_runtime/world_recipe.gd": [],
   "res://addons/world_runtime/world_services.gd": [
+    "res://addons/world_runtime/world_identity.gd",
+    "res://addons/world_runtime/native_libraries.gd",
+    "res://addons/addon_places/runtime/registry.gd",
     "res://addons/player_runtime/combat_barrel.gd",
     "res://addons/structures/paving_catalog.gd",
     "res://addons/structures/furniture_catalog.gd",

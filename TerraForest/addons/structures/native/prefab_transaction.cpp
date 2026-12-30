@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 #include "prefab_transaction.hpp"
+#include "exclusion_queries.hpp"
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/core/object.hpp>
 #include <godot_cpp/classes/time.hpp>
@@ -201,8 +202,26 @@ Dictionary NativePrefabPlacement::advance(int64_t max_cells,int64_t max_models,i
     };
     auto &staged=p.staged;auto &inserted_parts=p.inserted_parts;auto &probes=p.probes;auto &comparisons=p.comparisons;
     const auto &envelope=p.envelope;const auto &placement=p.placement;
+    if(p.model_at==size_t(prefab->model_attachments.size())) {
+        p.ready=true;
+        p.model_us+=Time::get_singleton()->get_ticks_usec()-started;
+        return state();
+    }
+    // current() still guards every registered asset, identity frame and edit
+    // revision. Every tested part must be enclosed by the placement envelope.
+    // Cull only for this slice, retaining both resident and paged obstacles.
     std::vector<NativeStaticBatch*> collections;
-    for(const auto &entry:p.models)collections.push_back(Object::cast_to<NativeStaticBatch>(ObjectDB::get_instance(entry.second.id)));
+    for(const auto &entry:p.models) {
+        auto *other=Object::cast_to<NativeStaticBatch>(ObjectDB::get_instance(entry.second.id));
+        const auto *resident=other->collision_index.root();
+        const auto *paged=other->unloaded_bounds.root();
+        if((resident&&resident->bounds.intersects(envelope))||(paged&&paged->bounds.intersects(envelope)))
+            collections.push_back(other);
+    }
+    TypedArray<Transform3D> query;query.push_back(Transform3D());
+    ExclusionQueries prepared;
+    PackedByteArray mask;
+    if(mask.resize(1)!=OK)return fail("Model overlap buffer unavailable");
     int64_t count=0;
     while(p.model_at<size_t(prefab->model_attachments.size())&&count<max_models) {
         if(count&&Time::get_singleton()->get_ticks_usec()-started>=uint64_t(max_usec))break;
@@ -246,8 +265,15 @@ Dictionary NativePrefabPlacement::advance(int64_t max_cells,int64_t max_models,i
                 for(const auto &b:found->second){if(++comparisons>262144)return fail("Model overlap-validation budget exceeded");if(box.intersects(b))return fail("Prefab models overlap");}
             }
             // Avoid comparing touching/overlapping compound parts of one model.
-            TypedArray<Transform3D> query;query.push_back(Transform3D());
-            for(auto *other:collections){auto mask=other->overlap_mask(query,box);if(mask.size()!=1||mask[0])return fail("Model overlaps existing or unavailable objects");}
+            // All collections are in the same frame. Transform and validate
+            // once per part, reusing the query storage for the whole slice.
+            if(!prepared.configure(query,box)||!prepared.in_frame(Transform3D()))
+                return fail("Model overlaps existing or unavailable objects");
+            mask.set(0,0);
+            for(auto *other:collections) {
+                other->accumulate_overlap(prepared.boxes,prepared.combined,true,mask);
+                if(mask[0])return fail("Model overlaps existing or unavailable objects");
+            }
         }
         for(int part=0;part<parts;++part) {
             const AABB box=pose.xform(batch->proxy_parts.empty()?batch->source_mesh->get_aabb():batch->proxy_parts[part]).grow(-0.0001);

@@ -16,7 +16,7 @@ func run()->void:
 		var decoded:Dictionary=blocks.decode_block(word)
 		if not decoded.is_empty():words_ok=words_ok and blocks.encode_block(decoded.shape,decoded.rotation,decoded.material,decoded.appearance)==word
 	check(words_ok,"all 65536 encodings: accepted words have a unique lossless decode")
-	check(blocks.encode_block(37,0,0)==-1 and blocks.encode_block(1,4,0,0)==-1 and blocks.encode_block(31,24,0,0)==-1 and blocks.encode_block(1,0,0,8)==-1 and blocks.encode_block(1,0,0,4294967296)==-1,"shape, rotation and appearance bounds reject before narrowing")
+	check(blocks.encode_block(37,0,0)==-1 and blocks.encode_block(1,4,0,0)==-1 and blocks.encode_block(31,24,0,0)==-1 and blocks.encode_block(1,0,0,15)==-1 and blocks.encode_block(1,0,0,4294967296)==-1,"shape, rotation and appearance bounds reject before narrowing")
 	var legacy_ok:=true
 	for shape in range(1,19):
 		for rotation in Catalog.rotation_count(shape):
@@ -139,5 +139,25 @@ func run()->void:
 	check(blocks.set_cells(PackedInt32Array([0,0,0,0])) and blocks.get_cell(Vector3i(1,0,0))==records[16+3] and blocks.undo() and blocks.capture_snapshot()==saved,"one-cell removal and undo preserve adjacent appearance cells")
 	blocks.flush_bakes()
 	check(blocks.stats().appearance_layers==8,"shared appearance array loaded for published geometry")
-	var file:=FileAccess.open("user://building_expansion_roundtrip.bin",FileAccess.WRITE);file.store_buffer(saved);file.close()
+	check(blocks.stats().town_yard_layers==0,"legacy blocks leave the separate surface array unloaded")
+	var swatches:Resource=load(Catalog.TownYard.ICONS)
+	check(swatches.get_meta("ids")==PackedStringArray(Catalog.TownYard.IDS),"Town & Yard swatches match their catalogue")
+	var addition:=PackedInt32Array()
+	for i in 7:
+		for shape_id in [1,36]:
+			var word:int=blocks.encode_block(shape_id,3,i%4,Catalog.TownYard.FIRST+i)
+			addition.append_array(PackedInt32Array([14+i,2,shape_id%2,word]))
+	check(blocks.set_cells(addition),"place all seven finishes alongside E2 across chunks")
+	blocks.flush_bakes()
+	check(blocks.stats().appearance_layers==8 and blocks.stats().town_yard_layers==7,"publish both arrays together")
+	var mixed:PackedByteArray=blocks.capture_snapshot()
+	check(mixed.decode_u32(4)==4 and blocks.restore_snapshot(mixed) and blocks.capture_snapshot()==mixed,"mixed version 4 round trip")
+	var combat:RefCounted=ClassDB.instantiate("NativeCombatState")
+	check(combat.support_probes(addition,Vector3i.ZERO).size()==14,"player runtime accepts both new word ranges")
+	check(blocks.restore_snapshot(saved) and blocks.capture_snapshot()==saved,"restore version 3 after mixed placement")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--check-evidence-dir="):
+			var file:=FileAccess.open(arg.get_slice("=",1).path_join("building_expansion_roundtrip.bin"),FileAccess.WRITE)
+			file.store_buffer(saved)
+			file.close()
 	blocks.free();print("BUILDING_EXPANSION checks=",checks," failures=",failures);quit(1 if failures else 0)

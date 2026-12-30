@@ -4,6 +4,7 @@ extends "res://addons/world_runtime/scene_task.gd"
 var generation_maps:RefCounted
 var native_map_started:=0
 var qualification:=false
+var private_preparation:=false # Temporary world with no player cache or save.
 var capture_review_photographs:=false # Explicit review subclasses only; never normal generation.
 var seed_value:=42
 var output_dir:="res://reports"
@@ -15,6 +16,11 @@ var save_map_profile:Dictionary={}
 var planning_worker:Thread
 var world_options:Dictionary={}
 const Progress=preload("res://addons/world_runtime/generation_progress.gd")
+static func building_publication(all_lots:Array,prepared:Dictionary)->Array:
+ # Independent Places do not receive random household furniture or vehicles.
+ if not prepared.has("placed_sites"):return all_lots
+ return all_lots+preload("res://addons/addon_places/runtime/registry.gd").lots(prepared)
+
 func progress(stage:String,completed:int=0,total:int=0,details:Dictionary={})->void:
  progress_changed.emit(stage,completed,total,details)
  Progress.write(progress_path,stage,completed,total,details)
@@ -112,7 +118,11 @@ func run()->void:
  if not authoring_ready:print("GENERATION_AUTHORING_RESOURCES_FAILED");quit(1);return
  resources.begin_render_preparation()
  var independent_ok:bool=resources.independent_ok if early_overlap else resources.begin_independent("res://demo/world.gd")
- var build:=preload("res://addons/world_runtime/world_generation_plan.gd").build.bind(seed_value,generator,"--central-market" in arguments,"--regional-connection" in arguments,"user://generation_plans",world_options,plan_progress,"--civic-review" in arguments)
+ if private_preparation and ("--temporary" not in arguments or "--save-terrain-lots" in arguments or "--reopen-terrain-lots" in arguments):
+  quit(2);return
+ var plans_folder:="" if private_preparation else "user://generation_plans"
+ var cartography_folder:=output_dir.path_join("cartography") if private_preparation else "user://cartography"
+ var build:=preload("res://addons/world_runtime/world_generation_plan.gd").build.bind(seed_value,generator,"--central-market" in arguments,"--regional-connection" in arguments,plans_folder,world_options,plan_progress,"--civic-review" in arguments)
  planning_worker=Thread.new()
  if planning_worker.start(build)!=OK:
   planning_worker=null;await resources.finish_independent(self);print("WORLD_PLAN_WORKER_FAILED");quit(1);return
@@ -154,7 +164,7 @@ func run()->void:
    if arg.begins_with("--world-slot="):slot=arg.trim_prefix("--world-slot=")
   if slot.is_empty() or FileAccess.file_exists("user://worlds/"+slot+".trw"):
    print("REFUSING_EXISTING_OR_UNNAMED_BAKE");game.free();quit(1);return
- var offline_grading:=bake and not "--interactive-generation-grading" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
+ var offline_grading:=(bake or private_preparation) and not "--interactive-generation-grading" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
  var introduction_spawn:Vector3=plan.roads[4].start
  var introduction_room:Dictionary={}
  if int(world_options.get("introduction",0))==1 and int(world_options.get("profile",0))!=2:
@@ -203,7 +213,7 @@ func run()->void:
  game.set_physics_process(false);game._clear_motion();game.terrain.autosave_timer=-3600.0
  progress("Baking terrain overview")
  var map_worker:=Thread.new()
- if map_worker.start(preload("res://addons/world_runtime/survey_cache.gd").prepare.bind(seed_value,generator))!=OK:
+ if map_worker.start(preload("res://addons/world_runtime/survey_cache.gd").prepare.bind(seed_value,generator,cartography_folder))!=OK:
   print("CARTOGRAPHY_WORKER_FAILED");game.free();quit(1);return
  while map_worker.is_alive():await process_frame
  var map_result:Dictionary=map_worker.wait_to_finish()
@@ -279,10 +289,11 @@ func run()->void:
     print("MINERAL_CONNECTION_BAKE_FAILED");game.free();quit(1);return
  var all_lots:Array=[]
  for site:Dictionary in sites:all_lots.append_array(site.get("lots",[]))
- progress("Placing buildings and interiors",0,all_lots.size())
+ var publish_lots:=building_publication(all_lots,prepared)
+ progress("Placing buildings and interiors",0,publish_lots.size())
  if not qualification:
   var buildings:RefCounted=ClassDB.instantiate("NativeGenerationBuildings")
-  if not buildings.start(game,all_lots):print("NATIVE_BUILDING_ADMISSION_FAILED");game.free();quit(1);return
+  if not buildings.start(game,publish_lots):print("NATIVE_BUILDING_ADMISSION_FAILED");game.free();quit(1);return
   var last_building_progress:Dictionary={}
   while not buildings.advance():
    if cancelled():buildings.cancel()
@@ -298,7 +309,7 @@ func run()->void:
   # Explicit editor qualification retains the editor's selection/feedback path.
   game.structure_mode=true;game.structure_rotation=0
   var completed_buildings:=0
-  for lot:Dictionary in all_lots:
+  for lot:Dictionary in publish_lots:
    if cancelled():game.free();quit(2);return
    var index:int=game.structure_prefabs.find(lot.asset)
    if index<0:
@@ -313,7 +324,7 @@ func run()->void:
    placed=await wait_until(func():return game._foundation_placement.is_empty(),20)
    if not placed or game.doors.collection.get_ids().size()!=doors+expected_doors:
     print("BUILDING_FAILED ",lot.label," ",game.foundation_check.status);quit(1);return
-   completed_buildings+=1;progress("Placing buildings and interiors",completed_buildings,all_lots.size())
+   completed_buildings+=1;progress("Placing buildings and interiors",completed_buildings,publish_lots.size())
  progress("Placing sleeping building residents")
  var sleepers:Dictionary=preload("res://addons/characters/runtime/house_sleepers.gd").populate(game,all_lots)
  if not sleepers.get("ok",false):print("HOUSE_SLEEPERS_FAILED ",sleepers);game.free();quit(1);return
@@ -588,7 +599,7 @@ func run()->void:
  if not warmed.is_empty():
   preload("res://addons/world_runtime/generation_mesh_handoff.gd").retain_resources(warmed)
  progress("World generation complete")
- print("TERRAIN_LOT_WORLD_REVIEW failures=0 buildings=" if qualification else "WORLD_GENERATED failures=0 buildings=",all_lots.size()+prepared.get("watchtowers",{}).get("sites",[]).size()," edits=",completed_edits)
+ print("TERRAIN_LOT_WORLD_REVIEW failures=0 buildings=" if qualification else "WORLD_GENERATED failures=0 buildings=",publish_lots.size()+prepared.get("watchtowers",{}).get("sites",[]).size()," edits=",completed_edits)
  game.free();quit()
 
 func prepare_arrival(game:Node,point:Vector3,fixed_height:bool)->bool:

@@ -5,12 +5,18 @@ folders, source checks and Scene workshop access. Its first next-generation
 entry links the [Hollow Yew record](../addons/addon_places/next/hollow_yew/place.json)
 and [contact trial](../issues/building-expansion/hollow_yew/PLACES.md).
 
+For implementation, start with the [Places authoring pipeline](../addons/addon_places/AUTHORING.md).
+Use the same commands to derive a pad for a stock prefab, add a buried
+room or compile a reviewed design. The [world recipe](../addons/addon_places/next/hollow_yew/world.json)
+and [camera and walking plan](../addons/addon_places/next/hollow_yew/review.json)
+live beside the place. Keep art guidance and gameplay acceptance separate.
+
 [Hollow Yew](../issues/building-expansion/hollow_yew/README.md) is the
 first worked example in this guide. Its [decision record](../reviews/cemetery/approval.json)
-marks the **design** as a next-generation point of interest. World generation
-has a separate decision. This distinction lets another builder reproduce the
-look and inspect the hard parts while the team resolves terrain contact and
-runtime compatibility.
+marks the **design** as a next-generation point of interest. The [development decision](../issues/building-expansion/hollow_yew/DEVELOPMENT.md)
+enables normal generation for this version. For another building, use
+[the review scope command](../addons/addon_places/AUTHORING.md#choose-checks-for-a-building)
+to identify the checks specific to its content and any shared systems that changed.
 
 | The masonry bay that started it | The same idea in the approved entrance |
 |---|---|
@@ -125,6 +131,47 @@ and shoulder beyond that box. Label the upper paving, stair, lower floor
 and buried roof separately in section. A roof carrying soil is supposed to
 touch it. A stair tread needs air above it. The [terrain experiment](../issues/building-expansion/hollow_yew/TERRAIN.md)
 shows exactly what happens when the same rule is applied to both.
+
+### Blend the approach into the existing hill
+
+Start the review at eye level outside the gate, then look straight down.
+A good material can hide a cut face from above. Test the actual collision
+triangles across and along the approach. At Hollow Yew the original walk
+was almost 38° at its steepest point.
+
+In the [private bank study](../issues/building-expansion/hollow_yew/NATIVE.md#entrance-banks)
+the broad pad and narrower drive have their own rounded shoulders. Keep
+the hard cut for the stone apron under the paving. Beyond that point, blend
+the target grade into the actual signed terrain field. Ease into and out of
+the transition so that the walk meets the meadow without a ridge. Hollow
+Yew needs six metres on this hill. Survey the available room for each site,
+including any nearby routes and the cover needed above a cellar.
+
+Use the same local coordinates for grading, weathering and plant placement.
+Leave the middle of the approach clear. Gather low plants against the
+boundary and scatter the outer groups across the slope. Store local roots,
+scale, species and heading in the place package. Resolve surface contact
+against the live terrain and exclude blocks, roads and water again after
+an edit. Compare both views, traverse the threshold and test a round trip
+through the underground rooms with the normal movement motor.
+
+Extend the check out to the road. At Hollow Yew the 1,271 collision rays
+around the gate missed a steep drop 27 m farther along the route. The
+player got stuck trying to climb from the street. Another 315
+rays across the last four metres of path width exposed a 53° face.
+The revised survey follows the road normal, matches a supporting earth
+bed to its paved segment, and stops grading before the paving. Check
+the actual street columns above and below the road, including junctions.
+Keep the site bounds independent of the verge so that a path cannot
+enlarge a building's collision or repair area. Test the direct walk and
+both sides with the same capsule and without jumping.
+
+Only clear wild understory in the worn part of the track. Use the same
+site-local route as the terrain material. Leave the rock layer, player
+plantings and map roads intact, and check the route from the street,
+the gate and a view high enough to include both. See the [side-by-side
+views](../issues/building-expansion/hollow_yew/entrance.html#district)
+and the [shared comparison tool](../addons/addon_places/AUTHORING.md#compare-actual-game-captures).
 
 ## 5. Build objects that explain the place
 

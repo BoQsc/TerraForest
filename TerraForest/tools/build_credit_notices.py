@@ -43,6 +43,8 @@ NOTICES = [
      "Use, copy, modify and distribute the project code, including commercially, under Zero-Clause BSD. Separately identified components retain their own terms."),
     ("building_expansion", "Original building expansion materials E2", "CC0 1.0", "addons/structures/textures/expansion_v2/ASSET_LICENSE.md",
      "Eight original image-generated materials contributed under CC0. The source manifest retains prompts, source hashes and technical preparation; existing material sets retain their own terms."),
+    ("town_and_yard", "Town & Yard building finishes", "CC0 1.0", "addons/structures/textures/town_and_yard/ASSET_LICENSE.md",
+     "Seven original AI-assisted building textures and their construction swatches. The project retains the source artwork and layer hashes."),
     ("spruce", "Spruce tree assets", "CC0 1.0", "addons/vegetation/ASSET_LICENSE.md",
      "The supplied spruce model, extracted images and derived bakes retain the source's stated CC0 dedication."),
     ("characters", "Character assets", "CC0 1.0 / inherited provenance", "addons/characters/LICENSE.txt",

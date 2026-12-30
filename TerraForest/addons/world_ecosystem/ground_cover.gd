@@ -35,6 +35,11 @@ var foliage_materials:Array[ShaderMaterial]=[]
 var batches: Array[Node3D]=[]
 var render_partition_subdivisions:=2
 var preview_meshes:Array[Mesh]=[]
+# Requested before the cover enters the tree by a place-owned renderer.
+var retain_plant_tiers:=false
+# Optional natural-cover filters owned by local places. Never apply them
+# to player placements or rock rows, even in mixed-species layers.
+var _place_masks:Dictionary={}
 var rock_collision:Node3D
 var fractures:Node3D
 var rock_damage:RefCounted
@@ -200,7 +205,7 @@ func _prepare_collision_only()->void:
 	_bind_environment()
 
 func _mesh(species: int, boulders: Woodland.BoulderSources = null) -> Mesh:
-	var mesh:=Woodland.build(species,true,true,false,true,true,true,boulders)
+	var mesh:=Woodland.build(species,true,true,false,true,true,true,boulders,retain_plant_tiers)
 	var material:ShaderMaterial=mesh.surface_get_material(0)
 	material.set_shader_parameter("distance_fade_end",124.0)
 	material.set_shader_parameter("distance_fade_start",124.0-DISTANCE_FADE_WIDTH)
@@ -456,6 +461,23 @@ func _step_collision_only()->void:
 			if not _wanted.has(key):_retire(key);resident.erase(key);_dirty.erase(key)
 	_advance_scatter()
 
+func reserve_path(bounds:AABB,filter:Callable,active:bool)->void:
+	var lo:=Vector2i(floori(bounds.position.x/32),floori(bounds.position.z/32))
+	var hi:=Vector2i(floori(bounds.end.x/32),floori(bounds.end.z/32))
+	for z in range(lo.y,hi.y+1):
+		for x in range(lo.x,hi.x+1):
+			var key:=Vector2i(x,z)
+			var filters:Array=_place_masks.get(key,[])
+			if filters.has(filter)==active:continue
+			if active:filters.append(filter)
+			else:filters.erase(filter)
+			if filters.is_empty():_place_masks.erase(key)
+			else:_place_masks[key]=filters
+			if _wanted.has(key):_dirty_owner(key)
+			else:
+				_retired_cells.erase(key)
+				_placement_inputs.erase(key)
+
 func _surface_ready(token: int,points: PackedVector3Array,normals: PackedVector3Array,epoch: int,revision: int) -> void:
 	if _reset_active:return
 	if not _requests.has(token): return
@@ -487,11 +509,24 @@ func _surface_ready(token: int,points: PackedVector3Array,normals: PackedVector3
 	_scatter_job.packed[request.layer]=packed
 	_scatter_job.layer+=1
 	if _scatter_job.layer<_scatter_job.layers:return
-	packed=_scatter_job.packed[0]
-	for layer in range(1,_scatter_job.layers):
-		for species in Catalog.COUNT:
-			packed[species].ids.append_array(_scatter_job.packed[layer][species].ids)
-			packed[species].transforms.append_array(_scatter_job.packed[layer][species].transforms)
+	# Natural species have now been identified on every layer. Keep the
+	# unregistered path unchanged. On an approach, assemble only the rows
+	# that survive the curve. A second reservation sees the first result.
+	if not _place_masks.is_empty() and _place_masks.has(request.key):
+		var layers:Array=_scatter_job.packed
+		for filter:Callable in _place_masks[request.key]:
+			packed=filter.call(layers) if filter.is_valid() else []
+			if packed.size()!=Catalog.COUNT:
+				rejected_batches+=1
+				_scatter_job.clear()
+				return
+			layers=[packed]
+	else:
+		packed=_scatter_job.packed[0]
+		for layer in range(1,_scatter_job.layers):
+			for species in Catalog.COUNT:
+				packed[species].ids.append_array(_scatter_job.packed[layer][species].ids)
+				packed[species].transforms.append_array(_scatter_job.packed[layer][species].transforms)
 	_resident_layers[request.key]=_scatter_job.layers
 	var inputs: Array = _scatter_job.get("inputs", [])
 	_scatter_job.clear()

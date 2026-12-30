@@ -136,7 +136,7 @@ void BlockHorizon::publish(BlockBake &&bake,Region &region) {
     if(bytes-(old==visuals.end()?0:old->second.bytes)+payload>BYTE_LIMIT){++blocked;region.retry=ticks+600;return;}
     erase(bake.key);if(bake.indices.empty())return;
     world.ensure_material();
-    for(const auto &vertex:bake.vertices)if((int(vertex.material)&15)>=4){if(!world.ensure_appearances())return;break;}
+    uint64_t codes=0;
     PackedVector3Array vertices,normals;PackedVector2Array uv,uv2;PackedInt32Array indices;
     vertices.resize(bake.vertices.size());normals.resize(bake.vertices.size());uv.resize(bake.vertices.size());uv2.resize(bake.vertices.size());
     auto *positions=vertices.ptrw(),*directions=normals.ptrw();
@@ -145,9 +145,11 @@ void BlockHorizon::publish(BlockBake &&bake,Region &region) {
         const auto &v=bake.vertices[i];
         positions[i]=Vector3(v.x,v.y,v.z);directions[i]=Vector3(v.nx,v.ny,v.nz);
         coords[i]=Vector2(v.u,v.v);materials[i]=Vector2(v.material,0);
+        codes|=uint64_t(1)<<(int(v.material)&~16);
     }
     indices.resize(bake.indices.size());std::memcpy(indices.ptrw(),bake.indices.data(),bake.indices.size()*sizeof(int32_t));
     Array arrays;arrays.resize(Mesh::ARRAY_MAX);arrays[Mesh::ARRAY_VERTEX]=vertices;arrays[Mesh::ARRAY_NORMAL]=normals;arrays[Mesh::ARRAY_TEX_UV]=uv;arrays[Mesh::ARRAY_TEX_UV2]=uv2;arrays[Mesh::ARRAY_INDEX]=indices;
+    if(!world.ensure_surface_layers(codes))return;
     Ref<ArrayMesh> mesh;mesh.instantiate();mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES,arrays);mesh->surface_set_material(0,world.material);
     auto *instance=memnew(MeshInstance3D);instance->set_mesh(mesh);instance->set_position(Vector3(bake.key.x*16,bake.key.y*16,bake.key.z*16));root->add_child(instance);
     visuals[bake.key]={instance,payload,int(bake.indices.size()/3)};bytes+=payload;++published;near_changed(bake.key);

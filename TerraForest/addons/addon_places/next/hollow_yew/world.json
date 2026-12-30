@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "license": "CC0-1.0",
+  "id": "place.next.hollow_yew",
+  "revision": 4,
+  "marker": 7200,
+  "label": "Hollow Yew",
+  "description": "Walled cemetery. Stone stairs inside the mausoleum lead to six burial galleries.",
+  "minimum_generator": 29,
+  "terrain": {
+    "pad": [-25,19,0,15,8,6],
+    "approach": [17,27,0,3,8,6],
+    "cuts": [
+      [-23.125,-7.875,-6.125,3.125,4.35],
+      [-21.125,-10.875,-6.125,9.125,4.35],
+      {"steps":6,"first":[-2.125,-0.875,-0.875,1.125,2]},
+      [17,18.5,-0.125,2.25,4]
+    ],
+    "cover": {
+      "paving_from": [0,-1,13],
+      "clear_floor_xz": [[-9,-21,9,-10]],
+      "expected_cells": 264
+    }
+  },
+  "models": {
+    "beacon": ["Path lantern","metal",120],
+    "chest": ["Stone sarcophagus","concrete",180],
+    "crest": ["Pediment cross","concrete",120],
+    "cross": ["Cross headstone","concrete",120],
+    "gate": ["Cemetery gate","metal",180],
+    "gate_finial": ["Gate lantern","metal",120],
+    "grille": ["Window grille","metal",140],
+    "leaf": ["Oak crypt door","wood",90],
+    "ossuary": ["Ossuary memorial","concrete",140],
+    "railing": ["Cemetery railing","metal",120],
+    "relief": ["Mausoleum relief","concrete",120],
+    "round": ["Round headstone","concrete",120],
+    "sconce": ["Crypt wall lantern","metal",70],
+    "shrine": ["Crypt shrine","concrete",180],
+    "stele": ["Memorial stele","concrete",120],
+    "vigil": ["Vigil stand","metal",90]
+  },
+  "materials": {
+    "gray":["base",2],"dark":["base",2],"ivory":["base",2],
+    "iron":["base",3],"bronze":["base",3],
+    "ash":["expansion",7],"trim":["expansion",2],"pine":["yard",1]
+  },
+  "paired_doors": {"gate": 0.913, "leaf": 0.426},
+  "no_shadow": ["sconce"],
+  "lights": [
+    ["sconce",[0,0.256,0.535],"ffac60",1.63,5.75,true],
+    ["vigil",[0,1.55,0.19],"ffac60",0.96,3.8,false],
+    ["beacon",[0,2.04,0.19],"ffac60",0.96,3.8,false]
+  ],
+  "landscape": {
+    "anchors": ["crest","relief","shrine","leaf"],
+    "min_distance": 14,
+    "bounds": [-24,-3,-34,48,7,68],
+    "trail": true,
+    "finish": true
+  }
+}

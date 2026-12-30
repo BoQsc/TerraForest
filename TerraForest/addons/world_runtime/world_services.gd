@@ -99,6 +99,8 @@ static func bind_landscape(terrain:Node3D,structures:Node3D,vegetation:Node3D,ec
 	cover.terrain=terrain;cover.structures=structures;cover.water=lakes;cover.camera=camera
 	cover.road_regions=region;cover.seed_source=func():return terrain.backend.world_seed
 	cover.world_boulders=true;cover.shelter_source=ecosystem.ground_shelter
+	const Places=preload("res://addons/addon_places/runtime/registry.gd")
+	if camera!=null and Places.ENABLED:Places.add_landscapes(cover)
 	if camera==null:ecosystem.focus_source=focus;cover.focus_source=focus
 
 static func configure_catalog_collision(structures:Node3D,catalog:Dictionary)->void:
@@ -117,6 +119,8 @@ static func prepare_catalog(owner:Node,structures:Node3D,registry:RefCounted,mod
 	beam_material.albedo_color = Color("3b5359")
 	beam.material = beam_material
 	var structures_ready: bool = structures.prepare() and structures.register_model("architecture/metal_beam/v1",beam) != null
+	const Places=preload("res://addons/addon_places/runtime/registry.gd")
+	if Places.ENABLED:structures_ready=structures_ready and Places.register_models(structures)
 	await stage.call("Registering building parts")
 	var barrels:Node3D=preload("res://addons/player_runtime/combat_barrel.gd").register(structures)
 	structures_ready=structures_ready and barrels!=null

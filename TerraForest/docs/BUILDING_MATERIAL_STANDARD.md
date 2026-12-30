@@ -15,7 +15,7 @@ as well as concrete and metal, in both `textures/original/` and
 
 The construction palette's `Original material` appearance uses the selected
 pre-expansion set; both sets remain supported by `--block-textures` and the native
-texture-set selector. E2 appearances coexist with these options. This retention
+texture-set selector. E2 and Town & Yard appearances coexist with these options. This retention
 instruction does not request applying older materials to any new or existing
 building, prefab or saved world. Keep their current material assignments.
 Rejected E1 trials remain in their existing authoring archive.
@@ -59,8 +59,14 @@ plane residuals within 10 micrometres to coplanar before splitting; zero-area an
 microscopic output slivers are rejected. Test adjoining pieces at chunk boundaries,
 not only isolated shape previews. Every candidate mesh is checked before export.
 
-New appearances use a shared lazy eight-layer array, mipmaps and anisotropic
-sampling. Include actual memory measurements and a matched 512/1024 comparison
+E2 uses its original eight-layer array for appearance IDs 0–7. The separate
+[Town & Yard pack](../issues/building-expansion/town_and_yard/INTEGRATION.md)
+adds IDs 8–14 in a seven-layer array. Both load on demand, use independent
+mipmaps and share a single shader with anisotropic sampling. The material
+choice remains structural. Preserve E2 IDs and every previous block word.
+Only snapshots with Town & Yard blocks require TFBL version 4. Corrugated
+iron uses the same downhill projection as zinc on roof slopes.
+Include actual memory measurements and a matched 512/1024 comparison
 before raising resolution. Normal maps, parallax and displacement are separate
 measured proposals. A texture's size or generation method is not a quality claim.
 

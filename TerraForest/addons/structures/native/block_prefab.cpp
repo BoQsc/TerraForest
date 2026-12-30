@@ -36,6 +36,10 @@ void NativeBlockPrefab::_bind_methods() {
     ClassDB::bind_method(D_METHOD("clearance_sample_count"),&NativeBlockPrefab::clearance_sample_count);
     ClassDB::bind_method(D_METHOD("clearance_samples","origin","quarter_turns","offset","limit","surface_band"),&NativeBlockPrefab::clearance_samples,DEFVAL(0));
     ClassDB::bind_method(D_METHOD("terrain_surface_sample_count","surface_band"),&NativeBlockPrefab::terrain_surface_sample_count,DEFVAL(0));
+    ClassDB::bind_method(D_METHOD("get_covered_cells"),&NativeBlockPrefab::get_covered_cells);
+    ClassDB::bind_method(D_METHOD("set_covered_cells","cells"),&NativeBlockPrefab::set_covered_cells);
+    ClassDB::bind_method(D_METHOD("terrain_cover_sample_count","surface_band"),&NativeBlockPrefab::terrain_cover_sample_count,DEFVAL(0));
+    ClassDB::bind_method(D_METHOD("terrain_cover_samples","origin","quarter_turns","offset","limit","surface_band"),&NativeBlockPrefab::terrain_cover_samples,DEFVAL(0));
     ClassDB::bind_method(D_METHOD("terrain_surface_samples","origin","quarter_turns","offset","limit","surface_band"),&NativeBlockPrefab::terrain_surface_samples,DEFVAL(0));
     ClassDB::bind_method(D_METHOD("terrain_surface_clearance","origin","quarter_turns","surface_band","merge_rows"),&NativeBlockPrefab::terrain_surface_clearance,DEFVAL(0),DEFVAL(false));
     ClassDB::bind_method(D_METHOD("configure_model_attachments","attachments"),&NativeBlockPrefab::configure_model_attachments);
@@ -46,6 +50,7 @@ void NativeBlockPrefab::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_attachment_envelope"),&NativeBlockPrefab::get_attachment_envelope);
     ADD_PROPERTY(PropertyInfo(Variant::AABB,"attachment_envelope"),"set_attachment_envelope","get_attachment_envelope");
     ADD_PROPERTY(PropertyInfo(Variant::PACKED_INT32_ARRAY,"records"),"set_records","get_records");
+    ADD_PROPERTY(PropertyInfo(Variant::PACKED_INT32_ARRAY,"covered_cells",PROPERTY_HINT_NONE,"",PROPERTY_USAGE_STORAGE),"set_covered_cells","get_covered_cells");
     ADD_PROPERTY(PropertyInfo(Variant::ARRAY,"model_attachments"),"set_model_attachments","get_model_attachments");
 }
 Dictionary NativeBlockPrefab::survey_surface() const {
@@ -147,7 +152,7 @@ bool NativeBlockPrefab::configure_impl(const PackedInt32Array &records,bool noti
     foundation_columns=std::move(footprint);
     std::fill(std::begin(material_counts),std::end(material_counts),0);
     for(const auto &cell:staged)++material_counts[block_material(cell.word)];
-    ++definition_revision;model_attachments.clear();
+    ++definition_revision;model_attachments.clear();covered_cells.clear();
     cells=std::move(staged);bounds=cells.empty()?AABB():AABB(lo,hi-lo);if(notify)emit_changed();return true;
 }
 PackedInt64Array NativeBlockPrefab::get_material_counts() const {

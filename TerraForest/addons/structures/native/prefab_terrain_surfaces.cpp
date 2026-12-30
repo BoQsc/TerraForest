@@ -48,15 +48,44 @@ const std::vector<Vector3> &surface_template(int word) {
     return points;
 }
 }
+void NativeBlockPrefab::set_covered_cells(const PackedInt32Array &value) {
+    // A malformed declaration must fail the next plan, never fall back to
+    // exposing the roof. Validation is atomic with surface compilation.
+    covered_cells=value;
+    ++definition_revision;
+    emit_changed();
+}
 void NativeBlockPrefab::cache_terrain_surfaces(int band) const {
     if(terrain_surface_revision==definition_revision&&terrain_surface_band==band)return;
     terrain_surface_revision=definition_revision;terrain_surface_band=band;
-    terrain_surface_probes.clear();terrain_surface_overflow=false;
-    if(band<0||band>4095){terrain_surface_overflow=true;return;}
+    terrain_surface_probes.clear();cover_probes.clear();terrain_surface_overflow=true;
+    if(band<0||band>4095||covered_cells.size()%4||covered_cells.size()>4*16384)return;
     auto less=[](const PrefabCell &a,const PrefabCell &b){return std::tie(a.x,a.y,a.z)<std::tie(b.x,b.y,b.z);};
+    // The sorted positions must match real, buried, unobstructed cube tops.
+    // No height heuristic or material ID can exempt a floor from clearance.
+    size_t next=0;
+    for(int64_t i=0;i<covered_cells.size();i+=4){
+        const PrefabCell key{covered_cells[i],covered_cells[i+1],covered_cells[i+2],0};
+        const int low=covered_cells[i+3];
+        if(key.y< -4095||key.y>=band-1||low>key.y||low<key.y-32)return;
+        auto it=std::lower_bound(cells.begin()+next,cells.end(),key,less);
+        if(it==cells.end()||less(key,*it)||block_shape(it->word)!=1)return;
+        next=size_t(it-cells.begin())+1;
+        const PrefabCell above{key.x,key.y+1,key.z,0};
+        auto top=std::lower_bound(it+1,cells.end(),above,less);
+        if(top!=cells.end()&&!less(above,*top))return;
+    }
+    int64_t index=0;
     std::map<int,Hulls> shape_cache;
     for(const auto &cell:cells){
         if(cell.y>band)continue;
+        if(index<covered_cells.size()&&cell.x==covered_cells[index]&&cell.y==covered_cells[index+1]&&cell.z==covered_cells[index+2]){
+            for(Vector3 point:surface_template(cell.word))
+                cover_probes.push_back(Vector3(cell.x,cell.y,cell.z)+point-Vector3(0,.02,0));
+            cover_probes.emplace_back(cell.x+.5f,cell.y+1.25f,cell.z+.5f);
+            index+=4;
+            continue;
+        }
         for(Vector3 surface:surface_template(cell.word)){
             Vector3 point=Vector3(cell.x,cell.y,cell.z)+surface;
             Vector3 above=point+Vector3(0,.001,0);
@@ -70,21 +99,44 @@ void NativeBlockPrefab::cache_terrain_surfaces(int band) const {
             // Positive air 2 cm below the visible surface establishes separation;
             // testing half a metre above the slab cannot detect coplanar soil.
             point.y-=.02f;terrain_surface_probes.push_back(point);
-            if(terrain_surface_probes.size()>1048576){terrain_surface_probes.clear();terrain_surface_overflow=true;return;}
+            if(terrain_surface_probes.size()+cover_probes.size()>1048576){terrain_surface_probes.clear();return;}
         }
     }
+    // Air probes come after visible tops and do not generate paving cuts.
+    // A subterranean cavity requires its own planned excavation.
+    exposed_count=terrain_surface_probes.size();
+    for(int64_t i=0;i<covered_cells.size();i+=4){
+        const int low=covered_cells[i+3],high=covered_cells[i+1];
+        if(low==high)continue;
+        if(terrain_surface_probes.size()+cover_probes.size()+high-low+2>1048576)return;
+        const float x=covered_cells[i]+.5f,z=covered_cells[i+2]+.5f;
+        terrain_surface_probes.emplace_back(x,low+.02f,z);
+        for(int y=low;y<high;++y)terrain_surface_probes.emplace_back(x,y+.5f,z);
+        terrain_surface_probes.emplace_back(x,high-.05f,z);
+    }
+    if(terrain_surface_probes.size()+cover_probes.size()>1048576)return;
+    terrain_surface_overflow=false;
+}
+int64_t NativeBlockPrefab::terrain_cover_sample_count(int band) const {
+    cache_terrain_surfaces(band);return terrain_surface_overflow?-1:int64_t(cover_probes.size());
 }
 int64_t NativeBlockPrefab::terrain_surface_sample_count(int band) const {
     cache_terrain_surfaces(band);return terrain_surface_overflow?-1:int64_t(terrain_surface_probes.size());
 }
-PackedVector3Array NativeBlockPrefab::terrain_surface_samples(Vector3i origin,int turns,int64_t offset,int limit,int band) const {
+static PackedVector3Array page(const std::vector<Vector3> &points,Vector3i origin,int turns,int64_t offset,int limit,int64_t total) {
     PackedVector3Array result;
     if(turns<0||turns>3||offset<0||limit<1||limit>512)return result;
     for(int axis=0;axis<3;++axis)if(origin[axis]<-1044480||origin[axis]>1044480)return result;
-    int64_t total=terrain_surface_sample_count(band);if(total<0||offset>=total)return result;
+    if(total<0||offset>=total)return result;
     int count=int(std::min(int64_t(limit),total-offset));result.resize(count);
-    for(int i=0;i<count;++i){Vector3 point=terrain_surface_probes[offset+i];for(int turn=0;turn<turns;++turn)point=Vector3(1-point.z,point.y,point.x);result.set(i,Vector3(origin)+point);}
+    for(int i=0;i<count;++i){Vector3 point=points[offset+i];for(int turn=0;turn<turns;++turn)point=Vector3(1-point.z,point.y,point.x);result.set(i,Vector3(origin)+point);}
     return result;
+}
+PackedVector3Array NativeBlockPrefab::terrain_surface_samples(Vector3i origin,int turns,int64_t offset,int limit,int band) const {
+    return page(terrain_surface_probes,origin,turns,offset,limit,terrain_surface_sample_count(band));
+}
+PackedVector3Array NativeBlockPrefab::terrain_cover_samples(Vector3i origin,int turns,int64_t offset,int limit,int band) const {
+    return page(cover_probes,origin,turns,offset,limit,terrain_cover_sample_count(band));
 }
 Dictionary NativeBlockPrefab::terrain_surface_clearance(Vector3i origin,int turns,int band,bool merge_rows) const {
     Dictionary result;result["ok"]=false;
@@ -93,7 +145,8 @@ Dictionary NativeBlockPrefab::terrain_surface_clearance(Vector3i origin,int turn
     // Compile the lowest visible surface per cell column into horizontal runs.
     // Subtraction only: never fill an intentionally hollow/unsupported volume.
     std::map<std::pair<int,int>,float> columns;
-    for(Vector3 point:terrain_surface_probes){
+    for(size_t i=0;i<exposed_count;++i){
+        Vector3 point=terrain_surface_probes[i];
         for(int turn=0;turn<turns;++turn)point=Vector3(1-point.z,point.y,point.x);
         point+=Vector3(origin);auto key=std::make_pair(int(std::floor(point.z)),int(std::floor(point.x)));
         float height=point.y+.02f-.125f;auto found=columns.find(key);

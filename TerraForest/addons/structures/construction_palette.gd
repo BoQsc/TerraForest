@@ -79,7 +79,8 @@ func _ready() -> void:
 	assembly_hint=Label.new();assembly_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;assembly_hint.custom_minimum_size.x=225;assembly_hint.size_flags_horizontal=Control.SIZE_EXPAND_FILL;preview_row.add_child(assembly_hint)
 	_filter_shapes()
 	material=_option(column,"Material",["Brick","Wood","Concrete","Metal"],"material")
-	appearance=_option(column,"Appearance",ShapeCatalog.APPEARANCES,"appearance")
+	appearance=_option(column,"Appearance",ShapeCatalog.ORIGINAL_APPEARANCES,"appearance")
+	_add_town_yard()
 	appearance.tooltip_text="Surface finish. Construction and salvage use the structural material above."
 	rotation_choice=_option(column,"Rotation",["0°","90°","180°","270°"],"rotation")
 	rotation_choice.tooltip_text="R turns around the vertical axis. Shift+R changes the mounting direction of modular blocks."
@@ -158,6 +159,16 @@ func _ready() -> void:
 		var history_button:=Button.new();history_button.text="Redo" if forward else "Undo";history_button.pressed.connect(func():history_requested.emit(forward));history_row.add_child(history_button)
 	for child in column.get_children().slice(editor_start):editor_controls.append(child)
 	panel.hide()
+func _add_town_yard() -> void:
+	# Keep legacy IDs stable. The separator is a presentation row only.
+	var icons: Resource = preload("res://addons/structures/textures/town_and_yard/icons.res")
+	var swatches: Array = icons.get_meta("images")
+	appearance.add_separator("Town & Yard")
+	appearance.set_item_id(appearance.item_count - 1, -2)
+	for i in ShapeCatalog.TownYard.NAMES.size():
+		var id := ShapeCatalog.TownYard.FIRST + i + 1
+		appearance.add_icon_item(ImageTexture.create_from_image(swatches[i]), ShapeCatalog.APPEARANCES[id], id)
+
 func _option(parent: Control,title: String,values: Array,field: String) -> OptionButton:
 	var label:=Label.new();label.text=title;parent.add_child(label)
 	var option:=OptionButton.new();option.custom_minimum_size=Vector2(340,36);option.focus_mode=Control.FOCUS_NONE
@@ -228,7 +239,7 @@ func synchronize(active: bool,shape_id: int,material_id: int,quarter_turn: int,p
 		for orientation in rotations:
 			rotation_choice.add_item(ShapeCatalog.rotation_name(orientation) if rotations>4 else "%d°" % (orientation*90))
 	selected_shape=shape_id
-	shape.select(shape.get_item_index(shape_id-1));appearance.select(appearance_id+1);material.select(material_id);rotation_choice.select(quarter_turn);prefab.select(prefab_index+1)
+	shape.select(shape.get_item_index(shape_id-1));appearance.select(appearance.get_item_index(appearance_id+1));material.select(material_id);rotation_choice.select(quarter_turn);prefab.select(prefab_index+1)
 	orientation_preview.texture=preload("res://addons/player_runtime/shape_orientations.gd").texture(shape_id,quarter_turn)
 	assembly_hint.text=ShapeCatalog.assembly_hint(shape_id)
 	assembly_preview.texture=preload("res://addons/player_runtime/building_assemblies.gd").texture(shape_id)

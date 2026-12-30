@@ -130,6 +130,9 @@ class NativeBlockWorld : public Node3D {
     bool load_texture_set(const String &name);
     bool appearances_ready=false;
     bool ensure_appearances();
+    bool town_yard_ready=false;
+    bool ensure_town_yard();
+    bool ensure_surface_layers(uint64_t codes);
     std::array<Ref<Mesh>,BLOCK_SHAPE_COUNT*24> preview_meshes;
     Vector3 focus;
     std::vector<Vector3> navigation_interest;

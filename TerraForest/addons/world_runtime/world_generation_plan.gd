@@ -146,6 +146,7 @@ static func preview(seed_value:int,generator:int,integrated:bool=true,with_marke
  if progress!=null:progress.record("Compositing the actual regional plan",0,0,"Terrain grades, water surfaces, vegetation biome, roads and buildings")
  var sites:Array=plan.get("sites",[plan.plan,plan.market]).duplicate()
  var tower_lots:Array=[]
+ if plan.has("placed_sites"):tower_lots.append_array(preload("res://addons/addon_places/runtime/registry.gd").lots(plan))
  for location:Dictionary in plan.get("watchtowers",{}).get("sites",[]):
   var lot:Dictionary=location.duplicate();lot["asset"]=preload("res://addons/exploration/watchtower_sites.gd").asset();tower_lots.append(lot)
  if not tower_lots.is_empty():sites.append({"lots":tower_lots})

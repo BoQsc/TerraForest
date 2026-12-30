@@ -7032,7 +7032,23 @@ in nine collections. The [workshop checks](../issues/places-library/README.md)
 opened 40 native documents. The furnished tower and Blackridge need editor
 definitions for the stair rail and coal heap. Recheck full document fidelity
 and normal placement when those definitions are available. Verify packaged
-discovery and saved activation in a fresh launch and Last World separately.
+discovery when an export is authorized. The installed browser check below
+verified saved activation and Last World in development.
+
+The [Places authoring pipeline](../addons/addon_places/AUTHORING.md)
+derives surface recipes, compiles covered sites and supplies a shared
+registry. The [first two-site test](../reports/yew_banks/20261229T135131832422Z/results.json)
+now has a [three-site successor](../reports/yew_banks/20261229T150232301162Z/results.json).
+Hollow Yew, a 72-block surface kiosk and a 164-block buried test room
+published 2,196 cells in a single field. The latter two exist only in the
+private overlay. Surveys on seeds 1703, 42 and 0 checked all four turns
+and a completely occupied field. The blocked cases added no edits or lots.
+A [stock control](../reports/yew_banks/20261229T153632821096Z/results.json)
+omitted all authored candidates. It published the two test buildings
+and applied 10 edits with special shapes disabled. Its street measurements
+matched the corresponding seed 1703 checks with Hollow Yew present.
+A separate release decision binds gameplay admission to the derived assets
+and review evidence. Hollow Yew has a scoped development decision.
 
 The [Hollow Yew cemetery](../issues/building-expansion/hollow_yew/README.md)
 is the first [next-generation POI](NEXT_GENERATION_POIS.md) in Places.
@@ -7040,16 +7056,53 @@ The [original survey](../issues/building-expansion/hollow_yew/TERRAIN.md)
 exposed roof and footing failures. The [isolated contact trial](../issues/building-expansion/hollow_yew/PLACES.md)
 supports all grave markers and lamps on three seeds at four rotations.
 The [native integration check](../issues/building-expansion/hollow_yew/NATIVE.md)
-verifies the covered roof, the 1,579-tick route and fresh-process restore.
-The temporary expedition task reached normal starting-area validation
-with all 53 buildings on seed 1703, including 103 Hollow Yew props and
-marker 7200. Separate read-only gameplay captures use a four-section
-archive with the regional grades and cemetery. Production activation
-stays off. Return to ordinary browser creation and Last World, real save
-compatibility, addon switching, release binaries, other recipes, object
-interaction and repair. Resolve the combined-render memory failure and
-compare matched populated routes for CPU, allocations, GPU and memory.
-The rejected cottage treatment remains excluded. Complete Hollow Yew before starting Alder Run.
+verifies the covered roof and fresh-process restore. The temporary
+expedition task reached normal starting-area validation with all 53
+buildings on seed 1703, including 103 Hollow Yew props and marker 7200.
+A new process [walked 38 stops](../reports/yew_banks/20261229T143101330818Z/results.json)
+from the road into six galleries and back, then checked collision after
+paging. Both private expeditions have matching structures, generated map
+and recipe. The [seven gameplay comparisons](../issues/building-expansion/hollow_yew/entrance.html#district)
+show the actual earlier and revised terrain.
+
+The [bank and street tests](../issues/building-expansion/hollow_yew/NATIVE.md#the-complete-entrance-including-the-road)
+cover 1,586 collision contacts. The steepest sampled walk triangle fell
+from 37.91° to 6.00°, and the full street crossing from 53.46° to 22.19°.
+The new grade retains three extra regional pages and cuts median staged
+grading from 1.457 to 1.214 seconds across the region. The local test
+went from 10.52 ms for 59 commands to 8.03 ms for 60.
+
+The [eight gameplay launches](../issues/building-expansion/hollow_yew/NATIVE.md#gameplay-cost-on-the-road)
+covered 38,912 frame intervals across normal and uncapped motion. All
+three pairs in each mode reported lower median GPU time. GPU clocks
+exceeded the comparison tolerance and capped late counts moved in both
+directions. Recheck the approach and the turn towards the gate at comparable
+clocks with draw-thread and presentation timings when next changing this path.
+The [browser and compatibility record](../issues/building-expansion/hollow_yew/PLAY.md)
+tracks the next checks. An isolated default island on seed 1703 reached
+the playable handoff within the process memory limit. Last World restored
+it with the staged release libraries. The test covered four working hinges,
+the original expedition without retrofitting a site, the saved authoring
+selection and all 45,056 existing block encodings. The [shared Places command](../addons/addon_places/AUTHORING.md#check-a-place-through-the-game-browser)
+uses the same runner, input checks and review data for future sites.
+The offline workshop and guide are in `0e5aa8ae` and `3acbcb58`. The [wider pad, light
+catalogue and old-world checks](../issues/building-expansion/hollow_yew/PLAY.md#wider-sites-and-shared-lighting)
+include a 94 × 46 m floor, 64 model collections sharing four active lights
+and a successful return to the installed reader on a pre-Places expedition.
+[Three generation pairs](../issues/building-expansion/hollow_yew/PLAY.md#seed-1703-generation-with-the-expanded-reader)
+preserved the original island and added one site. All three building stages
+improved. Pad and total generation costs were mixed. The first road control
+exceeded the 10% clock limit. Preserve these attempts alongside later results.
+
+[Development admission](../issues/building-expansion/hollow_yew/DEVELOPMENT.md)
+on 30 December 2026 enables revision 4 with the tested runtime. The
+[installed browser](../issues/building-expansion/hollow_yew/PLAY.md#installed-development-world)
+placed the cemetery on island 1703, reopened it through Last World and
+preserved it through both editor switch directions. Repeat affected timing
+comparisons for future system changes. Keep final visual and packaged-build
+review open. The rejected cottage treatment remains excluded. Use
+[review scope](../addons/addon_places/AUTHORING.md#choose-checks-for-a-building)
+for the next Place.
 
 The [stable expansion issue](../issues/building-expansion/README.md) retains the
 rejected E1 materials/images and failed checks. The user rejected the bright,

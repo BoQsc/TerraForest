@@ -1,5 +1,17 @@
 # Native block structures and static models
 
+## Town & Yard
+
+Equip a building material, hold **Alt** and click **Prefabs / detailed settings**.
+Choose **Single blocks** and open **Appearance**. The **Town & Yard** section
+adds seven finishes. Select **Original material** to use the current base set
+on the next block. **Material** still determines cost and strength. Prefabs
+retain their authored finishes. Saving blocks with these new finishes requires
+a build with TFBL v4 support to reopen them.
+
+See the [integration notes and native checks](../../issues/building-expansion/town_and_yard/INTEGRATION.md)
+and the [runtime catalogue](textures/town_and_yard/catalog.gd).
+
 Fresh block worlds can now initialize checkpoint availability metadata without
 loading cell chunks; see [region bootstrap](../../docs/BLOCK_REGION_BOOTSTRAP.md). Automatic paging and saving
 partially loaded worlds remain unfinished.

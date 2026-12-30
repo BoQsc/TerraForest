@@ -28,6 +28,8 @@ var checked_rotation:=0
 var clearance_total:=0
 var surfaces:=false
 var surface_total:=0
+var cover_total:=0
+var checking_cover:=false
 var failure_point:=Vector3.INF
 var checked_band:=0
 var model_clearance:=PackedVector3Array()
@@ -43,6 +45,9 @@ func begin(terrain: Node,asset: Resource,target: Vector3i,rotation: int) -> bool
 	clearance=false;deep_support=false;clearance_total=asset.clearance_sample_count()
 	surfaces=false;failure_point=Vector3.INF
 	surface_total=asset.terrain_surface_sample_count(int(contract.sample_band))
+	cover_total=asset.terrain_cover_sample_count(checked_band) if asset.has_method("terrain_cover_sample_count") else 0
+	checking_cover=false
+	if cover_total<0:status="Invalid buried roof";return false
 	if surface_total<0:status="Terrain surface check exceeds bounded probe budget";return false
 	epoch=terrain.epoch;revision=terrain.density_revision
 	offset=0;waiting=false;status="checking";deadline=Time.get_ticks_msec()+10000
@@ -54,7 +59,10 @@ func begin_surfaces_only(terrain:Node,asset:Resource,target:Vector3i,rotation:in
 	checked_asset=asset;checked_target=target;checked_rotation=rotation;checked_band=band
 	model_clearance=PackedVector3Array()
 	surface_total=asset.terrain_surface_sample_count(band)
-	if surface_total<=0:status="Missing or excessive terrain surface probes";return false
+	cover_total=asset.terrain_cover_sample_count(band) if asset.has_method("terrain_cover_sample_count") else 0
+	checking_cover=false
+	if surface_total<0 or cover_total<0 or surface_total+cover_total==0:status="Missing or excessive terrain surface probes";return false
+	if surface_total==0:checking_cover=true;surface_total=cover_total
 	surfaces=true;clearance=false;deep_support=false;failure_point=Vector3.INF
 	epoch=terrain.epoch;revision=terrain.density_revision
 	offset=0;waiting=false;status="checking";deadline=Time.get_ticks_msec()+10000
@@ -63,9 +71,10 @@ func begin_ground_models(terrain:Node,asset:Resource,target:Vector3i,rotation:in
 	if status=="checking" or not terrain.world_ready or terrain.pending_edit:return false
 	var sampler:RefCounted=ClassDB.instantiate("NativePrefabPlacement")
 	var probes:Dictionary=sampler.ground_model_samples(asset,target,rotation,models)
-	if not probes.get("ok",false):status=probes.get("reason","Invalid model probes");return false
+	if not probes.get("ok",false):failure_point=Vector3.INF;status=probes.get("reason","Invalid model probes");return false
 	points=probes.support;model_clearance=probes.clearance
 	checked_asset=null;checked_target=target;checked_rotation=rotation;checked_band=0
+	checking_cover=false;cover_total=0
 	clearance=false;deep_support=false;surfaces=false;surface_total=0;clearance_total=model_clearance.size();failure_point=Vector3.INF
 	epoch=terrain.epoch;revision=terrain.density_revision
 	offset=0;waiting=false;status="checking";deadline=Time.get_ticks_msec()+10000
@@ -80,7 +89,10 @@ func tick(terrain: Node) -> void:
 	var batch:=PackedVector3Array()
 	if surfaces:
 		for page_offset in range(offset,mini(offset+SCAN_LIMIT,surface_total),512):
-			batch.append_array(checked_asset.terrain_surface_samples(checked_target,checked_rotation,page_offset,512,checked_band))
+			if checking_cover:
+				batch.append_array(checked_asset.terrain_cover_samples(checked_target,checked_rotation,page_offset,512,checked_band))
+			else:
+				batch.append_array(checked_asset.terrain_surface_samples(checked_target,checked_rotation,page_offset,512,checked_band))
 	elif clearance:
 		if not model_clearance.is_empty():batch=model_clearance.slice(offset,mini(offset+SCAN_LIMIT,clearance_total))
 		else:
@@ -100,16 +112,25 @@ func receive(result: Dictionary) -> void:
 	for index in values.size():
 		var value:float=values[index]
 		if not is_finite(value): status="Invalid terrain check";return
+		if checking_cover:
+			if value>=0:
+				failure_point=checked_asset.terrain_cover_samples(checked_target,checked_rotation,offset+index,1,checked_band)[0]
+				status="Missing soil over buried roof at "+str(failure_point);return
+			continue
 		if surfaces and value<0:
 			failure_point=checked_asset.terrain_surface_samples(checked_target,checked_rotation,offset+index,1,checked_band)[0]
 			status="Terrain intersects exposed block surface at "+str(failure_point);return
-		if clearance and value<0: status="Terrain inside building; clear or grade site first";return
+		if clearance and value<0:
+			failure_point=model_clearance[offset+index] if not model_clearance.is_empty() else checked_asset.clearance_samples(checked_target,checked_rotation,offset+index,1,checked_band)[0]
+			status="Terrain inside building; clear or grade site first"
+			return
 		if not clearance and not surfaces and value>=0:
+			failure_point=points[offset+index]
 			status="Fill lacks support through grading depth; choose a lower site" if deep_support else "Unsupported foundation; grade terrain first"
 			return
 	offset+=values.size()
 	if surfaces:
-		if offset==surface_total:status="supported"
+		if offset==surface_total:_finish_surface_page()
 	elif clearance:
 		if offset==clearance_total:_begin_surfaces()
 	elif offset==points.size():
@@ -120,4 +141,10 @@ func receive(result: Dictionary) -> void:
 
 func _begin_surfaces()->void:
 	surfaces=true;offset=0
-	if surface_total==0:status="supported"
+	if surface_total==0:_finish_surface_page()
+
+func _finish_surface_page()->void:
+	if not checking_cover and cover_total>0:
+		checking_cover=true;offset=0;surface_total=cover_total
+	else:
+		status="supported"

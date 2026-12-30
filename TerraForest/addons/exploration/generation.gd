@@ -19,6 +19,14 @@ static func check_models(game:Node,asset:Resource,origin:Vector3i,rotation:int)-
 		foundation.tick(game.terrain);await game.get_tree().process_frame
 	return foundation.status=="supported"
 
+static func contact_error(probe:RefCounted,site:Dictionary,layer:String)->Dictionary:
+	# Leave the valid generation path untouched. Associate a failed sample
+	# with the authored site and transform that can reproduce it.
+	var point:Vector3=probe.failure_point
+	var at:=" at "+str(point) if point.is_finite() else ""
+	return {"ok":false,"reason":"%s %s, origin %s, turn %d%s. %s" % [
+			site.id,layer,site.origin,site.rotation,at,probe.status]}
+
 static func publish(game:Node,sites:Array)->Dictionary:
 	var layouts:=Layouts.load_catalog();var anchors:Array=[];var published:Array=[];var locations:Array=[]
 	if layouts.is_empty():return {"ok":false,"reason":"Exploration catalog unavailable"}
@@ -33,8 +41,8 @@ static func publish(game:Node,sites:Array)->Dictionary:
 			if not game.foundation_check.begin(game.terrain,asset,site.origin,site.rotation):return {"ok":false,"reason":game.foundation_check.status}
 			while game.foundation_check.status=="checking" and not game.shutdown_requested:
 				game.foundation_check.tick(game.terrain);await game.get_tree().process_frame
-			if game.foundation_check.status!="supported":return {"ok":false,"reason":game.foundation_check.status}
-		if not tower and not await check_models(game,asset,site.origin,site.rotation):return {"ok":false,"reason":game.foundation_check.status}
+			if game.foundation_check.status!="supported":return contact_error(game.foundation_check,site,"blocks")
+		if not tower and not await check_models(game,asset,site.origin,site.rotation):return contact_error(game.foundation_check,site,"props")
 		var placer:RefCounted=ClassDB.instantiate("NativePrefabPlacement")
 		var result:Dictionary=placer.place(game.structures.blocks,asset,site.origin,site.rotation,game.structures.model_collections(),[])
 		if not result.get("ok",false):return result

@@ -1,15 +1,21 @@
 # Hollow Yew cemetery and crypt
 
-**Next-generation POI · Design approved 28 December 2026 · World integration pending**
+**Next-generation POI · Design approved 28 December 2026 · Enabled in development on 30 December 2026**
 
 [Native regional integration](NATIVE.md) now passes the buried roof
 checks and the full temporary expedition creation task on seed 1703.
-The [game scene captures](NATIVE.md#game-scene) use a separate read-only
-regional checkpoint. Normal generation remains disabled. The original
-contact failures below describe the earlier design review.
+The [entrance comparisons](NATIVE.md#the-complete-entrance-including-the-road)
+show the previous and revised banks in the running game with all 53
+buildings loaded from temporary expedition data. The [walking test](NATIVE.md#entrance-banks)
+checks both banks and all six crypt galleries. [Installed game checks](PLAY.md#installed-development-world)
+cover Inhabited Island seed 1703. See the [development decision](DEVELOPMENT.md)
+for the remaining timing and visual review. The original contact failures
+below describe the earlier design review.
 
+[Seven in-game comparisons](entrance.html#district) ·
 [Design decision](../../../reviews/cemetery/approval.json) ·
-[How to make another location](../../../docs/NEXT_GENERATION_POIS.md) ·
+[Author another Place](../../../addons/addon_places/AUTHORING.md) ·
+[Art direction and block techniques](../../../docs/NEXT_GENERATION_POIS.md) ·
 [Terrain findings](TERRAIN.md) ·
 [Places integration and footing trial](PLACES.md) ·
 [Sources and terms](../../../reviews/cemetery/PROVENANCE.md)

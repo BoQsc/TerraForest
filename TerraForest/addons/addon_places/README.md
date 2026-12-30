@@ -12,11 +12,58 @@ Existing originals and existing IDs stay in place. Saving a variant uses the
 normal world and workshop rules. The Places index itself never writes a save,
 registers a generated site or modifies terrain.
 
+## Put a Place in a test world
+
+Use [the authoring guide](AUTHORING.md) to start with a block prefab, derive
+the pad and approach, add planting or objects, then survey and publish it
+through the native systems. The [Hollow Yew example](next/hollow_yew/README.md) is the
+first covered site enabled in development. Run `author.py scope` with a Place ID to [choose checks](AUTHORING.md#choose-checks-for-a-building). Its [world recipe](next/hollow_yew/world.json) owns
+dimensions, marker 7200, texture bindings, model definitions and lights.
+Its [review file](next/hollow_yew/review.json) owns the camera and walk points.
+An ordinary above-ground Place needs none of the crypt data.
+
+An author can [test a stock surface and cellar](AUTHORING.md#test-the-standard-blocks-by-themselves)
+before adding any work to the library. Then combine the same two structures
+with a new recipe to check that they can coexist.
+
+From the TerraForest directory, use one entry point for all generations.
+
+```powershell
+py -3 -B addons/addon_places/tools/author.py list
+py -3 -B addons/addon_places/tools/author.py show place.next.hollow_yew
+py -3 -B addons/addon_places/tools/author.py status place.next.hollow_yew
+py -3 -B addons/addon_places/tools/author.py check
+```
+
+For a new entry, complete these checks in order.
+
+| Question | Shared authoring command |
+| --- | --- |
+| Which checks exist, and what changed since they ran? | [`status`](AUTHORING.md#find-the-last-local-check) |
+| Where does it fit, and did existing routes or water change? | [`survey`](AUTHORING.md#check-where-each-place-can-appear) |
+| Can the real world loader build and restore it? | [`play`](AUTHORING.md#check-a-place-through-the-game-browser) |
+| Did the changed operation become cheaper without losing work? | [`benchmark` and `cost`](AUTHORING.md#repeat-the-same-comparison-on-another-place) |
+| Which assets and evidence would a world decision cover? | `candidate` and the [site record](next/hollow_yew/README.md) |
+
+Use `--preview` on survey, play or benchmark to inspect the requested steps
+without opening Godot. Every launch uses the existing protected runner.
+
+A private preview can enable a selected recipe inside one checked process.
+Use [the comparison command](AUTHORING.md#compare-actual-game-captures) to
+check the same camera views against an earlier version and inspect them side
+by side or with a slider. The [travel command](AUTHORING.md#check-gameplay-timings-from-the-same-command)
+finds motion stalls in the recorded game. Use
+[recorded checks](AUTHORING.md#review-with-the-game-systems) to revisit
+several seeds without launching another test.
+
+Saving a variant, adding a library row and compiling
+a recipe leave ordinary world spawning off. Existing player saves keep their original content.
+
 ## Find a place
 
 | Collection | Contents |
 |---|---|
-| [Next generation](next/index.json) | [Hollow Yew](next/hollow_yew/place.json), the first integration candidate |
+| [Next generation](next/index.json) | [Hollow Yew](next/hollow_yew/README.md), enabled in new development worlds on eligible lots |
 | [Original](original/index.json) | Cottages, early shop, workshop, tower, cellar, mine entrance and bridges |
 | [R1](r1/index.json) | Village and civic designs |
 | [E1](e1/index.json) | Rejected historical references |
@@ -39,8 +86,9 @@ The browser reports the source and any restriction for each selection.
    with a lowercase ID and add its ID and title to [index.json](index.json).
    Keep published IDs stable. The key `place.<group>.<key>` survives title changes.
 2. Keep new, self-contained structures in `<group>/<key>/building.tres` as a
-   script-free NativeBlockPrefab. Put its entry in `<group>/index.json`.
-   For example, a folder named `next/example` would have this row.
+   script-free NativeBlockPrefab. `author.py new` with `--write` adds its index
+   entry when starting a world recipe. For a library-only model, add the row
+   directly to `<group>/index.json`. For example, `next/example` uses this row.
 
    ```json
    {"key":"example","title":"Example","reader":"prefab","source":"addons/addon_places/next/example/building.tres"}
@@ -82,7 +130,7 @@ An edit during loading invalidates the pending switch.
 ## Provenance
 
 New original scripts and test code are 0BSD under [LICENSE.txt](LICENSE.txt).
-New catalogue data in the index files and the Hollow Yew record is contributed
+New catalogue data, world and review recipes and planting sheets are contributed
 under CC0-1.0. These are project-authored descriptions and source references.
 All referenced designs, names, art, models and inherited resources retain
 their existing terms. See the [Hollow Yew provenance](../../reviews/cemetery/PROVENANCE.md)

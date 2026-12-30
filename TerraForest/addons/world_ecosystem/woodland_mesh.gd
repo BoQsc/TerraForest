@@ -259,7 +259,7 @@ class BoulderSources:
 		mesh.custom_aabb = bounds
 		return mesh
 
-static func build(species: int,with_lod: bool=true,extended_lod: bool=true,low_only:bool=false,filtered_far:bool=false,near_fade:bool=false,seamless:bool=false,boulders:BoulderSources=null) -> ArrayMesh:
+static func build(species: int,with_lod: bool=true,extended_lod: bool=true,low_only:bool=false,filtered_far:bool=false,near_fade:bool=false,seamless:bool=false,boulders:BoulderSources=null,retain_plant_tiers:bool=false) -> ArrayMesh:
 	if species<0 or species>8:return null
 	var asset=load("res://addons/world_ecosystem/woodland_mesh.gd").new()
 	var method: String=["stone_mesh","fern","grass","white_flower","gold_flower","violet_flower","bush","twigs","woody_bush"][species]
@@ -317,4 +317,27 @@ static func build(species: int,with_lod: bool=true,extended_lod: bool=true,low_o
 	if fade_other:preload("res://addons/world_ecosystem/opaque_lod_fade.gd").finish(mesh,original_arrays,original_lods,material,fade_second)
 	if near_fade or seamless:
 		Fade.apply(mesh, species, seamless, fade_second, Source)
+	if retain_plant_tiers and split and seamless and near_fade and species in [1,2]:
+		# Slice the exact authored middle tier while CPU channels are still
+		# available. A later scene callback must never read a GPU buffer back.
+		var indices_low:PackedInt32Array=original_lods[0.025 if species==1 else 0.02]
+		var first_index:=indices_low[0]
+		var count:=indices_low.size()
+		var tier:=original_arrays.duplicate()
+		for channel:int in [Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL,Mesh.ARRAY_COLOR,Mesh.ARRAY_TEX_UV,Mesh.ARRAY_TANGENT]:
+			var stride:=4 if channel==Mesh.ARRAY_TANGENT else 1
+			tier[channel]=original_arrays[channel].slice(stride*first_index,stride*(first_index+count))
+		var low:=PackedInt32Array()
+		low.resize(count)
+		for i in count:low[i]=indices_low[i]-first_index
+		var flags:=PackedVector2Array()
+		flags.resize(count)
+		flags.fill(Vector2(1,0))
+		tier[Mesh.ARRAY_TEX_UV2]=flags
+		tier[Mesh.ARRAY_INDEX]=low
+		var middle:=ArrayMesh.new()
+		middle.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,tier)
+		middle.surface_set_material(0,material)
+		middle.custom_aabb=mesh.custom_aabb
+		mesh.set_meta("surface_lod_middle",middle)
 	return mesh

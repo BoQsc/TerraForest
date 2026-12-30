@@ -41,6 +41,7 @@ void vertex(){
  visibility=UV;
  material_weights=COLOR;
 }
+// PLACE_GROUND_FUNCTION
 void fragment(){
  vec3 n=normalize(wn);
  // Project from the triangle plane, not the smoothed lighting normal, which
@@ -65,6 +66,15 @@ void fragment(){
   float exposed=max(material_weights.a,1.0-smoothstep(0.52,0.76,n.y));
   // Never interpolate a categorical material ID and threshold it. That was
   // painting unmodified corner vertices with rectangular stone fringes.
+  // Native continuous vein weight, zero outside isolated geological capsules.
+  float ore=clamp(abs(exact_material),0.0,1.0)*exposed*(1.0-total);
+#ifdef PLACE_GROUND
+  // Only draw the underlying terrain where it can contribute. Keep
+  // explicit gradients even inside the nonuniform footprint.
+  vec4 plot=place_ground(wp,n.y,w.y,dx.xz,dy.xz,blend.g+blend.b+asphalt+ore);
+  if(plot.a>=1.0)color=plot.rgb;
+  else {
+#endif
   float rock_weight=exposed*(1.0-total)+blend.r;
   float biome_weight=(1.0-exposed)*(1.0-total);
   vec3 wood=vec3(0.28,0.14,0.055)*(0.94+0.06*sin(wp.y*18.0+sin(wp.x*1.8)));
@@ -96,9 +106,11 @@ void fragment(){
    if(alpine>0.001)natural=mix(natural,triplanar(snow,p,w,dx,dy)*snow_reflectance,alpine);
    color+=natural*biome_weight;
   }
+#ifdef PLACE_GROUND
+   color=mix(color,plot.rgb,plot.a);
+  }
+#endif
   METALLIC=0.65*blend.b;ROUGHNESS=mix(0.98,0.45,blend.b);
-  // Native continuous vein weight, zero outside isolated geological capsules.
-  float ore=clamp(abs(exact_material),0.0,1.0)*exposed*(1.0-total);
   vec3 mineral=exact_material<0.0?vec3(0.43,0.19,0.075):vec3(0.19,0.23,0.27);
   // Retain the already-filtered rock texture in ore; no additional texture fetch.
   float mineral_grain=clamp(dot(color,vec3(0.2126,0.7152,0.0722))*2.0,0.45,1.35);

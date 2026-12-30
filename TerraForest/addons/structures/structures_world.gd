@@ -16,6 +16,7 @@ var _external_models:Dictionary={}
 var _external_model_list:Array=[]
 var _all_model_list:Array=[]
 var _empty_models: Dictionary = {}
+var _optional_models := PackedStringArray()
 var _empty_blocks := PackedByteArray()
 var _codec: RefCounted
 var _queries: RefCounted
@@ -258,7 +259,7 @@ func set_model_focus(world_position: Vector3) -> void:
 		collection.set_collision_focus(world_position)
 		collection.set_render_focus(world_position)
 
-func register_model(asset_id: String, mesh: Mesh) -> Node3D:
+func register_model(asset_id: String, mesh: Mesh, optional: bool = false) -> Node3D:
 	if mesh==null or _sealed or _models.has(asset_id) or _models.size() >= 256 or not prepare():
 		return null
 	# Small ordinary props (doors, windows, furniture) share bounded visual pages.
@@ -277,6 +278,7 @@ func register_model(asset_id: String, mesh: Mesh) -> Node3D:
 	_model_list.append(collection)
 	_all_model_list.append(collection)
 	_empty_models[asset_id] = collection.capture_snapshot()
+	if optional:_optional_models.append(asset_id)
 	add_child(collection)
 	collection.changed.connect(_snapshot_changed)
 	collection.exclusion_region_changed.connect(_exclusion_changed)
@@ -303,7 +305,11 @@ func is_collision_region_ready(bounds: AABB) -> bool:
 func seal() -> bool:
 	if _sealed:
 		return true
-	if not prepare() or not _codec.configure_assets(PackedStringArray(_models.keys())):
+	if not prepare():return false
+	var ids:=PackedStringArray(_models.keys())
+	if _optional_models.is_empty():
+		if not _codec.configure_assets(ids):return false
+	elif not _codec.has_method("configure_with_optional_assets") or not _codec.configure_with_optional_assets(ids,_optional_models):
 		return false
 	_sealed = true
 	_all_model_list.make_read_only()

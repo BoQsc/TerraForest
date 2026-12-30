@@ -5,6 +5,7 @@
 #include <godot_cpp/classes/hashing_context.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <cstring>
+#include <optional>
 namespace terraforest {
 using namespace godot;
 static constexpr int64_t LIMIT=64*1024*1024;
@@ -30,6 +31,7 @@ void NativeStructuresSnapshot::_bind_methods() {
     ClassDB::bind_method(D_METHOD("restore_bootstrap","bytes","blocks","collections"),&NativeStructuresSnapshot::restore_bootstrap);
     ClassDB::bind_method(D_METHOD("encode_model_storage","resident","unavailable_keys","unavailable_checksums"),&NativeStructuresSnapshot::encode_model_storage);
     ClassDB::bind_method(D_METHOD("configure_assets","asset_ids"),&NativeStructuresSnapshot::configure_assets);
+    ClassDB::bind_method(D_METHOD("configure_with_optional_assets","asset_ids","optional_ids"),&NativeStructuresSnapshot::configure_with_optional_assets);
     ClassDB::bind_method(D_METHOD("encode","blocks","models"),&NativeStructuresSnapshot::encode);
     ClassDB::bind_method(D_METHOD("decode","bytes"),&NativeStructuresSnapshot::decode);
     ClassDB::bind_method(D_METHOD("validate_snapshot","bytes"),&NativeStructuresSnapshot::validate_snapshot);
@@ -43,9 +45,29 @@ void NativeStructuresSnapshot::_bind_methods() {
     ClassDB::bind_method(D_METHOD("validate_storage_snapshot","bytes"),&NativeStructuresSnapshot::validate_storage_snapshot);
 }
 bool NativeStructuresSnapshot::configure_assets(const PackedStringArray &ids) {
-    if(configured||ids.size()>256)return false;
-    std::set<String> selected;
-    for(auto id:ids)if(!NativeStaticBatch::valid_asset(id)||!selected.insert(id).second)return false;
+    return configure_with_optional_assets(ids,PackedStringArray());
+}
+bool NativeStructuresSnapshot::configure_with_optional_assets(const PackedStringArray &ids,const PackedStringArray &optional) {
+    if(configured||ids.size()>256||optional.size()>ids.size())return false;
+    std::set<String> selected,sparse;
+    for(const auto &id:ids)if(!NativeStaticBatch::valid_asset(id)||!selected.insert(id).second)return false;
+    for(const auto &id:optional)if(!selected.count(id)||!sparse.insert(id).second)return false;
+    // Each schema with optional content owns one verified empty payload per
+    // asset. The same bytes back the resident part of a paged capture. Workers
+    // only read these immutable buffers, never a global or mutable cache.
+    if(!sparse.empty()) {
+        empty_snapshots.reserve(selected.size());
+        for(const auto &id:selected) {
+            auto bytes=NativeStaticBatch::encode_placements(id,{});
+            if(bytes.size()!=48+id.length()){empty_snapshots.clear();return false;}
+            empty_snapshots.push_back(std::move(bytes));
+        }
+    }
+    // Keep policy in the same canonical order as the immutable asset schema.
+    if(!sparse.empty()) {
+        size_t index=0;
+        for(const auto &id:selected)optional_assets.set(index++,sparse.count(id)!=0);
+    }
     assets=std::move(selected);configured=true;return true;
 }
 PackedByteArray NativeStructuresSnapshot::encode_model_storage(const PackedByteArray &resident,const PackedInt32Array &keys,const PackedByteArray &checksums) const {
@@ -80,20 +102,37 @@ PackedByteArray NativeStructuresSnapshot::encode_reference(const PackedByteArray
 PackedByteArray NativeStructuresSnapshot::encode_payload(const PackedByteArray &blocks,const Dictionary &models,Mode mode) const {
     if(!configured||models.size()!=int64_t(assets.size())||!parse_block_payload(blocks,nullptr,mode))return {};
     int64_t size=16+blocks.size()+32;
-    for(auto asset:assets) {
-        if(!models.has(asset)||models[asset].get_type()!=Variant::PACKED_BYTE_ARRAY)return {};
-        PackedByteArray value=models[asset];String parsed;
-        PackedByteArray checkpoint;
-        if((!(mode==BOOTSTRAP?parse_model_metadata(value,parsed):NativeStaticBatch::parse(value,parsed,nullptr))&&!(mode==REFERENCE&&parse_model_reference(value,parsed,checkpoint))&& !((mode==STORAGE||mode==CHECKPOINT_STORAGE)&&parse_model_storage(value,parsed)))||parsed!=asset)return {};
+    // A reference may outlive its resident payload. Check the original bytes,
+    // including the TFSI digest and identity, before omitting an optional model.
+    // TFMP pages, bootstrap metadata and checkpoint references are never empty.
+    std::optional<PackedByteArray> kept[256];
+    uint32_t count=0,index=0;
+    for(const auto &asset:assets) {
+        if(!models.has(asset))return {};
+        const auto &item=models[asset];
+        if(item.get_type()!=Variant::PACKED_BYTE_ARRAY)return {};
+        const auto &value=kept[count].emplace(static_cast<PackedByteArray>(item));
+        const auto position=index++;
+        if(mode!=BOOTSTRAP&&!empty_snapshots.empty()&&value==empty_snapshots[position]) {
+            if(optional_assets[position])continue;
+        } else {
+            String parsed;
+            PackedByteArray checkpoint;
+            const bool resident=mode!=BOOTSTRAP&&NativeStaticBatch::parse(value,parsed,nullptr);
+            if((!resident&&!(mode==BOOTSTRAP&&parse_model_metadata(value,parsed))&&
+                !(mode==REFERENCE&&parse_model_reference(value,parsed,checkpoint))&&
+                !((mode==STORAGE||mode==CHECKPOINT_STORAGE)&&parse_model_storage(value,parsed)))||parsed!=asset)return {};
+        }
         size+=4+value.size();if(size>LIMIT)return {};
+        ++count;
     }
     if(size>LIMIT)return {};
     PackedByteArray result;result.resize(size-32);uint8_t *out=result.ptrw();std::memcpy(out,magic(mode),8);
     int64_t cursor=8;
     auto u32=[&](uint32_t n){for(int i=0;i<4;i++)out[cursor++]=uint8_t(n>>(8*i));};
     auto copy=[&](const PackedByteArray &bytes){std::memcpy(out+cursor,bytes.ptr(),bytes.size());cursor+=bytes.size();};
-    u32(uint32_t(assets.size()));u32(uint32_t(blocks.size()));copy(blocks);
-    for(auto asset:assets){PackedByteArray bytes=models[asset];u32(uint32_t(bytes.size()));copy(bytes);}
+    u32(count);u32(uint32_t(blocks.size()));copy(blocks);
+    for(uint32_t i=0;i<count;++i){const auto &bytes=*kept[i];u32(uint32_t(bytes.size()));copy(bytes);}
     result.append_array(digest(result));return result;
 }
 bool NativeStructuresSnapshot::parse(const PackedByteArray &bytes,Dictionary *result,Mode mode,bool discover_assets) const {

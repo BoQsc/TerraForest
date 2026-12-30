@@ -10,7 +10,24 @@ const TEXTURE_PATHS: Dictionary = {
 	"snow": "res://addons/volumetric_terrain/terrain_textures/snow_albedo.trtex",
 }
 
-static func load_terrain_shader() -> Shader:
+# A single authored finish is inserted verbatim. Give additional finishes
+# independent uniforms and evaluate in stable marker order. Each function
+# rejects fragments outside its plot before sampling the texture arrays.
+static func place_finishes(includes:PackedStringArray) -> String:
+	var definitions:="#define PLACE_GROUND\n"
+	var body:="vec4 place_ground(vec3 p,float up,float planar,vec2 dx,vec2 dy,float reserved) {\n vec4 layer;\n"
+	for i in includes.size():
+		var code:=FileAccess.get_file_as_string(includes[i])
+		if code.is_empty() or code.count("#define PLACE_GROUND")!=1 or code.count("vec4 place_ground(")!=1:return ""
+		if includes.size()==1:return code
+		var function:="place_layer_"+str(i)
+		var unique:=code.replace("#define PLACE_GROUND","").replace("place_ground(",function+"(")
+		if i>0:unique=unique.replace("plot_","plot_"+str(i)+"_")
+		definitions+=unique+"\n"
+		body+=" layer="+function+"(p,up,planar,dx,dy,reserved);\n if(layer.a>0.0) return layer;\n"
+	return definitions+body+" return vec4(0.0);\n}\n"
+
+static func load_terrain_shader(ground_includes: PackedStringArray = PackedStringArray()) -> Shader:
 	var path: String = "res://addons/volumetric_terrain/terrain.gdshader"
 	if not FileAccess.file_exists(path):
 		push_error("Missing terrain shader: " + path)
@@ -19,6 +36,20 @@ static func load_terrain_shader() -> Shader:
 	if code.is_empty():
 		push_error("Terrain shader is empty or unreadable: " + path)
 		return null
+	# Compile the optional place layer with the original terrain material,
+	# before any live terrain pages or material overrides are published.
+	if not ground_includes.is_empty():
+		var surface := place_finishes(ground_includes)
+		if surface.is_empty() or code.count("// PLACE_GROUND_FUNCTION") != 1:
+			push_error("Missing or incompatible terrain finish")
+			return null
+		if surface.contains("place_verge("):
+			var verge:=FileAccess.get_file_as_string("res://addons/addon_places/runtime/roadside.gdshaderinc")
+			if not verge.contains("float place_verge("):
+				push_error("Missing Place road shoulder")
+				return null
+			surface=verge+"\n"+surface
+		code = code.replace("// PLACE_GROUND_FUNCTION",surface)
 	var shader := Shader.new()
 	shader.code = code
 	return shader
@@ -48,8 +79,8 @@ static func load_terrain_image(path: String) -> Image:
 			return null
 	return image
 
-static func make_terrain_material() -> ShaderMaterial:
-	var shader: Shader = load_terrain_shader()
+static func make_terrain_material(ground_includes: PackedStringArray = PackedStringArray()) -> ShaderMaterial:
+	var shader: Shader = load_terrain_shader(ground_includes)
 	if shader == null:
 		return null
 	var material := ShaderMaterial.new()

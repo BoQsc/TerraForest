@@ -1,5 +1,6 @@
 extends RefCounted
 const VERSION:=61
+const Places=preload("res://addons/addon_places/runtime/registry.gd")
 const Watchtowers=preload("res://addons/exploration/watchtower_sites.gd")
 const Exploration=preload("res://addons/exploration/cave_layouts.gd")
 const Civic=preload("res://addons/structures/civic_catalog.gd")
@@ -59,7 +60,7 @@ static func read_plan(path:String,key:String,profile:Dictionary={})->Dictionary:
  value["mineral_plan_ms"]=0.0
  profile["hydrate_ms"]=(Time.get_ticks_usec()-began)/1000.0
  return value
-static func build(seed_value:int,generator:int,options:Dictionary,folder:String,layout_variant:int=0,progress:RefCounted=null,civic_review:bool=false,rejected_intro_sites:Array=[],context:Dictionary={})->Dictionary:
+static func build(seed_value:int,generator:int,options:Dictionary,folder:String,layout_variant:int=0,progress:RefCounted=null,civic_review:bool=false,rejected_intro_sites:Array=[],context:Dictionary={},covered_places:bool=Places.ENABLED,review_marker:int=0)->Dictionary:
  var started:=Time.get_ticks_usec()
  var cache_profile:Dictionary={}
  var encoded:=Recipe.encode(options)
@@ -71,6 +72,9 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
  var key:String
  var path:String
  var lake_audit:Dictionary
+ var place_entries:Array=context.get("place_entries",[])
+ if context.is_empty() and covered_places and not civic_review and generator>=29:
+  place_entries=Places.select_sites(generator,review_marker)
  if context.is_empty():
   core=ClassDB.instantiate("TerrainCore")
   var suffix:="template_release" if core.build_variant()=="template_release" else "template_debug"
@@ -82,6 +86,7 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
   for mine_layout:Dictionary in Exploration.load_catalog():
    if mine_layout.id=="coal_mine":key+="|last_shift_stop_v3|"+prefab_fingerprint(Exploration.prefab(mine_layout))
   key+="|"+prefab_fingerprint(Watchtowers.asset())
+  if not place_entries.is_empty():key+=Places.cache_key(place_entries)
   if not civic_review:
    for id:String in preload("res://addons/structures/expansion_catalog.gd").IDS:key+="|"+prefab_fingerprint(preload("res://addons/structures/expansion_catalog.gd").asset(id))
   if int(options.get("profile",0)) in [1,2]:
@@ -101,6 +106,7 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
    lake_audit.erase("points")
    if not lake_audit.get("ok",false) or int(lake_audit.get("extensive_count",0))<3:return {"ok":false,"reason":"The landscape could not fit three connected long lakes","lake_audit":lake_audit}
   context.merge({"core":core,"key":key,"path":path,"lake_audit":lake_audit,"cache_profile":cache_profile})
+  if not place_entries.is_empty():context["place_entries"]=place_entries
  else:
   core=context.core;key=context.key;path=context.path;lake_audit=context.lake_audit;cache_profile=context.cache_profile
   cache_profile["input_reuses"]=int(cache_profile.get("input_reuses",0))+1
@@ -386,6 +392,11 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
   if not towers.get("ok",false):return towers
   result["watchtowers"]=towers;building_count+=towers.sites.size();result.building_count=building_count
   for segment:Dictionary in towers.segments:works.segments.append(segment);works.bounds=works.bounds.merge(segment.bounds)
+  if not place_entries.is_empty():
+   var fitted:=Places.fit(place_entries,core,tower_reserved+protected.areas,works,seed_value,result,progress)
+   if not fitted.ok:return fitted
+   building_count+=fitted.count
+   result.building_count=building_count
  if int(options.get("material_veins",0))==1:
   if progress!=null:progress.record("Locating material veins and surface stones",0,0,"Native geology / dry gentle ground / outside roads and construction")
   var minerals:Dictionary=core.plan_material_deposits(works.segments)
@@ -404,7 +415,9 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
  for bridge_index in result.get("bridges",[]).size():
   var bridge:Dictionary=result.bridges[bridge_index]
   navigation.places.append({"id":201+bridge_index,"title":"Seasonal gully footbridge" if bridge.get("crossing_type","")=="seasonal_gully" else ("Small" if bridge.get("kind","")=="small" else "Large")+" timber crossing","detail":"%d m of destructible grid-block bridge with connected bank paths."%bridge.span,"position":(bridge.banks[0]+bridge.banks[1])*.5})
- if not ClassDB.instantiate("NativeGeneratedRegion").set_plan(seed_value,generator,navigation.places,navigation.roads):return {"ok":false,"reason":"Regional navigation exceeds native storage limits"}
+ if not place_entries.is_empty():Places.markers(place_entries,result,navigation.places)
+ if not ClassDB.instantiate("NativeGeneratedRegion").set_plan(seed_value,generator,navigation.places,navigation.roads):
+  return {"ok":false,"reason":"Regional navigation rejected for seed %d, generator %d (%d markers, %d road segments)" % [seed_value,generator,navigation.places.size(),navigation.roads.size()]}
  result["navigation"]=navigation
  var packed:Dictionary=result.duplicate(true)
  packed.erase("mineral_plan_ms")

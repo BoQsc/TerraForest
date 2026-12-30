@@ -1,6 +1,6 @@
 # Places library and workshop access
 
-**28 December 2026 · Authoring verified in the development checkout · World integration pending**
+**30 December 2026 · Authoring verified · Hollow Yew enabled in development**
 
 The player wanted one place to find buildings across generations. Previously,
 asset paths, furnished recipes, reviews and settlement plans had separate
@@ -8,6 +8,31 @@ entry points. The optional [Places addon](../../addons/addon_places/README.md)
 now indexes all of them. Original files, game IDs and the workshop's existing
 source picker remain intact. The browser has not had player visual review.
 The earlier approval covers [Hollow Yew's design](../building-expansion/hollow_yew/README.md).
+
+## From a library entry to a world site
+
+The [authoring guide](../../addons/addon_places/AUTHORING.md) covers the
+local block prefab, recipe, compiled index and protected review. A surface
+building can start with one workshop resource. A covered building adds the
+excavation and roof rectangles. Custom objects, lights, planting and
+camera stops live with their Place.
+
+The [joint survey](../../reports/yew_banks/20261229T150232301162Z/results.json)
+on seed 1703 published the kiosk, test cellar and cemetery in one field.
+The test exercised orientations, reservations, covered soil, clear space,
+a temporary street and a blocked crossing. Neither test fixture is an
+entry in the shipped library. There is a separate [populated expedition
+record](../building-expansion/hollow_yew/NATIVE.md) and a [seven-angle
+game comparison](../building-expansion/hollow_yew/entrance.html#district).
+A [separate stock check](../../reports/yew_banks/20261229T153632821096Z/results.json)
+excluded Hollow Yew from the private index and published both workshop
+structures. The [command](../../addons/addon_places/AUTHORING.md#test-the-standard-blocks-by-themselves)
+is independent of any selected candidate.
+
+Hollow Yew has [development approval](../building-expansion/hollow_yew/DEVELOPMENT.md). New drafts start disabled. Use the same entry point
+to [recheck all seeds](../../addons/addon_places/AUTHORING.md#review-with-the-game-systems)
+or [compare motion](../../addons/addon_places/AUTHORING.md#check-gameplay-timings-from-the-same-command).
+Both can read retained evidence without creating a world.
 
 ## Workshop views
 
@@ -78,12 +103,34 @@ implementation (`20261228T171025996702Z`) could stall on a cold furnished
 recipe. A single worker now prepares the requested source. The main thread
 checks the draft revision before invoking the workshop.
 
+## Review in the game
+
+The [normal browser trial](../building-expansion/hollow_yew/PLAY.md)
+used private, runner-owned profiles. A fresh process restored the saved
+editor choice, verified the registered library entry, switched it live
+and confirmed the authored object counts and map marker. The gameplay
+catalogue and the optional Scene workshop library have separate lifetimes.
+The [play command](../../addons/addon_places/AUTHORING.md#check-a-place-through-the-game-browser)
+chains these checks for the selected Place.
+
+## Authoring without starting a world
+
+Commits `0e5aa8ae` and `3acbcb58` record the [guide](../../addons/addon_places/AUTHORING.md)
+and offline tools. The Git snapshot passed 14 tests and the nine-collection,
+55-entry catalogue check. One additional test needs the runtime adapters.
+The integration checkout also exercised the adapters and passed 127 tests.
+The standalone workshop compiles a stock canopy and an underground room in
+memory, checks the buried roof and refuses stale outputs. A partial runtime
+blocks publishing. `footprint` separates source files from private test data.
+
+The [capacity and old-world checks](../building-expansion/hollow_yew/PLAY.md#wider-sites-and-shared-lighting)
+cover a wide factory floor and 64 light source types. Keep these limits
+labelled as staged until the deployed readers pass the same checks.
+
 ## Remaining checks
 
-Exercise normal launch, saved selection, Last World and a packaged build
-when those checks are authorized. The current checks used the installed
-project, bundled discovery and a detached host. They did not export,
-open a player save, benchmark a journey or validate every variant's
-gameplay placement. There is no gameplay performance claim. Keep the
-[Hollow Yew integration gates](../building-expansion/hollow_yew/PLACES.md)
-open until the world planner, stock runtime and save checks pass.
+The [installed browser and reload checks](../building-expansion/hollow_yew/PLAY.md#installed-development-world)
+passed on a private profile. Check the packaged build when authorized.
+The editor still needs player review. Keep the recorded timing issues open
+for the affected systems. [Choose checks for a building](../../addons/addon_places/AUTHORING.md#choose-checks-for-a-building)
+before scheduling new runs.

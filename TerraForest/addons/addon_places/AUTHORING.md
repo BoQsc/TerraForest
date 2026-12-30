@@ -19,10 +19,44 @@ The shared workshop includes `list`, `show`, `new`, `build`, `check`, `capacity`
   Those sections describe the integration checkout, including its local
   files and evidence. A partially installed runtime fails validation.
 
-Hollow Yew is a design reference. It remains disabled for normal world
-generation. A fresh authoring checkout can inspect the original record
-with `show place.next.hollow_yew`. For a new building use its own ID for
-`capacity` and `candidate` after drafting the recipe.
+Hollow Yew is [enabled for development](../../issues/building-expansion/hollow_yew/DEVELOPMENT.md).
+Create an Inhabited Island on seed 1703 with terrain generator 38 to find
+the gate at X 975, Z 978. Existing saves preserve their layout.
+
+## Choose checks for a building
+
+From TerraForest, run these read-only commands after compiling the recipe.
+Substitute the new Place ID for the example.
+
+```powershell
+$places = "addons/addon_places/tools/author.py"
+py -3 -B $places check
+py -3 -B $places scope place.next.hollow_yew
+py -3 -B $places capacity place.next.hollow_yew
+```
+
+* **New or edited content on the same runtime** — review the footprint,
+  materials, capacity, access and placement across the recipe's seeds.
+  Verify the map, in-game appearance, persistence and any new interactions.
+  Measure the work the content adds, including affected downstream paths.
+  Reuse unchanged engine evidence. A new name or mesh alone does not require
+  repeating every engine benchmark.
+* **Shared system changes** — `changed_systems` identifies the affected
+  planners, libraries, surface data or readers. Follow the
+  [measured comparison rules](../../docs/FRAME_HEADROOM.md#comparing-system-cost)
+  for those paths and their consumers. Check any dependencies outside the
+  listed groups separately. Hollow Yew's timing exception is specific to its
+  tested implementation.
+* **Several sites changed** — review combined capacity and lot conflicts
+  alongside individual checks. An empty plan means the recorded inputs
+  match. It cannot grant approval or certify performance.
+
+[The reference hashes](review_baseline.json) identify the shared implementation
+and each reviewed candidate. After review, update only the entries supported
+by evidence, link the decision and review the diff. The advisory command
+writes nothing and never generates a test world. The separate
+[admission decision](#keep-release-approval-attached-to-the-right-version)
+is what enables a design.
 
 ## Make the first pass
 
@@ -62,7 +96,7 @@ Keep original designs and approvals immutable. The existing city, district and e
 
 ## Fit the site before furnishing it
 
-* The pad and approach each specify `[start_z, end_z, height, half_width, clearance, shoulder]` in metres. Keep height zero. Overlap the two strips, continue the approach beyond the pad, leave room for both shoulders and check the whole footprint. Draft a level pad up to 96 m wide, including both one-metre margins. Above 32 m the pad needs whole-metre edges and a positive shoulder. The approach and each cut still have a maximum half-width of 16 m. A survey has 8,192 points for the whole pad and walk combined. The wider pad needs the expanded native reader, currently under review.
+* The pad and approach each specify `[start_z, end_z, height, half_width, clearance, shoulder]` in metres. Keep height zero. Overlap the two strips, continue the approach beyond the pad, leave room for both shoulders and check the whole footprint. Draft a level pad up to 96 m wide, including both one-metre margins. Above 32 m the pad needs whole-metre edges and a positive shoulder. The approach and each cut still have a maximum half-width of 16 m. A survey has 8,192 points for the whole pad and walk combined. The installed development reader supports this wider pad.
 * The marker sits at the start of the approach. The native map accepts printable ASCII, up to 96 bytes for the title and 192 for its description. Rotation uses the half-cell pivot used by blocks and attachments. A change to the geometry or surveyed parameters changes the placement cache key. The minimum generator controls eligibility. Reserved sites, roads and previously accepted Places constrain subsequent surveys.
 * The native fit rejects more than 2 m of fill or 3 m of cut. A safe street landing ends short of pavement. A road nearby does not prove access. Check both edges and use the registered road mask. A missing fit can skip a site. Malformed input fails the plan.
 * A surface-only building needs just the two strips. Covered designs also need `cuts` and `cover`. A cut is `[start_z, end_z, floor_y, half_width, clearance]`. A repeated stair entry moves one metre back and down per step and extends clearance to keep the ceiling height. Terrain owns the soil. Structural cells own the cap and exposed floors. The native publisher independently verifies roof soil, support and clear air after the bake.
@@ -155,7 +189,7 @@ relative to TerraForest. The team must review those results on the relevant
 engine build, including the saved addon selection and fallback. The compiler
 checks file ownership, evidence paths and asset identity. It cannot judge
 the results or grant approval. A changed candidate with a stale decision
-fails the build. There is no world decision for Hollow Yew yet.
+fails the build. See [Hollow Yew’s decision](next/hollow_yew/admission.json) for the installed example.
 
 ## Find the last local check
 

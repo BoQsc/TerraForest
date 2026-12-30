@@ -1,0 +1,296 @@
+# SPDX-License-Identifier: 0BSD
+extends Node3D
+## Place-owned ground cover. Geometry, wind and distance rules are the same
+## as wild plants. Placement is ephemeral and always follows the live field.
+
+const Assets=preload("res://addons/volumetric_terrain/runtime_assets.gd")
+const Tokens=preload("res://addons/volumetric_terrain/surface_tokens.gd")
+# Default winding trail design coordinates are relative to its pad exit.
+const TRAIL_ZERO=27.0
+var spec:Dictionary
+var profile:Array
+var sheet:Resource
+var layer_prefix:="plot_"
+var exit_z:float
+var plot:AABB
+
+func configure(site:Script,planting:Resource)->void:
+	spec=site.DATA
+	profile=site.PROFILE
+	sheet=planting
+	exit_z=profile[8]
+	var b:Array=spec.landscape.bounds
+	plot=AABB(Vector3(b[0],b[1],b[2]),Vector3(b[3],b[4],b[5]))
+
+const INACTIVE:=Vector3(-2048,0,-2048)
+var cover:Node3D
+var terrain:Node3D
+var frame:Transform3D
+var bounds:AABB
+var source:Shader
+var finish:Shader
+var road_access:=false
+var path_checked:=0
+var path_cleared:=0
+var path_usec:=0
+var ready_for_view:=false
+var places:=PackedVector3Array()
+var samples:=PackedVector3Array()
+var contacts:RefCounted
+var foliage:RefCounted
+var lower:Dictionary={}
+var population:Dictionary={}
+var update_usec:=0
+var max_update_usec:=0
+var cursor:=0
+var token:=-1
+var checks:=0
+var placed:=0
+var setup_usec:=0
+var surface_usec:=0
+var worker_usec:=0
+var publish_usec:=0
+var request_usec:=0
+var max_callback_usec:=0
+var wait_time:=0.0
+
+func _ready()->void:
+	cover=get_parent()
+	terrain=cover.terrain
+	contacts=ClassDB.instantiate("NativePlaceGrounds")
+	cover.retain_plant_tiers=ClassDB.class_exists("NativePlaceFoliage")
+	terrain.reload_started.connect(_reset)
+	cover.road_regions.plan_changed.connect(_reset.unbind(1))
+	terrain.region_changed.connect(_refresh)
+	cover.structures.vegetation_changed.connect(_refresh)
+	terrain.density_batch_ready.connect(_contact)
+
+func _reset()->void:
+	_set_access(false)
+	if spec.landscape.finish and finish!=null:terrain.material.set_shader_parameter(layer_prefix+"origin",INACTIVE)
+	finish=null
+	bounds=AABB()
+	places.clear()
+	wait_time=0.0
+	_refresh(AABB())
+
+func _refresh(change:AABB,_revision:int=0)->void:
+	if change.has_volume():
+		if not bounds.has_volume():return
+		# Changes near the road only affect the appearance of the path.
+		# Never rebuild the site plants in response to a verge edit.
+		if spec.landscape.trail and finish!=null and (frame*AABB(Vector3(-2,-4,exit_z),Vector3(4,8,23))).intersects(change):
+			_set_access(_road_access())
+			if spec.landscape.finish:terrain.material.set_shader_parameter(layer_prefix+"access",road_access)
+		if not bounds.intersects(change):return
+	token=-1
+	cursor=0
+	placed=0
+	checks=0
+	surface_usec=0
+	worker_usec=0
+	request_usec=0
+	publish_usec=0
+	max_callback_usec=0
+	samples.clear()
+	contacts.restart()
+	foliage=null
+	population.clear()
+	update_usec=0
+	max_update_usec=0
+	ready_for_view=false
+	for child in get_children():
+		child.hide()
+		child.queue_free()
+	set_process(true)
+
+func _locate()->bool:
+	var gate:Vector3=cover.road_regions.get_place_position(spec.marker)
+	if not gate.is_finite():
+		set_process(false)
+		return false
+	# Recover the local axes from an existing, streamed attachment. Both
+	# marker and attachment already account for half-cell rotation pivots.
+	for kind:String in spec.landscape.anchors:
+		var batch:Node3D=cover.structures.model(spec.key+"/"+kind+"/v1")
+		if batch==null:continue
+		for id:int in batch.get_ids():
+			var a:PackedFloat32Array=batch.get_instance(id)
+			if a.size()!=12:continue
+			var offset:=gate-Vector3(a[3],a[7],a[11])
+			var forward:=Vector3(signf(offset.x),0,0) if absf(offset.x)>absf(offset.z) else Vector3(0,0,signf(offset.z))
+			if offset.dot(forward)<spec.landscape.min_distance or absf(offset.dot(Vector3.UP.cross(forward)))>1.5:continue
+			frame=Transform3D(Basis(Vector3.UP.cross(forward),Vector3.UP,forward),gate-forward*float(profile[7]))
+			bounds=frame*plot
+			return true
+	return false
+
+func _set_access(active:bool)->void:
+	if road_access==active:return
+	road_access=active
+	var gate:=float(profile[7])
+	var path:=AABB(Vector3(-2.25,-4,gate),Vector3(4.5,8,exit_z+23.-gate))
+	cover.reserve_path(frame*path,_assemble_path,active)
+
+func _assemble_path(layers:Array)->Array:
+	var start:=Time.get_ticks_usec()
+	var local:=frame.translated_local(Vector3(0,0,exit_z-TRAIL_ZERO))
+	var result:Dictionary=contacts.assemble_approach(local.affine_inverse(),layers,float(profile[7])-exit_z+TRAIL_ZERO)
+	if not result.has("rows"):return []
+	var count:Vector2i=result.counts
+	path_checked+=count.x
+	path_cleared+=count.y
+	path_usec+=Time.get_ticks_usec()-start
+	return result.rows
+
+func _road_access()->bool:
+	if not spec.landscape.trail:return false
+	# Query the actual registered corridor and clearance once per refresh.
+	var crossing:=frame.translated_local(Vector3(0,0,exit_z+22))
+	var near_edge:=frame.translated_local(Vector3(0,0,exit_z+14))
+	var shoulder:=frame.translated_local(Vector3(0,0,exit_z+8))
+	var route:Array[Transform3D]=[shoulder,near_edge,crossing]
+	var lanes:PackedByteArray=cover.road_regions.placement_mask(route,0.0)
+	if lanes.size()!=3 or lanes[0]!=0 or lanes[1]!=0 or lanes[2]!=1:return false
+	var wet:PackedByteArray=cover.water.placement_mask(route)
+	if wet.size()!=3 or wet.has(1):return false
+	var footprint:Array[Transform3D]=[frame.translated_local(Vector3(0,0,exit_z+11))]
+	var mask:PackedByteArray=cover.structures.overlap_mask(footprint,AABB(Vector3(-1.7,-3.6,-11),Vector3(3.4,7.2,22)))
+	return mask.size()==1 and mask[0]==0
+
+func show_finish(active:bool)->void:
+	# The base shader is needed only for a controlled comparison. Ordinary
+	# activation sets the uniforms on the material prepared at world startup.
+	visible=active
+	if not spec.landscape.finish:return
+	if not active:
+		if source==null:source=Assets.load_terrain_shader()
+		terrain.material.shader=source
+		return
+	if terrain.material.shader!=finish:terrain.material.shader=finish
+	terrain.material.set_shader_parameter(layer_prefix+"access",road_access)
+	terrain.material.set_shader_parameter(layer_prefix+"origin",frame.origin)
+	terrain.material.set_shader_parameter(layer_prefix+"forward",Vector2(frame.basis.z.x,frame.basis.z.z))
+
+func _process(delta:float)->void:
+	if ready_for_view:
+		_view_update()
+		return
+	if not terrain.world_ready or terrain.stopping or terrain.pending_edit or token!=-1:return
+	if finish==null:
+		wait_time-=delta
+		if wait_time>0.0:return
+		wait_time=0.5
+		var setup_start:=Time.get_ticks_usec()
+		if not _locate():return
+		_set_access(_road_access())
+		finish=terrain.material.shader
+		places=contacts.configure(frame,sheet)
+		if places.is_empty() or (spec.landscape.finish and not finish.code.contains("#define PLACE_GROUND")):
+			push_error("Missing layout or ground material for "+spec.id)
+			set_process(false)
+			return
+		show_finish(true)
+		setup_usec=Time.get_ticks_usec()-setup_start
+	if not cover.is_processing() or cursor>=places.size():
+		_publish()
+		set_process(foliage!=null)
+		return
+	# One pending request at a time. A stale/rejected batch retries the
+	# same roots and never advances the native cursor or spawns twice.
+	var start:=Time.get_ticks_usec()
+	if samples.is_empty():samples=contacts.samples()
+	var next:int=Tokens.allocate()
+	if terrain.request_interpolated_density_batch(samples,next):
+		token=next
+		checks+=1
+	request_usec+=Time.get_ticks_usec()-start
+
+func _contact(result:Dictionary)->void:
+	if result.token!=token:return
+	token=-1
+	if result.status!="ok" or terrain.epoch!=result.epoch or terrain.density_revision!=result.revision or terrain.pending_edit:return
+	var values:PackedFloat32Array=result.values
+	if values.size()!=samples.size():return
+	worker_usec+=result.worker_us
+	var start:=Time.get_ticks_usec()
+	var probes:Array[Transform3D]=contacts.contact(values)
+	var blocked:PackedByteArray=cover.structures.overlap_mask(probes,AABB(Vector3(-.2,.03,-.2),Vector3(.4,.55,.4)))
+	var roads:PackedByteArray=cover.road_regions.placement_mask(probes,.26)
+	var water:PackedByteArray=cover.water.placement_mask(probes)
+	var next:int=contacts.accept(blocked,roads,water)
+	if next<=cursor:return
+	cursor=next
+	samples.clear()
+	var elapsed:=Time.get_ticks_usec()-start
+	surface_usec+=elapsed
+	max_callback_usec=maxi(max_callback_usec,elapsed)
+
+func _view_update()->void:
+	if foliage==null or not visible or not is_instance_valid(cover.camera):return
+	var metric:float=cover._lod_metric
+	if metric<=0.0:return
+	var start:=Time.get_ticks_usec()
+	var camera:Camera3D=cover.camera
+	if camera.global_position.distance_squared_to(frame.origin)>40000.0:return
+	var changed:=false
+	if foliage.has_method("view_focus") and camera.projection==Camera3D.PROJECTION_PERSPECTIVE and camera.h_offset==0 and camera.v_offset==0:
+		var lens:=camera.get_camera_projection()
+		changed=foliage.view_focus(camera.get_camera_transform(),metric,Vector2(lens.x.x,lens.y.y))
+	else:
+		changed=foliage.focus(camera.global_position,metric)
+	if changed:
+		var elapsed:=Time.get_ticks_usec()-start
+		update_usec+=elapsed
+		max_update_usec=maxi(max_update_usec,elapsed)
+
+func _patch(instances:MultiMesh)->void:
+	var patch:=MultiMeshInstance3D.new()
+	patch.multimesh=instances
+	patch.visibility_range_end=154.0
+	patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(patch)
+
+func _instances(geometry:Mesh,count:int)->MultiMesh:
+	var instances:=MultiMesh.new()
+	instances.transform_format=MultiMesh.TRANSFORM_3D
+	instances.mesh=geometry
+	instances.instance_count=count
+	return instances
+
+func _grouped(kind:int,data:PackedFloat32Array)->bool:
+	if foliage==null or kind not in [1,2]:return false
+	var mesh:Mesh=cover.preview_meshes[kind]
+	if not mesh.has_meta("surface_lod_near") or not mesh.has_meta("surface_lod_far"):return false
+	var material:ShaderMaterial=mesh.surface_get_material(0)
+	var limits:Vector2=material.get_shader_parameter("proxy_lod_edges")
+	var detail:=.0198
+	if kind==1:
+		var fade:Vector4=material.get_shader_parameter("cover_lod_edges")
+		detail=fade.y
+	if not lower.has(kind):
+		if not mesh.has_meta("surface_lod_middle"):return false
+		lower[kind]=mesh.get_meta("surface_lod_middle")
+	var layers:=[]
+	for geometry:Mesh in [mesh.get_meta("surface_lod_near"),lower[kind],mesh.get_meta("surface_lod_far")]:
+		layers.append(_instances(geometry,data.size()/12))
+	if not foliage.add(data,layers,detail,limits):return false
+	for layer:MultiMesh in layers:_patch(layer)
+	return true
+
+func _publish()->void:
+	var start:=Time.get_ticks_usec()
+	if ClassDB.class_exists("NativePlaceFoliage"):
+		foliage=ClassDB.instantiate("NativePlaceFoliage")
+	var beds:Dictionary=contacts.batches()
+	for kind:int in beds:
+		var count:int=beds[kind].size()/12
+		population[kind]=count
+		placed+=count
+		if _grouped(kind,beds[kind]):continue
+		var instances:=_instances(cover.preview_meshes[kind],count)
+		instances.buffer=beds[kind]
+		_patch(instances)
+	_view_update()
+	publish_usec=Time.get_ticks_usec()-start
+	ready_for_view=true

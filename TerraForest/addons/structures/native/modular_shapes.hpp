@@ -186,6 +186,9 @@ inline const ModularGeometry &modular_geometry(int shape) {
         clipped(result[25],{{{-.5,1,0},0},{{.5,1,0},.5}}); // 34: closed gable ridge
         clipped(result[26],{{{-1,1,0},0}}); // 35: closed 1:1 gable slope
         clipped(result[27],{{{-1,1,0},0},{{1,1,0},1}}); // 36: closed 1:1 gable ridge
+        clipped(result[28],{{{0,1,0},.25},{{0,1,.125},.3125}}); // 37: sloping sill
+        clipped(result[29],{{{1,0,0},.375},{{0,0,1},.5},{{1,0,1},.8125}}); // 38: chamfered pilaster
+        clipped(result[30],{{{0,-1,0},-.625},{{0,0,1},.5},{{0,-1,1},-.25}}); // 39: bevelled lintel
         return result;
     }();
     return catalogue[shape-9];

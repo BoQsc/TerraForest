@@ -14,8 +14,11 @@ void NativeResidentLights::_bind_methods(){
     ClassDB::bind_method(D_METHOD("process_frame_profile"),&NativeResidentLights::process_frame_profile);
 }
 bool NativeResidentLights::configure(const Array &definitions,int limit){
-    if(!sources.empty()||!slots.empty()||definitions.is_empty()||definitions.size()>8||limit<1||limit>8)return false;
+    // Registered fixture types share the existing active light slots.
+    // select() continues over multiple bounded updates for dense cells.
+    if(!sources.empty()||!slots.empty()||definitions.is_empty()||definitions.size()>64||limit<1||limit>8)return false;
     std::vector<Source> staged;
+    staged.reserve(definitions.size());
     for(int index=0;index<definitions.size();++index){
         if(definitions[index].get_type()!=Variant::DICTIONARY)return false;
         Dictionary row=definitions[index];
@@ -61,7 +64,7 @@ void NativeResidentLights::select(){
     while(source_cursor<sources.size()&&visited<512&&cell_work<512){
         const auto &source=sources[source_cursor];
         auto *collection=Object::cast_to<NativeStaticBatch>(ObjectDB::get_instance(ObjectID(source.owner)));
-        if(!collection||!collection->is_inside_tree()||!collection->is_visible_in_tree()){++source_cursor;scan_cells.clear();cell_cursor=0;after_identity=0;continue;}
+        if(!collection||collection->groups.empty()||!collection->is_inside_tree()||!collection->is_visible_in_tree()){++source_cursor;scan_cells.clear();cell_cursor=0;after_identity=0;continue;}
         if(scan_cells.empty()){
             Transform3D frame=collection->get_global_transform();
             if(!frame.is_finite()||std::abs(frame.basis.determinant())<1e-9){++source_cursor;continue;}

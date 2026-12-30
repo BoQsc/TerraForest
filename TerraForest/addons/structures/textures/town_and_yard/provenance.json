@@ -1,0 +1,101 @@
+{
+  "approval": "c520786db38a62ae24b338480dd7235be9a62782e362f47784591721dcdd8865",
+  "creator": "TerraForest project • original AI-assisted work, 2026-12-28",
+  "icons_sha256": "71b2f54046efe56f86393903b373e39dc76336c420e138213220c6d1f3ef988c",
+  "layers": [
+    {
+      "appearance": 8,
+      "id": "fieldstone",
+      "region": [
+        0.0,
+        0.0,
+        1254.0,
+        1254.0
+      ],
+      "rgb8_mips_sha256": "ec0eabe50c7e16eae128e449821c9bd20470e1fe067af0e5c15279bbba275506",
+      "source_png": "tiles/fieldstone.png",
+      "source_sha256": "991371b5656aa354edfadffae6c8d42def2f24ec40425c8a77bfb8b873dc9343"
+    },
+    {
+      "appearance": 9,
+      "id": "tarred_pine",
+      "region": [
+        0.0,
+        0.0,
+        1244.0,
+        1254.0
+      ],
+      "rgb8_mips_sha256": "f37b92eb7b9ef488826c9c99a7bbdf593c08e1468d1b94dc6ced50c7d5ca72d1",
+      "source_png": "tiles/tarred_pine.png",
+      "source_sha256": "ab6b00a6bdbada720c97184fe7dfec84405a40eeca4eca71c19717c028b634ac"
+    },
+    {
+      "appearance": 10,
+      "id": "granite_setts",
+      "region": [
+        0.0,
+        0.0,
+        1254.0,
+        1062.0
+      ],
+      "rgb8_mips_sha256": "e8221706adbc6d555461f581c6714a0111224c4546a31a378bcf7465493ac71a",
+      "source_png": "tiles/granite_setts.png",
+      "source_sha256": "545e61c9346181c09cd3fcdb18f2162d3faa2dcc7e875cb4ccac322a977710a2"
+    },
+    {
+      "appearance": 11,
+      "id": "corrugated_iron",
+      "region": [
+        0.0,
+        0.0,
+        1254.0,
+        1254.0
+      ],
+      "rgb8_mips_sha256": "4a1c0a7b21a00d1f14b72c144c925200a697631fea75f6d4839f1a1b3d205134",
+      "source_png": "tiles/corrugated_iron.png",
+      "source_sha256": "e12bc74ce81d574a3baac883b2d6ddc11c5b10527e77e82e926e9c0e01efe13b"
+    },
+    {
+      "appearance": 12,
+      "id": "oak_parquet",
+      "region": [
+        0.0,
+        0.0,
+        1254.0,
+        1254.0
+      ],
+      "rgb8_mips_sha256": "2064c4a0bb8c6d0eb57cb426bf132244b9da9272421757458e2694f0cae31e25",
+      "source_png": "tiles/oak_parquet.png",
+      "source_sha256": "95aac4b8ba7dc53e48de651d32d34acb9819854c63c190f18586bebf58ca0cb6"
+    },
+    {
+      "appearance": 13,
+      "id": "linoleum",
+      "region": [
+        0.0,
+        0.0,
+        1254.0,
+        1254.0
+      ],
+      "rgb8_mips_sha256": "d5894b3e9ce377fd4521103c33fc7afb40b01bae2a2d5dd7288aff947651d931",
+      "source_png": "tiles/linoleum.png",
+      "source_sha256": "34339c94a0a7c771bc8bd52ec38eb4e653d84862ab2d8cbbde114d778a467689"
+    },
+    {
+      "appearance": 14,
+      "id": "tread_plate",
+      "region": [
+        20.0,
+        42.0,
+        1151.0,
+        1166.0
+      ],
+      "rgb8_mips_sha256": "85846545a9178bf8d631403f7e92099874ba8abfe64054515778bef8b24b7ea6",
+      "source_png": "tiles/tread_plate.png",
+      "source_sha256": "d4c772279524fb3c9d9b119734182d8e6422ace73e00a753fddcb57bd6943601"
+    }
+  ],
+  "license": "CC0-1.0",
+  "source": "res://reviews/block_materials/town_and_yard/",
+  "surfaces_sha256": "bccbb8f250834c45d35bc9e7982d64c3d0586943745bcd226fe6bd7ea33629e3"
+}

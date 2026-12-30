@@ -43,10 +43,16 @@ PackedByteArray NativeStructuresCapture::encode_frozen() const {
     for(const auto &chunk:chunks)blocks[chunk.key].cells=chunk.cells;
     const auto resident=NativeBlockWorld::encode_chunks(blocks);
     Dictionary encoded;bool fully_resident=missing.empty();
+    if(!codec->empty_snapshots.empty()&&codec->empty_snapshots.size()!=models.size())return {};
+    size_t index=0;
     for(const auto &model:models){
         std::map<int64_t,NativeStaticBatch::Placement> placements;
         for(const auto &record:model.records)placements.emplace_hint(placements.end(),record.id,record.transform);
-        auto bytes=NativeStaticBatch::encode_placements(model.asset,placements);
+        // Frozen collections keep the codec's canonical order. An empty
+        // resident part does not imply the complete asset is empty.
+        auto bytes=placements.empty()&&!codec->empty_snapshots.empty()?
+            codec->empty_snapshots[index]:NativeStaticBatch::encode_placements(model.asset,placements);
+        ++index;
         if(!model.missing.empty()){
             fully_resident=false;PackedInt32Array keys;PackedByteArray checksums;
             region_arrays(model.missing,keys,checksums);

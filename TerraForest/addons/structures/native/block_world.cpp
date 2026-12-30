@@ -146,12 +146,12 @@ Ref<Mesh> NativeBlockWorld::preview_mesh(int64_t shape,int64_t rotation) {
     cached=mesh;return cached;
 }
 int NativeBlockWorld::encode_block(int64_t shape,int64_t rotation,int64_t material,int64_t appearance) const {
-    if(shape<1||shape>BLOCK_SHAPE_COUNT||rotation<0||rotation>23||material<0||material>3||appearance< -1||appearance>7)return -1;
+    if(shape<1||shape>BLOCK_SHAPE_COUNT||rotation<0||rotation>23||material<0||material>3||appearance< -1||appearance>=BLOCK_APPEARANCE_COUNT)return -1;
     return block_word(int(shape),int(rotation),int(material),int(appearance));
 }
 Dictionary NativeBlockWorld::decode_block(int64_t word) const {
     Dictionary result;if(word<=0||word>65535||!valid_block_word(int(word)))return result;
-    result["shape"]=block_shape(int(word));result["rotation"]=block_rotation(int(word));result["material"]=block_material(int(word));result["appearance"]=block_appearance(int(word));result["format"]=styled_block(int(word))?3:extended_block(int(word))?2:1;return result;
+    result["shape"]=block_shape(int(word));result["rotation"]=block_rotation(int(word));result["material"]=block_material(int(word));result["appearance"]=block_appearance(int(word));result["format"]=block_format(int(word));return result;
 }
 Basis NativeBlockWorld::shape_orientation(int rotation) const {return rotation>=0&&rotation<24?block_basis(rotation):Basis();}
 bool NativeBlockWorld::set_cells(const PackedInt32Array &records) {
@@ -197,26 +197,44 @@ bool NativeBlockWorld::apply_cells(const PackedInt32Array &records,bool record_h
     if(capture)changes.reserve(records.size()/4);
     // Stage touched chunks: bad records or a capacity overflow cannot partially edit a building.
     std::map<BlockKey,BlockChunk> staged;
-    AABB changed_bounds;bool has_bounds=false;
-    for(int64_t i=0;i<records.size();i+=4) {
-        int x=records[i],y=records[i+1],z=records[i+2],w=records[i+3];
+    // Every word is still validated in request order. Keep the previous
+    // staged chunk across consecutive cells, including repeated writes at
+    // the same coordinate. Insertion into std::map preserves references.
+    const int64_t count=records.size();
+    const int32_t *data=records.ptr();
+    BlockKey previous;
+    BlockChunk *active=nullptr;
+    int x0=LIMIT+1,y0=LIMIT+1,z0=LIMIT+1,x1=-LIMIT-1,y1=-LIMIT-1,z1=-LIMIT-1;
+    for(int64_t i=0;i<count;i+=4) {
+        const int x=data[i],y=data[i+1],z=data[i+2],w=data[i+3];
         if(x<-LIMIT||x>LIMIT||y<-LIMIT||y>LIMIT||z<-LIMIT||z>LIMIT||!valid_word(w)) return false;
-        BlockKey k=key_for(x,y,z);
-        if(unloaded_regions.count(region_for(k)))return false;
-        auto it=staged.find(k);
-        if(it==staged.end()) {
-            if(staged.size()>=MAX_CHUNKS) return false;
-            auto old=chunks.find(k);
-            it=staged.emplace(k,old==chunks.end()?BlockChunk{}:old->second).first;
+        const BlockKey k=key_for(x,y,z);
+        if(!active||k.x!=previous.x||k.y!=previous.y||k.z!=previous.z) {
+            if(!unloaded_regions.empty()&&unloaded_regions.count(region_for(k)))return false;
+            auto it=staged.find(k);
+            if(it==staged.end()) {
+                if(staged.size()>=MAX_CHUNKS) return false;
+                const auto old=chunks.find(k);
+                it=old==chunks.end()?staged.try_emplace(k).first:staged.emplace(k,old->second).first;
+            }
+            previous=k;
+            active=&it->second;
         }
-        auto &c=it->second; auto &v=c.cells[index(x,y,z)];
-        if(v!=w){AABB bounds(Vector3(x,y,z),Vector3(1,1,1));changed_bounds=has_bounds?changed_bounds.merge(bounds):bounds;has_bounds=true;}
+        auto &c=*active; auto &v=c.cells[index(x,y,z)];
+        if(v!=w){
+            x0=std::min(x0,x);y0=std::min(y0,y);z0=std::min(z0,z);
+            x1=std::max(x1,x);y1=std::max(y1,y);z1=std::max(z1,z);
+        }
         if(capture)changes.push_back({x,y,z,v,uint16_t(w)});
         c.count+=(w!=0)-(v!=0); v=uint16_t(w);
         auto &column=c.columns[(x&15)+16*(z&15)];
         const uint16_t bit=uint16_t(1u<<(y&15));
         column=w?uint16_t(column|bit):uint16_t(column&~bit);
     }
+    const bool has_bounds=x0<=x1;
+    // At the public coordinate limit each inclusive span is exact in
+    // real_t. Preserve bounds even for edits later undone in this batch.
+    const AABB changed_bounds=has_bounds ? AABB(Vector3(x0,y0,z0),Vector3(x1-x0+1,y1-y0+1,z1-z0+1)) : AABB();
     const uint64_t admission_revision=mutation_revision,admission_epoch=storage_epoch;
     if(has_bounds&&(!admits_edit(changed_bounds)||mutation_revision!=admission_revision||storage_epoch!=admission_epoch))return false;
     int final_count=int(chunks.size());
@@ -477,13 +495,17 @@ bool NativeBlockWorld::publish(BlockBake &&b) {
     uint64_t payload=b.payload_bytes();
     if(!admit_mesh(b.key,payload)) {budget_blocked.insert(b.key);cache_bake(std::move(b));return false;}
     if(measure_uploads){++upload_last_chunks;upload_last_bytes+=payload;}
-    if(!collision_only) {
-        ensure_material();
-        for(const auto &vertex:b.vertices)if((int(vertex.material)&15)>=4){if(!ensure_appearances())return false;break;}
-    }
+    if(!collision_only)ensure_material();
+    uint64_t codes=0;
     PackedVector3Array vertices,normals; PackedVector2Array uv,uv2; PackedInt32Array indices;
     int count=int(b.vertices.size()); vertices.resize(count);normals.resize(count);uv.resize(count);uv2.resize(count);
-    for(int i=0;i<count;i++) { auto &v=b.vertices[i];vertices.set(i,Vector3(v.x,v.y,v.z));normals.set(i,Vector3(v.nx,v.ny,v.nz));uv.set(i,Vector2(v.u,v.v));uv2.set(i,Vector2(v.material,0)); }
+    for(int i=0;i<count;i++) {
+        auto &v=b.vertices[i];
+        vertices.set(i,Vector3(v.x,v.y,v.z));normals.set(i,Vector3(v.nx,v.ny,v.nz));
+        uv.set(i,Vector2(v.u,v.v));uv2.set(i,Vector2(v.material,0));
+        codes|=uint64_t(1)<<(int(v.material)&~16);
+    }
+    if(!collision_only&&!ensure_surface_layers(codes))return false;
     indices.resize(b.indices.size());std::memcpy(indices.ptrw(),b.indices.data(),b.indices.size()*sizeof(int32_t));
     Array arrays; arrays.resize(Mesh::ARRAY_MAX);arrays[Mesh::ARRAY_VERTEX]=vertices;arrays[Mesh::ARRAY_NORMAL]=normals;arrays[Mesh::ARRAY_TEX_UV]=uv;arrays[Mesh::ARRAY_TEX_UV2]=uv2;arrays[Mesh::ARRAY_INDEX]=indices;
     Dictionary lods;
@@ -572,6 +594,8 @@ Dictionary NativeBlockWorld::stats() const {
         lattice16+=e.second.lattice_width==16;lattice32+=e.second.lattice_width==32;lattice64+=e.second.lattice_width==64;
     }
     Dictionary d;d["appearance_texture_bytes"]=appearances_ready?8388600:0;d["appearance_layers"]=appearances_ready?8:0;d["cells"]=cells;d["chunks"]=int(chunks.size());d["cell_bytes"]=int(chunks.size())*8192;d["mesh_chunks"]=int(visuals.size());d["triangles"]=triangles;d["collision_chunks"]=bodies;d["dirty_chunks"]=int(dirty.size());d["worker_jobs"]=worker_active?1:0;d["stale_bakes_rejected"]=int64_t(rejected);d["published_bakes"]=int64_t(published);d["max_chunks"]=MAX_CHUNKS;
+    d["town_yard_layers"]=town_yard_ready?7:0;
+    d["town_yard_texture_bytes"]=town_yard_ready?7340025:0;
     d["bake_lattice_16_chunks"]=lattice16;d["bake_lattice_32_chunks"]=lattice32;d["bake_lattice_64_chunks"]=lattice64;
     d["worker_threads_started"]=int64_t(worker_starts);d["worker_jobs_submitted"]=int64_t(worker_submissions);d["worker_results_consumed"]=int64_t(worker_consumed);return d;
 }
@@ -649,6 +673,29 @@ bool NativeBlockWorld::set_texture_set(const String &name) {
     if(texture_set==name)return true;
     return load_texture_set(name);
 }
+// A single shared material can address all three independent arrays in
+// one surface. Collect the used codes during the existing vertex copy.
+bool NativeBlockWorld::ensure_surface_layers(uint64_t codes) {
+    if((codes&0xff0u)&&!appearances_ready&&!ensure_appearances())return false;
+    return !(codes>>TOWN_YARD_LAYER)||town_yard_ready||ensure_town_yard();
+}
+bool NativeBlockWorld::ensure_town_yard() {
+    const String path="res://addons/structures/textures/town_and_yard/surfaces.res";
+    Ref<Resource> bundle=ResourceLoader::get_singleton()->load(path);
+    if(bundle.is_null())return false;
+    TypedArray<Image> images=bundle->get_meta("images",Array());
+    if(images.size()!=7)return false;
+    for(int i=0;i<images.size();++i) {
+        Ref<Image> image=images[i];
+        if(image.is_null()||image->get_width()!=512||image->get_height()!=512||
+           image->get_format()!=Image::FORMAT_RGB8||!image->has_mipmaps())return false;
+    }
+    Ref<Texture2DArray> textures;textures.instantiate();
+    if(textures->create_from_images(images)!=OK)return false;
+    material->set_shader_parameter("town_yard",textures);
+    town_yard_ready=true;
+    return true;
+}
 bool NativeBlockWorld::ensure_appearances() {
     if(appearances_ready)return true;
     const String baked_path="res://addons/structures/textures/arrays/expansion_v2.res";
@@ -701,6 +748,7 @@ void NativeBlockWorld::ensure_material() {
 shader_type spatial;
 uniform sampler2DArray tiles : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray appearances : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray town_yard : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 // Material codes are categorical. Perspective interpolation must not change
 // metal/roughness selection or the joint flag while the camera moves.
 varying flat float material_code;
@@ -709,14 +757,20 @@ void vertex() {
 }
 void fragment() {
     float layer = mod(material_code,16.0);
-    ALBEDO = layer < 3.5 ? texture(tiles,vec3(UV,layer)).rgb : texture(appearances,vec3(UV,layer-4.0)).rgb;
-    if (material_code > 15.5) {
+    bool yard = material_code >= 32.0;
+    if (yard) {
+        ALBEDO = texture(town_yard,vec3(UV,layer)).rgb;
+    } else {
+        ALBEDO = layer < 3.5 ? texture(tiles,vec3(UV,layer)).rgb : texture(appearances,vec3(UV,layer-4.0)).rgb;
+    }
+    if (mod(material_code,32.0) > 15.5) {
         vec2 edge = min(fract(UV),1.0-fract(UV));
         float joint = smoothstep(.006,.012+max(fwidth(UV.x),fwidth(UV.y)),min(edge.x,edge.y));
         ALBEDO *= mix(.55,1.0,joint);
     }
-    ROUGHNESS = (layer == 3.0 || layer == 9.0) ? 0.48 : 0.92;
-    METALLIC = (layer == 3.0 || layer == 9.0) ? 0.5 : 0.0;
+    bool metal = layer == 3.0 || (yard ? layer == 6.0 : layer == 9.0);
+    ROUGHNESS = metal ? 0.48 : 0.92;
+    METALLIC = metal ? 0.5 : 0.0;
 }
 )");
     material.instantiate();material->set_shader(shader);material->set_shader_parameter("tiles",textures);
@@ -736,19 +790,38 @@ PackedByteArray NativeBlockWorld::capture_snapshot() const {
     return encode_chunks(chunks);
 }
 PackedByteArray NativeBlockWorld::encode_chunks(const std::map<BlockKey,BlockChunk> &source) {
-    int version=1;for(const auto &entry:source)for(uint16_t word:entry.second.cells)version=std::max(version,styled_block(word)?3:extended_block(word)?2:1);
-    std::vector<uint8_t> bytes={'T','F','B','L',uint8_t(version),0,0,0};
+    // Derive the minimum compatible format from exactly the runs written.
+    // Avoid a second scan of every padded air cell. A per-chunk temporary
+    // keeps the final vector proportional to compressed size, even for
+    // a large sparse save. The archive fields remain little endian.
+    std::vector<uint8_t> bytes={'T','F','B','L',1,0,0,0};
+    uint8_t version=1;
     auto u32=[&](uint32_t v){for(int i=0;i<4;i++)bytes.push_back(uint8_t(v>>(8*i)));};
-    auto u16=[&](uint16_t v){bytes.push_back(v&255);bytes.push_back(v>>8);};
     u32(uint32_t(source.size()));
-    for(auto &e:source) {
+    std::array<uint8_t,4096*4> runs;
+    for(const auto &e:source) {
         u32(uint32_t(e.first.x));u32(uint32_t(e.first.y));u32(uint32_t(e.first.z));
-        for(int i=0;i<4096;) {int end=i+1;while(end<4096&&e.second.cells[end]==e.second.cells[i])end++;u16(uint16_t(end-i));u16(e.second.cells[i]);i=end;}
+        const auto &cells=e.second.cells;
+        size_t used=0;
+        for(int i=0;i<4096;) {
+            const uint16_t word=cells[i];
+            int end=i+1;
+            while(end<4096&&cells[end]==word)++end;
+            const int length=end-i;
+            runs[used++]=uint8_t(length);runs[used++]=uint8_t(length>>8);
+            runs[used++]=uint8_t(word);runs[used++]=uint8_t(word>>8);
+            version=std::max(version,uint8_t(block_format(word)));
+            i=end;
+        }
+        bytes.insert(bytes.end(),runs.data(),runs.data()+used);
     }
+    bytes[4]=version;
     PackedByteArray result;result.resize(bytes.size());std::memcpy(result.ptrw(),bytes.data(),bytes.size());result.append_array(sha(result));return result;
 }
 bool NativeBlockWorld::parse(const PackedByteArray &bytes,std::map<BlockKey,BlockChunk> *out) {
-    if(bytes.size()<44||bytes.size()>34*1024*1024||std::memcmp(bytes.ptr(),"TFBL",4)||(bytes.decode_u32(4)<1||bytes.decode_u32(4)>3)) return false;
+    if(bytes.size()<44||bytes.size()>34*1024*1024||std::memcmp(bytes.ptr(),"TFBL",4)) return false;
+    const uint32_t version=bytes.decode_u32(4);
+    if(version<1||(version>4&&version!=6))return false;
     auto payload=bytes.slice(0,bytes.size()-32); if(sha(payload)!=bytes.slice(bytes.size()-32)) return false;
     size_t p=8,n=payload.size();const uint8_t *d=payload.ptr();
     auto u32=[&](){uint32_t v=uint32_t(d[p])|uint32_t(d[p+1])<<8|uint32_t(d[p+2])<<16|uint32_t(d[p+3])<<24;p+=4;return v;};
@@ -758,24 +831,46 @@ bool NativeBlockWorld::parse(const PackedByteArray &bytes,std::map<BlockKey,Bloc
         if(p+12>n)return false;
         BlockKey k{int32_t(u32()),int32_t(u32()),int32_t(u32())};
         for(int v:{k.x,k.y,k.z}) if(v<-65536||v>65535) return false;
-        if(!seen.insert(k).second)return false;
-        BlockChunk chunk;int pos=0;
-        while(pos<4096) {
-            if(p+4>n)return false;int run=d[p]|int(d[p+1])<<8,w=d[p+2]|int(d[p+3])<<8;p+=4;
-            if(!run||run>4096-pos||!valid_word(w)||(bytes.decode_u32(4)==1&&extended_block(w))||(bytes.decode_u32(4)<3&&styled_block(w)))return false;
-            std::fill(chunk.cells.begin()+pos,chunk.cells.begin()+pos+run,uint16_t(w));if(w)chunk.count+=run;pos+=run;
-        }
-        if(!chunk.count)return false;
-        // Reject cells outside the public coordinate range, including the one
-        // asymmetric negative boundary cell within the last storage chunk.
-        if(k.x==-65536||k.y==-65536||k.z==-65536)
-            for(int z=0;z<16;z++)for(int y=0;y<16;y++)for(int x=0;x<16;x++)
-                if(chunk.cells[index(x,y,z)]&&(k.x*16+x<-LIMIT||k.y*16+y<-LIMIT||k.z*16+z<-LIMIT))return false;
+        // Restores always decode into a fresh staging map. Let that map
+        // reject duplicates and construct the destination only once. The
+        // validation-only path needs keys, but no cell storage at all.
+        BlockChunk *chunk=nullptr;
         if(out) {
-            for(int z=0;z<16;z++)for(int y=0;y<16;y++)for(int x=0;x<16;x++)
-                if(chunk.cells[index(x,y,z)])chunk.columns[x+16*z]|=uint16_t(1u<<y);
-            (*out)[k]=std::move(chunk);
+            auto entry=out->try_emplace(k);
+            if(!entry.second)return false;
+            chunk=&entry.first->second;
+        } else if(!seen.insert(k).second)return false;
+        int pos=0,occupied=0;
+        const bool boundary=k.x==-65536||k.y==-65536||k.z==-65536;
+        while(pos<4096) {
+            if(p+4>n)return false;
+            const int run=d[p]|int(d[p+1])<<8;
+            const uint16_t w=uint16_t(d[p+2]|int(d[p+3])<<8);
+            p+=4;
+            if(!run||run>4096-pos)return false;
+            const int end=pos+run;
+            if(w) {
+                if(!valid_word(w)||block_format(w)>int(version))return false;
+                // The outermost negative chunk contains a plane outside
+                // the public coordinates. Validation must reject it too.
+                if(boundary)for(int i=pos;i<end;++i)
+                    if(k.x*16+(i&15)<-LIMIT||k.y*16+((i>>4)&15)<-LIMIT||k.z*16+(i>>8)<-LIMIT)return false;
+                if(chunk) {
+                    if(run==1)chunk->cells[pos]=w;
+                    else std::fill_n(chunk->cells.data()+pos,run,w);
+                    // Storage advances x, then y, then z. Skip the air in
+                    // each zero-initialized chunk, including its columns.
+                    for(int i=pos;i<end;++i) {
+                        const int column=(i&15)|((i>>4)&240);
+                        chunk->columns[column]|=uint16_t(1u<<((i>>4)&15));
+                    }
+                }
+                occupied+=run;
+            }
+            pos=end;
         }
+        if(!occupied)return false;
+        if(chunk)chunk->count=occupied;
     }
     return p==n;
 }

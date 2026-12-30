@@ -1062,7 +1062,76 @@ static RoadBedColumn road_bed_column(float x,float z,V3 a,V3 b,float width,float
  float scale=shoulder>0?__builtin_sqrtf(1.f+(depth/shoulder)*(depth/shoulder)):1;
  return {top,edge,depth,shoulder,drop,scale,cut,mask};
 }
+// Stage only the surveyed road landing or site bed. Ordinary roads and
+// player brushes keep their original inner loop. Commit/rollback, page pins,
+// geometry invalidation and storage accounting below belong to World::edit.
+struct EditSample {i32 page;u16 sample;i16 density;u8 flags;};
+static bool stage_bank(World &w,V3 a,V3 b,float radius,float depth,float clearance,float shoulder,
+                       bool verge,V3 lo,V3 hi,int page_limit,List<EditSample> &staged,List<u32> &new_keys,Map &planned) {
+ const V3 axis={b.x-a.x,0,b.z-a.z};
+ const float span=length(axis);
+ if(!(span>=1&&span<=128&&a.y==b.y&&shoulder>0&&shoulder<=8&&clearance>0))return false;
+ // Skip untouched halo before evaluating height. Keep z/x/y write order.
+ int x0=fl(lo.x),x1=fl(hi.x),z0=fl(lo.z),z1=fl(hi.z);
+ const int y0=fl(lo.y),y1=fl(hi.y);
+ if(axis.z==0){x0=fl(mn(a.x,b.x)-shoulder);x1=fl(mx(a.x,b.x)+shoulder);}
+ if(axis.x==0){z0=fl(mn(a.z,b.z)-shoulder);z1=fl(mx(a.z,b.z)+shoulder);}
+ const int hint=imn(20000,(x1-x0+1)*(z1-z0+1)*int(depth+1));
+ if(!staged.reserve(hint))return false;
+ const RoadBedColumn bed{a.y,-SDF_BAND,depth,0,0,1,false,false};
+ const RoadBedColumn air{a.y+clearance,-SDF_BAND,clearance,0,0,1,true,false};
+ for(int z=z0;z<=z1;z++)for(int x=x0;x<=x1;x++){
+  const float dx=float(x)-a.x,dz=float(z)-a.z;
+  const float along=(dx*axis.x+dz*axis.z)/span;
+  if(verge&&along>span)continue;
+  const float end=mx(0,mx(-along,along-span));
+  const float side=mx(0,ab(dx*axis.z-dz*axis.x)/span-radius);
+  const float d2=side*side+end*end;
+  if(d2>=shoulder*shoulder)continue;
+  const float u=__builtin_sqrtf(d2)/shoulder;
+  const float weight=1-u*u*(3-2*u);
+  ++w.generation_road_columns_count;
+  int lastpy=-1,idx=-1,reference=0;bool present=false,sampled=false;u32 key=0;float h=0;
+  for(int y=y0;y<=y1;y++){
+   const float brush=bed.sample(float(y)),cut=air.sample(float(y));
+   if(brush>SDF_BAND&&cut>SDF_BAND)continue;
+   const int py=y>>4;
+   if(py!=lastpy){
+    key=page_key(x>>4,py,z>>4);idx=w.pages_by_key.get(key);
+    const int pending=idx<0?planned.get(key):-1;
+    present=idx>=0||pending>=0;reference=idx>=0?idx:-1-pending;lastpy=py;
+    if(idx<0&&!sampled){h=w.edit_height(x,z);sampled=true;}
+   }
+   const V3 p={float(x),float(y),float(z)};
+   const int j=(x&15)+16*((z&15)+16*(y&15));
+   float old=idx<0?w.base(p,h):float(w.pages[idx].d[j])/SDF_SCALE;
+   if(idx<0&&present)old=float(quant(old))/SDF_SCALE;
+   // Ease the signed field, including overlap with the approach, rather
+   // than making the slope depend on the eight metres of headroom.
+   float value=mx(mn(old,brush),-cut);
+   if(weight<1)value=old+weight*(value-old);
+   if(y<=3)value=old;
+   if(y<=1||y>=255)value=mx(value,0.f);
+   const i16 q=quant(value);
+   const bool repaint=brush<=0&&q<=0&&y>3&&(!present||(idx<0?w.base_material(p,h):w.pages[idx].mat[j])!=1);
+   if(q==quant(old)&&!repaint)continue;
+   if(!present){
+    if(w.pages.n+new_keys.n>=page_limit)return false;
+    const int at=new_keys.push(key);planned.put(key,at);if(tr_oom)return false;
+    present=true;reference=-1-at;
+   }
+   if(w.edit_writes)w.edit_writes->sample(x,y,z);
+   staged.push({reference,u16(j),q,u8(brush<=0)});if(tr_oom)return false;
+  }
+ }
+ return true;
+}
 bool World::edit(V3 a,V3 b,float radius,int shape,bool add,u8 material,V3&lo,V3&hi,int&changes,float depth,float clearance,float shoulder,u32 *removed_samples,const float *curve,int curve_count,int curve_index,bool paid_sample){
+ // A verge has a hard end at the surveyed lip. Its other three sides
+ // fade identically to a freestanding pad. Leave the road to its owner.
+ const bool verge=shape==10;
+ const bool blend_bank=shape==9||verge;
+ if(blend_bank)shape=7;
  if(removed_samples)zero_bytes(removed_samples,16*sizeof(u32));
  changes=0;radius=clampf(radius,0.5f,64.f);
  lo={mx(0,mn(a.x,b.x)-radius-SDF_BAND-1),mx(0,mn(a.y,b.y)-radius-SDF_BAND-1),mx(0,mn(a.z,b.z)-radius-SDF_BAND-1)};
@@ -1080,23 +1149,33 @@ bool World::edit(V3 a,V3 b,float radius,int shape,bool add,u8 material,V3&lo,V3&
  }else{
  // Stage references and values before changing authoritative pages. Virtual
  // page admission preserves the old first-touch quantization/repaint behavior.
- struct EditSample {i32 page;u16 sample;i16 density;u8 flags;};
  List<EditSample> staged;List<u32> new_keys;Map planned;
  auto discard=[&](){staged.release();new_keys.release();planned.release();};
+ if(blend_bank){
+  if(!add||material!=1||!stage_bank(*this,a,b,radius,depth,clearance,shoulder,verge,lo,hi,page_limit,staged,new_keys,planned)){
+   discard();return false;
+  }
+ }else{
  int x0=fl(lo.x),x1=fl(hi.x),y0=fl(lo.y),y1=fl(hi.y),z0=fl(lo.z),z1=fl(hi.z);
  const bool point_sphere=edit_height_cache&&shape==0&&a.x==b.x&&a.y==b.y&&a.z==b.z;
  for(int z=z0;z<=z1;z++)for(int x=x0;x<=x1;x++){
-  float h=edit_height(x,z);int lastpy=-1,idx=-1,reference=0;bool present=false;u32 key=0;
+  int lastpy=-1,idx=-1,reference=0;bool present=false;u32 key=0;
   float arch_floor=shape==8?a.y+(b.y-a.y)*clampf(dot(V3{float(x)-a.x,0,float(z)-a.z},arch_axis)*arch_inverse,0,1)-depth:0;
   const bool graded=shape==2||(shape>=5&&shape<=7),rectangular=shape==5||shape==7,level_caps=shape==6||shape==7;
   const bool fast_road=graded&&generation_road_columns;
-  if(fast_road)++generation_road_columns_count;
   RoadBedColumn bed{},air{},paving{};
-  if(fast_road){
+  if(graded){
+   if(fast_road)++generation_road_columns_count;
    bed=road_bed_column(float(x),float(z),a,b,radius,depth,shoulder,curve,curve_count,curve_index,0,false,rectangular,level_caps);
+   // Both the fill and air stamp have this same horizontal cutoff.
+   // No sample can reach the density band, so skip height, paving and Y.
+   if(bed.edge-bed.shoulder>SDF_BAND)continue;
+  }
+  if(fast_road){
    if(clearance>0)air=road_bed_column(float(x),float(z),a+V3{0,clearance,0},b+V3{0,clearance,0},radius,clearance,shoulder,curve,curve_count,curve_index,clearance,true,rectangular,level_caps,rectangular&&!add);
    if(material==4)paving=road_bed_column(float(x),float(z),a,b,radius,mn(depth,1.5f),0,curve,curve_count,curve_index,0,false,rectangular,level_caps);
   }
+  const float h=edit_height(x,z);
   for(int y=y0;y<=y1;y++){
    V3 p={float(x),float(y),float(z)};float brush=fast_road?bed.sample(float(y)):graded?road_bed_field(p,a,b,radius,depth,shoulder,curve,curve_count,curve_index,0,false,rectangular,level_caps):(shape==1?box_distance(p,b,radius):(point_sphere?length(p-a)-radius:capsule(p,a,b,radius)));
    if(shape==8)brush=mx(brush,arch_floor-p.y);
@@ -1133,6 +1212,7 @@ bool World::edit(V3 a,V3 b,float radius,int shape,bool add,u8 material,V3&lo,V3&
    if(edit_writes)edit_writes->sample(x,y,z);
    staged.push({reference,u16(j),q,flags});if(tr_oom){discard();return false;}
   }
+ }
  }
  int original_pages=pages.n;
  if(new_keys.n){
@@ -2562,7 +2642,10 @@ void process_request(World&w,const u8*data,int n,Bytes&out){
  }
  else if(cmd==28){
   V3 a=r.vec(),b=r.vec();float width=r.f(),depth=r.f(),clearance=n>=40?r.f():0;u32 material=n>=44?r.u():4;float shoulder=n>=48?r.f():0;V3 axis={b.x-a.x,0,b.z-a.z};float distance=length(axis);
-  u32 profile=n==52?r.u():0;
+  const bool bank=n==56;
+  u32 profile=n==52||bank?r.u():0;
+  const bool verge=bank&&profile==(3|16);
+  if(bank&&(r.u()!=0x4b4e4142u||(!verge&&profile!=3)||material!=1||a.y!=b.y||!(shoulder>0&&shoulder<=8&&clearance>0))){out.p[8]=1;return;}
   bool rectangular=(profile&1)!=0,level_caps=(profile&2)!=0;
   bool arched=(profile&8)!=0;
   if(n==52&&(profile==0||profile>15||((profile&4)&&clearance<=0)||(arched&&(profile!=12||shoulder!=0||width<1.5f||clearance<width||clearance>width*1.75f)))){out.p[8]=1;return;}
@@ -2585,12 +2668,15 @@ void process_request(World&w,const u8*data,int n,Bytes&out){
    const float*c=coefficients+curve_index*4;
    if(ab(a.y-c[3])>.001f||ab(b.y-(c[0]+c[1]+c[2]+c[3]))>.001f){out.p[8]=1;return;}
   }
-  if(!r.good||(n!=36&&n!=40&&n!=44&&n!=48&&!profile&&!curve_count)||(rectangular&&ab(a.y-b.y)>.001f)||material<1||material>4||!(shoulder>=0&&shoulder<=16)||!(clearance>=0&&clearance<=16&&mx(a.y,b.y)+clearance<=250&&width>=.5f&&width<=16.f&&depth>=1.f&&depth<=8.f&&distance>=1.f&&distance<=128.f)||
+  // A level, tagged soil pad may cover an industrial lot. Curved roads,
+  // verges, legacy packets and clearance cuts keep their original limits.
+  const float width_limit=bank&&!verge&&depth==4.f?48.f:16.f;
+  if(!r.good||(n!=36&&n!=40&&n!=44&&n!=48&&!profile&&!curve_count)||(rectangular&&ab(a.y-b.y)>.001f)||material<1||material>4||!(shoulder>=0&&shoulder<=16)||!(clearance>=0&&clearance<=16&&mx(a.y,b.y)+clearance<=250&&width>=.5f&&width<=width_limit&&depth>=1.f&&depth<=8.f&&distance>=1.f&&distance<=128.f)||
      !(a.x>=width+5&&a.x<=WORLD-width-5&&b.x>=width+5&&b.x<=WORLD-width-5&&a.z>=width+5&&a.z<=WORLD-width-5&&b.z>=width+5&&b.z<=WORLD-width-5&&a.y>=depth+4&&a.y<=250&&b.y>=depth+4&&b.y<=250&&ab(b.y-a.y)<=distance*.25f)){out.p[8]=1;return;}
   if(!(a.x>=width+shoulder+5&&a.x<=WORLD-width-shoulder-5&&b.x>=width+shoulder+5&&b.x<=WORLD-width-shoulder-5&&a.z>=width+shoulder+5&&a.z<=WORLD-width-shoulder-5&&b.z>=width+shoulder+5&&b.z<=WORLD-width-shoulder-5)){out.p[8]=1;return;}
   V3 lo,hi;int changes;bool ok;
   if(arched){float lift=clearance-width;ok=w.edit(a+V3{0,lift,0},b+V3{0,lift,0},width,8,false,u8(material),lo,hi,changes,lift);}
-  else ok=w.edit(a,b,width,level_caps?(rectangular?7:6):(rectangular?5:2),(profile&4)==0,u8(material),lo,hi,changes,depth,clearance,shoulder,nullptr,curve_count?coefficients:nullptr,curve_count,curve_index);
+  else ok=w.edit(a,b,width,verge?10:bank?9:level_caps?(rectangular?7:6):(rectangular?5:2),(profile&4)==0,u8(material),lo,hi,changes,depth,clearance,shoulder,nullptr,curve_count?coefficients:nullptr,curve_count,curve_index);
   if(!ok)out.p[8]=2;out.u(w.revision);out.u(changes);out.u(w.pages.n);out.u(w.blocks.n);out.vec(lo);out.vec(hi);
  }
  else if(cmd==3){

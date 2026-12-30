@@ -75,6 +75,8 @@ func runtime(world: Node3D) -> Node3D:
 		var row: Dictionary = definitions[key]
 		sources.append({"collection": world.model(key), "offset": row.offset, "color": row.color, "energy": row.energy, "range": row.range, "shadows": true})
 	sources.append_array(preload("res://addons/structures/pack_registry.gd").light_sources(world))
+	const Places=preload("res://addons/addon_places/runtime/registry.gd")
+	if Places.ENABLED and not Places.append_lights(world,sources):return null
 	var pool: Node3D = ClassDB.instantiate("NativeResidentLights")
 	world.add_child(pool)
 	if not pool.configure(sources, 4): pool.free(); return null

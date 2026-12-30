@@ -20,7 +20,7 @@ class NativeGenerationBuildings : public RefCounted {
     // Creation has no active gameplay/physics. Leave time for progress rendering
     // without throwing away most of each 60 Hz frame after a tiny work slice.
     static constexpr uint64_t OWNER_QUANTUM_US=8000;
-    struct Lot {Ref<Resource> asset;Vector3i origin;int rotation=0,band=0,doors=0;String label;int64_t samples[4]{};uint64_t check_us=0;};
+    struct Lot {Ref<Resource> asset;Vector3i origin;int rotation=0,band=0,doors=0;String label;int64_t samples[5]{};uint64_t check_us=0;};
     std::vector<Lot> lots;
     Ref<RefCounted> core,placement;
     Ref<Thread> worker;
@@ -53,7 +53,7 @@ class NativeGenerationBuildings : public RefCounted {
         stop.store(true);join();
         if(placement.is_valid()&&pending)placement->call("cancel");pending=false;done=true;
         result["ok"]=ok;result["reason"]=reason;result["buildings"]=cursor;result["cells"]=cells;result["definition_cells"]=definition_cells;result["definitions"]=definitions;
-        Array checks;for(const auto &lot:lots){Dictionary row;row["label"]=lot.label;row["foundation"]=lot.samples[0];row["deep_support"]=lot.samples[1];row["clearance"]=lot.samples[2];row["surfaces"]=lot.samples[3];row["microseconds"]=int64_t(lot.check_us);checks.push_back(row);}result["checks"]=checks;
+        Array checks;for(const auto &lot:lots){Dictionary row;row["label"]=lot.label;row["foundation"]=lot.samples[0];row["deep_support"]=lot.samples[1];row["clearance"]=lot.samples[2];row["surfaces"]=lot.samples[3];if(lot.samples[4])row["soil_cover"]=lot.samples[4];row["microseconds"]=int64_t(lot.check_us);checks.push_back(row);}result["checks"]=checks;
         Dictionary profile;profile["clone_us"]=int64_t(clone_us);profile["validation_us"]=int64_t(validation_us);profile["publication_us"]=int64_t(publication_us);profile["max_advance_us"]=int64_t(max_advance_us);profile["total_us"]=int64_t(now()-began);result["profile"]=profile;
     }
     static String contract(const Ref<Resource> &asset,int &band) {
@@ -83,7 +83,8 @@ class NativeGenerationBuildings : public RefCounted {
         for(int i=0;i<points.size();i++){
             const double value=reply.decode_float(20+i*4);
             if(!std::isfinite(value)){rejection="Invalid terrain check";return false;}
-            if((mode<2&&value>=0)||(mode>=2&&value<0)){
+            if(mode==4&&value>=0){rejection=String("Missing soil over buried roof at ")+String(points[i]);return false;}
+            if((mode<2&&value>=0)||((mode==2||mode==3)&&value<0)){
                 rejection=mode==0?String("Unsupported foundation; grade terrain first"):mode==1?String("Fill lacks support through grading depth; choose a lower site"):mode==2?String("Terrain inside building; clear or grade site first"):String("Terrain intersects exposed block surface at ")+String(points[i]);return false;
             }
         }
@@ -96,12 +97,12 @@ class NativeGenerationBuildings : public RefCounted {
             const PackedVector3Array foundation=lot.asset->call("foundation_samples",lot.origin,lot.rotation,lot.band);
             if(foundation.is_empty()){rejection="No foundation probes";break;}
             bool ok=true;
-            for(int mode=0;mode<4&&ok;mode++){
-                const int64_t count=mode<2?foundation.size():mode==2?int64_t(lot.asset->call("clearance_sample_count")):int64_t(lot.asset->call("terrain_surface_sample_count",lot.band));
+            for(int mode=0;mode<5&&ok;mode++){
+                const int64_t count=mode<2?foundation.size():mode==2?int64_t(lot.asset->call("clearance_sample_count")):int64_t(lot.asset->call(mode==4?"terrain_cover_sample_count":"terrain_surface_sample_count",lot.band));
                 if(count<0){rejection="Terrain surface check exceeds bounded probe budget";ok=false;break;}
                 for(int64_t offset=0;offset<count&&ok;offset+=512){
                     const PackedVector3Array points=mode<2?foundation.slice(offset,std::min(offset+512,count)):
-                        PackedVector3Array(lot.asset->call(mode==2?"clearance_samples":"terrain_surface_samples",lot.origin,lot.rotation,offset,512,lot.band));
+                        PackedVector3Array(lot.asset->call(mode==2?"clearance_samples":mode==4?"terrain_cover_samples":"terrain_surface_samples",lot.origin,lot.rotation,offset,512,lot.band));
                     if(points.size()!=std::min<int64_t>(512,count-offset)){rejection="Invalid terrain sample page";ok=false;break;}
                     ok=scan(lot,points,mode,mode==1?std::clamp(lot.origin.y-4,0,8):0);
                 }

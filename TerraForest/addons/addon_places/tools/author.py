@@ -85,6 +85,7 @@ def main():
     build = sub.add_parser("build", help="Verify or regenerate the runtime registry and compact prefabs")
     build.add_argument("--write", action="store_true", help="Write changed generated sources")
     sub.add_parser("show", help="Inspect one entry and its world recipe").add_argument("identity")
+    sub.add_parser("scope", help="Identify changed Places systems and checks for one design").add_argument("identity")
     sub.add_parser("candidate", help="Print the asset fingerprint and a disabled decision template").add_argument("identity")
     sub.add_parser("list", help="List all generations and their runtime recipes")
     # The standalone workshop can author and validate recipes before any
@@ -119,6 +120,10 @@ def main():
                                    capacity.bundled(recipes.ROOT), args.identities)
             print(json.dumps(capacity.preview(result, items), indent=2))
             capacity.require_fit(result)
+            return
+        if args.action == "scope":
+            import scope
+            print(json.dumps(scope.describe(recipes.inputs(rows), args.identity), indent=2))
             return
         if args.action == "candidate":
             items = recipes.inputs(rows)

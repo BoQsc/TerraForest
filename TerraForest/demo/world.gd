@@ -1305,7 +1305,7 @@ func _construction_selection(field: String,value: int) -> void:
 			if value<0 or value>=4: return
 			structure_material=value
 		"appearance":
-			if value<0 or value>8:return
+			if value<0 or value>=ShapeCatalog.APPEARANCES.size():return
 			structure_appearance=value-1
 		"rotation":
 			if value<0 or value>=(4 if structure_prefab_index>=0 else ShapeCatalog.rotation_count(structure_shape)): return
