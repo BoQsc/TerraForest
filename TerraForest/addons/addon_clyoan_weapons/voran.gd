@@ -1,0 +1,168 @@
+# SPDX-License-Identifier: 0BSD
+# Camera-local VORAN. The combat host alone accepts shots and spends cartridges.
+extends Node3D
+
+signal rifle_reload_finished
+signal handgun_event(event:String,details:Dictionary)
+const Flash=preload("res://addons/characters/runtime/muzzle_flash.gd")
+const RATE:=60.
+const SHOT:=124.
+const AIM:=110.
+const DRAW:=.28
+const INSPECT:=1.8
+const current:=9
+var rifle_aiming:=false
+var handgun_empty:=false
+var action_remaining:=0.
+var _parts:RefCounted
+var model:Node3D
+var assembly:Node3D
+var player:AnimationPlayer
+var flash:Node3D
+var _eye:Camera3D
+var _slide:Node3D
+var _bridge:Node3D
+var _closed:Vector3
+var _barrel:Vector3
+var _motion:Animation
+var _pos:int
+var _rot:int
+var _aimed_inverse:Transform3D
+var _draw:=0.
+var _aim:=0.
+var _recoil:=1.
+var _inspect:=0.
+var _elapsed:=0.
+var _clock:=0.
+var reloading:=false
+var _lens:float
+
+func mount(node:Node3D,parts:RefCounted,empty:bool)->void:
+	_parts=parts
+	_eye=get_parent()
+	handgun_empty=empty
+	model=node
+	add_child(model)
+	model.transform=model.get_meta("eye")
+	_lens=model.get_meta("lens")
+	assembly=model.get_node("VORAN_Assembly")
+	player=model.get_node("AnimationPlayer")
+	player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_motion=player.get_animation("Motion")
+	_pos=_motion.find_track("VORAN_Assembly",Animation.TYPE_POSITION_3D)
+	_rot=_motion.find_track("VORAN_Assembly",Animation.TYPE_ROTATION_3D)
+	_aimed_inverse=_frame(AIM).affine_inverse()
+	_slide=assembly.get_node("Pistol/Body/Slide")
+	_bridge=_slide.get_node("Bridge")
+	_closed=_slide.position
+	_barrel=_bridge.position
+	flash=Flash.new()
+	flash.position=model.get_meta("muzzle")
+	flash.rotation.y=PI
+	assembly.add_child(flash)
+	# Keep the muzzle pulse off the near hand's specular highlight.
+	flash.lamp.omni_attenuation=.7
+	flash.lamp.omni_range=.64
+	_parts.replace_arms(self)
+	player.play("Motion")
+	action_remaining=DRAW
+	_process(0.)
+
+func unmount()->void:
+	set_process(false)
+	hide()
+	if _parts and _parts.source:_parts.replace_arms(null)
+	_parts=null
+
+func _frame(n:float)->Transform3D:
+	return Transform3D(Basis(_motion.rotation_track_interpolate(_rot,n/RATE)),_motion.position_track_interpolate(_pos,n/RATE))
+
+func handgun_action(action:String)->bool:
+	if action!="inspect" or action_remaining>0. or reloading:return false
+	_inspect=INSPECT
+	action_remaining=INSPECT
+	return true
+
+func rifle_action(action:String)->bool:
+	if reloading or action_remaining>0.:return false
+	if action=="Reload":
+		reloading=true
+		_elapsed=0.
+		_recoil=1.
+		action_remaining=player.get_animation("Reload").length
+		# Reset the index tracks, which are deliberately absent in the magazine take.
+		player.seek(0.,true)
+		player.play("Reload")
+		player.seek(0.,true)
+		return true
+	if action not in ["Fire","HipFire"]:return false
+	_recoil=0.
+	_pose()
+	return true
+
+func flash_handgun()->void:
+	flash.fire()
+	handgun_event.emit("case_eject",{})
+
+func cancel_rifle_reload()->void:
+	if not reloading:return
+	reloading=false
+	action_remaining=0.
+	_elapsed=0.
+	player.seek(0.,true)
+	player.play("Motion")
+	_pose()
+
+func _process(dt:float)->void:
+	_clock+=dt
+	_draw=minf(DRAW,_draw+dt)
+	_inspect=maxf(0.,_inspect-dt)
+	action_remaining=maxf(0.,action_remaining-dt)
+	_aim=move_toward(_aim,1. if rifle_aiming and not reloading and _inspect<=0. else 0.,dt*3.8)
+	_recoil=minf(1.,_recoil+dt)
+	if reloading:
+		var old:=_elapsed*RATE
+		_elapsed+=dt
+		var frame:=_elapsed*RATE
+		if old<51. and frame>=51.:handgun_event.emit("magazine_out",{})
+		if old<133. and frame>=133.:handgun_event.emit("magazine_seated",{})
+		if handgun_empty and old<154. and frame>=154.:handgun_event.emit("slide_release",{})
+		if action_remaining<.00001:
+			cancel_rifle_reload()
+			rifle_reload_finished.emit()
+	_pose()
+
+func _pose()->void:
+	var focus:=smoothstep(0.,1.,_aim)
+	var lens:=lerpf(_lens,29.8,focus)
+	if reloading:
+		player.seek(_elapsed,true)
+		var n:=_elapsed*RATE
+		var raised:=smoothstep(19.,69.,n)*(1.-smoothstep(166.,222.,n))
+		lens=lerpf(lens,40.,raised)
+		if _aim>0.:assembly.transform=assembly.transform.interpolate_with(_frame(AIM),focus)
+	else:
+		var n:=lerpf(0.,AIM,_aim)
+		if _recoil<.33:
+			# One confirmed shot samples only the first kick. Apply its relative
+			# motion around the grip so hip shots never jump to the sight line.
+			player.seek(SHOT/RATE+_recoil,true)
+			assembly.transform=_frame(n)*_aimed_inverse*assembly.transform
+		else:
+			player.seek(n/RATE,true)
+	if handgun_empty or reloading:
+		var lock:=1. if handgun_empty else 0.
+		if reloading:lock*=1.-smoothstep(151.,155.,_elapsed*RATE)
+		else:lock*=smoothstep(0.,.04,_recoil)
+		var travel:=maxf(_slide.position.z-_closed.z if not reloading else 0.,.01484*lock)
+		_slide.position=_closed+Vector3.BACK*travel
+		_bridge.position=_barrel+Vector3(0.,-.113,-1.)*travel
+	# Match the review lens in camera space without changing the saved world FOV.
+	var zoom:=tan(deg_to_rad(_eye.fov)*.5)/tan(deg_to_rad(lens)*.5)
+	var lower:=1.-smoothstep(0.,DRAW,_draw)
+	var look:=smoothstep(0.,.42,_inspect)*smoothstep(0.,.45,INSPECT-_inspect)
+	var drift:=sin(_clock*2.15)*.0018*(1.-focus) if not reloading else 0.
+	var grip:Vector3=model.transform*assembly.position
+	var turn:=Basis.from_euler(Vector3(-.32*lower+.14*look,.55*look,-.48*look))
+	var offset:=Vector3(-.04*look,drift-.25*lower+.035*look,.03*look)
+	transform=Transform3D(Basis.from_scale(Vector3(zoom,zoom,1.)),Vector3.ZERO)*Transform3D(turn,grip-turn*grip+offset)

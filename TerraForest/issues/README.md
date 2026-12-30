@@ -1,4 +1,4 @@
-The [KORVEN and VORAN reloads](ranged-hand-rig/README.md#reload-trials) were approved for authoring on 2026-12-31. Both magazine changes return to the fitted grip. Review the pistol palm, rifle wrist, full-body motion and cost before enabling either in play.
+The [KORVEN and VORAN reloads](ranged-hand-rig/README.md#reload-trials) were approved for authoring on 2026-12-31. [VORAN in a saved world](ranged-hand-rig/README.md#voran-in-a-saved-world) documents the first-person Survivor default, saved opt-out and approved GPU increase. KORVEN and full-body motion remain open.
 
 The [VORAN animation](ranged-hand-rig/README.md#voran-motion) keeps the [fitted grip](ranged-hand-rig/README.md#voran-skin-detail) at rest. The right index approaches, squeezes and releases the trigger for three shots. Both hands cleared the pistol and each other at 301 samples. Review the small contact gap, thumb highlight, rear lip and gameplay cost before player use.
 

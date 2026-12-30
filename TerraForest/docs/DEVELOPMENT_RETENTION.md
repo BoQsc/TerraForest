@@ -59,6 +59,21 @@ No saves, exports, cleanup or native build. Preserve the contact receipts
 through the integration decision. Apply normal receipt-owned archival
 after review. The one-time allowance is local to these checks.
 
+## VORAN in a saved world
+
+The maintainer approved 16 MiB across all attempts under
+`reports/voran_game` and 12 MiB of temporary packaging space under
+`.build/voran_game` on 2026-12-31. The [launcher](../authoring/ranged_weapons/check_game.py)
+admits each check before it starts and allocates no new world or export.
+It counts other funded work separately and leaves shared limits unchanged.
+Allow 2,200 KiB for four JPEGs and logs in the world replay, 400 KiB for
+each other run. The temporary package is promoted only after a standalone
+reopen and dependency check. The launcher owns the staged file and
+removes a rejected output after the child exits. Each run pins its own
+logs, images, timings and manifest for comparison. After review, archive
+only receipt-listed members, verify their recovery and retain the two
+latest ordinary runs. Player saves and unrelated results are excluded.
+
 ## Weapon reload studies
 
 The two approved reload studies share one 32 MiB authoring allowance

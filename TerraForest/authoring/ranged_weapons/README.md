@@ -1,17 +1,17 @@
 # Clyoan weapons · First-person motion study
 
-This is an isolated authoring experiment. It does not register inventory items,
-change a player view, bind inputs, replace the PX9 or launch a world. Godot
-reads the original game models into memory. See [the intake record](NOTICE.md)
-and [source manifest](clyoan/MANIFEST.csv). The source folder is excluded from
-the editor scan.
+This folder contains the authoring sources. The separate [Clyoan weapons
+addon](../../addons/addon_clyoan_weapons/README.md) consumes a published
+VORAN scene. The standalone motion studies stay independent of gameplay.
+See [the intake record](NOTICE.md) and [source manifest](clyoan/MANIFEST.csv).
+The source folder is excluded from the editor scan.
 
 ## Weapon hands
 
 The [source catalog](weapon_hands.json) pairs each weapon with its two
 fitted hand surfaces. Keep the pair, grip offsets, materials and any
 weapon-specific animation together when preparing the separate
-[weapons addon](../../docs/PLAYER_VIEWS.md#planned-deprecations).
+[weapons addon](../../addons/addon_clyoan_weapons/README.md).
 The [survivor](../lab_survivor/survivor.glb) supplies the base anatomy and
 skin. Its empty hands, tool grips and body clips stay in the character.
 
@@ -48,7 +48,9 @@ weapon playback and restore the character's own presentation. A missing
 or incompatible pair leaves the existing equipment view in charge. The
 host keeps inventory, ammunition and action timing. See the [provider
 contract](../../docs/PLAYER_VIEWS.md) and [normal activation checks](../../docs/ADDON_WORKFLOW.md#normal-addon-activation).
-No game provider reads this catalog yet.
+The [VORAN publisher](bake_pistol.gd) uses this catalog at build time
+and adds a silent copy of the reload keys. Both clips run on the same
+two skeletons. KORVEN remains an authoring study.
 
 ## Reload trials
 
