@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 """Check the lab survivor's encoded open hands before publication."""
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -11,7 +12,23 @@ DIGIT = 241
 NAMES = ("index", "middle", "ring", "little", "thumb")
 
 
+def construction(data):
+    """The procedural baker addresses the untouched, wrist-local construction mesh."""
+    size = struct.unpack_from("<I", data, 12)[0]
+    doc = json.loads(data[20:20 + size])
+    info = doc.get("extras", {}).get("terraForest")
+    if info is None:
+        return data
+    view = doc["bufferViews"][info["construction"]]
+    start = 28 + size + view["byteOffset"]
+    source = data[start:start + view["byteLength"]]
+    if hashlib.sha256(source).hexdigest() != info["constructionSHA256"]:
+        raise ValueError("Corrupt survivor construction data")
+    return source
+
+
 def read_hands(data):
+    data = construction(data)
     size = struct.unpack_from("<I", data, 12)[0]
     doc = json.loads(data[20:20 + size])
 

@@ -1389,7 +1389,7 @@ def encode(png,hand_png):
 
 
 def embedded(image):
-    source=TARGET.read_bytes()
+    source=check_hands.construction(TARGET.read_bytes())
     size=struct.unpack_from("<I",source,12)[0]
     doc=json.loads(source[20:20+size])
     view=doc["bufferViews"][doc["images"][image]["bufferView"]]
@@ -1414,8 +1414,13 @@ def main():
     check_hands.validate(output)
     print(len(parts),"joint meshes (including grip)",sum(len(p.faces) for p in parts.values()),
           "triangles",len(output),"bytes",sha256(output).hexdigest())
-    if TARGET.exists() and TARGET.read_bytes()==output:
-        return
+    if TARGET.exists():
+        saved=TARGET.read_bytes()
+        construction=check_hands.construction(saved)
+        if construction==output:
+            return
+        if construction!=saved:
+            raise SystemExit("Construction mesh changed. Refusing to overwrite the rigged survivor. See README.md.")
     if args.check:
         raise SystemExit("Rebuild survivor.glb")
     sys.path.insert(0,str(ROOT/"tools"))

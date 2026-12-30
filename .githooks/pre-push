@@ -1,0 +1,4 @@
+#!/bin/sh
+# SPDX-License-Identifier: 0BSD
+# core.hooksPath also redirects Git LFS's upload hook.
+exec git lfs pre-push "$@"

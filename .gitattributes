@@ -3,3 +3,5 @@
 * -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 # Validation logs are retained verbatim, including the engine's trailing blanks.
 *.log -whitespace
+# The fitted Survivor authoring source exceeds GitHub's regular blob limit.
+TerraForest/authoring/lab_survivor/survivor.glb filter=lfs diff=lfs merge=lfs -text

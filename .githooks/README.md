@@ -18,3 +18,9 @@ new resources before committing them.
 
 Git does not activate cloned hooks automatically. Run the command above in each
 new checkout. Explicitly bypassing hooks also bypasses this safeguard.
+
+## Large authoring assets
+
+Install Git LFS before working on the [Survivor source](../TerraForest/authoring/lab_survivor/README.md).
+With this hooks directory enabled, the pre-push hook uploads referenced LFS
+objects before Git updates the remote branch.
