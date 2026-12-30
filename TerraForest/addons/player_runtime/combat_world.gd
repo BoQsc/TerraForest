@@ -4,6 +4,8 @@ signal firearm_impact(target:Dictionary)
 var sound_stage:Node
 var pistol_trial=preload("res://addons/player_runtime/pistol_trial.gd").new()
 var pistol_reticle:Control
+const WEAPON_ADDON:="res://addons/addon_clyoan_weapons/selection.gd"
+var weapon_addon:RefCounted
 var sever_random:=RandomNumberGenerator.new()
 const Barrel=preload("res://addons/player_runtime/combat_barrel.gd")
 const Durability=preload("res://addons/player_runtime/durability_catalog.gd")
@@ -69,6 +71,11 @@ func prepare(host:Node)->bool:
 	if game.temporary_world or ProjectSettings.get_setting("terraforest/offscreen_session",false):
 		chain_settings_path=""
 	load_chain_setting()
+	if ResourceLoader.exists(WEAPON_ADDON):
+		var script:=load(WEAPON_ADDON) as Script
+		if script and script.can_instantiate():
+			weapon_addon=script.new()
+			weapon_addon.prepare(self,game.player_view.selection.settings_path)
 	pistol_trial.load_settings();sever_random.randomize()
 	pistol_reticle=preload("res://addons/player_runtime/pistol_crosshair.gd").new()
 	game.player_hud.add_child(pistol_reticle)
@@ -103,6 +110,7 @@ func restore(bytes:PackedByteArray)->bool:
 	if integrity_toggle!=null:integrity_toggle.set_pressed_no_signal(state.integrity_enabled())
 	return true
 func add_pistol_controls(menu:CanvasLayer,parent:Node)->void:
+	if weapon_addon:weapon_addon.add_control(menu.pages.get("Addons",parent))
 	pistol_trial.add_controls(menu,parent)
 func add_controls(menu:CanvasLayer,parent:Node)->void:
 	var chains:=CheckButton.new()
@@ -166,12 +174,22 @@ func set_integrity(enabled:bool)->void:
 	if enabled:integrity.changed(AABB(game.player.global_position-Vector3.ONE,Vector3.ONE*2))
 func active()->bool:
 	return game!=null and game.terrain.world_ready and not game.loading_active and not game.shutdown_requested and game.app_focused and not game.session_menu.visible_ui() and not game.player_hud.inventory_open and not game.storage.opened and not game.benchmark_enabled
+func mounted_weapon()->bool:
+	return weapon_addon!=null and is_instance_valid(weapon_addon.view) and weapon_addon.available()
+
+func weapon_view()->Node:
+	if weapon_addon and is_instance_valid(weapon_addon.view):return weapon_addon.view
+	return game.tool_view.human
+
 func can_use()->bool:
-	return active() and not game.session_menu.developer and not game.world_vehicle.driving and not game.player_view.entry.blocks_actions() and action_input_owned.is_valid() and action_input_owned.call() and game._model_edit_available(true)
+	if not active() or game.session_menu.developer or game.world_vehicle.driving or game.player_view.entry.blocks_actions():return false
+	if not action_input_owned.is_valid() or not action_input_owned.call():return false
+	if mounted_weapon():return game._on_foot_available(true)
+	return game._model_edit_available(true)
 func handle_input(event:InputEvent)->bool:
 	if game.equipped_tool in WEAPONS:
 		if game.equipped_tool==9 and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_I:
-			if can_use():game.tool_view.human.handgun_action("inspect")
+			if can_use():weapon_view().handgun_action("inspect")
 			return true
 		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_R:reload();return true
 		if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
@@ -192,14 +210,15 @@ func fire()->bool:
 	if game.get("motion_driver")!=null:return _request_session_shot()
 	var weapon:int=game.equipped_tool
 	if not can_use() or weapon not in WEAPONS or reload_slot>=0 or timer+.000001<next_shot or projectiles.size()>=PROJECTILE_LIMIT:return false
-	var human:Node=game.tool_view.human
+	var human:=weapon_view()
 	if human.current!=weapon or human.action_remaining>0:return false
 	if state.get_rounds(weapon)<=0:
 		next_shot=timer+.4
 		if weapon!=9 or rounds_in_bag(9)>0:reload()
 		return false
-	var origin:Vector3=game.camera.global_position
-	var direction:Vector3=-game.camera.global_basis.z
+	var eye:Camera3D=game.character_driver.view if mounted_weapon() else game.camera
+	var origin:Vector3=eye.global_position
+	var direction:Vector3=-eye.global_basis.z
 	if weapon==8:
 		var spread:=tan(deg_to_rad(.25 if human.rifle_aiming else 1.15))
 		var radius:=sqrt(shot_random.randf())*spread;var angle:=shot_random.randf()*TAU
@@ -211,7 +230,7 @@ func fire()->bool:
 	game.zombies.hear_noise(origin,64);_shot_sound(origin,weapon)
 	return true
 func _local_fire_feedback(weapon:int)->void:
-	var human:Node=game.tool_view.human
+	var human:=weapon_view()
 	if weapon==9:human.handgun_empty=displayed_count(weapon)==0
 	human.rifle_action("Fire" if human.rifle_aiming else "HipFire")
 	if weapon==9:
@@ -310,7 +329,7 @@ func reload()->bool:
 	if not can_use() or weapon not in WEAPONS or reload_slot>=0 or displayed_count(weapon)>=int(WEAPONS[weapon].get("capacity",30)):return false
 	reload_revision=game.player_hud.inventory.snapshot().revision
 	if rounds_in_bag(weapon)<=0:game._show_lake_notice("No matching cartridges · craft or find ammunition");return false
-	if not game.tool_view.human.rifle_action("Reload"):return false
+	if not weapon_view().rifle_action("Reload"):return false
 	reload_slot=game.player_hud.active_slot;reload_epoch=game.terrain.epoch;reload_weapon=weapon
 	if session_reload_pose.is_valid():session_reload_pose.call(reload_slot,weapon,reload_revision,true)
 	if weapon!=9 and is_instance_valid(sound_stage):sound_stage.reload_action(false)
@@ -330,14 +349,14 @@ func finish_reload()->void:
 	if count>0 and inventory.consume_items(PackedInt64Array([WEAPONS[reload_weapon].ammo,count]),inventory.snapshot().revision).ok:
 		state.load_rounds(count,reload_weapon);
 		if reload_weapon!=9 and is_instance_valid(sound_stage):sound_stage.reload_action(true)
-		if reload_weapon==9:game.tool_view.human.handgun_empty=false
+		if reload_weapon==9:weapon_view().handgun_empty=false
 		game.terrain.changed_since_save=true;game.player_hud.refresh()
 	reload_slot=-1;reload_weapon=-1
 func cancel_reload(interrupted:bool=true)->void:
 	if interrupted and reload_slot>=0 and session_reload_pose.is_valid():
 		session_reload_pose.call(reload_slot,reload_weapon,reload_revision,false)
 	reload_slot=-1;reload_weapon=-1
-	if game!=null:game.tool_view.human.cancel_rifle_reload()
+	if game!=null:weapon_view().cancel_rifle_reload()
 func launch(origin:Vector3,direction:Vector3,weapon:int=RIFLE)->bool:
 	if weapon not in WEAPONS or not origin.is_finite() or not direction.is_finite() or direction.length_squared()<.9 or projectiles.size()>=PROJECTILE_LIMIT:return false
 	var tracer:=MeshInstance3D.new();var mesh:=BoxMesh.new();mesh.size=Vector3(.018,.018,.6);tracer.mesh=mesh
@@ -682,15 +701,16 @@ func _physics_process(delta:float)->void:
 		restored_support_pending=true
 	if pistol_reticle!=null and pistol_reticle.baseline==null and game.help.get_parent()!=null:
 		pistol_reticle.baseline=game.help.get_parent().get_node_or_null("Crosshair")
+	if weapon_addon and (game.equipped_tool==9 or weapon_addon.view):weapon_addon.sync()
+	var human:=weapon_view()
 	var running:=active();effects.step(delta,running)
-	if pistol_reticle!=null:pistol_reticle.update_state(delta,game.equipped_tool==9 and pistol_trial.values.crosshair and not game.player_view.active and can_use(),game.tool_view.human.rifle_aiming,Vector2(game.player.velocity.x,game.player.velocity.z).length(),not game.world_vehicle.driving)
+	if pistol_reticle!=null:pistol_reticle.update_state(delta,game.equipped_tool==9 and pistol_trial.values.crosshair and not game.player_view.active and can_use(),human.rifle_aiming,Vector2(game.player.velocity.x,game.player.velocity.z).length(),not game.world_vehicle.driving)
 	if ammo_label!=null:ammo_label.visible=running and game.equipped_tool in WEAPONS
-	game.tool_view.human.rifle_aiming=can_use() and game.equipped_tool in WEAPONS and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	human.rifle_aiming=game.equipped_tool in WEAPONS and can_use() and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	if reload_slot>=0 and (not can_use() or game.equipped_tool!=reload_weapon or game.player_hud.active_slot!=reload_slot):cancel_reload()
 	if not running:return
 	_step_simulation(delta)
 	if game.equipped_tool==9:
-		var human:Node=game.tool_view.human
 		human.handgun_empty=state.get_rounds(9)==0
 		# Finish last-shot recoil, then reload without requiring another click.
 		# Throttle empty-reserve checks and never play a dry-fire action.
@@ -743,7 +763,8 @@ func _update_label()->void:
 	var item: int = game.equipped_tool
 	ammo_label.visible = item in WEAPONS and not game.player_hud.inventory_open and not game.session_menu.visible_ui()
 	if ammo_label.visible:
-		ammo_label.present_ammunition(WEAPONS[item].title, displayed_count(item), int(WEAPONS[item].get("capacity",30)), rounds_in_bag(), reload_slot >= 0)
+		var title:String="VORAN" if mounted_weapon() else WEAPONS[item].title
+		ammo_label.present_ammunition(title, displayed_count(item), int(WEAPONS[item].get("capacity",30)), rounds_in_bag(), reload_slot >= 0)
 
 func recover_ignited_barrels()->void:
 	for id:int in barrels.get_ids(true):

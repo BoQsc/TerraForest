@@ -2,9 +2,119 @@
 
 **KORVEN and VORAN firing and magazine changes approved for authoring.**
 Updated 2026-12-31. The latest standalone reloads pass sampled clearance.
-Full-body motion, trigger contact and gameplay cost remain open. An
+VORAN is now the default pistol with Survivor in first person. KORVEN
+trigger contact, full-body motion and rifle gameplay cost remain open. An
 earlier KORVEN grip cleared the weapon while the support thumb passed
 through the index finger during pickup. Those rejected views remain below.
+
+## VORAN in a saved world
+
+The [Clyoan addon](../../addons/addon_clyoan_weapons/README.md) supplies
+first-person hands and the VORAN pistol for the existing item 9. The
+authoring approval below covers the fitted pair and magazine take.
+The world uses the same data with the active camera and environment.
+
+Two unmodified replays in Hidden Haven reproduced the input gate for
+Survivor. [First](../../reports/voran_game/20261230T222608738287Z/run.json)
+and [second](../../reports/voran_game/20261230T222710820101Z/run.json)
+then switched to Original and checked three shots and one reload.
+[The initial in-game run](../../reports/voran_game/20261230T223021044616Z/run.json)
+completed those actions. Its whole viewport included first-use rendering
+and world work. The dedicated hand pass below separates those costs.
+The [first controls check](../../reports/voran_game/20261230T223145362787Z/console.log)
+passed its gameplay checks but failed all four screenshot size bounds.
+
+[First foreground comparison](../../reports/voran_game/20261230T223436921716Z/console.log)
+and [rigid part batching](../../reports/voran_game/20261230T224135040016Z/console.log)
+use a saved world, 360 fixed ticks, 120 measured frames, three shots and one
+reload per pass. The second version groups the pistol's 31 rigid meshes
+into six moving parts while retaining two skinned hands. The active
+foreground pass uses the detailed-shadow setting. Scene-wide memory
+includes asynchronous loading, so its deltas cannot isolate allocations
+in the presentation script.
+
+| Per run | Original PX9 | Batched VORAN |
+| --- | ---: | ---: |
+| Animation CPU, 360 ticks | 138.71–144.76 ms | 12.33–12.40 ms |
+| Foreground GPU per frame | 1.226–1.285 ms | 1.430–1.450 ms |
+| Foreground rendering CPU, 120 frames | 89.42–103.95 ms | 80.89–91.28 ms |
+| Draw calls, 120 frames | 2,630–2,634 | 959 |
+| Primitives, 120 frames | 2,561,688–2,561,696 | 2,120,808 |
+| Scene object delta | +289–984 | +51–291 |
+| Additional peak static memory in scene | 24.9–33.7 MiB | 0.83–19.3 MiB |
+
+The whole comparison process peaked at 2,792,828,928 bytes of working
+set. Before batching VORAN used 3,823 draws and 1.49–1.55 ms GPU per
+frame. The remaining GPU increase against PX9 exceeds the repeated
+control variation. Keep the saved switch available for comparison.
+KORVEN, third-person body poses, remote animation and final visual
+acceptance remain separate work.
+
+The [original belt](../../reports/voran_game/20261230T224351660444Z/idle.jpg)
+still said PX9 and the [first flash](../../reports/voran_game/20261230T224351660444Z/fire.jpg)
+overexposed the rear hand. The [revised replay](../../reports/voran_game/20261230T224629864488Z/run.json)
+passed 53 checks in a read-only Hidden Haven session. The scoped camera
+and HUD changes preserve the PX9 inventory ID and cartridge type.
+
+| Equipped | Held aim | Confirmed shot | Reload |
+| --- | --- | --- | --- |
+| [Fitted pair and belt](../../reports/voran_game/20261230T224629864488Z/idle.jpg) | [Centred sights](../../reports/voran_game/20261230T224629864488Z/aim.jpg) | [Softened hand highlight](../../reports/voran_game/20261230T224629864488Z/fire.jpg) | [Magazine approach](../../reports/voran_game/20261230T224629864488Z/reload.jpg) |
+
+The [real-time follow-up](../../reports/voran_game/20261230T224915426022Z/run.json)
+passed 57 checks. With the normal combat and animation clocks running,
+a held trigger produced three accepted shots. Four rounds from reserve
+topped the magazine back up to 15. The read-only save digest was unchanged.
+All captures are game-rendered frames from the protected replay.
+
+The [follow-up cost check](../../reports/voran_game/20261230T224656082029Z/run.json)
+passed its 27 workload checks on the private desktop. PX9 took
+135.61–136.49 ms of animation CPU and 1.200–1.216 ms GPU per frame.
+VORAN took 11.96–12.05 ms and 1.419–1.432 ms respectively. On 2026-12-31
+the maintainer explicitly accepted this approximately 0.22 ms per frame
+GPU increase for full-detail first-person VORAN and approved enabling
+it by default with Survivor. Keep explicit opt-outs and the Original
+player's PX9. Repeat `gates --isolated-render` after material changes.
+This exception does not extend to other weapons or camera modes.
+
+The [default replay](../../reports/voran_game/20261230T225617093306Z/run.json)
+passed 66 checks in Hidden Haven. VORAN appeared without a toggle change.
+Explicit off and on settings survived a settings reload. Both the shared
+Survivor and the earlier arm roots used the same fitted pair. Held fire,
+aim, reload, cancellation and switching back to Original passed. The save
+digest stayed unchanged. The [repeat cost comparison](../../reports/voran_game/20261230T225723598917Z/run.json)
+passed 29 checks. Median foreground GPU time was 1.320 ms per frame for
+PX9 and 1.547 ms for VORAN. VORAN used 12.85–12.95 ms of animation CPU
+per 360 ticks, 959 draws and 2,120,808 primitives per 120 frames.
+
+A temporary resource pack exercised the published player from `c69b6bb9`
+in the working world. The [first pack](../../reports/voran_game/20261230T230231993373Z/console.log)
+mixed earlier infected scripts with the newer zombie runtime and failed
+to load. Keeping those scripts together and replacing only the player
+scripts allowed the [published player](../../reports/voran_game/20261230T230537856314Z/run.json)
+to pass 63 checks. Its [equip notice](../../reports/voran_game/20261230T230537856314Z/idle.jpg)
+still said PX9 after switching from Original. The camera became current
+one tick after equip. Mounting VORAN now updates a pending PX9 hint
+without overwriting unrelated notices.
+
+With a check for the equip notice, the [published player](../../reports/voran_game/20261230T230812929885Z/run.json)
+passed 64 checks and the [shared Survivor](../../reports/voran_game/20261230T230817295766Z/run.json)
+passed 67. Both replays fired three shots in real time, reloaded to 15
+rounds and left Hidden Haven unchanged. The [published player view](../../reports/voran_game/20261230T230812929885Z/idle.jpg)
+and [shared Survivor view](../../reports/voran_game/20261230T230817295766Z/idle.jpg)
+show the same VORAN hint, belt slot and ammunition counter. The published
+player check covered the player scripts listed in its receipt in the
+same working world. A standalone export was outside this check.
+
+[Universal drops](../../reports/voran_game/20261230T223550185051Z/console.log)
+passed 1,287 checks and [physical drops](../../reports/voran_game/20261230T223731471543Z/console.log)
+passed 198. [Headless G input](../../reports/voran_game/20261230T224515703803Z/console.log)
+failed with mouse mode 0. [Isolated G input](../../reports/voran_game/20261230T224616940586Z/console.log)
+passed all 33 checks. Run `drop_key_standard --isolated-render` for that
+regression. The [first bake](../../reports/voran_game/20261230T222703044059Z/console.log)
+failed to parse. The [current publisher](../../reports/voran_game/20261230T223704341167Z/run.json)
+verified both clips, both magazines and a self-contained eight-mesh scene.
+The authoring package and the actual gameplay test remain separate from
+a release export and an attended Last World launch.
 
 ## Images
 
@@ -12,7 +122,8 @@ through the index finger during pickup. Those rejected views remain below.
 
 **Approved for commit and push, 2026-12-31.** The two [authoring scenes](../../authoring/ranged_weapons/README.md#reload-trials)
 sit beside the approved firing sequences. VORAN uses the `b196571e`
-snapshot. Neither reload is selected in the weapon catalog or in play.
+snapshot. The authoring catalog keeps the firing takes. The VORAN addon
+now includes a silent copy of the reload keys with gameplay audio.
 Both four-second loops show the old magazine dropping, the support hand
 bringing a second magazine up from below the camera, the seating tap and
 the return to the original grip. They use the existing handling sounds.

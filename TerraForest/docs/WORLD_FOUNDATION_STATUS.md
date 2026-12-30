@@ -386,9 +386,13 @@ basic lab abilities, the weapon trial and the later zombie replacement.
 The pistol and zombie still need independent implementations before
 they can switch or be removed.
 
-The [Clyoan weapon study](../authoring/ranged_weapons/README.md) keeps
-VORAN and KORVEN poses, newly generated CC0 effects and sound outside
-gameplay. The [KORVEN thumb pad](../issues/ranged-hand-rig/README.md#korven-thumb-pad)
+The [Clyoan addon](../addons/addon_clyoan_weapons/README.md) enables VORAN
+by default with Survivor in first person. It uses the existing PX9 item,
+cartridges and combat logic. A saved opt-out stays off. Original keeps
+PX9. The [saved-world checks and cost comparison](../issues/ranged-hand-rig/README.md#voran-in-a-saved-world)
+document the approved GPU increase of about 0.22 ms per frame.
+The [authoring study](../authoring/ranged_weapons/README.md) keeps KORVEN
+and the studio effects and sound outside gameplay. The [KORVEN thumb pad](../issues/ranged-hand-rig/README.md#korven-thumb-pad)
 has six wrist-local guides and a reversible narrowing preview on the
 rounded left palm. Both rifles cleared the static checks at the same K20
 grip and pad depth. The denser mesh increased rendering cost. The maintainer
@@ -416,12 +420,11 @@ index vertex stays within 0.53 mm of the trigger through the firing phase.
 The [reload scenes](../issues/ranged-hand-rig/README.md#reload-trials)
 for the KORVEN iron rifle and VORAN pistol received authoring approval
 on 2026-12-31. Each four-second magazine change returns to the fitted
-grip and passed 241 sampled hand clearance checks. Review the pistol's
-loose carry, the rifle wrist and full-body motion before player use.
-The reload views took more GPU time than the firing views. Measure
-matched gameplay workloads before enabling either in an addon.
-The animated review costs more GPU time than the static pose. Full-body
-alignment and gameplay measurements remain open. F267 remains available.
+grip and passed 241 sampled hand clearance checks. The pistol's loose
+carry and the rifle wrist still warrant visual review. The reload views
+took more GPU time than the firing views. KORVEN still needs matched
+gameplay measurements before activation. Full-body alignment remains
+open for both weapons. F267 remains available.
 Earlier handling results below predate
 this surface. The [shared hand rig](../authoring/hand_rig/README.md) fits
 joint rotations to the weapon, other hand and moving magazine during

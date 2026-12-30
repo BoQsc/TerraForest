@@ -116,6 +116,9 @@ var ground_species: int=-1
 var ground_hint: Label
 var mode_hint: Label
 var action_hint: Label
+# The equipped weapon can have a local display name while the item catalog,
+# recipes and serialized inventory keep the same identities.
+var equipped_weapon_name:=""
 var interaction_hint: Label
 var damage_feedback:Control
 var session_health:=-1
@@ -356,6 +359,8 @@ func refresh_action_hint()->void:
 		return
 	if action_hint!=null:
 		action_hint.text=editor_hint if not editor_hint.is_empty() else {0:"Empty hands | Left mouse: punch / dig | E interact",1:"Pickaxe | Hold left mouse: attack / dig | Best against stone",2:"Hatchet | Hold left mouse: attack / dig | Best against wood",3:"Repair hammer | Left mouse: attack | Right mouse: repair",4:"Assembly tool | Right mouse: place | Left mouse: attack | Hold Alt: tool settings",5:"Shovel | Hold left mouse: dig / attack | G drop",6:"Wooden torch | Hold left mouse: attack | Lights while held | G drop",7:"Carbine | Left mouse: fire | Right mouse: aim | R reload",9:"PX9 Eclipse | Hold left mouse: fire | Right mouse: aim | R reload | I inspect | G drop",8:"Ranger AR | Hold left mouse: automatic fire | Right mouse: aim | R reload",222:"Explosive barrel | Right mouse: place | H grid/free | R rotate | G drop | Shoot to detonate"}.get(active_item,"Holding "+MATERIALS.get(active_item,RESOURCES.get(active_item,"item"))+(" | Right mouse: place | H grid/free | R rotate | G drop" if ItemCatalog.Objects.ITEMS.has(active_item) else " | Right mouse: place | G drop" if active_item in MATERIALS or active_item in GROUND_ITEMS or active_item in [202,203,211,501] or ItemCatalog.Objects.ITEMS.has(active_item) else " | G drop | E interact"))
+	if action_hint!=null and active_item==9 and editor_hint.is_empty() and not equipped_weapon_name.is_empty():
+		action_hint.text=equipped_weapon_name+" | Hold left mouse to fire | Right mouse to aim | R reload | I inspect | G drop"
 	if action_hint!=null and addon_catalog!=null and addon_catalog.can_use(active_item):action_hint.text=tool_names.get(active_item,"Tool")+" | Left mouse: use | G drop"
 	if mode_hint!=null:mode_hint.text="1–9 / 0"+" / Wheel equip · Tab inventory · M map · F1 console · Esc menu · "+("Gameplay" if gameplay_construction else "Development")
 	if action_hint!=null and active_item>0 and not developer_belt and not "G drop" in action_hint.text:action_hint.text+=" | G drop"
@@ -384,6 +389,7 @@ func refresh() -> void:
 		var title: String=tool_names.get(row.item,MATERIALS.get(row.item,RESOURCES.get(row.item,"Empty")))
 		if row.item in MATERIALS or row.item in RESOURCES: title += " ×%d" % row.count
 		var item_name: String=tool_names.get(row.item,MATERIALS.get(row.item,RESOURCES.get(row.item,"Empty")))
+		if row.item==9 and not equipped_weapon_name.is_empty():item_name=equipped_weapon_name
 		if i>=10:
 			slots[i].set_appearance(row.count==0,false,i==selected_slot)
 			slots[i].present(row,item_name)

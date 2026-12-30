@@ -1183,6 +1183,9 @@ func _equip_player_tool(item: int) -> void:
 	if session_menu.developer_hud!=null:session_menu.developer_hud.refresh()
 	if motion_driver!=null:
 		_show_lake_notice(motion_driver.item_hint(item));return
+	if item==9 and combat.mounted_weapon():
+		_show_lake_notice(combat.weapon_addon.HINT)
+		return
 	if player_hud.ItemCatalog.placement_only(item):
 		_show_lake_notice(player_hud.ItemCatalog.item_name(item)+" · Right click to place")
 		return
@@ -1414,8 +1417,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				Mouse.set_mode(self,Input.MOUSE_MODE_VISIBLE if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED)
 		return
 	if session_menu.developer and model_tool.active and object_inspector.enabled and event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT] and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:return
-	# A mounted character must supply its own visible action clock. Weapon
-	# input and developer gestures remain with the original presentation.
+	# Dispatch only the equipped provider's firearm actions. A weapon never
+	# grants the mounted view access to unrelated tools or developer actions.
+	if character_driver!=null and not session_menu.developer and combat.mounted_weapon():
+		if combat.handle_input(event):return
 	if character_driver==null or _mounted_actions():
 		if object_placement.handle_input(event):return
 		if character_driver==null and not session_menu.developer and combat.handle_input(event):return
