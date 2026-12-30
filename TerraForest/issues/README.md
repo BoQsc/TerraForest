@@ -1,3 +1,5 @@
+The [VORAN grip](ranged-hand-rig/README.md#voran-skin-detail) has curved creases at the right thumb joint and softer skin across the web. Both marked areas are closer to the first-person reference. The side silhouette is unchanged. Check the bright thumb edge in side lighting, rear lip, trigger contact, reload and render cost before player use.
+
 The [ranged hand workbench](ranged-hand-rig/README.md#wrist-and-thumb-comparison) checks both fitted survivor hands. The approved [KORVEN motion](ranged-hand-rig/README.md#korven-motion) uses the [narrower thumb pad](ranged-hand-rig/README.md#korven-thumb-pad) and preserves the K20 grip through idle, aim, a four-shot burst and recovery. The right index still misses the trigger. Reload, full-body review and gameplay costs remain open.
 
 [Two-handed axe](h01-world-controls/README.md#two-handed-axe) tracks the missing long axe in third person, timing and damage differences between cameras, and the standing and crouched chopping trial. Left-hand distortion on both two-handed tools, live review and performance qualification remain open.

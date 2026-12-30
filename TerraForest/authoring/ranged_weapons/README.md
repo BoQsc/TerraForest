@@ -6,6 +6,222 @@ reads the original game models into memory. See [the intake record](NOTICE.md)
 and [source manifest](clyoan/MANIFEST.csv). The source folder is excluded from
 the editor scan.
 
+## Weapon hands
+
+The [source catalog](weapon_hands.json) pairs each weapon with its two
+fitted hand surfaces. Keep the pair, grip offsets, materials and any
+weapon-specific animation together when preparing the separate
+[weapons addon](../../docs/PLAYER_VIEWS.md#planned-deprecations).
+The [survivor](../lab_survivor/survivor.glb) supplies the base anatomy and
+skin. Its empty hands, tool grips and body clips stay in the character.
+
+The [offline builder](weapon_hand_assembly.gd) prepares a Godot
+`PackedScene` per catalog entry in memory. It retains the prop, both
+hands, wrist transforms, materials and any rig and motion tracks. It
+removes review cameras, lighting, guides, sound and effects. The KORVEN
+clip plays once on request. VORAN has a static fit only. The original
+review scenes keep their cameras and playback settings. The
+[assembly check](check_weapon_hands.gd) exercises all three variants.
+Ship prepared resources with the addon. A build must never read the
+authoring folder or use these private review captures.
+
+An authoring tool can prepare the assembly without entering the scene tree.
+
+```gdscript
+const WeaponHands = preload("res://authoring/ranged_weapons/weapon_hand_assembly.gd")
+
+func prepare_grip(weapon: String, variant: String) -> PackedScene:
+    return WeaponHands.prepare(WeaponHands.catalog(), weapon, variant)
+```
+
+| Weapon | Variant | Prepared content |
+| --- | --- | --- |
+| `korven` | `iron` or `holo` | K20 grip, two 18-bone rigs and one idle to recovery clip |
+| `voran` | `standard` | Level grip with two static surfaces |
+
+An unknown item or variant returns `null`. The catalog pins the source GLB
+digest. Run the headless check after a source change to catch stale fits.
+
+On equip, the active character should show one pair of first-person hands
+for a supported weapon. On unequip, a tool change or addon disable, cancel
+weapon playback and restore the character's own presentation. A missing
+or incompatible pair leaves the existing equipment view in charge. The
+host keeps inventory, ammunition and action timing. See the [provider
+contract](../../docs/PLAYER_VIEWS.md) and [normal activation checks](../../docs/ADDON_WORKFLOW.md#normal-addon-activation).
+No game provider reads this catalog yet.
+
+## VORAN fitted hands
+
+The 2026-12-30 snapshot includes a self-contained Godot scene. Both the
+scene and the `--geometry-only` check work without the separate fitted
+survivor. Rebuilding the scene or running the full source checks requires
+the exact local survivor in [weapon_hands.json](weapon_hands.json).
+The older survivor in the base checkout has a different digest. Keep
+the source check in place. The private images and prior review receipts
+referenced below stay local.
+
+Open [VORAN_Fitted.scn](VORAN_Fitted.scn) in Godot 4.7.2. The authoring
+folder is excluded from editor scans, so copy the scene into a scanned
+folder of a review project. Preview the `FirstPerson` camera at 16:9.
+Under `VORAN_Assembly`, select `Support/Skin` or `Primary/Skin` to inspect
+each hand and `Pistol` to isolate the prop. Show `Guides` to see the 33
+support and 44 primary curves. Both groups can be hidden separately.
+The ten mint [web guides](voran_web_guide.obj) in `Guides/Primary` follow
+the right wrist. `R_Web_Contact` and `R_Web_Slide` mark the skin against
+the rear frame and the outer edge beside the slide. The eight other
+`R_Web_` lines follow constant texture coordinates across the fitted web.
+The comparison sheet shows the reference contours on both grips, then
+the fitted grid with the two edges in gold.
+
+The [left support hand](voran_left_fit.obj) and [right primary hand](voran_right_fit.obj)
+are the editable surfaces for the [static review](../../issues/ranged-hand-rig/README.md#voran-skin-detail).
+Both use the F267 wrist frames in metres. Align each OBJ with its wrist-local
+[guides](#voran-grip-guides) at identity. Keep vertex and face order when
+editing. The OBJ has welded positions, normals and per-vertex ambient
+occlusion. It relies on the survivor for UVs and the separate nail and palm
+maps. [The loader](voran_surface.gd) restores the 161 duplicated seam
+vertices on each hand and verifies the original triangle layout.
+
+The right thumb overlaps the left. Both thumb pads moved as rigid
+sections with their nails. The right index rests along the pistol frame.
+The second pass shapes the right thumb web and the base of the index
+beside the slide. It preserves the first fit's left hand, thumb joint
+centres and nail positions. The local skin falloff follows the mesh in
+pistol space. The third pass rounds the outside of the index base. It
+keeps the web against the slide and the finger poses in place. The fourth
+pass blends the two peaks above the index and smooths the back of the hand
+into the wrist. The 90° view uses the same camera and light settings as
+the [earlier right side](../../reports/voran_right_side/20261230T173655202251Z/voran-right-profile.jpg).
+The fifth pass extends the right index without moving its root, the other
+digits or the wrists. The original eye view is unchanged. The fitted
+scene uses the index mesh to place its centreline and two joint contours.
+The sixth pass lowers the extended index and removes the raised section
+above the finger base. This exposes more of the slide in the eye view.
+The next pass removes the flat colour and extra light on the right web.
+The level grip brings the upper hand contour within 1 mm of the index
+base over the marked 50 mm span. The web wraps forward under the slide.
+The support hand, extended finger and wrist transforms stay in place.
+The original OBJ guides still show the F267 bend.
+
+The thumb skin pass kept all positions of the level grip. It softened
+the surface normals and occlusion beside the slide and
+under the thumb. It mapped the back of the hand across the stretched
+web in millimetres and blended into the existing map before the wrist
+and outer edge. The rear frame fit adjusts the width of the index
+base and draws the web closer to the frame. The
+orthographic top contour stays fixed. The right OBJ now includes a
+second chart in millimetres. Each corner indexes position, patch
+coordinate and normal. The first `vt` is the fallback outside the web.
+The loader puts the two coordinates in `CUSTOM1` on the right hand.
+Keep them welded across the original atlas seams.
+
+The contact pass extends the unfolded patch under the right thumb.
+The shader samples fine grain in three dimensions across the curved web.
+The contact check compares the side silhouette and measures distortion
+on the same visible triangles of the previous and current right hand.
+Keep the prior `voran_web_guide.obj` beside its right hand OBJ for the
+full check.
+
+The skin detail pass keeps the web contact mesh. In the fitted right
+hand material, curved folds follow the thumb joint and the fine grain
+changes direction across the thumb pad. The hand uses the original
+source maps. Compare the marked regions on the saved first-person
+sheets at the same scale before changing the grip.
+The [skin study](voran_skin.gdshader) uses the fitted coordinates for
+joint folds and the original bind coordinates for arm hair. This is
+one static pose. Changing the grip requires a fresh contact and shading
+review before animation.
+
+Run from the TerraForest directory. The portable surface check needs
+NumPy. The full check uses the installed fitted survivor. Add Pillow and
+the [original private image](NOTICE.md#voran-grip-guides) for the mask
+comparison. These checks do not modify the source meshes.
+
+```powershell
+python -B authoring/ranged_weapons/check_voran_fit.py --geometry-only
+python -B authoring/ranged_weapons/check_voran_fit.py --reference $pistolPNG
+$oldRight = "reports/voran_web/20261230T155921642157Z/voran_right_fit.obj"
+$webRight = "reports/voran_knuckle/20261230T165612162302Z/voran_right_fit.obj"
+$rounded = "reports/voran_side_fit/20261230T174628120769Z/voran_right_fit.obj"
+$bent = "reports/voran_index/20261230T184002668180Z/voran_right_fit.obj"
+$straight = "reports/voran_index_shape/20261230T185710096917Z/voran_right_fit.obj"
+$lowered = "reports/voran_dorsum/20261230T193109097605Z/voran_right_fit.obj"
+$arched = "reports/voran_level/20261230T193705239073Z/voran_right_fit.obj"
+$level = "reports/voran_thumb_skin/20261230T195154368504Z/voran_right_fit.obj"
+$skin = "reports/voran_rear_frame/20261230T200729832178Z/voran_right_fit.obj"
+$rear = "reports/voran_web_contact/20261230T205214062326Z/voran_right_fit.obj"
+python -B authoring/ranged_weapons/check_voran_fit.py --web-control $oldRight --knuckle-control $webRight --side-control $rounded --index-control $bent --shape-control $straight --dorsum-control $lowered --level-control $arched --skin-control $level --rear-control $skin --contact-control $rear --reference $pistolPNG
+py -3 -B authoring/ranged_weapons/review_voran.py profile --skin-detail --isolated-render
+py -3 -B authoring/ranged_weapons/review_voran.py compare --skin-detail --isolated-render --reference $pistolPNG
+py -3 -B authoring/ranged_weapons/review_voran.py views --skin-detail --isolated-render
+py -3 -B authoring/ranged_weapons/review_voran.py reopen --skin-detail --isolated-render
+```
+
+The first two commands work without previous receipts. Use all ten
+controls together to check each pass against its input. Use `--contact-control $rear`
+alone to check the side profile, the ten 3D guides and the web chart.
+With the reference, the same option checks the change in coverage.
+Include it when checking previous passes so each reads its original mesh.
+The full check verifies the index segment lengths, joint angles, fingertip
+shape and frame clearance. It compares each hand's visible pixels at the
+original 1672 × 941 camera. The private reference is used only for
+measurements and review sheets.
+
+The `reopen` check compares the embedded hand arrays, wrist transforms,
+material frames, guide points and camera with a new assembly from source.
+To rebuild after editing, run `bake --skin-detail --isolated-render` with the same tool.
+It writes a separate scene inside the new receipt and checks it after
+loading from disk. The original study stays in place.
+
+The comparison uses identical crops of the supplied view and a 3344 × 1882
+Godot render. The separate `base` and `cost` modes use the same 1920 × 1080
+camera and lighting for 24 warm-up frames and 90 timed frames. Use
+`--isolated-render` with each. The `cost --skin-detail` check measures the fitted
+hands. Reuse the [saved comparisons](../../issues/ranged-hand-rig/README.md#voran-skin-detail)
+when the inputs match. The [local review limit](../../docs/DEVELOPMENT_RETENTION.md#voran-skin-detail)
+covers the entire set of attempts.
+
+## VORAN grip guides
+
+The [paired curves](voran_guide.obj) sit at the VORAN model origin, in
+metres with +Y up and the muzzle along −Z. Import the OBJ as lines, keeping
+its origin and scale. The [left](voran_left_guide.obj) and
+[right](voran_right_guide.obj) sets contain the same curves in each
+F267 wrist's local coordinates. Parent each one to its corresponding
+hand frame, with no extra mirror. The saved pose and camera are unchanged.
+See the [comparison and five-angle checks](../../issues/ranged-hand-rig/README.md#voran-grip-guides).
+
+Group names start with `L_` for the support hand or `R_` for the primary.
+
+- `Edge` marks the outline and right thumb web. `Seam_Overlap` is the
+  right thumb and palm in front. `Behind_Overlap` estimates the hidden
+  left edge. `Nail`, `Fold`, `Pad` and `Palm` mark the visible surface.
+- `Axis_Thumb` keeps the three measured F267 link lengths. Five
+  `Ring_Thumb` sections mark the base, MCP, IP, pulp and tip. Four
+  `Rail_Thumb` curves follow the sides of each pad.
+- `Base`, `Wrap` and `Joint` mark the existing wrists, cuffs, knuckles
+  and finger bends. Their positions come from F267. A single image
+  leaves depth and the concealed fingers uncertain.
+
+Run from `TerraForest`. The first two checks use NumPy and the existing
+pistol and pose data. The image check also needs Pillow and `$pistolPNG`
+set to the [original reference](NOTICE.md#voran-grip-guides). Omit
+`--geometry-only` to compare against the fitted survivor as well. The
+last two commands need that survivor and produce private Godot review
+sheets under the [local allowance](../../docs/DEVELOPMENT_RETENTION.md#voran-hand-guides).
+
+```powershell
+python -B authoring/ranged_weapons/voran_guide.py --geometry-only
+python -B authoring/ranged_weapons/voran_guide.py --geometry-only --reference $pistolPNG
+py -3 -B authoring/ranged_weapons/review_voran.py front --isolated-render --reference $pistolPNG
+py -3 -B authoring/ranged_weapons/review_voran.py angles --isolated-render
+```
+
+For reproducible edits, change the controls in [voran_guide.py](voran_guide.py).
+Running it with `--write` replaces all three OBJ files, including direct
+edits. Keep the two review camera constants `CAL` in sync when changing
+the view in the generator and [Godot review](voran_view.gd).
+
 ## KORVEN motion
 
 The approved five-second animation uses the narrower K20 grip from

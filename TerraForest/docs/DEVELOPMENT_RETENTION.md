@@ -1,3 +1,174 @@
+## VORAN skin detail
+
+The 2026-12-30 request to match the marked right thumb and back of the
+hand uses the continuing local review allowance. Count all attempts
+under `reports/voran_skin_detail` together up to 9 MiB. Use the
+[protected runner](../authoring/ranged_weapons/review_voran.py)
+with `--skin-detail` and the [profile reservations](#voran-smooth-right-profile).
+Keep the original shader in the first measurement with 16 KiB reserved
+for it. Reuse the web contact mesh and its verified side capture. Pin
+through review, then archive by receipt after exit. Preserve the free
+space floor and all other limits. No scratch, world or build output.
+
+## VORAN web contact
+
+The 2026-12-30 follow-up on coverage and texture stretch uses the
+continuing local review allowance. Count all attempts together under
+`reports/voran_web_contact` up to 9 MiB. Use the
+[protected runner](../authoring/ranged_weapons/review_voran.py)
+with `--web-contact` and the [profile reservations](#voran-smooth-right-profile).
+Keep the previous right OBJ and its web guides in the first measurement
+within the same 512 KiB control reservation. Reuse the verified profile.
+Pin through review, then archive by receipt after exit. No scratch,
+world or build output. Preserve the free space floor and all other limits.
+
+## VORAN rear frame
+
+The 2026-12-30 request for new 3D guides, rounder skin beside the slide
+and more rear coverage uses the continuing local review allowance.
+Limit all attempts under `reports/voran_rear_frame` together to 9 MiB.
+Use [the protected runner](../authoring/ranged_weapons/review_voran.py)
+with `--rear-frame` and the [profile reservations](#voran-smooth-right-profile).
+Keep the previous thumb skin OBJ in the first measurement and reuse the
+verified side capture. Pin through review, then archive by receipt after
+exit. No scratch, world or build output. Preserve the free space floor
+and all other limits.
+
+## VORAN thumb skin
+
+The 2026-12-30 request to correct the thumb texture and round the
+transition at the slide uses the continuing local review allowance.
+Count all attempts together under `reports/voran_thumb_skin` up to
+9 MiB. Use [`--thumb-skin`](../authoring/ranged_weapons/review_voran.py)
+with the [profile reservations](#voran-smooth-right-profile) plus the
+level OBJ in the first timing receipt. Reuse the level side image by
+hash. Pin through review, then archive by receipt after exit. Preserve
+the 2 GiB floor and all other limits. No scratch, world or build output.
+
+## VORAN level grip
+
+The follow-up on 2026-12-30 sets the index as the height target for the
+whole back of the hand. The continuing local review allowance covers up to
+9 MiB total across all attempts under `reports/voran_level`. Use
+[`--level`](../authoring/ranged_weapons/review_voran.py) with the
+[profile reservations](#voran-smooth-right-profile). Reuse the preceding
+profile by hash and retain its mesh in the first timing receipt. Pin
+through review, then archive by receipt after exit. Preserve the 2 GiB floor,
+existing evidence and general limits. No scratch, world or build output.
+
+## VORAN back of hand
+
+The 2026-12-30 request to remove the remaining rise behind the slide
+and investigate the pale patch uses the continuing local review
+allowance. Count all attempts under `reports/voran_dorsum` together,
+up to 9 MiB. The [isolated review](../authoring/ranged_weapons/review_voran.py)
+uses `--dorsum` and the [profile reservations](#voran-smooth-right-profile).
+Keep the previous right OBJ in the first timing receipt. Reuse its
+verified side capture. Pin through review, then archive by receipt
+after exit. Retain the 2 GiB floor with no scratch, builds, saves
+or general limit changes.
+
+Reserve 64 KiB per [weapon assembly check](../authoring/ranged_weapons/check_weapon_hands.gd)
+within the same 9 MiB total. The protected headless check keeps its
+log and receipt here. It prepares the three variants in memory only.
+
+## VORAN lowered index
+
+The 2026-12-30 request to lower the straight index and smooth its contour
+uses the continuing small local review allowance. All attempts in
+`reports/voran_index_shape` count toward 9 MiB. The [isolated review](../authoring/ranged_weapons/review_voran.py)
+uses `--index-shape` with the [profile reservations](#voran-smooth-right-profile),
+the previous profile by hash and a copy of the straight OBJ in the first
+timing receipt. Keep the 2 GiB floor. Pin through review, then archive by
+receipt after exit. No scratch, world, build or general limit changes.
+
+## VORAN straight index
+
+The 2026-12-30 request to extend the resting index uses the continuing
+small local review allowance. Count all attempts under `reports/voran_index`
+together, up to 8 MiB. The [protected review](../authoring/ranged_weapons/review_voran.py)
+uses `--index` with the [profile reservations](#voran-smooth-right-profile)
+and one copy of the preceding right OBJ in the first timing receipt.
+Reuse the preceding profile by hash. Keep the 2 GiB floor, pin through
+review and archive by receipt after exit. No scratch, world, build or
+general limit changes.
+
+## VORAN smooth right profile
+
+The 2026-12-30 request to smooth the knuckle and wrist uses up to
+9 MiB total under `reports/voran_side_fit` within the continuing small
+local review allowance. All attempts count. The [protected review](../authoring/ranged_weapons/review_voran.py)
+uses `--side-fit` with the [existing fit reservations](#voran-fitted-hands)
+and one 512 KiB allowance for the control OBJ in the first timing receipt.
+Reserve 400 KiB for a profile trial or 1,330 KiB for the side comparison
+and both angles. Reuse the [previous side image](#voran-right-side)
+by hash. Keep the 2 GiB floor, pin through visual review and archive
+by receipt after exit. No new scratch, builds, worlds or global limit
+changes.
+
+## VORAN right side
+
+The 2026-12-30 right-side inspection uses up to 2 MiB of the continuing
+small local review allowance under `reports/voran_right_side`, including
+all attempts. The [isolated camera review](../reports/voran_right_side/20261230T173655202251Z/run.json)
+reserves 960 KiB for the two JPEGs, local camera script, logs and receipt.
+Reuse the saved scene. Keep 2 GiB free. Pin through visual review, then
+archive by receipt after exit. No scratch, build, world or global limit
+changes.
+
+## VORAN outer knuckle
+
+The 2026-12-30 request for a rounder knuckle and a new comparison uses
+the continuing small local review allowance. Count all attempts under
+`reports/voran_knuckle` together, up to 7 MiB. The [protected review](../authoring/ranged_weapons/review_voran.py)
+uses `--knuckle` with the same per-mode reservations as the thumb web,
+including one copy of the prior right OBJ. Preserve prior reports and
+their limits. Keep the 2 GiB floor, pin through visual review, then
+archive by receipt after exit. No scratch, world or build allocation.
+
+## VORAN right thumb web
+
+The 2026-12-30 follow-up request for the right web and a new comparison
+uses the continuing small local review allowance. Limit all attempts
+under `reports/voran_web` to 7 MiB. Keep the 12 MiB paired fitting
+review and its evidence independent and unchanged. The
+[protected launcher](../authoring/ranged_weapons/review_voran.py)
+uses `--web` with the reservations below, plus 512 KiB once for the
+original right OBJ with the first timing receipt. The close comparison
+of the web reserves 420 KiB and reuses that verified mesh. Count failures,
+pin results through review and archive by receipt after exit. Preserve
+the 2 GiB floor. No new builds, worlds, scratch or global limit change.
+
+## VORAN fitted hands
+
+The 2026-12-30 request to fit the paired hands and compare them with
+the pistol image uses up to 12 MiB across all attempts under
+`reports/voran_fit` within the continuing small local review allowance.
+The [protected review](../authoring/ranged_weapons/review_voran.py)
+reserves 96 KiB per cost sample, 575 KiB per preview, 1,820 KiB per
+comparison, 1,600 KiB for both five-angle sheets or 3,280 KiB for
+the portable study and the check after reopening. The two early scene
+attempts reserved 6,040 KiB each and count at their actual sizes just
+like all other attempts. Rechecking an
+existing scene without rebuilding it reserves 540 KiB. Count the
+entire family before admission. Pin the receipts until review, then
+archive their own files after exit. Preserve the 2 GiB floor. No new
+builds, saved worlds, scratch or global budget change.
+
+## VORAN hand guides
+
+The 2026-12-30 request for the pistol view and its two 3D hand guides
+uses the continuing small local review allowance. Keep the 1 MiB
+`reports/voran_still` allocation for the original frame and a separate
+cumulative 6 MiB in `reports/voran_guides` for the
+[protected review](../authoring/ranged_weapons/review_voran.py).
+Count every prior attempt. Reserve 1,460 KiB for the eye comparison or
+1,490 KiB for both five-angle boards before allocation. No world, build,
+reference copy or general budget change. Retain the 2 GiB floor. Keep the
+private images with the pinned receipts through visual review. Archive by
+receipt after review and process exit. The editable guide sources are
+independent of these private comparisons.
+
 ## KORVEN motion review
 
 The maintainer requested rigging and an idle, aim, burst and recovery

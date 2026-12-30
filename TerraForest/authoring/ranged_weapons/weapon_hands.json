@@ -1,0 +1,40 @@
+{
+  "license": "CC0-1.0",
+  "scope": "authoring",
+  "source": {
+    "file": "../lab_survivor/survivor.glb",
+    "sha256": "aa1b99408b9987e8efe1ff7dc8c86a004b2f7bb024ad51be5ec76d4cbba87b2f"
+  },
+  "hand_nodes_relative_to_assembly": {
+    "left": "Support/Skin",
+    "right": "Primary/Skin"
+  },
+  "weapons": {
+    "korven": {
+      "assembly": "KORVEN_Assembly",
+      "variants": {
+        "iron": "KORVEN_K20_Iron.scn",
+        "holo": "KORVEN_K20_Holo.scn"
+      },
+      "skeletons_relative_to_assembly": {
+        "left": "Support/SupportRig",
+        "right": "Primary/PrimaryRig"
+      },
+      "animation_player": "AnimationPlayer",
+      "animation": "KORVEN_Idle_Aim_Burst_Recovery",
+      "stage": "animation_review",
+      "gameplay_ready": false
+    },
+    "voran": {
+      "assembly": "VORAN_Assembly",
+      "variants": {
+        "standard": "VORAN_Fitted.scn"
+      },
+      "skeletons_relative_to_assembly": null,
+      "animation_player": null,
+      "animation": null,
+      "stage": "static_fit",
+      "gameplay_ready": false
+    }
+  }
+}

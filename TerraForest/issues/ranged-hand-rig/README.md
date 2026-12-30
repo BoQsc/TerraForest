@@ -1,12 +1,1020 @@
 # Fingers intersect during magazine pickup
 
 **Open for reload and trigger contact. First KORVEN animation approved.**
-Updated 2026-12-30 for
-the requested idle, aim, burst and recovery sequence. The earlier rounded hands
+Updated 2026-12-30 for VORAN skin detail and the KORVEN idle,
+aim, burst and recovery sequence. The earlier rounded hands
 were rejected. The subsequent grip could pass the weapon clearance test
 while the left thumb went through the index finger during the KORVEN reload.
 
 ## Images
+
+### VORAN skin detail
+
+**Authoring snapshot requested on 2026-12-30.** The maintainer requested
+a commit and push of the current static pistol fit. This checkpoint
+preserves the mesh, material, guides and review tools. Gameplay and the
+shared survivor are unchanged. Earlier deferrals below record the review
+history. The cost and visual findings remain open for gameplay.
+
+**Static review, 2026-12-30.** See the [first-person comparison](../../reports/voran_skin_detail/20261230T211650746233Z/fit-compare.jpg),
+[marked areas at higher magnification](../../reports/voran_skin_detail/20261230T211650746233Z/fit-detail.jpg),
+[whole view](../../reports/voran_skin_detail/20261230T211650746233Z/fit-eye.jpg) and [guide overlay](../../reports/voran_skin_detail/20261230T211650746233Z/fit-overlay.jpg).
+The [Godot scene](../../authoring/ranged_weapons/VORAN_Fitted.scn) uses the
+same fitted hand meshes, pistol, wrist frames, camera and ten web guides
+as the [previous study](#voran-web-contact). The
+[shader](../../authoring/ranged_weapons/voran_skin.gdshader) curves the
+creases below the nail around the right thumb joint. It reduces contrast
+at the edge of the web and varies the grain along the thumb pad.
+The [original shader](../../reports/voran_skin_detail/20261230T211039968123Z/voran_skin.gdshader) stays with the first timing.
+Neither the private reference nor the marked screenshot supplies texture data.
+
+To reproduce the colour comparison, use the [previous sheet](../../reports/voran_web_contact/20261230T210338429655Z/fit-compare.jpg)
+and the first-person sheet above. Each 850 × 699 crop starts at (8, 42)
+for the reference and (866, 42) for the fit. The reference crops are
+identical. Use Pillow to fill the following approximate outlines in crop
+pixels. Average absolute differences across all three 8-bit channels.
+
+- Thumb (200,262) (216,220) (238,205) (296,242) (309,260) (289,278) (243,279)
+- Web (234,293) (299,293) (374,274) (428,265) (477,275) (547,274) (551,349) (490,397) (317,379) (278,398) (237,364)
+
+| Area | Pixels | Previous | Current |
+| --- | ---: | ---: | ---: |
+| Thumb including edges | 5,140 | 21.90 | 10.23 |
+| Web including edges | 33,267 | 20.68 | 10.52 |
+| Thumb skin | 4,348 | 21.34 | 8.14 |
+| Web skin | 29,535 | 19.12 | 8.01 |
+
+The skin rows use a fixed mask. Keep pixels with red above 95 in both
+the previous fit and reference and above 110 after a Gaussian blur of
+radius 2 in both. The new fit has no effect on sample selection. These
+are colour measurements in one view. The shape of the exposed lip and
+the smaller gap by the thumb still differ from the reference.
+
+The [side comparison](../../reports/voran_skin_detail/20261230T211754696506Z/right-compare.jpg),
+[profile](../../reports/voran_skin_detail/20261230T211641398073Z/right-profile.jpg) and
+[rear quarter](../../reports/voran_skin_detail/20261230T211641398073Z/right-quarter.jpg) retain the extended index
+and the level outline. The [first side sheet](../../reports/voran_skin_detail/20261230T211641398073Z/right-compare.jpg)
+used the default caption and a different crop. The second uses the
+index crop and labels the material change. The [left](../../reports/voran_skin_detail/20261230T211707857588Z/voran-left.jpg)
+and [right](../../reports/voran_skin_detail/20261230T211707857588Z/voran-right.jpg) sheets compare all five angles.
+Side lighting shows a brighter area at the right thumb edge. Check that
+highlight under changing light before binding. The
+[bake](../../reports/voran_skin_detail/20261230T211658209151Z/fit-reopened.jpg) and [independent reload](../../reports/voran_skin_detail/20261230T211737498764Z/fit-reopened.jpg)
+match. Static fit, clearance and the [ten controls](../../authoring/ranged_weapons/README.md#voran-fitted-hands)
+passed.
+
+The [first folds](../../reports/voran_skin_detail/20261230T211242805078Z/fit-compare.jpg) left a shiny web. The
+[softer skin](../../reports/voran_skin_detail/20261230T211346251050Z/fit-compare.jpg) had a dark band beside the slide.
+[New grain](../../reports/voran_skin_detail/20261230T211445058600Z/fit-compare.jpg) improved the web but made the joint brighter
+on one side. The [fourth trial](../../reports/voran_skin_detail/20261230T211547095148Z/fit-compare.jpg) left the thumb base dark.
+The [last preview](../../reports/voran_skin_detail/20261230T211624171967Z/fit-compare.jpg) matches the saved comparison.
+
+Isolated `cost --skin-detail --isolated-render` runs at 1920 × 1080 used
+24 warm-up and 90 timed frames. Times are milliseconds. All four runs
+drew 31 objects in 31 draws, with 17,692 primitives, 28,713,548 GPU buffer
+bytes and an 860-byte static memory delta. Installation retained 590,009
+bytes, up from 458,966. Static peaks rose from 676,884,104 to 679,718,473.
+
+| Run | CPU median / p95 | GPU median / p95 | Install | Peak working set (bytes) |
+| --- | ---: | ---: | ---: | ---: |
+| [Prior A](../../reports/voran_skin_detail/20261230T211039968123Z/run.json) | 0.205 / 0.277 | 0.869 / 0.879 | 155.3 | 1,191,870,464 |
+| [Prior B](../../reports/voran_skin_detail/20261230T211049614440Z/run.json) | 0.199 / 0.23 | 0.87 / 0.889 | 128.7 | 1,194,418,176 |
+| [Fit A](../../reports/voran_skin_detail/20261230T211721177295Z/run.json) | 0.199 / 0.244 | 0.894 / 0.915 | 127.8 | 1,198,206,976 |
+| [Fit B](../../reports/voran_skin_detail/20261230T211729064382Z/run.json) | 0.201 / 0.257 | 0.851 / 0.855 | 139.2 | 1,200,099,328 |
+
+GPU timings moved in both directions. Retained memory and peak working
+set increased. Keep this snapshot out of play. Check shader
+allocation and compare interleaved runs on this mesh before activation.
+Visual approval, trigger contact, reload and live equipment remain open.
+
+### VORAN web contact
+
+**Static review, 2026-12-30.** The [first-person comparison](../../reports/voran_web_contact/20261230T210338429655Z/fit-compare.jpg),
+[close-up](../../reports/voran_web_contact/20261230T210338429655Z/fit-detail.jpg) and
+[whole frame](../../reports/voran_web_contact/20261230T210338429655Z/fit-eye.jpg) use the same camera as before.
+The [guide sheet](../../reports/voran_web_contact/20261230T210338429655Z/fit-overlay.jpg) shows the target outline,
+then the fit with that outline, then the fitted contact and texture curves.
+The [Godot scene](../../reports/voran_web_contact/20261230T210346868105Z/VORAN_Fitted.scn) contains
+both fitted hands, the pistol and all 77 curves.
+
+The [right hand](../../authoring/ranged_weapons/voran_right_fit.obj) moves
+36 vertices from the [rear frame study](../../reports/voran_web_contact/20261230T205214062326Z/voran_right_fit.obj).
+At the fourth point on the contact curve, clearance fell from 3.04 to
+0.73 mm. The support hand, extended index and pistol stayed in place.
+The [side comparison](../../reports/voran_web_contact/20261230T210318769320Z/right-compare.jpg),
+[right side](../../reports/voran_web_contact/20261230T210318769320Z/right-profile.jpg) and
+[rear quarter](../../reports/voran_web_contact/20261230T210318769320Z/right-quarter.jpg) show the same profile.
+The highlight on the thumb edge is stronger. The
+[fit check](../../authoring/ranged_weapons/README.md#voran-fitted-hands)
+compares the upper contour every 0.125 mm to within 0.001 mm.
+The side mask at the frame matched in all 340 × 270 cells. There were
+no detected intersections with the prop, the other hand or itself.
+
+Of the pixels showing the pistol where the reference shows skin, the
+hand now covers 109 more at 1672 × 941, including 74 at the rear.
+Rear mask errors fell from 622 to 553. Combined hand mask overlap rose
+from 98.420% to 98.511%. The square lip still shows. For example, the
+camera ray at (1176.5, 634.5) meets the pistol at (7.68, 20.53, 35.71)
+mm. Clipping the previous hand edges to the camera side of that depth
+and comparing their heights to the ray gives a minimum difference of
+1.78 mm. Skin covering that point would break the side profile.
+
+The unfolded texture patch now extends under the thumb. The
+[ten fitted curves](../../authoring/ranged_weapons/voran_web_guide.obj)
+follow the updated surface, with eight following constant texture
+coordinates. The shader samples fine grain in three dimensions. On 290
+matching visible triangles with at least four pixels each, the median
+ratio of largest to smallest texture scale fell from 1.088 to 1.042,
+the 95th percentile from 1.400 to 1.193 and the maximum from 13.055 to
+1.418. Three flipped triangles became zero. The sample excludes tiny
+slivers and hidden faces. Some grain remains stronger than in the reference.
+
+The [first trial](../../reports/voran_web_contact/20261230T205946094986Z/fit-compare.jpg) looked mottled.
+The [second preview](../../reports/voran_web_contact/20261230T210104820632Z/fit-compare.jpg) is unverified.
+The checker changed during capture, so the final comparison ran again
+with stable sources. The [left](../../reports/voran_web_contact/20261230T210357145267Z/voran-left.jpg)
+and [right](../../reports/voran_web_contact/20261230T210357145267Z/voran-right.jpg) sheets show all five angles
+against the unbent hand. The [bake](../../reports/voran_web_contact/20261230T210346868105Z/fit-reopened.jpg)
+and [separate load](../../reports/voran_web_contact/20261230T210424220996Z/fit-reopened.jpg) produced identical
+images. The scene passed mesh, wrist, material, guide and lens checks.
+
+Isolated `cost --web-contact --isolated-render` runs at 1920 × 1080 used
+24 warm-up and 90 timed frames. Times are milliseconds. All four runs
+drew 31 objects in 31 draws with 17,692 primitives, 28,713,548 GPU buffer
+bytes and an 860-byte static memory delta. Installation retained 458,966
+bytes, up from 433,768. Static peaks rose from 675,826,515 to 676,883,508.
+
+| Run | CPU median / p95 | GPU median / p95 | Install | Peak working set (bytes) |
+| --- | ---: | ---: | ---: | ---: |
+| [Prior A](../../reports/voran_web_contact/20261230T205214062326Z/run.json) | 0.207 / 0.338 | 0.835 / 5.629 | 157.4 | 1,192,103,936 |
+| [Prior B](../../reports/voran_web_contact/20261230T205224277908Z/run.json) | 0.195 / 0.208 | 2.582 / 2.614 | 165.1 | 1,191,227,392 |
+| [Fit A](../../reports/voran_web_contact/20261230T210406626643Z/run.json) | 0.212 / 0.32 | 0.871 / 0.88 | 173.1 | 1,193,734,144 |
+| [Fit B](../../reports/voran_web_contact/20261230T210415507497Z/run.json) | 0.197 / 0.236 | 0.87 / 0.881 | 130.9 | 1,194,430,464 |
+
+The two prior GPU medians differ by more than a factor of three.
+Memory increased and GPU cost remains inconclusive. Keep the study
+local, uncommitted and out of play. Repeat with interleaved controls
+and clock telemetry before activation. Visual approval, trigger motion,
+reload and live equipment checks remain open.
+
+### VORAN rear frame
+
+**Local static study for visual review, 2026-12-30.** See the
+[first-person comparison](../../reports/voran_rear_frame/20261230T201939027581Z/fit-compare.jpg),
+[thumb close-up](../../reports/voran_rear_frame/20261230T201939027581Z/fit-detail.jpg),
+[whole frame](../../reports/voran_rear_frame/20261230T201939027581Z/fit-eye.jpg) and
+[3D guides](../../reports/voran_rear_frame/20261230T201939027581Z/fit-overlay.jpg).
+The two left panels of the guide sheet use the same reference contours.
+On the right the gold lines mark the fitted edges. Eight mint curves
+follow the texture coordinates on the web. All ten
+[new guides](../../reports/voran_web_contact/20261230T205214062326Z/voran_web_guide.obj)
+use the right wrist frame and accompany the original 67 in the
+[Godot scene](../../reports/voran_rear_frame/20261230T201947535510Z/VORAN_Fitted.scn).
+
+The [right hand](../../reports/voran_web_contact/20261230T205214062326Z/voran_right_fit.obj)
+adjusts the width across the extended index and the web against the
+frame. The [side comparison](../../reports/voran_rear_frame/20261230T201927011874Z/right-compare.jpg),
+[profile](../../reports/voran_rear_frame/20261230T201927011874Z/right-profile.jpg) and
+[rear quarter](../../reports/voran_rear_frame/20261230T201927011874Z/right-quarter.jpg) use the previous
+camera and lighting. The [checks](../../authoring/ranged_weapons/README.md#voran-fitted-hands)
+compare against the [previous mesh](../../reports/voran_rear_frame/20261230T200729832178Z/voran_right_fit.obj).
+The upper profile sampled every 0.125 mm matches within 0.001 mm.
+The highlight on the upper index changed. The tip retains 0.449 mm
+of vertex clearance. No hand, prop or self crossings were detected.
+
+At 1672 × 941, mismatched pixels beside the slide fell from 642 to
+429 and those at the rear from 664 to 622. The grip covers 43 more
+pistol pixels where the reference shows skin. Combined hand mask
+overlap rose from 98.198% to 98.420%. The upper edge still starts
+lower beside the slide and the rear lip remains more visible.
+The reference curves remain in place to show that difference.
+
+The web uses an unfolded chart on the fitted triangles. Local rotations
+and a least-squares fit preserve distances across shared edges. A fixed
+79-face sample compares the longest and shortest texture scale per
+triangle. The 95th percentile ratio fell from 1.814 to 1.198, with a
+maximum of 1.417 and no flipped texture triangles in the sample.
+The [left](../../reports/voran_rear_frame/20261230T202002850117Z/voran-left.jpg)
+and [right](../../reports/voran_rear_frame/20261230T202002850117Z/voran-right.jpg) views include the unbent
+hand from five angles. The [bake](../../reports/voran_rear_frame/20261230T201947535510Z/fit-reopened.jpg)
+and [separate reload](../../reports/voran_rear_frame/20261230T202032866483Z/fit-reopened.jpg)
+verified matching hand arrays, transforms, curves and lens.
+
+The [initial curve](../../reports/voran_rear_frame/20261230T201202777413Z/fit-compare.jpg) left a step beside the slide.
+The [first profile](../../reports/voran_rear_frame/20261230T201211940498Z/right-compare.jpg) kept the level
+index. The [new chart](../../reports/voran_rear_frame/20261230T201437828950Z/fit-compare.jpg) and
+[second profile](../../reports/voran_rear_frame/20261230T201452457901Z/right-compare.jpg) exposed a brighter
+band at the wrist. The [blend trial](../../reports/voran_rear_frame/20261230T201607496591Z/fit-compare.jpg) and
+[final preview](../../reports/voran_rear_frame/20261230T201719987426Z/fit-compare.jpg) refined the wrist shading and curve.
+
+Isolated `cost --rear-frame --isolated-render` runs at 1920 × 1080
+used 24 warm-up and 90 timed frames. Times are milliseconds. All runs
+drew 31 objects in 31 draws with 17,692 primitives and 860 bytes static
+memory delta. GPU buffers grew from 28,688,852 to 28,713,548 bytes for
+the extra right-hand coordinates. Installation retained 433,768 bytes
+instead of 435,972. Static peaks rose from 673,864,349 to 675,826,499.
+
+| Run | CPU median / p95 | GPU median / p95 | Install | Peak working set (bytes) |
+| --- | ---: | ---: | ---: | ---: |
+| [Prior A](../../reports/voran_rear_frame/20261230T200729832178Z/run.json) | 0.201 / 0.238 | 0.824 / 0.846 | 152.4 | 1,186,127,872 |
+| [Prior B](../../reports/voran_rear_frame/20261230T200739616467Z/run.json) | 0.218 / 0.36 | 0.825 / 0.871 | 126.1 | 1,187,110,912 |
+| [Fit A](../../reports/voran_rear_frame/20261230T202013602656Z/run.json) | 0.331 / 0.43 | 2.595 / 8.033 | 188.3 | 1,192,038,400 |
+| [Fit B](../../reports/voran_rear_frame/20261230T202023410412Z/run.json) | 0.213 / 0.347 | 2.476 / 7.572 | 152.9 | 1,189,367,808 |
+| [Repeat A](../../reports/voran_rear_frame/20261230T202105927770Z/run.json) | 0.231 / 0.411 | 2.688 / 7.785 | 165.7 | 1,191,178,240 |
+| [Repeat B](../../reports/voran_rear_frame/20261230T202116755701Z/run.json) | 0.314 / 0.457 | 2.388 / 2.745 | 185.9 | 1,191,219,200 |
+
+GPU time increased on both initial runs and both repeats. Keep this
+uncommitted and out of gameplay. Before activation, compare the two
+shaders on the same geometry with interleaved runs and clock telemetry.
+Recheck the web chart as the index moves to the trigger. Visual
+approval, animation, reload and live equipment checks remain open.
+
+### VORAN thumb skin
+
+**Local static study for visual review, 2026-12-30.** Compare the
+[previous grip](../../reports/voran_level/20261230T194213017712Z/fit-compare.jpg)
+with the [revised grip](../../reports/voran_thumb_skin/20261230T195802315187Z/fit-compare.jpg)
+and [thumb detail](../../reports/voran_thumb_skin/20261230T195802315187Z/fit-detail.jpg).
+The supplied reference is on the left. The original palm coordinates
+spread a small patch of skin across the base of the opposed thumb.
+The shader now samples the back of the hand in fitted coordinates and
+blends back into the original mapping at the wrist and outer edge.
+The web has more even detail. A highlight remains below the thumb.
+The silhouette beside the slide is still squarer and exposes more
+of the rear frame than the reference.
+
+- The [side comparison](../../reports/voran_thumb_skin/20261230T195749734357Z/right-compare.jpg),
+  [profile](../../reports/voran_thumb_skin/20261230T195749734357Z/right-profile.jpg) and
+  [rear right view](../../reports/voran_thumb_skin/20261230T195749734357Z/right-quarter.jpg)
+  show the same outline. The upper knuckle catches more light.
+  The [new right hand](../../reports/voran_rear_frame/20261230T200729832178Z/voran_right_fit.obj)
+  retains all 2,926 positions and 5,848 triangles of the
+  [level grip](../../reports/voran_thumb_skin/20261230T195154368504Z/voran_right_fit.obj).
+  It changes 361 normals and 352 occlusion values.
+- The [fit check](../../authoring/ranged_weapons/README.md#voran-fitted-hands)
+  compares the normals at each end of an edge. Beside the slide the
+  95th percentile angle fell from 42.10° to 26.78° across 160 edges,
+  with the maximum down from 53.48° to 36.71°. Under the thumb the
+  corresponding angles fell from 28.42° to 24.85° and from 35.14° to
+  27.69° across 74 edges. Occlusion differences also decreased.
+  No crossings were found. The index pad clearance remains 0.45 mm.
+  The hand mask still overlaps the reference by 98.198%.
+- Check the [full frame](../../reports/voran_thumb_skin/20261230T195802315187Z/fit-eye.jpg),
+  [overlay](../../reports/voran_thumb_skin/20261230T195802315187Z/fit-overlay.jpg) and the five views
+  each of the [right](../../reports/voran_thumb_skin/20261230T195823064947Z/voran-right.jpg)
+  and [left](../../reports/voran_thumb_skin/20261230T195823064947Z/voran-left.jpg) hands.
+  The [saved scene](../../reports/voran_thumb_skin/20261230T195813358147Z/VORAN_Fitted.scn)
+  passed the [bake](../../reports/voran_thumb_skin/20261230T195813358147Z/fit-reopened.jpg) and
+  [independent reload](../../reports/voran_thumb_skin/20261230T195848808494Z/fit-reopened.jpg)
+  with identical rendered images. Recheck the mapping during any grip
+  change before using it for animation.
+- The [first projection](../../reports/voran_thumb_skin/20261230T195321928436Z/fit-compare.jpg) left a wrist crease.
+  The [second](../../reports/voran_thumb_skin/20261230T195436227535Z/fit-compare.jpg) smoothed the web but left a diagonal
+  [side streak](../../reports/voran_thumb_skin/20261230T195445850682Z/right-compare.jpg).
+  The [outer blend](../../reports/voran_thumb_skin/20261230T195533533355Z/fit-compare.jpg) improved the
+  [side](../../reports/voran_thumb_skin/20261230T195542850110Z/right-compare.jpg). The
+  [wider blend](../../reports/voran_thumb_skin/20261230T195625998836Z/fit-compare.jpg) and
+  [highlight test](../../reports/voran_thumb_skin/20261230T195708568624Z/fit-compare.jpg) informed the final balance.
+
+The isolated `cost --thumb-skin --isolated-render` runs used the same
+1920 × 1080 camera, 24 warm-up frames and 90 timed frames. Times are
+milliseconds. Each run drew 31 objects in 31 draws, 17,692 primitives,
+28,688,852 GPU buffer bytes and an 860-byte static memory delta.
+
+| Run | CPU median / p95 | GPU median / p95 | Install | Peak working set (bytes) |
+| --- | ---: | ---: | ---: | ---: |
+| [Prior A](../../reports/voran_thumb_skin/20261230T195154368504Z/run.json) | 0.229 / 0.373 | 0.816 / 0.837 | 160.7 | 1,182,007,296 |
+| [Prior B](../../reports/voran_thumb_skin/20261230T195205065736Z/run.json) | 0.202 / 0.258 | 2.244 / 2.253 | 112.3 | 1,179,824,128 |
+| [Skin A](../../reports/voran_thumb_skin/20261230T195831897729Z/run.json) | 0.203 / 0.394 | 1.889 / 1.926 | 121.1 | 1,186,709,504 |
+| [Skin B](../../reports/voran_thumb_skin/20261230T195840253737Z/run.json) | 0.193 / 0.254 | 2.341 / 2.349 | 119.9 | 1,186,422,784 |
+
+The shader takes one additional skin sample on the right hand.
+Installation retained 435,972 bytes, up from 392,527. Peak static
+memory rose from 670,688,705 to 673,864,349 bytes. GPU times varied
+between identical runs and the higher revised result exceeded both
+controls. Keep this study local and outside gameplay pending visual
+review and a verified cost comparison.
+
+### VORAN level grip
+
+**Local static study for visual review, 2026-12-30.** The marked area
+behind the slide still stood above the extended index in the previous
+pass. The [side comparison](../../reports/voran_level/20261230T194201305742Z/right-compare.jpg)
+shows the new top contour with the camera, prop and extended finger
+fixed. Inspect the [full profile](../../reports/voran_level/20261230T194201305742Z/right-profile.jpg)
+and [rear right view](../../reports/voran_level/20261230T194201305742Z/right-quarter.jpg).
+
+The [check](../../authoring/ranged_weapons/README.md#voran-fitted-hands)
+samples the full width of the right hand every 0.125 mm from 37 to 87 mm
+on the pistol Z axis. The top now ranges from 17.47 to 18.73 mm against
+17.82 mm above the index base. The previous peak was 24.96 mm. This
+changes 194 welded positions from the [arched input](../../reports/voran_level/20261230T193705239073Z/voran_right_fit.obj)
+to the [level hand](../../reports/voran_thumb_skin/20261230T195154368504Z/voran_right_fit.obj).
+The thumb base wraps forward under the slide. Finger positions, thumbnail
+pad, left hand and both wrist transforms are preserved. No self, pistol
+or hand crossings were found. The index pad keeps 0.45 mm of measured
+vertex clearance. The unbent hand checks passed on both sides.
+
+- Inspect the [reference](../../reports/voran_level/20261230T194213017712Z/fit-compare.jpg),
+  [thumb detail](../../reports/voran_level/20261230T194213017712Z/fit-detail.jpg),
+  [full frame](../../reports/voran_level/20261230T194213017712Z/fit-eye.jpg) and
+  [overlay](../../reports/voran_level/20261230T194213017712Z/fit-overlay.jpg).
+  A first attempt missed the overlap guide by 5.07 pixels at p95.
+  The revised seam measures 2.46 pixels. At 1672 × 941 the mask overlap
+  with the reference changed from 98.253% to 98.198%. The right outer
+  edge measures 1.41 pixels at p95. The grip exposes more of the frame
+  under the slide than the reference. The web still shows an angular
+  transition and stretched skin near the thumb.
+- The [right](../../reports/voran_level/20261230T194243371982Z/voran-right.jpg)
+  and [left](../../reports/voran_level/20261230T194243371982Z/voran-left.jpg) boards
+  show five angles each. The [portable scene](../../reports/voran_level/20261230T194221649617Z/VORAN_Fitted.scn)
+  passed the [bake](../../reports/voran_level/20261230T194221649617Z/fit-reopened.jpg)
+  and [independent reload](../../reports/voran_level/20261230T194311720256Z/fit-reopened.jpg)
+  with the same hand arrays, transforms, material frames, camera and curves.
+  The [weapon hand study](../../authoring/ranged_weapons/README.md#weapon-hands)
+  keeps those assets separate from tool and empty-hand clips.
+
+The [first assembly check](../../reports/voran_dorsum/20261230T194739905447Z/console.log)
+failed to parse an inferred type in the check script. After specifying
+the type, the [headless check](../../reports/voran_dorsum/20261230T194856085614Z/console.log)
+prepared and reinstantiated both KORVEN variants and the static VORAN.
+It compared each hand mesh and wrist with the source scene, checked
+the rig bindings and sampled aim and recovery without automatic playback.
+No gameplay provider has been registered. Live equip, fallback and
+restoring empty hands and tools still require player integration tests.
+
+Both profile studies below use the same isolated Godot setup, 1920 × 1080,
+24 warm-up and 90 timed frames. Times are milliseconds.
+Use `cost --level --isolated-render` for this study.
+Each run drew 31 objects in 31 draws
+with 17,692 primitives and 28,688,852 GPU buffer bytes. Each retained
+392,527 bytes on installation. Static peaks were 670,663,801 and
+670,687,961 bytes before and after. Timed memory grew 860 bytes per run.
+Individual allocation counts are unavailable.
+
+| Study | CPU median / p95 | GPU median / p95 | Install | Peak working set in bytes |
+| --- | --- | --- | --- | --- |
+| [Prior A](../../reports/voran_level/20261230T193705239073Z/run.json) | 0.203 / 0.311 | 1.98 / 1.998 | 159.4 | 1,180,094,464 |
+| [Prior B](../../reports/voran_level/20261230T193714985006Z/run.json) | 0.199 / 0.284 | 2.117 / 5.032 | 118.8 | 1,179,480,064 |
+| [Level A](../../reports/voran_level/20261230T194252279554Z/run.json) | 0.214 / 0.391 | 0.82 / 0.862 | 125.8 | 1,180,123,136 |
+| [Level B](../../reports/voran_level/20261230T194302380408Z/run.json) | 0.197 / 0.21 | 0.814 / 0.83 | 123.9 | 1,180,061,696 |
+
+GPU timings varied on the control. CPU p95 went both ways.
+Keep this static study local and uncommitted pending visual review,
+trigger and reload motion, and a repeatable cost comparison.
+
+### VORAN back of hand
+
+**Intermediate study, superseded by the [level grip](#voran-level-grip).**
+The [material comparison](../../reports/voran_dorsum/20261230T193253283827Z/right-compare.jpg)
+kept the [lowered index](../../reports/voran_dorsum/20261230T193109097605Z/voran_right_fit.obj) fixed. Blending a
+flat colour over the original texture and adding extra fill produced
+the pale patch above the index. Removing those shader adjustments
+restored the skin detail. The [subsequent shape change](../../reports/voran_dorsum/20261230T193327790747Z/right-compare.jpg)
+lowered the maximum from 29.92 to 24.96 mm. The user identified the
+remaining arch in this view. The [profile](../../reports/voran_dorsum/20261230T193327790747Z/right-profile.jpg),
+[rear angle](../../reports/voran_dorsum/20261230T193327790747Z/right-quarter.jpg),
+[reference](../../reports/voran_dorsum/20261230T193337380784Z/fit-compare.jpg)
+and [reopened scene](../../reports/voran_dorsum/20261230T193428647828Z/fit-reopened.jpg)
+are preserved alongside the [intermediate scene](../../reports/voran_dorsum/20261230T193351918838Z/VORAN_Fitted.scn).
+
+| Study | CPU median / p95 | GPU median / p95 | Install | Peak working set in bytes |
+| --- | --- | --- | --- | --- |
+| [Prior A](../../reports/voran_dorsum/20261230T193109097605Z/run.json) | 0.249 / 0.351 | 1.022 / 1.038 | 151.1 | 1,179,713,536 |
+| [Prior B](../../reports/voran_dorsum/20261230T193120288156Z/run.json) | 0.323 / 0.383 | 0.822 / 0.851 | 165.1 | 1,178,386,432 |
+| [Revised A](../../reports/voran_dorsum/20261230T193411469301Z/run.json) | 0.202 / 0.295 | 0.816 / 0.832 | 121.5 | 1,180,442,624 |
+| [Revised B](../../reports/voran_dorsum/20261230T193420049751Z/run.json) | 0.201 / 0.241 | 2.185 / 2.218 | 125.0 | 1,179,852,800 |
+
+The `cost --dorsum --isolated-render` runs had the same object, draw,
+primitive, buffer and timed memory counts as the level grip. Retained
+installation bytes changed from 441,546 to 392,527 and static peak bytes
+from 670,173,341 to 670,663,233. GPU results were mixed.
+
+### VORAN lowered index
+
+**Local static study for visual review, 2026-12-30.** The previous pose
+had a high fingertip, a ridge at the base and a smaller rise before the
+nail. The [first trial](../../reports/voran_index_shape/20261230T185931470807Z/right-compare.jpg)
+left the back of the hand high. The [second trial](../../reports/voran_index_shape/20261230T190426230030Z/right-compare.jpg)
+smoothed the contour but kept the bulk above the index. The user marked
+the entire raised area for removal. The [final comparison](../../reports/voran_index_shape/20261230T191626587631Z/right-compare.jpg)
+uses the same camera, scale and light as the original straight pose.
+
+- Inspect the [right profile](../../reports/voran_index_shape/20261230T191626587631Z/right-profile.jpg)
+  and [rear right](../../reports/voran_index_shape/20261230T191626587631Z/right-quarter.jpg). The supplied
+  reference only shows the player view. The side shape is an interpretation.
+- Compare the [reference](../../reports/voran_index_shape/20261230T191645306723Z/fit-compare.jpg),
+  [thumb detail](../../reports/voran_index_shape/20261230T191645306723Z/fit-detail.jpg), [full frame](../../reports/voran_index_shape/20261230T191645306723Z/fit-eye.jpg)
+  and [overlay](../../reports/voran_index_shape/20261230T191645306723Z/fit-overlay.jpg). At 1672 × 941, removing the raised
+  area changes 409 pixels by the slide on the right and none on the left.
+  Reference overlap drops from 99.078% to 98.722%. The right outer
+  edge from row 610 down stays within 3.18 pixels of the guide.
+- The [primary](../../reports/voran_index_shape/20261230T191703868070Z/voran-right.jpg) and
+  [support](../../reports/voran_index_shape/20261230T191703868070Z/voran-left.jpg) boards show both sides,
+  both edges and fingertips with the pistol hidden. The right side now
+  exposes the frame above the index. The edge next to the slide is still
+  angular from the player camera. The web region has 536 mismatched
+  pixels against the reference, up from 158. The support hand is unchanged.
+- The [portable scene](../../reports/voran_index_shape/20261230T191653875222Z/VORAN_Fitted.scn)
+  uses the new index centreline and joint sections. The [first load](../../reports/voran_index_shape/20261230T191653875222Z/fit-reopened.jpg)
+  and [separate reload](../../reports/voran_index_shape/20261230T191731901469Z/fit-reopened.jpg)
+  match. The [loader](../../reports/voran_index_shape/20261230T191731901469Z/console.log) checked both
+  hand arrays, wrist transforms, materials, lens and 67 curves.
+
+The [geometry check](../../authoring/ranged_weapons/README.md#voran-fitted-hands)
+compares the [straight control](../../reports/voran_index_shape/20261230T185710096917Z/voran_right_fit.obj) with the
+[lowered hand](../../reports/voran_dorsum/20261230T193109097605Z/voran_right_fit.obj). Only the
+index and adjoining back of the hand changed position. In pistol space,
+the base, middle joint, last joint and tip dropped 2.06, 2.75, 3.48 and
+4.21 mm. The links measure 27.755, 23.867 and
+24.799 mm with 0.78° and 0.59° of bend. The terminal pad and nail
+moved as a unit. The nearest measured pad vertex clears the frame by
+0.45 mm. The [mounted checks](../../reports/voran_index_shape/20261230T191645306723Z/console.log) found no
+crossings. Both unbent hands passed the source checks for mirroring,
+winding, normals, atlas, weights and ten digit profiles.
+
+| Right contour | Straight | Lowered |
+| --- | --- | --- |
+| Upper edge over the base | 29.061 mm | 17.888 mm |
+| Rise at the index base | 1.407 mm | 0.000 mm |
+| Rise before the nail | 0.525 mm | 0.169 mm |
+| Largest turn at the knuckle | 11.43° | 9.71° |
+| Largest turn at the wrist | 8.62° | 8.62° |
+
+The base height is the maximum over the section from +15 to −12 mm
+along the pistol Z axis. Rise measures how far the upper edge climbs from its preceding low
+point within each region, sampling every 0.125 mm toward the tip.
+The [isolated check](../../authoring/ranged_weapons/review_voran.py)
+uses `cost --index-shape --isolated-render` at 1920 × 1080 with
+24 warm-up and 90 measured frames. Timings are in milliseconds.
+
+| Study | CPU median / p95 | GPU median / p95 | Install | Peak working set in bytes |
+| --- | --- | --- | --- | --- |
+| [Straight A](../../reports/voran_index_shape/20261230T185710096917Z/run.json) | 0.21 / 0.325 | 0.824 / 0.842 | 130.2 | 1,178,710,016 |
+| [Straight B](../../reports/voran_index_shape/20261230T185720707000Z/run.json) | 0.203 / 0.285 | 0.821 / 0.843 | 114.6 | 1,178,124,288 |
+| [Lowered A](../../reports/voran_index_shape/20261230T191713371894Z/run.json) | 0.195 / 0.27 | 0.819 / 0.839 | 123.7 | 1,179,435,008 |
+| [Lowered B](../../reports/voran_index_shape/20261230T191722665682Z/run.json) | 0.197 / 0.24 | 0.835 / 0.876 | 119.4 | 1,179,914,240 |
+
+All four runs used 31 visible objects, 31 draws, 17,692 primitives,
+28,688,852 GPU buffer bytes, 441,546 retained installation bytes,
+670,172,793 peak static bytes and a timed delta of 860 bytes. The counter
+does not measure individual allocation calls. CPU medians fell slightly,
+but GPU timings went both ways and peak working set increased. Keep this
+static study local and uncommitted. Check the right outline under motion,
+trigger travel, reload clearance and repeatable render cost before player use.
+
+### VORAN straight index
+
+**Superseded, 2026-12-30.** The finger sat too high and had a visible
+bump. See the [lowered index](#voran-lowered-index). The right index
+extends along the outside of the frame. The first proposed path in the
+numerical model crossed the body. Moving the fingertip outward cleared
+the frame without changing the finger lengths. The [side trial](../../reports/voran_index/20261230T184526301896Z/right-compare.jpg)
+and [final comparison](../../reports/voran_index/20261230T184636493542Z/right-compare.jpg) show the bent and straight poses.
+
+- Inspect the [right profile](../../reports/voran_index/20261230T184636493542Z/right-profile.jpg)
+  and [rear-right view](../../reports/voran_index/20261230T184636493542Z/right-quarter.jpg). The supplied
+  reference only shows the player view.
+- The [reference comparison](../../reports/voran_index/20261230T184646457404Z/fit-compare.jpg),
+  [thumb detail](../../reports/voran_index/20261230T184646457404Z/fit-detail.jpg), [full frame](../../reports/voran_index/20261230T184646457404Z/fit-eye.jpg)
+  and [guide overlay](../../reports/voran_index/20261230T184646457404Z/fit-overlay.jpg) are byte-identical to
+  the [smooth profile](#voran-smooth-right-profile) captures. The player
+  camera cannot see the part of the index that moved.
+- Check the [right](../../reports/voran_index/20261230T184708664796Z/voran-right.jpg) and
+  [left](../../reports/voran_index/20261230T184708664796Z/voran-left.jpg) boards for the back, palm,
+  thumb edge, little edge and fingertips. With the pistol hidden, the
+  angular patch near the thumb remains visible. The support hand is unchanged.
+- The [portable scene](../../reports/voran_index/20261230T184658997509Z/VORAN_Fitted.scn)
+  derives the right index centreline and two joint contours from the
+  extended mesh. The 64 other curves and original F267 construction OBJs
+  remain unchanged. The [first reopen](../../reports/voran_index/20261230T184658997509Z/fit-reopened.jpg)
+  and [independent reopen](../../reports/voran_index/20261230T184735050390Z/fit-reopened.jpg) match.
+  The [loader](../../reports/voran_index/20261230T184735050390Z/console.log) verified the embedded
+  hand arrays, transforms, materials, lens and 67 curves.
+
+The [right OBJ](../../reports/voran_index_shape/20261230T185710096917Z/voran_right_fit.obj) moves
+958 welded positions on the index only. It retains the three root sections,
+wrist frames, thumb pads, other fingers, UVs and vertex order. The
+[geometry check](../../authoring/ranged_weapons/README.md#voran-fitted-hands)
+compares the [bent mesh](../../reports/voran_index/20261230T184002668180Z/voran_right_fit.obj) and straight mesh at the same
+four joint stations. The three lengths remain 27.755, 23.867 and 24.799 mm.
+Pairwise distances across the distal section, including the nail, are
+preserved to 0.00001 mm. No inverted faces or self-intersections were found.
+
+| Measurement | Bent index | Straight index |
+| --- | --- | --- |
+| Middle joint bend | 47.93° | 0.61° |
+| Last joint bend | 29.31° | 0.65° |
+| Base to fingertip | 67.54 mm | 76.42 mm |
+| Largest side turn over knuckle | 11.43° | 11.43° |
+| Largest side turn through wrist | 8.62° | 8.62° |
+
+The nearest measured pad vertex was 0.187 mm from the frame. The
+[mounted check](../../reports/voran_index/20261230T184646457404Z/console.log) found zero crossings between
+hands or with the pistol. Both unbent hands passed the source checks for
+mirroring, winding, normals, atlas, weights and all ten digits.
+
+The [isolated cost check](../../authoring/ranged_weapons/review_voran.py)
+uses `cost --index --isolated-render` at 1920 × 1080 with 24 warm-up
+and 90 measured frames per run. C and D alternate the meshes with
+the same final review code. Timings are in milliseconds.
+
+| Study | CPU median / p95 | GPU median / p95 | Install | Peak working set in bytes |
+| --- | --- | --- | --- | --- |
+| [Bent A](../../reports/voran_index/20261230T184002668180Z/run.json) | 0.215 / 0.337 | 0.822 / 0.84 | 132.5 | 1,178,357,760 |
+| [Bent B](../../reports/voran_index/20261230T184012725958Z/run.json) | 0.223 / 0.32 | 0.821 / 0.842 | 121.3 | 1,179,643,904 |
+| [Straight A](../../reports/voran_index/20261230T184717581816Z/run.json) | 0.204 / 0.286 | 0.819 / 0.834 | 120.6 | 1,178,865,664 |
+| [Straight B](../../reports/voran_index/20261230T184726132447Z/run.json) | 0.203 / 0.271 | 0.82 / 0.838 | 134.8 | 1,179,168,768 |
+| [Bent C](../../reports/voran_index/20261230T184818599949Z/run.json) | 0.201 / 0.258 | 0.819 / 0.832 | 123.3 | 1,179,054,080 |
+| [Straight C](../../reports/voran_index/20261230T184827167221Z/run.json) | 0.209 / 0.285 | 0.822 / 0.838 | 127.7 | 1,180,098,560 |
+| [Bent D](../../reports/voran_index/20261230T184836096480Z/run.json) | 0.207 / 0.35 | 0.82 / 0.839 | 129.5 | 1,181,036,544 |
+| [Straight D](../../reports/voran_index/20261230T184845159127Z/run.json) | 0.209 / 0.311 | 0.823 / 0.878 | 118.7 | 1,180,397,568 |
+
+All eight runs used 31 visible objects, 31 draws, 17,692 primitives,
+28,688,852 GPU buffer bytes, 441,546 retained installation bytes and a
+timed memory delta of 860 bytes. The counter does not capture individual
+allocator calls. Peak static memory was 670,161,823 bytes for bent A
+and B before updating the guide code and 670,172,101 for both meshes
+with the final code. The initial CPU and GPU medians fell slightly, then
+rose slightly in the alternating pairs. Keep this study local and
+uncommitted. Check the stretched base of the index under motion, including
+the transition to the trigger and back, before binding. Trigger contact,
+reload clearance and repeatable costs against F267 remain open.
+
+### VORAN smooth right profile
+
+**Local static study for visual review, 2026-12-30.** The two peaks
+above the right index now form one knuckle. The back of the hand slopes
+into the wrist. The [first trial](../../reports/voran_side_fit/20261230T175129805815Z/right-compare.jpg)
+left a corner on the front slope. The [second trial](../../reports/voran_side_fit/20261230T175555313042Z/right-compare.jpg)
+rounded that transition on the upper surface of the index. The earlier
+profile provides the control for this angle. The supplied reference shows
+the first-person view only.
+
+- Compare [before and after](../../reports/voran_side_fit/20261230T175909478844Z/right-compare.jpg)
+  at 90° from the right, with the same crop and lighting. Inspect the
+  [full profile](../../reports/voran_side_fit/20261230T175909478844Z/right-profile.jpg)
+  and [rear-right perspective](../../reports/voran_side_fit/20261230T175909478844Z/right-quarter.jpg).
+- Compare the [first-person grip](../../reports/voran_side_fit/20261230T175936179676Z/fit-compare.jpg),
+  [thumb detail](../../reports/voran_side_fit/20261230T175936179676Z/fit-detail.jpg) and
+  [full frame](../../reports/voran_side_fit/20261230T175936179676Z/fit-eye.jpg) with the
+  original pistol reference. The [guide overlay](../../reports/voran_side_fit/20261230T175936179676Z/fit-overlay.jpg)
+  includes the earlier F267 source pose.
+- Inspect the [primary](../../reports/voran_side_fit/20261230T175956072998Z/voran-right.jpg)
+  and [support](../../reports/voran_side_fit/20261230T175956072998Z/voran-left.jpg) hands
+  from the back, palm, thumb edge, little edge and fingertips with the
+  pistol visible and hidden. The right hand still has a hard edge on
+  the thumb side with the prop hidden. Forearm hair and wrist creases
+  remain stronger than in the reference.
+- The [editable scene](../../reports/voran_side_fit/20261230T175945441623Z/VORAN_Fitted.scn)
+  keeps the original skin maps, 1K pistol maps and 67 hidden guides.
+  The [first reopen](../../reports/voran_side_fit/20261230T175945441623Z/fit-reopened.jpg)
+  and [independent reopen](../../reports/voran_side_fit/20261230T180025573772Z/fit-reopened.jpg)
+  produced identical images. The [scene check](../../reports/voran_side_fit/20261230T180025573772Z/console.log)
+  compares the hand arrays, transforms, materials, lens and guide vertices
+  with a fresh assembly.
+
+The [right OBJ](../../reports/voran_index/20261230T184002668180Z/voran_right_fit.obj) moves
+104 of 2,926 welded positions and adjusts 183 normals relative to the
+[earlier mesh](../../reports/voran_side_fit/20261230T174628120769Z/voran_right_fit.obj).
+Maximum movement was 9.75 mm on the back of the hand. Both wrists, all
+thumb vertices, the left hand and the distal index stay in place. The
+first two index section centres moved 0.30 and 0.38 mm. The remaining
+centres are unchanged. The five reshaped sections farther down the index
+only moved above the contact surface, by at most 2.19 mm. Both hands
+retain their original 5,848 triangles, UVs and vertex order.
+
+The [surface check](../../authoring/ranged_weapons/README.md#voran-fitted-hands)
+samples the upper right silhouette every 0.125 mm and compares adjacent
+2 mm chords. It excludes the thumb behind the slide at the index. The
+registered eye view tests each hand separately against the mounted pistol.
+Neither hand gained or lost a visible pixel at 1672 × 941. Shading and
+surface depth can still change within those outlines. In the 850 × 699
+right panel of the grip comparison, the mean absolute change from the
+[previous render](../../reports/voran_knuckle/20261230T172738986539Z/fit-compare.jpg)
+was 0.41 per 8-bit RGB channel. Against the reference panel the difference
+was 9.69 before and 9.72 after. These measurements include the pistol
+and background.
+
+| Measurement | Previous grip | Smooth profile |
+| --- | --- | --- |
+| Largest side turn over index | 51.31° | 11.43° |
+| Largest side turn through wrist | 52.68° | 8.62° |
+| Largest distance to 3D web guide | 8.485 mm | 6.170 mm |
+| Right knuckle differences from the reference mask | 7 px | 7 px |
+| Both hands, reference mask intersection over union | 99.078% | 99.078% |
+
+The [mounted check](../../reports/voran_side_fit/20261230T175936179676Z/console.log)
+passed for both hands and the pistol. The geometry check found no
+self-intersection, inverted faces or crossings between meshes. The unbent
+pair passed the mirror, weight, UV, winding and ten digit checks.
+On edges touching the revised faces, the largest ratio of edge length to
+F267 rose from 2.03 to 2.37. Inspect the stretched skin in motion before
+binding. Trigger contact, reload and visual approval remain open.
+
+The [protected cost check](../../authoring/ranged_weapons/review_voran.py)
+uses `cost --side-fit --isolated-render` at 1920 × 1080 with the same
+camera and lighting. Timings are milliseconds for one installation and
+90 measured frames after 24 warm-up frames.
+
+| Study | CPU median / p95 | GPU median / p95 | Install | Peak working set in bytes |
+| --- | --- | --- | --- | --- |
+| [Earlier grip A](../../reports/voran_side_fit/20261230T174628120769Z/run.json) | 0.235 / 0.388 | 0.822 / 0.845 | 148.2 | 1,180,811,264 |
+| [Earlier grip B](../../reports/voran_side_fit/20261230T174638163027Z/run.json) | 0.202 / 0.269 | 0.822 / 0.84 | 117.8 | 1,179,738,112 |
+| [Smooth profile A](../../reports/voran_side_fit/20261230T180006418734Z/run.json) | 0.199 / 0.223 | 2.511 / 2.517 | 115.2 | 1,177,882,624 |
+| [Smooth profile B](../../reports/voran_side_fit/20261230T180016093264Z/run.json) | 0.196 / 0.22 | 2.504 / 2.512 | 165.3 | 1,178,705,920 |
+| [Earlier grip C](../../reports/voran_side_fit/20261230T180737458920Z/run.json) | 0.309 / 0.376 | 2.445 / 9.287 | 129.1 | 1,179,246,592 |
+| [Smooth profile C](../../reports/voran_side_fit/20261230T180748399593Z/run.json) | 0.222 / 0.322 | 2.375 / 2.728 | 130.6 | 1,180,188,672 |
+| [Earlier grip D](../../reports/voran_side_fit/20261230T180759402338Z/run.json) | 0.223 / 0.335 | 2.443 / 2.731 | 131.4 | 1,179,320,320 |
+| [Smooth profile D](../../reports/voran_side_fit/20261230T180809984059Z/run.json) | 0.233 / 0.355 | 2.377 / 2.727 | 151.8 | 1,179,881,472 |
+
+All eight runs drew 31 objects in 31 draws, with 17,692 primitives,
+28,688,852 GPU buffer bytes, a retained installation of 441,546 bytes,
+a timed memory delta of 860 bytes and a peak static allocation of
+670,161,007 bytes. The counter does not capture individual allocation
+calls. The first two new GPU medians were higher than both controls.
+Runs C and D alternated the previous and current right OBJ in a single
+exclusive session. The earlier mesh also ran at higher GPU times during
+that session. The revised mesh had slightly lower GPU medians in both
+pairs. The results vary across sessions and the control C tail includes
+a spike. CPU time and installation cost also vary. Keep the study local
+and uncommitted. Repeat against F267 under comparable GPU conditions
+and verify the bound hand in motion before considering gameplay use.
+
+### VORAN outer knuckle
+
+**Local static study for visual review, 2026-12-30.** The outside
+of the right index base now has a rounder profile. The
+[rounded mesh](../../reports/voran_side_fit/20261230T174628120769Z/voran_right_fit.obj) moves
+41 of 2,926 welded vertices and updates 77 normals. The largest displacement
+from the [web fit](../../reports/voran_knuckle/20261230T165612162302Z/voran_right_fit.obj) is 5.27 mm.
+The two thumb pads and nails, support hand, wrist frames, finger curl,
+slide, camera, lights, UVs and [67 guides](#voran-grip-guides) stay in place.
+The change preserves both sets of 5,848 triangles.
+
+- [Pistol reference and revised grip](../../reports/voran_knuckle/20261230T172738986539Z/fit-compare.jpg)
+  use the same crop. The [outer knuckle close-up](../../reports/voran_knuckle/20261230T172111495929Z/voran-knuckle.jpg)
+  shows the reference, previous web fit and new mesh side by side.
+- The [thumb detail](../../reports/voran_knuckle/20261230T172738986539Z/fit-detail.jpg),
+  [full view](../../reports/voran_knuckle/20261230T172738986539Z/fit-eye.jpg) and
+  [guide overlay](../../reports/voran_knuckle/20261230T172738986539Z/fit-overlay.jpg)
+  use the original pistol textures. Wrist creases and forearm hair are
+  stronger here than in the reference.
+- Compare the [primary](../../reports/voran_knuckle/20261230T172758553308Z/voran-right.jpg)
+  and [support](../../reports/voran_knuckle/20261230T172758553308Z/voran-left.jpg) boards
+  from the back, palm, thumb edge, little edge and fingertips, with
+  the pistol visible and hidden. The primary index base still looks
+  angular and light from the thumb edge. The [mounted check](../../reports/voran_knuckle/20261230T172738986539Z/console.log)
+  found no intersections with the pistol or between hands. Neither
+  surface crossed itself in the [geometry check](../../authoring/ranged_weapons/README.md#voran-fitted-hands).
+- The [editable scene](../../reports/voran_knuckle/20261230T172748100526Z/VORAN_Fitted.scn)
+  keeps the hand maps at source resolution and embeds the pistol maps
+  at 1K. The [first reload](../../reports/voran_knuckle/20261230T172748100526Z/fit-reopened.jpg)
+  and [independent reload](../../reports/voran_knuckle/20261230T172825752793Z/fit-reopened.jpg)
+  produced identical JPEGs. Godot [verified](../../reports/voran_knuckle/20261230T172825752793Z/console.log)
+  the mesh arrays, frame transforms, materials, lens and all 67 curves
+  without external resources.
+
+The [surface check](../../authoring/ranged_weapons/check_voran_fit.py)
+projects the triangles at 1672 × 941 with the pistol present. It measures
+the knuckle in columns 1200 through 1289 and rows 600 through 745. All
+66 changed silhouette pixels are inside that area. The check compares
+the directions of consecutive 3-pixel-high sections of the outside edge
+at quarter-pixel intervals. These measurements describe a single view.
+
+| Measure | Previous web fit | Rounded knuckle |
+| --- | --- | --- |
+| Knuckle mask differences in pixels | 67 | 7 |
+| Knuckle mask intersection over union | 99.046% | 99.900% |
+| Largest change of direction | 31.41° | 20.37° |
+| Right profile distance to guides, p95 / max in pixels | 1.34 / 2.18 | 1.27 / 1.56 |
+| Both hands, whole view | 99.026% | 99.078% |
+
+The palm overlap is unchanged in every checked row. The largest distance
+from the 3D web guide to the right mesh remains 8.485 mm. Both nails are
+visible. The construction check passed for both unbent hands and all ten
+digits. The fit checks keep each thumb, the index beyond its first two
+rings and every other finger fixed relative to the web fit. Some triangles
+at the base of the index remain stretched. Check this area in motion before
+binding the pose into the playable character.
+
+The first [rounding pass](../../reports/voran_knuckle/20261230T170508750625Z/voran-knuckle.jpg)
+softened the outline but left a red strip along the side. The
+[second](../../reports/voran_knuckle/20261230T170926805317Z/voran-knuckle.jpg)
+extended the soft web finish too far across the back of the hand. The
+[third](../../reports/voran_knuckle/20261230T171053010934Z/voran-knuckle.jpg)
+narrowed it. The [fourth](../../reports/voran_knuckle/20261230T171142125646Z/voran-knuckle.jpg)
+restored contrast in the fold and damped the diagonal pattern at grazing
+angles. The [fifth](../../reports/voran_knuckle/20261230T171437579406Z/voran-knuckle.jpg)
+redistributed the surface under the same outline. The largest ratio of
+edge length to the incoming F267 pose around the index base went from
+2.26 in the web fit to 2.20 in the first rounded trial and 2.03 in this
+mesh. The [sixth pass](../../reports/voran_knuckle/20261230T171642908385Z/voran-knuckle.jpg)
+moved filtering after the bump derivatives and exposed a sharp light
+transition at the crown. The [selected finish](../../reports/voran_knuckle/20261230T172111495929Z/voran-knuckle.jpg)
+interpolates that light over the knuckle in the fitted hand frame. It
+keeps the previous control and the reference visible alongside the new mesh.
+
+For a colour check, take the same 60 × 60 sample from each 600 × 480
+panel of the selected JPEG. Use columns 370 through 429 and rows 350
+through 409 relative to each picture, excluding the label and margins.
+This is the lower knuckle at reference coordinates (1234, 694) through
+(1257, 717). The mean absolute difference from the reference over all
+three 8-bit channels falls from 26.39 to 5.14. This is a local check of the
+dark strip under the review light. It does not measure other angles.
+
+The [right profile](../../reports/voran_right_side/20261230T173655202251Z/voran-right-profile.jpg)
+and [closer rear-right view](../../reports/voran_right_side/20261230T173655202251Z/voran-right-knuckle.jpg)
+show both hands on the saved pistol. The orthographic profile looks
+along the negative X axis from the player's right. The closer view uses
+perspective. The [camera check](../../reports/voran_right_side/20261230T173655202251Z/side_review.gd)
+turns the studio lights with the lens and checks the wrist and pistol
+transforms. Neither angle has a matching supplied reference. Both show
+two peaks above the base of the index and a step behind them. See the
+[next pass](#voran-smooth-right-profile) for the updated contour.
+The [receipt](../../reports/voran_right_side/20261230T173655202251Z/run.json)
+records the scene hash and both pictures.
+
+The [cost check](../../authoring/ranged_weapons/review_voran.py) uses
+`cost --knuckle --isolated-render` at 1920 × 1080 with the same camera
+and lighting for 24 warm-up and 90 timed frames. Times are milliseconds.
+Installation is measured once per run. A second pair of samples on each
+version retains the GPU spike in control B for comparison.
+
+| Study | CPU median / p95 | GPU median / p95 | Install | Peak working set in bytes |
+| --- | --- | --- | --- | --- |
+| [Previous A](../../reports/voran_knuckle/20261230T165612162302Z/run.json) | 0.197 / 0.229 | 0.822 / 0.841 | 121.5 | 1,171,689,472 |
+| [Previous B](../../reports/voran_knuckle/20261230T165620622070Z/run.json) | 0.192 / 0.209 | 0.868 / 6.708 | 113.6 | 1,172,504,576 |
+| [Previous C](../../reports/voran_knuckle/20261230T170409243438Z/run.json) | 0.206 / 0.274 | 0.821 / 0.836 | 147.8 | 1,173,262,336 |
+| [Previous D](../../reports/voran_knuckle/20261230T170417841809Z/run.json) | 0.207 / 0.328 | 0.86 / 0.944 | 158.7 | 1,172,680,704 |
+| [Rounded A](../../reports/voran_knuckle/20261230T172807607249Z/run.json) | 0.197 / 0.25 | 0.822 / 0.84 | 113.9 | 1,179,033,600 |
+| [Rounded B](../../reports/voran_knuckle/20261230T172816552856Z/run.json) | 0.192 / 0.222 | 0.824 / 0.843 | 122.5 | 1,178,361,856 |
+| [Rounded C](../../reports/voran_knuckle/20261230T173454174426Z/run.json) | 0.195 / 0.215 | 0.822 / 0.856 | 121.4 | 1,178,439,680 |
+| [Rounded D](../../reports/voran_knuckle/20261230T173502175166Z/run.json) | 0.198 / 0.264 | 0.865 / 0.885 | 119.4 | 1,180,082,176 |
+
+All eight checks used 31 visible objects, 31 draws, 17,692 primitives,
+28,688,852 GPU buffer bytes and a timed memory delta of 860 bytes.
+Each installation creates two hand meshes and two shader materials.
+The retained allocation rose from 397,443 to 441,546 bytes. Peak static
+memory went from 666,719,343 to 670,133,210 bytes. Sampled working sets
+also rose. The counters do not report all allocator calls. Both CPU
+and GPU medians overlap the control range. Keep this study local and
+uncommitted. Before integration, measure shader and material setup
+allocations separately and recheck timing and memory against both
+the web fit and F267. Trigger contact, reload and motion remain open.
+
+### VORAN right thumb web
+
+**Local static study for visual review, 2026-12-30.** The revision
+reshapes the right thumb web and the base of the index finger beside
+the slide. The support OBJ, both wrist transforms, right thumb joints,
+nail positions, camera, lights, pistol and [67 guides](#voran-grip-guides)
+are unchanged. The web uses a softer transition in the existing skin
+material and smooth normals across the stretched palm chart.
+
+- [Reference and revised grip](../../reports/voran_web/20261230T165140242880Z/fit-compare.jpg)
+  share the same crop. The [web detail](../../reports/voran_web/20261230T164925765803Z/voran-web.jpg)
+  places the reference, previous fit and new mesh side by side.
+- [Both thumbs](../../reports/voran_web/20261230T165140242880Z/fit-detail.jpg),
+  [player view](../../reports/voran_web/20261230T165140242880Z/fit-eye.jpg) and
+  [F267, revised fit and guide overlay](../../reports/voran_web/20261230T165140242880Z/fit-overlay.jpg)
+  show the same static assembly. The [support](../../reports/voran_web/20261230T165158496204Z/voran-left.jpg)
+  and [primary](../../reports/voran_web/20261230T165158496204Z/voran-right.jpg) boards check each
+  surface from five directions.
+- The [previous web scene](../../reports/voran_web/20261230T165148245540Z/VORAN_Fitted.scn)
+  contains both hand meshes. [Reloading the bake](../../reports/voran_web/20261230T165148245540Z/console.log)
+  checks the mesh arrays, transforms, guide points and camera against
+  the [source assembly](../../authoring/ranged_weapons/README.md#voran-fitted-hands).
+  The [saved view](../../reports/voran_web/20261230T165148245540Z/fit-reopened.jpg) uses compact
+  1K pistol maps. The comparison sheets use the original pistol textures.
+  A [separate Godot process](../../reports/voran_web/20261230T165232907738Z/run.json)
+  reopened the authoring copy, verified all 67 curves and reproduced the
+  [same image](../../reports/voran_web/20261230T165232907738Z/fit-reopened.jpg) byte for byte.
+
+The [surface check](../../authoring/ranged_weapons/check_voran_fit.py)
+uses the original [fitted right OBJ](../../reports/voran_web/20261230T155921642157Z/voran_right_fit.obj)
+as a control. It projects the actual triangles with pistol occlusion at
+1672 × 941. The web mask covers columns 1124 through 1231 and rows
+567 through 660, including the corner of the backplate. This measures
+the outline in one view. The depth check measures the nearest triangle
+on the right hand for each of the 97 points of `R_Edge_Web`.
+
+| Measure | Previous fit | Revised web |
+| --- | --- | --- |
+| Mismatched pixels in the web area | 439 | 164 |
+| Web mask intersection over union | 89.160% | 95.950% |
+| Both hands, whole view | 98.724% | 99.026% |
+| Web distance in mm, median / p95 / max | 0.649 / 10.504 / 12.140 | 0.509 / 7.154 / 8.485 |
+| Outer right profile p95 in pixels | 2.00 | 1.34 |
+
+The web still falls short of guide point 88, which sits 0.39 mm from
+the pistol. Of the 164 remaining mask differences, 62 occur in two
+columns at the visible edge of the slide. The top of the web still
+turns more sharply than in the reference. From the thumb edge, the
+index base looks angular and has a lighter patch. The mesh remains closed
+with 2,926 welded vertices and 5,848 triangles per hand. The
+[mounted check](../../reports/voran_web/20261230T165140242880Z/console.log) found no crossings with
+the pistol or between hands. Neither mesh crossed itself. The palm
+overlap has the same edge in every checked row. Some triangles around
+the web and index are stretched. Verify deformation, trigger contact
+and reloading separately before using the pose in motion.
+
+The [first](../../reports/voran_web/20261230T161648788296Z/voran-web.jpg) and
+[second](../../reports/voran_web/20261230T161753973611Z/voran-web.jpg) trials raised a point.
+The [third](../../reports/voran_web/20261230T162222554831Z/voran-web.jpg) exposed a dark diagonal
+fold. The [fourth](../../reports/voran_web/20261230T163358149501Z/voran-web.jpg) left a ledge.
+The [fifth](../../reports/voran_web/20261230T163943279607Z/voran-web.jpg) moved the palm edge
+in 23 rows. The [sixth pass](../../reports/voran_web/20261230T164428000094Z/voran-web.jpg)
+restored those rows and gave the fewest mask differences, 159. The
+last edit exposes the bevel on the pistol at a cost of five extra
+mismatched pixels and preserves that overlap.
+
+The protected 1920 × 1080 cost checks use the same static view and
+lighting, 24 warm-up frames and 90 timed frames. Times are milliseconds.
+Installation is a single authoring step. Peak working set is sampled.
+
+| Study | CPU median / p95 | GPU median / p95 | Install | Peak working set in bytes |
+| --- | --- | --- | --- | --- |
+| [Previous A](../../reports/voran_web/20261230T155921642157Z/run.json) | 0.198 / 0.237 | 0.813 / 0.827 | 142.3 | 1,167,765,504 |
+| [Previous B](../../reports/voran_web/20261230T160007589102Z/run.json) | 0.208 / 0.364 | 0.853 / 0.888 | 133.5 | 1,168,855,040 |
+| [Revised A](../../reports/voran_web/20261230T165207800608Z/run.json) | 0.284 / 0.448 | 0.868 / 0.901 | 143.7 | 1,171,070,976 |
+| [Revised B](../../reports/voran_web/20261230T165216956084Z/run.json) | 0.215 / 0.39 | 0.821 / 0.844 | 118.7 | 1,172,918,272 |
+
+All four drew 31 objects in 31 draws with 17,692 primitives. The
+GPU buffer remained at 28,688,852 bytes and the timed memory delta
+at 860 bytes. Static peak rose from 665,084,175 to 666,715,415 bytes,
+with 397,443 bytes retained at installation versus 375,965. These
+totals do not count allocations. Each cost receipt records one clean
+process sample inside a reserved slot. The launcher writes the receipt
+before the closing sample. The revised trials shared the reservation
+with the other sequential checks. GPU results overlap and both CPU
+medians rose. Keep this study local and uncommitted. Before integration,
+compare moving the skin falloff to the vertex stage on the same poses,
+measure allocations and recheck colour from the first-person and side
+views. Check again in motion before changing play.
+
+### VORAN fitted hands
+
+**First static fit, 2026-12-30.** The [right web review](#voran-right-thumb-web)
+continues this study. The
+[two editable meshes and checks](../../authoring/ranged_weapons/README.md#voran-fitted-hands)
+use the original F267 mounts and both Supply227 hand charts. The
+[67 guide curves](#voran-grip-guides) set the thumb directions, nail
+positions, overlap and wrist widths. The visible right web still has a
+sharper corner by the slide than the reference. Check the right index
+knuckle from above and the shadow between the palms before rigging.
+The source survivor, pistol, gameplay and KORVEN take are unchanged.
+
+- [Reference and fitted hands](../../reports/voran_fit/20261230T153727667840Z/fit-compare.jpg)
+  use the same crop. The [thumb detail](../../reports/voran_fit/20261230T153727667840Z/fit-detail.jpg)
+  shows both nail plates and the web. The [whole view](../../reports/voran_fit/20261230T153727667840Z/fit-eye.jpg)
+  shows the same registration at player scale.
+- [F267, fitted hands and projected guides](../../reports/voran_fit/20261230T153727667840Z/fit-overlay.jpg)
+  share the same camera and light setup. Teal marks the support hand and
+  gold marks the primary hand. Changes include both shape and shading.
+- The [support](../../reports/voran_fit/20261230T153743491361Z/voran-left.jpg)
+  and [primary](../../reports/voran_fit/20261230T153743491361Z/voran-right.jpg)
+  boards show back, palm, both edges and fingertips. Compare 05B and
+  Supply227 with the bare fit, mounted fit and guides over the surface.
+- The [first saved scene](../../reports/voran_fit/20261230T154527944596Z/VORAN_Fitted.scn)
+  includes the camera, lights, pistol, both hands and hidden curves.
+  The [reopened view](../../reports/voran_fit/20261230T154527944596Z/fit-reopened.jpg)
+  uses compact 1K pistol maps. The direct comparison above uses the
+  original pistol textures. Both use the same hand geometry.
+
+The [independent check](../../authoring/ranged_weapons/check_voran_fit.py)
+projects the actual saved triangles at 1672 × 941, including pistol
+occlusion. Intersection over union of the combined hand mask with the
+reference skin mask rose from 87.920% to 98.724%. The 95th percentile
+distances to the left edge, overlap and right edge guides were 1.61,
+1.15 and 2.00 px in their sampled rows. These measure this silhouette
+only. The thumbnail guide curves were at most 1.42 and 1.16 mm from
+the fitted surfaces. The terminal 97 points of each thumb retained
+their pairwise distances. Base to tip, the measured link lengths were
+22.864, 22.244, 20.122 mm on the left and 22.431, 22.248, 20.184 mm on
+the right. Thumb tip offsets from the guide axes were 2.15 and 2.91 mm.
+
+For a separate depth check, measure each guide vertex against its nearest
+hand triangle in pistol space with `static_clearance.nearest`. The table
+gives median and maximum distances in millimetres. Each distal sample
+combines the IP, pulp and tip rings, 48 points per ring. The web row
+includes all 97 points of `R_Edge_Web`.
+
+| Guide | F267 median / max | Fitted median / max |
+| --- | --- | --- |
+| Left distal thumb | 4.56 / 9.25 | 0.66 / 1.50 |
+| Right distal thumb | 4.02 / 7.63 | 0.48 / 1.63 |
+| Right thumb web | 5.36 / 23.32 | 0.65 / 12.14 |
+
+The largest web discrepancy is beside the slide at guide vertex 88
+(zero-based). The point lies 0.39 mm from the pistol. Pulling the nearby
+web and index root toward the last 24 points in memory caused pistol
+intersections in all twelve trials, using radii of 8, 13 and 18 mm at
+33%, 67%, 100% and 115% strength. The next pass adjusted the web and
+index base together.
+
+Each wrist-local OBJ has 2,926 welded positions, 8,772 paired edges and
+5,848 triangles. Neither surface crossed itself, the other hand or the
+pistol. The [mounted Godot check](../../reports/voran_fit/20261230T153727667840Z/console.log)
+also found zero pair and pistol crossings after restoring 3,087 split
+vertices per side. The seven rear grip gaps ranged from 3.27 to 6.08 mm.
+Both upper and lower groups had a sample within 4 mm. The right index
+tip retained its original rest position, 3.74 mm from the trigger at
+row 33. Contact during a press and finger clearance during reload still
+need separate animated checks. Some web triangles remain stretched.
+
+The [first fit](../../reports/voran_fit/20261230T145801568199Z/fit-compare.jpg)
+left a gap between the palms. The [next attempt](../../reports/voran_fit/20261230T150356874956Z/console.log)
+missed rear seating, and [the following attempt](../../reports/voran_fit/20261230T150555622081Z/console.log)
+crossed the back pad. The [reseated version](../../reports/voran_fit/20261230T151005498118Z/fit-compare.jpg)
+had bright nails and pinching. The [finger check](../../reports/voran_fit/20261230T151811802147Z/console.log)
+then rejected a palm correction that moved two curled fingers.
+The [first hair pass](../../reports/voran_fit/20261230T152350379346Z/fit-compare.jpg)
+was too regular. The [second](../../reports/voran_fit/20261230T152517388359Z/fit-compare.jpg)
+still had a stretched index root in the
+[right view](../../reports/voran_fit/20261230T152749019888Z/voran-right.jpg).
+The [rounder index](../../reports/voran_fit/20261230T153308628221Z/fit-compare.jpg)
+preceded the last redistribution of tension across the web.
+
+The [first scene check](../../reports/voran_fit/20261230T153902674117Z/console.log)
+failed before packing. After preserving the exact hand arrays the
+[saved scene](../../reports/voran_fit/20261230T154148225119Z/console.log)
+lost the wrist transform in the skin shader. A
+[repeat](../../reports/voran_fit/20261230T154437543936Z/console.log)
+measured up to 431 mm of drift in shading coordinates. Storing the mat4
+as a Godot `Projection` preserved both frames. The
+[reload check](../../reports/voran_fit/20261230T154527944596Z/console.log)
+verified both mesh arrays, the guide points and camera, and found no
+external dependencies. After the fix, the
+[fresh comparison](../../reports/voran_fit/20261230T155320475747Z/fit-compare.jpg)
+matched the original comparison byte for byte. A separate Godot process
+[loaded the authoring copy](../../reports/voran_fit/20261230T155338712444Z/run.json)
+and reproduced the [saved view](../../reports/voran_fit/20261230T155338712444Z/fit-reopened.jpg)
+with an identical image hash.
+
+The static render comparison uses the unchanged 1920 × 1080 camera,
+24 warm-up frames and 90 timed frames. Initial F267 GPU medians were
+[0.732](../../reports/voran_fit/20261230T145207391267Z/console.log) and
+[0.748 ms](../../reports/voran_fit/20261230T145253854786Z/console.log).
+The following repeats reserved the profiling slot. Timings are viewport
+CPU and GPU medians and 95th percentiles in milliseconds.
+
+| Study | CPU | GPU | Sampled peak working set in bytes |
+| --- | --- | --- | --- |
+| [F267 A](../../reports/voran_fit/20261230T153807099284Z/run.json) | 0.198 / 0.214 | 1.268 / 2.139 | 1,167,716,352 |
+| [F267 B](../../reports/voran_fit/20261230T153817535954Z/run.json) | 0.201 / 0.331 | 0.772 / 0.780 | 1,168,416,768 |
+| [Fitted A](../../reports/voran_fit/20261230T153835067695Z/run.json) | 0.211 / 0.365 | 0.856 / 0.867 | 1,169,080,320 |
+| [Fitted B](../../reports/voran_fit/20261230T153848030189Z/run.json) | 0.201 / 0.241 | 0.855 / 0.866 | 1,167,544,320 |
+
+All four drew 31 objects in 31 draws with 17,692 primitives. Static
+peak memory was 665,059,744 bytes and the timed memory delta was 860
+bytes. These are memory totals, not allocation counts. Installing the
+two OBJs in the authoring tool took 130.7 and 120.4 ms once, retaining
+375,965 bytes each run. Buffer storage rose from 28,589,908 to 28,688,852
+bytes. The first F267 repeat was noisy and the detailed fit cost more GPU
+time than the other three F267 captures. Keep the study local. Before
+integration, check a cheaper skin material and bind data against the
+same geometry and compare real animation and gameplay costs separately.
+
+### VORAN grip guides
+
+**Authoring targets awaiting review, 2026-12-30.** The
+[saved F267 view](../../reports/voran_still/20261230T141946673700Z/VORAN-F267.jpg)
+still has a low left thumb, a right thumbnail turned out of view and a
+gap at the web below the slide. The [67 editable curves](../../authoring/ranged_weapons/README.md#voran-grip-guides)
+cover both hands. The pose, camera profile, skin and gameplay are unchanged.
+
+- [Reference, current grip and thumbnail detail](../../reports/voran_guides/20261230T143814564049Z/voran-guides.jpg)
+  shows the raised support thumb in teal and the overlapping primary thumb in gold.
+  The [two overlays](../../reports/voran_guides/20261230T143814564049Z/voran-match.jpg)
+  show the same contours on the image and the existing hands.
+- [Left](../../reports/voran_guides/20261230T143755454487Z/voran-left.jpg)
+  and [right](../../reports/voran_guides/20261230T143755454487Z/voran-right.jpg)
+  each compare five angles of 05B, Supply227, F267 alone, F267 mounted
+  and the construction lines over the unmodified hand. Concealed fingers
+  follow F267. Depth estimates need checking again on the posed mesh.
+
+The comparison camera was registered using only the sights. Front,
+rear left and rear right residuals were 0.23, 1.03 and 0.62 pixels at
+1672 × 941. The distance from the detected outer skin edge to the
+projected curve reached 1.47 px on the left across 370 rows and 1.35 px
+on the right across 360 rows. The median distance to the dark line between
+the hands was 0.41 px in a ±7 px search band. These numbers measure the
+guide projection in this view. The image cannot establish 3D contact.
+
+The first construction crossed the slide at the web and sank parts of
+the nail outlines into the pads. The revised web clears the slide and each
+nail sits on the near half of its distal pad. All three measured lengths
+per thumb are preserved. No guide segment pierces the pistol. In Godot
+the mounted wrist files agree with the paired set within 0.00003 mm.
+The [first render](../../reports/voran_guides/20261230T143335891557Z/run.json)
+failed on an inherited script name. After renaming it, the
+[first comparison](../../reports/voran_guides/20261230T143518595508Z/run.json)
+and [repeat](../../reports/voran_guides/20261230T143814564049Z/run.json)
+produced identical JPEGs. Review images stay local to their receipts.
+
+The [fitted study](#voran-fitted-hands) now uses these curves. The
+original F267 review and target measurements remain here for comparison.
 
 ### KORVEN motion
 
