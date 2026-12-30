@@ -32,7 +32,7 @@ static func attachments()->Array:
 	add_rail(result,"curve",Vector3(-19.5,0,20.5),PI)
 	for x in [-15.5,-11.5,-7.5]:add_rail(result,"straight",Vector3(x,0,16.5),PI*.5)
 	for z in [38.5,42.5,46.5,50.5,54.5]:add_rail(result,"straight",Vector3(.5,0,z),0)
-	for position:Vector3 in [Vector3(3,0,31),Vector3(-22,0,29),Vector3(-3,0,57),Vector3(4,0,59)]:
+	for position:Vector3 in [Vector3(3,0,31),Vector3(-22,0,29),Vector3(-3,0,57),Vector3(5,0,57.5)]:
 		result.append({"model":preload("res://addons/exploration/coal_resource.gd").KEY,"transform":Transform3D(Basis.IDENTITY,position)})
 	return result
 static func add_rail(result:Array,part:String,position:Vector3,yaw:float)->void:

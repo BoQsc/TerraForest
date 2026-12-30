@@ -2,6 +2,37 @@
 extends "res://tests/exploration_layouts.gd"
 const Blackridge=preload("res://addons/exploration/coal_mine.gd")
 const Rails=preload("res://addons/structures/mine_rail_catalog.gd")
+# The two levels share ground. A valid station floor at the surface of
+# a deposit can still span a void in its eight-metre support column.
+func check_stacked_tunnels(layout:Dictionary,asset:Resource,models:Dictionary)->void:
+	var field:=preload("res://tests/terrain_block_contract.gd").Field.new()
+	field.core=ClassDB.instantiate("TerrainCore")
+	field.validator=preload("res://addons/structures/foundation_check.gd").new()
+	var initialized:=Codec.reply_ok(field.core.execute(Codec.command(6,[1703,35])))
+	check(initialized,"stacked station fixture")
+	if not initialized:field.free();return
+	var origins:Array[Vector3i]=[]
+	var segments:=[]
+	for turn in 4:
+		var origin:=Vector3i(512+192*turn,16,900)
+		origins.append(origin)
+		segments.append_array(Layouts.segments(layout,origin,turn))
+		segments.append_array(Blackridge.layout({"origin":origin,"rotation":turn}).segments)
+	var packets:Array=ClassDB.instantiate("NativeGenerationEarthworks").compile(segments,[])
+	var baked:Dictionary=field.core.bake_generated_earthworks(packets)
+	var complete:bool=not packets.is_empty() and baked.ok and baked.completed==packets.size()
+	check(complete,"all four stacked stations excavated")
+	if complete:
+		field.density_revision=field.core.execute(Codec.command(0)).decode_u32(12)
+		for turn in 4:
+			var started:bool=field.validator.begin_ground_models(field,asset,origins[turn],turn,models)
+			while started and field.validator.status=="checking":
+				field.validator.tick(field)
+				await process_frame
+			check(started and field.validator.status=="supported",
+					"stacked station props on solid ground, turn %d. %s" % [turn,field.validator.status])
+	field.free()
+
 func run()->void:
 	core=ClassDB.instantiate("TerrainCore");core.execute(Codec.command(6,[1703,29]))
 	var layouts:=Layouts.load_catalog();var layout:Dictionary=layouts.filter(func(row:Dictionary):return row.id=="coal_mine")[0]
@@ -27,6 +58,7 @@ func run()->void:
 	check(joint.get("ok",false),"joined 45-degree modular bends publish: "+str(joint.get("reason","ok")))
 	var asset:=Layouts.prefab(layout);check(asset!=null,"coal mine composes grid building and model attachments")
 	if asset==null:world.free();quit(1);return
+	await check_stacked_tunnels(layout,asset,world.model_collections())
 	var cuts:=Layouts.segments(layout,site.origin,site.rotation);cuts.push_front(site.approach)
 	for packet:PackedByteArray in Earthworks.packets(cuts):check(Codec.reply_ok(core.execute(packet)),"native mountain excavation")
 	var lower:=Blackridge.layout(site)
