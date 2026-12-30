@@ -1,0 +1,183 @@
+# Ranged weapon motion study
+
+## KORVEN left-hand mesh
+
+TerraForest contributors, with Codex, reshaped the CC0 survivor's fitted
+Round left hand for the static KORVEN comparison. The new geometry in
+`korven_left.obj` is dedicated under CC0-1.0. Its source is
+`authoring/lab_survivor/survivor.glb`, SHA-256
+`aa1b99408b9987e8efe1ff7dc8c86a004b2f7bb024ad51be5ec76d4cbba87b2f`.
+The OBJ contains hand geometry only. The original skin, UVs and nail
+material come from the installed GLB. The reference guided the sculpt
+and supplies no textures or geometry. The authoring scripts
+`left_sculpt.gd` and `palm_trial.gd` are 0BSD.
+
+The follow-up mesh review uses the user's 256 × 308 thumb-side crop
+(SHA-256 `16e7b4cf0340e852c78c16d8570ab135f4948a9a001893506bd7dc8843218335`)
+for registration against the supplied KORVEN sheet. Both images remain
+external review inputs. The updated OBJ retains the fitted topology.
+
+The palm and thumb surface revision starts from the local CC0 mesh
+`93dde51597aacbadad6c2dcf8fca1773a6b234d552082533201d7c8b200177e2`.
+It reshapes the palm sections and rounds the thumb around the same
+centreline. That pass left the nail vertices, finger geometry and UVs unchanged.
+
+The wider tip and palm definition pass started from the local CC0 mesh
+`cd6971a51ffd49bef00902573beaaf371d181bd3a8545dca27ee7c6fe573dc4e`.
+The subsequent thumb-only pass started from
+`507389ab67460c57f6619e741434b5dda85bd6cc1458caaa24278ace2d64243d`.
+It moved the rigid nail plate with the distal skin and kept every vertex
+outside the thumb fixed. Both revisions retain the CC0 dedication and
+use the same GLB materials.
+
+The 2026-12-30 3D guide study starts with the local CC0-1.0 surface
+`5687bb09737e3589d3e41bbdb67248dfa9fa2e35a7c359a3d7346df6d7930722`.
+TerraForest contributors with Codex made the editable wrist-space curves
+in `korven_guide.obj` and the subsequent surface changes in `korven_left.obj`
+under the same CC0-1.0 dedication. The curves use the K20 assembly and
+the above fitted GLB. The finger names were corrected to match the fitted
+chart without moving the curves. NumPy was an external authoring tool.
+`guide_view.gd` and `guide_distance.py` are original 0BSD review tools.
+The supplied rifle sheet (`b103d764d40f17d9a16084897ce933ef141508aa9e4a7c09ed7c25b3e8066c3c`)
+informed volume, spacing and lighting. Its pixels appear only in the
+private comparison board, never on a surface or in a game resource.
+
+On 2026-12-30 TerraForest contributors with Codex made the static palm
+surface and six local thumb-pad curves under CC0-1.0. Their parent is the
+local K20 left hand in `korven_left.obj`, SHA-256
+`f6be462335dc5a854d90694c3dc7b19bd5522d64306ad12c72e0c7c0ee220b78`,
+with the same fitted survivor source and grip. The files are
+
+* `korven_palm.obj` at SHA-256
+  `054f05506563dcdbabcf34ec2c7035839a3e3ba0919f65d669d45c91de1a08ff`.
+  The refined surface retains the fitted UV chart, with angle-weighted
+  normals and grayscale vertex occlusion sampled in 78 directions against
+  the local hand and rifle. Python and NumPy were offline authoring tools.
+* `korven_thenar.obj` at SHA-256
+  `93353b4e9c01a9268d6ac7b8ba404562bd99b04e0a528da69d3ff7e9e94a0d9d`.
+  The 258 points follow sections through the narrowed 3D surface.
+
+The maintainer's marked 383 × 326 crop, SHA-256
+`d2dce6817d6776da0057d5461e4d2646d4f0a474fee8ea5a1ce1345649d6806f`,
+located the adjustment by the sight and receiver. Its pixels remain
+outside the assets and repository. New code in `palm_surface.gd`,
+`palm_skin.gdshader`, `thenar_width.gd`, `check_thenar.py` and the
+corresponding review tools is 0BSD. Existing source terms are unchanged.
+
+## Wrist and thumb comparison
+
+New `weapon_hand.gd` and `review_pair.gd` code is 0BSD. Original joint
+calibration, arm directions and poses created with Codex are CC0-1.0.
+The two maintainer-provided PNGs are used only in local comparison
+reports under the review allowance. The comparison receipt records
+their local paths and SHA-256 identities. Do not ship the photos or
+comparisons. No reference pixels were mapped onto the hand or weapon.
+The survivor source, material and shared reader remain unmodified.
+
+## Fitted handling revision
+
+The two images supplied on 2026-12-29 guided camera framing, grip and
+finger placement. The later local comparison sheets include both references. New
+pose data and key times in `weapon_poses.gd` and `fitted_motion.gd` were
+authored with Codex for this review under CC0-1.0. New code including
+`fitted_movie.py` is 0BSD. FFmpeg and ffprobe are external review tools.
+The fitted survivor, Clyoan meshes and earlier audio retain their terms.
+
+## Fitted survivor static review
+
+On 2026-12-29 the maintainer requested a fresh static fitting of the
+three Clyoan models below using the approved survivor. Contributors
+worked with Codex to author the hand placements, angles and camera views
+in `weapon_poses.gd` and `fitted_review.gd`. Original pose data is CC0-1.0.
+New code, including `fit_surface.gd`, is 0BSD. The poses use the fitted
+survivor's own Relaxed and Cup captures. The source GLB and the three
+weapon files keep their original provenance. The earlier reference notes
+below informed the poses. No photo assets are included.
+
+
+## VORAN static study
+
+The original pose in `still_pose.gd` and inspection views in `still.gd`
+were authored with Codex in response to a request for a fresh static
+two-hand pose using real photographic references. New pose data is
+CC0-1.0, new code 0BSD. The mesh, skin and prop retain their existing
+provenance. No photographs, tracings or sampled textures were imported.
+
+External visual references viewed on 2026-12-28 include
+[Civilian Gunfighter](https://civiliangunfighter.wordpress.com/2018/01/25/back-to-basics-get-a-grip/) (paired views IMG_7507
+and IMG_7515), [Police Magazine](https://www.policemag.com/articles/perfecting-your-handgun-grip) (side silhouette),
+[Palmetto State Armory](https://ads.palmettostatearmory.com/blog/a-beginners-guide-to-gripping-a-handgun-and-stance.html) (stagger of the fingertips)
+and [Lucky Gunner](https://www.luckygunner.com/lounge/use-semi-automatic-pistol-part-2/)
+(unobstructed knuckles). Rights remain with the respective owners.
+## Clyoan · Public Edition 01
+
+[Release v2026.12.26](https://github.com/Federic20-collab/Clyoan-3D-Assets/releases/tag/v2026.12.26)
+by Clyoan, via Federic20-collab. Checksums verified before intake.
+
+* Clyoan-3D-Assets.7z · e64976b0fedf702839b8150b40bdad51be06a165b67118e137c0d424247648f4
+* 03 - PUBLIC RELEASES/Weapons/Guns-R1-Public.zip · 8e0506aa0f22f41c81964eb8d04514c22288396aecf61fa86496048a9c640f19
+* Guns/VORAN/Voran_Animated.glb → clyoan/voran.glb · c9961008b9d254f1da5b524410b3b57d0d19148e0d76e3ecb6085dd47b4be866
+* Guns/KORVEN/Lite/KORVEN_KSR-7_R6.6_Animated.glb → clyoan/korven.glb · c4c01ec8802f264ecfa2630007f86298616368d772b917153a13f9545f942e68
+* Guns/KORVEN/Lite/KORVEN_KSR-7_R6.6_Holo_Animated.glb → clyoan/korven_holo.glb · f38b900f05dafaaf68bb4f3d090039b5814dbc119416adebbec836239fef2695
+
+These are unmodified CC0-1.0 game models with embedded materials and motion.
+The adjacent clyoan directory preserves the package LICENSE.txt, PROVENANCE.txt,
+LICENSES/CC0-1.0.txt and the applicable rows of MANIFEST.csv. The upstream
+dedication covers only rights held. It excludes third-party rights, software,
+marks, names and reference art. The fictional names here identify the sources.
+No reference images, external tools or verification scripts are included.
+The linked package also contains the editable Blender scenes.
+
+## TerraForest contributions
+
+SPDX-License-Identifier: CC0-1.0
+
+To the extent they hold copyright and related rights, the contributors
+dedicate this study's original poses, timings, effects, cue data and recordings
+under audio/ to the public domain under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/legalcode).
+This follows the maintainer's explicit direction for this work. New source
+code is 0BSD. Original performances and effects were authored with Codex for
+these two models. OpenAI Sound generated the foley and shots from the original
+prompts in audio/prompts.json and audio/field_prompts.json. No reference recordings, speech, sound library
+or music were supplied. Generated output can overlap other work.
+[Tool terms](https://openai.com/policies/terms-of-use/). The source data is
+for standalone authoring only, outside game imports and the runtime package.
+
+The same contributor dedication covers the original hand profiles, grip
+trajectories, joint limits and surface detail in this study and the
+[shared hand rig](../hand_rig/README.md). They use the
+existing TerraForest survivor mesh, skin and shader as the local reference.
+Those source assets and their notices are unchanged. No external hand rig,
+hand textures or motion captures were imported.
+
+The same CC0-1.0 dedication covers effects/ignition.png, effects/jet.png,
+effects/puff.png and effects/drift.png, the original flash and smoke motion,
+the brass model, and the light settings. TerraForest contributors created
+these with Codex in response to a request for more realistic PS3-era game
+effects. effects.py uses seeded noise and analytic shapes. No photographs,
+other games, stock textures, source effect pixels or samples were used.
+
+The revised Sound performances audio/pistol_field.wav, audio/rifle_field.wav,
+audio/rifle_auto.wav, audio/pistol_steel.wav and audio/rifle_steel.wav use
+the same contributor CC0-1.0 dedication and original text-only workflow.
+See audio/field_prompts.json. The descriptions of recording situations are
+instructions for generated effects. No field or studio recording was imported.
+The same CC0-1.0 terms cover the edited cues audio/sidearm.wav, audio/burst.wav,
+audio/load_pistol.wav and audio/load_rifle.wav. Rebuild them with
+`soundtrack.review_cues()`. The film uses the same cuts and two additional
+variations from the same five inputs. All earlier sound takes are retained for
+comparison only.
+
+Source Sound WAV files and their SHA-256 identities follow.
+
+* audio/pistol_field.wav · 3b0d5d72303fa4d5dea4104747f16567045d36f9b3374cb35d59652dffd9272e
+* audio/rifle_field.wav · c004b32ff8572e7e84f399c49b7d0505f9ecf4226a88ab92b22987a3566e1532
+* audio/rifle_auto.wav · ae12cfc6e1e40a6a5f798214ed6773674ca557c4b162df953806e5581cc35ae4
+* audio/pistol_steel.wav · fadafa1a6acb685f16cffc2bc1d4fe4c8b51963a8124c596601957b906469a1e
+* audio/rifle_steel.wav · 22e4bc49c9b3ff414c494bef822793da46f92128b94aea40ab1e2e53aa1c6682
+
+Earlier Sound WAV files retained for comparison follow.
+
+* audio/voran.wav · ca4555d0c639818638675887c8f126af6c4f59e4e44864865ed821bfa1724846
+* audio/korven.wav · d942c6a93bf4a380039defec803ca967a2bb706c926dc77291de3d484a9068a6
+* audio/handling.wav · 64e47b8c446cbd13b1d58d4ebba5d33feb25b851de8baca7832131f60556d903

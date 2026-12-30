@@ -1,0 +1,16 @@
+VORAN R5 + KORVEN KSR-7 R6.6
+
+PUBLIC EDITION 01   /   LICENSE MAP
+
+CC0-1.0   Original art, meshes, editable data, textures, animations,
+          previews and original documentation, to the extent rights
+          are held or can be waived by the contributor.
+0BSD      VERIFY.py, the independent file integrity checker.
+
+The full terms including the CC0 fallback license are in LICENSES/.
+The dedication excludes third-party rights, software, license texts,
+marks, names and third-party material. The names are project labels.
+No trademark clearance, exclusivity or world-wide uniqueness is claimed.
+No upstream tools, source concepts or development scripts are included.
+The manifest identifies the terms associated with each included file.
+The manifest and checksum list themselves use CC0-1.0 for original data.

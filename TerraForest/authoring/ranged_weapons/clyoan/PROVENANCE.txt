@@ -1,0 +1,24 @@
+VORAN R5 + KORVEN KSR-7 R6.6
+
+VORAN R5
+A generated fictional pistol reference guided the silhouette. The
+finished design omits its markings and loose background objects. A prior
+edition informed the lower slide, grip and opening. R5 uses procedural
+surface maps generated from geometry and seeded noise. The four motion
+clips are independent demonstrations. Both Game and Detail are included.
+
+KORVEN KSR-7 R6.6
+A selected generated concept informed the rifle. Another standalone
+generated concept guided the accessory. The authored prop evolved through
+geometry, sight, material and motion studies. R6.6 retains the earlier
+procedural maps and introduces a continuous cycle alongside the single
+shot and magazine exchange. The separate sight has its own 512 atlas.
+
+The project used OpenAI-generated references and assisted Blender
+authoring. Unseen angles were artist interpretations. The reference
+images are excluded. The delivered GLBs and map files match the selected
+master files. File-browser history was cleared in editable scenes.
+Studio stills and motion previews were checked for metadata. No
+third-party models, third-party textures or authoring dependencies are
+included. No source pixels were used in the released texture sets.
+Model register.csv lists the exact releases. See LICENSE.txt for scope.
