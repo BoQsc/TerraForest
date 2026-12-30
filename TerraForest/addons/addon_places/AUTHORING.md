@@ -4,6 +4,18 @@ Use the Places authoring pipeline for new **locations/places/pois/buildings**.
 
 Start in [the Places library](README.md). The collection and folder own a stable ID such as `place.next.hollow_yew`. A place can be browsable, usable in a private world or approved for normal generation. Each decision is separate. A model approval alone leaves generation off.
 
+For a building made from reusable runs, landings, roofs and model attachments,
+start with the [modular kit](kits/README.md). [Alder Run](next/alder_run/README.md)
+shows how to rotate a whole module with its walking route and reserve a vehicle
+bay before a vehicle exists. Keep the workshop entry read-only with
+`workshop_preview_only` and a note if its models are still under review
+or absent from the construction palette. The depot illustrates how a
+read-only workshop entry can ship through normal world generation.
+See its [review record](../../issues/places-library/ALDER_RUN_DEVELOPMENT.md)
+for the admission steps and measurements. On Inhabited Island 1703,
+terrain 38, the depot gate is at X 1516, Y 48, Z 1519.
+The ordinary scope, survey and admission checks still apply before publication.
+
 ## Check the available tools
 
 Run `py -3 -B addons/addon_places/tools/author.py --help` from TerraForest.
@@ -41,8 +53,8 @@ The two previews list proposed checks without launching Godot. Use
 `--config debug` for an unapproved draft in the private runner. A normal
 installed check uses the compiled admission. Use [status](#find-the-last-local-check)
 to find existing results before launching anything. Each launch still needs
-storage admission. The historical private allowance in the runner covers
-Hollow Yew only. It grants no additional storage for a later project.
+storage admission. The historical Hollow Yew and Alder Run allowances
+cover their respective reviews only.
 
 * **New or edited content on the same runtime** — review the footprint,
   materials, capacity, access and placement across the recipe's seeds.
@@ -54,15 +66,16 @@ Hollow Yew only. It grants no additional storage for a later project.
   planners, libraries, surface data or readers. Follow the
   [measured comparison rules](../../docs/FRAME_HEADROOM.md#comparing-system-cost)
   for those paths and their consumers. Check any dependencies outside the
-  listed groups separately. Hollow Yew's timing exception is specific to its
-  tested implementation.
+  listed groups separately. The timing exceptions for Hollow Yew and Alder
+  Run cover only the tested revisions.
 * **Several sites changed** — review combined capacity and lot conflicts
   alongside individual checks. An empty plan means the recorded inputs
   match. It cannot grant approval or certify performance.
 
 [The reference hashes](review_baseline.json) identify the shared implementation
 and each reviewed candidate. After review, update only the entries supported
-by evidence, link the decision and review the diff. The advisory command
+by evidence. Add a `site_references` entry keyed by Place ID to link its
+own review while retaining the shared engine reference. The advisory command
 writes nothing and never generates a test world. The separate
 [admission decision](#keep-release-approval-attached-to-the-right-version)
 is what enables a design.

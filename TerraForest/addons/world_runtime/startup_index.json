@@ -1,4 +1,7 @@
 {
+  "res://addons/addon_places/next/alder_run/site.gd": [
+    "res://addons/addon_places/runtime/recipe.gd"
+  ],
   "res://addons/addon_places/next/hollow_yew/site.gd": [
     "res://addons/addon_places/runtime/recipe.gd"
   ],
@@ -8,7 +11,8 @@
     "res://addons/volumetric_terrain/runtime_assets.gd"
   ],
   "res://addons/addon_places/runtime/world_index.gd": [
-    "res://addons/addon_places/next/hollow_yew/site.gd"
+    "res://addons/addon_places/next/hollow_yew/site.gd",
+    "res://addons/addon_places/next/alder_run/site.gd"
   ],
   "res://addons/characters/runtime/held_item.gd": [
     "res://addons/player_runtime/held_supplies.gd",

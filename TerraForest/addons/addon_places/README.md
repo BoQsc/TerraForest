@@ -12,6 +12,12 @@ Existing originals and existing IDs stay in place. Saving a variant uses the
 normal world and workshop rules. The Places index itself never writes a save,
 registers a generated site or modifies terrain.
 
+For a worked example with a modular staircase, timber stacks and a walk
+through a restored prefab, see [Alder Run](next/alder_run/README.md) and
+the [reusable assembly kit](kits/README.md). A generation-owned prefab can
+set `workshop_preview_only` to true with a short note while its models are
+under review. This locks the workshop copy action. World admission is separate.
+
 ## Put a Place in a test world
 
 Use [the authoring guide](AUTHORING.md) to start with a block prefab, derive
@@ -65,7 +71,7 @@ a recipe leave ordinary world spawning off. Existing player saves keep their ori
 
 | Collection | Contents |
 |---|---|
-| [Next generation](next/index.json) | [Hollow Yew](next/hollow_yew/README.md), enabled in new development worlds on eligible lots |
+| [Next generation](next/index.json) | [Hollow Yew](next/hollow_yew/README.md) and [Alder Run](next/alder_run/README.md) spawn on eligible lots in new development worlds. The depot is read-only in the workshop. |
 | [Original](original/index.json) | Cottages, early shop, workshop, tower, cellar, mine entrance and bridges |
 | [R1](r1/index.json) | Village and civic designs |
 | [E1](e1/index.json) | Rejected historical references |
@@ -75,9 +81,9 @@ a recipe leave ordinary world spawning off. Existing player saves keep their ori
 | [Exploration](exploration/index.json) | Watchtower and three cave or mine layouts |
 | [Settlements](districts/index.json) | Market, metropolis and regional district plans |
 
-The stock workshop accepts 40 of 55 records as structural documents. The
+The stock workshop accepts 40 of 56 records as structural documents. The
 tower and Blackridge mine become available only when their required object is
-in the editor's construction catalogue. The other 13 entries are references.
+in the editor's construction catalogue. The other 14 entries are references.
 A settlement plan, a rejected revision or an isolated review has no Open action.
 Terrain cuts, roads, loot, actors and live inventories stay with the world.
 The browser reports the source and any restriction for each selection.

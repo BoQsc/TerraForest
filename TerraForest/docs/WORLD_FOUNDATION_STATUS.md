@@ -7104,6 +7104,17 @@ review open. The rejected cottage treatment remains excluded. Use
 [review scope](../addons/addon_places/AUTHORING.md#choose-checks-for-a-building)
 for the next Place.
 
+[Alder Run Forestry Depot](../issues/places-library/alder_run.md) is the
+second next-generation site enabled on eligible lots in new development
+worlds. The approved Lookout Yard snapshot uses the [modular kit](../addons/addon_places/kits/README.md).
+[Placement and gameplay](../issues/places-library/ALDER_RUN_DEVELOPMENT.md)
+cover island plans on 1703 and 42, plus a road crossing, climb to the
+12 m cabin and fresh-process restoration on 1703. Timings were mixed.
+The user allowed this content revision for development. Seed 0 remains
+unverified after a stalled control in Westhaven. Keep the workshop entry
+read-only until its stock catalogue supports the objects. The bay is
+reserved for a later vehicle.
+
 The [stable expansion issue](../issues/building-expansion/README.md) retains the
 rejected E1 materials/images and failed checks. The user rejected the bright,
 clean procedural direction and requested individual imagegen materials matching

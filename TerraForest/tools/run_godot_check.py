@@ -20,6 +20,7 @@ from run import ROOT, parse_args
 from cache_retention import finalize_cache
 from resource_limits import ResourceMonitor, require_free_space
 from development_storage import admit, register_worlds, LIMITS
+import places_studio_storage
 import places_review_storage
 from maintain_homestead_captures import fixed_simulation_check, gait_frame_check, vehicle_view_check
 
@@ -84,6 +85,8 @@ def infected_civilian_check(command):
 
 
 def loading_experiment_limits(command):
+    if places_studio_storage.planned(command):
+        return places_studio_storage.limits()
     if places_review_storage.review_bytes(command):
         return places_review_storage.limits()
     if infected_civilian_check(command):
@@ -687,6 +690,8 @@ def survivor_study_bake(command):
 
 
 def planned_report_bytes(command):
+    if places_studio_storage.planned(command):
+        return places_studio_storage.planned(command)
     if places_review_storage.review_bytes(command):
         return places_review_storage.review_bytes(command)
     if places_workshop_bytes(command):
@@ -1175,6 +1180,10 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                 if mouse_log_check(command) or in_memory_cover_check(command) or ("--headless" in command and any(test in command for test in PLAYER_LOG_CHECKS)):
                     world_bytes = 0
                 extra = {"scratch_bytes": 17 * 2**20} if "--blackridge-store-check" in command else {}
+                if places_studio_storage.SCRIPT in command:
+                    if not places_studio_storage.planned(command):
+                        raise ValueError("Invalid Places studio request")
+                    world_bytes = 0
                 if places_review_storage.claimed(command):
                     review = places_review_storage.request(command)
                     if not review or review["report"] != folder:
@@ -1371,6 +1380,10 @@ def main(argv=None):
         parser.error("Godot executable does not exist")
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     folder = ROOT / "reports" / "checks" / stamp
+    if args.test == "places_studio":
+        if packaged or args.visible_render or args.persistent or args.gpu_profile:
+            parser.error("Use a protected source run for the Places studio")
+        folder = places_studio_storage.REPORTS / stamp
     try:
         command, cache = command_for(engine, args.test, folder, values[split+1:], args.headless, args.persistent)
     except ValueError as error:
@@ -1451,6 +1464,8 @@ def main(argv=None):
             details["capture_retention_before"] = retain_object_captures()
         elif not log_only:
             maintain(apply=True)
+    if args.test == "places_studio":
+        places_studio_storage.reserve(command)
     folder.mkdir(parents=True)
     manifest = folder / "run.json"
     manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")

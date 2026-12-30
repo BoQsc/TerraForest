@@ -79,6 +79,10 @@ def catalogue(*, verify_recipes=True, build=False):
             require(KEY.fullmatch(key) and identity not in rows, f"Bad identity {identity}")
             source(path)
             paths.add(path)
+            if "workshop_preview_only" in row:
+                require(row["workshop_preview_only"] is True and reader == "prefab" and
+                        path.startswith("addons/addon_places/") and row.get("note", "").strip(),
+                        f"Invalid workshop preview {identity}")
             if reader == "cave":
                 require(path == "addons/exploration/small_locations.poi.json", identity)
                 layouts.add(key)

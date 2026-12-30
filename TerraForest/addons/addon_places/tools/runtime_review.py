@@ -346,7 +346,8 @@ def execute_review(args, *, replay_conditions=None):
             if time.monotonic() > deadline:
                 raise OSError("Runtime already in use, no new process launched")
             time.sleep(.5)
-        return launch(args, spec, home, prior, replay_conditions=replay_conditions)
+        with storage.allowance(spec["id"], args.mode):
+            return launch(args, spec, home, prior, replay_conditions=replay_conditions)
 
 
 def browser_slot(mode, profile, prior, config):
@@ -563,9 +564,10 @@ def launch(args, spec, home, prior, *, replay_conditions=None):
         else:
             result["passed"] = False
     outputs = {p.name:digest(p) for p in report.glob("*") if p.is_file()}
+    report_limit, fixture_limit, _ = storage.ceilings()
     result["passed"] = bool(result["passed"] and result.get("private_desktop") and not result["changed"]
-                            and "results.json" in outputs and used[0]+256*1024 <= storage.REPORT_LIMIT
-                            and used[1] <= storage.FIXTURE_LIMIT and not budget.reason and result["runtime_slot"].get("qualified"))
+                            and "results.json" in outputs and used[0]+256*1024 <= report_limit
+                            and used[1] <= fixture_limit and not budget.reason and result["runtime_slot"].get("qualified"))
     artifacts = {p.name: digest(p) for p in work.glob("*.json")}
     proof = dict(data, command=command, engine=digest(Path(engine)), admission=gate, inputs=hashed, fixtures=artifacts,
                  source_unchanged=not result["changed"], runtime_isolation_required=True,

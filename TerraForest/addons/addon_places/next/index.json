@@ -8,5 +8,13 @@
     "candidate":"addons/addon_places/next/hollow_yew/site.tres",
     "record":"next/hollow_yew/place.json",
     "contact_evidence":"issues/building-expansion/hollow_yew/places_contact.json"
+  },
+  {
+    "key":"alder_run",
+    "title":"Alder Run · Forestry Depot",
+    "reader":"prefab",
+    "workshop_preview_only":true,
+    "source":"addons/addon_places/next/alder_run/building.tres",
+    "note":"Enabled on eligible lots in new development worlds. Read-only here until the workshop supports the depot objects."
   }
 ]

@@ -1,0 +1,167 @@
+{
+  "schema": 1,
+  "license": "CC0-1.0",
+  "id": "place.next.alder_run",
+  "revision": 4,
+  "marker": 7201,
+  "label": "Alder Run Forestry Depot",
+  "description": "Follow the loading apron past the saw shed to dispatch and the lookout stairs.",
+  "minimum_generator": 29,
+  "terrain": {
+    "pad": [
+      -16,
+      12,
+      0,
+      22,
+      12,
+      6
+    ],
+    "approach": [
+      10,
+      20,
+      0,
+      3,
+      8,
+      6
+    ]
+  },
+  "models": {
+    "sawlog": [
+      "Pine sawlog",
+      "wood",
+      130
+    ],
+    "log_bunk": [
+      "Loaded log bunk",
+      "wood",
+      420
+    ],
+    "board_pack": [
+      "Banded pine boards",
+      "wood",
+      240
+    ],
+    "stair_side": [
+      "Industrial stair rail",
+      "metal",
+      120
+    ],
+    "guard": [
+      "Industrial guardrail",
+      "metal",
+      120
+    ],
+    "leg": [
+      "Bolted steel support",
+      "metal",
+      200
+    ],
+    "sash_1": [
+      "Narrow factory sash",
+      "metal",
+      65
+    ],
+    "sash_2": [
+      "Wide factory sash",
+      "metal",
+      90
+    ],
+    "pendant": [
+      "Workshop pendant",
+      "metal",
+      65
+    ],
+    "fork_post": [
+      "Braced timber post",
+      "wood",
+      180
+    ],
+    "sign": [
+      "Alder Run enamel sign",
+      "metal",
+      85
+    ],
+    "tally": [
+      "Timber tally board",
+      "wood",
+      60
+    ],
+    "bandsaw": [
+      "Bandsaw and feed rollers",
+      "metal",
+      340
+    ],
+    "mast": [
+      "Radio mast",
+      "metal",
+      110
+    ],
+    "bench": [
+      "Plank bench",
+      "wood",
+      100
+    ],
+    "desk": [
+      "Dispatch desk",
+      "wood",
+      140
+    ],
+    "rim": [
+      "Bolted fascia",
+      "wood",
+      90
+    ],
+    "yard_fence": [
+      "Timber yard fence",
+      "wood",
+      125
+    ],
+    "cross_brace": [
+      "Stair frame bracing",
+      "metal",
+      130
+    ],
+    "jamb": [
+      "Door jamb",
+      "wood",
+      65
+    ],
+    "head": [
+      "Door head",
+      "wood",
+      65
+    ]
+  },
+  "materials": {
+    "iron": [
+      "expansion",
+      5
+    ],
+    "zinc": [
+      "expansion",
+      5
+    ],
+    "strap": [
+      "yard",
+      6
+    ],
+    "paint": [
+      "expansion",
+      5
+    ]
+  },
+  "lights": [
+    [
+      "pendant",
+      [
+        0,
+        -0.22,
+        0
+      ],
+      "ffb667",
+      1.4,
+      5.2,
+      false
+    ]
+  ]
+}

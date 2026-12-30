@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "place.next.alder_run",
+  "revision": 4,
+  "sha256": "7559175a3a11a8164f377fed5e0d4e22fbdf4caecd870980edd07c90d2dd5fd5",
+  "world_generation_enabled": true,
+  "evidence": {
+    "world_quality": "issues/places-library/alder_run.md",
+    "generation": "issues/places-library/ALDER_RUN_DEVELOPMENT.md",
+    "interaction": "issues/places-library/ALDER_RUN_DEVELOPMENT.md",
+    "compatibility": "issues/places-library/ALDER_RUN_DEVELOPMENT.md",
+    "performance": "issues/places-library/ALDER_RUN_DEVELOPMENT.md"
+  }
+}

@@ -103,7 +103,7 @@ def describe(items, identity):
         result["other_changed_sites"] = siblings
         if siblings:
             result["checks"].append("Check combined capacity, marker uniqueness and overlapping lots with those sites.")
-        result["baseline"] = baseline.get("reference")
+        result["baseline"] = baseline.get("site_references", {}).get(identity, baseline.get("reference"))
         result["scope"] = "Known Places dependencies only. Confirm changes outside these groups separately."
         result["normal_generation"] = b"const ENABLED = true" in (recipes.LIB / folder / "site.gd").read_bytes()
         if result["design"] == "unchanged" and not result["normal_generation"]:

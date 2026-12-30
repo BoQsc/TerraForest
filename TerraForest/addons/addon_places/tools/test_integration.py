@@ -18,6 +18,18 @@ class PrivateReview(unittest.TestCase):
         args.extend(storage.STARTUP_MODES.get(mode,[]))
         return command_for("godot", storage.REGRESSION.get(mode,"places_integration"), folder, args, headless=not render)[0]
 
+    def test_content_allowance_is_local_to_this_development_check(self):
+        default = storage.ceilings()
+        with storage.allowance("place.next.alder_run", "interact"):
+            self.assertEqual(storage.ceilings(), (68378153+24*storage.M,
+                             2196743815+640*storage.M, 57959237+203206637+144*storage.M))
+            with storage.allowance("place.next.hollow_yew", "interact"):
+                self.assertEqual(storage.ceilings(), default)
+            self.assertNotEqual(storage.ceilings(), default)
+        self.assertEqual(storage.ceilings(), default)
+        with storage.allowance("place.next.alder_run", "recreate"):
+            self.assertEqual(storage.ceilings(), default)
+
     def test_isolation(self):
         for mode, budget in {**storage.HEADLESS, **storage.RENDER}.items():
             cmd = self.command(mode)

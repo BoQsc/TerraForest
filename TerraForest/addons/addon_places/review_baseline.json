@@ -13,7 +13,11 @@
     "player_runtime": "b880783a09e5dda8b6c506841ac3b02d014f6953bd6987e02f8091ebacac1133",
     "shared_headers": "5b2a58b6ae6c02f97611f48a816bbbf854ca2c07cf559d6574b57483efc4ec4f"
   },
+  "site_references": {
+    "place.next.alder_run": "issues/places-library/ALDER_RUN_DEVELOPMENT.md"
+  },
   "sites": {
+    "place.next.alder_run": "7559175a3a11a8164f377fed5e0d4e22fbdf4caecd870980edd07c90d2dd5fd5",
     "place.next.hollow_yew": "b40035ac97ab7e366678cd32efb24a44f1f96b4323e1c9214db39556010c20b6"
   }
 }

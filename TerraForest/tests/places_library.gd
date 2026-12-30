@@ -147,7 +147,8 @@ func exercise(host:RefCounted,session:RefCounted,panel:Control) -> void:
 				var source: Resource = load("res://"+row.source)
 				check(source!=result.asset and source.get_records()==result.asset.get_records() and source.get_model_attachments()==result.asset.get_model_attachments(),"unchanged "+identity)
 	print("PLACES_INDEX rows=",count," resolved=",opened," documents=",documents," us=",Time.get_ticks_usec()-started," peak=",OS.get_static_memory_peak_usage())
-	check(count==55 and opened==42 and documents==40,"catalogue coverage")
+	check(count==records.size() and count==56 and opened==42 and documents==40,"catalogue coverage")
+	check(records.has("place.next.alder_run") and not records["place.next.alder_run"].editable,"Alder Run workshop entry is read-only")
 	var local := {"key":"new_place","title":"New place","reader":"prefab","source":"addons/addon_places/next/new_place/building.tres"}
 	check(catalog.valid_row(local,"next") and not catalog.valid_row(local,"original"),"generation-owned source")
 	check(not catalog.resolve("place.invalid").ok,"unknown identity")

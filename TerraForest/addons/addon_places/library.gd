@@ -43,6 +43,8 @@ static func valid_row(row: Variant, group: String = "") -> bool:
 		return false
 	if row.has("requires_model") and (not _label(row.requires_model) or not row.has("note")):
 		return false
+	if row.has("workshop_preview_only") and (row.workshop_preview_only != true or row.reader != "prefab" or not row.has("note") or not path.begins_with("addons/addon_places/")):
+		return false
 	if row.reader in ["review","site"]:
 		return row.has("note") and path.begins_with("reviews/" if row.reader=="review" else "addons/structures/")
 	if path.begins_with("addons/addon_places/"):
@@ -81,7 +83,7 @@ func prepare(context: RefCounted) -> bool:
 				if not record is Dictionary or record.get("schema")!=1 or record.get("id")!=identity or record.get("design")!=row.source or record.get("world_generation_enabled")!=false:
 					return false
 			row["id"] = identity
-			row["editable"] = row.reader not in ["review","site"]
+			row["editable"] = row.reader not in ["review","site"] and not row.get("workshop_preview_only",false)
 			_rows[identity] = row
 			ids.append(identity)
 		_groups.append({"title":group.title,"id":group.id,"places":ids})
