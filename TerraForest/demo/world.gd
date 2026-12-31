@@ -201,7 +201,10 @@ func _uncover_join_rendering()->void:
 	_covered_viewport=null
 	if not terrain.backend.regional_water:_refresh_frame_cap()
 
+var _message_log:=preload("res://addons/world_runtime/action_log.gd").new()
+
 func _exit_tree()->void:
+	_message_log.finish()
 	_uncover_join_rendering()
 	package_context.close()
 	var session_owner:Node=get_tree().root.get_node_or_null("WorldSession")
@@ -270,6 +273,7 @@ func configure_public_session(shared:Dictionary)->bool:
 	return true
 
 func _ready() -> void:
+	_message_log.start()
 	var session_args:=PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
 	var transient := temporary_world or "--temporary" in session_args or "--snapshot-readonly" in session_args
 	if not player_view.select_initial(session_args, transient):
@@ -693,6 +697,9 @@ func _show_lake_notice(text: String,kind:String="routine") -> void:
 	var sync_started:=Time.get_ticks_usec()
 	_sync_construction_palette()
 	terrain._record_stage("notice panel sync",(Time.get_ticks_usec()-sync_started)/1000.0)
+	_publish_notice(text,kind)
+
+func _publish_notice(text:String,kind:String="routine")->void:
 	_lake_notice = text
 	if not loading_active and not shutdown_requested:player_notices.notify(text,kind)
 	_lake_notice_until = Time.get_ticks_msec()+6000
@@ -1031,7 +1038,7 @@ func _message(text: String) -> void:
 	_present_message(text,true)
 
 func _present_message(text: String,console_output: bool) -> void:
-	preload("res://addons/world_runtime/action_log.gd").record("game.message",{"text":text})
+	_message_log.post("game.message",{"text":text})
 	var label_started:=Time.get_ticks_usec()
 	status.text=text
 	var label_us:=Time.get_ticks_usec()-label_started
@@ -1165,12 +1172,16 @@ func _cancel_edit_input()->void:
 func _equip_player_tool(item: int) -> void:
 	if world_vehicle.driving:return
 	combat.cancel_reload()
+	# Changing between ordinary belt items leaves construction controls
+	# untouched. Publish them once on entry, exit or a change of material.
+	var refresh_controls:bool=editor_tool_active or structure_mode or model_tool.active or ground_mode
 	editor_tool_active=false;equipped_tool=item
-	# Publish a single final item hint after the presenter has resolved its name.
-	_set_player_tool_mode(item==4 or item in player_hud.MATERIALS,item==4,3,false)
+	if not _set_player_tool_mode(item==4 or item in player_hud.MATERIALS,item==4,3,false):
+		refresh_controls=true
 	if item in player_hud.MATERIALS:
 		structure_shape=session_menu.dev_shapes.shape_for_material(item) if session_menu.dev_shapes!=null else 1
-		structure_rotation%=ShapeCatalog.rotation_count(structure_shape);structure_prefab_index=-1;structure_material=item-101;_sync_construction_palette()
+		structure_rotation%=ShapeCatalog.rotation_count(structure_shape);structure_prefab_index=-1;structure_material=item-101
+	if refresh_controls or structure_mode:_sync_construction_palette()
 	if item in player_hud.GROUND_ITEMS and item!=201:_activate_ground_tool(player_hud.GROUND_ITEMS[item])
 	if item==1:radius=0.65
 	edit_reach=3.5;allow_terrain_add=false
@@ -1181,14 +1192,14 @@ func _equip_player_tool(item: int) -> void:
 	player_hud.show_active_tool(item)
 	if session_menu.developer_hud!=null:session_menu.developer_hud.refresh()
 	if motion_driver!=null:
-		_show_lake_notice(motion_driver.item_hint(item));return
+		_publish_notice(motion_driver.item_hint(item));return
 	if combat.mounted_weapon():
-		_show_lake_notice(combat.weapon_addon.hint())
+		_publish_notice(combat.weapon_addon.hint())
 		return
 	if player_hud.ItemCatalog.placement_only(item):
-		_show_lake_notice(player_hud.ItemCatalog.item_name(item)+" · Right click to place")
+		_publish_notice(player_hud.ItemCatalog.item_name(item)+" · Right click to place")
 		return
-	_show_lake_notice(session_menu.DESCRIPTIONS.get(item,"Empty hands - left mouse punches, E interacts" if item==0 else "Holding "+player_hud.tool_names.get(item,player_hud.MATERIALS.get(item,player_hud.RESOURCES.get(item,"item")))))
+	_publish_notice(session_menu.DESCRIPTIONS.get(item,"Empty hands - left mouse punches, E interacts" if item==0 else "Holding "+player_hud.tool_names.get(item,player_hud.MATERIALS.get(item,player_hud.RESOURCES.get(item,"item")))))
 
 func _activate_ground_tool(species: int) -> bool:
 	if not ground_enabled or world_vehicle.driving or species<0 or species>=player_hud.GroundCatalog.COUNT:return false
@@ -1331,8 +1342,12 @@ func _set_player_tool_mode(building: bool,objects: bool,terrain_tool: int,announ
 	model_tool.set_active(objects)
 	structure_mode=building
 	tool=terrain_tool
-	_sync_player_tool()
-	if announce:_show_lake_notice(player_hud.tool_names.get(player_hud.active_item,"Terrain editing"))
+	if announce:
+		_sync_player_tool()
+		_publish_notice(player_hud.tool_names.get(player_hud.active_item,"Terrain editing"))
+	else:
+		# The inventory path resolves the active label after the model mounts.
+		player_hud.editor_hint=""
 	return true
 
 func _ui_owns_cursor() -> bool:

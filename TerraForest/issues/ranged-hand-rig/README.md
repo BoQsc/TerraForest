@@ -44,6 +44,95 @@ py -3 -B authoring/survivor_controls/check.py player-cues
 py -3 -B authoring/survivor_controls/check.py player-firearms --isolated-render
 ```
 
+### Switch frame stalls
+
+The [first detailed trace](../../reports/voran_game/20261231T080440009337Z/switch.csv.gz)
+found 18.06 ms of an 18.76 ms equip in the status message call. In the
+[first depth trace](../../reports/korven_game/20261231T081121917271Z/switch.csv.gz)
+the same call took 14.53 of 15.45 ms, with a label update under 0.021 ms.
+The mount had finished before this delay.
+[Shadow](../../reports/voran_game/20261231T080709255985Z/switch.csv.gz)
+and [depth](../../reports/korven_game/20261231T081320651354Z/switch.csv.gz)
+repeats confirm the recurring cost also exists without the large spikes.
+
+The world still timestamps, bounds and redacts its messages on the caller.
+One sleeping worker per world prints those lines in order. It drains on
+exit. A full 64-entry queue waits for room. If the worker cannot start,
+output stays synchronous. Other action channels retain their immediate
+logging, so interleaving between channels can change. No new log file or
+per-frame callback is involved.
+
+With just that change, the total time inside the message path for 43
+selections fell to [2.50 ms in depth](../../reports/korven_game/20261231T081444363790Z/switch.csv.gz)
+and [2.63 ms with detailed shadows](../../reports/voran_game/20261231T081542712850Z/switch.csv.gz).
+A [repeat with another process present](../../reports/voran_game/20261231T081652076576Z/run.json)
+was excluded. An [isolated reselect test](../../reports/korven_game/20261231T081838644076Z/phases.csv.gz)
+found extra work even with unchanged geometry. Normal belt changes had
+synchronized the construction controls twice. The final path refreshes them
+once on mode transitions and skips them between ordinary items. Reward
+delivery uses the native revision getter, saving one 32-slot snapshot per
+selection. The optional custom belt registered no icon draws in this fixture.
+
+Use the saved-world commands above. The switch replays now write gzip CSV
+and check that the 44 in-game hints including the initial hatchet appear
+in the log once each in order. The extra probes run separately.
+
+```powershell
+py -3 -B authoring/ranged_weapons/check_game.py switch-phases --isolated-render
+py -3 -B authoring/ranged_weapons/check_game.py runtime_action_log
+```
+
+With a fixed read-only save, each run covers 43 selections and 1,032 frames.
+Timing is in milliseconds. Message time is part of the selection total.
+
+| Replay | Message time | Total selection | Median selection | Worst selection | Median switch frame | Worst switch frame |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control [Shadows 1](../../reports/voran_game/20261231T080440009337Z/switch.csv.gz) | 122.35 | 170.27 | 2.87 | 18.76 | 21.42 | 38.38 |
+| Control [Shadows 2](../../reports/voran_game/20261231T080709255985Z/switch.csv.gz) | 56.51 | 102.77 | 2.29 | 3.75 | 20.17 | 27.57 |
+| Control [Depth 1](../../reports/korven_game/20261231T081121917271Z/switch.csv.gz) | 80.34 | 122.54 | 2.56 | 15.45 | 20.74 | 33.18 |
+| Control [Depth 2](../../reports/korven_game/20261231T081320651354Z/switch.csv.gz) | 65.57 | 106.31 | 2.42 | 4.13 | 20.82 | 27.79 |
+| Final [Depth 1](../../reports/voran_game/20261231T082130302777Z/switch.csv.gz) | 3.06 | 38.32 | 0.87 | 1.42 | 19.18 | 28.62 |
+| Final [Shadows 1](../../reports/voran_game/20261231T082231097672Z/switch.csv.gz) | 2.82 | 37.38 | 0.91 | 1.21 | 19.07 | 26.97 |
+| Final [Depth 2](../../reports/korven_game/20261231T082345096184Z/switch.csv.gz) | 3.20 | 41.15 | 0.94 | 1.38 | 19.09 | 25.42 |
+| Final [Shadows 2](../../reports/voran_game/20261231T082525809104Z/switch.csv.gz) | 2.93 | 39.73 | 0.89 | 1.43 | 18.90 | 28.87 |
+
+These full-frame percentiles include frames with no input. The 60-frame
+column gives the largest rolling mean. Late counts use 1/60 s and 1/30 s.
+
+| Replay | p95 | p99 | Worst | 60-frame | Over 1/60 | Over 1/30 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control Shadows 1 | 21.73 | 26.73 | 38.38 | 17.61 | 504 | 3 |
+| Control Shadows 2 | 21.0 | 24.21 | 30.1 | 17.15 | 495 | 0 |
+| Control Depth 1 | 21.14 | 24.15 | 33.18 | 17.82 | 493 | 0 |
+| Control Depth 2 | 20.82 | 23.34 | 35.1 | 17.14 | 509 | 1 |
+| Final Depth 1 | 20.67 | 24.55 | 29.14 | 18.28 | 512 | 0 |
+| Final Shadows 1 | 20.55 | 22.99 | 28.14 | 16.98 | 501 | 0 |
+| Final Depth 2 | 20.73 | 24.68 | 31.97 | 17.9 | 482 | 0 |
+| Final Shadows 2 | 20.35 | 23.71 | 29.26 | 17.22 | 496 | 0 |
+
+Every trace used two fitted instances, no draw or specialization pipeline
+compilations and the same sequence of 44 log messages. Foreground geometry
+matched the table below. Median foreground GPU time was 1.55 ms in the two
+controls and 1.41–1.42 ms in the two final shadow runs. Median world GPU
+time across modes was 6.42–7.25 ms before and 6.29–6.67 ms after.
+Peak live objects ranged from 40,670–40,860 before and 40,604–40,772
+after. Peak static memory was 1,027–1,039 MiB before and 1,028–1,042 MiB
+after. Peak sampled process working sets were 2,755–2,881 MiB before and
+2,783–2,915 MiB after. These include startup. There is no claim of a
+GPU or memory saving.
+
+The [catalog and ownership replay](../../reports/korven_game/20261231T082636641613Z/console.log)
+passed 98 checks across nine catalog items, the bucket and pistol stack
+release and reacquisition. The [queue burst test](../../reports/voran_game/20261231T082812849259Z/console.log)
+passed 12 assertions. All 131 messages arrived once, in order and redacted,
+across synchronous fallback, two 65-message bursts, shutdown and restart.
+
+The slowest final switch frame was 28.87 ms. The total frame still
+includes simulation, deferred scene work and drawing. The log change
+addresses the measured selection stall. General frame pacing remains
+open, including frames with no input. If it recurs, compare the pre-draw,
+presentation and world columns at the same steps before changing rendering.
+
 ### Saved-world evidence
 
 The detailed-shadow controls use gameplay from `0c0c71dd`, with the same timing probe
@@ -115,7 +204,7 @@ had a concurrent process at exit and is excluded from the timings.
 and [G input](../../reports/korven_game/20261231T073820975097Z/console.log)
 passed on the shared selection path.
 
-### Final checks
+### Initial cache checks
 
 The [default depth replay](../../reports/korven_game/20261231T074850727988Z/switch.csv)
 and [repeat](../../reports/voran_game/20261231T074949198266Z/switch.csv) each

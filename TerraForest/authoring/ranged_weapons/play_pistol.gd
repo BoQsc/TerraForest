@@ -166,6 +166,86 @@ func catalog_switches()->void:
 	check(addon._views.find(8,c.view).get_instance_id()==serials[8],"rifle retained throughout")
 	print("METRIC catalog=",items," models=",models.size()," fitted=",serials.size())
 
+# Record existing signal boundaries in the replay only. The first two
+# timestamps overlap the nested notice and motion work.
+var _at_equipped:=0
+var _at_return:=0
+var _stages:Dictionary={}
+var _redraws:=0
+
+func _on_equipped(_item:int)->void:
+	_at_equipped=Time.get_ticks_usec()
+
+func _on_return(_item:int)->void:
+	_at_return=Time.get_ticks_usec()
+
+func _stage(label:String,ms:float)->void:
+	_stages[label]=roundi(ms*1000.)
+
+func _redrawn()->void:
+	_redraws+=1
+
+# Isolate reselecting the same item. Rotate the test order to avoid
+# correlating an operation with a periodic UI or simulation update.
+class ProcessEnd extends Node:
+	var end:=0
+	var deferred:=0
+	func _process(_delta:float)->void:
+		end=Time.get_ticks_usec()
+		_stamp.call_deferred()
+	func _stamp()->void:
+		deferred=Time.get_ticks_usec()
+
+func _phases(slot:int)->void:
+	var hud:Node=game.player_hud
+	var probe:=ProcessEnd.new()
+	probe.process_priority=1000000
+	root.add_child(probe)
+	hud.equip(slot)
+	game.player_view.set_process(false)
+	var id:int=game.equipped_tool
+	var message:String=game._lake_notice
+	var labels:=["none","same","mode","panels","model","carry","notice","telemetry","hud","slot","log","weapon"]
+	var samples:=PackedStringArray(["op,tick,input,pose,process,callbacks,pre_draw,present,interval"])
+	var last:=Time.get_ticks_usec()
+	for step in labels.size()*8:
+		var op:String=labels[(step+int(step/labels.size())*5)%labels.size()]
+		for tick in range(-3,4):
+			await process_frame
+			game.app_focused=true
+			var start:=Time.get_ticks_usec()
+			if tick==0:
+				hud.equipping_inventory=true
+				match op:
+					"mode":game._set_player_tool_mode(false,false,3,false)
+					"panels":game._sync_construction_palette()
+					"model":game.model_tool.set_active(false)
+					"carry":game.tool_view.equip(id)
+					"notice":game._show_lake_notice(message)
+					"telemetry":game._telemetry_time=.5
+					"slot":hud._paint_slot(slot)
+					"log":game._present_message(message,false)
+					"weapon":game.combat.weapon_addon.sync()
+				hud.equipping_inventory=false
+				if op=="same":hud.equip(slot)
+				if op=="hud":hud._refresh_inventory(true)
+				game.player_view.set_process(false)
+			var a:=Time.get_ticks_usec()
+			game.player_view._physics_process(DT)
+			game.player_view.update(DT)
+			var b:=Time.get_ticks_usec()
+			await RenderingServer.frame_pre_draw
+			var c:=Time.get_ticks_usec()
+			await RenderingServer.frame_post_draw
+			var end:=Time.get_ticks_usec()
+			samples.append(",".join([op,tick,a-start,b-a,probe.end-b,probe.deferred-probe.end,c-probe.deferred,end-c,end-last]))
+			last=end
+		if not check(game.equipped_tool==id and game.combat.mounted_weapon(),"same item and visible weapon"):break
+	probe.free()
+	var file:=FileAccess.open(folder.path_join("phases.csv.gz"),FileAccess.WRITE)
+	file.store_buffer(("\n".join(samples)+"\n").to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP))
+	file.close()
+
 # Exercise actual belt selection and the live first-person pass. The fixture
 # is the read-only save with the two guns and a selection of hand tools.
 func switches()->void:
@@ -183,6 +263,7 @@ func switches()->void:
 	if mode=="switch-catalog":
 		await catalog_switches()
 		return
+	var expected:=PackedStringArray([game.status.text])
 	# Loading can finish on a different physics tick. Measure fully raised
 	# hands on every run instead of freezing a random portion of the lift.
 	for n in 24:
@@ -200,12 +281,20 @@ func switches()->void:
 	for n in 110:
 		game.app_focused=true
 		await RenderingServer.frame_post_draw
+	if mode=="switch-phases":
+		await _phases(slots[9])
+		return
 	var monitor:=root.get_viewport_rid()
 	var fg:RID=pass_view.viewport.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(fg,true)
 	RenderingServer.viewport_set_measure_render_time(monitor,true)
-	var stream:=FileAccess.open(folder.path_join("switch.csv"),FileAccess.WRITE)
-	stream.store_line("step,item,tick,equip_us,interval_us,main_us,fg_gpu_ms,fg_cpu_ms,fg_draws,fg_prims,world_gpu_ms,world_cpu_ms,objects,bytes,video_bytes,draws,prims,setup_ms,compile_draw,compile_special,pose_us,before_draw_us,present_us")
+	game.tool_view.equipped.connect(_on_equipped)
+	hud.tool_requested.connect(_on_return)
+	game.terrain.stage_measured.connect(_stage)
+	var belt:Control=hud.presentation.view("toolbelt","addon.player_hud")
+	if belt:belt.icons.draw.connect(_redrawn)
+	var trace:=PackedStringArray()
+	trace.append("step,item,tick,equip_us,interval_us,main_us,fg_gpu_ms,fg_cpu_ms,fg_draws,fg_prims,world_gpu_ms,world_cpu_ms,objects,bytes,video_bytes,draws,prims,setup_ms,compile_draw,compile_special,pose_us,before_draw_us,present_us,through_equipped_us,after_equipped_us,hud_us,notice_panel_us,message_us,world_us,base_us,redraws,label_us,console_us")
 	var last:=Time.get_ticks_usec()
 	var serials:Dictionary={}
 	var instances:Dictionary={}
@@ -214,11 +303,15 @@ func switches()->void:
 		for tick in range(-4,20):
 			await process_frame
 			game.app_focused=true
+			_stages.clear()
+			_redraws=0
 			var start:=Time.get_ticks_usec()
 			var us:=0
 			if tick==0:
 				hud.equip(slots[item])
 				us=Time.get_ticks_usec()-start
+				if not check(game.status.text==game._lake_notice and not game.status.text.is_empty(),"immediate item message"):return
+				expected.append(game.status.text)
 				if not check(game.equipped_tool==item and hud.active_slot==slots[item],"slot"):return
 				if item in addon.ASSETS:
 					if not check(combat.mounted_weapon() and addon.view.current==item and addon.view.visible and pass_view.parts._replacement==addon.view,"single active weapon"):return
@@ -250,10 +343,22 @@ func switches()->void:
 				if step<=24:
 					print("TOOL ",item," mesh=",source.resource_path," at=",c.view.to_local(attachment.global_position)," reach=",c.body.reach," layers=",attachment.layers," grip=",c.body.gripping)
 			var row:=[step,item,tick,us,end-last,end-start,RenderingServer.viewport_get_measured_render_time_gpu(fg),RenderingServer.viewport_get_measured_render_time_cpu(fg),pass_view.viewport.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),pass_view.viewport.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),RenderingServer.viewport_get_measured_render_time_gpu(monitor),RenderingServer.viewport_get_measured_render_time_cpu(monitor),Performance.get_monitor(Performance.OBJECT_COUNT),OS.get_static_memory_usage(),Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),RenderingServer.get_frame_setup_time_cpu(),Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW),Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION),pose_end-pose_start,prepared-pose_end,end-prepared]
-			stream.store_line(",".join(row))
+			if tick==0:
+				if not check(_at_equipped>=start and _at_return>=_at_equipped,"equipment signal order"):return
+				row.append_array([_at_equipped-start,_at_return-_at_equipped,us+start-_at_return])
+			else:row.append_array([0,0,0])
+			row.append_array([_stages.get("notice panel sync",0),_stages.get("notice message",0),_stages.get("world process",0),_stages.get("base controller",0),_redraws,_stages.get("message label",0),_stages.get("message console",0)])
+			trace.append(",".join(row))
 			last=end
+	game.tool_view.equipped.disconnect(_on_equipped)
+	hud.tool_requested.disconnect(_on_return)
+	game.terrain.stage_measured.disconnect(_stage)
+	if belt:belt.icons.draw.disconnect(_redrawn)
+	var stream:=FileAccess.open(folder.path_join("switch.csv.gz"),FileAccess.WRITE)
+	stream.store_buffer(("\n".join(trace)+"\n").to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP))
 	stream.close()
 	check(serials.size()==2 and instances.size()==serials.size(),"one fitted pair per weapon")
+	print("MESSAGES ",expected.size()," ","\n".join(expected).sha256_text())
 	print("METRIC switches=",sequence.size()," slots=",slots," instances=",instances.size()," unique=",serials.size()," peak=",OS.get_static_memory_peak_usage())
 	RenderingServer.viewport_set_measure_render_time(fg,false)
 	RenderingServer.viewport_set_measure_render_time(monitor,false)

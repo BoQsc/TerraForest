@@ -8,7 +8,7 @@
 
 [Wide grip pickaxe](h01-world-controls/README.md#wide-grip-pickaxe) compares the new two-handed carry and later slide with Diagonal in both views. All eight contact and miss checks passed. Live review and performance remain open.
 
-[Equipment switching](ranged-hand-rig/README.md#equipment-switching) tracks first-equip stalls, full-quality camera checks and shared reuse across weapons and tools.
+[Equipment switching](ranged-hand-rig/README.md#equipment-switching) covers the shared views. [Switch frame stalls](ranged-hand-rig/README.md#switch-frame-stalls) records the message logging fix, full-quality camera checks and remaining frame pacing work.
 
 The [KORVEN and VORAN reloads](ranged-hand-rig/README.md#reload-trials) were approved for authoring on 2026-12-31. [KORVEN](ranged-hand-rig/README.md#korven-in-a-saved-world) and [VORAN](ranged-hand-rig/README.md#voran-in-a-saved-world) document the first-person Survivor defaults, saved opt-out and approved rendering costs. The [rifle](ranged-hand-rig/README.md#korven-resting-angle) and [pistol](ranged-hand-rig/README.md#voran-resting-angle) comparisons check resting barrel direction separately from the iron sights. Full-body motion remains open.
 

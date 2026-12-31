@@ -535,8 +535,11 @@ and [VORAN](../issues/ranged-hand-rig/README.md#voran-resting-angle) resting
 angles keep each grip intact and point the barrel toward the crosshair at 12 m.
 [Equipment switching](../issues/ranged-hand-rig/README.md#equipment-switching)
 covers the shared attachment cache, inventory selection, camera warm-up and
-remaining whole-frame stalls. Keep checking both render paths when adding
-a weapon, tool provider or foreground material.
+[the measured logging stall](../issues/ranged-hand-rig/README.md#switch-frame-stalls).
+Both first-person modes now queue status output. Selection stayed under
+1.43 ms in four final runs. Whole-frame pacing above 16.67 ms remains
+open. Compare pre-draw and presentation costs with adjacent idle frames
+if the stalls return. Keep both camera modes in the replay.
 The [authoring study](../authoring/ranged_weapons/README.md)
 keeps the Holo variant, studio effects and sound outside gameplay. The [KORVEN thumb pad](../issues/ranged-hand-rig/README.md#korven-thumb-pad)
 has six wrist-local guides and a reversible narrowing preview on the

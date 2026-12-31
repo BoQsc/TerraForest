@@ -13,8 +13,8 @@ from check import ROOT, RuntimeSlot, checks, godot_process, scan_session, storag
 MIB = 1024**2
 BUDGET = 16*MIB
 TEMP = 12*MIB
-TESTS = ('drop_key_standard', 'universal_item_drop', 'physical_item_drops')
-MODES = ('bake', 'baseline', 'world', 'cost', 'gates', 'switch', 'switch-depth', 'switch-catalog', 'actions', *TESTS)
+TESTS = ('drop_key_standard', 'universal_item_drop', 'physical_item_drops', 'runtime_action_log')
+MODES = ('bake', 'baseline', 'world', 'cost', 'gates', 'switch', 'switch-depth', 'switch-phases', 'switch-catalog', 'actions', *TESTS)
 
 
 def used(path):
@@ -23,6 +23,24 @@ def used(path):
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def check_messages(lines):
+    # Compare the console with the exact on-screen text in input order,
+    # including consecutive switches to the same weapon.
+    messages = []
+    expected = None
+    for line in lines.splitlines():
+        if line.startswith("WEAPON save="):
+            messages.clear()
+        if line.startswith("PLAYER_ACTION "):
+            entry = json.loads(line.removeprefix("PLAYER_ACTION "))
+            if entry["event"] == "game.message":
+                messages.append(entry["details"]["text"])
+        if line.startswith("MESSAGES "):
+            expected = line
+    digest = hashlib.sha256("\n".join(messages).encode()).hexdigest()
+    return bool(messages) and expected == f"MESSAGES {len(messages)} {digest}"
 
 
 def run(mode, render, rifle=False):
@@ -34,7 +52,8 @@ def run(mode, render, rifle=False):
         raise ValueError('Use --isolated-render for graphics and texture checks')
     config, _ = checks.parse_args([])
     engine = Path(config.godot).resolve(strict=True)
-    plan = (2200 if mode=='world' else 400)*1024
+    # The switch probes compress the complete trace in memory before writing.
+    plan = (2200 if mode=='world' else 128 if mode.startswith('switch') or mode=='runtime_action_log' else 400)*1024
     build = mode == 'bake'
     source = ROOT/'authoring/ranged_weapons'
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
@@ -64,7 +83,9 @@ def run(mode, render, rifle=False):
             scratch.mkdir(parents=True, exist_ok=True)
             cmd += ['--output='+str(stage), '--weapon='+weapon]
         inputs = [ROOT/(script+'.gd'), Path(__file__)]
-        if build:
+        if mode == 'runtime_action_log':
+            inputs.append(ROOT/'addons/world_runtime/action_log.gd')
+        elif build:
             inputs += [source/('KORVEN_K20_Iron.scn' if rifle else 'VORAN_Motion.scn'),
                        source/'weapon_hand_assembly.gd', source/'korven_bake.gd',
                        source/'reload_action.gd', source/'weapon_hands.json']
@@ -75,6 +96,10 @@ def run(mode, render, rifle=False):
                        ROOT/'addons/addon_character_calibration/anatomy/presentation.res',
                        *dest.parent.glob('*.gd'), dest]
             inputs += [ROOT/'addons/player_runtime'/name for name in ('tool_view.gd','player_view.gd','first_person_view.gd','inventory_slot.gd','presentation_cache.gd','developer_hud.gd')]
+            if mode.startswith('switch'):
+                inputs += [ROOT/part for part in ('addons/structures/construction_palette.gd',
+                           'addons/structures/model_tool.gd','addons/world_runtime/action_log.gd',
+                           'addons/addon_player_hud/toolbelt.gd','addons/player_runtime/session_menu.gd')]
             if rifle or mode.startswith('switch'):
                 inputs.append(dest.with_name('voran.scn' if rifle else 'korven.scn'))
         sources = {str(p.relative_to(ROOT)):sha(p) for p in inputs if p.is_file()}
@@ -105,7 +130,12 @@ def run(mode, render, rifle=False):
                 ('WEAPON ', 'METRIC ', 'SCRIPT ERROR:', 'ERROR:', 'SHADER ERROR:', 'FAIL ')))[:1800])
             ok = result.get('exit_code')==0 and 'ERROR:' not in lines and 'leaked at exit' not in lines
             marker = mode.upper()+' checks=' if mode in TESTS else 'WEAPON PASS '+mode
+            if mode == 'runtime_action_log':
+                marker = 'RUNTIME_ACTION_LOG assertions='
             ok &= marker in lines
+            if mode in ('switch', 'switch-depth'):
+                result['ordered_messages'] = check_messages(lines)
+                ok &= result['ordered_messages']
             ok &= all(sha(ROOT/p)==v for p,v in sources.items())
             if build and ok and 0 < stage.stat().st_size <= TEMP:
                 result['published'] = sha(stage)
@@ -121,7 +151,7 @@ def run(mode, render, rifle=False):
                 result['passed'] = False
             receipt['runtime_slot'] = slot.stats
             manifest.write_text(json.dumps(receipt,indent=2))
-    if mode in ('baseline','gates','cost','switch','switch-depth','switch-catalog') and not slot.stats.get('qualified'):
+    if mode in ('baseline','gates','cost','switch','switch-depth','switch-phases','switch-catalog') and not slot.stats.get('qualified'):
         result['passed'] = False
     manifest.write_text(json.dumps(receipt,indent=2))
     print('Finished',mode,stamp,result['passed'],flush=True)

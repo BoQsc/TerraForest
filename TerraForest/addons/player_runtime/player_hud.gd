@@ -614,7 +614,7 @@ func refresh_developer_tabs()->void:
 # not a second inventory; legacy rewards and full-inventory overflow retry on changes.
 func deliver_mining_rewards() -> int:
 	if reward_inbox==null or inventory==null:return 0
-	var result:Dictionary=reward_inbox.claim_available(inventory,inventory.snapshot().revision)
+	var result:Dictionary=reward_inbox.claim_available(inventory,inventory.get_revision())
 	var delivered:int=result.get("delivered",0) if result.ok else 0
 	if delivered>0:inventory_changed.emit()
 	return delivered

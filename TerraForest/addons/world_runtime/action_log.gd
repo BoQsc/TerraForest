@@ -19,3 +19,49 @@ static func line(event:String,details:Dictionary={})->String:
 
 static func record(event:String,details:Dictionary={})->void:
 	print(line(event,details))
+
+# A running world owns one FIFO writer for its status messages. Format and
+# redact on the caller so timestamps describe the action and the worker
+# only ever sees immutable strings. Other action channels stay synchronous.
+const CAPACITY:=64
+var _writer:=Thread.new()
+var _pending:Array[String]=[]
+var _lock:=Mutex.new()
+var _items:=Semaphore.new()
+var _space:=Semaphore.new()
+
+func _init()->void:
+	for i in CAPACITY:_space.post()
+
+func start()->void:
+	if not _writer.is_started() and _writer.start(_write)!=OK:
+		push_warning("Using synchronous world message logging")
+
+func post(event:String,details:Dictionary={})->void:
+	if not _writer.is_started():
+		record(event,details)
+		return
+	_push(line(event,details))
+
+func _push(text:String)->void:
+	# Block only on a full queue. Never drop records or grow without limit.
+	_space.wait()
+	_lock.lock()
+	_pending.append(text)
+	_lock.unlock()
+	_items.post()
+
+func _write()->void:
+	while true:
+		_items.wait()
+		_lock.lock()
+		var text:String=_pending.pop_front()
+		_lock.unlock()
+		_space.post()
+		if text.is_empty():return
+		print(text)
+
+func finish()->void:
+	if not _writer.is_started():return
+	_push("")
+	_writer.wait_to_finish()
