@@ -7365,6 +7365,14 @@ turn. Performance data remain limited to the scoped development checks.
 [Places entrance checks](../addons/addon_places/AUTHORING.md#connect-the-entrance-to-a-road)
 distinguish missing connections from intentional off-road access.
 
+[Places encounters](../issues/places-library/ENCOUNTERS.md) add keyed
+sleepers and awake residents to newly generated Hollow Yew and Alder Run
+sites. Each [authoring sheet](../addons/addon_places/AUTHORING.md#place-zombies-and-sleepers)
+declares positions or explains an intentionally empty site. Existing
+saves keep their population. The scoped checks cover headless generation,
+motion clearance, wake behaviour and in-memory persistence. Assess combat
+balance and crowd cost on a rendered visit before a release decision.
+
 The [stable expansion issue](../issues/building-expansion/README.md) retains the
 rejected E1 materials/images and failed checks. The user rejected the bright,
 clean procedural direction and requested individual imagegen materials matching

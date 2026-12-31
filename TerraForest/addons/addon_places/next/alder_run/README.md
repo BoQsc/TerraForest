@@ -5,6 +5,11 @@
 Place ID `place.next.alder_run` uses marker 7201 on eligible lots in new
 development worlds. On Inhabited Island 1703, terrain 38, the entrance is
 at X 1516, Y 48, Z 1519. Existing saves retain their original layouts.
+The [encounter sheet](encounters.json) places awake residents near the log
+yard and dispatch and can include a service-room resident. Check for sleepers
+in the office, at the saw shed and up in the lookout. The truck bay stays
+clear at placement. See the [encounter review](../../../../issues/places-library/ENCOUNTERS.md).
+
 The selected [concept brief](CONCEPT.txt)
 guides the silhouette and material choices. The tower looks down on a lane
 between a sorting shed on the left and a sheltered dispatch porch on the right.

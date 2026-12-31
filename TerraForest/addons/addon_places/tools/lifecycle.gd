@@ -25,7 +25,10 @@ func run(owner:SceneTree) -> void:
 	if request.recipe=="island":options.introduction=1
 	match request.mode:
 		"compat":compatibility()
-		"validate":await validate_generation()
+		"validate","occupied":await validate_generation()
+		"encounters":
+			var audit:Script=load("res://addons/addon_places/tools/encounter_audit.gd")
+			if check(audit!=null and audit.can_instantiate(),"encounter audit"):await audit.new().run(tree)
 		"providers":provider_budget()
 		"catalogue":catalogue()
 		"textureio","prefetchio","inputio":
@@ -458,6 +461,36 @@ func observe_generation(stage:String,_done:int,_total:int,_details:Dictionary)->
 	for game:Node in tree.root.get_children():
 		if game.scene_file_path!="res://demo/world.tscn":continue
 		report.published=true
+		if request.mode=="occupied":
+			var population:RefCounted=game.zombies.population.store
+			report.residents=population.statistics()
+			var bytes:PackedByteArray=population.capture_snapshot()
+			report.population_bytes=bytes.size()
+			var restored:RefCounted=ClassDB.instantiate("NativeZombiePopulation")
+			if not check(restored.restore_snapshot(bytes) and restored.capture_snapshot()==bytes,"generated population round trip"):return
+			report.encounters={}
+			for row:Dictionary in Registry.Index.ENTRIES:
+				if not row.site.ENABLED:continue
+				var keys:=PackedInt64Array()
+				var group:Array=row.site.DATA.get("encounters",{}).get("residents",[])
+				for resident:Dictionary in group:keys.append(Registry.encounter_key(row.marker,resident.slot))
+				var ids:PackedInt64Array=restored.authored_identities(keys)
+				var gate:Vector3=game.generated_region.store.get_place_position(row.marker)
+				var points:=[]
+				for i in ids.size():
+					if ids[i]==0:continue
+					var r:Dictionary=restored.resident(ids[i])
+					var state:String=group[i].state
+					var pose:=0 if r.sleep.is_empty() else int(r.sleep.decode_u32(0))
+					check(pose==["awake","seated","lying"].find(state),"saved encounter state")
+					var local:Array=group[i].at
+					var offset:=Vector3(local[0],local[1]+.002,local[2]-row.site.PROFILE[7])
+					var turn:float=r.yaw-deg_to_rad(group[i].yaw)
+					check(gate.is_finite() and (gate+Basis(Vector3.UP,turn)*offset).distance_to(r.position)<.003,"anchor aligns with generated gate")
+					points.append([ids[i],group[i].slot,state,str(r.position)])
+				if not group.is_empty() and gate.is_finite() and group.any(func(item):return item.chance==100):
+					check(not points.is_empty(),"guaranteed resident group missing from "+row.id)
+				report.encounters[row.id]=points
 		var plan:Dictionary=game.generated_region.store.get_plan()
 		var marker:Vector3=game.generated_region.store.get_place_position(entry.marker)
 		var ordinary:Array=plan.places.filter(func(item):return item.id!=entry.marker)

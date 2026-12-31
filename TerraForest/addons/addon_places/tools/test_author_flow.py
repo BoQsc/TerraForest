@@ -121,9 +121,20 @@ class WorkshopFlow(unittest.TestCase):
             command("build", "--write")
             decision.update(sha256=json.loads(command("candidate",identity))["sha256"])
             files[site / "admission.json"] = json.dumps(decision).encode()
+            self.assertIn(identity + " - MISSING encounters", command("encounters"))
+            with self.assertRaisesRegex(SystemExit, "MISSING encounters"):
+                command("build", "--write")
+            files.pop(site / "admission.json")
+            files[site / "encounters.json"] = json.dumps(
+                {"schema": 1, "license": "CC0-1.0", "peaceful": "Unoccupied landing"}).encode()
+            self.assertIn(identity + " - INTENTIONALLY EMPTY - Unoccupied landing", command("encounters"))
+            command("build", "--write")
+            decision.update(sha256=json.loads(command("candidate",identity))["sha256"])
+            files[site / "admission.json"] = json.dumps(decision).encode()
             command("build", "--write")
             self.assertIn(b"const ENABLED = true", files[site / "site.gd"])
             self.assertIn(b"Access by boat", files[site / "site.gd"])
+            self.assertIn(b"Unoccupied landing", files[site / "site.gd"])
 
     def test_partial_runtime_is_rejected(self):
         registry = recipes.LIB / "runtime/registry.gd"

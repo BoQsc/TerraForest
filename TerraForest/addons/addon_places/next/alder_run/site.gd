@@ -22,6 +22,7 @@ const DATA = {
 	"key":"alder_run",
 	"file":"res://addons/addon_places/next/alder_run/building.tres",
 	"digest":"c69749ad68a988f7c0d922118981cc0ac665807037ef1d659c1e1709fcad5985",
+	"encounters":{"residents":[{"slot":1,"area":"Log yard","state":"awake","at":[-4.35,0,4.2],"yaw":-70,"chance":100},{"slot":2,"area":"Dispatch porch","state":"awake","at":[6.4,0,6.65],"yaw":35,"chance":100},{"slot":3,"area":"Tower service room","state":"awake","at":[4.1,0,-7.3],"yaw":-90,"chance":60},{"slot":4,"area":"Dispatch office","state":"seated","at":[15.6,0,3.54],"yaw":90,"chance":100},{"slot":5,"area":"Saw shed west apron","state":"lying","at":[-17.45,0,-0.96],"yaw":90,"chance":100},{"slot":6,"area":"Saw shed east apron","state":"lying","at":[-7.35,0,-0.85],"yaw":-90,"chance":100},{"slot":7,"area":"Lookout cabin","state":"seated","at":[4.96,12,-9.6],"yaw":180,"chance":100}]},
 }
 
 static func asset() -> Resource:

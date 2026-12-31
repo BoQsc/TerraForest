@@ -2,7 +2,7 @@
   "schema": 1,
   "reference": "issues/building-expansion/hollow_yew/DEVELOPMENT.md",
   "engine": {
-    "generation": "3f5b5998e31f4fa51cf619674a016f04dbd55f8c784b008d7b54675716c27916",
+    "generation": "6ed30ac0fb8e2ae20a92700c21e301183c4fe9805d989e430e65017aae799588",
     "models": "56ef8f2624a534ce4c198de1091e273d9e379423f6e4e2ff77d8e3df3a5d2fc5",
     "materials": "ab9967034a58bd2e702d9dc5cc2220bcbce7a2e98f834bc754b01ede2196230a",
     "saves": "55e1755ccfaf397e6e45a367c07ec3e742233eea5caa0898e2d0c5e89b20e3d2",
@@ -15,10 +15,11 @@
     "vegetation_runtime": "841048f13a33181df361ec776515aaea7d42320285b36a65896cb7405b068b2f"
   },
   "site_references": {
-    "place.next.alder_run": "issues/places-library/ALDER_RUN_DRIVEWAY.md"
+    "place.next.alder_run": "issues/places-library/ENCOUNTERS.md",
+    "place.next.hollow_yew": "issues/places-library/ENCOUNTERS.md"
   },
   "sites": {
-    "place.next.alder_run": "259929eb7b48298d9cd8a238ed12878f3a4d4a387639d342a21a592a5d650cf2",
-    "place.next.hollow_yew": "b40035ac97ab7e366678cd32efb24a44f1f96b4323e1c9214db39556010c20b6"
+    "place.next.alder_run": "38827f0971e7679a48bbd816d54ea0aee9bf65f9820259574565e7f766b4e706",
+    "place.next.hollow_yew": "a818204f39c72ba7eec9a915901b2e2e39d50dd7c97b9105d461ed4d64ebc449"
   }
 }

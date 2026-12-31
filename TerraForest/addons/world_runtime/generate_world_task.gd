@@ -340,6 +340,12 @@ func run()->void:
   var exploration:Dictionary=await preload("res://addons/exploration/generation.gd").publish(game,exploration_sites)
   if not exploration.get("ok",false):print("EXPLORATION_PUBLICATION_FAILED ",exploration);game.free();quit(1);return
   FileAccess.open(output_dir.path_join("exploration.json"),FileAccess.WRITE).store_string(JSON.stringify(exploration))
+ if prepared.has("placed_sites"):
+  var encounters:Dictionary=preload("res://addons/addon_places/runtime/registry.gd").publish_encounters(game.zombies.population.store,prepared,seed_value)
+  if not encounters.ok:print("PLACE_ENCOUNTERS_FAILED ",encounters);game.free();quit(1);return
+  if encounters.added>0:game.terrain.changed_since_save=true;game.zombies.population.reset_stream()
+  if encounters.capacity or encounters.sanctuary:print("PLACE_ENCOUNTERS_SKIPPED ",encounters)
+  if private_preparation:FileAccess.open(output_dir.path_join("place_encounters.json"),FileAccess.WRITE).store_string(JSON.stringify(encounters))
  progress("Stocking locked containers")
  var locks:Dictionary=preload("res://addons/player_runtime/container_rules.gd").seed_generated(game.storage,seed_value)
  if not locks.get("ok",false):print("CONTAINER_LOCKS_FAILED ",locks);game.free();quit(1);return

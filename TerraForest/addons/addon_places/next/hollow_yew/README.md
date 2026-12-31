@@ -6,6 +6,11 @@ The third visual design is approved. The [gameplay review](../../../../issues/bu
 
 [Approved art and blockwork](../../../../issues/building-expansion/hollow_yew/gallery.html) · [In-game entrance comparison](../../../../issues/building-expansion/hollow_yew/entrance.html) · [Create another Place](../../AUTHORING.md)
 
+The [encounter sheet](encounters.json) covers the cemetery walks, two seated
+residents in the chapel, and both sleeping and awake residents below ground.
+See the [encounter review](../../../../issues/places-library/ENCOUNTERS.md) for seed variation,
+clearance and the boundary between new and existing saves.
+
 ## Which file to change
 
 | Question | Source |

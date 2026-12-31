@@ -26,7 +26,7 @@ from storage_scan_session import scan_session
 from windows_process_metrics import ProcessMetrics, ticks
 
 ROOT = recipes.ROOT
-CONFIGS = ("installed", "reference", "library", "debug", "release", "landscape")
+CONFIGS = ("installed", "reference", "library", "debug", "release", "landscape", "encounters")
 # At creation the browser checks both ocean and buildable ground.
 # A saved or replayed world owns the original terrain version instead.
 GENERATORS = {"expedition":33, "metropolis":33, "island":38}
@@ -248,6 +248,28 @@ def planting_preview(home, stamp, bindings):
     return stream.getvalue(), paths
 
 
+def encounter_preview(home):
+    """Only override the reviewed sites' static data inside the private runner."""
+    items = recipes.inputs(check.catalogue()[0])
+    files = recipes.outputs(items, preview_encounters=True)
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, "w") as archive:
+        for _spec, _, folder in items:
+            site = recipes.LIB / folder / "site.gd"
+            enabled = b"const ENABLED = true" in site.read_bytes()
+            if site.parent != home and (not enabled or not (site.parent/"encounters.preview.json").exists()):
+                continue
+            if recipes.encounters.sheet(site.parent, True) is None:
+                raise ValueError(f"Missing encounter sheet for {folder}")
+            if not enabled:
+                capacity.require_fit(capacity.plan(items,recipes.LIB,None,capacity.bundled(ROOT),(_spec["id"],)))
+            data = files[site].replace(b"const ENABLED = false", b"const ENABLED = true")
+            archive.writestr(zipfile.ZipInfo(site.relative_to(ROOT).as_posix()), data)
+        if not archive.namelist():
+            raise ValueError("No encounters.preview.json sheets")
+    return stream.getvalue()
+
+
 def landscape_preview(home):
     """Compile the next landscape against an admitted Place without changing its live bindings."""
     source = home / "landscaping.preview.json"
@@ -278,6 +300,11 @@ def landscape_preview(home):
 
 
 def bundle(config, home, support, providers, control_build=None, changes=(), object_profiles=None, replay=None, prefetch=None):
+    if config == "encounters":
+        if any((support, providers, control_build, changes, object_profiles, replay, prefetch)):
+            raise ValueError("Encounter review uses installed libraries")
+        build, paths, _, libraries = bundle("installed", home, None, None)
+        return build, paths, encounter_preview(home), libraries
     if config == "landscape":
         if any((support, providers, control_build, changes, object_profiles, replay, prefetch)):
             raise ValueError("Landscape review uses unchanged installed libraries")
@@ -390,6 +417,10 @@ def execute_review(args, *, replay_conditions=None):
         if len(selected) != 1 or not 0 <= args.seed <= 2147483647 or not 29 <= args.generator <= 38:
             raise ValueError("Choose one compiled Place, seed and supported generator")
         spec, home = selected[0]
+        if args.config == "encounters" and args.mode not in ("occupied", "encounters"):
+            raise ValueError("Encounter previews require temporary headless checks")
+        if args.mode in ("occupied", "encounters") and (prior or args.config not in ("installed", "encounters")):
+            raise ValueError("Use a fresh private memory-only profile")
         if args.config == "landscape" and args.mode not in ("inspect","resume","interact","recreate","survey","validate","contacts"):
             raise ValueError("Choose a scoped landscape review")
         if args.config in ("debug", "release"):
@@ -603,6 +634,12 @@ def launch(args, spec, home, prior, *, replay_conditions=None):
         if mode=="coalmine":
             files.extend(ROOT/"tests"/f for f in ("exploration_layouts.gd", "terrain_block_contract.gd"))
     files.extend(inputs(home))
+    if mode in ("occupied", "encounters"):
+        for _, _, folder in recipes.inputs(check.catalogue()[0]):
+            files.extend(f for f in (recipes.LIB/folder).glob("*") if f.suffix in (".gd",".tres",".res",".json"))
+        files += [recipes.LIB/"tools/encounters.py", Path(recipes.__file__)]
+        files += [ROOT/"addons/characters/runtime"/name for name in
+                  ("zombie_population.gd","zombie_world.gd","zombie_sleeper.gd","zombie_a.gd","assets/ZombieA.res","assets/Zombie.sleepers.res")]
     if args.config == "landscape":
         files += [recipes.LIB/"kits/woodland.gd", Path(recipes.__file__)]
         if (home/"ground.preview.txt").exists():
@@ -617,7 +654,7 @@ def launch(args, spec, home, prior, *, replay_conditions=None):
                 prefetch=args.prefetch, input_pairs=args.input_pairs, diagnose_layout=args.diagnose_layout, route_msaa=args.route_msaa or 0, preview_map=args.preview_map or mode=="recreate",
                 libraries=libraries, control_build=args.control_build, changed_native=sorted(args.changed_native),
                 generator=args.generator, recipe=args.recipe, support=args.support, providers=args.providers, profile=profile, config=args.config, build=build, source=args.source,
-                slot=slot, sibling=sibling, retained=retained, enabled=args.config in ("debug", "release") or
+                slot=slot, sibling=sibling, retained=retained, enabled=args.config in ("debug", "release", "encounters") or
                 (args.config!="library" and b"const ENABLED = true" in (home/"site.gd").read_bytes()))
     if args.survey_case:
         data["survey_cases"] = cases

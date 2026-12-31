@@ -88,7 +88,7 @@ func run() -> void:
 		return
 	report.native_grounds = ClassDB.class_exists("NativePlaceGrounds")
 	report.private_profile = scoped
-	for name:String in ["frontend.gd","lifecycle.gd","contact_audit.gd","interaction.gd","activation.gd","placement_cost.gd","fixture_probe.gd","catalogue_audit.gd","asset_actions.gd","route_review.gd","checkpoint_review.gd","approach_audit.gd","scatter_cost.gd","grove_audit.gd","startup_probe.gd","../runtime/driveway.gdshaderinc"]:
+	for name:String in ["frontend.gd","lifecycle.gd","contact_audit.gd","interaction.gd","activation.gd","placement_cost.gd","fixture_probe.gd","catalogue_audit.gd","asset_actions.gd","route_review.gd","checkpoint_review.gd","approach_audit.gd","scatter_cost.gd","grove_audit.gd","startup_probe.gd","encounter_audit.gd","../runtime/driveway.gdshaderinc"]:
 		var file:=TOOLS+name
 		if FileAccess.file_exists(file) and not FileAccess.file_exists(file+".uid"):
 			FileAccess.open(file+".uid", FileAccess.WRITE).store_line(ResourceUID.id_to_text(ResourceUID.create_id()))
@@ -110,7 +110,7 @@ func mount() -> bool:
 	# The loader isolation test compares only a script. It leaves the
 	# installed libraries and their classes in place on both sides.
 	var textures:bool=request.config=="reference" and request.mode in ["textureio","prefetchio","inputio"]
-	var bindings_only:bool=textures or request.config=="landscape"
+	var bindings_only:bool=textures or request.config in ["landscape","encounters"]
 	var grove_build:String=request.get("grove_build","")
 	var grove_descriptor:="res://addons/vegetation_runtime/vegetation_runtime.gdextension"
 	if not grove_build.is_empty():

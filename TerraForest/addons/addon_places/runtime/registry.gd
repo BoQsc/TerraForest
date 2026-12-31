@@ -48,6 +48,74 @@ static func lots(plan:Dictionary,entries:Array=Index.ENTRIES) -> Array:
 			if plan.placed_sites.has(row.id):out.append(row.site.lot(plan.placed_sites[row.id]))
 	return out
 
+# Stable across rotations, new sheet order and later additions. Bit 41 is the
+# existing bounded indoor cohort. Bit 48 separates Places from house, mine,
+# tower and expedition keys. Each marker has a single instance in a world.
+const PLACE_RESIDENT:=1<<48
+const POPULATION_LIMIT:=2756
+
+static func encounter_key(marker:int,slot:int)->int:
+	return PLACE_RESIDENT | (1<<41) | (marker<<8) | slot
+
+static func encounter_plan(plan:Dictionary,seed_value:int,entries:Array=Index.ENTRIES)->Array:
+	var placed:Dictionary=plan.get("placed_sites",{})
+	var anchors:=[]
+	for row:Dictionary in entries:
+		if not row.site.ENABLED or not placed.has(row.id):continue
+		var residents:Array=row.site.DATA.get("encounters",{}).get("residents",[])
+		if residents.is_empty():continue
+		var site:Dictionary=placed[row.id]
+		var yaw:float=-site.rotation*PI*.5
+		var basis:=Basis(Vector3.UP,yaw)
+		var pivot:=Vector3(.5,0,.5)
+		for resident:Dictionary in residents:
+			var key:=encounter_key(row.marker,resident.slot)
+			# Independent deterministic draws. Never advance the world's RNG.
+			if resident.chance<100 and ("%d/%d"%[seed_value,key]).hash()%100>=resident.chance:continue
+			var at:Array=resident.at
+			var local:=Vector3(at[0],at[1]+.002,at[2])
+			var point:=Vector3(site.origin)+pivot+basis*(local-pivot)
+			anchors.append({"key":key,"position":point,"yaw":yaw+deg_to_rad(resident.yaw),
+					"pose":2 if resident.state=="lying" else 1,"awake":resident.state=="awake",
+					"optional":resident.chance<100,"slot":resident.slot})
+	return anchors
+
+# Run once after legacy registrations. The native store owns spatial queries,
+# the sanctuary, vitals, sleep, streaming and saves. No per-frame spawner.
+static func publish_encounters(store:RefCounted,plan:Dictionary,seed_value:int)->Dictionary:
+	var anchors:=encounter_plan(plan,seed_value)
+	var before:int=store.statistics().slots
+	var spare:=maxi(0,POPULATION_LIMIT-before)
+	var skipped:=0
+	if anchors.size()>spare:
+		# Protect legacy IDs first. Share remaining space between sites by
+		# slot, preferring certain placements over chance rolls.
+		anchors.sort_custom(func(a:Dictionary,b:Dictionary):
+			if a.optional!=b.optional:return b.optional
+			return a.key<b.key if a.slot==b.slot else a.slot<b.slot)
+		skipped=anchors.size()-spare
+		anchors.resize(spare)
+	var result:={"ok":true,"added":0,"awake":0,"sleeping":0,"sanctuary":0,"capacity":skipped}
+	if anchors.is_empty():return result
+	var registered:Dictionary=store.register_sleepers(anchors)
+	if not registered.ok:return registered
+	result.added=registered.added
+	for i in anchors.size():
+		var id:int=registered.ids[i]
+		if id==0:
+			result.sanctuary+=1
+			continue
+		# The keyed native insert creates sleeping records. Only initialise
+		# NEW awake slots, never overwrite a survivor, injury or death.
+		if id<=before:continue
+		if anchors[i].awake:
+			var record:Dictionary=store.resident(id)
+			if not store.update_resident(id,record.position,record.yaw,record.vitals,PackedByteArray()):
+				return {"ok":false,"reason":"Could not initialise awake Place resident"}
+			result.awake+=1
+		else:result.sleeping+=1
+	return result
+
 # Transform authored woodland circles once, during generation only. The native
 # ecosystem keeps its ordinary candidate grid, masks, harvest IDs and save data.
 static func grove_regions(plan:Dictionary,entries:Array=Index.ENTRIES) -> PackedVector3Array:

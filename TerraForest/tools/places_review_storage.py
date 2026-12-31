@@ -48,6 +48,9 @@ def allowance(identity, mode, *, connection_views=False):
     # 31 December. Only the matched driveway reloads on the same island.
     if selected and mode == "resume" and connection_views:
         limits = (limits[0]+12*M, *limits[1:])
+    # Encounter study. Only headless memory checks and temporary generation.
+    if mode in ("encounters", "occupied") and identity in ("place.next.hollow_yew", "place.next.alder_run"):
+        limits = (111988950+12*M, 2820598530+64*M, _ALDER[2])
     token = _review.set(limits)
     try:
         yield
@@ -70,7 +73,7 @@ def limits():
 
 # Planned report, scratch and temporary-world space in MiB. Worlds are inside
 # each isolated profile so charge them against both applicable ceilings.
-HEADLESS = {"limits": (1, 2, 0), "inputio": (1, 4, 0), "prefetchio": (1, 2, 0), "textureio": (1, 2, 0), "startup": (1, 16, 0),
+HEADLESS = {"encounters": (1, 2, 0), "occupied": (1, 20, 0), "limits": (1, 2, 0), "inputio": (1, 4, 0), "prefetchio": (1, 2, 0), "textureio": (1, 2, 0), "startup": (1, 16, 0),
             "authoring": (1, 4, 0), "renderprep": (1, 4, 0), "townsigns": (1, 2, 0), "coalmine": (1, 4, 0), "probe": (1, 2, 0), "compat": (1, 4, 0), "plan": (1, 34, 0), "survey": (1, 1, 0), "contacts": (1, 2, 0), "rotations": (1, 2, 0),
             "validate": (1, 20, 0), "providers": (1, 2, 0), "catalogue": (1, 2, 0), "placement": (1, 3, 0), "fixtures": (1, 3, 0), "approach": (1, 3, 0), "scatter": (1, 3, 0),
             "generate": (2, 456, 112), "inspect": (1, 136, 32), "interact": (1, 152, 48), "damage": (1, 152, 48), "switch": (2, 136, 32)}

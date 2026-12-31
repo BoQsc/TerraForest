@@ -101,6 +101,12 @@ def describe(items, identity):
             continue
         result = assess(baseline, engine(recipes.ROOT), identity, sites[identity], spec)
         result["road_connection"] = recipes.connection_notice(spec)
+        plan = recipes.encounters.sheet(recipes.LIB / folder)
+        result["encounters"] = recipes.encounters.notice(plan)
+        if plan is None:
+            result["checks"].append(result["encounters"])
+        elif plan.get("residents") and (result["design"] != "unchanged" or result["changed_systems"]):
+            result["checks"].append("Check every resident's support, wake space, population capacity and persistence.")
         previous = baseline.get("sites", {})
         siblings = sorted(k for k in set(sites) | set(previous)
                           if k != identity and sites.get(k) != previous.get(k))

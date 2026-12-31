@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "license": "CC0-1.0",
+  "residents": [
+    {"slot": 1, "area": "West cemetery walk", "state": "awake", "at": [-4.65, 0, 2.7], "yaw": -70, "chance": 100},
+    {"slot": 2, "area": "Gate path", "state": "awake", "at": [1.14, 0, 9.3], "yaw": 146, "chance": 100},
+    {"slot": 3, "area": "East cemetery walk", "state": "awake", "at": [4.55, 0, 2.6], "yaw": 108, "chance": 55},
+    {"slot": 4, "area": "West chapel aisle", "state": "seated", "at": [-2.95, 0, -3.16], "yaw": 0, "chance": 100},
+    {"slot": 5, "area": "East chapel aisle", "state": "seated", "at": [2.95, 0, -3.21], "yaw": 180, "chance": 100},
+    {"slot": 6, "area": "West gallery entrance", "state": "seated", "at": [-5.25, -6, -12.1], "yaw": 90, "chance": 100},
+    {"slot": 7, "area": "East gallery entrance", "state": "lying", "at": [5.5, -6, -12.6], "yaw": 0, "chance": 100},
+    {"slot": 8, "area": "West burial gallery", "state": "lying", "at": [-5.24, -6, -16.1], "yaw": 180, "chance": 100},
+    {"slot": 9, "area": "East burial gallery", "state": "seated", "at": [5.25, -6, -16.1], "yaw": 0, "chance": 100},
+    {"slot": 10, "area": "Nave west", "state": "seated", "at": [-1.34, -6, -15.36], "yaw": 0, "chance": 100},
+    {"slot": 11, "area": "Nave east", "state": "lying", "at": [1.22, -6, -15.31], "yaw": 0, "chance": 100},
+    {"slot": 12, "area": "West sanctuary passage", "state": "awake", "at": [-5.2, -6, -19.5], "yaw": -68, "chance": 100},
+    {"slot": 13, "area": "East sanctuary passage", "state": "awake", "at": [5.1, -6, -19.5], "yaw": 73, "chance": 100},
+    {"slot": 14, "area": "Sanctuary guard", "state": "seated", "at": [-1.02, -6, -18.54], "yaw": 180, "chance": 60}
+  ]
+}

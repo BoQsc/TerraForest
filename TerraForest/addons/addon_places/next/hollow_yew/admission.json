@@ -2,13 +2,13 @@
   "schema": 1,
   "id": "place.next.hollow_yew",
   "revision": 4,
-  "sha256": "b40035ac97ab7e366678cd32efb24a44f1f96b4323e1c9214db39556010c20b6",
+  "sha256": "a818204f39c72ba7eec9a915901b2e2e39d50dd7c97b9105d461ed4d64ebc449",
   "world_generation_enabled": true,
   "evidence": {
-    "world_quality": "issues/building-expansion/hollow_yew/README.md",
-    "generation": "issues/building-expansion/hollow_yew/PLAY.md",
-    "interaction": "issues/building-expansion/hollow_yew/PLAY.md",
-    "compatibility": "issues/building-expansion/hollow_yew/PLAY.md",
-    "performance": "issues/building-expansion/hollow_yew/DEVELOPMENT.md"
+    "world_quality": "issues/places-library/ENCOUNTERS.md",
+    "generation": "issues/places-library/ENCOUNTERS.md",
+    "interaction": "issues/places-library/ENCOUNTERS.md",
+    "compatibility": "issues/places-library/ENCOUNTERS.md",
+    "performance": "issues/places-library/ENCOUNTERS.md"
   }
 }

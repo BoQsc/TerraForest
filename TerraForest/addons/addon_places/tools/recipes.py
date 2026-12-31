@@ -14,6 +14,7 @@ import admission
 import capacity
 import covered
 import door_pairs
+import encounters
 
 LIB = Path(__file__).resolve().parents[1]
 ROOT = LIB.parents[1]
@@ -343,7 +344,7 @@ def stock_assets(spec, source):
     return (text[:match.end()] + "\n" + GENERATED_COVER + "\n" + declaration + text[match.end():]).encode()
 
 
-def script(spec, profile, reviewed):
+def script(spec, profile, reviewed, residents=None):
     _, group, key = spec["id"].split(".")
     path = f"{PREFIX}{group}/{key}/"
     data = {field: value for field, value in spec.items() if field not in ("terrain", "license", "schema")}
@@ -358,6 +359,9 @@ def script(spec, profile, reviewed):
         data.pop("lights", None)
     data["file"] = path + ("site.tres" if reviewed or aliases or "cover" in spec["terrain"] else "building.tres")
     data["digest"] = hashlib.sha256(literal(spec).encode()).hexdigest()
+    # Resident data affects admission, never the geometry survey or its cache.
+    if residents:
+        data["encounters"] = residents
     lines = [HEADER + "extends RefCounted", 'const Recipe=preload("../../runtime/recipe.gd")',
              "const ENABLED = false", "const PATH = " + literal(path),
              "const KEYS = " + literal(list(spec.get("models", {})) + list(aliases)), "const PROFILE = ["]
@@ -443,7 +447,7 @@ def grove_budget(items):
     return count
 
 
-def outputs(items, library=LIB):
+def outputs(items, library=LIB, *, preview_encounters=False):
     files = {library / "runtime/world_index.gd": bindings(items)}
     for spec, row, folder in items:
         home = library / folder
@@ -455,7 +459,12 @@ def outputs(items, library=LIB):
                 files[home / "site.tres"] = compiled
         if spec.get("paired_doors"):
             files[home / "site.tres"] = door_pairs.compile_pairs(files[home / "site.tres"], spec)
-        files[home / "site.gd"] = script(spec, terrain_profile(spec["terrain"]), "review" in row)
+        residents = encounters.sheet(home, preview_encounters)
+        if residents:
+            prefab_path = home / "site.tres"
+            prefab = files[prefab_path] if prefab_path in files else (home / "building.tres").read_bytes()
+            encounters.check_space(residents, prefab, home)
+        files[home / "site.gd"] = script(spec, terrain_profile(spec["terrain"]), "review" in row, residents)
         if spec.get("models"):
             files[home / "fixtures.gd"] = fixtures(row["key"], spec)
         if "landscape" in spec:
@@ -488,9 +497,12 @@ def check(rows, write=False):
             site = LIB / folder / "site.gd"
             # Existing unchanged buildings remain readable while a missing
             # connection is under review. Refuse new or revised admissions.
-            if b"const ENABLED = true" in files[site] and connection(spec) == "missing":
-                require(site.is_file() and site.read_bytes().replace(b"\r\n", b"\n") == files[site],
-                        spec["id"] + " - " + connection_notice(spec))
+            if b"const ENABLED = true" not in files[site]:
+                continue
+            if site.is_file() and site.read_bytes().replace(b"\r\n", b"\n") == files[site]:
+                continue
+            require(connection(spec) != "missing", spec["id"] + " - " + connection_notice(spec))
+            require(encounters.sheet(site.parent) is not None, spec["id"] + " - " + encounters.notice(None))
     capacity.require_fit(capacity.plan(items, LIB, files, capacity.bundled(ROOT)))
     # The authoring checkout still compiles and validates every binding
     # in memory. Publish only native prefabs until their adapters exist.

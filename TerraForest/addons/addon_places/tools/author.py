@@ -7,6 +7,7 @@ import admission
 import capacity
 import check
 import recipes
+import encounters
 
 
 def draft(identity, title, source, marker):
@@ -58,6 +59,7 @@ def start(args):
     spec = draft(args.identity, row["title"], building.read_bytes(), marker)
     recipes.validate(args.identity, row, spec, folder)
     print(f"{args.identity} - {recipes.connection_notice(spec)}", file=sys.stderr)
+    print(f"{args.identity} - {encounters.notice(None)}", file=sys.stderr)
     text = json.dumps(spec, indent=2, ensure_ascii=False) + "\n"
     if not args.write:
         print("Preview only. Review +Z orientation, pad dimensions, gate and marker text before building.")
@@ -82,6 +84,7 @@ def main():
     new.add_argument("--title")
     new.add_argument("--marker", type=int)
     new.add_argument("--write", action="store_true", help="Add recipe and any missing generation index row")
+    sub.add_parser("encounters", help="List encounter slots, empty decisions and omissions for all world recipes")
     sub.add_parser("connections", help="List road requirements, missing links and off-road reasons for all world recipes")
     sub.add_parser("check", help="Check all sources and detect stale compiled assets")
     build = sub.add_parser("build", help="Verify or regenerate the runtime registry and compact prefabs")
@@ -103,6 +106,19 @@ def main():
         if args.action == "new":
             return start(args)
         writing = args.action == "build" and args.write
+        if args.action == "encounters":
+            items = recipes.inputs(check.catalogue(verify_recipes=False)[0])
+            missing = False
+            for spec, _, folder in items:
+                home = recipes.LIB / folder
+                plan = encounters.sheet(home)
+                print(f"{spec['id']} - {encounters.notice(plan)}")
+                missing |= plan is None
+                if (home/"encounters.preview.json").exists():
+                    print(f"{spec['id']} (preview only) - {encounters.notice(encounters.sheet(home, True))}")
+            recipes.outputs(items)
+            recipes.outputs(items, preview_encounters=True)
+            return int(missing)
         if args.action == "connections":
             # Make omissions visible even when the changed design has stale bindings.
             rows, _ = check.catalogue(verify_recipes=False)
@@ -116,8 +132,9 @@ def main():
             return int(missing)
         rows, groups = check.catalogue(build=writing)
         if args.action in ("build", "check"):
-            for spec, _, _ in recipes.inputs(rows):
+            for spec, _, folder in recipes.inputs(rows):
                 print(f"{spec['id']} - {recipes.connection_notice(spec)}")
+                print(f"{spec['id']} - {encounters.notice(encounters.sheet(recipes.LIB / folder))}")
         if args.action in ("build","check") and recipes.has_runtime():
             # Read the just-generated registry, including relative site links.
             tools = str(recipes.ROOT / "tools")

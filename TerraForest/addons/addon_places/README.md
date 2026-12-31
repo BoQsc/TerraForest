@@ -12,6 +12,10 @@ Existing originals and existing IDs stay in place. Saving a variant uses the
 normal world and workshop rules. The Places index itself never writes a save,
 registers a generated site or modifies terrain.
 
+For starting positions, seated or lying sleepers, awake residents and
+explicitly empty places, see [Place zombies and sleepers](AUTHORING.md#place-zombies-and-sleepers).
+Run `py -3 -B addons/addon_places/tools/author.py encounters` to check the world recipes.
+
 For a worked example with a modular staircase, timber stacks and a walk
 through a restored prefab, see [Alder Run](next/alder_run/README.md) and
 the [reusable assembly kit](kits/README.md). A generation-owned prefab can

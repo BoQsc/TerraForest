@@ -20,7 +20,7 @@ The ordinary scope, survey and admission checks still apply before publication.
 
 Run `py -3 -B addons/addon_places/tools/author.py --help` from TerraForest.
 The shared workshop includes `list`, `show`, `new`, `build`, `check`, `capacity`,
-`footprint` and `candidate`. Run `check` to see which target is available.
+`footprint`, `connections`, `encounters` and `candidate`. Run `check` to see which target is available.
 
 * **Authoring only** validates the catalogue, creates drafts, compiles covered
   prefabs and verifies the proposed bindings in memory. It never writes
@@ -123,6 +123,92 @@ Keep original designs and approvals immutable. The existing city, district and e
 * The native fit rejects more than 2 m of fill or 3 m of cut. A safe street landing ends short of pavement. A road nearby does not prove access. Check both edges and use the registered road mask. A missing fit can skip a site. Malformed input fails the plan.
 * A surface-only building needs just the two strips. Covered designs also need `cuts` and `cover`. A cut is `[start_z, end_z, floor_y, half_width, clearance]`. A repeated stair entry moves one metre back and down per step and extends clearance to keep the ceiling height. Terrain owns the soil. Structural cells own the cap and exposed floors. The native publisher independently verifies roof soil, support and clear air after the bake.
 * Hollow Yew's [design record](next/hollow_yew/place.json) retains the original bounds, test seeds, trial lamp pads and roof rectangles. Its [gameplay recipe](next/hollow_yew/world.json) specifies which paving cell supplies those pads, the occupied footprint below the cap and the expected 264 owned cells. Its compact conversion keeps all 103 attachments and all seven approved Town & Yard finishes available. The rejected finish and the wide-word trial stay excluded.
+
+### Place zombies and sleepers
+
+Give every new world recipe an `encounters.json` in the same folder as
+`world.json`. This is a separate authoring decision from the road and
+structure. See the [cemetery](next/hollow_yew/encounters.json) and the
+[depot](next/alder_run/encounters.json). Run the following from TerraForest.
+
+```powershell
+$places = "addons/addon_places/tools/author.py"
+py -3 -B $places encounters
+py -3 -B $places check
+```
+
+**MISSING** means the sheet was omitted. A draft can stay empty while
+being edited. Publishing a new or changed enabled binding requires a
+decision. To leave a place without authored residents, give a reason.
+
+```json
+{"schema":1,"license":"CC0-1.0","peaceful":"Staffed refuge on the main trail"}
+```
+
+**INTENTIONALLY EMPTY** affects authored residents only. Ambient zombies
+can still approach. For an occupied place use 1–16 residents. For example,
+these are two positions in the depot's local frame.
+
+```json
+{
+  "schema": 1,
+  "license": "CC0-1.0",
+  "residents": [
+    {"slot": 1, "area": "Log yard", "state": "awake", "at": [-4.35,0,4.2], "yaw": -70, "chance": 100},
+    {"slot": 4, "area": "Dispatch office", "state": "seated", "at": [15.6,0,3.54], "yaw": 90, "chance": 100}
+  ]
+}
+```
+
+* Keep each integer `slot` (1–255) permanent within its marker. Give
+  replacements new numbers. Reordering the sheet preserves identity.
+  `area` is a short human-readable label for review.
+* `at` is the feet position in prefab metres, on a flat block floor or
+  horizontal top plate. Use the actual floor level for basements and
+  upper stories. The compiler checks support, standing space, separation
+  and reserved bays. Avoid doors, stair landings and player arrivals.
+* Set `yaw` in whole degrees from −180 to 180. Local positions and yaw
+  follow the same half-cell rotation as the placed prefab.
+* Choose `awake`, `seated` or `lying`. Awake residents use the existing
+  zombie behaviour. This field defines initial posture. It does not define a patrol route.
+  `chance` is an integer percentage (1–100). The seed and stable key
+  decide each roll independently. All positions must fit, including
+  optional ones.
+* Choose a modest group. All Places share the existing world population
+  with old buildings and exploration sites. The game allocates the older
+  residents first. A crowded world prioritizes guaranteed slots, then
+  lower slot numbers across sites. The spawn sanctuary can suppress a
+  position. Review `PLACE_ENCOUNTERS_SKIPPED` whenever it appears.
+
+For a disabled draft, compile it first. The private encounter configuration
+can activate that one draft with its sheet in memory. To try new positions
+in an enabled Place, use `encounters.preview.json` for the complete
+replacement sheet. The runner includes other enabled sites' preview sheets
+so you can check joint capacity. Both commands below use the protected
+headless runner with installed libraries, subject to storage admission.
+Replace the ID and seed with a planned site. Use `--config installed`
+to check the published sheets.
+
+```powershell
+py -3 -B $places integrate place.next.alder_run encounters --config encounters --recipe island --generator 38 --seed 1703
+py -3 -B $places integrate place.next.alder_run occupied --config encounters --recipe island --generator 38 --seed 1703
+```
+
+The first check measures placement in four orientations, checks all
+enabled sheets against mounted props, doors and the sleep and wake
+animations, and exercises live zombies on isolated supports. It verifies
+the population limit, player sanctuary, death and wake persistence. The
+second runs temporary generation and checks actual saved population bytes
+in memory against the placed markers. Check the site counts and retain
+both receipts. Neither check writes a playable world.
+
+Promote the reviewed sheet to `encounters.json` and refresh the site's
+admission using the [usual publication steps](#choose-checks-for-a-building).
+The generated site carries the encounter data. The structure survey key
+does not change just because the inhabitants change. Registration runs
+once at new-world creation. Reloads restore native residents, including
+their wounds, completed wakes and deaths. Existing saves receive no
+additional population. See [the integration checks](../../issues/places-library/ENCOUNTERS.md).
 
 ### Add a room below an ordinary building
 
