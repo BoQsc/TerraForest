@@ -114,7 +114,7 @@ The [ranged hand workbench](ranged-hand-rig/README.md#wrist-and-thumb-comparison
 
 [Players disappearing during terrain edits](coop-item-input/README.md#host-digging-while-a-guest-watches) · Fixed two guest-side losses during host digging. All 341 host camera checks passed on Island 1703. The host report on Wild Forest remains open.
 
-[Nearby player and zombie feedback](coop-item-input/README.md#nearby-player-and-zombie-feedback) · Two local processes passed the footstep, torch and single reload checks. Listening and animation review on separate computers remains open.
+[Nearby player and zombie feedback](coop-item-input/README.md#survivor-regression-31-december-2026) · Reopened for the missing remote Survivor torch effect. Reload, vehicle camera restoration and roster cleanup also need verification. The earlier local pass and separate computer review remain distinct.
 
 [Multiplayer shot sounds and marks](coop-item-input/README.md#silent-shots-and-missing-surface-marks) · Reproduced silent mixer output. Two local game processes now receive the sounds and matching marks on a brick and terrain. Two-machine listening review remains open.
 

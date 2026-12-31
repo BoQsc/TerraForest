@@ -1228,6 +1228,41 @@ build. The rerun and both native player library signature checks passed.
 
 ## Nearby player and zombie feedback
 
+### Survivor regression, 31 December 2026
+
+**Investigating.** The default replicated Survivor has no burning torch
+effect when the observer equips item 6 at two metres. The observer reads
+[torch_effects](../../addons/world_runtime/sound_observer.gd) for its loop.
+The [Survivor display](../../addons/addon_character_calibration/anatomy/survivor_display.gd)
+declares the field but leaves it empty. The [earlier local session](../../reports/coop_gameplay/s05_hud_scene/20261213T210733Z/run.json)
+heard a remote torch. No gameplay fix or visual approval is recorded.
+
+The [audit run](../../reports/checks/20261231T082719058785Z/run.json)
+and [repeat](../../reports/checks/20261231T083156725994Z/run.json)
+produced the same six diagnostics. Both used the temporary read-only
+M05 island fixture on a private desktop. No images were captured.
+The [explicit Original comparison](../../reports/checks/20261231T084214395210Z/run.json)
+passed all 257 checks, including the same torch, reload and camera tests,
+with no roster diagnostics. Both providers use the same release gate.
+
+- The missing effect aborts the remote walk test before avatar cleanup.
+  Recheck the duplicate roster connection and missing disconnection
+  after cleanup. They might be secondary failures.
+- The reload test queries the old display's `action_remaining` field.
+  Survivor does not expose it. The error stops verification before the
+  remote reload sequence, so reload behavior is unknown.
+- Both vehicle exits fail the Original third-camera assertion. Check the
+  selected provider's active camera, control, viewpoint and crosshair on
+  foot. Exercise Original separately and preserve its previous guarantee.
+
+Run `py -3 -B tools/check_experience.py --run --id multiplayer.presentation`
+from TerraForest. Require burning, light, spatial loop, hiding and cleanup,
+visible reload and interruption, correct host and guest cameras and clean
+roster teardown. Require the complete [driver](../../tests/game_session_controls.gd)
+without errors before closing this entry. Repeat with two real peers and
+obtain listening and visual review. The authority smoke run excludes these
+paths and cannot close this issue.
+
 **2026-12-13 · Local verification.** Join a listen server and stand near
 the other player. Take turns walking, holding a torch and starting and
 interrupting a reload. Hit a block near a resident, then make contact with

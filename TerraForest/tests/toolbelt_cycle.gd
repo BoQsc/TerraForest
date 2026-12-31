@@ -36,10 +36,23 @@ func local_player_controls(game:Node)->void:
 	var hud:Node=game.player_hud
 	var original_hint:String=hud.action_hint.text
 	var mode_hint:String=hud.mode_hint.text
-	check(view.switch_view("lab")==OK,"H01 mounts on the existing belt")
+	check(view.switch_view("lab")==OK,"calibration player mounts on the existing belt")
 	var avatar:Node=game.character_driver
 	if avatar==null:return
 	var lens:float=avatar.view.fov
+	# New profiles start on Survivor. Prove the active action before setting
+	# up the inactive H01 comparison through the actual Player controls.
+	check(avatar.body.human and avatar.survivor,"fresh calibration player starts on Survivor")
+	var sequence:int=game.world_attack.sequence
+	mouse(MOUSE_BUTTON_LEFT)
+	check(game.world_attack.sequence==sequence+1 and not game.world_attack.pending.is_empty() and not game.world_attack.queued_click,"Survivor starts exactly one equipped pickaxe swing")
+	game.world_attack.cancel()
+	game.session_menu.set_open(true)
+	game.session_menu.show_page("Player")
+	var survivor:CheckBox=game.session_menu.player_options.get_node("survivor")
+	survivor.button_pressed=false
+	game.session_menu.set_open(false)
+	check(not avatar.body.human and not avatar.survivor and game.world_attack.pending.is_empty(),"Player switches to inactive H01 without a pending swing")
 	check(avatar.held_item==1 and avatar.body.gripping and avatar.held_visual.visible,"initial H01 grip matches pickaxe")
 	check(hud.action_hint.text==original_hint and hud.mode_hint.text==mode_hint,"changing player does not replace the HUD")
 	var turn:=InputEventMouseMotion.new()

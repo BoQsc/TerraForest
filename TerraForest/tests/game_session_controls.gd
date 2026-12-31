@@ -1196,15 +1196,32 @@ func remote_items(provider:RefCounted,session:RefCounted)->void:
 	if state.has("quests"):check(provider.owners(42).quests.snapshot().introduction==4,"claimed quest survives guest reconnect")
 	provider.release(42)
 
+func check_session_flight(admin:bool)->void:
+	var menu:Node=game.session_menu
+	var role:="admin" if admin else "ordinary player"
+	check(menu.server_admin()==admin and game.motion_driver!=null and not menu.visible_ui() and not game.player_hud.inventory_open and not game.fly and not menu.developer,role+" starts in shared gameplay")
+	key(KEY_QUOTELEFT,true)
+	# Check the press itself. A blocked press must never arm the delayed wheel.
+	check(menu.tilde_down<0 and not menu.player_actions.view.visible,role+" cannot arm the solo action wheel")
+	key(KEY_QUOTELEFT,false)
+	check(not menu.developer and not game.fly,role+" cannot toggle the developer belt")
+	key(KEY_QUOTELEFT,true);key(KEY_F,true);key(KEY_F,false);key(KEY_QUOTELEFT,false)
+	check(not game.fly and not menu.developer and not menu.player_actions.opened,role+" cannot fly with tilde F")
+	menu.toggle_flight()
+	check(not game.fly,role+" cannot bypass the flight restriction through the menu")
+
 func admin_travel(session:RefCounted)->void:
 	var menu:Node=game.session_menu
 	var activity:RefCounted=session.activity
 	var original:Vector3=game.player.global_position
 	var point:=Vector3(original.x+7,0,original.z)
+	check_session_flight(false)
 	menu.show_page("World")
 	check(menu.navigation.World.disabled and menu.navigation.Developer.disabled and menu.current_page!="World" and not activity._request_travel(1,point),"ordinary players cannot open admin pages or travel directly")
 	session.social.admin("add","me")
 	check(not menu.navigation.World.disabled and not menu.navigation.Developer.disabled and not menu.developer,"admin gains destinations and diagnostics while keeping gameplay costs")
+	menu.set_open(false)
+	check_session_flight(true)
 	menu.show_page("Developer")
 	var prior:bool=game.hud.visible
 	menu.developer_command(KEY_F3)
@@ -1431,20 +1448,26 @@ func run()->void:
 					if decoded.ok:await spawner.present_spawn(frame[1],frame[2],frame[3])
 					check(decoded.ok and is_instance_valid(spawner._replicas.get(frame[1])),"late peer can present the host spawn from catalog")
 				spawner.clear_shared()
-				await client_frames(session)
-				ram_sample("client_frames")
+				# The authority smoke run exercises the real host, grants, revocation
+				# and travel. The normal integration run also requires peer avatars,
+				# vehicle handoffs and the full item/loot sequences.
+				var authority_only:bool="--experience-authority" in OS.get_cmdline_user_args()
+				if not authority_only:
+					await client_frames(session)
+					ram_sample("client_frames")
 				spawner.clear_shared()
 				session.social.admin("remove","me")
 				check(not hud.developer_allowed(),"removing self closes developer access")
 				before_rev=hud.inventory.snapshot().revision
 				check(hud.developer_request.call(101,1,before_rev).reason=="Server admin required" and hud.spawn_request.call("zombie").reason=="Server admin required" and before_rev==hud.inventory.snapshot().revision,"authority refuses direct grants and spawns after revocation")
 				hud.set_open(false)
-				await shared_driving(session)
-				ram_sample("shared_driving")
-				await shared_items()
-				ram_sample("shared_items")
-				await shared_loot(session)
-				ram_sample("shared_loot")
+				if not authority_only:
+					await shared_driving(session)
+					ram_sample("shared_driving")
+					await shared_items()
+					ram_sample("shared_items")
+					await shared_loot(session)
+					ram_sample("shared_loot")
 				key(KEY_M,true);key(KEY_M,false)
 				check(game.world_map.opened and not game.world_map.teleport_to(Vector2.ZERO),"M opens the shared world map without allowing local teleport")
 				key(KEY_M,true);key(KEY_M,false)
@@ -1453,7 +1476,7 @@ func run()->void:
 				await hold_motion(session,KEY_D,Vector3.RIGHT,45)
 				check(game.player.global_position.distance_to(before)>.1,"on-foot movement reaches the native authority through the single existing world clock")
 				var flight:bool=game.fly;key(KEY_G,true);key(KEY_G,false);key(KEY_F9,true);key(KEY_F9,false)
-				check(game.fly==flight and not game.terrain.pending_edit,"unsupported flight shortcuts cannot mutate a joined world")
+				check(game.fly==flight and not game.terrain.pending_edit,"G and F9 cannot enable flight or start a local edit")
 				await admin_travel(session)
 				ram_sample("admin_travel")
 				game.session_menu.set_open(true)
