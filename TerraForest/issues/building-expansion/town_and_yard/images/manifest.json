@@ -1,0 +1,83 @@
+{
+  "source": "Isolated Godot 4.7.2 Forward+ native block fixture at 1920 x 1080",
+  "build": "b46f4453 + local review, 2026-12-28",
+  "inputs": {
+    "reviews/block_materials/town_and_yard/pack.json": "38c701155f11ae7e1b4fe0be8b5a447c0530330d27b06af00040ed91150ca810",
+    "reviews/block_materials/town_and_yard/pack.gd": "199ced69d31b55d0bbe41869b4bde35c46402ab567a73de49a6c2deee9b059dd",
+    "tests/town_and_yard.gd": "b9c980eac588887b0e110d58fbec096c74e58765d3491d7f706309366bce6bd4"
+  },
+  "images": {
+    "reports/checks/20261228T135722179084Z/stock_ground.jpg": {
+      "group": "stock",
+      "pose": "ground",
+      "sha256": "f31ca9ba5e21ee87a5c5fc01033d7766c317d15615c1698d593990f30b8b8cc9",
+      "raw": "3531491c627f2bed20d2a42aea411e0090a369c535ba31b3a48a55e6a2b8d065"
+    },
+    "reports/checks/20261228T135722179084Z/stock_overview.jpg": {
+      "group": "stock",
+      "pose": "overview",
+      "sha256": "89a71492819258639173aafc296f422f2380ca0a80a739ca21c1838aa75f5b2e",
+      "raw": "0aa973f6ac2623e761f4d54d2975e95c750b50671a15eadc9dee36e7634af516"
+    },
+    "reports/checks/20261228T135722179084Z/stock_wall.jpg": {
+      "group": "stock",
+      "pose": "wall",
+      "sha256": "0e45c7f03e602f5cde75bd6f02153fcbaa454051e2d77639af64dced8beba546",
+      "raw": "2b8213a5a46a24f7b56d3e595435acaa6a9d0d34dfbd6c1e26770fd7df8417c1"
+    },
+    "reports/checks/20261228T135722179084Z/town_ground.jpg": {
+      "group": "town",
+      "pose": "ground",
+      "sha256": "9dabaf509e96aca8c7e1d1a0ce1d8dc0c9cf00d6dc3fa01314b3c9496af5de9b",
+      "raw": "6eb79a4f6b1afe06e9409e5b4c8a1396447262838a743e4cf94a1764bf59948d"
+    },
+    "reports/checks/20261228T135722179084Z/town_overview.jpg": {
+      "group": "town",
+      "pose": "overview",
+      "sha256": "e12ef142f9c41d218698af80afc3d90e2b0b39629f9b09dba54f0fd5102e220d",
+      "raw": "82d2ed6adad083ffdf43a8e9e138e16ca2d6c040d79d04872260bf579ab0b32a"
+    },
+    "reports/checks/20261228T135722179084Z/town_wall.jpg": {
+      "group": "town",
+      "pose": "wall",
+      "sha256": "2cf25464efd934751fb923b9b387c7e7327200b2a8a56b0206696276e946d932",
+      "raw": "80babf0d21d65bf6c86499a5fe8badbc53473bfbafb94ceba7d8e2bd24766c01"
+    },
+    "reports/checks/20261228T135722179084Z/yard_ground.jpg": {
+      "group": "yard",
+      "pose": "ground",
+      "sha256": "0de3e785b75f2b6348107f9bdaac6445135e8de9e612276658efebb224845de0",
+      "raw": "3ba84cbd579a8093e3b07254815f5f98d1986b33bd08ea01c504932a7fff8acd"
+    },
+    "reports/checks/20261228T135722179084Z/yard_overview.jpg": {
+      "group": "yard",
+      "pose": "overview",
+      "sha256": "5ca6518fbe8980c0f96d275d94d611eefbd60c95a092f6490e7e225ea117f463",
+      "raw": "6581c0997bd29f92970d54cc7a10c392afe22459ca0bf4e770daf4775a0f767b"
+    },
+    "reports/checks/20261228T135722179084Z/yard_wall.jpg": {
+      "group": "yard",
+      "pose": "wall",
+      "sha256": "0b7ef76167c3ab7554a7e9d9d3c275e0ee86522705c884b6d801d804d6b83551",
+      "raw": "665229c412790f90a00cac0fb8deffc618a95da9514eca573fbab32dd360faa7"
+    },
+    "reports/checks/20261228T135943388532Z/stock_angle.jpg": {
+      "group": "stock",
+      "pose": "angle",
+      "sha256": "a9149542aec9314a51ef0b70ec4f9ac3b2c6759a6cd0939b45d8f42700d00014",
+      "raw": "ba88a9ee8bf5dc1865b7cf6e582a79bb4858266e903cd6111702c7e4756ee40d"
+    },
+    "reports/checks/20261228T135943388532Z/town_angle.jpg": {
+      "group": "town",
+      "pose": "angle",
+      "sha256": "23e1536062765f7859c89139340207c0c08d0f5cdee1a78f55cd252fd20dc133",
+      "raw": "76bf3cd4c275a50fdebe8ebfac07a2089b28ef8500f7244529675a488dd77c55"
+    },
+    "reports/checks/20261228T135943388532Z/yard_angle.jpg": {
+      "group": "yard",
+      "pose": "angle",
+      "sha256": "2f9c320fbe301a498e58e2f0e36d7490b8a28c5d0fe170032deea01018ecc4b4",
+      "raw": "e1e93c3f26653e80902f8b636ce013b3aefc3d8fbc12eb7a837dbfbb935da59c"
+    }
+  }
+}

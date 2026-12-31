@@ -1,5 +1,8 @@
 # Building expansion: materials, roof joints and construction display
 
+The [Town & Yard source pack](town_and_yard/README.md) is a separate
+2026-12-28 review. E2 approval below covers only the earlier set.
+
 - Status: E2 reviewed scope approved; documented wider limitations remain open.
 - Updated: 2026-11-01. Integrated into the main checkout and package; concurrent work retained.
 - User review: Direction approved 2026-10-30. User rejected E1's clean, bright

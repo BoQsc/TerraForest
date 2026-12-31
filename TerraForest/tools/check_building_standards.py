@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 from run import ROOT, parse_args
-from run_godot_check import command_for, execute, revision_metadata
+from run_godot_check import command_for, execute, revision_metadata, loading_experiment_limits
 from development_storage import admit
 from maintain_building_checks import Bundle, TEXTURES, ensure_output_directory, maintain, source_assets
 from maintain_performance_artifacts import owned_lease
@@ -22,6 +22,7 @@ def release_inputs(root):
     extensions = []
     for addon, descriptor, library in (
         ("structures", "structures.gdextension", "structures.windows.template_release.x86_64.dll"),
+        ("player_runtime", "player_runtime.gdextension", "player_runtime.windows.template_release.x86_64.dll"),
         ("volumetric_terrain", "terrain_core.gdextension", "terrain_core.windows.template_release.x86_64.dll"),
         ("world_runtime", "world_runtime.gdextension", "world_runtime.windows.template_release.x86_64.dll"),
     ):
@@ -38,6 +39,9 @@ def release_inputs(root):
         "addons/structures/site_plan.gd", "addons/volumetric_terrain/mesh_codec.gd",
         "addons/volumetric_terrain/surface_tokens.gd", "addons/world_runtime/generation_earthworks.gd",
         "tests/terrain_block_contract.gd", "tests/building_expansion.gd", "addons/structures/shape_catalog.gd",
+        "addons/structures/textures/town_and_yard/catalog.gd",
+        "addons/structures/textures/town_and_yard/surfaces.res",
+        "addons/structures/textures/town_and_yard/icons.res",
         *textures, (TEXTURES / 'provenance.json').as_posix(), (TEXTURES / 'ASSET_LICENSE.md').as_posix(),
     ):
         data[name] = confined(root / name, root).read_bytes()
@@ -82,18 +86,24 @@ def ready_bundle(root, receipt):
     return bundle
 
 
-def prepare(root, stamp, data):
+def prepare(root, stamp, data, *, limits=None):
     files = {path: hashlib.sha256(content).hexdigest() for path, content in data.items()}
     base = root / '.build/building_contract_cache'
     ordinary_ancestors(base)
+    ready_count = 0
     for receipt in sorted(base.glob('*/fixture.json'), reverse=True):
         bundle = ready_bundle(root, receipt)
-        if not bundle or bundle.files != files:
+        if not bundle:
+            continue
+        ready_count += 1
+        if bundle.files != files:
             continue
         verify_project(root, bundle.base, files)
         return bundle.base, files, True
+    if limits is not None and ready_count >= 2:
+        raise ValueError("Both ready fixture slots are occupied. The scoped check cannot retire evidence.")
     # Charge exact immutable input sizes plus bounded project metadata.
-    admit(root, report_bytes=0, scratch_bytes=sum(map(len, data.values())) + 2**20, world_bytes=0)
+    admit(root, report_bytes=0, scratch_bytes=sum(map(len, data.values())) + 2**20, world_bytes=0, limits=limits)
     folder = base / stamp
     folder.mkdir(parents=True)
     project = folder / 'project'
@@ -118,13 +128,16 @@ def fixture_candidates(root):
     return ready[:-2]
 
 
-def run_suite(engine, root):
+def run_suite(engine, root, *, town_yard=False):
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     report = root / "reports/building_standards" / stamp
     report.mkdir(parents=True)
     results = []
-    for test in ("terrain_block_contract", "terrain_block_catalog", "building_expansion", "building_materials",
-                 "building_expansion_pack", "production_building_catalog", "door_dimensions"):
+    source_tests = ("terrain_block_contract", "terrain_block_catalog", "building_expansion", "building_materials",
+                    "building_expansion_pack", "production_building_catalog", "door_dimensions", "town_yard_contract")
+    if town_yard:
+        source_tests = ("building_expansion", "building_expansion_pack", "town_yard_contract")
+    for test in source_tests:
         folder = report / test
         folder.mkdir()
         command, _ = command_for(engine, test, folder, [], headless=True)
@@ -133,13 +146,20 @@ def run_suite(engine, root):
         print(("PASS " if result["passed"] else "FAIL ") + test, flush=True)
 
     data = release_inputs(root)
-    project, files, reused = prepare(root, stamp, data)
+    limits = loading_experiment_limits(results[0]["command"]) if town_yard else None
+    project, files, reused = prepare(root, stamp, data, limits=limits)
     hashes = {Path(name).name: checksum for name, checksum in files.items() if name.endswith('.dll')}
     for name, test in (('release', 'terrain_block_contract'), ('expansion_release', 'building_expansion')):
+        if town_yard and test != 'building_expansion':
+            continue
         folder = report / name
         folder.mkdir()
-        command = [str(engine), "--headless", "--path", str(project), "--log-file", str(folder / "engine.log"),
-                   "--script", f"res://tests/{test}.gd"]
+        if town_yard:
+            command, _ = command_for(engine, test, folder, [], headless=True)
+            command[command.index("--path") + 1] = str(project)
+        else:
+            command = [str(engine), "--headless", "--path", str(project), "--log-file", str(folder / "engine.log"),
+                       "--script", f"res://tests/{test}.gd"]
         result = execute(command, folder, 120, test.upper() + " checks=")
         results.append({"test": test + "_release", "command": command, "native_sha256": hashes, **result})
         print(("PASS " if result["passed"] else "FAIL ") + name, flush=True)
@@ -155,7 +175,8 @@ def run_suite(engine, root):
         passed = False
     fixture = dict(key=fingerprint(files), project=str(project), reused=reused, issue=issue)
     receipt = report / "run.json"
-    receipt.write_text(json.dumps({**revision_metadata(), "passed": passed, "results": results,
+    receipt.write_text(json.dumps({**revision_metadata(), "scope": "town_yard" if town_yard else "full",
+                                   "passed": passed, "results": results,
                                    "release_fixture": fixture}, indent=2) + "\n", encoding="utf-8")
     if passed:
         ready = project.parent / 'fixture.json'
@@ -175,14 +196,21 @@ def run_suite(engine, root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot")
+    parser.add_argument("--town-yard", action="store_true", help="Only the in-memory expansion contracts, without maintenance")
     options = parser.parse_args()
     engine = options.godot or parse_args([])[0].godot
-    # Eight 1536-square RGB material sheets plus small contract logs/JSON.
-    admit(ROOT, report_bytes=64*2**20, scratch_bytes=64*1024, world_bytes=0)
+    if options.town_yard:
+        command, _ = command_for(engine, "building_expansion", ROOT, [], headless=True)
+        admit(ROOT, report_bytes=4*320*1024, scratch_bytes=64*1024, world_bytes=0,
+              limits=loading_experiment_limits(command))
+    else:
+        # Eight 1536-square RGB material sheets plus small contract logs/JSON.
+        admit(ROOT, report_bytes=64*2**20, scratch_bytes=64*1024, world_bytes=0)
     build = ensure_output_directory(ROOT, '.build')
     with owned_lease(build / 'building_contract_suite', ROOT):
-        passed = run_suite(engine, ROOT)
-        print(maintain(ROOT, apply=True, fixtures=fixture_candidates(ROOT)))
+        passed = run_suite(engine, ROOT, town_yard=options.town_yard)
+        if not options.town_yard:
+            print(maintain(ROOT, apply=True, fixtures=fixture_candidates(ROOT)))
     return 0 if passed else 1
 
 

@@ -1,0 +1,100 @@
+{
+  "date": "2026-12-28",
+  "engine": "Godot 4.7.2 Forward+ Vulkan 1920x1080 4x MSAA, SSAO, isolated desktop",
+  "source": "tests/town_yard_integrated.gd",
+  "source_sha256": "5f467087273bcbfcc8b3f7869b196f57f48519c1c8dc3adf9ea04d6d57f3838b",
+  "runtime_provenance": "addons/structures/textures/town_and_yard/provenance.json",
+  "runtime_provenance_sha256": "a008e0979557e5da2ea7f64bffda200e0d45894f4cd7baece0a062dc8683cc9d",
+  "before": "reports/checks/20261228T143116411415Z/results.json",
+  "after": "reports/checks/20261228T144545635226Z/results.json",
+  "control_frame_sha256": "cbd886af0a61bcf333f1fec69bb0e6d1dfa1039cd70748f4dcc8c0d5d9d2e7a5",
+  "control_snapshot_sha256": "e584f2c6907236050fc8e1a71b330929e240b76543a95ad1516333318584c128",
+  "images": {
+    "mixed.jpg": "d30c2a443534d805a3d8b9f24434ca1c37c693ed3abe42cd38ca12a57d39ada0",
+    "palette.jpg": "e21fc6c1e87b69d19b22306d62be37b701aed4a90d073551c4af06502388374d",
+    "town_yard.jpg": "f2dfc381bf5d2221052888476b1dc990ce24cc4c099fadef50f5e1458a57e539"
+  },
+  "building_fixture": "tests/town_yard_buildings.gd",
+  "building_fixture_sha256": "b6a4b5b12d519df463f7ffa4ea9d590d866c81a6129fc6ec25c91e0d62ae71bb",
+  "gallery": "reports/checks/20261228T141658272015Z/review.json",
+  "native": "reports/checks/20261228T145109308001Z/review.json",
+  "release": "reports/building_standards/20261228T144706249648Z/run.json",
+  "builds": {
+    "addons/player_runtime/bin/player_runtime.windows.template_debug.x86_64.dll": "12add1f9c75f94e5864d1a2ce4dcec30710f8ac4ddd29922514a0a7282b12c02",
+    "addons/player_runtime/bin/player_runtime.windows.template_release.x86_64.dll": "8bed7f1bf3e9b8696c6cdb51069f1af2f2a51aa3d0ded1e94e0f6e57192e5cbe",
+    "addons/structures/bin/structures.windows.template_debug.x86_64.dll": "f3f7ff381ce6d6ab2803b050b3018cbc4151d229861e0ed8b7615d24e2b65e55",
+    "addons/structures/bin/structures.windows.template_release.x86_64.dll": "01a759b75cb32f19f775d201dd39ed90fe5944fcd900292eaa0475f576470eab"
+  },
+  "exact_raw_frame_matches": {
+    "fieldstone": {
+      "id": "church_c1",
+      "appearance": 8,
+      "selected_cells": 867,
+      "prefab_sha256": "ffe6a06d97d3b04ce796b304901729d6349debca88bd76c586d76cbea36e4be4",
+      "stock_scene": "b957938eff5d2169197dfc8d66beda04f42be7c0925c0cc0e76411579ebcbf72",
+      "stock_detail": "cda51ce93d8cbb4ddded88f759cb3b577c1cb60554dbeaaab0a3cb3ca1750a98",
+      "new_scene": "60c4861ae59585f0366e099371fe8657efd03925f54379895eda130aa37d119f",
+      "new_detail": "294bbb3d2a6017fc88e1fe5acbddfcae3ef5eb41de2122176006c2daeb831297"
+    },
+    "tarred_pine": {
+      "id": "cottage_a2",
+      "appearance": 9,
+      "selected_cells": 118,
+      "prefab_sha256": "3077738695d7d2ef5004cf4c654fd6dc1e4d391d387a5f5822aa891d8bc5ea2c",
+      "stock_scene": "ada6f817f547cde16ec65291e6410275ac9c9079a3fd87edfda65ad4a9420c95",
+      "stock_detail": "8d70734aee4ccc949db70825d019ce481435421b8ee38e6ed0b4992d88a43db8",
+      "new_scene": "cc2350c2da5d19b740c739786e1aae311eed6c886223b1e18c42087f17d52cc5",
+      "new_detail": "76a2a8d16182167c38ae9281f47eeb5fa9937c91af5e5f2a69cffa781b88a448"
+    },
+    "granite_setts": {
+      "id": "town_hall_t1",
+      "appearance": 10,
+      "selected_cells": 78,
+      "prefab_sha256": "ddaf302527d49c7c8688db66b96c67edb64281c0f52675d633e5a7009f26ad6a",
+      "stock_scene": "5d0fac2a1ae620586cfef01bf1671823b8969f35fc21741d884855bd421582c4",
+      "stock_detail": "ef84e558b389e9e43cabe6eb10f81d85281e691152ac5001bf5e0f54a10b01b6",
+      "new_scene": "9b20f1449f2838a4e8d5d0e8af5754ff73c97f04e6963ff3bded77309b3b0342",
+      "new_detail": "4e5c0d1684990f11e193bc572805cb9515c99894580bf642151d6f524bbc5391"
+    },
+    "corrugated_iron": {
+      "id": "warehouse_w1",
+      "appearance": 11,
+      "selected_cells": 1566,
+      "prefab_sha256": "31188d916feb76b5c1e5e7fcd0788f44775e488446c46ab30194ac2d2a6e95c0",
+      "stock_scene": "1cc2f73fceef63b086d7369516d004788ec863b7505831e8cf8575d5000a5391",
+      "stock_detail": "bca658b72d0b197e1febf831e1e45bf6c34c6891e8857d2a495974c6192f4d68",
+      "new_scene": "fce3b6dcda3f0c541fa7fecc36becc5d28095c71120ed482f502ef895ca01d3f",
+      "new_detail": "0cb2d64ceae4a2f87a3088cad29e8a889ff889902d74a5b9d7eff7a7ae0bb308"
+    },
+    "oak_parquet": {
+      "id": "house_c1",
+      "appearance": 12,
+      "selected_cells": 93,
+      "prefab_sha256": "b4405b40f6894c9706d0c29e0c36af5554b5399417ea78c58f51f16e3857390a",
+      "stock_scene": "49e2a4a11c7f9abe2a4e99142f0853312c1322b4a9ec449bc5183e414e4d2335",
+      "stock_detail": "6419145af4559c7b3aae71a1fab505940d7ad1c7b49f1d4edb2fd92c09c7f50f",
+      "new_scene": "cfa40059a331d3d60e7e4cd6e6b92d7992c6878084ad2f79c82a5eb9a90aee8b",
+      "new_detail": "bdcba424f65d2fc68f0c816236c92711a18e486847ab6803886987b902c1d520"
+    },
+    "linoleum": {
+      "id": "school_s2",
+      "appearance": 13,
+      "selected_cells": 63,
+      "prefab_sha256": "de11ed573f7dfd44f8df6c9abb6606035df40b18f2601b9c52425447e3778b93",
+      "stock_scene": "58eeb2e2c318ae4936c842ef8184b77ff0b07513066ab837b5090dea26c3316c",
+      "stock_detail": "e86a4be974688d7fcd34ed6c5be713a71a9ba558e247cdfa9a49b8f36048ac0b",
+      "new_scene": "51f3986a27cdbd78f521fdd4c16c8c47efebd6fbe88dd688584505ade7060b4a",
+      "new_detail": "4471a46cdf092bd9f14a6a9a6727706f617e07659f8078729f7c2275bfcc1e5e"
+    },
+    "tread_plate": {
+      "id": "factory_f1",
+      "appearance": 14,
+      "selected_cells": 70,
+      "prefab_sha256": "3c53d263cce07cea723a9203717086dc2cf469fc64434290e9f795684677a120",
+      "stock_scene": "5196c5f4849fd5b220b4f642619ba4d48bf5b79735e3e62121de6a4f7f6c3244",
+      "stock_detail": "8b65303070400aede5d0201905456624f5aef9dc4ee34ccee9b7f18af863a9f3",
+      "new_scene": "e6832bea52091a1b2fdcb8bd414aefe283d7294b881995979de9383928e6f69b",
+      "new_detail": "e7f849a1e436a20222656fcbc1cbf59ba1e703a4b5987bc0005a19d13a187bed"
+    }
+  }
+}
