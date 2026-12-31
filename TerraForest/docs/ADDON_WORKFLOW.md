@@ -124,6 +124,10 @@ trusted local operations until an authority adapter admits them. A production
 transport must add authentication, interest/replication and domain policy; M01
 does not implement that transport or certify 100-player latency.
 
+The [player creativity proposal](PLAYER_CREATIVITY.md) describes how existing
+providers could supply player tools and console suggestions, including which
+permission and capacity checks must stay with the owner of each action.
+
 All new original code is 0BSD; new original assets are CC0. Retain the exact
 notices and provenance of inherited material. See `CONTRIBUTING.md` before
 bringing in external assets, dependencies or native libraries.
