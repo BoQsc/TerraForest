@@ -35,6 +35,32 @@ class CheckLauncherTests(unittest.TestCase):
                              dict(LIMITS, scratch=2578364378, reports=4346392306 + 12 * 2**20))
             self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
             self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-actions"]))
+        for suffix, kib in (("-original", 160), ("", 160), ("-sheet", 700), ("-film", 3260), ("-grip", 1760),
+                            ("-load", 160), ("-load-ref", 160), ("-load-sheet", 700),
+                            ("-load-film", 6160), ("-load-grip", 1760), ("-load-angle", 1210)):
+            mode = "--civilian-surfaces-axe-wrist-diagonal" + suffix
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            with patch("run_godot_check._pick_yew_fixture_bytes", return_value=266913268):
+                self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                                 dict(LIMITS, reports=4579686962 + 29179699 + 10241763 + (8 + 6) * 2**20,
+                                      scratch=2908625013 + 266913268, compiler_cache=4236922703))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-surfaces-axe"]))
+        for suffix, kib in (("-ref", 160), ("", 160), ("-sheet", 1140), ("-film", 2580), ("-head", 400), ("-grip", 1120), ("-guards", 160)):
+            mode = "--civilian-surfaces-axe-spade" + suffix
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, reports=4531852103 + 24340309 + 33339 + 10239689 + 12 * 2**20, scratch=2908625013 + 265787992, compiler_cache=4535549571 + 320 * 2**20))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-surfaces-axe"]))
+        for suffix, kib in (("-ref", 160), ("", 160), ("-sheet", 1824), ("-film", 5344),
+                            ("-preview", 840), ("-pick", 160), ("-chop", 160), ("-guards", 160)):
+            mode = "--civilian-surfaces-axe-wrist" + suffix
+            self.assertTrue(infected_civilian_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, reports=4521218512 + 12 * 2**20, scratch=2908625013, compiler_cache=4535549571))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), kib * 1024)
+            self.assertFalse(infected_civilian_check(cmd + [mode, "--civilian-surfaces-axe"]))
         for suffix, kib in (("-base", 96), ("", 96), ("-sheet", 936), ("-grip", 936), ("-film", 3616), ("-guards", 96), ("-framing", 400)):
             mode = "--civilian-surfaces-axe" + suffix
             self.assertTrue(infected_civilian_check(cmd + [mode]))
@@ -189,6 +215,39 @@ class CheckLauncherTests(unittest.TestCase):
             self.assertFalse(infected_civilian_check(bad + ["--civilian-a"]))
             self.assertIsNone(loading_experiment_limits(bad + ["--civilian-a"]))
 
+    @patch("run_godot_check._survivor_landscape_reports", return_value=32768)
+    def test_isolated_humanoid_limits(self, landscape):
+        from run_godot_check import humanoid_rig_check
+        cmd = ["godot", "--script", "res://tests/humanoid_rig.gd", "--", "--temporary",
+               "--check-evidence-dir=a", "--isolated-render"]
+        for suffix in ("control", "stage", "review", "check", "motion", "framing"):
+            args = cmd + ["--rig-source-" + suffix]
+            self.assertTrue(humanoid_rig_check(args))
+            self.assertFalse(humanoid_rig_check(args + ["--rig-trial"]))
+            self.assertEqual(humanoid_rig_check(args + ["--review-staged"]), suffix == "framing")
+            self.assertEqual(loading_experiment_limits(args),
+                             dict(LIMITS, reports=4681139031 + 18 * 2**20 + 32768, scratch=3176656215 + 256 * 2**20))
+            self.assertEqual(planned_report_bytes(args), {"review": 3072, "motion": 12416, "framing": 320}.get(suffix, 192) * 1024)
+        allowed = dict(LIMITS, scratch=2537322456 + 16 * 2**20, reports=4333115542 + 3 * 2**20)
+        for mode in ("--rig-views", "--rig-motion", "--rig-before",
+                     "--rig-after=20261227T231414309605Z"):
+            self.assertTrue(humanoid_rig_check(cmd + [mode]))
+            self.assertEqual(loading_experiment_limits(cmd + [mode]), allowed)
+            self.assertEqual(planned_report_bytes(cmd + [mode]), 96 * 1024)
+        for mode in ("--rig-control", "--rig-trial", "--rig-route", "--rig-tour", "--rig-actors",
+                     "--rig-arms", "--rig-arm-views"):
+            self.assertTrue(humanoid_rig_check(cmd + [mode]))
+            self.assertEqual(planned_report_bytes(cmd + [mode]), 96 * 1024)
+            self.assertEqual(loading_experiment_limits(cmd + [mode]),
+                             dict(LIMITS, scratch=2553740728 + 24 * 2**20, reports=4334292378 + 6 * 2**20))
+            self.assertFalse(humanoid_rig_check(cmd + [mode, "--rig-trial"]))
+        for bad in ("--rig-after", "--rig-after=../", "--rig-after=20261227T231414309605Z/.."):
+            self.assertFalse(humanoid_rig_check(cmd + [bad]))
+        for invalid in [cmd[:-1], cmd + ["--rig-control"], cmd + ["--other"],
+                        ["--headless"] + cmd, cmd[0:2]+["res://tests/other.gd"]+cmd[3:]]:
+            self.assertFalse(humanoid_rig_check(invalid + ["--rig-views"]))
+            self.assertIsNone(loading_experiment_limits(invalid + ["--rig-views"]))
+
     def test_stair_replay(self):
         from run_godot_check import world_hands_check
         base = ["godot", "--script", "res://tests/world_player_actions.gd", "--", "--temporary",
@@ -246,6 +305,27 @@ class CheckLauncherTests(unittest.TestCase):
                      "attack_animation_timing", "attack_durability"):
             self.assertEqual(loading_experiment_limits(["godot", "--headless", "--script", "res://tests/" + name + ".gd",
                 "--", "--temporary", "--check-evidence-dir=a", "--world-hands"]), allowed)
+
+    def test_addon_defaults(self):
+        base = ["godot", "--script", "res://tests/world_player_actions.gd", "--", "--temporary",
+                "--check-evidence-dir=a", "--isolated-render", "--world-hands", "--addon-defaults"]
+        allowed = dict(LIMITS, scratch=2528423220 + 12 * 2**20, reports=4328602037 + 10 * 2**20)
+        yard = ["--supply-grip", "--grip-review", "--yard-only"]
+        world = ["--supply-grip", "--items-only"]
+        control = ["--lab-study-survivor", "--rest-grip", "--grip-fit", "--bread-grip"]
+        for flags in ([], ["--tree-only"], ["--clearance-only"], ["--traversal-only"], ["--bucket-only"],
+                      yard, world, yard + control, world + control, yard + ["--world-frames"], world + ["--world-frames"]):
+            self.assertEqual(loading_experiment_limits(base + flags), allowed)
+        for flags in (["--world-frames"], ["--headless"], ["--grip-fit"], ["--addon-defaults"], ["--gpu-profile"],
+                      world + ["--yard-only"], yard + ["--grip-movie"], control + world + ["--world-frames"]):
+            self.assertNotEqual(loading_experiment_limits(base + flags), allowed)
+        for flag in ("--temporary", "--isolated-render", "--world-hands", "--addon-defaults"):
+            self.assertNotEqual(loading_experiment_limits([v for v in base if v != flag] + yard), allowed)
+        for test in ("player_view_selection", "character_calibration", "player_feel_trial", "trade_all_items"):
+            headless = ["godot", "--headless", "--script", "res://tests/" + test + ".gd", "--",
+                        "--temporary", "--check-evidence-dir=a", "--world-hands", "--addon-defaults"]
+            self.assertEqual(loading_experiment_limits(headless), allowed)
+            self.assertNotEqual(loading_experiment_limits(headless + ["--world-frames"]), allowed)
 
     def test_grip_review(self):
         study = ["godot", "--script", "res://tests/world_player_actions.gd", "--", "--temporary",

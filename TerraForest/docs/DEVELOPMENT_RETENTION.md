@@ -1,63 +1,77 @@
-## Hollow Yew gameplay review
+## Shared survivor GLB publication
 
-For the gameplay follow-up the user authorized up to 32 MiB above
-4,595,668,838 shared report bytes. All scratch, compiler and temporary
-world ceilings below remain unchanged. Preserve 2 GiB free, the existing
-archive and all player saves. No export or cleanup. Keep report receipts
-through review, then use normal receipt-owned archival.
+On 2026-12-29 the maintainer approved 12 MiB across all attempts under
+`reports/survivor_hand_release` and 272 MiB of temporary storage under
+`.build/survivor_hand_release`. On 2026-12-30 the maintainer approved
+one more recoverable stage up to 256 MiB and 10 MiB more reports from
+a measured 9,152,709 bytes. The local report ceiling is 19,638,469 bytes.
+Both recovery files and their derived measurements stay pinned. Use
+the remaining original scratch space for the second 7 MiB extraction
+allowance. Count separately funded work independently.
+Use the protected [checks](../authoring/survivor_controls/check.py)
+and [admission](../authoring/survivor_controls/handoff.py). Reserve 1,350 KiB
+per contour, 920 KiB for a direct staged comparison, 940 KiB for paired
+identity, 2,150 KiB
+for an independent import and 86 KiB to check the published file. The
+unchanged and final headless regressions request 100 KiB for the joint
+suite and 115 KiB for item handling per run. Allow
+136 KiB for resource verification and 1,430 KiB per lighting comparison.
+The static [wrist study](../authoring/survivor_controls/wrist_review.gd)
+requests 1,460 KiB for one fixed-camera sheet and its measurements. The
+isolated rig replay and recapture checks reserve 192 KiB each and pipe
+the computed data in memory. The static hinge study reserves 96 KiB,
+the skin study 1,090 KiB and each contour and skin preview 1,190 KiB.
+The paired movement check reserves 464 KiB per contact sheet or
+3,552 KiB for a silent encoded comparison. The previous and installed
+GLBs are read in place. All frames are piped in memory.
+All attempts count toward the same local report ceiling.
+The [offline publisher](../authoring/survivor_controls/publish.py) reserves
+64 KiB per stage, verification, [hand track audit](../authoring/survivor_controls/hand_tracks.py),
+[native input audit](../authoring/survivor_controls/bind_audit.py)
+or retained swap receipt including the log. The interleaved viewport
+check requests 96 KiB for readings and logs with no further skin cache. Its single GLB stage has a
+256 MiB limit. Each extracted library may use up to 7 MiB. Reuse the
+library by source digest. Never overwrite an unknown file. The temporary
+stage becomes the source on publication. Preserve the prior
+file for recovery under the same allowance. Pin receipts including failures,
+archive only receipt-owned data after review, keep the 2 GiB floor and
+create no builds or saved worlds. No global limit changes.
 
-The game-scene review uses the existing block_capacity checkpoint and a
-fixture-owned descriptor pack, with up to 32 KiB of scratch for the pack
-and its companion empty region index. Only the pinned inline fixture can
-receive this index. The headless batch check reserves 1 MiB of reports and
-the isolated scene check reserves 5 MiB. Retain the original checkpoint,
-failed attempts and review views together. No player slot is opened.
+## Shared survivor hand validation
 
-Each headless, in-memory creation trial reserves 1 MiB of reports and
-8 MiB of scratch for the private survey cache, world-task stage records
-and owner manifest. The receipt pins their hashes in generation_files.
-Keep them with scene_review/generation/<receipt> in the same fixture
-through comparison. No catalog export, persistent world or extra build.
+On 2026-12-29 the maintainer approved 8 MiB for all tries under
+`reports/survivor_hand_fit` and 12 MiB of temporary storage under
+`.build/survivor_hands`. Use the [protected launcher](../authoring/survivor_controls/check.py).
+Reserve 128 KiB for the mesh comparison, 1,480 KiB for the lighting
+comparison, 1,152 KiB for the thumb pad or 1,270 KiB for the shared
+outer palm review. Count other studies separately. Preserve the 2 GiB floor.
+Only the offline mesh comparison may create a temporary resource.
+Reuse the staged resource by input and file hashes recorded in the
+owning run.json. Keep it through validation and retire it with its
+receipt after review. Pin the reports and preserve failed comparisons.
+No builds, saved worlds, runtime activation or global budget changes.
 
-## Hollow Yew native integration
+## Survivor pose controls
 
-Only this protected review may grow reports by 48 MiB above 4,531,807,813
-bytes, scratch by 384 MiB above 2,908,625,013 bytes, compiler cache by
-320 MiB above 4,535,549,571 bytes and runner-owned temporary worlds by
-256 MiB above 57,959,237 bytes. No player saves, exports or cleanup.
-The isolated build manifest under .build/native/yew references immutable
-objects, verified bindings and DLLs. The adjacent JSON manifests under
-.build/block_capacity/hollow_yew own the private Godot fixtures. Pin
-4682667e07b53416d3c1 with RETAIN_READY for the original checkpoint replay
-through the compatibility decision. The regional fixture needs all
-furnishing manifests and their imported textures even on headless checks.
-Preserve the rejected incomplete fixture receipt 20261228T180913350245Z.
-The paired engine logs used 20,258,979 bytes, exceeding that run's 2 MiB
-estimate. Include the overrun in the shared ceiling. Preflight models once
-before regional planning to prevent repeated loader errors. Keep checks
-under reports/checks through review. Use receipt-owned archival after it.
+The additional 12 MiB approved on 2026-12-29 covers only the
+item-handling study under `reports/survivor_controls/handling`.
+This separate ceiling includes all failures and retries. Reserve 96 KiB
+for numerical checks, 2,600 KiB for the pose gallery, 2,140 KiB for
+paired hand views, 910 KiB for the runtime hand comparison and 5,560 KiB
+for motion. Keep intermediate frames in memory. Count independent studies
+separately. No extra scratch, builds, worlds or cleanup. Preserve the
+free-space floor and pinned receipts, then use receipt-owned archival
+after review.
 
-The complete fixture cb41154e3f0620bb713f owns its append-only mine and
-world dependency manifests. Regional tests reserve 2 MiB of reports, saves
-and legacy checks 512 KiB, the first model bake 12 MiB, checkpoint walking
-2 MiB and isolated views 4 MiB each. Reserve 120 MiB from both scratch
-and temporary-world allowances before publishing a single new regional
-archive beneath that fixture's checkpoints directory. Require the exact
-receipt, file digest and private desktop on replay. No selectable slot
-or player directory is used.
-
-## Places and Hollow Yew contact review
-
-The [Places check](../issues/places-library/README.md) runs in memory.
-Reserve 384 KiB per headless check or 2 MiB for a private desktop render
-with three JPEGs capped at 512 KiB each. The unchanged authoring suite
-reserves 512 KiB. The local Hollow Yew fixture reserves 768 KiB per run.
-For this review the user allowed up to 16 MiB above 4,521,120,194 report
-bytes and 64 MiB above 2,908,625,013 scratch bytes. Compiler cache remains
-at 4,535,549,571 bytes. The survey reused fixture 80067e135769fbfe1859.
-No saves, exports, cleanup or native build. Preserve the contact receipts
-through the integration decision. Apply normal receipt-owned archival
-after review. The one-time allowance is local to these checks.
+On 2026-12-29 the maintainer approved 5 MiB total under
+`reports/survivor_controls` for the [isolated studio](../authoring/survivor_controls/check.py).
+Count all attempts, including failed checks. Independent studies, including
+the Hollow Yew bank fixture, retain their own budgets. Reserve 64 KiB for
+the unchanged hand control, 80 KiB for the headless suite, 780 KiB for
+views or 2,280 KiB for one preview. The encoder uses pipes in memory.
+No new scratch, builds, exports or worlds. Keep the 2 GiB floor, pin
+receipts through review and use receipt-owned archival after review.
+No global limits change.
 
 ## KORVEN in a saved world
 
@@ -366,6 +380,153 @@ reviews. [The launcher](../authoring/ranged_weapons/check.py) reserves
 Keep 2 GiB free and preserve each pinned receipt through visual review.
 Use the normal receipt-owned archival process after review.
 
+## Places integration and the world browser
+
+On 2026-12-30 the maintainer approved 96 MiB under
+`reports/places_integration` and 448 MiB under `.build/places_integration`.
+The first ordinary browser check `20261230T122425019486Z` generated a
+226 MiB terrain cache in addition to the save and brought the private
+total to 513,287,101 bytes. Retain the failed receipt. The published
+136-model world passed the game's validation and may serve as a legacy
+fixture. The first revision allowed 1.5 GiB including that overrun.
+After the second legacy control grew the terrain cache by another
+25.3 MiB, the maintainer approved **2 GiB total private scratch** for
+the remaining integration and normal-browser checks. This includes
+all prior outputs in the family. The 96 MiB report ceiling is unchanged.
+
+[The isolated runner](../addons/addon_places/tools/runtime_review.py)
+uses a private Windows user-data root per profile. Before any world access
+the engine must confirm that exact directory. Include terrain caches, maps,
+worlds, partial runs, symbols and private libraries. Count temporary worlds
+against both scratch and the shared limit of 326,394,693 bytes. Count
+compiler objects against 4,871,093,891 bytes. Preserve at least 2 GiB free.
+[Admission](../tools/places_review_storage.py) reserves by operation.
+During a check the runner polls the child write counter and remeasures
+the family before it approaches a limit. It reserves 40 MiB of scratch,
+24 MiB for publication and 1 MiB of logs when deciding to stop a run.
+
+A continued browser profile must have the same seed and generator, a
+matching owner and published slot, and at least 192 MiB of ordinary
+terrain cache for a warm reservation. The largest observed repeat
+through the [map check](../reports/places_integration/20261230T150403011283Z/run.json)
+added 15.3 MiB. Allow 64 MiB for inspection and library switching,
+96 MiB for interactions or a rendered visit, and 160 MiB for a second
+creation alongside the original slot. Keep the full separate world
+reservation and live stop margins. Use the cold estimate whenever the
+cache evidence is missing.
+
+Reuse an existing approved profile by receipt. Pin validation pairs, failed
+evidence and matching stage ownership records until the integration review
+closes. Use the existing receipt archive process after review. The family
+has no permission to export, clean up, write to the ordinary user-data
+directory or evict any evidence. No allowance transfers to other work.
+
+## Hollow Yew terrain banks and performance
+
+On 2026-12-29 the maintainer approved **48 MiB total** under
+`reports/yew_banks` and **128 MiB** under `.build/yew_banks`. The
+additional **48 MiB** approved the same day for a single regenerated
+expedition with the road crossing brings the private fixture ceiling to
+**176 MiB**. The report and compiler limits stay unchanged.
+Count failed runs and retained artifacts against these two independent
+ceilings. No part of either allowance transfers to other work. The
+[private runner](../tools/block_capacity/yew_banks.py) uses
+[bounded admission](../tools/yew_review_storage.py). Reserve 1 MiB for
+a survey, cost check, timing pass or headless multi-site authoring proof,
+2 MiB for a grade or expedition,
+4 MiB for the original captures or 8 MiB for revised images and comparisons.
+A paired `--headroom` route keeps the same 1 MiB reservation. Store all
+four capped and four uncapped laps in one lossless `route.deflate` under
+the same receipt. Preserve sampling intervals, engine logs and the hash.
+For a targeted visual revision, `after --pairs` reserves 768 KiB of
+measurements and receipts plus 1,054 KiB for each of one to three named
+cameras. Rerun all camera timings. Retain the checked earlier views and
+save only the requested comparisons, still within the same 48 MiB limit.
+In the fixture allowance reserve 256 KiB per process for private bindings
+and ownership, including any synthetic prefab and generated bindings
+inside the protected Places overlay. Reserve 2 MiB for a survey's recorded
+command stream, 8 MiB more
+for temporary expedition preparation and 42 MiB
+for each newly generated inline archive. The populated fixture combines
+both reservations. Restore with a read-only slot on the private desktop.
+The allocator meter consumes the pinned command streams in memory and
+reserves 1 MiB of reports. Its private link shares the compiler ceiling.
+Reuse validated binaries by hash inside the existing compiler ceiling
+of 4,535,549,571 bytes plus 320 MiB. Keep 2 GiB free. No player saves,
+exports or cleanup. Pin comparisons until review, then use receipt-owned
+retention. The installed binaries and the original checkpoint stay intact.
+
+## Hollow Yew landscaping review
+
+The approved 24 MiB above 4,681,139,031 shared report bytes is limited
+to the read-only, isolated Hollow Yew game-scene comparison. Reserve
+5 MiB per invocation, including three pairs and seven individual
+views. Reuse the pinned checkpoint, preserve the existing scratch,
+compiler and temporary-world limits and 2 GiB free. Retain the receipts
+through review, then use normal receipt-owned archival. No player saves,
+exports or cleanup.
+
+## Hollow Yew gameplay review
+
+For the gameplay follow-up the user authorized up to 32 MiB above
+4,595,668,838 shared report bytes. All scratch, compiler and temporary
+world ceilings below remain unchanged. Preserve 2 GiB free, the existing
+archive and all player saves. No export or cleanup. Keep report receipts
+through review, then use normal receipt-owned archival.
+
+The game-scene review uses the existing block_capacity checkpoint and a
+fixture-owned descriptor pack, with up to 32 KiB of scratch for the pack
+and its companion empty region index. Only the pinned inline fixture can
+receive this index. The headless batch check reserves 1 MiB of reports and
+the isolated scene check reserves 5 MiB. Retain the original checkpoint,
+failed attempts and review views together. No player slot is opened.
+
+Each headless, in-memory creation trial reserves 1 MiB of reports and
+8 MiB of scratch for the private survey cache, world-task stage records
+and owner manifest. The receipt pins their hashes in generation_files.
+Keep them with scene_review/generation/<receipt> in the same fixture
+through comparison. No catalog export, persistent world or extra build.
+
+## Hollow Yew native integration
+
+Only this protected review may grow reports by 48 MiB above 4,531,807,813
+bytes, scratch by 384 MiB above 2,908,625,013 bytes, compiler cache by
+320 MiB above 4,535,549,571 bytes and runner-owned temporary worlds by
+256 MiB above 57,959,237 bytes. No player saves, exports or cleanup.
+The isolated build manifest under .build/native/yew references immutable
+objects, verified bindings and DLLs. The adjacent JSON manifests under
+.build/block_capacity/hollow_yew own the private Godot fixtures. Pin
+4682667e07b53416d3c1 with RETAIN_READY for the original checkpoint replay
+through the compatibility decision. The regional fixture needs all
+furnishing manifests and their imported textures even on headless checks.
+Preserve the rejected incomplete fixture receipt 20261228T180913350245Z.
+The paired engine logs used 20,258,979 bytes, exceeding that run's 2 MiB
+estimate. Include the overrun in the shared ceiling. Preflight models once
+before regional planning to prevent repeated loader errors. Keep checks
+under reports/checks through review. Use receipt-owned archival after it.
+
+The complete fixture cb41154e3f0620bb713f owns its append-only mine and
+world dependency manifests. Regional tests reserve 2 MiB of reports, saves
+and legacy checks 512 KiB, the first model bake 12 MiB, checkpoint walking
+2 MiB and isolated views 4 MiB each. Reserve 120 MiB from both scratch
+and temporary-world allowances before publishing a single new regional
+archive beneath that fixture's checkpoints directory. Require the exact
+receipt, file digest and private desktop on replay. No selectable slot
+or player directory is used.
+
+## Places and Hollow Yew contact review
+
+The [Places check](../issues/places-library/README.md) runs in memory.
+Reserve 384 KiB per headless check or 2 MiB for a private desktop render
+with three JPEGs capped at 512 KiB each. The unchanged authoring suite
+reserves 512 KiB. The local Hollow Yew fixture reserves 768 KiB per run.
+For this review the user allowed up to 16 MiB above 4,521,120,194 report
+bytes and 64 MiB above 2,908,625,013 scratch bytes. Compiler cache remains
+at 4,535,549,571 bytes. The survey reused fixture 80067e135769fbfe1859.
+No saves, exports, cleanup or native build. Preserve the contact receipts
+through the integration decision. Apply normal receipt-owned archival
+after review. The one-time allowance is local to these checks.
+
 ## Hollow Yew terrain survey
 
 The user allowed an isolated, in-memory terrain check, with up to 12 MiB
@@ -389,7 +550,140 @@ through visual review, then use normal receipt-owned archival. Keep references
 to the earlier views and rejected checks. The review prefab is authored
 source in the ignored-by-Godot reviews folder.
 
+## Isolated block capacity review
+
+The [native trial](../tools/block_capacity/README.md) has a separate, fixed
+allowance above 4,487,657,410 report bytes (12 MiB), 2,602,579,680 scratch
+bytes (256 MiB) and 4,411,254,360 compiler-cache bytes (192 MiB). This
+changes no global limits. No saved worlds, export, eviction or cleanup.
+The protected temporary runner admits 256 KiB headless or 1 MiB per render
+including up to two 384 KiB images. Reserve missing input bytes and 2 MiB
+of scratch before preparing a hash-owned project.
+
+Use the native lease. New links account for 3 MiB of build metadata, a
+96 KiB report reservation and 76 MiB incremental or 192 MiB full compiler
+space. Retain generated inputs and receipts in `.build/block_capacity` and
+current objects, libraries and symbols in `.build/native/block_capacity`.
+The initial build's objects and symbols remain in its scratch directory.
+Reuse immutable projects and builds by hash. Keep at most two ordinary
+ready entries per family. Rejected fixtures 3e8f5c960d0682b37e4f and
+fe5ce2c655b7bd56a9cb and link 51e36477045a4f773649 have RETAIN_READY
+pins through review. Preserve the earlier build objects used by later links.
+Checks keep .retain pins through review. Afterwards use receipt-owned
+retention, preserving dependency hashes and the linked comparison evidence.
+
+## Town & Yard integration
+
+The approved integration ceiling is 12 MiB above 4,474,857,534 report
+bytes, 192 MiB above 2,578,364,378 scratch bytes and 128 MiB above
+4,283,347,507 compiler-cache bytes. Reuse the incremental structures and
+player_runtime build caches under the native lease. No extra world, export
+or cleanup. The seven runtime layers and palette icons are addon source assets.
+Admit 320 KiB for each temporary headless contract or bake, 192 KiB for
+the isolated controls and 256 KiB plus three 384 KiB images for the
+isolated integration run. Pin comparison receipts through review, then
+use normal receipt-owned retention. No limits for other workloads change.
+
+`tools/check_building_standards.py --town-yard` reserves 4 × 320 KiB for
+headless source and release checks. It uses the existing building contract
+cache and admits the exact release fixture inputs plus 1 MiB for metadata.
+Reuse a matching hash. The scoped mode refuses a third ordinary ready copy
+and skips retirement. The release fixture for 20261228T144706249648Z has
+24,211,184 input bytes. No saved worlds or exports are part of these checks.
+The isolated `town_yard_buildings --building-native` integration check
+reserves 384 KiB per receipt for seven furnished in-memory restores, timings
+and raw frame hashes. It reuses the gallery images and writes no screenshots.
+
+## Town & Yard on catalogue buildings
+
+The separate 16 MiB allowance above 4,460,156,096 report bytes covers only
+isolated temporary `town_yard_buildings` checks. No saves, scratch growth above
+2,578,364,378, or deletions. Reserve 192 KiB plus 16 × 48 KiB for
+`--building-layout`, 384 KiB plus 32 × 384 KiB for `--building-pairs`,
+or 160 KiB plus 4 × 384 KiB to check one `--building-pair=0` through `7`.
+Pin receipts through visual review, then use receipt-owned retention.
+
+## Town & Yard block expansion
+
+The approved 6 MiB over 4,455,048,815 total report bytes applies only to
+the isolated temporary `town_and_yard` comparison. Reserve 192 KiB per
+receipt for measurements and logs plus nine JPEGs for `--pack-review`
+or three angled JPEGs for `--pack-verify`, each capped at 384 KiB.
+No saves, scratch growth above 2,578,364,378, or deletions.
+Pin the report until visual review, then use receipt-owned retention.
+The source pack and its distributable contain no report images.
+
 ## Player views and H01
+
+On 2026-12-29 the initial survivor source work used 8 MiB of report
+allowance above 4,646,546,598 and a 32 MiB staging allowance. The
+approved expansion supersedes that cap with 12 MiB above 4,649,563,597
+report bytes and 96 MiB of staging above 3,176,656,215 scratch bytes.
+The follow-up survivor parity pass supersedes those limits with 14 MiB
+above 4,661,119,719 report bytes and a single temporary 160 MiB stage
+above 3,176,656,215 scratch bytes. Keep the prior performance recoverable.
+The corrected motion rerender has a further 8 MiB of reports only
+(22 MiB cumulative for that mode) after a rehearsal left bucket water
+visible during the field manual cut. No extra staging or worlds.
+
+The following impact and deformation review supersedes those allowances.
+Limit the isolated source checks to 18 MiB above 4,681,139,031 report
+bytes and one 256 MiB temporary stage above 3,176,656,215 scratch bytes.
+Count separately approved isolated Hollow Yew landscape receipts from
+the same baseline independently, up to 24 MiB actually present on disk.
+Retain the previous profile inside the asset. No builds or saved worlds.
+The isolated humanoid_rig source control, stage and check modes each
+reserve 192 KiB in reports. Review reserves 3,072 KiB including images.
+The same GLB comparison allowance covers --rig-source-framing (320 KiB)
+and --rig-source-motion (12,416 KiB). Encode in memory, charge the two
+MP4s and the review sheet to the isolated receipts, and keep the original
+cumulative cap. Neither comparison mode produces staging files. The optional
+`--review-staged` argument on framing reads the single existing part
+for comparison. Discard only the verified temporary part when a review
+fails and regenerate it under the same staging ceiling.
+Only stage may create the single candidate under .build. Verify before
+atomically publishing the source. Pin receipts through review, then use
+the player log lifecycle. No builds, saved worlds or unrelated cleanup.
+
+The player approved a further 6 MiB for the grip and body comparison
+on the same pickaxe budget. Append `-load` for the rebuild, `-load-ref`
+for the earlier diagonal, `-load-sheet` or `-load-grip` for views, or
+`-load-film` for up to 6,000 KiB of paired 60 fps video. The extra
+`-load-angle` view reserves 1,050 KiB for 2.5 seconds. Base reservation
+and still limits below apply. No new scratch, builds or saved worlds.
+The scratch check counts the existing Hollow Yew fixture separately
+at its measured size on admission, capped by its own 384 MiB allowance.
+The remaining ceiling stays at 2,908,625,013 bytes.
+
+The player approved 8 MiB above 4,579,686,962 report bytes for the
+diagonal pickaxe study on 2026-12-28. Separately funded ranged and
+building work counts independently. No new scratch, builds or saved worlds.
+Isolated `infected_civilian` with `--civilian-surfaces-axe-wrist-diagonal`
+or `-original` reserves 160 KiB. Add 540 KiB for `-sheet`, 1,600 KiB for
+`-grip` or 3,100 KiB for `-film`. Pin receipts through review, then use
+the player log and media retention rules.
+
+The standalone shovel review has 12 MiB above 4,531,852,103 report bytes,
+with separately authorized building and ranged-weapons reports accounted
+independently. The 12 MiB limit includes identity and moving-debris checks.
+The temporary isolated `infected_civilian` mode `--civilian-surfaces-axe-spade`
+and its `-ref`, `-guards`, `-sheet`, `-grip`, `-head` and `-film` variants reserve
+160 KiB each. Allow another 980 KiB for paired views, 960 KiB for the
+hand study, 240 KiB for the head comparison or 2,420 KiB for the
+in-memory movie. The first movie reserved 4,400 KiB. Its replacement
+uses a lower bitrate to keep both versions inside the same cap.
+No new scratch, builds, exports or worlds. Existing Hollow Yew outputs
+remain under their own allowance. Pin receipts through review, then use
+the player log and media retention rules.
+
+For the isolated shared grip review the player approved 12 MiB above
+4,521,218,512 report bytes, counting independent building work separately.
+The temporary `infected_civilian` mode `--civilian-surfaces-axe-wrist`
+and its `-ref`, `-guards`, `-pick` and `-chop` variants admit 160 KiB each.
+Add at most 680 KiB for `-preview`, twice 832 KiB for `-sheet` or
+5,184 KiB for `-film` in the same allowance. No scratch, compiler output,
+exports or saves. The encoder streams through memory. Pin the receipts
+through review, then apply receipt-owned player log and media retention.
 
 The two-handed axe study reserves 10 MiB above 4,511,075,350 bytes of
 reports for isolated temporary `infected_civilian` checks. Use only
@@ -647,6 +941,38 @@ check reserves 1,408 KiB for `drag.mp4` and 96 KiB for logs and the receipt
 within that same cumulative allowance. The encoder uses memory only.
 The first lighting pass used a 2 MiB video reservation. Use the player log lifecycle
 after exit, with two ready receipts and review pins for unresolved evidence.
+
+The [humanoid rig comparison](HUMANOID_RIG.md) uses `humanoid_rig` on
+the isolated desktop and a temporary in-memory yard. Each run reserves
+96 KiB for checks and zero world bytes. `--rig-views` reserves 3 MiB
+of scratch for five JPEGs and a hash manifest under
+`.build/survivor-anatomy/<receipt>/`. `--rig-motion` reserves 3 MiB for
+a 30 fps MP4, six sample frames and the same manifest. For a matched
+stride comparison, `--rig-before` reserves 128 KiB for 480 poses and a
+manifest. `--rig-after=<receipt>` reads that snapshot and reserves 1,920 KiB
+for one 60 fps comparison video and its manifest. The Python and
+FFmpeg encoder only uses pipes and memory. The rejected first take used
+a 6 MiB reservation for intermediate frames and remains pinned for review.
+The control and trial are log-only.
+The maintainer approved a cumulative 16 MiB over 2,537,322,456 scratch
+bytes and 3 MiB over 4,333,115,542 report bytes for this comparison only.
+Keep two ready runs and retain rejected evidence for review. After exit
+use the player log lifecycle below for `humanoid_rig` and the anatomy
+review lifecycle for images owned by `review.json`. Preserve the original
+receipts whenever archive admission is blocked.
+
+The movement integration uses the same isolated yard, 96 KiB report
+reservation, zero world bytes and receipt lifecycle. The two log-only
+checks `--rig-route` and `--rig-actors` and integration reruns of the
+log-only control and trial use the new allowance. `--rig-tour` reserves
+8 MiB for one 30 fps MP4 and `review.json` in the same anatomy folder.
+The arm attachment replays use this same integration allowance.
+`--rig-arms` is log-only. `--rig-arm-views` reserves 4 MiB for a 16-second
+MP4 and its manifest under the same receipt and retention rules.
+For these integration checks only, the approved cumulative ceilings are
+24 MiB over 2,553,740,728 scratch bytes and 6 MiB over 4,334,292,378 report
+bytes. Pin the [comparison evidence](../issues/h01-world-controls/README.md#independent-movement-and-actor-reuse)
+after exit until visual and performance review finishes.
 
 `player_view_compare` reads an existing snapshot with saves and derived cache
 disabled. The comparison keeps samples in memory and reserves 2 MiB for the
@@ -976,6 +1302,18 @@ the candidate. Reserve 512 KiB per report. With `--world-frames` the yard
 reserves 12 MiB and the world reserves 1 MiB. Keep captures with their
 check receipts for the [visual review](../issues/h01-world-controls/README.md#held-item-thumb-review).
 These limits do not apply to ordinary launches or movies.
+
+### Lab addon activation
+
+For this integration only, the protected `--world-hands --addon-defaults`
+checks share ceilings of 12 MiB above 2,528,423,220 capture bytes and 10 MiB
+above 4,328,602,037 report bytes. The two switches identify the evidence
+budget. Neither enables the character. The isolated `world_player_actions`
+yard grip review reserves 6 MiB with `--world-frames` and the matching
+world item session reserves 1 MiB. Other replays and the headless selection,
+calibration, trading and original-feel checks are log-only. Keep each
+receipt with its matching `.build/world-hands/<receipt>` folder for review
+and archive them together. No persistent worlds or exports are created.
 
 ### Third-person action study
 
@@ -2335,6 +2673,64 @@ The tests cover growth through a quota, shrink, replacement, deletion,
 moving a family into the archive, reuse after a changed directory,
 fallback, the periodic recount and exceptional exit. Concurrent output
 is still subject to the same point-in-time limitations as a full scan.
+
+## City building review, 2026-12-28
+
+The approved 12 MiB above 4,398,598,414 report bytes covers all isolated
+`city_redesign` runs together. Scratch cannot grow above 2,578,364,378 bytes.
+No world, export or cache copy. Reserve 192 KiB for the receipt, logs and
+measurements, plus up to 160 KiB per JPEG. The reference has no pictures,
+`--city-reference-views` has 24 and `--city-neighbours` has 18. Keep the
+receipt-owned sets pinned through the [current review](../issues/city-buildings/current.html).
+After review, retain the two latest ordinary sets per mode and archive older
+sets together with their image hashes when archive capacity allows. Preserve
+linked images and failures. No deletion or archive growth for this review.
+
+After other checks used part of the shared ceiling, the user authorized
+at most 6 MiB above 4,411,007,095 report bytes **within** the 12 MiB total
+for the entrance study. Same scratch cap, pinning and no saves. Two views
+per check, 160 KiB each for `--city-entrance-draft` or 480 KiB each for
+`--city-entrance` plus 192 KiB total for logs and measurements.
+
+The second entrance review shares a maximum of 4 MiB above 4,421,150,103
+bytes across all checks, within the original 12 MiB by user approval.
+Same pinning, scratch ceiling and no saves. Reserve 192 KiB per check,
+plus three 160 KiB JPEGs for `--city-study-draft` or three 480 KiB JPEGs
+for `--city-study`. Each `--city-study-control` adds a 160 KiB counter view.
+
+The door and storage review has a separate approved 10 MiB above
+4,427,179,831 bytes across all checks. Keep the same pins, scratch
+ceiling and no saves. Budget 192 KiB per receipt with logs and samples.
+Use `--city-object-noise` for the first log-only control and
+`--city-object-before` for six 480 KiB close-ups of B2. Reserve seven
+160 KiB frames for `--city-object-draft` or seven 480 KiB frames for
+`--city-object`, including the existing reception camera.
+
+The native reception check has user approval for a combined 8 MiB
+above 4,437,123,546 report bytes. Preserve the same pinning and scratch
+limit, with no saves or deletions. Reserve 192 KiB per receipt and allow
+zero frames for `--city-block-control`, one 160 KiB frame for
+`--city-block-stock`, five 160 KiB frames for `--city-block-draft`
+or five 480 KiB frames for `--city-block`.
+
+The three-way native texture comparison is approved for a combined
+8 MiB above 4,443,325,840 report bytes. Retain the same pins, no saves,
+no deletions and no scratch growth. Each check reserves 192 KiB for
+measurements, logs and receipt. `--city-finish-noise` writes no frames.
+`--city-finish-stock`, `--city-finish-previous` and `--city-finish`
+reserve four 480 KiB frames each. `--city-finish-draft` reserves four
+160 KiB frames. The edit test still runs without an additional picture.
+
+The Concept B texture revision has one combined allowance of 4 MiB
+above 4,450,190,267 report bytes with the same pins, no saves, no
+deletions and no scratch growth. Each check reserves 192 KiB for
+logs, measurements and receipt. `--city-finish-b5-control` writes no
+images. `--city-finish-b6-draft` reserves four 160 KiB previews and
+`--city-finish-b6` reserves four 480 KiB images. Reuse earlier comparison
+images in place. Keep the receipts until visual and performance review.
+`--city-finish-travertine` draws on the remainder of this same allocation.
+It reserves two 480 KiB frames plus the usual 192 KiB for checks. No
+change to any ceiling or retention pin.
 
 ## Building fixture and sheet retention, 2026-12-13
 

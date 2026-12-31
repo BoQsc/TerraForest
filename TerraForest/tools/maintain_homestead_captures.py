@@ -161,7 +161,7 @@ PLAYER_LOGS = {
         "carried_objects", "universal_item_drop", "physical_item_drops", "drop_key_standard",
         "game_session_controls", "game_session_transport",
         "world_collision_clock",
-        "player_view_compare", "player_feel_trial", "player_view_selection", "character_calibration",
+        "player_view_compare", "player_feel_trial", "player_view_selection", "character_calibration", "humanoid_rig",
         "coal_mine", "expedition_plan",
         "trader_road_journey", "trader_ride_state",
     )
@@ -207,7 +207,7 @@ IMPACT_MEDIA = {"--civilian-poses": "poses.jpg", "--civilian-lab-film": "lab.mp4
                 "--civilian-drag-hits": "drag-hits.mp4",
                 "--civilian-limp-hits": "limp-hits.mp4"}
 VOICE_MEDIA = ("zombie-a.mp4", "zombie-a.wav", "zombie-a.mp3")
-PLAYER_LOGS["infected_civilian"] = ("console.log", "engine.log") + VOICE_MEDIA + (
+PLAYER_LOGS["infected_civilian"] = PLAYER_LOGS["humanoid_rig"] + VOICE_MEDIA + (
     "civilian.jpg", "drag.mp4", "encounter.mp4", "chase.jpg", *IMPACT_MEDIA.values())
 PLAYER_LOGS["player_view_selection"] += ("view-test.cfg",)
 PLAYER_LOGS["player_view_compare"] += ("original.jpg", "calibrated.jpg", "player.jpg")
@@ -322,12 +322,12 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
             if family == "infected_civilian" and (not single_check(command, run["result"], script)
                                                   or "--isolated-render" not in command):
                 continue
-            if family in {"player_view_compare", "player_view_selection", "character_calibration", "player_feel_trial"}:
+            if family in {"player_view_compare", "player_view_selection", "character_calibration", "player_feel_trial", "humanoid_rig"}:
                 if not single_check(command, run["result"], script):
                     continue
             if family == "drop_key_standard" and "--no-captures" not in command:
                 continue
-            isolated_controls = family in {"game_session_controls", "player_view_compare", "infected_civilian"} and "--isolated-render" in command
+            isolated_controls = family in {"game_session_controls", "player_view_compare", "humanoid_rig", "infected_civilian"} and "--isolated-render" in command
             if family == "character_calibration" and {"--isolated-render", "--yard-review"}.issubset(command):
                 isolated_controls = True
             if not isolated_controls and family not in ("toolbelt_cycle", "drop_key_standard") and "--headless" not in command:

@@ -21,8 +21,29 @@ from cache_retention import finalize_cache
 from resource_limits import ResourceMonitor, require_free_space
 from development_storage import admit, register_worlds, LIMITS
 import places_studio_storage
+import yew_review_storage
 import places_review_storage
 from maintain_homestead_captures import fixed_simulation_check, gait_frame_check, vehicle_view_check
+
+
+SURVIVOR_SOURCE_MODES = ("--rig-source-control", "--rig-source-stage", "--rig-source-review", "--rig-source-check",
+                         "--rig-source-framing", "--rig-source-motion")
+
+
+def humanoid_rig_check(command):
+    if not temporary_player_check(command, "res://tests/humanoid_rig.gd") or "--" not in command:
+        return False
+    engine, args = command[:command.index("--")], command[command.index("--") + 1:]
+    modes = [a for a in args if not a.startswith(("--world-slot=", "--derived-cache=", "--check-evidence-dir="))]
+    if "--review-staged" in modes:
+        return ("--headless" not in engine and len(modes) == 4 and set(modes) ==
+                {"--temporary", "--isolated-render", "--rig-source-framing", "--review-staged"})
+    reference = next((arg for arg in modes if re.fullmatch(r"--rig-after=[0-9]{8}T[0-9]{12}Z", arg)), None)
+    return ("--headless" not in engine and len(modes) == len(set(modes))
+            and set(modes) in ({"--temporary", "--isolated-render", mode}
+                               for mode in ("--rig-control", "--rig-trial", "--rig-views", "--rig-motion",
+                                            "--rig-before", "--rig-route", "--rig-tour", "--rig-actors",
+                                            "--rig-arms", "--rig-arm-views", *SURVIVOR_SOURCE_MODES, reference)))
 
 
 ENCOUNTER_MODES = ("--civilian-before", "--civilian-actions", "--civilian-encounter", "--civilian-chase")
@@ -44,6 +65,13 @@ CROUCH_TOOL_MODES = ("--civilian-surfaces-crouch", "--civilian-surfaces-crouch-s
 STANCE_MODES = ("--civilian-surfaces-crouch-poses-base", "--civilian-surfaces-crouch-poses",
                 "--civilian-surfaces-crouch-poses-pick", "--civilian-surfaces-crouch-poses-axe",
                 "--civilian-surfaces-crouch-poses-film")
+DIAGONAL_MODES = tuple("--civilian-surfaces-axe-wrist-diagonal" + suffix for suffix in
+                       ("-original", "", "-sheet", "-grip", "-film", "-load", "-load-ref",
+                        "-load-sheet", "-load-grip", "-load-film", "-load-angle"))
+SHOVEL_MODES = tuple("--civilian-surfaces-axe-spade" + suffix for suffix in
+                     ("-ref", "", "-sheet", "-grip", "-film", "-guards", "-head"))
+WRIST_MODES = tuple("--civilian-surfaces-axe-wrist" + suffix for suffix in
+                    ("-ref", "", "-sheet", "-film", "-guards", "-chop", "-pick", "-preview"))
 AXE_MODES = tuple("--civilian-surfaces-axe" + suffix for suffix in
                   ("-base", "", "-sheet", "-grip", "-film", "-guards", "-framing"))
 HAND_POSE_MODES = tuple("--civilian-surfaces-hands" + suffix for suffix in
@@ -81,7 +109,90 @@ def infected_civilian_check(command):
                                             *LIMB_MODES, *FORCE_MODES, *WEIGHT_MODES, *HANDLING_MODES, *HATCHET_MODES,
                                             *VOICE_MODES, *REACH_MODES, *MELEE_MODES, *PICK_MODES, *ARC_MODES,
                                             *HAFT_MODES, *FLOW_MODES, *DRIVE_MODES, *SURFACE_MODES, *CROUCH_TOOL_MODES,
-                                            *STANCE_MODES, *BODY_MODES, *HAND_POSE_MODES, *AXE_MODES)))
+                                            *STANCE_MODES, *BODY_MODES, *HAND_POSE_MODES, *AXE_MODES, *WRIST_MODES, *DIAGONAL_MODES, *SHOVEL_MODES)))
+
+
+def hollow_yew_bytes(command):
+    if "--" not in command:
+        return 0
+    engine, args = command[:command.index("--")], command[command.index("--")+1:]
+    if engine.count("--path") != 1 or engine[-1] == "--path" or {"--main-pack","--gpu-profile"}.intersection(engine):
+        return 0
+    path = Path(engine[engine.index("--path")+1]).resolve()
+    if path != ROOT.resolve() and path.parent != (ROOT/".build/block_capacity/hollow_yew").resolve():
+        return 0
+    if path == ROOT.resolve() and temporary_player_check(command,"res://tests/hollow_yew_generate.gd"):
+        modes=[a for a in args if not a.startswith(("--world-slot=", "--derived-cache=", "--check-evidence-dir="))]
+        if modes in (["--temporary","--yew-generate"],["--temporary","--yew-control"],
+                     ["--temporary","--yew-mounted-control"]) and "--headless" in engine:
+            return 1024*1024
+        return 0
+    if path == ROOT.resolve() and temporary_player_check(command,"res://tests/hollow_yew_publish.gd"):
+        modes=[a for a in args if not a.startswith(("--world-slot=", "--derived-cache=", "--check-evidence-dir="))]
+        if modes==["--temporary","--yew-batch"] and "--headless" in engine:
+            return 1024*1024
+        return 0
+    if path == ROOT.resolve() and temporary_player_check(command,"res://tests/hollow_yew_game.gd"):
+        modes=[a for a in args if not a.startswith(("--world-slot=", "--derived-cache=", "--check-evidence-dir="))]
+        if modes==["--temporary","--yew-readonly"] and "--headless" in engine:
+            return 1024*1024
+        if modes==["--temporary","--yew-readonly","--isolated-render"] and "--windowed" in engine:
+            return 5*1024*1024
+        return 0
+    allowed = ["res://tests/generation_buildings.gd", "res://tests/hollow_yew_native.gd", "res://tests/hollow_yew_bench.gd", "res://tests/hollow_yew_world.gd"]
+    if path!=ROOT.resolve():
+        allowed=[str(ROOT/s.removeprefix("res://")) for s in allowed]
+    modes = [a for a in args if not a.startswith(("--world-slot=", "--derived-cache=", "--check-evidence-dir="))]
+    if not any(temporary_player_check(command,s) for s in allowed):
+        return 0
+    if allowed[1] in command and "--headless" in engine and modes in (
+            ["--temporary","--baseline"],["--temporary","--region"],["--temporary","--island"]):
+        return 2*2**20
+    if allowed[3] in command:
+        if path!=ROOT.resolve() and "--windowed" in engine and modes[:2]==["--temporary","--isolated-render"] and len(modes)==3 and re.fullmatch(r"--reopen-yew=\d{8}T\d{12}Z",modes[2]):
+            return 4*2**20
+        if path!=ROOT.resolve() and "--headless" in engine and len(modes)==2 and modes[0]=="--temporary" and (
+                modes[1]=="--save-yew" or re.fullmatch(r"--reopen-yew=\d{8}T\d{12}Z",modes[1])):
+            return 512 * 1024
+        return 0
+    if allowed[2] in command and "--headless" in engine and len(modes)==2 and modes[0]=="--temporary" and re.fullmatch(r"--legacy=\d{8}T\d{12}Z",modes[1]):
+        return 512 * 1024
+    if allowed[1] in command and "--headless" in engine and (modes==["--temporary","--create"] or
+            len(modes)==2 and modes[0]=="--temporary" and re.fullmatch(r"--restore=\d{8}T\d{12}Z",modes[1])):
+        return 12*2**20 if modes[-1]=="--create" else 2*2**20
+    if "--headless" in engine and modes == ["--temporary"]:
+        return 512 * 1024
+    return 0
+
+
+def _pick_yew_fixture_bytes():
+    # The pick study cannot allocate scratch. Only count the independent
+    # fixture already on disk, bounded by its own approved allowance.
+    from development_storage import _subtree
+    fixture = ROOT / ".build/block_capacity/hollow_yew"
+    if not fixture.is_dir() or fixture.resolve() != fixture:
+        return 0
+    return min(_subtree(fixture, reject_links=True)[0], 384 * 2**20)
+
+
+def _survivor_landscape_reports():
+    # Same starting total, separate isolated landscape allowance. Count
+    # only receipts from that study which are still present on disk.
+    from development_storage import _subtree
+    total = 0
+    for folder in (ROOT / "reports/checks").glob("20261229T*Z"):
+        if folder.name < "20261229T080910570113Z" or folder.resolve() != folder:
+            continue
+        try:
+            receipt = folder / "run.json"
+            if receipt.is_symlink() or receipt.stat().st_size > 256*1024:
+                continue
+            command = json.loads(receipt.read_bytes()).get("command", [])
+            if "res://tests/hollow_yew_game.gd" in command and "--isolated-render" in command and hollow_yew_bytes(command):
+                total += _subtree(folder, reject_links=True)[0]
+        except (OSError, ValueError):
+            continue
+    return min(total, 24 * 2**20)
 
 
 def loading_experiment_limits(command):
@@ -89,7 +200,33 @@ def loading_experiment_limits(command):
         return places_studio_storage.limits()
     if places_review_storage.review_bytes(command):
         return places_review_storage.limits()
+    if yew_review_storage.review_bytes(command):
+        return yew_review_storage.limits()
+    if hollow_yew_bytes(command):
+        landscape = "--isolated-render" in command and temporary_player_check(command, "res://tests/hollow_yew_game.gd")
+        reports = 4681139031+24*2**20 if landscape else 4595668838+32*2**20
+        return dict(LIMITS, reports=reports, scratch=2908625013+384*2**20,
+                    compiler_cache=4535549571+320*2**20, owned_worlds=57959237+256*2**20)
+    if places_workshop_bytes(command) or places_library_bytes(command):
+        return dict(LIMITS, reports=4521120194 + 16 * 2**20, scratch=2908625013 + 64 * 2**20, compiler_cache=4535549571)
+    if cemetery_terrain_bytes(command):
+        return dict(LIMITS, reports=4511088998 + 12 * 2**20, scratch=2866741507 + 96 * 2**20, compiler_cache=4535549571)
+    if cemetery_review_bytes(command):
+        return dict(LIMITS, reports=4500074694 + 12 * 2**20, scratch=2866741507, compiler_cache=4535549571)
+    if block_capacity_bytes(command):
+        return dict(LIMITS, reports=4487657410+12*2**20, scratch=2602579680+256*2**20,
+                    compiler_cache=4411254360+192*2**20)
     if infected_civilian_check(command):
+        if any(mode in command for mode in DIAGONAL_MODES):
+            # Count independent ranged reports and Hollow Yew receipts/fixture separately.
+            return dict(LIMITS, reports=4579686962 + 29179699 + 10241763 + (8 + 6) * 2**20,
+                        scratch=2908625013 + _pick_yew_fixture_bytes(), compiler_cache=4236922703)
+        if any(mode in command for mode in SHOVEL_MODES):
+            # Separate Hollow Yew through 182500808152Z, building and ranged-weapons receipts.
+            # The shovel can reserve reports only, no scratch, builds or worlds.
+            return dict(LIMITS, reports=4531852103 + 24340309 + 33339 + 10239689 + 12 * 2**20, scratch=2908625013 + 265787992, compiler_cache=4535549571 + 320 * 2**20)
+        if any(mode in command for mode in WRIST_MODES):
+            return dict(LIMITS, reports=4521218512 + 12 * 2**20, scratch=2908625013, compiler_cache=4535549571)
         if any(mode in command for mode in AXE_MODES):
             # Existing block_capacity/terrain survey only. No axe scratch allocation.
             return dict(LIMITS, reports=4511075350 + 10 * 2**20, scratch=2866741507 + 41883506, compiler_cache=4535549571)
@@ -147,7 +284,20 @@ def loading_experiment_limits(command):
             return dict(LIMITS, scratch=2578364378, reports=4339074119 + 8 * 2**20)
         # Approved 4 MiB cumulative report allowance, no scratch growth.
         return dict(LIMITS, scratch=2571842061, reports=4335192426 + 4 * 2**20)
+    if humanoid_rig_check(command):
+        if any(m in command for m in SURVIVOR_SOURCE_MODES):
+            # Survivor impact, joint, and material captures. One replaceable stage.
+            return dict(LIMITS, reports=4681139031 + 18 * 2**20 + _survivor_landscape_reports(),
+                        scratch=3176656215 + 256 * 2**20)
+        # The integration also replays the original log-only control and trial.
+        if any(m in command for m in ("--rig-control", "--rig-trial", "--rig-route", "--rig-tour", "--rig-actors",
+                                      "--rig-arms", "--rig-arm-views")):
+            return dict(LIMITS, scratch=2553740728 + 24 * 2**20, reports=4334292378 + 6 * 2**20)
+        # Combined ceiling for both controls, live skeleton and matched lab renders.
+        return dict(LIMITS, scratch=2537322456 + 16 * 2**20, reports=4333115542 + 3 * 2**20)
     if world_hands_check(command):
+        if "--addon-defaults" in command:
+            return dict(LIMITS, scratch=2528423220 + 12 * 2**20, reports=4328602037 + 10 * 2**20)
         if "--grip-review" in command:
             # One approval for the entire multi-item comparison, controls included.
             return dict(LIMITS, scratch=2498117452 + 48 * 2**20, reports=4326652459 + 8 * 2**20)
@@ -244,6 +394,36 @@ def loading_experiment_limits(command):
     if "--gait-study" in command and knee_studio_check(command, motion=True):
         return dict(LIMITS, reports=LIMITS['reports'] + 2 * 2**20,
                     scratch=LIMITS['scratch'] + 32 * 2**20)
+    if town_yard_integration_bytes(command):
+        return dict(LIMITS, reports=4474857534 + 12 * 2**20, scratch=2578364378 + 192 * 2**20,
+                    compiler_cache=4283347507 + 128 * 2**20)
+    if town_yard_building_bytes(command):
+        return dict(LIMITS, reports=4460156096 + 16 * 2**20, scratch=2578364378)
+    if town_yard_review_bytes(command):
+        return dict(LIMITS, reports=4455048815 + 6 * 2**20, scratch=2578364378)
+    if city_review_bytes(command):
+        if {"--city-finish-b5-control", "--city-finish-b6-draft", "--city-finish-b6",
+                "--city-finish-travertine"}.intersection(command):
+            # Approved 4 MiB across the Concept B texture trial and controls.
+            return dict(LIMITS, reports=4450190267 + 4 * 2**20, scratch=2578364378)
+        if {"--city-finish-noise", "--city-finish-previous", "--city-finish-stock",
+                "--city-finish-draft", "--city-finish"}.intersection(command):
+            # Approved 8 MiB total for the three matched native material sets.
+            return dict(LIMITS, reports=4443325840 + 8 * 2**20, scratch=2578364378)
+        if {"--city-block-control", "--city-block-stock", "--city-block-draft", "--city-block"}.intersection(command):
+            # Approved 8 MiB total for native structure review. No scratch growth.
+            return dict(LIMITS, reports=4437123546 + 8 * 2**20, scratch=2578364378)
+        if {"--city-object-noise", "--city-object-before", "--city-object-draft", "--city-object"}.intersection(command):
+            # Approved 10 MiB combined for all isolated object comparisons.
+            return dict(LIMITS, reports=4427179831 + 10 * 2**20, scratch=2578364378)
+        if {"--city-study-control", "--city-study-draft", "--city-study"}.intersection(command):
+            # Approved remaining 4 MiB across all second-pass checks, 2026-12-28.
+            return dict(LIMITS, reports=4421150103 + 4 * 2**20, scratch=2578364378)
+        if "--city-entrance" in command or "--city-entrance-draft" in command:
+            # Approved remaining share of the building review, including retries.
+            return dict(LIMITS, reports=4411007095 + 6 * 2**20, scratch=2578364378)
+        # 2026-12-28. All six designs and all attempts share one 12 MiB allowance.
+        return dict(LIMITS, reports=4398598414 + 12 * 2**20, scratch=2578364378)
     # Explicit maintainer approval, 2026-12-02: +8 MiB reports for this loading
     # experiment only. Other check families retain their normal report cap.
     if "res://tests/forest_startup.gd" in command or "--startup-pipeline-probe" in command or ("res://tests/startup_benchmark.gd" in command and "--benchmark-complete-load" in command):
@@ -341,6 +521,27 @@ def places_workshop_bytes(command):
     return 0
 
 
+def places_library_bytes(command):
+    """Local receipt scope for the site fixture and the unchanged authoring suite."""
+    if "--" not in command:
+        return 0
+    engine, args = command[:command.index("--")], command[command.index("--")+1:]
+    if "--headless" not in engine or "--main-pack" in engine or "--gpu-profile" in engine:
+        return 0
+    if temporary_player_check(command, str(ROOT / "tests/places_hollow_yew.gd")):
+        controls = [a for a in args if not a.startswith(("--world-slot=", "--derived-cache=", "--check-evidence-dir="))]
+        fixture = ROOT / ".build/block_capacity/terrain/80067e135769fbfe1859"
+        if controls==["--temporary"] and engine.count("--path")==1 and Path(engine[engine.index("--path")+1]).resolve()==fixture.resolve():
+            return 768*1024
+        return 0
+    if engine.count("--path") != 1 or Path(engine[engine.index("--path")+1]).resolve() != ROOT.resolve():
+        return 0
+    modes = [a for a in args if not a.startswith(("--world-slot=", "--derived-cache=", "--check-evidence-dir="))]
+    if temporary_player_check(command, "res://tests/building_authoring.gd") and modes == ["--temporary"]:
+        return 512 * 1024
+    return 0
+
+
 def temporary_player_check(command, script):
     engine = command[:command.index("--")] if "--" in command else command
     return (command.count("--temporary") == 1 and command.count("--script") == 1
@@ -348,6 +549,142 @@ def temporary_player_check(command, script):
             and "--script" in engine and script in engine
             and engine.index(script) == engine.index("--script") + 1
             and sum(arg.startswith("--check-evidence-dir=") for arg in command) == 1)
+
+
+def cemetery_terrain_bytes(command):
+    """Only the isolated in-memory terrain survey, with no user world."""
+    script = str(ROOT / "tests/cemetery_terrain.gd")
+    if "--" not in command or not temporary_player_check(command, script):
+        return 0
+    engine, args = command[:command.index("--")], command[command.index("--")+1:]
+    if "--headless" not in engine or {"--gpu-profile", "--main-pack"}.intersection(engine) or engine.count("--path") != 1:
+        return 0
+    project = Path(engine[engine.index("--path")+1]).resolve()
+    if project.parent != (ROOT / ".build/block_capacity/terrain").resolve() or len(project.name)!=20 or any(c not in "0123456789abcdef" for c in project.name):
+        return 0
+    modes = [a for a in args if not a.startswith(("--world-slot=", "--derived-cache=", "--check-evidence-dir="))]
+    return 512 * 1024 if modes == ["--temporary"] else 0
+
+
+def cemetery_review_bytes(command):
+    """Use only the existing isolated trial project and in-memory cemetery."""
+    script = str(ROOT / "tests/cemetery_review.gd")
+    if "--" not in command or not temporary_player_check(command, script):
+        return 0
+    engine, args = command[:command.index("--")], command[command.index("--")+1:]
+    if {"--gpu-profile", "--main-pack"}.intersection(engine) or engine.count("--path") != 1:
+        return 0
+    if Path(engine[engine.index("--path")+1]).resolve() != (ROOT / ".build/block_capacity/fixtures/339bf5349a9129850458").resolve():
+        return 0
+    modes = sorted(a for a in args if not a.startswith(("--world-slot=", "--derived-cache=", "--check-evidence-dir=")))
+    if "--headless" in engine and modes == ["--temporary"]:
+        return 256*1024
+    if "--windowed" in engine and modes == ["--isolated-render", "--temporary"]:
+        return (256+6*480)*1024
+    return 0
+
+
+def block_capacity_bytes(command):
+    """Only the disposable, in-memory block fixture. No main-project launches."""
+    script = str(ROOT / "tests/block_capacity.gd")
+    if "--" not in command or "--path" not in command or not temporary_player_check(command, script):
+        return 0
+    engine, args = command[:command.index("--")], command[command.index("--")+1:]
+    if {"--gpu-profile", "--main-pack"}.intersection(engine) or engine.count("--path") != 1:
+        return 0
+    project = Path(engine[engine.index("--path")+1]).resolve()
+    if project.parent != (ROOT / ".build/block_capacity/fixtures").resolve() or not re.fullmatch(r"[a-f0-9]{20}", project.name):
+        return 0
+    modes = sorted(a for a in args if not a.startswith(("--world-slot=", "--derived-cache=", "--check-evidence-dir=")))
+    if "--headless" in engine and modes == ["--temporary"]:
+        return 256*1024
+    if "--windowed" in engine and modes == ["--isolated-render", "--temporary"]:
+        return (256+2*384)*1024
+    return 0
+
+
+def town_yard_integration_bytes(command):
+    """Bounded catalogue bake, controls and in-memory block contracts."""
+    if "--" not in command:
+        return 0
+    engine, args = command[:command.index("--")], command[command.index("--")+1:]
+    if {"--gpu-profile", "--main-pack"}.intersection(engine):
+        return 0
+    modes = sorted(a for a in args if not a.startswith(("--world-slot=", "--derived-cache=", "--check-evidence-dir=")))
+    if "--headless" in engine and modes == ["--temporary"]:
+        if any(temporary_player_check(command, "res://tests/" + script + ".gd") for script in
+               ("construction_inventory", "building_expansion", "building_expansion_pack",
+                "town_yard_contract", "bake_town_yard")):
+            return 320 * 1024
+    if modes == ["--building-native", "--isolated-render", "--temporary"]:
+        return town_yard_building_bytes(command)
+    if "--windowed" in engine and temporary_player_check(command, "res://tests/town_yard_integrated.gd"):
+        if modes == ["--isolated-render", "--temporary", "--ty-before"]:
+            return 192 * 1024
+        if modes == ["--isolated-render", "--temporary", "--ty-after"]:
+            return (256 + 3 * 384) * 1024
+    return 0
+
+
+def town_yard_building_bytes(command):
+    """Fixed catalogue locations, one preview strip or four matched captures per finish."""
+    if "--" not in command or not temporary_player_check(command, "res://tests/town_yard_buildings.gd"):
+        return 0
+    engine, args = command[:command.index("--")], command[command.index("--")+1:]
+    modes = [a for a in args if not a.startswith(("--world-slot=", "--derived-cache=", "--check-evidence-dir="))]
+    if ("--windowed" not in engine or {"--gpu-profile", "--headless", "--main-pack"}.intersection(engine)
+            or len(modes) != 3 or not {"--isolated-render", "--temporary"}.issubset(modes)):
+        return 0
+    if "--building-native" in modes:
+        return 384 * 1024  # Seven in-memory placements, hashes and metrics only.
+    if "--building-layout" in modes:
+        return (192 + 16 * 48) * 1024
+    if "--building-pairs" in modes:
+        return (384 + 32 * 384) * 1024
+    if any(f"--building-pair={n}" in modes for n in range(8)):
+        return (160 + 4 * 384) * 1024
+    return 0
+
+
+def town_yard_review_bytes(command):
+    """In-memory block palette review. No external layer or world arguments."""
+    if "--" not in command or not temporary_player_check(command, "res://tests/town_and_yard.gd"):
+        return 0
+    engine, args = command[:command.index("--")], command[command.index("--")+1:]
+    modes = [a for a in args if not a.startswith(("--world-slot=", "--derived-cache=", "--check-evidence-dir="))]
+    if ("--windowed" not in engine or {"--gpu-profile", "--headless", "--main-pack"}.intersection(engine)
+            or len(modes) != 3 or not {"--isolated-render", "--temporary"}.issubset(modes)):
+        return 0
+    if "--pack-review" in modes:
+        return (192 + 9 * 384) * 1024
+    if "--pack-verify" in modes:
+        return (192 + 3 * 384) * 1024
+    return 0
+
+
+def city_review_bytes(command):
+    """Only the isolated in-memory city comparison, with no external inputs."""
+    if "--" not in command or not temporary_player_check(command, "res://tests/city_redesign.gd"):
+        return 0
+    engine, args = command[:command.index("--")], command[command.index("--")+1:]
+    modes = [a for a in args if not a.startswith(("--world-slot=", "--derived-cache=", "--check-evidence-dir="))]
+    if ("--windowed" not in engine or {"--gpu-profile", "--headless", "--main-pack"}.intersection(engine)
+            or len(modes) != 3 or not {"--temporary", "--isolated-render"}.issubset(modes)):
+        return 0
+    for mode, pictures in (("--city-reference", 0), ("--city-reference-views", 24), ("--city-neighbours", 18),
+                           ("--city-entrance-draft", 2), ("--city-entrance", 6),
+                           ("--city-study-control", 1), ("--city-study-draft", 3), ("--city-study", 9),
+                           ("--city-object-noise", 0), ("--city-object-before", 18),
+                           ("--city-object-draft", 7), ("--city-object", 21),
+                           ("--city-block-control", 0), ("--city-block-stock", 1),
+                           ("--city-block-draft", 5), ("--city-block", 15),
+                           ("--city-finish-noise", 0), ("--city-finish-previous", 12),
+                           ("--city-finish-b5-control", 0), ("--city-finish-b6-draft", 4), ("--city-finish-b6", 12),
+                           ("--city-finish-travertine", 6),
+                           ("--city-finish-stock", 12), ("--city-finish-draft", 4), ("--city-finish", 12)):
+        if mode in modes:
+            return (192 + pictures * 160) * 1024
+    return 0
 
 
 def player_view_compare_check(command):
@@ -366,7 +703,7 @@ def world_hands_check(command):
     if "--world-hands" not in command or "--" not in command:
         return False
     engine, args = command[:command.index("--")], command[command.index("--")+1:]
-    if set(engine) & {"--world-hands", "--bread-grip", "--grip-review", "--grip-fit"} or "--gpu-profile" in command:
+    if set(engine) & {"--world-hands", "--bread-grip", "--grip-review", "--grip-fit", "--addon-defaults"} or "--gpu-profile" in command:
         return False
     flags = [arg.split("=", 1)[0] for arg in args]
     if len(flags) != len(set(flags)):
@@ -384,6 +721,24 @@ def world_hands_check(command):
                 and len(study) == 2
                 and any(re.fullmatch(r"--stair-snapshot=[A-Za-z0-9_]{1,64}", arg) for arg in study)
                 and any(re.fullmatch(r"--stair-cell=[0-9]{1,4}:[0-9]{1,3}:[0-9]{1,4}", arg) for arg in study))
+    if "--addon-defaults" in modes:
+        modes.remove("--addon-defaults")
+        if "--headless" in engine:
+            return not modes and any(temporary_player_check(command, f"res://tests/{test}.gd")
+                                     for test in ("player_view_selection", "character_calibration", "player_feel_trial", "trade_all_items"))
+        if "--isolated-render" not in modes or not temporary_player_check(command, "res://tests/world_player_actions.gd"):
+            return False
+        modes.remove("--isolated-render")
+        if "--lab-study-survivor" in modes:
+            # Explicit, unchanged comparison against the same hand and action settings.
+            controls = {"--lab-study-survivor", "--rest-grip", "--grip-fit", "--bread-grip"}
+            return controls <= modes and modes - controls in ({"--items-only", "--supply-grip"},
+                                                               {"--yard-only", "--supply-grip", "--grip-review"})
+        if "--world-frames" in modes:
+            return modes - {"--world-frames"} in ({"--yard-only", "--supply-grip", "--grip-review"},
+                                                  {"--items-only", "--supply-grip"})
+        return modes in (set(), {"--items-only", "--supply-grip"}, {"--yard-only", "--supply-grip", "--grip-review"},
+                         {"--clearance-only"}, {"--tree-only"}, {"--traversal-only"}, {"--bucket-only"})
     if "--headless" in engine:
         return not modes and any(temporary_player_check(command, f"res://tests/{test}.gd")
                                  for test in WORLD_HAND_CONTROLS)
@@ -694,9 +1049,40 @@ def planned_report_bytes(command):
         return places_studio_storage.planned(command)
     if places_review_storage.review_bytes(command):
         return places_review_storage.review_bytes(command)
+    if yew_review_storage.review_bytes(command):
+        return yew_review_storage.review_bytes(command)
+    if hollow_yew_bytes(command):
+        return hollow_yew_bytes(command)
     if places_workshop_bytes(command):
         return places_workshop_bytes(command)
+    if places_library_bytes(command):
+        return places_library_bytes(command)
+    if cemetery_terrain_bytes(command):
+        return cemetery_terrain_bytes(command)
+    if cemetery_review_bytes(command):
+        return cemetery_review_bytes(command)
+    if block_capacity_bytes(command):
+        return block_capacity_bytes(command)
     if infected_civilian_check(command):
+        if any(mode in command for mode in DIAGONAL_MODES):
+            extra = next((size for suffix, size in (("-sheet", 540), ("-grip", 1600), ("-film", 3100),
+                                                   ("-load-sheet", 540), ("-load-grip", 1600), ("-load-film", 6000),
+                                                   ("-load-angle", 1050))
+                          if "--civilian-surfaces-axe-wrist-diagonal" + suffix in command), 0)
+            return (160 + extra) * 1024
+        if any(mode in command for mode in SHOVEL_MODES):
+            extra = next((size for suffix, size in (("-sheet", 980), ("-grip", 960), ("-film", 2420), ("-head", 240))
+                          if "--civilian-surfaces-axe-spade" + suffix in command), 0)
+            return (160 + extra) * 1024
+        if any(mode in command for mode in WRIST_MODES):
+            extra = 0
+            if "--civilian-surfaces-axe-wrist-sheet" in command:
+                extra = 1664
+            if "--civilian-surfaces-axe-wrist-preview" in command:
+                extra = 680
+            if "--civilian-surfaces-axe-wrist-film" in command:
+                extra = 5184
+            return (160 + extra) * 1024
         if "--civilian-surfaces-axe-framing" in command:
             return (304 + 96) * 1024
         if "--civilian-surfaces-axe-film" in command:
@@ -769,6 +1155,14 @@ def planned_report_bytes(command):
         if "--civilian-motion" in command:
             return (1408 + 96) * 1024
         return (448 if "--civilian-preview" in command else 96) * 1024
+    if humanoid_rig_check(command):
+        if any(m in command for m in SURVIVOR_SOURCE_MODES):
+            if "--rig-source-framing" in command:
+                return 320 * 1024
+            if "--rig-source-motion" in command:
+                return 12416 * 1024
+            return (3072 if "--rig-source-review" in command else 192) * 1024
+        return 96 * 1024
     if world_hands_check(command):
         return 512 * 1024
     if third_actions_check(command):
@@ -823,6 +1217,12 @@ def planned_report_bytes(command):
         return 2**20  # Up to 512 KiB of yard or mannequin previews, logs and receipt.
     if player_view_compare_check(command) and "--gpu-profile" not in command:
         return 2 * 2**20  # Read-only world, up to three 300 KiB JPEGs, logs and receipt.
+    pack_bytes = town_yard_integration_bytes(command) or town_yard_building_bytes(command) or town_yard_review_bytes(command)
+    if pack_bytes:
+        return pack_bytes
+    city_bytes = city_review_bytes(command)
+    if city_bytes:
+        return city_bytes
     if "res://tests/server_directory.gd" in command and "--server-preview" in command:
         return 768 * 2**10  # One capped 384 KiB browser JPEG and the normal control logs.
     if "--gpu-profile" in command:
@@ -1135,7 +1535,44 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     world_bytes = 0
                 if "res://tests/server_directory.gd" in command:
                     world_bytes = 0  # Synthetic directory and loopback ENet only.
+                if hollow_yew_bytes(command):
+                    world_bytes = 0
+                if yew_review_storage.SCRIPT in command:
+                    if not yew_review_storage.review_bytes(command):
+                        raise ValueError("Invalid Hollow Yew bank review")
+                    world_bytes = 0
                 if places_workshop_bytes(command):
+                    world_bytes = 0
+                if places_library_bytes(command):
+                    world_bytes = 0
+                if cemetery_terrain_bytes(command):
+                    world_bytes = 0
+                elif any(str(arg).endswith("cemetery_terrain.gd") for arg in command):
+                    raise ValueError("Invalid isolated terrain project")
+                if cemetery_review_bytes(command):
+                    world_bytes = 0
+                elif any(str(arg).endswith("cemetery_review.gd") for arg in command):
+                    raise ValueError("Cemetery review requires the pinned trial project")
+                if block_capacity_bytes(command):
+                    world_bytes = 0
+                elif any(str(arg).endswith("block_capacity.gd") for arg in command):
+                    raise ValueError("Block capacity checks require the dedicated isolated fixture")
+                if town_yard_integration_bytes(command):
+                    world_bytes = 0
+                elif any(s in command for s in ("res://tests/town_yard_integrated.gd", "res://tests/bake_town_yard.gd",
+                                                 "res://tests/town_yard_contract.gd")):
+                    raise ValueError("Unexpected Town & Yard integration check mode")
+                if "res://tests/town_yard_buildings.gd" in command:
+                    if not isolated_render or not town_yard_building_bytes(command):
+                        raise ValueError("Town & Yard building comparisons require isolated temporary capture")
+                    world_bytes = 0
+                if "res://tests/town_and_yard.gd" in command:
+                    if not isolated_render or not town_yard_review_bytes(command):
+                        raise ValueError("Town & Yard requires an isolated temporary pack review")
+                    world_bytes = 0
+                if "res://tests/city_redesign.gd" in command:
+                    if not isolated_render or not city_review_bytes(command):
+                        raise ValueError("City redesign requires a single isolated temporary comparison")
                     world_bytes = 0
                 if "res://tests/forest_startup.gd" in command:
                     world_bytes = 0
@@ -1194,6 +1631,22 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     if not infected_civilian_check(command):
                         raise ValueError("Infected civilian requires one isolated temporary mode")
                     world_bytes = 0
+                if "res://tests/humanoid_rig.gd" in command:
+                    if not humanoid_rig_check(command):
+                        raise ValueError("Humanoid rig requires a temporary isolated control, trial or views")
+                    world_bytes = 0
+                    if "--rig-source-stage" in command:
+                        extra["scratch_bytes"] = 256 * 2**20
+                    elif "--rig-views" in command or "--rig-motion" in command:
+                        extra["scratch_bytes"] = 3 * 2**20
+                    elif "--rig-before" in command:
+                        extra["scratch_bytes"] = 128 * 1024
+                    elif "--rig-tour" in command:
+                        extra["scratch_bytes"] = 8 * 2**20
+                    elif "--rig-arm-views" in command:
+                        extra["scratch_bytes"] = 4 * 2**20
+                    elif any(arg.startswith("--rig-after=") for arg in command):
+                        extra["scratch_bytes"] = 1920 * 1024
                 if "--world-hands" in command or "res://tests/world_player_actions.gd" in command:
                     if not world_hands_check(command):
                         raise ValueError("World hands require a temporary isolated gameplay replay or a log-only control")
@@ -1202,7 +1655,7 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                         if "--supply-grip" in command and "--grip-movie" not in command:
                             capture_mib = 2 if "--rest-grip" in command and "--yard-only" in command else 1
                         if "--grip-review" in command and "--yard-only" in command:
-                            capture_mib = 12
+                            capture_mib = 6 if "--addon-defaults" in command else 12
                         extra["scratch_bytes"] = capture_mib * 2**20
                 if survivor_study_bake(command):
                     extra["scratch_bytes"] = extra.get("scratch_bytes", 0) + 6 * 2**20
