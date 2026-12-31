@@ -53,7 +53,8 @@ the additional rendering cost for the full survivor. Original remains
 available as a legacy selection. See [measurements and remaining checks](../issues/h01-world-controls/README.md#playable-survivor-publication)
 for the shared weapon, clothing and remote player limits.
 [Multiplayer firearm presentation](PLAYER_VIEWS.md#multiplayer-firearms)
-retains the selected Survivor during weapon changes. For action replay,
+retains the selected Survivor during weapon changes. The [PX9 sight check](../issues/h01-world-controls/README.md#multiplayer-px9-sightline)
+covers loaded and empty first-person aim. For action replay,
 performance and live-session review see [the migration check](../issues/h01-world-controls/README.md#multiplayer-firearms).
 
 The [item study](../issues/h01-world-controls/README.md#survivor-item-handling)

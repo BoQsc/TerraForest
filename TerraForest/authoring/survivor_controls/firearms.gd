@@ -321,6 +321,7 @@ func predicted(camera:Camera3D)->void:
 	camera.transform=Transform3D(Basis.IDENTITY,Vector3.UP*1.65)
 	camera.fov=61.
 	var sheet:=Image.create(1440,1215,false,Image.FORMAT_RGB8)
+	var pistol:=Image.create(1920,540,false,Image.FORMAT_RGB8)
 	for i in 3:
 		var id:=i+7
 		expect(scene.carry_firearm(id,func(_item:int):pass),"predicted equip")
@@ -334,11 +335,68 @@ func predicted(camera:Camera3D)->void:
 			expect(view._local and view.rifle_aiming==(j==1),"predicted clock")
 			if j:expect(absf(view.weapon.position.x)<.003,"aim centre")
 			print("EYE ",id," ",view.clock.current_action," ",view.weapon.position)
-			for frame in 2:await RenderingServer.frame_post_draw
+			if id==9:
+				await measure_pistol(scene,j)
+			else:
+				for frame in 2:await RenderingServer.frame_post_draw
 			var img:=root.get_texture().get_image()
+			if id==9:
+				var copy:=img.duplicate() as Image
+				copy.resize(960,540,Image.INTERPOLATE_LANCZOS)
+				copy.convert(Image.FORMAT_RGB8)
+				pistol.blit_rect(copy,Rect2i(0,0,960,540),Vector2i(j*960,0))
+				if j:check_post(img,"loaded")
 			img.resize(720,405,Image.INTERPOLATE_LANCZOS)
 			img.convert(Image.FORMAT_RGB8)
-			if j and id!=9:expect(img.get_pixel(360,197).is_equal_approx(img.get_pixel(24,16)),"clear above rifle sight "+str(id))
+			if j:expect(img.get_pixel(360,197).is_equal_approx(img.get_pixel(24,16)),"clear above front sight "+str(id))
 			sheet.blit_rect(img,Rect2i(0,0,720,405),Vector2i(j*720,i*405))
 	expect(sheet.save_jpg(folder.path_join("first.jpg"),.91)==OK,"first person")
+	expect(pistol.save_jpg(folder.path_join("pistol.jpg"),.92)==OK,"pistol")
+	var px9:Node3D=scene.firearm
+	px9.handgun_empty=true
+	for i in 15:scene.present_replica(1./60.,Vector3.ZERO,Vector3.ZERO,true,false)
+	for i in 2:await RenderingServer.frame_post_draw
+	expect(px9.clock.current_action=="aim_idle_empty","empty aimed slide")
+	check_post(root.get_texture().get_image(),"empty")
+	px9.rifle_aiming=false
+	for i in 15:scene.present_replica(1./60.,Vector3.ZERO,Vector3.ZERO,true,false)
+	expect(px9.clock.current_action=="idle_empty" and px9.weapon.position.x>.10,"empty returns to hip")
+	expect(camera.fov==61. and camera.position.is_equal_approx(Vector3.UP*1.65),"unchanged camera")
 	physics.free()
+
+# Sample the centre column before resizing. A clear ray alone could
+# also mean the pistol has disappeared from the viewport.
+func check_post(img:Image,state:String)->void:
+	var centre:=img.get_size()/2
+	var sky:=img.get_pixel(24,16)
+	var band:=ceili(img.get_height()*.04)
+	var top:=centre.y-band
+	while top<centre.y+band and img.get_pixel(centre.x,top).is_equal_approx(sky):top+=1
+	print("SIGHT ",state," ",img.get_size()," centre=",centre," top=",top," delta=",top-centre.y)
+	expect(top>=centre.y and top-centre.y<=ceili(img.get_height()*.004),"PX9 front post just below centre "+state)
+
+func measure_pistol(scene:Node3D,aimed:int)->void:
+	var rid:=root.get_viewport_rid()
+	var dt:=1./60.
+	var still:=Vector3.ZERO
+	var gpu:=0.
+	var render:=0.
+	var calls:=0.
+	var tris:=0.
+	var cpu:=0
+	var memory:=0
+	var objects:=0.
+	for i in 84:
+		if i==12:
+			memory=OS.get_static_memory_usage()
+			objects=Performance.get_monitor(Performance.OBJECT_COUNT)
+		var start:=Time.get_ticks_usec()
+		scene.present_replica(dt,still,still,true,false)
+		if i>=12:cpu+=Time.get_ticks_usec()-start
+		await RenderingServer.frame_post_draw
+		if i<12:continue
+		gpu+=RenderingServer.viewport_get_measured_render_time_gpu(rid)
+		render+=RenderingServer.viewport_get_measured_render_time_cpu(rid)
+		calls+=Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		tris+=Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+	print("PISTOL ",aimed," ticks=72 cpu_us=",cpu," GPU=",gpu," render=",render," draws=",calls," tris=",tris," bytes=",OS.get_static_memory_usage()-memory," objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects," peak=",OS.get_static_memory_peak_usage())

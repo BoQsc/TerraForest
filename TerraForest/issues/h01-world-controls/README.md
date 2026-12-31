@@ -156,6 +156,32 @@ passed all 6,584 assertions. [Selection](../../reports/survivor_player/20261230T
 and [the final world replay](../../reports/survivor_player/20261230T231937202079Z/console.log)
 passed on a private desktop.
 
+### Multiplayer PX9 sightline
+
+In the predicted Survivor view, the [earlier PX9](../../reports/survivor_player/20261231T005102793364Z/pistol.jpg)
+covered the aiming point. The shot centre is row 540 at 1920 × 1080.
+Both [control A](../../reports/survivor_player/20261231T005102793364Z/console.log)
+and [control B](../../reports/survivor_player/20261231T005159161026Z/console.log)
+put the front post at row 533. The [updated view](../../reports/survivor_player/20261231T005425519028Z/pistol.jpg)
+blends a 4.8 mm drop into the existing eye offset. The pistol, magazine and
+hands move together. Hip placement, camera FOV and remote targets stay fixed.
+
+[Repeat A](../../reports/survivor_player/20261231T005330273610Z/console.log)
+and [repeat B](../../reports/survivor_player/20261231T005346022444Z/console.log)
+matched the remote and reload image hashes from both controls.
+Across 72 aimed ticks the draw count stayed at 1,584 with 2,622,672
+primitives. Script time went from 19.35–19.72 to 18.47–19.71 ms,
+render CPU from 11.44–11.93 to 10.92–11.96 ms and GPU from
+64.31–116.57 to 91.40–102.27 ms. Each aimed loop ended at zero
+net object and memory growth. Peak engine memory was 223.33 MB or less.
+
+Run `py -3 -B authoring/survivor_controls/check.py player-firearms --isolated-render`
+in TerraForest. The [39 checks](../../reports/survivor_player/20261231T005425519028Z/console.log)
+sample the centre column before resizing. The front post reached row 542
+loaded and 540 with the slide locked open. The [cue replay](../../reports/survivor_player/20261231T005440658666Z/console.log)
+passed 6,584 checks. The [read-only world replay](../../reports/survivor_player/20261231T005449854741Z/console.log)
+checks the network driver locally. A live two-client session remains untested.
+
 ## Survivor item handling
 
 **Partial local study, 2026-12-29.** The [fitted GLB](../../authoring/lab_survivor/README.md#starting-a-new-weapon-grip)

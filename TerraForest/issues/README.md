@@ -1,4 +1,4 @@
-[Survivor publication](h01-world-controls/README.md#playable-survivor-publication) covers the shared GLB, single generated body and hand library, selection of Original, and the protected world and replica checks.
+[Survivor publication](h01-world-controls/README.md#playable-survivor-publication) covers the shared GLB, single generated body and hand library, selection of Original, and the protected world and replica checks. The [multiplayer PX9 sight check](h01-world-controls/README.md#multiplayer-px9-sightline) covers loaded and empty first-person aim.
 
 [Survivor item handling](h01-world-controls/README.md#survivor-item-handling) compares the lab, GLB and posed weapon hands. The GLB-only reload passes geometry checks. The [outer palm trial](h01-world-controls/README.md#little-finger-side-of-the-palm) keeps the 05B little pad and tests shape and skin mapping. Prop crossings, wrist and thumb shape, hip and sleeve strain remain open.
 

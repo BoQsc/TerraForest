@@ -203,7 +203,9 @@ func solve(figure:Figure,pitch:float,eye:Transform3D)->void:
 		var lens:=Vector3(0.,-1.65,.03)
 		if _aim.clips.has(clock.current_action):
 			var weight:=smoothstep(0.,1.,_aim.weight)
-			if current==9:lens+=Vector3(0.,.037,-.075)*(1.-weight)
+			# The PX9 front post tops out 83 mm above the clip origin.
+			# Lower its whole aimed frame while keeping the hip offset.
+			if current==9:lens+=Vector3(0.,.037,-.075).lerp(Vector3(0.,-.0048,0.),weight)
 			else:lens+=Vector3(0.,-.0305 if current==7 else -.037,.105)*weight
 		frame=eye.translated_local(lens)
 	var pistol:=current==9
