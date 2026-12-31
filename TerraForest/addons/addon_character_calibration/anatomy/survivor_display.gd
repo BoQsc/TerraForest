@@ -5,12 +5,18 @@ extends "../player_view.gd"
 
 const Package=preload("survivor_package.gd")
 const Supplies=preload("res://addons/player_runtime/held_supplies.gd")
+const Torch=preload("res://addons/characters/runtime/torch_effects.gd")
 var body_mesh:MeshInstance3D
-var torch_effects:Node3D
+var torch_effects:Torch
 var motion_velocity:=Vector3.ZERO
 var motion_grounded:=true
 var crouched:=false
 var current:=0
+# Match the remote equipment interface without a second weapon or timer.
+var action_remaining:float:
+	get:return firearm.action_remaining if firearm else 0.
+var px9:Node3D:
+	get:return firearm if firearm and firearm.current==9 else null
 var item_catalog:RefCounted:
 	set(catalog):
 		if item_catalog and item_catalog.changed.is_connected(_refresh_equipment):
@@ -52,6 +58,17 @@ func equip(item:int)->void:
 	current=item
 	if _world_actions.active and held_item!=item:_world_actions.cancel()
 	if not carry_firearm(item,equip):Supplies.carry(self,_world_actions,item,item_catalog)
+	# A holster can defer the actual hand change until the stowed signal.
+	var lit:=item==6 and held_item==6
+	if lit:
+		if not torch_effects:
+			torch_effects=Torch.new()
+			held_visual.add_child(torch_effects)
+			for child:Node in torch_effects.get_children():
+				if child is GeometryInstance3D:child.layers=1
+		# The shared effect starts .36 m above its local origin.
+		torch_effects.position=Vector3.UP*(held_visual.mesh.get_aabb().end.y-.36)
+	if torch_effects:torch_effects.set_burning(lit)
 
 func swing()->bool:
 	return not presentation.firearm and _world_actions.strike(0,held_item)

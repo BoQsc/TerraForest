@@ -1230,12 +1230,12 @@ build. The rerun and both native player library signature checks passed.
 
 ### Survivor regression, 31 December 2026
 
-**Investigating.** The default replicated Survivor has no burning torch
-effect when the observer equips item 6 at two metres. The observer reads
+**Initial failure.** The default replicated Survivor had no burning torch
+effect when the observer equipped item 6 at two metres. The observer reads
 [torch_effects](../../addons/world_runtime/sound_observer.gd) for its loop.
 The [Survivor display](../../addons/addon_character_calibration/anatomy/survivor_display.gd)
-declares the field but leaves it empty. The [earlier local session](../../reports/coop_gameplay/s05_hud_scene/20261213T210733Z/run.json)
-heard a remote torch. No gameplay fix or visual approval is recorded.
+declared the field but left it empty. The [earlier local session](../../reports/coop_gameplay/s05_hud_scene/20261213T210733Z/run.json)
+heard a remote torch.
 
 The [audit run](../../reports/checks/20261231T082719058785Z/run.json)
 and [repeat](../../reports/checks/20261231T083156725994Z/run.json)
@@ -1249,23 +1249,89 @@ and [registered Original](../../reports/checks/20261231T084713568997Z/run.json)
 repeated this split. A player-view edit during the latter run invalidated
 reuse against the newer working files.
 
-- The missing effect aborts the remote walk test before avatar cleanup.
-  Recheck the duplicate roster connection and missing disconnection
-  after cleanup. They might be secondary failures.
-- The reload test queries the old display's `action_remaining` field.
-  Survivor does not expose it. The error stops verification before the
-  remote reload sequence, so reload behavior is unknown.
-- Both vehicle exits fail the Original third-camera assertion. Check the
-  selected provider's active camera, control, viewpoint and crosshair on
-  foot. Exercise Original separately and preserve its previous guarantee.
+**Working-tree correction.** [Survivor](../../reports/checks/20261231T092151387952Z/run.json)
+and [explicit Original](../../reports/checks/20261231T092503533399Z/run.json)
+completed all 257 checks on the same read-only island. The ordered
+assertions matched after excluding audio peak values and the runtime
+object ID. Both private desktop receipts have zero diagnostics and
+confirm the fixture was unchanged. The session
+[driver](../../tests/game_session_controls.gd) has the original Git blob
+`18f30796c3f6e2b061a9a41ca1773e9543abe43b`.
+
+A concurrent release-library rebuild invalidated the first pair for the
+live gate. The fresh [Survivor](../../reports/checks/20261231T092546871245Z/run.json)
+and [Original](../../reports/checks/20261231T093054045930Z/run.json)
+receipts match each other on source inputs, library set, read-only
+fixture and ordered outcomes. Both passed 257 again. The local
+`multiplayer.presentation` gate accepted this pair. These receipts
+include concurrent changes to the native libraries and Survivor. For
+commit verification, use the staged scripts and libraries together and
+require both full sessions again.
+
+- The remote display attaches the existing flame, light and motes to the
+  held torch. It reuses that effect and waits for a preceding weapon to
+  finish holstering. The spatial loop follows visibility. The walk check
+  now reaches avatar cleanup. Both roster diagnostics disappeared without
+  changing signal registration.
+- The display exposes the equipped handgun and its actual clip clock.
+  The observer hears the release, interruption suppresses the later seat
+  cue and the guest shot plays the fire clip. Ammo stays authoritative.
+- The network predictor had detached Survivor's solo camera and forced a
+  first-person body. Its camera callback did nothing. Prediction now takes
+  Survivor's selected perspective, shares the shoulder sweep and aim point
+  with Original, yields to the vehicle and restores the on-foot view.
+  The host also recovers the previous crosshair.
 
 Run `py -3 -B tools/check_experience.py --run --id multiplayer.presentation`
-from TerraForest. Require burning, light, spatial loop, hiding and cleanup,
-visible reload and interruption, correct host and guest cameras and clean
-roster teardown. Require the complete [driver](../../tests/game_session_controls.gd)
-without errors before closing this entry. Repeat with two real peers and
-obtain listening and visual review. The authority smoke run excludes these
-paths and cannot close this issue.
+from TerraForest. Each provider needs at least 257 passes and the named
+outcomes above. Repeat with two real peers and obtain listening and visual
+review before closing the wider issue. The authority smoke run excludes
+these paths.
+
+#### Survivor equipment and cost checks
+
+The [80 presentation checks](../../reports/checks/20261231T092847205008Z/run.json)
+also exercise first to third to first, head visibility, the mounted
+handgun timer, delayed torch ignition, extinction and emitter reuse.
+To repeat from TerraForest, run
+
+```powershell
+py -3 -B tools/run_godot_check.py player_presentation --headless --timeout 120 --require "PASS last character releases prepared geometry and animation tracks"
+py -3 -B tools/run_godot_check.py player_presentation --isolated-render --timeout 150 --require TORCH_PAIR -- --replica-cost --compare-render --lab-exclusive-runtime
+```
+
+The pre-fix display had no flame. The cost comparison attached the same
+effect manually for equal work with `--replica-cost --reference-torch`
+on the old display. That diagnostic refuses an existing flame. The live
+run equips normally. All five 600-step pose hashes matched. Each
+120-frame render submitted 10,968 draws and 58,321,104 primitives.
+Warm medians exclude the first block. The creation proxy counts new
+Godot object IDs. All warm blocks had zero new IDs and zero net static
+bytes. Static peaks include the engine and concurrent checkout edits.
+
+| Moving display | CPU ms per 600 steps | Million cycles | Render CPU / GPU ms per 120 frames | Peak bytes |
+|---|---:|---:|---:|---:|
+| [Reference 1](../../reports/checks/20261231T091556625546Z/console.log) | 39.06 | 100.58 | 29.75 / 77.84 | 386,672,055 |
+| [Reference 2](../../reports/checks/20261231T091833155663Z/console.log) | 46.88 | 105.09 | 35.00 / 82.52 | 386,734,629 |
+| [Live 1](../../reports/checks/20261231T093336869756Z/console.log) | 46.88 | 98.17 | 29.15 / 122.53 | 386,974,168 |
+| [Live 2](../../reports/checks/20261231T093544059959Z/console.log) | 46.88 | 93.23 | 33.06 / 326.98 | 386,974,168 |
+
+The capped GPU totals were inconclusive. A [stationary comparison](../../reports/checks/20261231T093738596539Z/console.log)
+also varied widely. The paired diagnostic therefore alternates which
+attachment runs first, keeps the same viewport and moves the same pose
+along the same path to force shadow updates. Only this diagnostic removes
+the frame cap and vertical sync.
+
+Across [12 pairs](../../reports/checks/20261231T093849983801Z/console.log)
+and [12 repeat pairs](../../reports/checks/20261231T093919890527Z/console.log),
+all 120-frame samples produced 10,819 draws and 55,933,224 primitives.
+Median GPU ms per frame were 0.430 reference and 0.428 live, then
+0.430 and 0.427. Render CPU medians were 0.242 and 0.244, then 0.164
+and 0.164. The first live block on the repeat was an outlier at 1.140
+GPU ms per frame and is included. This supports comparable steady
+render cost for the same lit torch. It does not measure first use,
+an unlit scene, whole-session headroom or the cost of the restored
+third-person view.
 
 **2026-12-13 · Local verification.** Join a listen server and stand near
 the other player. Take turns walking, holding a torch and starting and

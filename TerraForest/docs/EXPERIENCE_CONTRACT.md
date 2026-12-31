@@ -69,8 +69,11 @@ and provider configuration in scope.
 ## Replacing an implementation
 
 For an example, run `py -3 -B tools/check_experience.py --run --id multiplayer.presentation`.
-This selects the full default session and explicit Original with identical
-required outcomes. The focused authority probe has a separate identity
+This selects the full default session and explicit Original. Each must
+print at least 257 passing assertions and the same required outcomes for
+torch playback and cleanup, reload audio and cancellation, firing and
+both vehicle exits. A truncated run fails even if the final marker prints.
+The focused authority probe has a separate identity
 and cannot qualify either full session.
 
 1. Preserve the stable ID. Record the old behavior, current evidence and

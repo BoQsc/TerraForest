@@ -23,6 +23,7 @@ var _last_feel_fov:=-1.0
 var _feel_yaw:=0.0
 var game:Node
 var network_character:Node3D
+var _original_third:=false
 var enabled:=false
 var active:=false
 var overview:=false
@@ -257,12 +258,15 @@ func start_prediction()->void:
 	network_character=scene
 	scene.firearm_ready.connect(_bind_firearm)
 	scene.view=game.camera
-	scene.third=false
-	scene.body.first_person(true)
+	# The two providers store separate preferences. Keep Survivor's view
+	# across the motor handoff without overwriting Original's setting.
+	_original_third=enabled
+	scene.body.first_person(not scene.third)
 	scene.presentation.valid=false
 	scene.hide()
 	game.first_person_view.bind_character(scene)
 	_carry(game.equipped_tool)
+	set_enabled(scene.third,false)
 
 func _bind_firearm(channel:Node3D)->void:
 	game.tool_view.bind_firearm(channel)
@@ -281,6 +285,8 @@ func end_prediction()->void:
 	if not network_character:return
 	var scene:=network_character
 	network_character=null
+	enabled=_original_third
+	game.session_menu.third_person_toggle.set_pressed_no_signal(enabled)
 	game.first_person_view.bind_character(null)
 	game.tool_view.bind_firearm(null)
 	game.tool_view.process_mode=_rig_mode

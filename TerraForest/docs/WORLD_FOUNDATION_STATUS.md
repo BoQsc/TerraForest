@@ -37,9 +37,11 @@ visual approval. The normal performance rules still apply to later work.
 Use the [experience contract](EXPERIENCE_CONTRACT.md) for all changes.
 The [31 December audit](REGRESSION_STATUS.md) tracks role coverage,
 historical failures, stale drivers and the remaining acceptance work.
-The [remote Survivor check](../issues/coop-item-input/README.md#survivor-regression-31-december-2026)
-failed twice. Recheck torch, reload, roster and vehicle handoff on both
-providers before closing that scope. Keep severe join, impaired return,
+The [remote Survivor correction](../issues/coop-item-input/README.md#survivor-regression-31-december-2026)
+passed all 257 checks on Survivor and Original in the working tree,
+including torch audio, reload interruption, firing, roster cleanup and
+vehicle camera handoff. Live visual and listening review with two peers
+remains open. Keep severe join, impaired return,
 playable save restoration and two-computer qualification open until their
 own evidence passes. Run the release gate after updating those records.
 

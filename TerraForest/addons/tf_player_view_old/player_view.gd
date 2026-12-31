@@ -37,7 +37,7 @@ func step(delta:float,velocity:Vector3,grounded:bool,turn_rate:float,aiming:bool
     kick*=exp(-16*dt);pitch*=exp(-16*dt);landing*=exp(-13*dt);fov_pulse*=exp(-16*dt)
     return Transform3D(Basis.from_euler(Vector3(pitch,0,bank)),offset+Vector3(0,-landing,kick))
 
-# Original owns the R11 animation mode, camera boom, overview and visual
+# Original owns the R11 animation mode, overview and visual
 # feedback. The host retains camera references used by the rest of the world.
 func update_camera(host:Node,game:Node,delta:float)->void:
     if host.editor_camera!=null:
@@ -60,9 +60,7 @@ func update_camera(host:Node,game:Node,delta:float)->void:
     # Keep the single animated body upright at the feet while the eye pitches.
     game.tool_view.global_transform=game.player.global_transform*Transform3D(Basis.IDENTITY,Vector3(0,1.65,-.03))
     game.tool_view.global_position+=host.correction_offset
-    host.third_camera.fov=game.camera.fov;host.third_camera.far=game.camera.far
-    host.third_camera.cull_mask=game.camera.cull_mask
-    if host.arm.get_hit_length()<.8:host.third_camera.cull_mask&=~(1<<19)
+    _sync_lens(host,game)
     if host.overview:
         host.zoom_distance=lerpf(host.zoom_distance,host.overview_distance,1.0-exp(-8.0*delta))
         if host._overview_environment!=null:host._overview_environment.fog_density=host._overview_fog_density/maxf(1.0,host.zoom_distance/64.0)
@@ -74,13 +72,7 @@ func update_camera(host:Node,game:Node,delta:float)->void:
         game.terrain.render_projection_scale=clampf(host.third_camera.get_viewport().get_visible_rect().size.y/1080.0*tan(deg_to_rad(75.0)*.5)/tan(deg_to_rad(host.third_camera.fov)*.5),.25,2.0)
         return
     game.terrain.render_view=Vector3.INF
-    host.arm.spring_length=3.4
-    host.arm.rotation=Vector3(-atan2(.25,3.4),atan2(.6,3.4),0)
-    var eye:Vector3=game.camera.global_position
-    var end:Vector3=eye-game.camera.global_basis.z*120
-    var hit:Dictionary=game.structures.blocks.raycast_scene(eye,end,15|(1<<16)|(1<<18),[game.player.get_rid()])
-    host.aim_point=hit.position if not hit.is_empty() else end
-    if host.third_camera.global_position.distance_squared_to(host.aim_point)>.01:host.third_camera.look_at(host.aim_point,game.camera.global_basis.y)
+    _update_shoulder(host,game)
 
 func present_equipment(host:Node,game:Node,delta:float,fov_locked:bool)->void:
     if (not host._apply_pose and game.equipped_tool!=9) or host.active or host.entry.blocks_actions() or game.loading_active or game.shutdown_requested or game.fly or game.world_vehicle.driving or game.player.has_meta("_tf_session_carrier") or not game.app_focused or game.session_menu.visible_ui() or game.player_hud.inventory_open or game.player_life.dead:

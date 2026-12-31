@@ -47,6 +47,21 @@ class ExperienceTest(unittest.TestCase):
         self.assertIn("admin.roles", x.impact(self.reg, self.paths, {"addons/addon_game_session/removed.gd"}))
         self.assertFalse(x.impact(self.reg, self.paths, {"docs/PLAYER_VIEWS.md"}))
 
+    def test_full_session_rejects_truncation_even_with_all_markers(self):
+        for variant in ("game_session_controls", "session_original"):
+            spec = self.reg["probes"][variant]
+            floor = spec["min_assertions"]
+            self.assertGreaterEqual(floor, 257)
+            lines = [*spec["expect"], spec["marker"]]
+            lines += [f"PASS other {i}" for i in range(floor - len(lines))]
+            self.assertFalse(x.inspect_log(spec, "\n".join(lines))["missing"])
+            self.assertTrue(x.inspect_log(spec, "\n".join(lines[:-1]))["missing"])
+        reduced = copy.deepcopy(self.reg)
+        for variant in ("game_session_controls", "session_original"):
+            reduced["probes"][variant]["min_assertions"] -= 1
+        with self.assertRaisesRegex(ValueError, "lost coverage"):
+            x.parity(self.reg, reduced)
+
     def test_replacement_does_not_remove_contract_or_weaken_expectations(self):
         self.assertEqual(x.parity(self.reg, self.reg), set())
         for edit in ("delete", "downgrade", "area", "probe", "driver", "assertion", "mode", "path"):

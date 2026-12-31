@@ -557,7 +557,7 @@ func present_replica(delta:float,feet:Vector3,velocity:Vector3,grounded:bool,low
     var optical:=Transform3D(facing,feet).affine_inverse()*eye
     var travel:=facing.inverse()*velocity
     travel.y=0.
-    body.first_person(true)
+    body.first_person(not third)
     body.climbing=false
     body.swimming=false
     body.on_steps=false
@@ -567,7 +567,7 @@ func present_replica(delta:float,feet:Vector3,velocity:Vector3,grounded:bool,low
     if body.carry_pose and body.gripping and body.reach>0.:
         body.carry_pose.advance(delta,travel.length(),body.arm_state.y,grounded)
         presentation.invalidate_pose()
-    presentation.record(feet,optical,true,0,body.pose_reused)
+    presentation.record(feet,optical,not third,0,body.pose_reused)
     present(1.,delta)
 
 func present(alpha:float,carry_delta:float=-1.) -> void:

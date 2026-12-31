@@ -11,6 +11,10 @@ func run()->void:
 	for argument:String in OS.get_cmdline_user_args():
 		if argument.begins_with("--output="):output=argument.trim_prefix("--output=")
 	for name in ["tf_runtime/tf_runtime","player_runtime/player_runtime"]:GDExtensionManager.load_extension("res://addons/"+name+".gdextension")
+	if "--replica-cost" in OS.get_cmdline_user_args():
+		await replica_cost()
+		quit(1 if failures else 0)
+		return
 	var floor:=StaticBody3D.new();floor.collision_layer=1;floor.position.y=-.5
 	var shape:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=Vector3(80,1,80);shape.shape=box;floor.add_child(shape);root.add_child(floor)
 	await physics_frame;await physics_frame
@@ -22,6 +26,103 @@ func run()->void:
 	await character()
 	floor.free();await process_frame
 	quit(1 if failures else 0)
+
+func generation()->int:
+	return (RefCounted.new().get_instance_id() >> 24) & ((1 << 39)-1)
+
+func replica_cost()->void:
+	# The reference supplies the missing effect only in this isolated cost
+	# comparison. Normal checks and the candidate must use the live attachment.
+	var reference:bool="--reference-torch" in OS.get_cmdline_user_args()
+	var avatar:Node3D=load("res://addons/characters/runtime/remote_avatar.gd").new("lab")
+	root.add_child(avatar)
+	avatar.process_mode=Node.PROCESS_MODE_DISABLED
+	var camera:=Camera3D.new()
+	root.add_child(camera);camera.position=Vector3(1.7,1.4,-3.8);camera.look_at(Vector3.UP);camera.current=true
+	var display:Node=avatar.human
+	avatar.present_motion(Vector3.RIGHT*2.,true,false,.1)
+	avatar.present_carried(6,0,0)
+	var flame:Node3D=display.torch_effects
+	if reference:
+		if flame!=null:
+			check(false,"reference requires unmodified Survivor")
+			avatar.free();camera.free();return
+		flame=preload("res://addons/characters/runtime/torch_effects.gd").new()
+		display.held_visual.add_child(flame)
+		flame.position=Vector3.UP*(display.held_visual.mesh.get_aabb().end.y-.36)
+		flame.set_burning(true)
+		avatar._world_layers(flame)
+	if not is_instance_valid(flame):
+		check(false,"replicated Survivor has a torch")
+		avatar.free();camera.free();return
+	check(flame.burning and world_layers(flame),"replicated torch uses world layers")
+	var probe:RefCounted=ClassDB.instantiate("NativeResourceUsage")
+	var viewport:=root.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(viewport,true)
+	for block in 5:
+		var before:PackedInt64Array=probe.thread_work()
+		var memory:=OS.get_static_memory_usage()
+		var start:=Time.get_ticks_usec()
+		var created:=generation()
+		for i in 600:
+			avatar.present_carried(6,0,0)
+			display._process(1./60.)
+			flame.advance(1./60.)
+		var allocations:=generation()-created-1
+		var elapsed:=Time.get_ticks_usec()-start
+		var retained:=OS.get_static_memory_usage()-memory
+		var after:PackedInt64Array=probe.thread_work()
+		print("REPLICA_CPU ",JSON.stringify({"block":block,"steps":600,"elapsed_us":elapsed,"cycles":after[0]-before[0],"cpu_us":after[1]-before[1],"allocations":allocations,"net_bytes":retained,"peak":OS.get_static_memory_peak_usage(),"pose":hash(display.held_visual.global_transform)}))
+	var render:Dictionary=await measure_torch(viewport,flame,display)
+	render.reference=reference
+	render.peak=OS.get_static_memory_peak_usage()
+	print("REPLICA_RENDER ",JSON.stringify(render))
+	if not reference and "--compare-render" in OS.get_cmdline_user_args():
+		await compare_torch_render(avatar,flame,viewport)
+	avatar.free();camera.free()
+
+func measure_torch(viewport:RID,flame:Node3D,display:Node=null,traveller:Node3D=null)->Dictionary:
+	var gpu:=0.
+	var cpu:=0.
+	var draws:=0
+	var primitives:=0
+	for i in 150:
+		if display:display._process(1./60.)
+		if traveller:traveller.position.x=.5*sin(i*.04)
+		flame.advance(1./60.)
+		await RenderingServer.frame_post_draw
+		if i<30:continue
+		gpu+=RenderingServer.viewport_get_measured_render_time_gpu(viewport)
+		cpu+=RenderingServer.viewport_get_measured_render_time_cpu(viewport)
+		draws+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		primitives+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+	check(gpu>0 and draws>0 and flame.lamp.light_energy>0,"visible torch render timing")
+	return {"frames":120,"gpu_ms":gpu,"cpu_ms":cpu,"draws":draws,"primitives":primitives}
+
+func compare_torch_render(avatar:Node3D,live:Node3D,viewport:RID)->void:
+	# Replay identical travel from the same pose so both lights update
+	# shadows. Keep the GPU busy between samples in this diagnostic only.
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps=0
+	var hand:MeshInstance3D=avatar.human.held_visual
+	var control:=preload("res://addons/characters/runtime/torch_effects.gd").new()
+	hand.add_child(control)
+	control.position=Vector3.UP*(hand.mesh.get_aabb().end.y-.36)
+	avatar._world_layers(control)
+	check(live.global_transform.is_equal_approx(control.global_transform),"live torch matches reference placement")
+	for pair in 12:
+		for slot in 2:
+			var candidate:bool=slot==pair%2
+			live.set_burning(candidate)
+			control.set_burning(not candidate)
+			var active:Node3D=live if candidate else control
+			active.clock=0.
+			var render:Dictionary=await measure_torch(viewport,active,null,avatar)
+			render.pair=pair
+			render.live=candidate
+			print("TORCH_PAIR ",JSON.stringify(render))
+	control.free()
+
 func corrections()->void:
 	var authority:=body();var predicted:=body();var host:=owner();var client:=owner()
 	host.set_view(1);client.set_view(1)
@@ -111,6 +212,37 @@ func camera_collision()->void:
 	check(clipped.x>.4 and clipped.x<.5 and pawn.transform==before,"visual camera correction stops before real world geometry without moving the pawn")
 	check(driver._constrain_offset(pawn,1.68,Vector3.LEFT)==Vector3.LEFT and driver._constrain_offset(pawn,1.68,Vector3.ZERO)==Vector3.ZERO,"unobstructed and settled camera corrections retain their exact offsets")
 	pawn.free();wall.free()
+func survivor_handoffs(avatar:Node3D)->void:
+	var display:Node3D=avatar.human
+	var eye:=Camera3D.new()
+	root.add_child(eye)
+	eye.position=Vector3.UP*1.68
+	display.view=eye
+	for third in [false,true,false]:
+		display.third=third
+		display.present_replica(1./60.,Vector3.ZERO,Vector3.ZERO,true,false)
+		check(display.body.local_view!=third and display.presentation.is_local!=third and
+			(display.body.parts.Head.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_ON)==third,
+			"predicted Survivor body matches the active camera, third="+str(third))
+	display.view=null
+	eye.free()
+	display.third=true
+	display.body.first_person(false)
+	avatar.present_carried(9,0,0)
+	check(display.px9==display.firearm and display.px9.motion==display.firearm.clock and display.action_remaining>0.,
+		"remote handgun exposes the mounted action clock")
+	for i in 100:display._process(1./60.)
+	avatar.present_carried(6,0,0)
+	check(display.torch_effects==null and display.px9.motion.current_action=="holster","no flame before holster completes")
+	for i in 100:display._process(1./60.)
+	var flame:Node3D=display.torch_effects
+	check(display.px9==null and flame!=null and flame.burning and world_layers(flame),"deferred torch lights on world layers")
+	if not flame:return
+	avatar.present_carried(0,0,0)
+	check(not flame.burning and not flame.is_processing() and flame.lamp.light_energy==0.,"empty hand stops torch light and animation")
+	avatar.present_carried(6,0,0)
+	check(display.torch_effects==flame and flame.burning and flame.is_visible_in_tree(),"torch reuses its original emitter")
+
 func character()->void:
 	var provider=load("res://addons/addon_coop_gameplay/actor_presentation.gd").new()
 	var survivor:Node3D=provider.create_avatar(42,1);root.add_child(survivor)
@@ -124,6 +256,7 @@ func character()->void:
 	peer.human._process(.05)
 	check(peer.human.action_presenter().active and not survivor.human.action_presenter().active and peer.human.crouched,"replica pose isolation")
 	peer.free()
+	survivor_handoffs(survivor)
 	survivor.free()
 	# Exercise the exact existing R11 clip contract under explicit legacy selection.
 	var avatar:Node3D=load("res://addons/characters/runtime/remote_avatar.gd").new("original");root.add_child(avatar)

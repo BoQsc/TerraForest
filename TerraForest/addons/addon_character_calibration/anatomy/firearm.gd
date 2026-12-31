@@ -26,6 +26,9 @@ var action_remaining:float:
 		if current==0 or not clock.active or clock.current_action in AMBIENT:return 0.
 		return maxf(.000001,(clock.duration_seconds()-clock.time_seconds)/clock.speed)
 var clock:=Motion.new()
+# Observers follow the actual equipped clip, including cancellation.
+var motion:Motion:
+	get:return clock
 var _player:=AnimationPlayer.new()
 var weapon:=Node3D.new()
 var magazine:=Node3D.new()

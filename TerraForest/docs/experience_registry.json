@@ -95,6 +95,9 @@
     ],
     "avatars": [
       "addons/world_runtime/sound_observer.gd",
+      "addons/characters/runtime/remote_avatar.gd",
+      "addons/characters/runtime/torch_effects.gd",
+      "addons/addon_character_calibration/anatomy/firearm.gd",
       "addons/addon_character_calibration/anatomy/survivor_display.gd",
       "addons/player_runtime/held_supplies.gd",
       "addons/addon_game_session/player_bridge.gd",
@@ -202,22 +205,36 @@
     },
     "game_session_controls": {
       "mode": "isolated-render",
+      "min_assertions": 257,
       "marker": "PASS Leave restores the original solo combat tick",
       "expect": [
         "PASS visible remote torch burns, lights and plays its spatial loop",
         "PASS guest third-person view returns after leaving the seat",
         "PASS host exit restores third-person view and the previous crosshair",
-        "PASS host sees the guest reload before ammo is spent"
+        "PASS hidden vehicle occupant loses the remote torch loop",
+        "PASS departed avatar releases its sound and stride state",
+        "PASS host sees the guest reload before ammo is spent",
+        "PASS remote magazine release plays at the visible actor",
+        "PASS interruption ends the observer reload",
+        "PASS interruption cancels the later remote magazine cue",
+        "PASS host sees the guest fire clip"
       ]
     },
     "session_original": {
       "mode": "isolated-render",
+      "min_assertions": 257,
       "marker": "PASS Leave restores the original solo combat tick",
       "expect": [
         "PASS visible remote torch burns, lights and plays its spatial loop",
         "PASS guest third-person view returns after leaving the seat",
         "PASS host exit restores third-person view and the previous crosshair",
-        "PASS host sees the guest reload before ammo is spent"
+        "PASS hidden vehicle occupant loses the remote torch loop",
+        "PASS departed avatar releases its sound and stride state",
+        "PASS host sees the guest reload before ammo is spent",
+        "PASS remote magazine release plays at the visible actor",
+        "PASS interruption ends the observer reload",
+        "PASS interruption cancels the later remote magazine cue",
+        "PASS host sees the guest fire clip"
       ]
     },
     "session_authority": {

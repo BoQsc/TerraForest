@@ -1,7 +1,7 @@
 # Experience audit, 31 December 2026
 
-**Release remains blocked.** The default multiplayer presentation check
-failed three times. The initial [registry](experience_registry.json) at
+**Release remains blocked.** The initial multiplayer presentation check
+failed three times before the correction below. The [registry](experience_registry.json) at
 `84a7d257` covers 32
 workflows across four roles, with 15 automated workflows and 17 requiring
 broader evidence. They use 17 protected probe variants and links to
@@ -22,7 +22,7 @@ them. No screenshots, saved player worlds or builds were requested for this audi
 | Player | Survivor flight, walking again, live view switch, G drop, text focus, belt input, survival snapshots and provider selection | Actual save, shutdown, restart and playable Last World with the same body, belt, drops and controls. Combat, world browser and map need current integrated checks. |
 | Developer | Short tap changes belt, tilde F preserves motion, World tools reflects flight and developer searches accept input | Two older tests use obsolete input expectations. Escape, exact grants, spawning and full workspace recovery need replay. |
 | Admin | Local owner grant and revocation, refusal of direct grants and spawns, guarded travel, no solo flight even with admin privileges | Independent guest and restart policy, reset permissions and persistence across a real reconnect need qualification. |
-| Multiplayer | Synthetic discovery, chat privacy, local host lifecycle, inventory, gathering, replication and resync | Remote torch effects are missing. Reload verification aborts, both exit camera checks fail and roster cleanup logs errors. Severe admission, impaired return and two computers remain open. |
+| Multiplayer | Synthetic discovery, chat privacy, local host lifecycle, inventory, gathering, replication, resync and the local Survivor session replay | Severe admission, impaired return and two computers remain open. Remote visuals and listening still need review with real peers. |
 
 ### Reproduced defects and obsolete checks
 
@@ -40,7 +40,7 @@ them. No screenshots, saved player worlds or builds were requested for this audi
   after testing one real Survivor swing, switching through the Player menu
   and retaining H01 attack denial and both grip checks. No gameplay change
   was needed for this correction.
-- **Remote Survivor, open.** [First full run](../reports/checks/20261231T082719058785Z/run.json)
+- **Remote Survivor, reproduced and corrected locally.** [First full run](../reports/checks/20261231T082719058785Z/run.json)
   and [repeat](../reports/checks/20261231T083156725994Z/run.json) produced
   the same six diagnostics. [Explicit Original](../reports/checks/20261231T084214395210Z/run.json)
   passed 257 checks on the same pinned fixture, including the torch,
@@ -49,15 +49,16 @@ them. No screenshots, saved player worlds or builds were requested for this audi
   [default failure](../reports/checks/20261231T084528205089Z/run.json) and
   [257 Original passes](../reports/checks/20261231T084713568997Z/run.json).
   Both fixtures remained unchanged. A concurrent player-view edit made
-  the latter evidence stale for the working tree. An Original pass cannot
-  qualify Survivor. Survivor leaves `torch_effects` empty at
-  two metres. The observer has no burning effect to drive the fire loop.
-  The reload test queries the old display's `action_remaining` field.
-  Host and guest exits assert the Original third camera even though the
-  Survivor provider owns a separate camera. Recheck the actual selected
-  eye and crosshair before deciding whether either user-facing camera
-  failed. A duplicate roster connection and missing disconnection may
-  follow the interrupted avatar cleanup. See [reproduction and return criteria](../issues/coop-item-input/README.md#survivor-regression-31-december-2026).
+  the latter evidence stale for the working tree. After restoring the
+  held torch, exposing the mounted firearm clock and handing off the
+  camera during prediction, [Survivor](../reports/checks/20261231T092151387952Z/run.json)
+  and [explicit Original](../reports/checks/20261231T092503533399Z/run.json)
+  each passed all 257 checks in the same order. A second pair on the
+  updated library set also passed [257 Survivor](../reports/checks/20261231T092546871245Z/run.json)
+  and [257 Original](../reports/checks/20261231T093054045930Z/run.json)
+  checks. The duplicate roster connection and missing
+  disconnection went away once the remote walk test reached cleanup.
+  See [reproduction and return criteria](../issues/coop-item-input/README.md#survivor-regression-31-december-2026).
 - **Missing multiplayer flight coverage, added.** G and F9 alone could
   never exercise the current gesture. The [focused run](../reports/checks/20261231T083034112352Z/run.json)
   passed 119 checks including both roles, wheel arming, tap, tilde F,

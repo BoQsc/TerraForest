@@ -101,6 +101,7 @@ def validate(reg, files):
         if not re.fullmatch("[a-z][a-z0-9_]*", name) or f"tests/{script(name)}.gd" not in files:
             raise ValueError(f"missing probe {name}")
         if (spec["mode"] not in ("headless", "isolated-render") or not spec["marker"].strip()
+                or type(spec.get("min_assertions", 0)) is not int or spec.get("min_assertions", 0) < 0
                 or not isinstance(spec["expect"], list) or not spec["expect"]
                 or not all(line.strip() for line in spec["expect"])):
             raise ValueError(f"incomplete probe {name}")
@@ -160,6 +161,7 @@ def parity(old, new):
         for probe in before["probes"]:
             was, now = old["probes"][probe], new["probes"].get(probe, {})
             reduced |= (was["mode"] != now.get("mode") or was["marker"] != now.get("marker")
+                        or now.get("min_assertions", 0) < was.get("min_assertions", 0)
                         or bool(set(was["expect"]) - set(now.get("expect", []))))
         if reduced and (not after.get("decision", "").strip() or before.get("decision") == after["decision"]):
             raise ValueError(f"{key}: lost coverage or changed promise, document the approved decision and replacement")
@@ -223,7 +225,10 @@ def inspect_log(spec, log):
                if not any(line.startswith(token) for line in lines)]
     bad = [line[:150] for line in lines if line.startswith(("FAIL ", "SCRIPT ERROR:", "ERROR:"))
            or re.search(r'\bfailures[" ]*[:=]\s*[1-9]', line)]
-    return dict(assertions=sum(line.startswith("PASS ") for line in lines) or None,
+    count = sum(line.startswith("PASS ") for line in lines)
+    if count < spec.get("min_assertions", 0):
+        missing.append(f"at least {spec['min_assertions']} assertions (found {count})")
+    return dict(assertions=count or None,
                 missing=missing, errors=bad[:3])
 
 
