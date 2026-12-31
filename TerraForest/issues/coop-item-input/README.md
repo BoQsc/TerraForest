@@ -1244,6 +1244,10 @@ M05 island fixture on a private desktop. No images were captured.
 The [explicit Original comparison](../../reports/checks/20261231T084214395210Z/run.json)
 passed all 257 checks, including the same torch, reload and camera tests,
 with no roster diagnostics. Both providers use the same release gate.
+The [registered default](../../reports/checks/20261231T084528205089Z/run.json)
+and [registered Original](../../reports/checks/20261231T084713568997Z/run.json)
+repeated this split. A player-view edit during the latter run invalidated
+reuse against the newer working files.
 
 - The missing effect aborts the remote walk test before avatar cleanup.
   Recheck the duplicate roster connection and missing disconnection

@@ -1,7 +1,8 @@
 # Experience audit, 31 December 2026
 
-**Release remains blocked.** The current multiplayer presentation check
-failed twice. The initial [registry](experience_registry.json) covers 32
+**Release remains blocked.** The default multiplayer presentation check
+failed three times. The initial [registry](experience_registry.json) at
+`84a7d257` covers 32
 workflows across four roles, with 15 automated workflows and 17 requiring
 broader evidence. They use 17 protected probe variants and links to
 specialist checks. This is a starting inventory. Unmapped systems and
@@ -44,7 +45,12 @@ them. No screenshots, saved player worlds or builds were requested for this audi
   the same six diagnostics. [Explicit Original](../reports/checks/20261231T084214395210Z/run.json)
   passed 257 checks on the same pinned fixture, including the torch,
   visible reload and both camera exits. The two variants now count toward
-  one promise. An Original pass cannot qualify Survivor. Survivor leaves `torch_effects` empty at
+  one promise. The registered comparison repeated the
+  [default failure](../reports/checks/20261231T084528205089Z/run.json) and
+  [257 Original passes](../reports/checks/20261231T084713568997Z/run.json).
+  Both fixtures remained unchanged. A concurrent player-view edit made
+  the latter evidence stale for the working tree. An Original pass cannot
+  qualify Survivor. Survivor leaves `torch_effects` empty at
   two metres. The observer has no burning effect to drive the fire loop.
   The reload test queries the old display's `action_remaining` field.
   Host and guest exits assert the Original third camera even though the
