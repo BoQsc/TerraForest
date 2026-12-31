@@ -438,6 +438,10 @@ all failures stay recorded. Runtime identity now follows loaded harness test
 dependencies while retaining every production source/resource/binary. Clean
 whole-route 61 FPS qualification and sustained building draw costs remain open.
 
+[Seed reliability](world-generator/README.md#seed-reliability) tracks the
+Blackridge generation failure, deterministic placement recovery and remaining
+full-gameplay checks for every supported seed.
+
 [Metropolis and inhabited-region generation](world-generator/README.md#metropolis-recipe--2026-11-27)
 adds a 36-building city, six communities and three required bridges. Source
 planning, preview, final contacts, normal publication/trading and fresh restoration

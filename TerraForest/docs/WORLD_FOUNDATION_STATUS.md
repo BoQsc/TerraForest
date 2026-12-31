@@ -5350,6 +5350,14 @@ failures now pass source and package gameplay checks; strict frame-tail targets
 remain open in the water plan. See the last-world-startup issue for restoration
 receipts and exact Steam IDs. No Steam library entry or player save was changed.
 
+## Full gameplay on every seed — 2026-12-31
+
+The [world generation standard](WORLD_GENERATION_STANDARD.md) applies to all
+supported new-world settings. The [seed reliability issue](../issues/world-generator/README.md#seed-reliability)
+tracks the Blackridge reproduction, local recovery, native preflight, regional
+fallbacks and the gameplay and cost evidence needed for closure. The standard
+is adopted. The guarantee remains open.
+
 ## Last World launcher / new-world generation repair - 2026-11-13
 
 [Plan, failures and verification](../issues/last-world-startup/README.md#native-launcher-and-generation-repair-plan-2026-11-13):

@@ -151,7 +151,10 @@ preserve the compact fallback and canonical save coordinates. Run the
 original-size regression when changing that layout.
 
 For world generation, settlement, road, POI or landscape changes, read
-`docs/WORLD_BUILDING_STANDARD.md` before choosing the implementation.
+`docs/WORLD_BUILDING_STANDARD.md` and `docs/WORLD_GENERATION_STANDARD.md`
+before choosing the implementation. Preserve the selected seed, full recipe
+and quality limits. Recover from placement conflicts locally and verify
+the fallback with a forced failure as well as an unchanged successful plan.
 
 User direction, 2026-11-27: move generation processing into native jobs and
 compact, versioned binary records. Follow `docs/NATIVE_GENERATION.md`. Keep

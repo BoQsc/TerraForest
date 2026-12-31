@@ -4,6 +4,10 @@ Version 1 — 2026-10-18. These are project acceptance rules, not a claim of an
 industry certification. They apply to the integrated playable world and generator
 recipes, not only to individual assets or isolated fixtures.
 
+The [world generation standard](WORLD_GENERATION_STANDARD.md) applies to
+normal placement, recovery and every supported seed. All layouts must
+meet the same construction, access and visual requirements below.
+
 ## What counts as complete
 
 A successful build, saved-world roundtrip, collision test or 60 FPS screenshot does

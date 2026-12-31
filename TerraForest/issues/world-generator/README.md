@@ -1,5 +1,39 @@
 # World generator UI and larger connected regions
 
+## Seed reliability
+
+**Open, 31 December 2026.** The [world generation standard](../../docs/WORLD_GENERATION_STANDARD.md)
+requires the complete selected recipe on every seed. No universal fit or
+visual acceptance has been demonstrated.
+
+On 30 December two private Inhabited Island creations with seed 1703,
+terrain 38, reached off-road publication and stopped. The
+[control](../../reports/places_integration/20261230T123316208057Z/console.log)
+and [Hollow Yew run](../../reports/places_integration/20261230T123135635187Z/console.log)
+both had a Blackridge heap above a lower tunnel. The original heap at
+local (4, 0, 59) failed deep support on turns 1 and 2. Commit `4fef89bd`
+moved it to (5, 0, 57.5). [Original and corrected contact results](../building-expansion/hollow_yew/PLAY.md#reproduced-failures).
+That change fixes one asset. A future contact rejection can still stop
+the entire creation. These runs provide logs, not visual approval.
+
+### Remaining work
+
+1. Reproduce the original support conflict on actual stacked excavations.
+   Prove an alternative retains all four coal heaps, preserves the first
+   valid layout and rejects invalid input and unsafe alternatives.
+2. Move checks of the combined excavation, construction and exposed model
+   surfaces into native planning. Include lower-mine depth in candidate
+   selection. Check every mandatory dependency and validate the resulting
+   footprint before the preview can promise a site.
+3. Implement bounded local and district backtracking and a constructive
+   last layout per supported preset. Retain the requested seed, cost and
+   quality limits. Start with the [Shuffle regressions](#shuffle-failures--2026-11-13)
+   and [interrupted Westhaven control](../places-library/ALDER_RUN_DEVELOPMENT.md#layout-and-cost)
+   on island seed 0. An interrupted survey is unresolved evidence.
+4. Require the seed sweep, forced failures, matched timing, actual gameplay,
+   save and reload, multiplayer and visual evidence in the standard before
+   claiming full coverage. Keep the final publication gates throughout.
+
 
 ## First-play publication and actual control release — 2026-11-28
 
