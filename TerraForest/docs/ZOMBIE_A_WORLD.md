@@ -1,0 +1,248 @@
+# Zombie A in the world
+
+## Combined character checkpoint, 31 December 2026
+
+After the Survivor migration, the generator still expected a literal
+library name on the mannequin. It now follows the production selector
+through `survivor_package.gd` to `presentation.res` and fingerprints both.
+The [first check](../reports/zombie_a_world/20261230T235644640838Z/console.log)
+identified the previous package as stale. The
+[rebuild](../reports/zombie_a_world/20261230T235706604362Z/console.log)
+produced 23,099 vertices and 42,846 triangles. The
+[repeat](../reports/zombie_a_world/20261230T235809744722Z/console.log)
+reused the same package.
+
+All [160 world checks](../reports/zombie_a_world/20261230T235720537869Z/console.log),
+[41 character checks](../reports/zombie_a_world/20261230T235732749842Z/console.log)
+and [24 legacy checks](../reports/zombie_a_world/20261230T235750834116Z/console.log)
+passed on private desktops. Peak motion drift was 0.000506 mm.
+The one-time checkpoint preserves the current default. Cost comparisons
+below refer to the earlier packages. Repeat them with this package before
+claiming a performance improvement.
+
+The world creates Zombie A for ordinary encounters, population streaming,
+authored sleepers and the **Zombie A** button in **Dev Spawner**. The
+existing `zombie` spawn ID selects A. Choose **Zombie R4** in Dev Spawner
+to request the legacy resident (`zombie_r4`). Both respect occupancy,
+authority and placement checks. Existing switches that disable encounters
+still take precedence. The standalone Zombie Lab keeps its own viewer
+selection.
+
+[Zombie A](../addons/characters/runtime/zombie_a.gd) uses Humanoid57 with all
+57 original rests, parents and bone indices. Name aliases resolve the world's
+anatomy and corpse attachment points. The runtime package holds 42,846
+triangles split into 14 damage regions. The split preserves vertex weights.
+The world uses the same navigation, health, severing, ragdoll and corpse
+services for both actors. Each has a separate skin and collision cache.
+
+The package samples A's yard gait, pursuit, wounded steps, strikes, clutch,
+fall and crawl into animation tracks at 30 Hz or higher. Authored movement
+advances by actual travel. Pressure controls approach speed, and the original
+impact solver responds to the location and direction of a blow. Bruising,
+arm disability, leg failure and recovery use the world's damage events.
+A hook deals 22 HP, a bite 36 HP and a crawling bite 16 HP before world
+modifiers. A held bite needs both hands to stay close and the mouth to
+reach the target. A miss deals no damage. World traversal and sleeper
+actions use Humanoid57 tracks with the world's action names and timing.
+The optional yard vocal study remains separate from the world's sound system.
+
+## Persistence and sessions
+
+The existing native population and vitals layouts remain intact. Missing
+`zombie_profiles_v1` data gives old saves the world default. Explicit R4
+spawns retain their IDs through streaming and corpse restoration. The
+optional section uses a 32-byte mask for IDs 2501 through 2756 followed
+by sorted three-byte records for injured A residents. Each record has a
+little-endian resident ID and one byte encoding bruises, arm function and
+leg state. It contains no meshes or executable data.
+
+Live session packets keep the existing stride. The high bit of the clip
+length selects A. The high bit of the corpse visibility mask does the same
+for the body replica. Unmarked packets decode as R4. Use matching versions
+on both peers. Older clients may reject marked packets. Host physics and
+contact remain authoritative.
+
+## One source for Zombie A
+
+Use the calibration yard for authoring and the world for integration.
+The [yard opponent](../addons/addon_character_calibration/infected/lab_actor.gd)
+owns the practice scene, player messages and exercise controls. The world
+never instantiates an opponent to get its rig or to evaluate an attack.
+
+| Change | Edit here | Consumers |
+| --- | --- | --- |
+| Appearance and bind pose | [Infected A](../addons/addon_character_calibration/infected/infected_a.gd) and the [production survivor selector](../addons/addon_character_calibration/mannequin.gd) | Yard and package generator |
+| Body proportions, solver setup and optional studies | [Driver](../addons/addon_character_calibration/infected/driver.gd) | Yard, package generator and world |
+| Distance cycle and limp | [Struggle](../addons/addon_character_calibration/infected/struggle.gd) | Live yard and sampled world motion |
+| Approach speed, attack selection, timing, damage, bite pose and recovery | [Pressure](../addons/addon_character_calibration/infected/pressure.gd) | Live yard, sampled motion and world decisions |
+| Bruises, limb failure, stagger, fall and ankle bite | [Injury](../addons/addon_character_calibration/infected/injury.gd) | Live yard, sampled motion and world decisions |
+| Current and legacy providers for spawning, previews and replicas | [Zombie styles](../addons/characters/runtime/zombie_style.gd) | Spawner, population, world and multiplayer |
+| World names, collision regions and mapping from actions to clips | [Rig adapter](../addons/characters/runtime/zombie_a_rig.gd) | Package generator and world |
+| Terrain, target contacts, vitals, replication and persistence | [Resident adapter](../addons/characters/runtime/zombie_a.gd) and the existing world services | World |
+
+Run the following command from TerraForest after changing any source above.
+
+```powershell
+py -3 -B tools/check_zombie_a.py sync
+```
+
+The [runner](../tools/check_zombie_a.py) follows the generator's literal
+imports and the production survivor library. It records individual hashes
+and their combined fingerprint in the receipt. The generator embeds that
+fingerprint in the package. An unchanged recipe reuses the package. A
+changed recipe regenerates it, then fresh Godot processes compare the
+actual yard actor with playback and run the runtime and legacy suites.
+A failed step stops the sequence. Run `verify` to detect stale data without
+regenerating. Check the receipt's `recipe` if adding another dynamic load.
+
+The package is generated data. Keep it with the addon and never edit it
+by hand. The [sampler](../tools/zombie_a_motion.gd) converts the authored
+curves to animation keys, mirrors the left strike and adapts traversal
+and sleeper clips. Navigation and player collision remain host decisions.
+The world uses the lab's canonical attack times for explicit requests and
+varies the lead-in of automatic attacks within the yard's authored window.
+
+## Local checks
+
+From TerraForest, run each check through the protected wrapper. It performs
+storage admission and keeps evidence under `reports/zombie_a_world`. The
+approved aggregate report budget for this work is 6 MiB. No saved world,
+native build, export or desktop input is needed.
+
+```powershell
+py -3 -B tools/check_zombie_a.py verify
+py -3 -B tools/check_zombie_a.py runtime
+py -3 -B tools/check_zombie_a.py legacy
+py -3 -B tools/check_zombie_a.py rules
+py -3 -B tools/check_zombie_a.py baseline
+py -3 -B tools/check_zombie_a.py world
+py -3 -B tools/check_zombie_a.py review
+```
+
+The packaged [character](../addons/characters/runtime/assets/ZombieA.res)
+loads on ordinary startup. Only when regenerating that asset from the
+[original work](../addons/characters/runtime/assets/ZombieA.LICENSE.txt)
+use `py -3 -B tools/check_zombie_a.py bake` and repeat the checks. The
+runtime never constructs the yard or reads a local build artifact.
+
+## Initial promotion on 30 December 2026
+
+The original appearance-only transfer was rejected. An intermediate
+animation optimization flattened looping channels. The final sampler
+preserves each changing key. The original promotion package SHA-256 was
+`9aa1d927f58c16da883b0ffb0ce3a280fd14947dbd3d1e81311c85c4c35bbe4d`.
+
+All paths below are local receipt directories under
+`reports/zombie_a_world/`. Keep the failed receipts for comparison.
+
+| Check | Receipt | Result |
+| --- | --- | --- |
+| Humanoid57 asset | 20261230T202211630878Z | All changing samples retained |
+| In-memory integration | 20261230T202258602689Z | 146 passed, including profile round trip, staged actors, attack contact, broken hold, sleep, severing, injury, body and session replicas |
+| Existing character suite | 20261230T202306283341Z | 41 passed |
+| Explicit legacy gait | 20261230T202419865816Z | 24 passed |
+| First two unmodified R4 baselines | 20261230T195503507654Z and 20261230T195512942149Z | 174 draws, 0.612 and 0.721 ms GPU |
+| Final paired R4 | 20261230T202331001962Z and 20261230T202355777836Z | Same draw count, both pose sums 1287.264904 |
+| Final paired A | 20261230T202343872867Z and 20261230T202407657700Z | Both pose sums 1177.450544 |
+
+The joint comparison uses four times in each of walk, chase, left limp
+and right limp. The maximum difference over the 912 measured joint
+positions was 0.000316 mm. The render workload uses six actors and
+864 animation advances after warmup. Its idle, walk and attack inputs
+are the same for each model. Their movement and geometry intentionally
+differ. The paired R4 control loads both providers so it also reflects
+the new resident catalog's memory use.
+
+| Six actors, repeated measurements | Legacy R4 | Zombie A |
+| --- | ---: | ---: |
+| Setup CPU, ms | 66.41 / 44.74 | 75.49 / 58.37 |
+| Animation and joint CPU total, ms | 45.94 / 34.88 | 42.39 / 32.51 |
+| Render CPU per frame, ms | 0.507 / 0.367 | 0.572 / 0.458 |
+| Viewport GPU per frame, ms | 1.955 / 1.927 | 2.429 / 2.410 |
+| Draw calls and primitives per frame, mean | 174 / 149,532 | 357.46 / 577,973 |
+| New objects and static memory delta, bytes | 585 / 8,656,846 | 395 / 7,638,344 to 7,638,378 |
+| Peak static memory, bytes | 257,612,524 | 257,612,512 |
+| Video memory, bytes | 254,607,424 | 255,739,936 |
+
+The two original baselines had lower GPU times and a peak of 228,435,320
+bytes before both models were loaded. Machine timing varied, so use the
+interleaved pairs to compare rendering. The user accepted the higher cost
+of the full A default for this change. Sharing a single skin per archetype
+allows native shape reuse after the first actor. The first unshared
+six-actor setup measured 174 ms. The repeated animation loop measures
+playback and bone evaluation only. It excludes AI, streaming and the
+per-hit procedural response.
+
+## Shared pipeline checks on 30 December 2026
+
+The original unmarked package failed the freshness gate (212834453773Z).
+The first playback comparison (213244724711Z) exposed up to 1.225 m
+of joint drift when the sampler read global bone transforms outside the
+scene tree. Sampling the actual attached skeleton fixed this. The next
+comparison (213322477795Z) showed that a preceding clutch left the lab
+actor's left fingers curled by 22.16 mm. Independent clips now start at
+the lab actor's own ready pose, without carrying a preceding action.
+
+The verified generator (213311028579Z) and reuse check (213356207053Z)
+produced the same package hash. The baseline and subsequent runs share the
+date prefix `20261230T` in `reports/zombie_a_world/`. The integration
+receipt 213419227447Z records 160 checks including 1,824 joint samples
+across walking, chasing, two limps, right strike, clutch, collapse and
+ankle bite. Maximum position error was 0.000506 mm at the chosen key times.
+The 2 mm limit is unchanged. This test compares individual clips and
+contact clocks. It does not assert identical arbitrary transitions
+between a live yard character and a streamed actor.
+
+The final `sync` after centralising model selection passed with the same
+inputs and generated package. The package digest and all source identities
+are in the associated `run.json` files.
+
+| Step | Receipt | Result |
+| --- | --- | --- |
+| Package | 214045293643Z | Reused the current asset |
+| World and lab | 214424325243Z | 160 checks, same joint error as above |
+| Character runtime | 214846751437Z | 41 checks |
+| Legacy R4 | 215014240629Z | 24 checks |
+
+### Pipeline measurements
+
+The following pairs compare the promoted A before and after the shared
+driver and generator changes. They precede the final change routing model
+selection through Zombie styles. Run `world` twice on an idle machine to
+repeat these measurements. Elapsed wait for a cooperative slot is separate
+from the engine work.
+
+| Same six actors and 864 advances | Before (211810207041Z, 211826200663Z) | After (213805745921Z, 213842096818Z) |
+| --- | ---: | ---: |
+| Setup CPU, ms | 62.88 / 79.19 | 48.34 / 45.55 |
+| Pose CPU, ms | 35.19 / 29.77 | 30.06 / 29.70 |
+| Viewport CPU, ms/frame | 0.492 / 0.433 | 0.414 / 0.408 |
+| Viewport GPU, ms/frame | 0.792 / 0.786 | 0.785 / 0.786 |
+| Draw calls and primitives per frame, mean | 357.46 / 577,973 | 357.46 / 577,973 |
+| New objects and static memory delta, bytes | 395 / 7,642,174 | 395 / 7,633,208 |
+| Peak static memory, bytes | 261,466,186 | 268,833,058 |
+| Video memory, bytes | 255,739,936 | 255,739,936 |
+| Pose sum | 1177.450544 | 1177.429454 |
+
+The corrected curves change sampled joint positions. The separate
+`rules` workload kept the same checksum (2233.567448), 1,200 samples,
+10 attacks and 220 damage. The two original runs (211909122090Z,
+211916261634Z) took 193 and 194 ms. Subsequent runs (213553732367Z,
+213815135936Z, 213852402145Z) took 251, 195 and 317 ms. All added one
+object. Static memory changed by −27,764 bytes before and −26,852 bytes
+after. Peak usage was 191,186,315 and 191,200,246 bytes respectively.
+The variation and higher peak need isolated follow-up before a performance
+claim.
+
+## Remaining checks
+
+- Review complete-world startup, streamed crowds and frame cost on a quiet
+  machine before release. If setup is still expensive,
+  compare a prepared Humanoid57 collision packet against this reference.
+- Compare severed seams at close range. A has its own damage partitions but
+  no dedicated wound caps. Keep the legacy cap meshes on their own rig.
+- The guest displays A's action clips, phase and corpse pose. Live impact
+  deflections and arm injury overlays run on the host. Review those details
+  in a real two-client session before claiming visual parity.
+- The integration suite uses in-memory population and session data. No
+  actual save, interactive Last World run or exported package was tested.

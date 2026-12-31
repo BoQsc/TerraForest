@@ -2,6 +2,7 @@
 extends RefCounted
 
 const LIBRARY=preload("res://addons/characters/runtime/assets/Zombie.sleepers.res")
+var clips:AnimationLibrary=LIBRARY
 var actor:CharacterBody3D
 var guard:RefCounted
 var phase:=""
@@ -18,13 +19,14 @@ var coverage:=AABB()
 var exit_shape:CapsuleShape3D
 
 func bounds_at(name:String,time:float)->AABB:
-	var animation:=LIBRARY.get_animation(name)
+	var animation:=clips.get_animation(name)
 	var values:PackedVector3Array=animation.get_meta("skin_envelopes")
 	var index:=mini(int(floor(time*float(animation.get_meta("envelope_hz"))+.00001)),values.size()/2-1)*2
 	return AABB(values[index],values[index+1])
 
 func begin(owner_actor:CharacterBody3D,sleep_pose:int,record:PackedByteArray=PackedByteArray())->bool:
-	if not phase.is_empty() or sleep_pose not in [1,2] or not owner_actor.alive or not owner_actor._r4_enabled:return false
+	if not phase.is_empty() or sleep_pose not in [1,2] or not owner_actor.alive or not owner_actor.actions_enabled:return false
+	if owner_actor.animation_player.has_animation_library("sleepers"):clips=owner_actor.animation_player.get_animation_library("sleepers")
 	guard=ClassDB.instantiate("NativeZombiePosture")
 	if not record.is_empty() and (not guard.validate_snapshot(record) or record.decode_u32(0)!=sleep_pose):return false
 	pose=sleep_pose;phase="sleeping"
@@ -33,14 +35,14 @@ func begin(owner_actor:CharacterBody3D,sleep_pose:int,record:PackedByteArray=Pac
 		phase="waking";crawling=record.decode_u32(36)==1;reversing=record.decode_u32(36)==2;cursor=record.decode_float(40)
 		name=wake_name()
 	var bounds:=bounds_at(name,cursor)
-	var values:PackedVector3Array=LIBRARY.get_animation(name).get_meta("skin_envelopes")
+	var values:PackedVector3Array=clips.get_animation(name).get_meta("skin_envelopes")
 	if phase=="sleeping":
 		for index in range(2,values.size(),2):bounds=bounds.merge(AABB(values[index],values[index+1]))
 	if not guard.apply_bounds(owner_actor,owner_actor.capsule,bounds):return false
 	actor=owner_actor;clip=name;envelope=bounds
 	coverage=bounds
-	for animation_name:String in LIBRARY.get_animation_list():
-		var samples:PackedVector3Array=LIBRARY.get_animation(animation_name).get_meta("skin_envelopes")
+	for animation_name:String in clips.get_animation_list():
+		var samples:PackedVector3Array=clips.get_animation(animation_name).get_meta("skin_envelopes")
 		for index in range(0,samples.size(),2):coverage=coverage.merge(AABB(samples[index],samples[index+1]))
 	actor._cancel_attack();actor.cancel_traversal();actor._crawl_transition=false
 	actor._manual_clip="";actor._hit_timer=0.;actor._active_action="";actor.velocity=Vector3.ZERO
@@ -83,7 +85,7 @@ func advance_wake(delta:float)->void:
 	if not crawling and not actor._has_standing_legs():reversing=true
 	retry=maxf(0.,retry-delta)
 	if retry>0:return
-	var duration:=LIBRARY.get_animation(clip).length
+	var duration:=clips.get_animation(clip).length
 	# Stay within the existing clearance sampling step at lower physics rates.
 	var pose_step:=minf(delta*wake_speed,.05)
 	var next:=clampf(cursor+(-pose_step if reversing else pose_step),0.,duration)

@@ -7,6 +7,13 @@ const DROP := .96
 const RISE := 1.38
 const STRIKE := .54
 const REACH := 1.035
+const BITE_DAMAGE := 16
+const BITE_DURATION := 1.07
+const BITE_RECOVERY := .57
+const STAGGER_WAIT := 1.46
+enum { IGNORE, BRUISE, DISABLE, LIMP, BUCKLE }
+var strain:=0
+var last_blow:=-10.
 var arms := 0
 var leg_hits := 0
 var bruises := 0
@@ -21,6 +28,8 @@ var shape:CollisionShape3D
 
 func reset(collider:CollisionShape3D,motion:Gait) -> void:
 	shape = collider
+	strain=0
+	last_blow=-10.
 	motion.bad_leg = 0.
 	arms = 0
 	leg_hits = 0
@@ -40,6 +49,39 @@ func _capsule(u:float) -> void:
 	shape.rotation.x = u*PI*.5
 	shape.position = Vector3(0.,proxy.radius+(proxy.height*.5-proxy.radius)*cos(shape.rotation.x),-.015*u)
 
+# Classify before the host applies damage. Only commit the result for a
+# surviving, accepted hit. This keeps both health systems independent.
+func limb_result(arm:bool,right:bool,heavy:bool,grounded:bool)->int:
+	var flag:=1<<(int(right)+(0 if arm else 2))
+	if (arm and (arms&flag)!=0) or (not arm and grounded):return IGNORE
+	if not heavy and (bruises&flag)==0:return BRUISE
+	if arm:return DISABLE
+	return LIMP if leg_hits==0 else BUCKLE
+
+func apply_limb(result:int,motion:Gait,arm:bool,right:bool)->void:
+	if result==IGNORE:return
+	var flag:=1<<(int(right)+(0 if arm else 2))
+	if result==BRUISE:
+		bruises|=flag
+		return
+	bruises&=~flag
+	if result==DISABLE:arms|=flag
+	else:
+		leg_hits+=1
+		if result==LIMP:motion.bad_leg=1. if right else -1.
+		else:down=0.
+
+func record_blow(t:float,head:bool,heavy:bool,upright:bool,since_stagger:float,interrupt:bool)->bool:
+	if t-last_blow>.9:strain=0
+	last_blow=t
+	strain+=2 if head else 1
+	var stagger:=heavy or strain>=(4 if upright else 3)
+	if upright and since_stagger<STAGGER_WAIT:
+		strain=0
+		stagger=false
+	if stagger or interrupt:strain=0
+	return stagger
+
 func hit(body:CharacterBody3D,arm:bool,right:bool,amount:int,heavy:bool,bone:=-1,point:=Vector3.ZERO,force:=Vector3.ZERO) -> void:
 	if body.hp<=0 or body.player_hp<=0: return
 	if bone<0:
@@ -47,40 +89,27 @@ func hit(body:CharacterBody3D,arm:bool,right:bool,amount:int,heavy:bool,bone:=-1
 		bone = segment.upper if arm else segment.knee
 		point = body.actor.global_transform*body.actor.get_bone_global_pose(bone).origin
 	var side := 1. if right else -1.
-	if body.gait.resistant and not force.is_zero_approx():
-		# The first punch bruises this limb. A chop or a second
-		# punch to the same limb can take it out of service.
-		var flag := 1 << (int(right)+(0 if arm else 2))
-		var injured := heavy or (bruises & flag)!=0
-		var useful := (arms & flag)==0 if arm else down<0.
-		body.melee_hit(bone,point,force,side,heavy,true,injured and useful)
-		if body.hp<=0 or not useful: return
-		if not injured:
-			bruises |= flag
-			body.message(("Right" if right else "Left")+(" arm bruised" if arm else " leg bruised"))
-			return
-		bruises &= ~flag
-	else: body.receive(amount,heavy,side,bone,point,force)
-	if body.hp<=0: return
-	if arm:
-		arms |= 2 if right else 1
-	elif down<0.:
-		leg_hits += 1
-		if leg_hits==1:
-			body.gait.bad_leg = 1. if right else -1.
-			body._begin_blend(.20)
-		else:
-			down = 0.
-			body.state = body.BUCKLE
-			if body.impact: body.impact.elapsed = 1.
-			body.gait.fall.begin(body.gait)
-			body._nav.clear()
-			body.route_state = "idle"
-			body.pressure.stop()
-			body.speed = 0.
-			body.velocity = Vector3.ZERO
-			body.message("Legs gave way")
-			return
+	var physical:bool=body.gait.resistant and not force.is_zero_approx()
+	var result:=limb_result(arm,right,heavy or not physical,down>=0.)
+	if physical:body.melee_hit(bone,point,force,side,heavy,true,result>=DISABLE)
+	else:body.receive(amount,heavy,side,bone,point,force)
+	if body.hp<=0 or result==IGNORE:return
+	apply_limb(result,body.gait,arm,right)
+	if result==BRUISE:
+		body.message(("Right" if right else "Left")+(" arm bruised" if arm else " leg bruised"))
+		return
+	if result==LIMP:body._begin_blend(.20)
+	if result==BUCKLE:
+		body.state = body.BUCKLE
+		if body.impact: body.impact.elapsed = 1.
+		body.gait.fall.begin(body.gait)
+		body._nav.clear()
+		body.route_state = "idle"
+		body.pressure.stop()
+		body.speed = 0.
+		body.velocity = Vector3.ZERO
+		body.message("Legs gave way")
+		return
 	body.message(("Right" if right else "Left")+(" arm disabled" if arm else " leg injured"))
 
 # Aim at the actual upper/lower limb segments. Core hits retain the
@@ -154,17 +183,18 @@ func speed_factor(d:float,side:float) -> float:
 	var u := fposmod(d/Gait.STRIDE+.25+(.45 if side<0. else 0.),1.)
 	return .44+.61*Gait.pulse(u,.36,.73,1.)
 
+func fall_pose(motion:Gait,t:float)->void:
+	motion.fall.pose(motion,t,true,arms==2)
+	# Keep the torso centred over the shrinking body.
+	var hips:int = motion.joints.Pelvis
+	var pos := motion.rig.get_bone_pose_position(hips)
+	pos.z += .51*smoothstep(.24,.99,t)
+	motion.rig.set_bone_pose_position(hips,pos)
+
 func fall_step(body:CharacterBody3D,dt:float) -> void:
 	down += dt
 	_capsule(smoothstep(.24,.87,down))
-	var motion:Gait = body.gait
-	motion.fall.pose(motion,down,true,arms==2)
-	# Keep the torso centred over the shrinking body. The lethal
-	# front fall normally carries the torso half a metre farther.
-	var hips:int = motion.joints.Pelvis
-	var pos := motion.rig.get_bone_pose_position(hips)
-	pos.z += .51*smoothstep(.24,.99,down)
-	motion.rig.set_bone_pose_position(hips,pos)
+	fall_pose(body.gait,down)
 	if down>=DROP:
 		body._begin_blend(RISE-DROP)
 		body.state = body.CRAWL
@@ -209,15 +239,15 @@ func crawl_tick(body:CharacterBody3D,dt:float,offset:Vector3) -> void:
 		if body.distance<=1.12 and -body.global_basis.z.dot(offset)>.82*body.distance \
 				and mouth.distance_to(ankle)<.36 and body._clear(mouth,ankle) \
 				and body._clear(body.global_position+Vector3.UP*.32,ankle):
-			var damage := 16 if body.gait.upright_build else 12
+			var damage := BITE_DAMAGE if body.gait.upright_build else 12
 			body.player_hp = maxi(0,body.player_hp-damage)
 			body.player_flash = .31
 			body.message("Ankle bite   -%d HP" % damage)
 			bites += 1
 		else: body.message("Bite missed")
-	if body.attack>=1.07:
+	if body.attack>=BITE_DURATION:
 		body.attack = -1.
-		body.recovery = .57
+		body.recovery = BITE_RECOVERY
 
 func _pull(body:CharacterBody3D,dt:float,offset:Vector3) -> void:
 	var near:bool = body.distance<=REACH

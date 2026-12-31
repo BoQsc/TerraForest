@@ -106,7 +106,7 @@ func run()->void:
 	menu.set_open(true);menu.show_page("Dev Spawner")
 	var spawner:RefCounted=menu.spawner
 	var default_kind:String=session.Packs.DEFAULT
-	check(spawner.entries.size()==session.packs.vehicles.size()+1 and spawner.entries.has("zombie") and spawner.entries.has(default_kind),"grid has one creature tile and one tile per registered vehicle")
+	check(spawner.entries.size()==session.packs.vehicles.size()+2 and spawner.entries.has("zombie") and spawner.entries.has("zombie_r4") and spawner.entries.has(default_kind),"grid has Zombie A, legacy R4 and one tile per registered vehicle")
 	check(spawner.grid.columns==3 and spawner.entries.values().all(func(tile):return tile.icon!=null and tile.get_parent()==spawner.grid),"all tiles share the three-column grid and cached images")
 	check(root.gui_get_focus_owner()==spawner.search,"opening the catalog focuses search immediately")
 	check(spawner.pack_selector.selected.is_empty(),"spawn catalog defaults to All packs")

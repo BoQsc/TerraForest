@@ -3,6 +3,7 @@
 extends CharacterBody3D
 
 const Civilian = preload("infected_a.gd")
+const Driver = preload("driver.gd")
 const Gait = preload("struggle.gd")
 const Strike = preload("actions.gd")
 const Route = preload("encounter.gd")
@@ -20,7 +21,7 @@ var collider:CollisionShape3D
 var pressure:Pressure
 const START := Vector3(-2.6,.004,13.6)
 const PLAYER := Vector3(-2.6,0.,6.)
-const REACH := 1.03
+const REACH := Pressure.SWIPE_RANGE
 const HAND_REACH := 1.16
 const TOOL_REACH := 1.57
 const NOTICE := 8.5
@@ -63,8 +64,6 @@ var _timer := 0.
 var _mask_before := false
 var _swing_seen := false
 var _tool_seen := false
-var _strain := 0
-var _last_blow := -10.
 var _start_pose:Array[Transform3D]
 var _mix_age := 1.
 var _mix_length := 0.
@@ -104,24 +103,13 @@ func setup(target:CharacterBody3D,seed_value:=417,classic:=false,resistant:=true
 	_nav.set_exclusions([get_rid(),player.get_rid()])
 	_ray.exclude = [get_rid(),player.get_rid()]
 	_start_pose.resize(actor.get_bone_count())
-	gait = Gait.new(actor)
-	if not classic:
-		pressure = Pressure.new(seed_value)
-		gait.weighted = true
-		if "--zombie-unhurt" not in OS.get_cmdline_user_args():
-			injury = Injury.new()
-			if "--zombie-authored" not in OS.get_cmdline_user_args(): impact = Impact.new()
-	gait.resistant = resistant and impact!=null
-	strike = Strike.new(actor)
-	gait.upright_build = gait.resistant and upright
-	if gait.upright_build:
-		# Both drivers have their own joint offsets. Keep the survivor's
-		# bind, collision profile, leg lengths and floor targets unchanged.
-		for driver in [gait,strike]:
-			for id in [gait.joints.Lumbar,gait.joints.Spine,gait.joints.Chest]:
-				driver.rest[id].origin.y += .012
-			for leg in gait.legs:
-				driver.rest[leg.clavicle].origin.x += .027*leg.s
+	var args:=OS.get_cmdline_user_args()
+	var drivers:=Driver.new(actor,seed_value,true,classic,"--zombie-unhurt" not in args,"--zombie-authored" not in args,resistant,upright)
+	gait=drivers.gait
+	strike=drivers.strike
+	pressure=drivers.pressure
+	injury=drivers.injury
+	impact=drivers.impact
 	restart()
 	return true
 
@@ -168,11 +156,8 @@ func restart() -> void:
 	note = ""
 	_timer = 0.
 	_mix_age = 1.
-	gait.physical_hits = impact!=null
 	_swing_seen = false
 	_tool_seen = false
-	_strain = 0
-	_last_blow = -10.
 	gait.fall.active = false
 	gait.upright(0.,true,0.,10.,10.)
 	distance = global_position.distance_to(player.global_position)
@@ -223,17 +208,9 @@ func melee_hit(bone:int,point:Vector3,force:Vector3,side:float,heavy:bool,limb:b
 	if gait.upright_build:
 		damage = (21 if heavy else 5) if limb else (26 if heavy else 7)
 		if head: damage = 42 if heavy else 12
-	if age-_last_blow>.9: _strain = 0
-	_last_blow = age
-	_strain += 2 if head else 1
-	var stagger := heavy or _strain>=(4 if gait.upright_build else 3)
-	# Follow-up blows still damage and rotate the struck part without
-	# looping the same stagger. A disabled limb still interrupts.
-	if gait.upright_build and heavy_age<1.46:
-		stagger = false
-		_strain = 0
-	var keep_moving:bool = not (stagger or failed or pressure.caught or injury.down>=0.)
-	if not keep_moving: _strain = 0
+	var interrupt:bool=failed or pressure.caught or injury.down>=0.
+	var stagger:=injury.record_blow(age,head,heavy,gait.upright_build,heavy_age,interrupt)
+	var keep_moving:=not (stagger or interrupt)
 	receive(damage,stagger,side,bone,point,force,keep_moving)
 
 func receive(amount:int,heavy:bool,side:=0.,bone:=-1,point:=Vector3.ZERO,force:=Vector3.ZERO,keep_moving:=false) -> void:
@@ -276,10 +253,10 @@ func receive(amount:int,heavy:bool,side:=0.,bone:=-1,point:=Vector3.ZERO,force:=
 		return
 	if keep_moving:
 		alert = maxf(alert,.001)
-		if attack<0. and heavy_age>=1.46: light_age = 0.
+		if attack<0. and heavy_age>=Injury.STAGGER_WAIT: light_age = 0.
 		message("Still attacking" if attack>=0. else "Hit")
 		return
-	_strain = 0
+	if injury:injury.strain=0
 	if injury and injury.down>=0.:
 		injury.flinch = 0.
 		if injury.down>=Injury.DROP: _begin_blend(.11)
@@ -313,10 +290,10 @@ func _regular_contact(yard:Node,heavy:bool) -> void:
 	var before := hp
 	var item:int = yard._motion.item if heavy else 0
 	var hit:int = yard.resolve_contact(item)
-	if hit==yard.Contact.STONE or hit==yard.Contact.WOOD:
+	if hit==yard.Contact.STONE or hit==yard.Contact.WOOD or hit==yard.Contact.SOIL:
 		if heavy:
 			yard._motion.resisted = true
-			yard._motion.hard_stop = hit==yard.Contact.STONE or item!=2
+			yard._motion.hard_stop = hit!=yard.Contact.SOIL and (hit==yard.Contact.STONE or item!=2)
 			if yard.pick and yard.pick.mounted:
 				yard.pick.response = hit
 	elif hit==yard.Contact.FLESH and shared_melee and impact and (hp<before or impact.on_body):
@@ -360,11 +337,12 @@ func melee_target(yard:Node,origin:Vector3,aim:Vector3,limit:float,heavy:bool,ha
 		if along <= 0. or along > extent: continue
 		var radius := .24 if bone==gait.joints.Head else .32
 		var pick:bool = heavy and (yard.character.held_item==1 or yard.long_axe) and yard.handling and yard.handling.style==2 and (not yard.character.third or (yard.axe_study and yard.long_axe and yard.moving_grip))
-		if (hand!=0. or hatchet or pick) and bone==gait.joints.Head:
+		var thrust:bool = heavy and yard.character.held_item==5 and yard.pick and yard.pick.mounted and yard.pick.shovel
+		if (hand!=0. or hatchet or pick or thrust) and bone==gait.joints.Head:
 			# Avoid counting contact under the jaw as a headshot.
 			if (origin+aim*along).y<center.y-.11:continue
 		var contact := origin+aim*along
-		if heavy:
+		if heavy and not thrust:
 			# Test the downward arc of the edge as it passes the aim line.
 			# Keep the same lateral tolerance, reach and obstruction test.
 			var down := player.global_basis*Basis(Vector3.RIGHT,yard.character.look_pitch)*Vector3.DOWN
@@ -440,7 +418,7 @@ func _contact() -> void:
 		message("Bite missed" if bone==gait.joints.Head else "Swipe missed")
 		return
 	contacts += 1
-	var damage := 22 if gait.upright_build else 10
+	var damage := Pressure.SWIPE_DAMAGE if gait.upright_build else 10
 	player_hp = maxi(0,player_hp-damage)
 	player_flash = .31
 	message("You took %d damage" % damage)
@@ -487,7 +465,7 @@ func _approach(dt:float,offset:Vector3,can_see:bool) -> void:
 	if alert < (.10 if curving else .46):
 		state = ALERT
 		return
-	var near := distance <= (.77 if injury and injury.arms==3 else REACH)
+	var near := distance <= (Pressure.BITE_RANGE if injury and injury.arms==3 else REACH)
 	var heading := offset
 	var route_ready := near
 	var circle := curving and near and -global_basis.z.dot(offset) < .99*distance
@@ -520,14 +498,7 @@ func _approach(dt:float,offset:Vector3,can_see:bool) -> void:
 		if pressure: pressure.stop()
 		state = BLOCKED
 		return
-	var pace := smoothstep(1.13,1.88,travelled)
-	var check_speed := 1.-.55*Gait.pulse(light_age,.16,.27,.68)-.87*Gait.pulse(heavy_age,.26,.64,1.36)
-	if gait.resistant:
-		check_speed = 1.-.13*Gait.pulse(light_age,.16,.21,.53)-.57*Gait.pulse(heavy_age,.24,.49,1.27)
-	var wanted := pressure.advance_speed(travelled,distance,pace,check_speed,dt,gait.resistant) if pressure else lerpf(.70,Marks.PACE,pace)*check_speed
-	if gait.bad_leg!=0.:
-		var limit := injury.speed_factor(travelled,gait.bad_leg)*(.78 if gait.resistant else 1.)
-		wanted = minf(wanted,limit*check_speed)
+	var wanted:=pressure.approach(gait,injury,travelled,distance,dt,true,light_age,heavy_age) if pressure else lerpf(.70,Marks.PACE,Pressure.approach_pace(travelled))*Pressure.hit_slowdown(light_age,heavy_age,gait.resistant)
 	speed = minf(wanted,(distance-(.70 if injury and injury.arms==3 else .93))/dt)
 	var direction := heading.normalized()
 	var gap := wrapf(target_yaw-rotation.y,-PI,PI)
@@ -543,7 +514,7 @@ func _approach(dt:float,offset:Vector3,can_see:bool) -> void:
 		speed = 0.
 		state = BLOCKED
 		return
-	state = CHASE if pace > .15 else DRAG
+	state = CHASE if Pressure.approach_pace(travelled) > .15 else DRAG
 	if gait.bad_leg!=0.: state = LIMP
 	if curving:
 		if absf(gap)>.31 or circle or pressure.turn_time>=0.:

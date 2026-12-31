@@ -152,7 +152,7 @@ func add_view_picker(parent: Node) -> void:
 	sync_view_controls()
 
 func _add_planned_deprecations(parent:VBoxContainer) -> void:
-	# These are built-in features. Only the player base can be replaced today.
+	label(parent,"Zombie A · World default")
 	parent.add_child(HSeparator.new())
 	label(parent,"Planned deprecations").add_theme_font_size_override("font_size",22)
 	var rows:=GridContainer.new()
@@ -169,8 +169,8 @@ func _add_planned_deprecations(parent:VBoxContainer) -> void:
 	var pistol:=button(rows,"Pistol trial settings",show_page.bind("Pistol trial"))
 	pistol.name="PistolTrial"
 	pistol.custom_minimum_size.x=204
-	label(rows,"Original zombie · Built-in character").size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	label(rows,"No replacement yet").horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	label(rows,"Zombie R4 · Legacy").size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	label(rows,"Available in Dev Spawner").horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	parent.add_child(HSeparator.new())
 
 func _show_player_options() -> void:

@@ -50,7 +50,7 @@ func _advance_pending(focus:Vector3)->void:
 	if _prepare_frame==frame:return
 	_prepare_frame=frame
 	if not zombie.initialized:
-		if zombie.prepare_configuration_step(PREPARE_BUDGET_US):game.zombies.geometry_template=zombie.anatomy
+		if zombie.prepare_configuration_step(PREPARE_BUDGET_US):game.zombies.remember_geometry(zombie)
 		elif zombie.configuration_failed:_discard_pending()
 		return
 	if pending.has("record"):
@@ -183,9 +183,9 @@ func update(delta:float,focus:Vector3,available:bool)->void:
 		var record:Dictionary=store.corpse(id);var point:Vector3=record.position
 		if record.pose.size()==180:point=Vector3(record.pose[3],record.pose[7],record.pose[11])
 		if point.distance_to(focus)>80.0 or not game._actor_collision_ready(AABB(point-Vector3(2,1,2),Vector3(4,3,4))):continue
-		var zombie=Zombie.new(true,record.missing)
+		var zombie:CharacterBody3D=game.zombies.make_resident(int(record.resident),false,true,record.missing)
 		zombie.defer_configuration=true;zombie.set_simulation_available(false)
-		zombie.capture_collision_clouds=game.zombies.capture_collision_clouds;zombie.geometry_template=game.zombies.geometry_template
+		zombie.capture_collision_clouds=game.zombies.capture_collision_clouds
 		zombie.position=record.position;zombie.rotation.y=record.yaw;zombie.hide();game.zombies.add_child(zombie)
 		zombie.set_meta("corpse_identity",id)
 		if int(record.resident)>0:zombie.set_meta("world_zombie_id",int(record.resident))

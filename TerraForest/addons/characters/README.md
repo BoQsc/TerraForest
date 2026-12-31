@@ -6,8 +6,9 @@ identities and historical evidence out of TerraForest's resource scan. Open the
 original `project.godot` directly to use either independent viewer.
 
 `runtime/` contains the TerraForest adapters and byte-identical copies of the
-active Human R11 and Zombie R4 GLBs. Git shares identical asset blobs with the
-original packages. Only these two models are imported by TerraForest. Import at
+Human R11 and legacy Zombie R4 GLBs. Git shares identical asset blobs with the
+original packages. [Zombie A](../../docs/ZOMBIE_A_WORLD.md) is the world
+default and uses the packaged Humanoid57 resource. For the two GLBs, import at
 60 Hz, retain embedded textures and disable tangent generation for the source
 surfaces that have no UVs. See Godot's [embedded image modes](https://docs.godotengine.org/en/stable/classes/class_gltfstate.html).
 
@@ -24,7 +25,8 @@ zombies too. `--zombies` enables encounters in an editor launch; switch off
 Development mode to use gameplay melee. `--no-zombies` overrides either mode.
 The free editor has no encounters unless requested. Existing saves remain valid.
 
-Standing zombies now use the Blender-authored `Zombie_Walk_Drag_Right`: a slow
+Zombie A uses the infected civilian's dragging gait, pursuit and injured steps.
+The legacy R4 tile preserves the Blender-authored `Zombie_Walk_Drag_Right`, a slow
 two-second limp with the right toe dragging and the left leg bearing weight.
 Revision 2 adds a longer planted stance, weak-side compression, a forward hunch
 and uneven hanging arms with delayed follow-through. The default body speed is
@@ -157,7 +159,7 @@ guard checks the resulting direction against route geometry. Availability refres
 traversal until the mode actually changes. Learned approach distances respect
 solid player clearance, including the prone bite proxy.
 
-R4 retains authored pursuit, attack contact checks, hit reactions, living crawl
+Legacy R4 retains authored pursuit, attack contact checks, hit reactions, living crawl
 after leg loss, severing and ragdolls. Player melee picks fitted limb areas with
 solid-world occlusion, applies damage, and charges the existing equipped tool's
 wear once, at the held tool's contact marker and with its full recovery.

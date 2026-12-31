@@ -180,7 +180,12 @@ var _route_gait_pause := 0.0
 var _manual_clip := ""
 var _death_velocity := Vector3.ZERO
 var behavior_contract: Dictionary = {}
-var _r4_enabled := false
+# Both residents use the world action controller. Only the original uses
+# the R4 clip set, regional contacts and damage table.
+var actions_enabled:=false
+var attack_specs:Dictionary=R4_ATTACKS
+var _r4_enabled:bool:
+	get:return revision_id=="r4" and actions_enabled
 var _active_action := ""
 var _action_time := 0.0
 var _last_attack := ""
@@ -528,7 +533,7 @@ func _fit_pose_body(bone_name:String)->void:
 	var body:PhysicalBone3D=physical_bones[bone_name]
 	var part:=String(body.get_meta("limb_key"))
 	var profile:Dictionary={}
-	if _r4_enabled and part.begins_with("hand"):
+	if actions_enabled and part.begins_with("hand"):
 		var body_world:=skeleton.global_transform*_current_bone_pose(body.get_bone_id())*body.body_offset
 		profile=_install_hand_compound(body,part,body_world.affine_inverse())
 	else:
@@ -824,7 +829,7 @@ func _load_behavior_contract() -> void:
 	for clip: String in behavior_contract.actions:
 		if _animation_key(clip).is_empty():
 			return
-	_r4_enabled = true
+	actions_enabled = true
 	# R4 playback and its physical controller advance on the same clock. A
 	# paused inspector remains paused because advance is called only if playing.
 	animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
@@ -886,7 +891,7 @@ func _has_standing_legs() -> bool:
 
 func _attack_is_eligible(action: String) -> bool:
 	if sleeper_active():return false
-	if not _r4_enabled or not alive or not R4_ATTACKS.has(action) or missing.get("head", false):
+	if not actions_enabled or not alive or not attack_specs.has(action) or missing.get("head", false):
 		return false
 	if _crawling:
 		return action == "crawl_bite"
@@ -903,15 +908,15 @@ func _attack_is_eligible(action: String) -> bool:
 
 func get_available_attacks() -> Array[String]:
 	var actions: Array[String] = []
-	for action: String in R4_ATTACKS:
+	for action: String in attack_specs:
 		if _attack_is_eligible(action):
 			actions.append(action)
 	return actions
 
 
 func _normalize_attack(action: String) -> String:
-	for key: String in R4_ATTACKS:
-		if action == String(R4_ATTACKS[key].clip):
+	for key: String in attack_specs:
+		if action == String(attack_specs[key].clip):
 			return key
 	if action == "bite" and _crawling:
 		return "crawl_bite"
@@ -930,7 +935,7 @@ func _choose_attack() -> String:
 	var choices: Array[String] = []
 	var distance := _target_distance()
 	for action: String in get_available_attacks():
-		if distance <= float(R4_ATTACKS[action].reach):
+		if distance <= float(attack_specs[action].reach):
 			choices.append(action)
 	if choices.size() > 1:
 		choices.erase(_last_attack)
@@ -938,7 +943,7 @@ func _choose_attack() -> String:
 		return ""
 	# Deterministic rotation makes variety repeatable in the lab while still
 	# responding to the actual range and available anatomy on every attack.
-	var order: Array = R4_ATTACKS.keys()
+	var order: Array = attack_specs.keys()
 	for offset in order.size():
 		var index := (_attack_sequence + offset) % order.size()
 		var candidate := String(order[index])
@@ -949,8 +954,8 @@ func _choose_attack() -> String:
 
 
 func request_attack(action: String = "") -> bool:
-	if not _r4_enabled or not initialized or not alive:
-		_last_rejection = "R4 behavior assets are required"
+	if not actions_enabled or not initialized or not alive:
+		_last_rejection = "Action assets are required"
 		return false
 	if not _active_action.is_empty() or _hit_timer > 0.0 or _action_cooldown > 0.0:
 		_last_rejection = "Another action is recovering"
@@ -959,7 +964,7 @@ func request_attack(action: String = "") -> bool:
 	if not _attack_is_eligible(action):
 		_last_rejection = "Attack requires an available head and its specified limb chain"
 		return false
-	if not is_instance_valid(target) or _target_distance() > float(R4_ATTACKS[action].reach):
+	if not is_instance_valid(target) or _target_distance() > float(attack_specs[action].reach):
 		_last_rejection = "Target is outside this attack's reach"
 		return false
 	_manual_clip = ""
@@ -972,14 +977,14 @@ func request_attack(action: String = "") -> bool:
 	state = "crawl_attack" if _crawling else "attack"
 	velocity.x = 0.0
 	velocity.z = 0.0
-	_play_animation(String(R4_ATTACKS[action].clip), true)
+	_play_animation(String(attack_specs[action].clip), true)
 	animation_player.advance(0.0)
 	attack_started.emit(action)
 	return true
 
 
 func get_crawl_speed() -> float:
-	if not _r4_enabled:
+	if not actions_enabled:
 		return 0.0
 	var arms := 0
 	var condition := 1.0
@@ -1000,7 +1005,7 @@ func _arm_condition(side:String)->float:
 
 func get_behavior_snapshot() -> Dictionary:
 	return {
-		"revision_id": revision_id, "r4_actions_enabled": _r4_enabled,
+		"revision_id": revision_id, "actions_enabled": actions_enabled, "r4_actions_enabled": _r4_enabled,
 		"alive": alive, "state": state, "behavior_enabled": behavior_enabled,
 		"movement_mode": _movement_mode, "active_action": _active_action,
 		"action_time": _action_time, "contact_count": _contact_count,
@@ -1036,7 +1041,7 @@ func _finish_action() -> void:
 
 
 func _cancel_attack() -> void:
-	if R4_ATTACKS.has(_active_action):
+	if attack_specs.has(_active_action):
 		_active_action = ""
 		_action_time = 0.0
 		_attack_timer = 0.0
@@ -1057,7 +1062,7 @@ func _set_crawl_capsule(fraction: float) -> void:
 
 func _start_crawl() -> void:
 	if sleeper_active():sleeper.leg_lost();return
-	if not _r4_enabled or not alive or _crawling or _crawl_transition:
+	if not actions_enabled or not alive or _crawling or _crawl_transition:
 		return
 	_cancel_attack()
 	cancel_traversal()
@@ -1079,7 +1084,7 @@ func _gravity_step(delta: float) -> void:
 		velocity.y = -0.1
 
 
-func _physics_r4(delta: float) -> void:
+func _physics_actions(delta: float) -> void:
 	var measured := Time.get_ticks_usec() if physics_profiling_enabled else 0
 	if sleeper_active():sleeper.tick(delta);return
 	var target_id := target.get_instance_id() if is_instance_valid(target) else 0
@@ -1122,7 +1127,7 @@ func _physics_r4(delta: float) -> void:
 		return
 	if _hit_timer > 0.0:
 		state = "crawl_stagger" if _crawling else "stagger"
-	elif not _active_action.is_empty() and R4_ATTACKS.has(_active_action):
+	elif not _active_action.is_empty() and attack_specs.has(_active_action):
 		_tick_attack(delta)
 	elif not _manual_clip.is_empty():
 		state = "preview"
@@ -1142,13 +1147,13 @@ func _physics_r4(delta: float) -> void:
 	else:
 		move_and_slide()
 	if physics_profiling_enabled: _record_physics_work("movement", measured)
-	if dragging_walk and not _crawling and state == "shamble" and (_current_clip == _animation_key("Zombie_Walk_Drag_Right") or _current_clip == _animation_key("Zombie_Alert_Walk")):
+	if dragging_walk and not _crawling and state == "shamble" and _is_shared_standing_gait(_current_clip):
 		# The next pose advances by the distance the body actually travelled.
 		# Collision/route guards can reduce a requested step to zero. Advancing
 		# at the requested speed would make the planted boots skate in place.
 		var travelled := global_position - movement_start
 		travelled.y = 0.0
-		animation_player.speed_scale = travelled.length() / maxf(delta * DRAG_WALK_REFERENCE_SPEED, 0.000001)
+		animation_player.speed_scale = travelled.length() / maxf(delta * _standing_walk_reference_speed(), 0.000001)
 
 
 func _face_target(delta: float, factor: float = 1.0) -> void:
@@ -1243,7 +1248,7 @@ func _tick_attack(delta: float) -> void:
 		_cancel_attack()
 		return
 	var action := _active_action
-	var spec: Dictionary = R4_ATTACKS[action]
+	var spec: Dictionary = attack_specs[action]
 	var contact_time := float(_action_spec(String(spec.clip)).get("contact_time_seconds", attack_strike_seconds))
 	_action_time += delta
 	_attack_timer = _action_time
@@ -1261,7 +1266,7 @@ func _tick_attack(delta: float) -> void:
 
 func _attempt_contact(action: String) -> void:
 	var failure := ""
-	var spec: Dictionary = R4_ATTACKS[action]
+	var spec: Dictionary = attack_specs[action]
 	if not _attack_is_eligible(action):
 		failure = "limb unavailable"
 	elif not is_instance_valid(target):
@@ -1327,7 +1332,7 @@ func _find_attack_contact(action: String) -> Dictionary:
 	var mouth_maximum: Array = mouth_region.get("bind_max_godot_m", [0.027, 1.624, 0.122])
 	var mouth_min := Vector3(float(mouth_minimum[0]), float(mouth_minimum[1]), float(mouth_minimum[2]))
 	var mouth_max := Vector3(float(mouth_maximum[0]), float(mouth_maximum[1]), float(mouth_maximum[2]))
-	for part: String in R4_ATTACKS[action].parts:
+	for part: String in attack_specs[action].parts:
 		if not part_meshes.has(part) or missing.get(part, false):
 			continue
 		var contact:Dictionary=anatomy.closest_contact(part,target_point,use_point,contact_shapes,AABB(mouth_min,mouth_max-mouth_min))
@@ -1381,7 +1386,7 @@ func _closest_target_surface(shape: Dictionary, world_point: Vector3) -> Diction
 
 func request_jump(forward_speed: float = 0.70) -> bool:
 	if sleeper_active():return false
-	if not _r4_enabled or not alive or not _has_standing_legs() or _crawling or _crawl_transition:
+	if not actions_enabled or not alive or not _has_standing_legs() or _crawling or _crawl_transition:
 		_last_rejection = "Jump requires both complete legs"
 		return false
 	if not _active_action.is_empty() or _hit_timer > 0.0 or not is_on_floor() or not is_finite(forward_speed):
@@ -1467,7 +1472,7 @@ func _tick_jump(delta: float) -> void:
 
 func request_climb(ladder: Dictionary) -> bool:
 	if sleeper_active():return false
-	if not _r4_enabled or not alive or not _has_standing_legs() or not _has_full_arm("l") or not _has_full_arm("r"):
+	if not actions_enabled or not alive or not _has_standing_legs() or not _has_full_arm("l") or not _has_full_arm("r"):
 		_last_rejection = "Ladder climbing requires both full arm chains and both legs"
 		return false
 	if not _active_action.is_empty() or _hit_timer > 0.0 or not is_on_floor():
@@ -1608,7 +1613,7 @@ func set_behavior(enabled: bool) -> void:
 	# preserve an attack's contact marker and any traversal already in progress.
 	if enabled == behavior_enabled:
 		return
-	if _r4_enabled:
+	if actions_enabled:
 		_cancel_attack()
 		cancel_traversal()
 	if enabled != behavior_enabled:
@@ -1635,7 +1640,7 @@ func play_clip(clip_name: String) -> void:
 	if sleeper_active():return
 	if not alive:
 		return
-	if _r4_enabled:
+	if actions_enabled:
 		_cancel_attack()
 		cancel_traversal()
 		if _crawl_transition:
@@ -1677,11 +1682,11 @@ func get_walk_multiplier() -> float:
 	return multiplier
 
 func _standing_walk_clip() -> String:
-	if dragging_walk and _r4_enabled and awareness_state in ["chase","investigate","search","reposition"]:return "Zombie_Alert_Walk"
-	return "Zombie_Walk_Drag_Right" if dragging_walk and _r4_enabled else "Zombie_Walk"
+	if dragging_walk and actions_enabled and awareness_state in ["chase","investigate","search","reposition"]:return "Zombie_Alert_Walk"
+	return "Zombie_Walk_Drag_Right" if dragging_walk and actions_enabled else "Zombie_Walk"
 
 func _standing_walk_reference_speed() -> float:
-	return DRAG_WALK_REFERENCE_SPEED if dragging_walk and _r4_enabled else walk_reference_speed
+	return DRAG_WALK_REFERENCE_SPEED if dragging_walk and actions_enabled else walk_reference_speed
 
 
 func get_attack_multiplier() -> float:
@@ -1716,8 +1721,8 @@ func _physics_tick(delta: float) -> void:
 	if physics_profiling_enabled: _record_physics_work("ragdolls", measured)
 	if not initialized or not alive:
 		return
-	if _r4_enabled:
-		_physics_r4(delta)
+	if actions_enabled:
+		_physics_actions(delta)
 		return
 	var was_hit := _hit_timer > 0.0
 	_hit_timer = maxf(_hit_timer - delta, 0.0)
@@ -1840,7 +1845,7 @@ func receive_hit(part: String, damage: float, world_point: Vector3 = Vector3.ZER
 	elif not hit_animation:
 		return
 	else:
-		if _r4_enabled:
+		if actions_enabled:
 			if sleeper_active():sleeper.wake();return
 			if _crawl_transition:
 				return
@@ -1918,12 +1923,12 @@ func sever_limb(part: String, impulse: Vector3 = Vector3.ZERO, emit_debris: bool
 		if part == "head":
 			die(impulse * 0.5)
 		elif part.begins_with("thigh") or part.begins_with("shin") or part.begins_with("foot"):
-			if _r4_enabled:
+			if actions_enabled:
 				_start_crawl()
 			else:
 				die(impulse * 0.5)
-		elif _r4_enabled:
-			if R4_ATTACKS.has(_active_action) and not _attack_is_eligible(_active_action):
+		elif actions_enabled:
+			if attack_specs.has(_active_action) and not _attack_is_eligible(_active_action):
 				_cancel_attack()
 			if _traversal_state.begins_with("ladder") and (not _has_full_arm("l") or not _has_full_arm("r")):
 				cancel_traversal()
@@ -2053,7 +2058,7 @@ func prepare_corpse_step(budget_us:int)->bool:
 		if physical_bones.has(bone):
 			var body:PhysicalBone3D=physical_bones[bone]
 			var part:String=body.get_meta("limb_key")
-			if _r4_enabled and part.begins_with("hand"):
+			if actions_enabled and part.begins_with("hand"):
 				if not _prepare_hand_step(bone,maxi(1,budget_us-(Time.get_ticks_usec()-began))):break
 			else:
 				var info:Dictionary
@@ -2230,7 +2235,7 @@ func _spawn_detached(part: String, chain: Array[String], impulse: Vector3) -> vo
 		var to_local := body.global_transform.affine_inverse()
 		if part_meshes.has(key):
 			_attach_baked_mesh(body, part_meshes[key], to_local)
-		if _r4_enabled and key.begins_with("hand"):
+		if actions_enabled and key.begins_with("hand"):
 			_install_hand_compound(body, key, to_local)
 		else:
 			var collision := CollisionShape3D.new()

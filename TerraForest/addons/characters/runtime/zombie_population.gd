@@ -4,6 +4,8 @@ const RADIUS := 88.0
 var game: Node
 var host: Node3D
 var store: RefCounted
+const Styles=preload("zombie_style.gd")
+var styles:=Styles.new()
 var last_focus := Vector3.INF
 var queue: Array = []
 var sampling: Array = []
@@ -39,7 +41,11 @@ func prepare(owner_game: Node, owner_host: Node3D, persistence: RefCounted) -> b
 	game = owner_game; host = owner_host
 	store = ClassDB.instantiate("NativeZombiePopulation")
 	game.terrain.surface_batch_ready.connect(_surface_ready)
-	return persistence.register_component("zombie_population_v1", capture, restore, store, PackedByteArray())
+	var components:Array[Dictionary]=[
+		{"name":"zombie_population_v1","capture":capture,"restore":restore,"validator":store,"empty":PackedByteArray()},
+		{"name":"zombie_profiles_v1","capture":styles.capture,"restore":styles.restore,"validator":styles,"empty":PackedByteArray()}
+	]
+	return persistence.register_components(components)
 
 func reset_stream() -> void:
 	load_inputs=null
@@ -54,7 +60,9 @@ func sync(zombie: Node3D) -> void:
 	if not store.update_resident(identity, zombie.global_position, zombie.global_rotation.y, zombie.anatomy.capture_vitals(),host.capture_sleep(zombie)):
 		failure = "Cannot save world zombie %d" % identity
 		push_error(failure)
-	else:game.terrain.changed_since_save = true
+	else:
+		if zombie.revision_id==Styles.Current.REVISION:styles.set_injury(identity,zombie.injury_bits() if zombie.alive else 0)
+		game.terrain.changed_since_save = true
 
 func capture() -> PackedByteArray:
 	for zombie in host.residents:
@@ -268,6 +276,8 @@ func _finish_admission(zombie:CharacterBody3D,record:Dictionary,during_loading:b
 		failure = "Invalid saved zombie health for resident %d" % record.id
 		host._retire(host.residents.find(zombie))
 		return false
+	if zombie.revision_id==Styles.Current.REVISION and styles.injuries.has(record.id):
+		zombie.restore_injury_bits(styles.injuries[record.id])
 	if not host.restore_sleep(zombie,record.sleep):
 		host._retire(host.residents.find(zombie))
 		return false

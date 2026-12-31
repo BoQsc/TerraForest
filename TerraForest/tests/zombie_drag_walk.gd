@@ -45,7 +45,7 @@ func run()->void:
 	encounters=preload("res://addons/characters/runtime/zombie_world.gd").new();stage.add_child(encounters)
 	encounters.enabled=true;encounters.target=target;encounters.readiness=func(_b:AABB):return true
 	await physics_frame;await physics_frame
-	var zombie:CharacterBody3D=encounters.spawn_at(Vector3.ZERO)
+	var zombie:CharacterBody3D=encounters.spawn_at(Vector3.ZERO,false,false,0,0,false,true)
 	check(zombie!=null and zombie.initialized and zombie._r4_enabled,"real encounter controller admits the original R4 rig")
 	if zombie==null:stage.free();quit(1);return
 	zombie.set_physics_process(false);zombie.set_behavior(false)
@@ -156,7 +156,10 @@ func run()->void:
 	for frame in 60:await physics_frame
 	check(blocked.position.z-released_z>.30 and absf(blocked.animation_player.speed_scale-blocked.walk_speed/blocked._standing_walk_reference_speed())<.05,"clearing the collision resumes matched body and gait travel")
 	blocked.set_physics_process(false);blocked.set_behavior(false)
-	DirAccess.make_dir_recursive_absolute("res://reports/zombie_drag_walk")
-	FileAccess.open("res://reports/zombie_drag_walk/result.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"left_sole_min":left_min,"left_sole_max":left_max,"right_sole_min":right_min,"right_sole_max":right_max,"stance_drift_m":absf(stance_end-stance_start),"left_boot_drift_m":left_drift,"right_boot_drift_m":right_drift,"pelvis_range":pelvis_max-pelvis_min,"right_arm_swing_m":arm_max-arm_min,"seam_error":seam_error,"samples":rows,"native_peak_work":peak_work,"scope":"Flat-floor evaluated skin and live shared-navigation controller lifecycle; no terrain foot IK or complete-world traversal claim."},"  "))
+	var evidence_directory:="res://reports/zombie_drag_walk"
+	for item in OS.get_cmdline_user_args():
+		if item.begins_with("--evidence="):evidence_directory=item.trim_prefix("--evidence=")
+	DirAccess.make_dir_recursive_absolute(evidence_directory)
+	FileAccess.open(evidence_directory.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"left_sole_min":left_min,"left_sole_max":left_max,"right_sole_min":right_min,"right_sole_max":right_max,"stance_drift_m":absf(stance_end-stance_start),"left_boot_drift_m":left_drift,"right_boot_drift_m":right_drift,"pelvis_range":pelvis_max-pelvis_min,"right_arm_swing_m":arm_max-arm_min,"seam_error":seam_error,"samples":rows,"native_peak_work":peak_work,"scope":"Flat-floor evaluated skin and live shared-navigation controller lifecycle; no terrain foot IK or complete-world traversal claim."},"  "))
 	encounters.clear();await process_frame;stage.free();await process_frame
 	print("ZOMBIE_DRAG_WALK checks=",checks," failures=",failures);quit(1 if failures else 0)

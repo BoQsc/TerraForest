@@ -4,10 +4,31 @@ extends RefCounted
 
 const Gait = preload("struggle.gd")
 const Route = preload("encounter.gd")
+const Strike = preload("actions.gd")
+const SWIPE_DAMAGE := 22
+const BITE_DAMAGE := 36
+const SWIPE_RANGE := 1.03
+const BITE_RANGE := .77
+const CLUTCH_RANGE := .93
+const HAND_RADIUS := .53
+const HOLD_RANGE := 1.23
+const TARGET_INSET := .34
+const HOLD := .52
+const RELEASE := .89
+const SWIPE_WINDOW := Vector2(.585,.77)
+const CLUTCH_WINDOW := Vector2(.71,.91)
+const RESISTANCE_DELAY := .14
+# The canonical clip runs on this clock. Live attacks select a windup
+# inside the same authored window and rescale only the lead-in.
+const SWIPE_MARK := (SWIPE_WINDOW.x+SWIPE_WINDOW.y)*.5+RESISTANCE_DELAY
+const CLUTCH_MARK := (CLUTCH_WINDOW.x+CLUTCH_WINDOW.y)*.5+RESISTANCE_DELAY
 const SWIPE := 0
 const CLUTCH := 1
 const BITE_DELAY := .415
 const IDLE := -1.
+const SWIPE_END := SWIPE_MARK+RELEASE
+const CLUTCH_END := CLUTCH_MARK+HOLD+RELEASE
+const BITE_MARK := CLUTCH_MARK+BITE_DELAY
 var rng := RandomNumberGenerator.new()
 var moving_turns := true
 var weight_shift := Vector3.ZERO
@@ -64,6 +85,22 @@ func reset() -> void:
 	dodges = 0
 	turn_slip = 0.
 	planted_ticks = 0
+
+static func approach_pace(distance:float)->float:
+	return smoothstep(1.13,1.88,distance)
+
+static func hit_slowdown(light_age:float,heavy_age:float,resistant:bool)->float:
+	if resistant:return 1.-.13*Gait.pulse(light_age,.16,.21,.53)-.57*Gait.pulse(heavy_age,.24,.49,1.27)
+	return 1.-.55*Gait.pulse(light_age,.16,.27,.68)-.87*Gait.pulse(heavy_age,.26,.64,1.36)
+
+func approach(motion:Gait,injury:RefCounted,d:float,remaining:float,dt:float,fast:bool,light_age:float,heavy_age:float)->float:
+	var pace:=approach_pace(d) if fast else 0.
+	var check_speed:=hit_slowdown(light_age,heavy_age,motion.resistant)
+	var wanted:=advance_speed(d,remaining,pace,check_speed,dt,motion.resistant)
+	if motion.bad_leg!=0.:
+		var limit:float=injury.speed_factor(d,motion.bad_leg)*(.78 if motion.resistant else 1.)
+		wanted=minf(wanted,limit*check_speed)
+	return wanted
 
 # Distance drives the steps. Sample one effort per right foot plant.
 # A loaded left leg briefly stalls the body before the next push.
@@ -192,7 +229,7 @@ func footwork(body:CharacterBody3D) -> void:
 	pelvis.origin.x = (.032 if lifting==0 else -.032)*lift
 	var local := body.global_transform.affine_inverse()
 	body.actor.set_bone_pose(body.gait.joints.Pelvis,pelvis)
-	for i in 2: _plants_for_leg(body,i,local*_feet[i],pelvis)
+	for i in 2: _plants_for_leg(body.gait,i,local*_feet[i],pelvis)
 	var planted := 1-lifting
 	var actual:Transform3D = body.global_transform*body.actor.get_bone_global_pose(body.gait.legs[planted].ankle)
 	turn_slip = maxf(turn_slip,actual.origin.distance_to(_feet[planted].origin))
@@ -201,8 +238,7 @@ func footwork(body:CharacterBody3D) -> void:
 		turn_time = IDLE
 		body._begin_blend(.16)
 
-func _plants_for_leg(body:CharacterBody3D,index:int,target:Transform3D,pelvis:Transform3D) -> void:
-	var motion:Gait = body.gait
+func _plants_for_leg(motion:Gait,index:int,target:Transform3D,pelvis:Transform3D) -> void:
 	var leg := motion.legs[index]
 	leg.socket = pelvis.basis*motion.rest[leg.hip].origin
 	leg.foot = target.origin
@@ -213,58 +249,76 @@ func _plants_for_leg(body:CharacterBody3D,index:int,target:Transform3D,pelvis:Tr
 # A long approach favours the hook. Waiting inside his reach invites
 # a two-hand catch. Never roll the choice again during windup.
 func commit(body:CharacterBody3D) -> void:
-	kind = CLUTCH if body.distance < .93 or _last==SWIPE else SWIPE
+	choose(body.distance,body.injury.arms if body.injury else 0,body.gait.resistant)
+	brace(body.gait)
+
+func choose(distance:float,arms:int,resistant:bool,can_grab:=true)->int:
+	kind = CLUTCH if distance < CLUTCH_RANGE or _last==SWIPE else SWIPE
 	if _last==CLUTCH:
 		kind = CLUTCH if _repeat<2 and rng.randf()<.24 else SWIPE
-	if body.injury and body.injury.arms: kind = SWIPE
+	if arms or not can_grab:kind=SWIPE
 	_repeat = _repeat+1 if kind==_last else 1
 	_last = kind
 	caught = false
 	bit = false
-	windup = rng.randf_range(.71,.91) if kind==CLUTCH else rng.randf_range(.585,.77)
-	if body.gait.resistant: windup += .14
+	var window:=CLUTCH_WINDOW if kind==CLUTCH else SWIPE_WINDOW
+	windup = rng.randf_range(window.x,window.y)
+	if resistant: windup += RESISTANCE_DELAY
 	stop()
+	return kind
+
+func recovery_time(motion:Gait)->float:
+	var delay:=rng.randf_range(.34,.75)
+	if motion.resistant:delay+=.08 if motion.upright_build else .23
+	return delay
+
+func brace(motion:Gait)->void:
 	for i in 2:
-		var leg = body.gait.legs[i]
-		var here:Transform3D = body.actor.get_bone_global_pose(leg.ankle)
+		var leg = motion.legs[i]
+		var here:Transform3D = motion.rig.get_bone_global_pose(leg.ankle)
 		_start[i] = here
 		_plants[i] = Transform3D(Basis(Vector3.UP,-leg.s*.135),
 			Vector3(.151*leg.s,Gait.ANKLE,-.268 if i else .118))
+
+static func within_reach(origin:Vector3,target:Vector3,height:float,distance:float,radius:float)->bool:
+	target.y+=clampf(origin.y-target.y,TARGET_INSET,height-TARGET_INSET)
+	return distance<HOLD_RANGE and origin.distance_squared_to(target)<=radius*radius
 
 func _touch(body:CharacterBody3D,bone:int,radius:float) -> bool:
 	var target:CharacterBody3D = body.player
 	var origin:Vector3 = body.actor.global_transform*body.actor.get_bone_global_pose(bone).origin
 	var point := target.global_position
-	point.y += clampf(origin.y-point.y,.34,target.capsule.shape.height-.34)
+	if not within_reach(origin,point,target.capsule.shape.height,body.distance,radius):return false
+	point.y += clampf(origin.y-point.y,TARGET_INSET,target.capsule.shape.height-TARGET_INSET)
 	var to_player:Vector3 = target.global_position-body.global_position
-	return origin.distance_squared_to(point) <= radius*radius and body.distance<1.23 \
-		and -body.global_basis.z.dot(to_player.normalized())>.76 \
+	return -body.global_basis.z.dot(to_player.normalized())>.76 \
 		and body._clear(body.global_position+Vector3.UP*1.22,point) and body._clear(origin,point)
 
 func _grip(body:CharacterBody3D) -> bool:
-	return _touch(body,body.gait.joints.Hand_R,.53) and _touch(body,body.gait.joints.Hand_L,.53)
+	return _touch(body,body.gait.joints.Hand_R,HAND_RADIUS) and _touch(body,body.gait.joints.Hand_L,HAND_RADIUS)
 
-func attack_pose(body:CharacterBody3D,dt:float) -> void:
-	var a:float = body.attack
+# Pure pose evaluation. The sampler uses the same brace, jaw, neck and
+# foot planting as a live attack, without a player or gameplay callbacks.
+func sample_attack(motion:Gait,strike:Strike,injury:RefCounted,a:float,age:float,owner:CharacterBody3D=null,dt:=0.) -> void:
 	var grab := kind==CLUTCH
 	var after := a-windup
 	# Draw the elbow back for most of the windup, then drive through.
-	var drive := .31 if body.gait.resistant else .247
+	var drive := .31 if motion.resistant else .247
 	var mark := .38*minf(1.,a/(windup-drive))+.34*clampf((after+drive)/drive,0.,1.)
-	var hold := .52 if grab else 0.
+	var hold := HOLD if grab else 0.
 	mark += maxf(0.,after-hold)
 	var t := (8.78 if grab else 5.86)+minf(mark,1.64)
-	body.strike.pose_at(t,Route.path(t).inverse())
-	if body.injury and body.injury.arms: body.injury.arms_pose(body.gait,body.age,true)
-	body._blend(dt)
-	var rig:Skeleton3D = body.actor
-	var j:Dictionary = body.gait.joints
+	strike.pose_at(t,Route.path(t).inverse())
+	if injury and injury.arms: injury.arms_pose(motion,age,true)
+	if owner:owner._blend(dt)
+	var rig:Skeleton3D = motion.rig
+	var j:Dictionary = motion.joints
 	var hips := rig.get_bone_pose(j.Pelvis)
 	var sink := Gait.pulse(a,.24,windup-.23,windup+.1)
 	var bite := Gait.pulse(after-.075,.32,.396,.68) if caught else 0.
-	hips.origin.y -= (.018 if body.gait.upright_build else .046)*sink+.084*bite
+	hips.origin.y -= (.018 if motion.upright_build else .046)*sink+.084*bite
 	hips.origin.z -= .145*bite
-	if body.injury and body.injury.arms==3:
+	if injury and injury.arms==3:
 		hips.origin.z -= .19*sink
 		rig.set_bone_pose_rotation(j.Neck,Quaternion(Vector3.RIGHT,-.31*sink))
 	rig.set_bone_pose(j.Pelvis,hips)
@@ -274,11 +328,18 @@ func attack_pose(body:CharacterBody3D,dt:float) -> void:
 		var u := smoothstep(.015 if i else .204,.235 if i else .43,a)
 		var boot := _start[i].interpolate_with(_plants[i],u)
 		boot.origin.y += .046*sin(PI*u)
-		_plants_for_leg(body,i,boot,hips)
+		_plants_for_leg(motion,i,boot,hips)
 	if bite>0.:
 		for id in [j.Lumbar,j.Spine,j.Neck,j.Head]:
 			var angle := -.145 if id==j.Lumbar or id==j.Spine else (-.22 if id==j.Head else .16)
 			rig.set_bone_pose_rotation(id,rig.get_bone_pose_rotation(id)*Quaternion(Vector3.RIGHT,angle*bite))
+
+func attack_pose(body:CharacterBody3D,dt:float) -> void:
+	var a:float=body.attack
+	var grab:=kind==CLUTCH
+	var after:=a-windup
+	var j:Dictionary=body.gait.joints
+	sample_attack(body.gait,body.strike,body.injury,a,body.age,body,dt)
 	body.state = body.ATTACK
 	if a >= windup and a-dt < windup:
 		if grab:
@@ -297,7 +358,7 @@ func attack_pose(body:CharacterBody3D,dt:float) -> void:
 		elif after >= BITE_DELAY:
 			bit = true
 			if _touch(body,j.Head,.485):
-				var damage := 36 if body.gait.upright_build else 18
+				var damage := BITE_DAMAGE if body.gait.upright_build else 18
 				body.player_hp = maxi(0,body.player_hp-damage)
 				body.player_flash = .37
 				bites += 1
@@ -305,9 +366,8 @@ func attack_pose(body:CharacterBody3D,dt:float) -> void:
 			else:
 				dodges += 1
 				body.message("Bite missed")
-	if after>=hold+.89:
+	if after>=(HOLD if grab else 0.)+RELEASE:
 		body.attack = IDLE
-		body.recovery = rng.randf_range(.34,.75)
-		if body.gait.resistant: body.recovery += .08 if body.gait.upright_build else .23
+		body.recovery = recovery_time(body.gait)
 		body._begin_blend(.32)
 		caught = false

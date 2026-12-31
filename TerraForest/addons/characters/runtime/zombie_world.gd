@@ -50,6 +50,8 @@ var _corpse_age: Dictionary = {}
 var _capsule: CapsuleShape3D
 var _resident_capsule: CapsuleShape3D
 var geometry_template:RefCounted
+var legacy_geometry:RefCounted
+const Styles=preload("zombie_style.gd")
 # Outside a loading batch, the world owns the built-in admission data.
 # Contents are mesh identities and validated action data, never actors.
 var _encounter_inputs: Zombie.LoadInputs
@@ -485,7 +487,17 @@ func supported_resident_point(point:Vector3,standing:bool)->Vector3:
 		if not space.intersect_shape(query,1).is_empty():return Vector3.INF
 	return point
 
-func spawn_at(point: Vector3,restoring_sleep:bool=false,authored:bool=false,persistent_id:int=0,world_seed:int=0,deferred:bool=false) -> CharacterBody3D:
+func make_resident(identity:int,legacy:=false,corpse:=false,mask:=0)->CharacterBody3D:
+	if identity>0 and population!=null:legacy=population.styles.legacy(identity)
+	var actor:CharacterBody3D=Styles.provider(legacy).new(corpse,mask)
+	actor.geometry_template=legacy_geometry if legacy else geometry_template
+	return actor
+
+func remember_geometry(actor:CharacterBody3D)->void:
+	if actor.revision_id=="r4":legacy_geometry=actor.anatomy
+	else:geometry_template=actor.anatomy
+
+func spawn_at(point: Vector3,restoring_sleep:bool=false,authored:bool=false,persistent_id:int=0,world_seed:int=0,deferred:bool=false,legacy:bool=false) -> CharacterBody3D:
 	if not enabled or not point.is_finite() or residents.size() >= residency_limit or not is_instance_valid(target):
 		return null
 	var measured_begin:=Time.get_ticks_usec() if profiling_enabled else 0
@@ -493,7 +505,7 @@ func spawn_at(point: Vector3,restoring_sleep:bool=false,authored:bool=false,pers
 	if profiling_enabled:update_phase_us["admission support"]=Time.get_ticks_usec()-measured_begin;measured_begin=Time.get_ticks_usec()
 	if not supported.is_finite():
 		return null
-	var zombie := Zombie.new()
+	var zombie := make_resident(persistent_id,legacy)
 	zombie.defer_configuration=deferred
 	if not deferred:
 		if persistent_id!=0 and population!=null:
@@ -503,7 +515,7 @@ func spawn_at(point: Vector3,restoring_sleep:bool=false,authored:bool=false,pers
 			zombie.load_inputs=_encounter_inputs
 	if deferred:zombie.hide();zombie.set_simulation_available(false)
 	if profiling_enabled:update_phase_us["admission instance"]=Time.get_ticks_usec()-measured_begin;measured_begin=Time.get_ticks_usec()
-	zombie.geometry_template=geometry_template
+	zombie.capture_collision_clouds=capture_collision_clouds
 	zombie.position = to_local(point if restoring_sleep else supported)
 	zombie.target = nearest_recipient(supported) if force_pursuit else null
 	zombie.behavior_enabled = true
@@ -525,7 +537,7 @@ func spawn_at(point: Vector3,restoring_sleep:bool=false,authored:bool=false,pers
 
 func finish_spawn(zombie:CharacterBody3D,persistent_id:int=0,world_seed:int=0)->bool:
 	if not zombie.initialized or residents.size()>=residency_limit or zombie in residents:return false
-	geometry_template=zombie.anatomy
+	remember_geometry(zombie)
 	residents.append(zombie)
 	if is_instance_valid(corpse_host):zombie.died.connect(func():corpse_host.retain(zombie))
 	var id:int=zombie.get_instance_id()

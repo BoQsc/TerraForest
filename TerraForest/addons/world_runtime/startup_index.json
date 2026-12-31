@@ -1,4 +1,43 @@
 {
+  "res://addons/addon_character_calibration/anatomy/humanoid_57.gd": [],
+  "res://addons/addon_character_calibration/anatomy/survivor_locomotion.gd": [
+    "res://addons/addon_character_calibration/anatomy/humanoid_57.gd"
+  ],
+  "res://addons/addon_character_calibration/infected/actions.gd": [
+    "res://addons/addon_character_calibration/infected/shamble.gd",
+    "res://addons/addon_character_calibration/infected/encounter.gd"
+  ],
+  "res://addons/addon_character_calibration/infected/collapse.gd": [],
+  "res://addons/addon_character_calibration/infected/driver.gd": [
+    "res://addons/addon_character_calibration/infected/struggle.gd",
+    "res://addons/addon_character_calibration/infected/actions.gd",
+    "res://addons/addon_character_calibration/infected/injury.gd",
+    "res://addons/addon_character_calibration/infected/impact.gd",
+    "res://addons/addon_character_calibration/infected/pressure.gd"
+  ],
+  "res://addons/addon_character_calibration/infected/encounter.gd": [],
+  "res://addons/addon_character_calibration/infected/impact.gd": [
+    "res://addons/addon_character_calibration/infected/struggle.gd"
+  ],
+  "res://addons/addon_character_calibration/infected/impact_score.gd": [
+    "res://addons/addon_character_calibration/infected/encounter.gd"
+  ],
+  "res://addons/addon_character_calibration/infected/injury.gd": [
+    "res://addons/addon_character_calibration/infected/struggle.gd"
+  ],
+  "res://addons/addon_character_calibration/infected/pressure.gd": [
+    "res://addons/addon_character_calibration/infected/struggle.gd",
+    "res://addons/addon_character_calibration/infected/encounter.gd",
+    "res://addons/addon_character_calibration/infected/actions.gd"
+  ],
+  "res://addons/addon_character_calibration/infected/shamble.gd": [
+    "res://addons/addon_character_calibration/anatomy/survivor_locomotion.gd"
+  ],
+  "res://addons/addon_character_calibration/infected/struggle.gd": [
+    "res://addons/addon_character_calibration/infected/shamble.gd",
+    "res://addons/addon_character_calibration/infected/impact_score.gd",
+    "res://addons/addon_character_calibration/infected/collapse.gd"
+  ],
   "res://addons/addon_places/next/alder_run/site.gd": [
     "res://addons/addon_places/runtime/recipe.gd"
   ],
@@ -98,16 +137,31 @@
     "res://addons/characters/runtime/assets/Zombie.alert.res",
     "res://addons/characters/runtime/zombie_sleeper.gd"
   ],
+  "res://addons/characters/runtime/zombie_a.gd": [
+    "res://addons/characters/runtime/zombie.gd",
+    "res://addons/characters/runtime/assets/ZombieA.res",
+    "res://addons/characters/runtime/zombie_a_rig.gd"
+  ],
+  "res://addons/characters/runtime/zombie_a_rig.gd": [
+    "res://addons/addon_character_calibration/anatomy/humanoid_57.gd",
+    "res://addons/addon_character_calibration/infected/driver.gd"
+  ],
   "res://addons/characters/runtime/zombie_population.gd": [
+    "res://addons/characters/runtime/zombie_style.gd",
     "res://addons/characters/runtime/zombie.gd"
   ],
   "res://addons/characters/runtime/zombie_render_mesh.gd": [],
   "res://addons/characters/runtime/zombie_sleeper.gd": [
     "res://addons/characters/runtime/assets/Zombie.sleepers.res"
   ],
+  "res://addons/characters/runtime/zombie_style.gd": [
+    "res://addons/characters/runtime/zombie_a.gd",
+    "res://addons/characters/runtime/zombie.gd"
+  ],
   "res://addons/characters/runtime/zombie_target.gd": [],
   "res://addons/characters/runtime/zombie_world.gd": [
     "res://addons/characters/runtime/zombie.gd",
+    "res://addons/characters/runtime/zombie_style.gd",
     "res://addons/characters/runtime/zombie_population.gd"
   ],
   "res://addons/characters/wearables/clothing.gd": [
@@ -224,10 +278,10 @@
     "res://addons/player_runtime/catalog_packs.gd"
   ],
   "res://addons/player_runtime/developer_spawn.gd": [
+    "res://addons/characters/runtime/zombie_style.gd",
     "res://addons/player_runtime/text_input_focus.gd",
     "res://addons/player_runtime/item_icons.gd",
-    "res://addons/player_runtime/catalog_packs.gd",
-    "res://addons/characters/runtime/zombie.gd"
+    "res://addons/player_runtime/catalog_packs.gd"
   ],
   "res://addons/player_runtime/durability_catalog.gd": [
     "res://addons/structures/pack_registry.gd"

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
+const ZombieStyles=preload("res://addons/characters/runtime/zombie_style.gd")
 const TextInputFocus=preload("res://addons/player_runtime/text_input_focus.gd")
 const ItemIcons=preload("res://addons/player_runtime/item_icons.gd")
 const PackNavigation=preload("res://addons/player_runtime/catalog_packs.gd")
@@ -43,9 +44,12 @@ func build(host:Node,session:CanvasLayer,parent:VBoxContainer)->void:
 	summary=menu.label(parent,"")
 	var results:VBoxContainer=pack_selector.create_results()
 	grid=GridContainer.new();grid.columns=3;grid.add_theme_constant_override("h_separation",10);grid.add_theme_constant_override("v_separation",10);results.add_child(grid)
-	catalog["zombie"]={"name":"Zombie","category":2,"source":"creature","pack":"terraforest.actors"}
-	entries["zombie"]=_tile("Zombie","Creature",_fallback_icon("zombie"),spawn_zombie)
-	entries.zombie.tooltip_text="Spawn one zombie on clear nearby ground. The active population limit still applies."
+	catalog["zombie"]={"name":"Zombie A","category":2,"source":"creature","pack":"terraforest.actors"}
+	catalog["zombie_r4"]={"name":"Zombie R4","category":2,"source":"creature legacy deprecated","pack":"terraforest.actors"}
+	entries["zombie"]=_tile("Zombie A","World default",_fallback_icon("zombie"),spawn_zombie)
+	entries["zombie_r4"]=_tile("Zombie R4","Legacy",_fallback_icon("zombie"),spawn_zombie.bind("zombie_r4"))
+	entries.zombie.tooltip_text="Spawn Zombie A, the default world resident."
+	entries.zombie_r4.tooltip_text="Spawn the deprecated R4 model with its original movement and reactions."
 	empty=menu.label(results,"No matching spawns. Clear the search or choose another category.")
 	status=menu.label(parent,"")
 	_hint=menu.label(parent,"")
@@ -81,7 +85,7 @@ func _refresh_vehicles()->void:
 		catalog[kind]={"name":definition.name,"category":1,"source":definition.get("module",""),"pack":definition.get("module","builtin")}
 		if not entries.has(kind):entries[kind]=_tile(definition.name,"Vehicle",_vehicle_icon(kind,definition),spawn_vehicle.bind(kind))
 		else:entries[kind].icon=_vehicle_icon(kind,definition)
-		grid.move_child(entries[kind],kinds.find(kind)+1)
+		grid.move_child(entries[kind],kinds.find(kind)+2)
 	for child:Node in diagnostics.get_children():diagnostics.remove_child(child);child.queue_free()
 	for problem:String in game.world_vehicle.packs.errors:menu.label(diagnostics,problem)
 	for problem:Dictionary in game.world_vehicle.packs.registry.diagnostics:menu.label(diagnostics,str(problem.get("path",problem.get("module","content")))+": "+str(problem.get("reason","Unavailable")))
@@ -151,13 +155,13 @@ func spawn_vehicle(kind:String="")->void:
 	var message:String=game.world_vehicle.spawn_requested(game,kind)
 	if game.world_vehicle.last_spawn_identity==0:menu.show_page("Dev Spawner");menu.message.text=message;status.text=message
 	game._show_lake_notice(message)
-func spawn_zombie()->void:
-	if game.motion_driver!=null:_request_shared("zombie");return
-	var message:=_place_zombie(game.player,-game.player.global_basis.z)
+func spawn_zombie(kind:="zombie")->void:
+	if game.motion_driver!=null:_request_shared(kind);return
+	var message:=_place_zombie(game.player,-game.player.global_basis.z,kind)
 	menu.message.text=message
 	status.text=message
 
-func _place_zombie(actor:CharacterBody3D,forward:Vector3)->String:
+func _place_zombie(actor:CharacterBody3D,forward:Vector3,kind:="zombie")->String:
 	last_spawn=null
 	if game.loading_active or game.shutdown_requested or game.terrain.pending_edit or game.world_vehicle.driving:
 		return "Spawn on foot after the current world edit or loading finishes."
@@ -185,11 +189,12 @@ func _place_zombie(actor:CharacterBody3D,forward:Vector3)->String:
 		return "World population storage is unavailable."
 	if population.store.statistics().slots>=2756:return "This world has reached its 256 additional developer-zombie limit."
 	var was_enabled:bool=host.enabled;host.enabled=true
-	var zombie:CharacterBody3D=host.spawn_at(point,false,true)
+	var zombie:CharacterBody3D=host.spawn_at(point,false,true,0,0,false,kind=="zombie_r4")
 	if zombie==null:host.enabled=was_enabled;return "Zombie placement changed. Try again on clear ground."
 	var identity:int=population.store.add_resident(zombie.global_position,zombie.global_rotation.y,zombie.anatomy.capture_vitals())
 	if identity==0:
 		host._retire(host.residents.find(zombie));host.enabled=was_enabled;return "Could not save the new zombie. No entity was kept."
+	if kind=="zombie_r4":population.styles.set_legacy(identity)
 	zombie.set_meta("world_zombie_id",identity);zombie.died.connect(func():population.sync(zombie))
 	zombie.set_simulation_available(false);zombie.set_behavior(false)
 	game.player.collision_mask|=host.CHARACTER_LAYER;game.terrain.changed_since_save=true
@@ -200,8 +205,8 @@ func authority_spawn(state:Dictionary,kind:String,session:RefCounted)->Dictionar
 	if not session.social.is_admin(state.principal) or session.mode!="hosting":return {"ok":false,"reason":"Server admin required"}
 	if not session.spawn_capacity_available():return {"ok":false,"reason":"Shared spawn limit reached"}
 	if game.loading_active or game.shutdown_requested or game.terrain.pending_edit:return {"ok":false,"reason":"Wait for the current edit or load to finish"}
-	if kind=="zombie":
-		var message:=_place_zombie(state.body,state.direction)
+	if kind in ["zombie","zombie_r4"]:
+		var message:=_place_zombie(state.body,state.direction,kind)
 		if not is_instance_valid(last_spawn):return {"ok":false,"reason":message}
 		session.publish_spawn("z%d"%last_spawn.get_meta("world_zombie_id"),kind,last_spawn.global_transform)
 		return {"ok":true,"reason":"Zombie spawned nearby"}
@@ -257,8 +262,9 @@ func present_spawn(key:String,kind:String,pose:Transform3D)->void:
 	var ticket:=RefCounted.new()
 	_requests[key]=ticket
 	var model:Node3D
-	if kind=="zombie":
-		model=preload("res://addons/characters/runtime/zombie.gd").DEFAULT_MODEL.instantiate()
+	if kind in ["zombie","zombie_r4"]:
+		model=ZombieStyles.model(kind==ZombieStyles.LEGACY_KIND)
+		model.set_meta("zombie_kind",kind)
 		model.process_mode=Node.PROCESS_MODE_DISABLED
 		game.add_child(model)
 		model.global_transform=pose

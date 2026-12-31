@@ -1,0 +1,18 @@
+TerraForest Zombie A world character
+SPDX-License-Identifier: CC0-1.0
+
+To the extent possible under law, the contributors dedicate the original
+character and motion data in ZombieA.res to the public domain under CC0-1.0.
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+Source material from TerraForest's addon_character_calibration
+  anatomy/presentation.res via anatomy/survivor_package.gd and anatomy/humanoid_57.gd
+  See anatomy/presentation.LICENSE.txt for the fitted Survivor source.
+  infected/civilian.gd and infected/infected_a.gd
+  infected/struggle.gd, actions.gd, pressure.gd, injury.gd and collapse.gd
+  infected/portrait.gdshader, fabric.gdshader, hands.gdshader and clouded.gdshader
+
+See addons/addon_character_calibration/RIGHTS.md. Original embedded shader
+code and tools/bake_zombie_a.gd and tools/zombie_a_motion.gd use 0BSD.
+No R4 skin, mesh or animation curves are included. Sleep and wake tracks
+use the existing world action names and durations for snapshot compatibility.

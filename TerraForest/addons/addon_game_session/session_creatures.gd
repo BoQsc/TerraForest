@@ -21,8 +21,9 @@ var _scan_time:=0.0
 var _scan_index:=0
 var _profiles:WeakRef
 const RETURN_SPAWN:="_tf_return_spawn"
-const Zombie=preload("res://addons/characters/runtime/zombie.gd")
-const GAITS=["Zombie_Walk_Drag_Right","Zombie_Alert_Walk"]
+const ZombieStyles=preload("res://addons/characters/runtime/zombie_style.gd")
+const Zombie=ZombieStyles.Legacy
+const GAITS=["Zombie_Walk_Drag_Right","Zombie_Alert_Walk","Zombie_Limp_L","Zombie_Limp_R"]
 const BODY_BYTES:=14+15*14
 const LOOT_RANGE:=48.0
 
@@ -182,7 +183,8 @@ func body_pose(zombie:Node3D,point:Vector3)->PackedByteArray:
 		for axis in 3:bytes.encode_half(offset+axis*2,pose.origin[axis]-point[axis])
 		bytes.encode_half(offset+6,q.x);bytes.encode_half(offset+8,q.y)
 		bytes.encode_half(offset+10,q.z);bytes.encode_half(offset+12,q.w)
-	bytes.encode_u16(12,hidden)
+	# The high bit selects Humanoid57. Existing unmarked poses are R4.
+	bytes.encode_u16(12,hidden|(0x8000 if zombie.revision_id==ZombieStyles.Current.REVISION else 0))
 	return bytes
 
 func publish_bodies()->void:
@@ -237,7 +239,8 @@ func receive_body(fields:Array)->void:
 		return
 	if bytes.size()!=BODY_BYTES:return
 	var point:=Vector3(bytes.decode_float(0),bytes.decode_float(4),bytes.decode_float(8))
-	var hidden:=bytes.decode_u16(12)
+	var civilian:=(bytes.decode_u16(12)&0x8000)!=0
+	var hidden:=bytes.decode_u16(12)&0x7fff
 	if not point.is_finite() or point.length_squared()>1e12 or hidden&0xc001:return
 	var parts:=Zombie.PARTS.keys()
 	var bones:Dictionary={}
@@ -251,7 +254,7 @@ func receive_body(fields:Array)->void:
 		bones[bone]=Transform3D(Basis(q.normalized()),point+local)
 	if not is_instance_valid(model):
 		if loot.remote_bodies.size()>=12:return
-		model=Zombie.DEFAULT_MODEL.instantiate()
+		model=ZombieStyles.model(not civilian)
 		model.process_mode=Node.PROCESS_MODE_DISABLED
 		loot.add_child(model);loot.remote_bodies[id]=model
 		for mesh:MeshInstance3D in model.find_children("Z_Cap_*","MeshInstance3D",true,false):mesh.hide()
@@ -321,7 +324,8 @@ func snapshot()->PackedByteArray:
 		bytes.encode_s64(base,id)
 		bytes.encode_float(base+8,pos.x);bytes.encode_float(base+12,pos.y);bytes.encode_float(base+16,pos.z)
 		bytes.encode_float(base+20,zombie.global_rotation.y)
-		bytes[base+24]=clip.size()
+		# CLIP_BYTES is 44. Preserve the stride and all timing fields.
+		bytes[base+24]=clip.size()|(128 if zombie.revision_id==ZombieStyles.Current.REVISION else 0)
 		for i in clip.size():bytes[base+25+i]=clip[i]
 		# Wake animations are clearance-driven and may stop or reverse. Use
 		# two unused padding bytes for the host cursor, keeping the old stride.
@@ -347,13 +351,14 @@ func receive(bytes:PackedByteArray)->void:
 		var base:=1+i*STRIDE
 		var id:=bytes.decode_s64(base)
 		var pose:=Transform3D(Basis(Vector3.UP,bytes.decode_float(base+20)),Vector3(bytes.decode_float(base+8),bytes.decode_float(base+12),bytes.decode_float(base+16)))
-		var size:=bytes[base+24]
+		var kind:=ZombieStyles.DEFAULT_KIND if bytes[base+24]&128 else ZombieStyles.LEGACY_KIND
+		var size:=bytes[base+24]&127
 		if size>CLIP_BYTES or id<=0 or not pose.is_finite():return
 		var clip:=bytes.slice(base+25,base+25+size).get_string_from_utf8()
 		var wake_ms:=0
 		if size<=CLIP_BYTES-2 and clip.begins_with("Zombie_Wake_") and SleepClips.has_animation(clip):
 			wake_ms=bytes.decode_u16(base+STRIDE-2)
-		next["z%d"%id]={"pose":pose,"clip":clip if not clip.is_empty() else "Zombie_Idle","wake_ms":wake_ms}
+		next["z%d"%id]={"kind":kind,"pose":pose,"clip":clip if not clip.is_empty() else "Zombie_Idle","wake_ms":wake_ms}
 		if clip in GAITS and bytes.decode_u16(base+STRIDE-2)>0:
 			var speed:=bytes.decode_half(base+STRIDE-4)
 			if not is_finite(speed) or speed<0 or speed>16:return
@@ -373,7 +378,9 @@ func present(delta:float)->void:
 	var spawner:RefCounted=game.session_menu.spawner
 	for key:String in _views:
 		var row:Dictionary=_views[key]
-		if not is_instance_valid(spawner._replicas.get(key)):spawner.present_spawn(key,"zombie",row.pose)
+		var current:Node3D=spawner._replicas.get(key)
+		if is_instance_valid(current) and current.get_meta("zombie_kind","")!=row.kind:spawner.forget_replica(key)
+		if not is_instance_valid(spawner._replicas.get(key)):spawner.present_spawn(key,row.kind,row.pose)
 		var model:Node3D=spawner._replicas.get(key)
 		if not is_instance_valid(model):continue
 		model.global_transform=model.global_transform.interpolate_with(row.pose,1.0-exp(-delta*18))
@@ -385,7 +392,7 @@ func present(delta:float)->void:
 			var posture:=SleepClips.has_animation(row.clip)
 			if posture and not animation.has_animation_library("sleepers"):
 				animation.add_animation_library("sleepers",SleepClips)
-			if row.clip in GAITS and not animation.has_animation_library("drag_walk"):
+			if row.kind=="zombie_r4" and row.clip in GAITS and not animation.has_animation_library("drag_walk"):
 				animation.add_animation_library("drag_walk",Zombie.DRAG_WALK)
 				animation.add_animation_library("alert_walk",Zombie.ALERT_WALK)
 			for name:String in animation.get_animation_list():
