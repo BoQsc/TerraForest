@@ -6,6 +6,7 @@ from pathlib import Path
 import stat
 import sys
 import re
+from types import MappingProxyType
 from cleanup_generation_copies import lease
 
 from resource_limits import require_free_space
@@ -14,8 +15,38 @@ from storage_scan_session import current_session
 
 ROOT = Path(__file__).resolve().parents[1]
 GIB = 1024**3
-LIMITS = {'reports': 4*GIB, 'scratch': 2*GIB, 'archive': ARCHIVE_BUDGET,
-          'compiler_cache': 4*GIB, 'import_cache': 2*GIB, 'owned_worlds': 3*GIB}
+POLICY = MappingProxyType({'reports': 4*GIB, 'scratch': 2*GIB, 'archive': ARCHIVE_BUDGET,
+                           'compiler_cache': 4*GIB, 'import_cache': 2*GIB, 'owned_worlds': 3*GIB})
+# Compatibility for older launchers that build custom limits or mutate LIMITS.
+# Their historical allowances cannot change the shared policy.
+LIMITS = dict(POLICY)
+POOL = ('reports', 'scratch', 'archive')
+POOL_BYTES = sum(POLICY[k] for k in POOL)
+TOTAL_BYTES = sum(POLICY.values())
+TEMPORARY_BYTES = 2 * GIB
+HIGH = 85
+LOW = 75
+
+
+def capacity(current, reserved=None):
+    reserved = reserved or {}
+    projected = {k: current[k] + reserved.get(k, 0) for k in POLICY}
+    used = sum(projected[k] for k in POOL)
+    return dict(pool_bytes=used, pool_limit=POOL_BYTES, pool_remaining=POOL_BYTES-used,
+                total_bytes=sum(projected.values()), total_limit=TOTAL_BYTES,
+                temporary_reserved=reserved.get('scratch', 0), temporary_limit=TEMPORARY_BYTES,
+                maintenance_due=100*used >= HIGH*POOL_BYTES, target_bytes=LOW*POOL_BYTES//100)
+
+
+class BudgetExceeded(OSError):
+    """A forecast would cross a hard project limit."""
+
+    def __init__(self, excess):
+        self.excess = excess
+        super().__init__('Development output budget reached. Run py -3 -B tools/storage_upkeep.py --apply '
+                         'while idle, reuse existing outputs or narrow the check. ' + json.dumps(excess))
+
+
 OWNED_SLOT = re.compile(r'(?:combined_stage_[0-9a-f]{32}|StartupBench_(?:FPS_[0-9T]+|[0-9a-f]{16,32})|(?:Metropolis|Island|Quests|Expedition|Parking|CoalMine|Reinforced|Exploration|HouseLights|SleeperHomes|Survival)_1703_[0-9a-f]{8}|(?:TraderRide|ClothingLoot|TraderClothes)_[0-9a-f]{12}|LauncherUI_1703_(?:Fixed|Final))\Z')
 
 
@@ -111,7 +142,7 @@ def usage(root, *, session=None):
     root = Path(root).absolute()
     if session:
         session.begin()
-    total = dict.fromkeys(LIMITS, 0)
+    total = dict.fromkeys(POLICY, 0)
     total['owned_worlds'] = owned_world_bytes(root)
     for name in ('reports', '.build', '.godot'):
         base = root/name
@@ -141,11 +172,29 @@ def usage(root, *, session=None):
     return total
 
 
-def admit(root=ROOT, report_bytes=256*2**20, scratch_bytes=0, limits=None, world_bytes=128*2**20):
-    if report_bytes < 0 or scratch_bytes < 0 or world_bytes < 0:
-        raise ValueError('Planned output must be nonnegative')
-    limits = LIMITS if limits is None else limits
-    space = require_free_space(root, report_bytes + scratch_bytes + world_bytes)
+def admit(root=ROOT, report_bytes=256*2**20, scratch_bytes=0, limits=None, world_bytes=128*2**20,
+          *, archive_bytes=0, lifecycle=None, owner=None):
+    """Read-only forecast, or hold the forecast through the supplied ExitStack."""
+    from storage_operations import outstanding, reserve
+    if lifecycle is not None:
+        return lifecycle.enter_context(reserve(root, owner=owner, report_bytes=report_bytes,
+            scratch_bytes=scratch_bytes, world_bytes=world_bytes, archive_bytes=archive_bytes,
+            limits=limits)).receipt
+    plan = dict(reports=report_bytes, scratch=scratch_bytes, owned_worlds=world_bytes, archive=archive_bytes)
+    return forecast(root, plan, limits, outstanding(root)['reserved'])
+
+
+def forecast(root, plan, limits, reserved):
+    if any(type(n) is not int or n < 0 for n in plan.values()):
+        raise ValueError('Planned output must be nonnegative integer bytes')
+    local = limits or {}
+    hard = {k: min(n, local.get(k, n)) for k, n in POLICY.items() if k not in ('reports', 'scratch')}
+    # Smaller explicit limits remain restrictive. Old
+    # "starting total + allowance" overrides cannot raise or partition the pool.
+    for k in ('reports', 'scratch'):
+        if k in local and local[k] < POLICY[k]:
+            hard[k] = local[k]
+    space = require_free_space(root, sum(plan.values()) + sum(reserved.values()))
     if space['status'] == 'warning':
         print(f"RESOURCE_BUDGET storage warning on {Path(root).absolute().anchor} "
               f"({space['available_bytes'] / GIB:.2f} GiB free, "
@@ -154,17 +203,24 @@ def admit(root=ROOT, report_bytes=256*2**20, scratch_bytes=0, limits=None, world
               f"reserve {space['minimum_free_bytes'] / GIB:.2f} GiB). "
               "Run tools/storage_footprint.py to inspect usage.", file=sys.stderr, flush=True)
     current = usage(root, session=current_session())
-    planned = dict(current)
-    planned['reports'] += report_bytes
-    planned['scratch'] += scratch_bytes
-    planned['owned_worlds'] += world_bytes
-    excess = {k:dict(bytes=planned[k], limit=v) for k,v in limits.items() if planned[k] > v}
+    pending = {k: reserved.get(k, 0) + plan.get(k, 0) for k in POLICY}
+    projected = capacity(current, pending)
+    planned = {k: current[k] + pending[k] for k in POLICY}
+    planned.update(pool=projected['pool_bytes'], total=projected['total_bytes'],
+                   temporary=projected['temporary_reserved'])
+    hard.update(pool=POOL_BYTES, total=TOTAL_BYTES, temporary=TEMPORARY_BYTES)
+    excess = {k:dict(bytes=planned[k], limit=v) for k,v in hard.items() if planned[k] > v}
     if excess:
-        raise OSError('Development output budget reached; inspect live usage with '
-                      'py -3 -B tools/storage_registry.py before requesting more space: ' + json.dumps(excess))
-    return dict(bytes=current, limits=limits, free_space=space, planned_report_bytes=report_bytes,
-                planned_scratch_bytes=scratch_bytes, planned_world_bytes=world_bytes)
+        raise BudgetExceeded(excess)
+    return dict(bytes=current, limits={**POLICY, **hard}, free_space=space, capacity=projected,
+                reserved_bytes=reserved, planned_report_bytes=plan['reports'],
+                planned_scratch_bytes=plan['scratch'], planned_world_bytes=plan['owned_worlds'],
+                planned_archive_bytes=plan['archive'])
 
 
 if __name__ == '__main__':
-    print(json.dumps(dict(bytes=usage(ROOT),limits=LIMITS),indent=2))
+    from storage_operations import outstanding
+    current = usage(ROOT)
+    active = outstanding(ROOT)
+    print(json.dumps(dict(bytes=current, limits=LIMITS, capacity=capacity(current, active['reserved']),
+                          operations=active), indent=2))

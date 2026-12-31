@@ -8,8 +8,9 @@ see [Restoring and retiring test evidence](EVIDENCE_RELEASES.md).
 
 ## Live development storage registry
 
-Before requesting more space, check which budget is short and how much
-that same budget could recover. Run the [registry](../tools/storage_registry.py)
+Use the [standing storage policy](DEVELOPMENT_RETENTION.md). Check the shared
+pool including reservations, the independent hard caps and the affected
+volume. Run the [registry](../tools/storage_registry.py)
 from `TerraForest`. Each pass reads the current files and pins. It keeps no
 database, writes no report, and never starts Godot or deletes files.
 
@@ -33,7 +34,11 @@ recovered can differ because of compression and filesystem allocation.
 | Waiting | The first expiry is conditional on unchanged files. New writes reset the age. |
 | Archive first | The slower pass consults the capture, player log and performance trace selectors. Only successful runs qualify here. Verify archival and restoration before retiring loose bytes. |
 | Temporary, recent or review | Investigate the owner. Even an old pending write, scratch fixture or unpinned capture can be in use or required evidence. |
-| Protected or pinned | Preserve world files, receipts, locks, archive contents and pinned subtrees. Release pins only through the review owner. |
+| Protected or pinned | Preserve world files, receipts, locks, archive contents and pinned subtrees. Release pins only through the review owner. JSON lists review dates, overdue pins and legacy pins. |
+
+Use `py -3 -B tools/storage_upkeep.py` for a dry run and append `--apply`
+for verified local upkeep. Ordinary reservations and this local maintenance
+have standing authorization. Do not copy older study allowances into launchers.
 
 `--verify` can take several minutes. It checks paths, sizes, modification
 times and inherited pins again after selection. A scan is an observation
@@ -44,6 +49,9 @@ Registered test worlds contribute only a total. Player saves stay outside
 the registry. See [maintenance and recovery](EVIDENCE_RELEASES.md).
 
 ## Earlier free-space incident
+
+The remaining measurements and category rules below describe the earlier
+incident. The current report and scratch figures are targets within a shared pool.
 
 **Keep the reserve, show pressure earlier and use the smallest test
 that answers the question.** A [blocked renderer check](../reports/checks/20261215T122047584332Z/run.json)

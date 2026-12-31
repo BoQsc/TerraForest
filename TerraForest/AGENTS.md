@@ -28,6 +28,26 @@ Use `godot_process.run` or `godot_process.start` for custom Python tools and
 `py -3 -B tools/test_godot_launch_policy.py` after changing launch paths.
 See [mouse capture checks](issues/mouse-capture/README.md#background-checks-on-windows).
 
+## Development storage
+
+Follow [Development artifact retention](docs/DEVELOPMENT_RETENTION.md).
+Routine storage reservations and receipt-verified local cleanup are authorized
+without individual approval. The shared reports, scratch and archive pool is
+16,832 MiB with at most 2,048 MiB of concurrent scratch reservations inside it.
+Keep the archive, cache, test-world and free-space ceilings in force.
+
+Use the protected runner or hold `storage_operations.reserve` through the
+entire write, including failure and cancellation. Reuse fixtures by hash.
+Stage disposable input with `op.stage`. Keep two ordinary ready results per
+family and verify recovery before retiring older evidence. Give pins an owner,
+purpose, review date and release condition. Check the receipt on exit.
+
+Inspect `py -3 -B tools/storage_registry.py` and use
+`py -3 -B tools/storage_upkeep.py --apply` while idle. Recheck storage and
+try an equivalent smaller verification before escalating an actual hard
+limit or a blocked ownership decision. Never add a one-off allowance.
+Unfinished cleanup stays visible until reconciled.
+
 ## Gameplay frame stability
 
 **Compare system cost with deterministic inputs first.** Follow the

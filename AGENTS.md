@@ -106,17 +106,25 @@ its focused-commit, identity-file and verification rules.
 
 ## Generated storage
 
+- Agents have standing authorization for bounded development work and verified
+  local cleanup under [the storage policy](TerraForest/docs/DEVELOPMENT_RETENTION.md).
+  Proceed without requesting individual allowances. Do not add a per-study
+  budget exception, reset a starting total or bypass the shared reservation.
 - Use the existing main checkout for routine work. A test label is not a reason
   to create a worktree, source copy, full export or new saved world.
-- Follow `TerraForest/docs/DEVELOPMENT_RETENTION.md`. Developer captures and
-  isolated builds must pass `tools/development_storage.py` admission before
-  allocating output, and use receipt-owned retention after the process exits.
+- Reserve planned peak growth before allocation. The protected runner does
+  this for its child. For custom work use `tools/storage_operations.reserve`
+  from TerraForest, release on all exit paths and reconcile leftovers before
+  finishing. Report any pending cleanup with its owner and receipt.
 - New launchers must declare planned output and an archival lifecycle. Reuse a
   fixture/build by hash when it is unchanged; keep at most two ordinary ready
   copies per test family unless a documented `.retain`/`RETAIN_READY` pin applies.
-- Never silently raise a storage budget or evict saves/regression evidence to
-  run another test. Restore archived evidence into a new inspection directory
-  when needed; a cold archived artifact is not a missing or discarded result.
+- On pressure, reuse verified inputs, run idle `py -3 -B tools/storage_upkeep.py
+  --apply` from TerraForest, remeasure and choose a smaller equivalent check.
+  Wait for active reservations when appropriate. Escalate only if a hard limit
+  must change, protected evidence needs a decision or ownership remains unclear
+  and blocks required work. Never evict saves, pins, unknown files or evidence.
+  Restore cold evidence into a new inspection directory when needed.
 - Keep tool responses compact: report summaries and artifact paths instead of
   dumping whole traces, inventories, embedded image data or long logs into chat.
   Preserve full evidence in the bounded artifact lifecycle.

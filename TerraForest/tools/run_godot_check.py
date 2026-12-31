@@ -4,6 +4,7 @@
 This is cache isolation, not a filesystem sandbox. Tests must still protect saves.
 """
 import argparse
+from contextlib import ExitStack
 import datetime
 import hashlib
 import json
@@ -1526,15 +1527,15 @@ def execute(command, folder, timeout, required_text, cancel_requested=None, requ
     from runtime_slot import RuntimeSlot
     slot = RuntimeSlot(ROOT, exclusive="res://tests/walking_performance.gd" in command or "--lab-exclusive-runtime" in command or "--benchmark-complete-load" in command or "--startup-pipeline-probe" in command, continuous="--lab-runtime-watch" in command)
     try:
-        with slot:
-            result = _execute_in_slot(command, folder, timeout, required_text, cancel_requested, require_resource_budget, isolated_render, process_observer, pre_launch, slot.launch)
+        with slot, ExitStack() as storage:
+            result = _execute_in_slot(command, folder, timeout, required_text, cancel_requested, require_resource_budget, isolated_render, process_observer, pre_launch, slot.launch, storage)
     except OSError as error:
         result = dict(timed_out=False, launch_error=str(error), cancelled=False, exit_code=None, passed=False)
     result['runtime_slot'] = slot.stats
     return result
 
 
-def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=None, require_resource_budget=False, isolated_render=False, process_observer=None, pre_launch=None, launch=None):
+def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=None, require_resource_budget=False, isolated_render=False, process_observer=None, pre_launch=None, launch=None, storage=None):
     started = time.monotonic()
     result = {"timed_out": False, "launch_error": None, "cancelled": False,
               "isolated_render": isolated_render}
@@ -1647,8 +1648,8 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     review = places_review_storage.request(command)
                     if not review or review["report"] != folder:
                         raise ValueError("Invalid Places integration request")
-                    world_bytes = review["world_bytes"]
-                    extra["scratch_bytes"] = review["scratch_bytes"]
+                    extra = places_review_storage.reservation(review)
+                    world_bytes = extra.pop("world_bytes")
                 if "res://tests/infected_civilian.gd" in command:
                     if not infected_civilian_check(command):
                         raise ValueError("Infected civilian requires one isolated temporary mode")
@@ -1695,7 +1696,9 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     raise ValueError("Third-person actions require their isolated study review alone")
                 if any(flag in command for flag in ("--arm-review", "--knee-review", "--motion-review", "--anatomy-review", "--hands-05b", "--crouch-study", "--third-actions")):
                     extra["scratch_bytes"] = extra.get("scratch_bytes", 0) + arm_studio_bytes(command)
-                result['development_storage'] = admit(ROOT, report_bytes=planned_report_bytes(command), world_bytes=world_bytes, limits=loading_experiment_limits(command), **extra)
+                result['development_storage'] = admit(
+                    ROOT, report_bytes=extra.pop("report_bytes", planned_report_bytes(command)), world_bytes=world_bytes,
+                    limits=loading_experiment_limits(command), lifecycle=storage, owner=str(folder), **extra)
             if any(str(arg).startswith('--lab-run-id=') for arg in command) and '--lab-visual-only' not in command and '--lab-wait-idle' not in command:
                 # Admission/retention can take time. Recheck immediately before
                 # launch rather than racing a job that started during preflight.
@@ -2019,6 +2022,16 @@ def main(argv=None):
         except (OSError,ValueError) as error:
             details['package_retention']={'pending':True,'reason':str(error),'retry':'Next idle source-free package check'}
         manifest.write_text(json.dumps(details,indent=2)+'\n',encoding='utf-8')
+    operation = details["result"].get("development_storage", {}).get("operation")
+    if operation:
+        from retained_artifacts import tree_bytes
+        try:
+            ready = tree_bytes(folder)
+        except (OSError, ValueError):
+            ready = 'unmeasured'
+        print(f"STORAGE reserved={operation['reserved_bytes']} report_bytes={ready} "
+              f"temporary_removed={operation['removed_bytes']} pending={len(operation['pending'])} "
+              f"released={operation['released']}", flush=True)
     print(("PASS " if details["result"]["passed"] else "FAIL ") + str(folder), flush=True)
     return 0 if details["result"]["passed"] else 1
 

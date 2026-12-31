@@ -8,6 +8,7 @@ import re
 import stat
 import uuid
 import zlib
+from contextlib import contextmanager, nullcontext
 
 from resource_limits import require_free_space
 
@@ -99,6 +100,24 @@ class Store:
         self.budget_root = shared_roots[-1] if shared_roots else self.path
         self.bytes = tree_bytes(self.budget_root)
         self.verified = set()
+        self._batch = None
+
+    @contextmanager
+    def batch(self, sizes, count):
+        """Bound a set of small local manifests under one uninterrupted writer lease."""
+        if self._batch is not None or self.budget_root.parts[-2:] != ('reports', 'retained_artifacts'):
+            raise ValueError('Expected a single shared-store writer')
+        from storage_operations import reserve
+        encoded, chunks = archive_bound(sizes)
+        metadata = 8192*count + 2048*len(sizes) + chunks*96
+        with reserve(self.budget_root.parents[1], owner='archive/rotation',
+                     archive_bytes=encoded, report_bytes=metadata):
+            self.bytes = tree_bytes(self.budget_root)
+            self._batch = (encoded, metadata)
+            try:
+                yield
+            finally:
+                self._batch = None
 
     def get(self, key):
         if not isinstance(key, str) or not HEX.fullmatch(key):
@@ -202,6 +221,12 @@ def verify(record, store):
     return total
 
 
+def archive_bound(sizes):
+    # zlib compressBound with a rounding margin per independent chunk.
+    chunks = sum((n + CHUNK_BYTES-1)//CHUNK_BYTES for n in sizes)
+    return sum(sizes) + sum(sizes)//1000 + chunks*32, chunks
+
+
 def archive(root, members, manifest, store, provenance):
     root, manifest = Path(root).absolute(), Path(manifest).absolute()
     ordinary_ancestors(root)
@@ -209,7 +234,8 @@ def archive(root, members, manifest, store, provenance):
     ordinary(root)
     # A store may have been constructed before waiting for writer ownership.
     # Refresh once per archive, after that wait, rather than trusting stale usage.
-    store.bytes = tree_bytes(store.budget_root)
+    if store._batch is None:
+        store.bytes = tree_bytes(store.budget_root)
     if manifest.exists():
         record = load_manifest(manifest)
         if record['source_root'] != str(root) or record['provenance'] != provenance:
@@ -230,12 +256,42 @@ def archive(root, members, manifest, store, provenance):
                     files.add(confined(Path(folder) / name, root))
     record = dict(schema=1, chunk_bytes=CHUNK_BYTES, source_root=str(root), provenance=provenance,
                   directories=sorted(p.relative_to(root).as_posix() for p in directories), files=[])
+    # Account for the peak while the complete loose input still exists.
+    # Keep private stores and restores independent of development admission.
+    reservation = nullcontext()
+    bound = None
+    if store.budget_root.parts[-2:] == ('reports', 'retained_artifacts'):
+        from storage_operations import reserve
+        encoded, chunks = archive_bound([identity(p)[2] for p in files])
+        metadata = (len(json.dumps(record, indent=2).encode()) + 1024 + chunks*96
+                    + sum(256 + len(json.dumps(p.relative_to(root).as_posix())) for p in files))
+        charged = manifest.is_relative_to(store.budget_root)
+        if store._batch is None:
+            reservation = reserve(store.budget_root.parents[1], owner='archive/' + manifest.name,
+                                  archive_bytes=encoded + (metadata if charged else 0),
+                                  report_bytes=0 if charged else metadata)
+        else:
+            available, receipts = store._batch
+            if charged or encoded > available or metadata > receipts:
+                raise OSError('Archive batch exceeds its reservation')
+            store._batch = available-encoded, receipts-metadata
+        bound = (store.bytes + encoded, metadata)
+    with reservation:
+        return _publish_archive(root, files, manifest, store, record, bound)
+
+
+def _publish_archive(root, files, manifest, store, record, bound):
     for path in sorted(files):
         before = identity(path)
         checksum, chunks = hashlib.sha256(), []
         with path.open('rb') as source:
             while data := source.read(CHUNK_BYTES):
                 checksum.update(data)
+                if bound and store.bytes + len(data) + len(data)//1000 + 32 > bound[0]:
+                    # Previously stored chunks consume no additional budget.
+                    key = hashlib.sha256(data).hexdigest()
+                    if not (store.path / key[:2] / (key + '.z')).exists():
+                        raise OSError('Archive input grew beyond its reservation')
                 chunks.append(store.put(data))
         if identity(path) != before:
             raise ValueError('Source changed while archiving: ' + str(path))
@@ -244,6 +300,8 @@ def archive(root, members, manifest, store, provenance):
     verify(record, store)
     # Publish only after a complete reconstruction/hash check. No source removed yet.
     payload = json.dumps(record, indent=2).encode('utf-8')
+    if bound and len(payload) > bound[1]:
+        raise OSError('Manifest grew beyond its reservation')
     charged = manifest.is_relative_to(store.budget_root)
     if charged and store.bytes + len(payload) > store.budget:
         raise OSError('Retained archive budget reached by manifest; evidence preserved')

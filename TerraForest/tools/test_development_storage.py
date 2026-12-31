@@ -12,7 +12,10 @@ class DevelopmentStorageTests(unittest.TestCase):
     def test_projected_free_space_warns_without_blocking_or_polluting_stdout(self):
         gib = 2**30
         limits = dict.fromkeys(LIMITS, 20 * gib)
-        planned = dict(report_bytes=1, scratch_bytes=2, world_bytes=gib-3, limits=limits)
+        # A concurrent real checkout reservation changes the projected free space.
+        tree = tempfile.TemporaryDirectory()
+        self.addCleanup(tree.cleanup)
+        planned = dict(root=Path(tree.name), report_bytes=1, scratch_bytes=2, world_bytes=gib-3, limits=limits)
         with patch('resource_limits.shutil.disk_usage') as disk, patch('development_storage.usage',
                 return_value=dict.fromkeys(LIMITS, 0)), patch('sys.stderr') as err, patch('sys.stdout') as out:
             disk.return_value.free = 11 * gib
@@ -54,7 +57,8 @@ class DevelopmentStorageTests(unittest.TestCase):
     def test_launch_input_recheck_can_refuse_before_process_exists(self):
         from run_godot_check import execute
         with tempfile.TemporaryDirectory() as temporary:
-            with patch('run_godot_check.require_free_space'), patch('run_godot_check.admit',return_value={}), patch('run_godot_check.godot_process.start') as launch:
+            (Path(temporary)/'reports').mkdir()
+            with patch('run_godot_check.ROOT',Path(temporary)), patch('run_godot_check.require_free_space'), patch('run_godot_check.admit',return_value={}), patch('run_godot_check.godot_process.start') as launch:
                 def changed():raise OSError('Loading inputs changed during preflight')
                 result=execute(['fake-godot.exe'],Path(temporary),3,'DONE',pre_launch=changed)
             launch.assert_not_called()
@@ -87,7 +91,8 @@ class DevelopmentStorageTests(unittest.TestCase):
     def test_shared_runner_never_launches_when_admission_fails(self):
         from run_godot_check import execute
         with tempfile.TemporaryDirectory() as temporary:
-            with patch('run_godot_check.require_free_space'), patch('run_godot_check.admit',side_effect=OSError('Development output budget reached')), patch('run_godot_check.godot_process.start') as launch:
+            (Path(temporary)/'reports').mkdir()
+            with patch('run_godot_check.ROOT',Path(temporary)), patch('run_godot_check.require_free_space'), patch('run_godot_check.admit',side_effect=OSError('Development output budget reached')), patch('run_godot_check.godot_process.start') as launch:
                 result=execute(['fake-godot.exe'],Path(temporary),3,'DONE')
             launch.assert_not_called()
             self.assertFalse(result['passed'])

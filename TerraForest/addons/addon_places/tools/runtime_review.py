@@ -18,6 +18,7 @@ import review_inputs
 import stage_runtime as native
 from bootstrap_native import digest
 from development_storage import admit
+from storage_registry import pin_data
 import places_review_storage as storage
 from retained_artifacts import ordinary_ancestors
 from run_godot_check import command_for, execute, parse_args
@@ -478,8 +479,7 @@ def execute_review(args, *, replay_conditions=None):
             if time.monotonic() > deadline:
                 raise OSError("Runtime already in use, no new process launched")
             time.sleep(.5)
-        with storage.allowance(spec["id"], args.mode, connection_views=args.connection_views):
-            return launch(args, spec, home, prior, replay_conditions=replay_conditions)
+        return launch(args, spec, home, prior, replay_conditions=replay_conditions)
 
 
 def browser_slot(mode, profile, prior, config):
@@ -645,7 +645,7 @@ def launch(args, spec, home, prior, *, replay_conditions=None):
         if (home/"ground.preview.txt").exists():
             files.append(home/"ground.preview.txt")
     hashed = {f.relative_to(ROOT).as_posix(): digest(f) for f in set(files)}
-    gate = admit(ROOT, limits=storage.limits(), **{k:v for k,v in plan.items() if k.endswith("_bytes")})
+    gate = admit(ROOT, limits=storage.limits(), **storage.reservation(plan))
     data = dict(utc=stamp, mode=mode, identity=spec["id"], marker=spec["marker"], seed=args.seed, grove_build=args.grove_build or "",
                 planting_bake=args.planting_bake or "",
                 connection_views=args.connection_views,
@@ -691,7 +691,8 @@ def launch(args, spec, home, prior, *, replay_conditions=None):
     if not prior:
         plan["profile"].mkdir(parents=True)
         native.immutable(plan["profile"]/"owner", profile.encode())
-    native.immutable(report/".retain", b"Preserve Places lifecycle, compatibility and paired cost evidence.")
+    native.immutable(report/".retain", pin_data(spec["id"], "Places lifecycle, compatibility and paired cost evidence",
+                                             "Release after the paired checks and visual review close"))
     native.immutable(work/"owner.json", json.dumps(data).encode())
     if bindings:
         native.immutable(work/"bindings.zip", bindings)
@@ -738,7 +739,7 @@ def launch(args, spec, home, prior, *, replay_conditions=None):
         else:
             result["passed"] = False
     outputs = {p.name:digest(p) for p in report.glob("*") if p.is_file()}
-    report_limit, fixture_limit, _ = storage.ceilings()
+    report_limit, fixture_limit = budget.report_limit, budget.fixture_limit
     result["passed"] = bool(result["passed"] and result.get("private_desktop") and not result["changed"]
                             and "results.json" in outputs and used[0]+256*1024 <= report_limit
                             and used[1] <= fixture_limit and not budget.reason and result["runtime_slot"].get("qualified"))

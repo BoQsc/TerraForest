@@ -10,7 +10,8 @@ import shutil
 import stat
 import time
 
-from development_storage import LIMITS, ROOT, owned_world_bytes
+from development_storage import POLICY as LIMITS, ROOT, capacity, owned_world_bytes
+from storage_operations import outstanding, regular, DAY
 from evidence_caches import PINS, WEEK, pinned, zig
 from retained_artifacts import confined, ordinary
 from storage_footprint import project_group
@@ -37,6 +38,35 @@ CHECKS = {
 
 def utc(stamp):
     return datetime.fromtimestamp(stamp, timezone.utc).isoformat(timespec='seconds')
+
+
+def pin_data(owner, purpose, release_when, review_days=7):
+    """New pins explain how to release them. A review date never releases a pin."""
+    if not all(isinstance(s, str) and s.strip() and len(s) <= 512 for s in (owner, purpose, release_when)):
+        raise ValueError('Provide a short owner, purpose and release condition')
+    if not 1 <= review_days <= 365:
+        raise ValueError('Expected 1 to 365 days until review')
+    created = time.time()
+    return json.dumps(dict(schema=1, owner=owner, purpose=purpose, release_when=release_when,
+                           created=created, review_after=created + DAY*review_days)).encode()
+
+
+def pin_status(root, parts, now):
+    entry = dict(path='/'.join(parts), status='legacy')
+    path = root.joinpath(*parts)
+    confined(path, root)
+    if regular(path).st_size <= 32768:
+        try:
+            data = json.loads(path.read_bytes())
+            if (isinstance(data, dict) and data.get('schema') == 1
+                    and all(isinstance(data.get(k), str) and data[k].strip()
+                            for k in ('owner', 'purpose', 'release_when'))
+                    and 0 < float(data['created']) < float(data['review_after'])):
+                entry.update({k: data[k] for k in ('owner', 'purpose', 'release_when', 'created', 'review_after')})
+                entry['status'] = 'overdue' if now >= float(data['review_after']) else 'held'
+        except (ValueError, KeyError, TypeError, OverflowError):
+            pass
+    return entry
 
 
 def importance(parts, category, held, age):
@@ -96,6 +126,7 @@ def unpinned(root, path):
 def candidate(root, path, info, owner, action, **extra):
     relative = path.relative_to(root)
     return dict(path=relative.as_posix(), category=project_group(relative.parts),
+                identity=(info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns),
                 logical=info.st_size, modified=utc(info.st_mtime), owner=owner,
                 action=action, selector=CHECKS[owner], **extra)
 
@@ -129,9 +160,9 @@ def evidence_entries(root):
 
     def selected():
         for player in (False, True):
-            for folder, names in maintain_homestead_captures.candidates(root, player_logs=player):
+            for folder, names in maintain_homestead_captures.candidates(root, player_logs=player, successful_only=True):
                 yield folder, [folder / n for n in names], 'player logs' if player else 'captures'
-        for folder in maintain_performance_traces.candidates(root):
+        for folder in maintain_performance_traces.candidates(root, successful_only=True):
             yield folder, (folder / 'traces').glob('trace_*.json'), 'traces'
 
     for folder, paths, owner in selected():
@@ -147,7 +178,8 @@ def evidence_entries(root):
                 info = ordinary(path)
                 if stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
                     yield candidate(root, path, info, owner, 'archive first',
-                                    receipt=receipt.relative_to(root).as_posix()), {path: info, receipt: stamp}
+                                    receipt=receipt.relative_to(root).as_posix(),
+                                    receipt_identity=(stamp.st_dev, stamp.st_ino, stamp.st_size, stamp.st_mtime_ns)), {path: info, receipt: stamp}
 
 
 def check_links(skipped, scopes, errors):
@@ -186,6 +218,7 @@ def registry(root=ROOT, *, under=(), verify=False, now=None):
     observed = {}
     totals = dict.fromkeys(LIMITS, 0)
     groups = {}
+    pins = []
     for parts, info, held in files(root, errors, skipped):
         if parts in tracked and not held:
             observed[parts] = (info.st_size, info.st_mtime_ns)
@@ -193,6 +226,11 @@ def registry(root=ROOT, *, under=(), verify=False, now=None):
         totals[category] += info.st_size
         if parts[:len(under)] != under:
             continue
+        if parts[-1].upper() in ('.RETAIN', 'RETAIN_READY'):
+            try:
+                pins.append(pin_status(root, parts, now))
+            except (OSError, ValueError) as err:
+                errors.append(str(err))
         state = importance(parts, category, held, now - info.st_mtime)
         family = parts if state == 'temporary' else parts[:len(under) + 1 if under else 2]
         key = (family, state)
@@ -210,8 +248,10 @@ def registry(root=ROOT, *, under=(), verify=False, now=None):
         check_links(skipped, ('reports', '.godot/imported'), errors)
     check_links(skipped, ('reports/artifact_retention', '.build/zig-local-cache'), errors)
     actions = {}
+    active = dict(reserved={}, operations=[])
     if not errors:
         try:
+            active = outstanding(root)
             totals['owned_worlds'] = owned_world_bytes(root)
             for entry in cache_entries(root, now):
                 actions[entry['path']] = entry
@@ -228,6 +268,8 @@ def registry(root=ROOT, *, under=(), verify=False, now=None):
     budgets = {k: dict(used=v, limit=LIMITS[k], excess=max(0, v - LIMITS[k]), offline=quick[k])
                for k, v in totals.items()}
     return dict(started=utc(started), finished=utc(time.time()), complete=not errors, errors=errors,
+                capacity=capacity(totals, active['reserved']), operations=active['operations'],
+                pins=pins, pin_counts=dict(Counter(pin['status'] for pin in pins)),
                 skipped_links=sorted(skipped),
                 free=shutil.disk_usage(root).free, budgets=budgets, verified_selectors=verify,
                 under='/'.join(under), groups=sorted(groups.values(), key=lambda r: (-r['logical'], r['path'])),
@@ -243,7 +285,16 @@ def display(data, top):
             print(message)
         return
     print(f"Project totals in logical MiB. Player saves excluded. {len(data['skipped_links'])} links skipped.")
-    print(f"{'Budget':<18} {'Used':>10} {'Limit':>10} {'Over':>10} {'Offline candidates':>20}")
+    cap = data['capacity']
+    print(f"Shared pool {cap['pool_bytes']/MIB:.2f} / {cap['pool_limit']/MIB:.2f} MiB including reservations. "
+          f"Remaining {cap['pool_remaining']/MIB:.2f} MiB. Reports and scratch are targets.")
+    print(f"Operations {len(data['operations'])}, temporary reservations {cap['temporary_reserved']/MIB:.2f} MiB. "
+          f"Review pins {data['pin_counts']}.")
+    for row in data['operations'][:top]:
+        print(row['state'], row['owner'], row['id'])
+    for pin in [p for p in data['pins'] if p['status']=='overdue'][:top]:
+        print('Review due', pin['path'], pin['owner'], pin['release_when'])
+    print(f"{'Budget':<18} {'Used':>10} {'Target/cap':>10} {'Over':>10} {'Offline candidates':>20}")
     for name, row in data['budgets'].items():
         print(f"{name:<18} {row['used']/MIB:10.2f} {row['limit']/MIB:10.2f} "
               f"{row['excess']/MIB:10.2f} {row['offline']/MIB:20.2f}")

@@ -8,7 +8,7 @@ from maintain_performance_artifacts import ROOT, no_game_processes, owned_lease
 from retained_artifacts import Store, archive, confined, digest, retire, ordinary_ancestors
 
 
-def candidates(root=ROOT, keep=2):
+def candidates(root=ROOT, keep=2, *, successful_only=False):
     root = Path(root).resolve()
     ready = []
     for manifest in sorted((root/'reports/performance_changes').glob('*/run.json')):
@@ -16,6 +16,9 @@ def candidates(root=ROOT, keep=2):
         if not (folder/'completion.json').is_file() or (folder/'traces.archive.json').exists():
             continue
         run = json.loads(manifest.read_text(encoding='utf-8'))
+        if successful_only and (run.get('result', {}).get('passed') is not True
+                                or run['result'].get('exit_code') != 0):
+            continue
         if run.get('result', {}).get('exit_code') is None:
             continue
         command = run.get('command', [])

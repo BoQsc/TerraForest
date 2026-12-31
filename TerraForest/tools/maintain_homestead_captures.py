@@ -7,6 +7,7 @@ from pathlib import Path
 from development_storage import admit
 from maintain_performance_artifacts import ROOT, no_game_processes, owned_lease
 from retained_artifacts import Store, archive, confined, digest, retire
+from storage_operations import unpinned
 
 TERRAIN_CHECKS = {
     "generation_earthworks_startup": ("console.log", "engine.log"),
@@ -269,7 +270,7 @@ def single_check(command, result, script):
             and result.get("isolated_render") is rendered)
 
 
-def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
+def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None, *, successful_only=False):
     families = PLAYER_LOGS if player_logs else FAMILIES
     if only_family is not None:
         families = {only_family: families[only_family]}
@@ -282,6 +283,9 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
             # scan. Without its receipt this pass cannot claim any of it.
             continue
         command = run.get("command", [])
+        if successful_only and (run.get('result', {}).get('passed') is not True
+                                or run['result'].get('exit_code') != 0):
+            continue
         if run.get("result", {}).get("exit_code") is None or "--script" not in command or "--temporary" not in command:
             continue
         index = command.index("--script") + 1
@@ -418,6 +422,9 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
         run = json.loads(receipt.read_text(encoding="utf-8"))
         command = run.get("command", [])
         folder = confined(receipt.parent, root / "reports/startup_optimization")
+        if successful_only and (run.get('result', {}).get('passed') is not True
+                                or run['result'].get('exit_code') != 0):
+            continue
         if (run.get("result", {}).get("exit_code") is None or
                 "res://tests/startup_benchmark.gd" not in command or
                 "--benchmark-output=" + str(folder) not in command or
@@ -448,15 +455,19 @@ def maintain(apply=False, root=ROOT, keep_ready=2, player_logs=False, only_famil
     no_game_processes()
     with owned_lease(root / "reports/retained_artifacts/writer", root):
         store = Store(root / "reports/retained_artifacts/chunks")
-        for folder, members in selected:
-            no_game_processes()
-            if any((folder / pin).exists() for pin in (".retain", "RETAIN_READY")):
-                continue
-            kind = "completed-player-check-logs" if player_logs else "completed-object-check-captures"
-            record = archive(folder, list(members), folder / "homestead.archive.json", store,
-                             dict(kind=kind, run_sha256=digest(folder / "run.json")))
-            result["reclaimed_bytes"] += retire(record, store, folder)
-            result["manifests"].append(str(folder / "homestead.archive.json"))
+        sizes = [confined(folder/name, root).stat().st_size for folder, members in selected for name in members]
+        with store.batch(sizes, len(selected)):
+            for folder, members in selected:
+                no_game_processes()
+                if not unpinned(folder, root):
+                    continue
+                kind = "completed-player-check-logs" if player_logs else "completed-object-check-captures"
+                record = archive(folder, list(members), folder / "homestead.archive.json", store,
+                                 dict(kind=kind, run_sha256=digest(folder / "run.json")))
+                if not unpinned(folder, root):
+                    raise ValueError('Newly pinned capture retained')
+                result["reclaimed_bytes"] += retire(record, store, folder)
+                result["manifests"].append(str(folder / "homestead.archive.json"))
     return result
 
 

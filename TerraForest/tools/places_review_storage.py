@@ -1,15 +1,12 @@
 # SPDX-License-Identifier: 0BSD
 """Keep the Places integration family inside its independent storage reservation."""
-from contextlib import contextmanager
-from contextvars import ContextVar
 from pathlib import Path
 import re
-from development_storage import ROOT, LIMITS, _subtree, usage, current_session
+from development_storage import ROOT, POLICY, _subtree
 from retained_artifacts import ordinary_ancestors
 
 M = 2**20
-REPORT_LIMIT = 96*M
-FIXTURE_LIMIT = 2304*M  # Includes the approved installed island and its private reload checks.
+FIXTURE_LIMIT = 2304*M  # Historical input validation only.
 REPORTS = ROOT / "reports/places_integration"
 FIXTURES = ROOT / ".build/places_integration"
 SCRIPT = "res://tests/places_integration.gd"
@@ -30,45 +27,16 @@ def totals():
     return sizes
 
 
-# Scoped 30 December development review. Count all lifecycle growth against
-# the approved starting totals, including worlds inside private profiles.
-_DEFAULT = (REPORT_LIMIT, FIXTURE_LIMIT, 57959237+256*M)
-# One further matched woodland revision, reusing the existing profile and
-# installed libraries. The world allowance is part of the private space.
-_ALDER = (68378153+40*M, 2196743815+768*M, 57959237+203206637+288*M)
-_review = ContextVar("places_review_limits", default=_DEFAULT)
-
-
-@contextmanager
-def allowance(identity, mode, *, connection_views=False):
-    selected = identity == "place.next.alder_run" and mode in {
-        "survey", "plan", "contacts", "validate", "generate", "inspect",
-        "interact", "switch", "resume", "create", "recreate"}
-    limits = _ALDER if selected else _DEFAULT
-    # 31 December. Only the matched driveway reloads on the same island.
-    if selected and mode == "resume" and connection_views:
-        limits = (limits[0]+12*M, *limits[1:])
-    # Encounter study. Only headless memory checks and temporary generation.
-    if mode in ("encounters", "occupied") and identity in ("place.next.hollow_yew", "place.next.alder_run"):
-        limits = (111988950+12*M, 2820598530+64*M, _ALDER[2])
-    token = _review.set(limits)
-    try:
-        yield
-    finally:
-        _review.reset(token)
-
-
-def ceilings():
-    return _review.get()
-
-
 def limits():
-    current = usage(ROOT, session=current_session())
-    reports, scratch = totals()
-    report_limit, fixture_limit, worlds = ceilings()
-    return dict(LIMITS, reports=current["reports"]-reports+report_limit,
-                scratch=current["scratch"]-scratch+fixture_limit,
-                compiler_cache=4535549571+320*M, owned_worlds=worlds-profile_worlds())
+    # The private APPDATA tree is scratch. Its worlds also consume the
+    # registered-world ceiling, including earlier profiles held for review.
+    return dict(POLICY, owned_worlds=POLICY['owned_worlds']-profile_worlds())
+
+
+def reservation(plan):
+    """Include stop margins for in-flight writes, even for an in-memory check."""
+    return dict(report_bytes=plan['report_bytes']+M, scratch_bytes=plan['scratch_bytes']+40*M,
+                world_bytes=max(M, plan['world_bytes'])+24*M)
 
 
 # Planned report, scratch and temporary-world space in MiB. Worlds are inside
@@ -190,7 +158,11 @@ class LiveBudget:
     No sampling or storage work runs on the game's render thread.
     """
     def __init__(self, gate):
-        self.world_room = gate["limits"]["owned_worlds"] - gate["bytes"]["owned_worlds"] + profile_worlds()
+        reports, fixtures = totals()
+        self.report_limit = reports + gate["planned_report_bytes"]
+        self.fixture_limit = fixtures + gate["planned_scratch_bytes"]
+        room = gate["limits"]["owned_worlds"] - gate["bytes"]["owned_worlds"]
+        self.world_room = profile_worlds() + min(room, gate["planned_world_bytes"])
         self.process = None
         self.reason = ""
         self.scans = 0
@@ -204,8 +176,7 @@ class LiveBudget:
         worlds = profile_worlds()
         self.scans += 1
         self.last = dict(reports=reports, scratch=fixtures, worlds=worlds)
-        report_limit, fixture_limit, _ = ceilings()
-        room = dict(reports=report_limit-reports-M, scratch=fixture_limit-fixtures-40*M,
+        room = dict(reports=self.report_limit-reports-M, scratch=self.fixture_limit-fixtures-40*M,
                     worlds=self.world_room-worlds-24*M)
         closest = min(room, key=room.get)
         if room[closest] <= 0:

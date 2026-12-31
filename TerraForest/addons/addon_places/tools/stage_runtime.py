@@ -12,6 +12,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 from build_native import bootstrap, build_lease, build_plan, dictionary_binding, digest, link_plan, run_logged
 from development_storage import admit, require_free_space
+from contextlib import ExitStack
+from storage_registry import pin_data
 from places_review_storage import M, FIXTURES, limits
 from retained_artifacts import ordinary_ancestors
 from storage_scan_session import scan_session
@@ -150,7 +152,7 @@ def retained_revisions():
 
 
 def stage(reuse=None):
-    with build_lease(), scan_session():
+    with build_lease(), scan_session(), ExitStack() as storage:
         budget = limits()
         gate = admit(ROOT, report_bytes=0, scratch_bytes=128*1024, world_bytes=0, limits=budget)
         info = bootstrap()
@@ -185,9 +187,11 @@ def stage(reuse=None):
         space = (16 + sum({'structures': 42, 'world_runtime': 32, 'volumetric_terrain': 24,
                           'player_runtime': 20}[plan.addon] for plan, _ in links))*M
         require_free_space(ROOT, estimate + space)
-        gate = admit(ROOT, report_bytes=0, scratch_bytes=space, world_bytes=0, limits=budget)
+        gate = admit(ROOT, report_bytes=0, scratch_bytes=space, world_bytes=0, limits=budget,
+                     lifecycle=storage, owner="places-runtime/" + revision)
         folder.mkdir(parents=True, exist_ok=True)
-        immutable(folder / ".retain", b"Places integration review. Retain private binaries with their receipts.")
+        immutable(folder / ".retain", pin_data("places-runtime", "Private binaries for " + revision,
+                                                "Release after all dependent reviews and recovery checks close"))
         immutable(folder / "owner.json", json.dumps(dict(key=revision, family="places_integration")).encode())
         print("Staging", revision, "translation units", len(jobs), flush=True)
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:

@@ -86,6 +86,13 @@ outputs. Stale metadata, missing credentials or an active engine can defer a
 pass. Check individual report and scratch budgets separately. These tools
 never raise the storage limits or discard unverified reports to satisfy them.
 
+After successful scheduled archive and cache maintenance, run
+`py -3 -B tools/storage_upkeep.py --apply` while idle. This separate local
+pass takes the same backup lock and refuses an unfinished snapshot. Review
+`reports/artifact_retention/operations/maintenance.json`. See the
+[current storage policy](DEVELOPMENT_RETENTION.md) for reservation recovery,
+review pins and limits. Defer when another job owns the slot.
+
 ## First verified draft, 28 December 2026
 
 [Draft 501332345](https://github.com/BoQsc/TerraForest/releases/tag/untagged-de25725a4ffbebebc857)

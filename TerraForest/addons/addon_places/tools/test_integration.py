@@ -18,28 +18,14 @@ class PrivateReview(unittest.TestCase):
         args.extend(storage.STARTUP_MODES.get(mode,[]))
         return command_for("godot", storage.REGRESSION.get(mode,"places_integration"), folder, args, headless=not render)[0]
 
-    def test_content_allowance_is_local_to_this_development_check(self):
-        default = storage.ceilings()
-        with storage.allowance("place.next.alder_run", "interact"):
-            self.assertEqual(storage.ceilings(), (68378153+40*storage.M,
-                             2196743815+768*storage.M, 57959237+203206637+288*storage.M))
-            with storage.allowance("place.next.hollow_yew", "interact"):
-                self.assertEqual(storage.ceilings(), default)
-            self.assertNotEqual(storage.ceilings(), default)
-        self.assertEqual(storage.ceilings(), default)
-        with storage.allowance("place.next.alder_run", "recreate"):
-            self.assertEqual(storage.ceilings()[2], 57959237+203206637+288*storage.M)
-        with storage.allowance("place.next.alder_run", "travel"):
-            self.assertEqual(storage.ceilings(), default)
-
-    def test_junction_space_only_on_alder_run_connection_captures(self):
-        for identity, mode in (("place.next.alder_run", "resume"), ("place.next.alder_run", "create"),
-                               ("place.next.hollow_yew", "resume")):
-            with storage.allowance(identity, mode):
-                reports, scratch, worlds = storage.ceilings()
-            with storage.allowance(identity, mode, connection_views=True):
-                extra = 12*storage.M if identity == "place.next.alder_run" and mode == "resume" else 0
-                self.assertEqual(storage.ceilings(), (reports + extra, scratch, worlds))
+    def test_reserve_covers_planned_bytes_and_stop_margins(self):
+        for mode in {**storage.HEADLESS, **storage.RENDER}:
+            plan = storage.request(self.command(mode))
+            reserved = storage.reservation(plan)
+            self.assertEqual(reserved['report_bytes'], plan['report_bytes']+storage.M)
+            self.assertEqual(reserved['scratch_bytes'], plan['scratch_bytes']+40*storage.M)
+            self.assertGreater(reserved['world_bytes'], 24*storage.M)
+            self.assertGreaterEqual(reserved['world_bytes'], plan['world_bytes']+24*storage.M)
 
     def test_isolation(self):
         for mode, budget in {**storage.HEADLESS, **storage.RENDER}.items():
@@ -182,17 +168,13 @@ class PrivateReview(unittest.TestCase):
                 self.assertIsNone(storage.request([replacement if v.startswith(marker) else v for v in cmd]))
 
     def test_independent_caps(self):
-        with patch.object(storage, "totals", return_value=(17, 91)), \
-                patch.object(storage, "profile_worlds", return_value=345), \
-                patch.object(storage, "usage", return_value={"reports":117,"scratch":391}):
+        with patch.object(storage, "profile_worlds", return_value=345):
             budget = loading_experiment_limits(self.command("generate"))
-            self.assertEqual(budget["reports"], 100+96*storage.M)
-            self.assertEqual(budget["scratch"], 300+2304*storage.M)
-            self.assertEqual(budget["owned_worlds"], 57959237+256*storage.M-345)
-            self.assertEqual(budget["compiler_cache"], 4535549571+320*storage.M)
+            self.assertEqual(budget, dict(storage.POLICY, owned_worlds=3*2**30-345))
 
     def test_cumulative_reserve_including_worlds(self):
-        gate = {"limits":{"owned_worlds":188*storage.M},"bytes":{"owned_worlds":44*storage.M}}
+        gate = {"planned_report_bytes":2*storage.M, "planned_scratch_bytes":64*storage.M,
+                "planned_world_bytes":192*storage.M, "limits":{"owned_worlds":188*storage.M},"bytes":{"owned_worlds":44*storage.M}}
         with patch.object(storage, "totals", return_value=(8*storage.M, 768*storage.M)), \
                 patch.object(storage, "profile_worlds", return_value=112*storage.M) as used:
             guard = storage.LiveBudget(gate)
@@ -203,11 +185,19 @@ class PrivateReview(unittest.TestCase):
             self.assertIn("worlds", guard.reason)
 
     def test_stops_before_budget(self):
-        gate = {"limits":{"owned_worlds":256*storage.M},"bytes":{"owned_worlds":0}}
-        for label, totals in [("reports", (95, 1200)), ("scratch", (35,2264))]:
-            with patch.object(storage, "totals", return_value=tuple(x*storage.M for x in totals)), \
-                    patch.object(storage, "profile_worlds", return_value=0):
-                self.assertIn(label, storage.LiveBudget(gate).reason)
+        gate = {"planned_report_bytes":2*storage.M, "planned_scratch_bytes":64*storage.M,
+                "planned_world_bytes":32*storage.M, "limits":{"owned_worlds":256*storage.M},
+                "bytes":{"owned_worlds":0}}
+        for label, growth in [("reports", (1, 0)), ("scratch", (0, 24)), ("worlds", (0, 0))]:
+            with patch.object(storage, "totals", return_value=(99*storage.M, 3000*storage.M)) as used, \
+                    patch.object(storage, "profile_worlds", return_value=0) as worlds:
+                guard = storage.LiveBudget(gate)
+                self.assertFalse(guard.reason)
+                used.return_value = ((99+growth[0])*storage.M, (3000+growth[1])*storage.M)
+                if label == "worlds":
+                    worlds.return_value = 8*storage.M
+                guard.refresh()
+                self.assertIn(label, guard.reason)
 
     def test_share_only_matching_verified_libraries(self):
         from pathlib import Path
