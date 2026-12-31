@@ -1,0 +1,494 @@
+--- a/block_word.hpp
++++ b/block_word.hpp
+@@ -1,4 +1,4 @@
+ #pragma once
+-namespace terraforest {
++namespace terraforest::legacy {
+ constexpr int BLOCK_SHAPE_COUNT=36;
+ constexpr int BLOCK_APPEARANCE_COUNT=15;
+@@ -65,2 +65,3 @@
+ }
+ }
++#include "capacity_word.hpp"
+--- a/block_world.hpp
++++ b/block_world.hpp
+@@ -2,4 +2,5 @@
+ #include "block_prefab.hpp"
+ #include "block_word.hpp"
++#include "capacity_cells.hpp"
+ #include <godot_cpp/classes/node3d.hpp>
+ #include <godot_cpp/classes/mesh_instance3d.hpp>
+@@ -31,5 +32,5 @@
+     bool operator<(const BlockKey &b) const { return std::tie(x,y,z)<std::tie(b.x,b.y,b.z); }
+ };
+-struct BlockChunk { std::array<uint16_t,4096> cells{}; std::array<uint16_t,256> columns{}; int count=0; };
++struct BlockChunk { CapacityCells cells; std::array<uint16_t,256> columns{}; int count=0; };
+ struct BlockVertex { float x,y,z,nx,ny,nz,u,v,material; };
+ struct BlockLod { float error=0; std::vector<int32_t> indices; };
+@@ -57,6 +58,6 @@
+ };
+ struct CachedBlockBake { BlockBake bake; uint64_t used=0; };
+-struct BlockChange { int32_t x,y,z; uint16_t before,after; };
+-static_assert(sizeof(BlockChange)==16,"History cell accounting must match allocated records");
++struct BlockChange { int32_t x,y,z; int before,after; };
++static_assert(sizeof(BlockChange)==20,"History cell accounting must match allocated records");
+-
++
+ // Main-thread authoring/publication, one immutable native worker snapshot at a time.
+@@ -115,9 +116,9 @@
+     BlockKey submitted_key;
+     uint64_t submitted_ticket=0;
+-    std::array<uint16_t,5832> submitted_halo{};
++    std::array<int,5832> submitted_halo{};
+     BlockBake worker_result;
+     uint64_t worker_starts=0,worker_submissions=0,worker_consumed=0;
+     void worker_loop();
+-    void submit_bake(BlockKey key,uint64_t ticket,const std::array<uint16_t,5832> &halo);
++    void submit_bake(BlockKey key,uint64_t ticket,const std::array<int,5832> &halo);
+     bool take_bake(BlockBake &result,bool wait);
+     BlockKey worker_key;
+@@ -134,5 +135,9 @@
+     bool ensure_town_yard();
+     bool ensure_surface_layers(uint64_t codes);
+-    std::array<Ref<Mesh>,BLOCK_SHAPE_COUNT*24> preview_meshes;
++    std::map<int,Ref<Mesh>> preview_meshes;
++    std::array<int,240> capacity_slots{};
++    int capacity_layers=0;
++    int published_code(int code,uint64_t &codes) const;
++    bool bind_capacity_surfaces(const PackedInt32Array &,const TypedArray<Image> &,const PackedInt32Array &);
+     Vector3 focus;
+     std::vector<Vector3> navigation_interest;
+@@ -190,5 +195,5 @@
+     static BlockKey key_for(int x,int y,int z) { return {div16(x),div16(y),div16(z)}; }
+     static int index(int x,int y,int z) { return (x&15)+16*((y&15)+16*(z&15)); }
+-    uint16_t cell(int x,int y,int z) const;
++    int cell(int x,int y,int z) const;
+     bool occupied(const AABB &bounds) const;
+     bool prefab_records(const Ref<NativeBlockPrefab> &prefab,Vector3i origin,int turns,bool replace,PackedInt32Array *out) const;
+@@ -198,5 +203,5 @@
+     bool update_collisions();
+     void ensure_material();
+-    static BlockBake bake(BlockKey key,uint64_t ticket,std::array<uint16_t,5832> halo);
++    static BlockBake bake(BlockKey key,uint64_t ticket,std::array<int,5832> halo);
+     static bool parse(const PackedByteArray &bytes,std::map<BlockKey,BlockChunk> *out);
+ protected:
+--- a/modular_shapes.hpp
++++ b/modular_shapes.hpp
+@@ -187,4 +187,5 @@
+         clipped(result[26],{{{-1,1,0},0}}); // 35: closed 1:1 gable slope
+         clipped(result[27],{{{-1,1,0},0},{{1,1,0},1}}); // 36: closed 1:1 gable ridge
++        #include "capacity_shapes.inc"
+         return result;
+     }();
+--- a/modular_mesher.hpp
++++ b/modular_mesher.hpp
+@@ -48,5 +48,5 @@
+     }
+ }
+-inline void clip_modular_boundaries(BlockBake &output,const std::array<uint16_t,5832> &halo,size_t legacy_indices) {
++inline void clip_modular_boundaries(BlockBake &output,const std::array<int,5832> &halo,size_t legacy_indices) {
+     std::vector<BlockVertex> vertices=std::move(output.vertices);std::vector<int32_t> indices;
+     indices.reserve(output.indices.size());
+--- a/block_worker.cpp
++++ b/block_worker.cpp
+@@ -16,5 +16,5 @@
+ }
+-
++
+-void NativeBlockWorld::submit_bake(BlockKey key,uint64_t ticket,const std::array<uint16_t,5832> &halo) {
++void NativeBlockWorld::submit_bake(BlockKey key,uint64_t ticket,const std::array<int,5832> &halo) {
+     // Scene-thread only. launch() never submits while an earlier result is owned.
+     if(!worker_thread.joinable()) {
+@@ -34,5 +34,5 @@
+     for(;;) {
+         BlockKey key;uint64_t ticket;
+-        std::array<uint16_t,5832> halo;
++        std::array<int,5832> halo;
+         {
+             std::unique_lock<std::mutex> lock(worker_mutex);
+--- a/block_horizon.cpp
++++ b/block_horizon.cpp
+@@ -108,5 +108,5 @@
+             if(owner<region||region<owner)continue;
+             if(ticket!=serial)break;
+-            keys.insert(key);std::array<uint16_t,5832> halo{};
++            keys.insert(key);std::array<int,5832> halo{};
+             // Pull contiguous x spans from at most 27 sparse chunks instead
+             // of mapping all 18^3 samples separately. Missing spans stay air.
+@@ -119,5 +119,5 @@
+                     const int src=x.source+16*(y.source+dy+16*(z.source+dz));
+                     const int dst=x.destination+18*(y.destination+dy+18*(z.destination+dz));
+-                    std::memcpy(halo.data()+dst,found->second.cells.data()+src,x.length*sizeof(uint16_t));
++                    for(int t=0;t<x.length;++t)halo[dst+t]=found->second.cells[src+t];
+                 }
+             }
+@@ -145,6 +145,7 @@
+         const auto &v=bake.vertices[i];
+         positions[i]=Vector3(v.x,v.y,v.z);directions[i]=Vector3(v.nx,v.ny,v.nz);
+-        coords[i]=Vector2(v.u,v.v);materials[i]=Vector2(v.material,0);
+-        codes|=uint64_t(1)<<(int(v.material)&~16);
++        const int code=world.published_code(int(v.material),codes);
++        if(code<0)return;
++        coords[i]=Vector2(v.u,v.v);materials[i]=Vector2(code,0);
+     }
+     indices.resize(bake.indices.size());std::memcpy(indices.ptrw(),bake.indices.data(),bake.indices.size()*sizeof(int32_t));
+--- a/prefab_transaction.cpp
++++ b/prefab_transaction.cpp
+@@ -184,7 +184,7 @@
+                 for(const auto &neighbor:std::initializer_list<BlockKey>{key,{key.x-1,key.y,key.z},{key.x+1,key.y,key.z},{key.x,key.y-1,key.z},{key.x,key.y+1,key.z},{key.x,key.y,key.z-1},{key.x,key.y,key.z+1}})p.invalidations.insert(neighbor);
+             }
+-            auto &chunk=staged->second;auto &word=chunk.cells[NativeBlockWorld::index(int(x),int(y),int(z))];
+-            if(word)return fail("Prefab block occupied");
+-            word=uint16_t(yaw_block(c.word,turns));++chunk.count;
++            auto &chunk=staged->second;const int at=NativeBlockWorld::index(int(x),int(y),int(z));
++            if(chunk.cells[at])return fail("Prefab block occupied");
++            chunk.cells.set(at,yaw_block(c.word,turns));++chunk.count;
+             chunk.columns[(x&15)+16*(z&15)]|=uint16_t(1u<<(y&15));
+             ++p.cell_at;++count;
+--- a/structures_capture.hpp
++++ b/structures_capture.hpp
+@@ -2,4 +2,5 @@
+ #pragma once
+ #include "structures_snapshot.hpp"
++#include "capacity_cells.hpp"
+ #include "static_batch.hpp"
+ #include <atomic>
+@@ -12,5 +13,5 @@
+     GDCLASS(NativeStructuresCapture,godot::RefCounted)
+     friend class NativeStructuresSnapshot;
+-    struct Chunk {BlockKey key;std::array<uint16_t,4096> cells;};
++    struct Chunk {BlockKey key;CapacityCells cells;};
+     struct Region {BlockKey key;std::array<uint8_t,32> checksum;};
+     struct Model {
+--- a/structures_capture.cpp
++++ b/structures_capture.cpp
+@@ -78,4 +78,5 @@
+         blocks->chunks.size()*sizeof(NativeStructuresCapture::Chunk)+
+         blocks->unloaded_regions.size()*sizeof(NativeStructuresCapture::Region);
++    for(const auto &[key,chunk]:blocks->chunks)bytes+=chunk.cells.extra_bytes();
+     std::vector<NativeStaticBatch*> owners;owners.reserve(assets.size());
+     for(const auto &asset:assets){
+--- a/block_world.cpp
++++ b/block_world.cpp
+@@ -34,5 +34,7 @@
+     Ref<HashingContext> h; h.instantiate(); h->start(HashingContext::HASH_SHA256); h->update(data); return h->finish();
+ }
++#include "capacity_surfaces.inc"
+ void NativeBlockWorld::_bind_methods() {
++    ClassDB::bind_method(D_METHOD("bind_capacity_surfaces","ids","images","metals"),&NativeBlockWorld::bind_capacity_surfaces);
+     ClassDB::bind_method(D_METHOD("configure_collision_only"),&NativeBlockWorld::configure_collision_only);
+     ClassDB::bind_method(D_METHOD("is_collision_only"),&NativeBlockWorld::is_collision_only);
+@@ -115,5 +117,5 @@
+     ADD_SIGNAL(MethodInfo("cells_changed",PropertyInfo(Variant::AABB,"bounds")));
+ }
+-uint16_t NativeBlockWorld::cell(int x,int y,int z) const {
++int NativeBlockWorld::cell(int x,int y,int z) const {
+     auto it=chunks.find(key_for(x,y,z)); return it==chunks.end()?0:it->second.cells[index(x,y,z)];
+ }
+@@ -129,9 +131,9 @@
+ }
+ Ref<Mesh> NativeBlockWorld::preview_mesh(int64_t shape,int64_t rotation) {
+-    if(shape<1||shape>BLOCK_SHAPE_COUNT||rotation<0||rotation>=(shape>8?24:4))return {};
++    if(shape<1||shape>BLOCK_SHAPE_COUNT||!known_shape(int(shape))||rotation<0||rotation>=(shape>8?24:4))return {};
+     auto &cached=preview_meshes[(shape-1)*24+rotation];
+     if(cached.is_valid())return cached;
+-    std::array<uint16_t,5832> halo{};
+-    halo[1+18*(1+18)]=uint16_t(block_word(int(shape),int(rotation)));
++    std::array<int,5832> halo{};
++    halo[1+18*(1+18)]=block_word(int(shape),int(rotation));
+     auto geometry=bake({},0,halo);
+     PackedVector3Array vertices,normals;PackedInt32Array indices;
+@@ -147,9 +149,9 @@
+ }
+ int NativeBlockWorld::encode_block(int64_t shape,int64_t rotation,int64_t material,int64_t appearance) const {
+-    if(shape<1||shape>BLOCK_SHAPE_COUNT||rotation<0||rotation>23||material<0||material>3||appearance< -1||appearance>=BLOCK_APPEARANCE_COUNT)return -1;
++    if(shape<1||shape>BLOCK_SHAPE_COUNT||!known_shape(int(shape))||rotation<0||rotation>23||material<0||material>3||appearance< -1||appearance>=BLOCK_APPEARANCE_COUNT)return -1;
+     return block_word(int(shape),int(rotation),int(material),int(appearance));
+ }
+ Dictionary NativeBlockWorld::decode_block(int64_t word) const {
+-    Dictionary result;if(word<=0||word>65535||!valid_block_word(int(word)))return result;
++    Dictionary result;if(word<=0||word>0x1ffffff||!valid_block_word(int(word)))return result;
+     result["shape"]=block_shape(int(word));result["rotation"]=block_rotation(int(word));result["material"]=block_material(int(word));result["appearance"]=block_appearance(int(word));result["format"]=block_format(int(word));return result;
+ }
+@@ -210,8 +212,8 @@
+             it=staged.emplace(k,old==chunks.end()?BlockChunk{}:old->second).first;
+         }
+-        auto &c=it->second; auto &v=c.cells[index(x,y,z)];
++        auto &c=it->second; const int pos=index(x,y,z),v=c.cells[pos];
+         if(v!=w){AABB bounds(Vector3(x,y,z),Vector3(1,1,1));changed_bounds=has_bounds?changed_bounds.merge(bounds):bounds;has_bounds=true;}
+-        if(capture)changes.push_back({x,y,z,v,uint16_t(w)});
+-        c.count+=(w!=0)-(v!=0); v=uint16_t(w);
++        if(capture)changes.push_back({x,y,z,v,w});
++        c.count+=(w!=0)-(v!=0); c.cells.set(pos,w);
+         auto &column=c.columns[(x&15)+16*(z&15)];
+         const uint16_t bit=uint16_t(1u<<(y&15));
+@@ -338,6 +340,6 @@
+     for(auto index:geometry.indices)out.indices.push_back(base+index);
+ }
+-template<int scale>
+-static void bake_lattice(BlockBake &out,const std::array<uint16_t,5832> &halo) {
++template<int scale,class Token=uint8_t>
++static void bake_lattice(BlockBake &out,const std::array<int,5832> &halo) {
+     // Compile each exact grid separately so the inner loops retain constant
+     // strides/divisors, including the unchanged quarter-cell case.
+@@ -345,6 +347,6 @@
+     constexpr float unit=1.f/scale;
+     out.lattice_width=N;
+-    std::vector<uint8_t> voxels(H*H*H,0);
+-    auto at=[&](int x,int y,int z)->uint8_t& { return voxels[(x+1)+H*((y+1)+H*(z+1))]; };
++    std::vector<Token> voxels(H*H*H,0);
++    auto at=[&](int x,int y,int z)->Token& { return voxels[(x+1)+H*((y+1)+H*(z+1))]; };
+     for(int z=-1;z<=N;z++) for(int y=-1;y<=N;y++) for(int x=-1;x<=N;x++) {
+         int bx=x<0?-1:x/scale,by=y<0?-1:y/scale,bz=z<0?-1:z/scale;
+@@ -385,10 +387,11 @@
+     }
+ }
+-BlockBake NativeBlockWorld::bake(BlockKey key,uint64_t ticket,std::array<uint16_t,5832> halo) {
++BlockBake NativeBlockWorld::bake(BlockKey key,uint64_t ticket,std::array<int,5832> halo) {
+     BlockBake out; out.key=key; out.revision=ticket;
+     // Include the halo: a neighboring stair/post can expose quarter-cell
+     // fragments on an otherwise ordinary cube wall. Wedges/spheres are separate.
+-    int scale=1;bool modular=false;
+-    for(uint16_t word:halo) {
++    int scale=1;bool modular=false,wide_lattice=false;
++    for(int word:halo) {
++        if(wide_word(word)&&block_appearance(word)>=110)wide_lattice=true;
+         const int shape=block_shape(word);
+         if(shape>8)modular=true;
+@@ -396,5 +399,9 @@
+         if(shape==2)scale=std::max(scale,2);
+     }
+-    if(scale==1)bake_lattice<1>(out,halo);
++    if(wide_lattice) {
++        if(scale==1)bake_lattice<1,uint16_t>(out,halo);
++        else if(scale==2)bake_lattice<2,uint16_t>(out,halo);
++        else bake_lattice<4,uint16_t>(out,halo);
++    } else if(scale==1)bake_lattice<1>(out,halo);
+     else if(scale==2)bake_lattice<2>(out,halo);
+     else bake_lattice<4>(out,halo);
+@@ -452,5 +459,5 @@
+         }
+         cache_misses++;
+-        std::array<uint16_t,5832> halo{};
++        std::array<int,5832> halo{};
+         for(int z=-1;z<=16;z++) for(int y=-1;y<=16;y++) for(int x=-1;x<=16;x++)
+             halo[(x+1)+18*((y+1)+18*(z+1))]=cell(k.x*16+x,k.y*16+y,k.z*16+z);
+@@ -485,6 +492,7 @@
+         auto &v=b.vertices[i];
+         vertices.set(i,Vector3(v.x,v.y,v.z));normals.set(i,Vector3(v.nx,v.ny,v.nz));
+-        uv.set(i,Vector2(v.u,v.v));uv2.set(i,Vector2(v.material,0));
+-        codes|=uint64_t(1)<<(int(v.material)&~16);
++        const int code=collision_only?int(v.material):published_code(int(v.material),codes);
++        if(code<0){UtilityFunctions::push_error("Block lab: unbound finish");return false;}
++        uv.set(i,Vector2(v.u,v.v));uv2.set(i,Vector2(code,0));
+     }
+     if(!collision_only&&!ensure_surface_layers(codes))return false;
+@@ -577,4 +585,8 @@
+     }
+     Dictionary d;d["appearance_texture_bytes"]=appearances_ready?8388600:0;d["appearance_layers"]=appearances_ready?8:0;d["cells"]=cells;d["chunks"]=int(chunks.size());d["cell_bytes"]=int(chunks.size())*8192;d["mesh_chunks"]=int(visuals.size());d["triangles"]=triangles;d["collision_chunks"]=bodies;d["dirty_chunks"]=int(dirty.size());d["worker_jobs"]=worker_active?1:0;d["stale_bakes_rejected"]=int64_t(rejected);d["published_bakes"]=int64_t(published);d["max_chunks"]=MAX_CHUNKS;
++    int extra=0,expanded=0;
++    for(const auto &pair:chunks){extra+=int(pair.second.cells.extra_bytes());expanded+=pair.second.cells.expanded;}
++    d["cell_bytes"]=int(chunks.size())*8192+extra;
++    d["extension_bytes"]=extra;d["expanded_cells"]=expanded;d["capacity_layers"]=capacity_layers;
+     d["town_yard_layers"]=town_yard_ready?7:0;
+     d["town_yard_texture_bytes"]=town_yard_ready?7340025:0;
+@@ -729,4 +741,7 @@
+     Ref<Shader> shader;shader.instantiate();shader->set_code(R"(
+ shader_type spatial;
++#ifdef CAPACITY_ARRAY
++uniform sampler2DArray capacity_tiles : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
++#endif
+ uniform sampler2DArray tiles : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+ uniform sampler2DArray appearances : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+@@ -741,4 +756,10 @@
+     float layer = mod(material_code,16.0);
+     bool yard = material_code >= 32.0;
++#ifdef CAPACITY_ARRAY
++    if (material_code >= 64.0) {
++        float page = floor((mod(material_code,1024.0)-64.0)/32.0);
++        ALBEDO = texture(capacity_tiles,vec3(UV,16.0*page+layer)).rgb;
++    } else
++#endif
+     if (yard) {
+         ALBEDO = texture(town_yard,vec3(UV,layer)).rgb;
+@@ -752,4 +773,7 @@
+     }
+     bool metal = layer == 3.0 || (yard ? layer == 6.0 : layer == 9.0);
++#ifdef CAPACITY_ARRAY
++    if (material_code >= 64.0) {metal = material_code >= 1024.0;}
++#endif
+     ROUGHNESS = metal ? 0.48 : 0.92;
+     METALLIC = metal ? 0.5 : 0.0;
+@@ -773,5 +797,9 @@
+ }
+ PackedByteArray NativeBlockWorld::encode_chunks(const std::map<BlockKey,BlockChunk> &source) {
+-    int version=1;for(const auto &entry:source)for(uint16_t word:entry.second.cells)version=std::max(version,block_format(word));
++    int version=1;
++    for(const auto &entry:source){
++        if(entry.second.cells.high){version=5;break;}
++        for(uint16_t word:entry.second.cells.low)version=std::max(version,block_format(word));
++    }
+     std::vector<uint8_t> bytes={'T','F','B','L',uint8_t(version),0,0,0};
+     auto u32=[&](uint32_t v){for(int i=0;i<4;i++)bytes.push_back(uint8_t(v>>(8*i)));};
+@@ -780,5 +808,19 @@
+     for(auto &e:source) {
+         u32(uint32_t(e.first.x));u32(uint32_t(e.first.y));u32(uint32_t(e.first.z));
+-        for(int i=0;i<4096;) {int end=i+1;while(end<4096&&e.second.cells[end]==e.second.cells[i])end++;u16(uint16_t(end-i));u16(e.second.cells[i]);i=end;}
++        const auto &cells=e.second.cells;
++        const size_t start=bytes.size();
++        for(int i=0;i<4096;) {
++            const int w=cells[i];
++            int end=i+1;
++            while(end<4096&&cells[end]==w)++end;
++            u16(uint16_t(end-i));
++            if(wide_word(w)){u16(0xffff);u32(w);}else u16(uint16_t(w));
++            i=end;
++        }
++        // Bound worst-case v5 input under the existing 34 MiB snapshot cap.
++        if(version==5&&bytes.size()-start>16384) {
++            bytes.resize(start);u16(0);
++            for(int i=0;i<4096;++i)u32(cells[i]);
++        }
+     }
+     PackedByteArray result;result.resize(bytes.size());std::memcpy(result.ptrw(),bytes.data(),bytes.size());result.append_array(sha(result));return result;
+@@ -787,5 +829,5 @@
+     if(bytes.size()<44||bytes.size()>34*1024*1024||std::memcmp(bytes.ptr(),"TFBL",4)) return false;
+     const uint32_t version=bytes.decode_u32(4);
+-    if(version<1||version>4)return false;
++    if(version<1||version>5)return false;
+     auto payload=bytes.slice(0,bytes.size()-32); if(sha(payload)!=bytes.slice(bytes.size()-32)) return false;
+     size_t p=8,n=payload.size();const uint8_t *d=payload.ptr();
+@@ -799,8 +841,23 @@
+         if(!seen.insert(k).second)return false;
+         BlockChunk chunk;int pos=0;
++        if(version==5&&p+2<=n&&!d[p]&&!d[p+1]) {
++            p+=2;
++            if(n-p<4096*4)return false;
++            for(;pos<4096;++pos){
++                const uint32_t w=u32();
++                if(w>0x1ffffff||!valid_word(int(w)))return false;
++                chunk.cells.set(pos,int(w));chunk.count+=w!=0;
++            }
++        }
+         while(pos<4096) {
+             if(p+4>n)return false;int run=d[p]|int(d[p+1])<<8,w=d[p+2]|int(d[p+3])<<8;p+=4;
++            if(version==5&&w==0xffff){
++                if(n-p<4)return false;
++                const uint32_t wide=u32();
++                if(wide<WIDE_MARK||wide>0x1ffffff)return false;
++                w=int(wide);
++            }
+             if(!run||run>4096-pos||!valid_word(w)||block_format(w)>int(version))return false;
+-            std::fill(chunk.cells.begin()+pos,chunk.cells.begin()+pos+run,uint16_t(w));if(w)chunk.count+=run;pos+=run;
++            chunk.cells.fill(pos,run,w);if(w)chunk.count+=run;pos+=run;
+         }
+         if(!chunk.count)return false;
+--- a/block_patch.cpp
++++ b/block_patch.cpp
+@@ -21,13 +21,16 @@
+     return hash->finish();
+ }
++int patch_word(const PackedByteArray &bytes,int i) {
++    return bytes.decode_u32(4)==1?int(bytes.decode_u16(patch_header+2*i)):bytes.decode_s32(patch_header+4*i);
++}
+ bool decode_patch(const PackedByteArray &bytes,Vector3i &origin,Vector3i &size){
+-    if(bytes.size()<patch_header+patch_trailer+2||bytes.size()>patch_header+patch_trailer+patch_sample_limit*2||
+-        bytes.decode_u32(0)!=patch_magic||bytes.decode_u32(4)!=1)return false;
++    if(bytes.size()<patch_header+patch_trailer+2||bytes.size()>patch_header+patch_trailer+patch_sample_limit*4||
++        bytes.decode_u32(0)!=patch_magic||(bytes.decode_u32(4)!=1&&bytes.decode_u32(4)!=2))return false;
+     for(int axis=0;axis<3;++axis){origin[axis]=bytes.decode_s32(8+axis*4);size[axis]=bytes.decode_s32(20+axis*4);}
+     if(!patch_bounds(origin,size))return false;
+     const int count=size.x*size.y*size.z;
+-    if(bytes.decode_u32(32)!=uint32_t(count)||bytes.size()!=patch_header+patch_trailer+count*2)return false;
++    if(bytes.decode_u32(32)!=uint32_t(count)||bytes.size()!=patch_header+patch_trailer+count*(bytes.decode_u32(4)==1?2:4))return false;
+     if(patch_digest(bytes)!=bytes.slice(bytes.size()-patch_trailer))return false;
+-    for(int index=0;index<count;++index)if(!valid_block_word(bytes.decode_u16(patch_header+index*2)))return false;
++    for(int index=0;index<count;++index)if(!valid_block_word(patch_word(bytes,index)))return false;
+     return true;
+ }
+@@ -43,10 +46,14 @@
+         !patch_bounds(origin,size)||unavailable_region(AABB(Vector3(origin),Vector3(size))))return {};
+     const int count=size.x*size.y*size.z;PackedByteArray result;
+-    if(result.resize(patch_header+patch_trailer+count*2)!=OK)return {};
+-    result.encode_u32(0,patch_magic);result.encode_u32(4,1);
++    bool wide=false;
++    for(int z=0;z<size.z&&!wide;++z)for(int y=0;y<size.y&&!wide;++y)for(int x=0;x<size.x;++x)
++        if(wide_word(cell(origin.x+x,origin.y+y,origin.z+z))){wide=true;break;}
++    if(result.resize(patch_header+patch_trailer+count*(wide?4:2))!=OK)return {};
++    result.encode_u32(0,patch_magic);result.encode_u32(4,wide?2:1);
+     for(int axis=0;axis<3;++axis){result.encode_s32(8+axis*4,origin[axis]);result.encode_s32(20+axis*4,size[axis]);}
+     result.encode_u32(32,count);int index=0;
+     for(int z=0;z<size.z;++z)for(int y=0;y<size.y;++y)for(int x=0;x<size.x;++x)
+-        result.encode_u16(patch_header+2*index++,cell(origin.x+x,origin.y+y,origin.z+z));
++        if(wide)result.encode_s32(patch_header+4*index++,cell(origin.x+x,origin.y+y,origin.z+z));
++        else result.encode_u16(patch_header+2*index++,cell(origin.x+x,origin.y+y,origin.z+z));
+     const PackedByteArray digest=patch_digest(result);if(digest.size()!=patch_trailer)return {};
+     for(int offset=0;offset<patch_trailer;++offset)result.set(result.size()-patch_trailer+offset,digest[offset]);
+@@ -63,5 +70,5 @@
+     int index=0,changes=0;
+     for(int z=0;z<size.z;++z)for(int y=0;y<size.y;++y)for(int x=0;x<size.x;++x){
+-        const int word=bytes.decode_u16(patch_header+2*index++);
++        const int word=patch_word(bytes,index++);
+         if(word==cell(origin.x+x,origin.y+y,origin.z+z))continue;
+         const int offset=changes++*4;
+@@ -85,5 +92,5 @@
+     for(int z=0;z<size.z;++z)for(int y=0;y<size.y;++y)for(int x=0;x<size.x;++x){
+         const int px=origin.x+x,py=origin.y+y,pz=origin.z+z;
+-        const auto desired=uint16_t(bytes.decode_u16(patch_header+2*index_in_packet++));
++        const auto desired=patch_word(bytes,index_in_packet++);
+         if(desired==cell(px,py,pz))continue;
+         const auto key=key_for(px,py,pz);auto candidate=plan.chunks.find(key);
+@@ -93,8 +100,8 @@
+             for(const auto &neighbor:std::initializer_list<BlockKey>{key,{key.x-1,key.y,key.z},{key.x+1,key.y,key.z},{key.x,key.y-1,key.z},{key.x,key.y+1,key.z},{key.x,key.y,key.z-1},{key.x,key.y,key.z+1}})plan.invalidations.insert(neighbor);
+         }
+-        auto &chunk=candidate->second;auto &word=chunk.cells[index(px,py,pz)];
+-        chunk.count+=int(desired!=0)-int(word!=0);word=desired;
++        auto &chunk=candidate->second;const int at=index(px,py,pz),word=chunk.cells[at];
++        chunk.count+=int(desired!=0)-int(word!=0);chunk.cells.set(at,desired);
+         auto &column=chunk.columns[(px&15)+16*(pz&15)];const uint16_t bit=uint16_t(1u<<(py&15));
+-        column=word?uint16_t(column|bit):uint16_t(column&~bit);
++        column=desired?uint16_t(column|bit):uint16_t(column&~bit);
+         const AABB changed(Vector3(px,py,pz),Vector3(1,1,1));
+         plan.changed_bounds=plan.changes?plan.changed_bounds.merge(changed):changed;++plan.changes;
+--- a/block_lod.cpp
++++ b/block_lod.cpp
+@@ -36,4 +36,4 @@
+ }
+-void bake_block_lods(BlockBake &bake) {
++static void simplify_block_lods(BlockBake &bake) {
+     if(bake.indices.size()<96||bake.indices.size()>196608)return;
+     const auto start=std::chrono::steady_clock::now();
+@@ -97,4 +97,33 @@
+ }
++// Finish IDs are categorical. Use the first unoccupied expansion codes
++// while computing attribute errors, then restore stable IDs for publication.
++// The old path and all existing IDs stay byte-for-byte unchanged.
++void bake_block_lods(BlockBake &bake) {
++    uint64_t occupied=0;
++    bool wide=false;
++    for(const auto &v:bake.vertices){
++        const int base=int(v.material)&~16;
++        if(base<64)occupied|=uint64_t(1)<<base;
++        else wide=true;
++    }
++    if(!wide){simplify_block_lods(bake);return;}
++    std::array<int,544> slots{},original{};
++    int next=32;
++    for(auto &v:bake.vertices){
++        const int code=int(v.material),base=code&~16;
++        if(base<64)continue;
++        if(!slots[base]){
++            while((next&16)||(next<64&&(occupied&(uint64_t(1)<<next))))++next;
++            slots[base]=next;original[next++]=base;
++        }
++        v.material=float(slots[base]|(code&16));
++    }
++    simplify_block_lods(bake);
++    for(auto &v:bake.vertices){
++        const int code=int(v.material),base=original[code&~16];
++        if(base)v.material=float(base|(code&16));
++    }
++}
+ void NativeBlockWorld::set_geometry_lod_enabled(bool enabled) {
+     geometry_lod=enabled;
+     for(auto &entry:visuals)entry.second.mesh->set_lod_bias(enabled?4.f:1e8f);

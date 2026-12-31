@@ -1,0 +1,58 @@
+{
+  "date": "2026-12-28",
+  "purpose": "Local Godot block trial. No asset licence change.",
+  "review": "2026-12-28. User rejected both cottage views. The user liked profiles.jpg for a cemetery reference. No rollout approval.",
+  "source": "tests/block_capacity.gd",
+  "scene": "In-memory E2 cottage shell and a separate demonstration bay. No saved world or seed.",
+  "settings": "Godot 4.7.2 Steam template_debug, Vulkan Forward+, 4x MSAA, SSAO, isolated desktop",
+  "captures": [
+    {
+      "path": "reports/checks/20261228T152123987744Z/reference.jpg",
+      "build": "baseline",
+      "fixture": "085ca8f1003162213223",
+      "sha256": "40e3da6fce397cb4676c06ce58a10672e8dc24f1f4e8baf64bd50b2ba39dbb8e",
+      "raw_pixel_sha256": "79d963c4d9837a1068260f4aab711e1da69607491cc1dc2c6d9f4e15bad0a7ce",
+      "receipt": "reports/checks/20261228T152123987744Z/run.json"
+    },
+    {
+      "path": "reports/checks/20261228T152151427267Z/profiles.jpg",
+      "build": "da0ca3575b2da3889ade",
+      "fixture": "339bf5349a9129850458",
+      "sha256": "7c7bb99b7dd83350108ce11ef08fe5e22e3a9e11ee740c0e549b51eb7ce6a039",
+      "raw_pixel_sha256": "d00b2687c5c8cc18ff31bacba6a3422d5e1bfa9d557a6e875f7671483e78ec39",
+      "receipt": "reports/checks/20261228T152151427267Z/run.json"
+    },
+    {
+      "path": "reports/checks/20261228T152151427267Z/remapped.jpg",
+      "build": "da0ca3575b2da3889ade",
+      "fixture": "339bf5349a9129850458",
+      "sha256": "40e3da6fce397cb4676c06ce58a10672e8dc24f1f4e8baf64bd50b2ba39dbb8e",
+      "raw_pixel_sha256": "79d963c4d9837a1068260f4aab711e1da69607491cc1dc2c6d9f4e15bad0a7ce",
+      "receipt": "reports/checks/20261228T152151427267Z/run.json"
+    },
+    {
+      "path": "reports/checks/20261228T152222374675Z/reference.jpg",
+      "build": "baseline",
+      "fixture": "085ca8f1003162213223",
+      "sha256": "40e3da6fce397cb4676c06ce58a10672e8dc24f1f4e8baf64bd50b2ba39dbb8e",
+      "raw_pixel_sha256": "79d963c4d9837a1068260f4aab711e1da69607491cc1dc2c6d9f4e15bad0a7ce",
+      "receipt": "reports/checks/20261228T152222374675Z/run.json"
+    },
+    {
+      "path": "reports/checks/20261228T152242805891Z/profiles.jpg",
+      "build": "da0ca3575b2da3889ade",
+      "fixture": "339bf5349a9129850458",
+      "sha256": "7c7bb99b7dd83350108ce11ef08fe5e22e3a9e11ee740c0e549b51eb7ce6a039",
+      "raw_pixel_sha256": "d00b2687c5c8cc18ff31bacba6a3422d5e1bfa9d557a6e875f7671483e78ec39",
+      "receipt": "reports/checks/20261228T152242805891Z/run.json"
+    },
+    {
+      "path": "reports/checks/20261228T152242805891Z/remapped.jpg",
+      "build": "da0ca3575b2da3889ade",
+      "fixture": "339bf5349a9129850458",
+      "sha256": "40e3da6fce397cb4676c06ce58a10672e8dc24f1f4e8baf64bd50b2ba39dbb8e",
+      "raw_pixel_sha256": "79d963c4d9837a1068260f4aab711e1da69607491cc1dc2c6d9f4e15bad0a7ce",
+      "receipt": "reports/checks/20261228T152242805891Z/run.json"
+    }
+  ]
+}

@@ -175,6 +175,38 @@ def verify_generation():
             require(navigation == roads, "Changed roads or existing places")
 
 
+def verify_landscape(key, save):
+    folder = REPORTS / key
+    data = read(key)
+    proof = json.loads((folder / "run.json").read_bytes())
+    snapshots = [value for name, value in proof["files"].items() if name.endswith("region.trw")]
+    require(proof["prior"] == CHECKPOINT and proof["result"]["isolated_render"]
+            and "--yew-readonly" in proof["command"] and snapshots == [save["file_sha256"]],
+            "Read-only landscape source")
+    site = data["landscape"]
+    require(data["props"] == 103 and data["horizon"]["ready"] and data["horizon"]["rendered"] == 103
+            and 350 < site["planted"] <= site["positions"] <= 2048
+            and sum(site["species"].values()) == site["planted"]
+            and set(site["species"]) == set("1234568"), "Ground cover inventory")
+    shots = {"courtyard", "grounds", "overhead"}
+    if "forest" in data:
+        require(data["forest"]["owners"] == 1024 and data["forest"]["ready"]
+                and data["forest"]["rejected"] == 0, "Incomplete forest")
+    require(set(data["pairs"]) == set(data["timings"]) == shots
+            and set(data["views"]) == shots | {"player", "gate", "stairs", "crypt"}, "Landscape views")
+    for label, item in data["pairs"].items():
+        require(item["size"] == "(3840, 1080)" and data["views"][label]["at"] in item["pose"],
+                "Camera and pair dimensions")
+        series = data["timings"][label]
+        require(len(series) == 3 and all(len(row[channel]) == 48 for row in series
+                for channel in ("cpu", "gpu", "draws", "primitives")), "Missing render observations")
+    for group, suffix in (("pairs", "-pair.jpg"), ("views", ".jpg")):
+        for label, item in data[group].items():
+            image = (folder / (label + suffix)).read_bytes()
+            require(len(image) == item["bytes"] and hashlib.sha256(image).hexdigest() == item["hash"],
+                    "Unverified image " + label)
+
+
 def verify():
     old = [read(i) for i in LEGACY]
     require(len({x["sha256"] for x in old}) == 1 and all(x["count"] == 45056 for x in old), "Legacy codec")
@@ -211,6 +243,9 @@ def verify():
     verify_replay()
     verify_gameplay(save)
     verify_generation()
+    verify_landscape("20261229T081628184758Z", save)
+    verify_landscape("20261229T082143621120Z", save)
+    print("Verified 6 matched landscape pairs and 14 single views across two read-only sessions.")
     print("Verified traversal, 4 replay views, 51 lots, full temporary generation and 12 game scene captures. Normal activation is separate.")
 
 
