@@ -3,6 +3,7 @@
 extends RefCounted
 
 const Rest=preload("hand_rest.gd")
+const Package=preload("survivor_package.gd")
 const IndexFit=preload("index_fit.gd")
 const Hatchet=preload("hatchet.gd")
 const HandStandard=preload("hand_standard.gd")
@@ -87,6 +88,22 @@ func right_hand()->HandStandard:
 	return _standard
 
 func _init(body:Node3D)->void:
+	# Production and the playable yard both consume the exact same slots.
+	# Bare authoring fixtures keep the construction rig for comparisons.
+	if body.human and body.survivor_library==body.CURRENT:
+		if not Package.ready():
+			push_error("Missing or invalid survivor presentation package")
+			return
+		rest.right=Package.pose("RelaxedR")
+		rest.left=Package.pose("RelaxedL")
+		current=rest.right
+		hatchet._right=Package.pose("PowerGripR")
+		_guide=Package.pose("PowerGripL")
+		_sliding=Rest.new()
+		_sliding.left=Package.pose("SlideL")
+		_sliding.right=Package.pose("SlideR")
+		body.empty_pose=rest
+		return
 	var open:=Rest.fit(body.open_right_hand())
 	var fit:=IndexFit.new()
 	current=fit.build(open,hatchet.grip_mesh(open,null))

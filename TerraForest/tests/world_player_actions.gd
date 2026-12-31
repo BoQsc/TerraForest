@@ -79,7 +79,7 @@ func save_clip(label:String,expected:int)->void:
 	print("WORLD_CLIP ",label," frames=",frames," ms=",50*frames," bytes=",clip.size())
 
 func capture_limit()->int:
-	if "--grip-review" in args and "--yard-only" in args:return 12*1024*1024
+	if "--grip-review" in args and "--yard-only" in args:return (6 if "--addon-defaults" in args else 12)*1024*1024
 	if "--rest-grip" in args and "--yard-only" in args and "--grip-movie" not in args:return 2*1024*1024
 	if "--clearance-only" in args or ("--supply-grip" in args and "--grip-movie" not in args):return 1024*1024
 	return (4 if "--yard-only" in args else 6)*1024*1024
@@ -148,6 +148,16 @@ func tick(dt:=DT)->void:
 		game.tool_view._process(dt)
 		game.tool_view.human._process(dt)
 
+func check_defaults(c:Node)->void:
+	var expected:String=c.body.STUDY if "--lab-study-survivor" in args else c.body.CURRENT
+	check(c.body.survivor_library==expected and c.body.study_gait and c.body.traversal!=null and c.body.crouch_pose!=null,"survivor source and motion")
+	# Compare the actual palms. Metadata keys vary across rig revisions.
+	var left:PackedVector3Array=c.study_hands.rest.left.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var right:PackedVector3Array=c.study_hands.current.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	check(left.size()>0 and left==Transform3D.FLIP_X*right,"paired 05B hands")
+	check(c.study_hands.HandStandard.fitted,"fitted carries")
+	check(c.body._view_sleeve and c.body._study_cloth!=null and c.action_presenter()!=null,"runtime shaders and gestures")
+
 func mount(id:String)->bool:
 	if not check(game.player_view.switch_view(id,false)==OK,"mount "+id):return false
 	game._sync_tool_visibility()
@@ -157,7 +167,9 @@ func mount(id:String)->bool:
 	game.player_view.set_physics_process(false)
 	if id=="lab":
 		var c=game.character_driver
-		if not check(c!=null and c.survivor and c.body.human and c.study_hands!=null,"study launch selects 05B in the world"):return false
+		if not check(c!=null and c.survivor and c.body.human and c.study_hands!=null,"lab selects 05B in the world"):return false
+		if "--addon-defaults" in args:
+			check_defaults(c)
 		c.hands=true
 		c.third=false
 		c.reset_pose()
@@ -874,7 +886,7 @@ func test_supplies(origin:Vector3)->void:
 	var c=game.character_driver
 	var actions=game.tool_view.presenter
 	if not check(actions!=null and c!=null,"mounted item presenter"):return
-	check(game.trader.Trade.count(game.trader.trader.stock,230)==10,"local study world offers drinks")
+	check(game.trader.Trade.count(game.trader.trader.stock,230)==10,"fresh merchant offers drinks regardless of view")
 	# A full stomach, changing the held slot and an intervening inventory
 	# transaction must all leave the stack untouched.
 	check(hud.inventory.grant_items(PackedInt64Array([230,4,229,2,217,2,219,2,215,2,216,2]),hud.inventory.get_revision()).ok,"provisions fixture")

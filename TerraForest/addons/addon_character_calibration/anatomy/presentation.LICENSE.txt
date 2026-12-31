@@ -1,0 +1,4 @@
+TerraForest contributors with OpenAI Codex
+Generated from authoring/lab_survivor/survivor.glb. See ../PROVENANCE.md.
+Geometry, fitted poses and textures are CC0-1.0.
+Embedded shaders are 0BSD. Original terms and notices remain in effect.

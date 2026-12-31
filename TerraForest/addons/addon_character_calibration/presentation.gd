@@ -28,6 +28,11 @@ const Figure=preload("mannequin.gd")
 var _figure:Figure
 # An optional lab action works on the interpolated pose, never the history.
 var gesture:RefCounted
+var firearm:Node3D
+# A separate skeleton can own the pose while this buffer still interpolates
+# the shared motor and camera. Never interpolate stale shells back on a cut.
+var independent := false
+var pose_fraction := 1.
 var _lower:=PackedInt32Array()
 var _upper:=PackedInt32Array()
 var _legs_settled:=false
@@ -84,8 +89,10 @@ func begin_tick() -> void:
     _held=false
     if transform!=Transform3D.IDENTITY: transform = Transform3D.IDENTITY
 
-func record(at:Vector3,camera:Transform3D,local:bool,reset_id:int,reuse:=false) -> void:
+func record(at:Vector3,camera:Transform3D,local:bool,reset_id:int,reuse:=false,driven:=false) -> void:
     var cut := not valid or epoch!=reset_id or is_local!=local
+    var resume := independent and not driven
+    independent = driven
     if cut: reset_phase()
     older_at = at if cut else previous_at
     older_view = camera if cut else previous_view
@@ -99,10 +106,12 @@ func record(at:Vector3,camera:Transform3D,local:bool,reset_id:int,reuse:=false) 
         _current_arm=_figure.arm_state
     # Rotate solved samples. On settling, copy the last solved pose once.
     # Do not read an interpolated shell back into the physics history.
-    var reused:=reuse and epoch>=0
+    var reused:=reuse and epoch>=0 and not resume
     _three_equal=reused and (_still or cut)
     if cut or not reused:_legs_settled=false
-    if cut or not reused or not _still:
+    if independent:
+        _applied=false
+    elif cut or not reused or not _still:
         var spare:=older_parts
         older_parts=previous_parts
         previous_parts=current_parts
@@ -110,7 +119,7 @@ func record(at:Vector3,camera:Transform3D,local:bool,reset_id:int,reuse:=false) 
         for i in shells.size():
             var pose:=previous_parts[i] if reused else shells[i].transform
             current_parts[i]=pose
-            if cut:
+            if cut or resume:
                 previous_parts[i]=pose
                 older_parts[i]=pose
         _applied=false
@@ -145,7 +154,10 @@ func show_frame(alpha:float,yaw:float,pitch:float,cam:Camera3D) -> void:
         local=Transform3D(Basis(Vector3.RIGHT,pitch),eye)
     else:
         local=previous_view.interpolate_with(current_view,weight)
-    if cam.transform!=local: cam.transform=local
+    if cam and cam.transform!=local: cam.transform=local
+    if independent:
+        pose_fraction = weight
+        return
     var prior_pair:=earlier and not _three_equal
     var update:=not _applied or prior_pair
     if not update and not new_pitch: return
@@ -174,6 +186,7 @@ func show_frame(alpha:float,yaw:float,pitch:float,cam:Camera3D) -> void:
                 shells[i].transform=a[i].interpolate_with(b[i],weight)
         _legs_settled=not is_local and _still and _figure and _figure.crouch_pose!=null
         if gesture and not is_local:gesture.pose_third(_figure,pitch)
+    if firearm:firearm.solve(_figure,pitch,local)
     if _figure and _figure.human:
         if gesture and arm.w>=.999:_figure.fit_skin(gesture.twist,upper_only)
         else:_figure.fit_skin(Transform3D.IDENTITY,upper_only)

@@ -14,6 +14,9 @@
     "res://addons/addon_places/next/hollow_yew/site.gd",
     "res://addons/addon_places/next/alder_run/site.gd"
   ],
+  "res://addons/characters/runtime/firearm_art.gd": [
+    "res://addons/characters/runtime/muzzle_flash.gd"
+  ],
   "res://addons/characters/runtime/held_item.gd": [
     "res://addons/player_runtime/held_supplies.gd",
     "res://addons/player_runtime/item_models.gd",
@@ -28,6 +31,7 @@
   "res://addons/characters/runtime/human_view.gd": [
     "res://addons/characters/runtime/px9_aim_layer.gd",
     "res://addons/characters/runtime/px9_grip_preview.gd",
+    "res://addons/characters/runtime/firearm_art.gd",
     "res://addons/characters/runtime/px9/item_instance.gd",
     "res://addons/characters/runtime/assets/Human.r11.glb",
     "res://addons/characters/runtime/assets/Human.crouch.res",
@@ -55,8 +59,7 @@
     "res://addons/characters/runtime/assets/Ranger.magazine.glb",
     "res://addons/characters/runtime/torch_effects.gd",
     "res://addons/characters/runtime/px9/PX9_Eclipse_FP.glb",
-    "res://addons/characters/runtime/px9/Human.px9_eclipse.res",
-    "res://addons/characters/runtime/muzzle_flash.gd"
+    "res://addons/characters/runtime/px9/Human.px9_eclipse.res"
   ],
   "res://addons/characters/runtime/muzzle_flash.gd": [
     "res://addons/characters/runtime/muzzle_flash.gdshader",
@@ -162,7 +165,9 @@
     "res://addons/player_runtime/character_portrait.gd",
     "res://addons/player_runtime/inventory_slot.gd"
   ],
-  "res://addons/player_runtime/character_portrait.gd": [],
+  "res://addons/player_runtime/character_portrait.gd": [
+    "res://addons/player_runtime/view_selection.gd"
+  ],
   "res://addons/player_runtime/combat_barrel.gd": [],
   "res://addons/player_runtime/combat_world.gd": [
     "res://addons/player_runtime/pistol_trial.gd",

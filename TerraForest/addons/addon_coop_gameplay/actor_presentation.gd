@@ -13,8 +13,9 @@ func prepare(context:RefCounted,profiles:RefCounted)->bool:
 	_profiles=weakref(profiles);required=true;world_view_required=true
 	return register_source(context,context.package_id+".carried") and profiles.bind_presentation(self) and context.provide("player.presentation",identity,self) and context.provide("player.avatar.default",context.package_id+".avatar",self)
 func create_avatar(_entity:int,_generation:int)->Node3D:
-	var avatar=load("res://addons/characters/runtime/remote_avatar.gd").new()
 	var scene:Node=_scene.get_ref() if _scene!=null else null
+	var provider:String=scene.player_view.selection.active if scene and scene.get("player_view") else "lab"
+	var avatar=load("res://addons/characters/runtime/remote_avatar.gd").new(provider)
 	if scene!=null and scene.get("player_hud")!=null:avatar.item_catalog=scene.player_hud.addon_catalog
 	return avatar
 func begin(scene:Node,authority:bool)->bool:

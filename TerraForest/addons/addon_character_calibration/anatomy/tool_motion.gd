@@ -17,7 +17,7 @@ const PLACE:=Vector2(26,54) # FP_Place_Relaxed
 const SCOOP:=Vector2(58.2,144)
 const POUR:=Vector2(73.2,168)
 enum Action { NONE, STRIKE, POINT, BUCKET, PUNCH }
-enum Contact { AIR, STONE, FLESH, WOOD }
+enum Contact { AIR, STONE, FLESH, WOOD, SOIL }
 var _third:=Third.new()
 var _full_body:=false
 var bucket:=Bucket.new()
@@ -125,7 +125,7 @@ func advance(c:Node,dt:float)->void:
 	elapsed+=dt
 	if _hold:elapsed=minf(elapsed,contact)
 	if item!=c.held_item or not c.body.human or _full_body!=c.third or _full_body==c.body.local_view \
-			or (not _full_body and (c.body.reach<.999 or (not c.hands and not c.action_presenter()))) or c.player.swimming or c.player.climbing:
+			or (not _full_body and (c.body.reach<.999 or (not c.hands and not c.action_presenter()))) or (c.player and (c.player.swimming or c.player.climbing)):
 		cancel(c)
 		return
 	if elapsed>=duration-.000001:

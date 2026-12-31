@@ -45,6 +45,11 @@ func configure(human: AnimationPlayer, item: AnimationPlayer, data: Dictionary) 
 	if not problems.is_empty() or human == null:
 		push_error("Cannot configure item motion: " + "; ".join(problems))
 		return ERR_INVALID_DATA
+	return configure_tracks(human,item,data)
+
+# The authoring pass has already resolved compiled rigid equipment tracks.
+# Keep one duration check, action clock and event path for both formats.
+func configure_tracks(human:AnimationPlayer,item:AnimationPlayer,data:Dictionary)->Error:
 	var human_names := {}
 	var item_names := {}
 	for action: Dictionary in data["actions"]:

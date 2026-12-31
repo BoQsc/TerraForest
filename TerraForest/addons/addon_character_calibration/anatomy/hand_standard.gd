@@ -6,6 +6,7 @@ extends RefCounted
 
 const Fit=preload("index_fit.gd")
 const Rest=preload("hand_rest.gd")
+const Package=preload("survivor_package.gd")
 enum Form { CYLINDER, ROUND, WIDE, THICK_EDGE, THIN_EDGE, CUP, FULL, SHALLOW, CURLED, STEM, EMPTY, AXE, CORNER }
 
 # Degrees relative to the live 05B shape. Each finger has flexion at the
@@ -109,6 +110,7 @@ class Phalanges:
 func _init(current:Mesh,fitted:Mesh,layout:Fit.GripSkin)->void:
 	empty=current
 	axe=fitted
+	if empty.has_meta(Package.SLOT):return
 	var count:=layout.vertex_count
 	_arrays=empty.surface_get_arrays(0)
 	var points:PackedVector3Array=_arrays[Mesh.ARRAY_VERTEX]
@@ -350,6 +352,7 @@ func _seat_thumb(pts:PackedVector3Array,normals:PackedVector3Array,contact:int)-
 func posed(form:Form,id:=0)->Mesh:
 	if form==Form.EMPTY:return empty
 	if form==Form.AXE:return axe
+	if empty.has_meta(Package.SLOT):return Package.supply(id,Form.keys()[form])
 	var contact:=contact_id(id,form)
 	var key:=int(form)|(contact<<8)
 	if _cache.has(key):return _cache[key]

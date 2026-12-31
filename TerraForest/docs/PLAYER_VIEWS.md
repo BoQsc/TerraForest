@@ -1,20 +1,28 @@
 # Player addons
 
-Open a local world and use **Esc → Addons → Calibration Lab (H01)**.
-The Player page mirrors that switch. Resume to move around at the same spot.
-The setting persists locally in `user://player_view.cfg` under `camera/player_view`.
-It doesn't change the world format or the player's inventory.
+New profiles start with **Survivor**. Use **Esc → Addons → Survivor** or
+the Player page to switch in place. **Use Original (legacy)** selects the
+previous provider. The world browser and **Last World** both respect the
+saved `camera/player_view` value in `user://player_view.cfg`. Changing
+the default does not rewrite a preference or a save.
 
-| Toggle | Player base | What you see and control |
+| Selection | Provider | Presentation |
 |---|---|---|
-| Off (default) | [tf_player_view_old](../addons/tf_player_view_old/player_view.gd) | TerraForest human, held items, original native movement, actions, firing feedback and third-person camera |
-| On | [addon_character_calibration](../addons/addon_character_calibration/player_view.tscn) | H01 or human survivor, standalone lab motor, camera, arm solver, interpolation, basic item holding, climbing and swimming |
+| Survivor (default) | [lab](../addons/addon_character_calibration/player_view.tscn) | Current body, fitted hands, inventory grips, actions, lab motor, climbing and swimming |
+| Original (legacy) | [original](../addons/tf_player_view_old/player_view.gd) | R11, native movement, original equipment, firing feedback and third-person camera |
 
-Use **Esc → Player → Human survivor (off for H01)** to switch the lab
-model in place. The standalone yard uses **P** and starts with the
-survivor on a fresh preference file. Both hosts remember an explicit
-choice. The world still defaults to Original and the lab component
-defaults to H01 outside the yard until a model has been saved.
+[The survivor GLB](../authoring/lab_survivor/survivor.glb) supplies the body
+and fitted hand data. The [publication steps](../authoring/survivor_controls/README.md#publish-the-playable-survivor)
+produce one [addon resource](../addons/addon_character_calibration/anatomy/presentation.res)
+with its materials. A normal launch needs no authoring files, flags or
+local build. The yard, world, remote survivor and inventory portrait share
+the same meshes. Each player owns the pose, attachments and blend weights.
+
+The survivor is the first-visit lab default. An explicit H01 choice, lowered
+hands, third person and other saved lab settings still win. Use **Esc → Player
+→ Human survivor (off for H01)** or **P** in the standalone yard. Disable
+Survivor to return to Original in place. See the [activation
+standard](ADDON_WORKFLOW.md#normal-addon-activation) for all addons.
 
 TerraForest owns the gameplay controls. Scroll to cycle the belt. **F**
 controls the headlamp and **E** interacts. Move with WASD, sprint with
@@ -22,8 +30,8 @@ Shift, crouch with Ctrl and jump with Space. Adjust H01 under **Esc →
 Player**. That page includes hand pose, third person, motion interpolation,
 double-tick smoothing, ledge jump grace, eye height, sensitivity and lab
 FOV. The [yard shortcuts](../addons/addon_character_calibration/README.md)
-stay in the standalone yard. Use Original for weapons and for tools
-without the local study bake.
+stay in the standalone yard. Multiplayer firearms follow the selected
+player. See [the shared firearm presenter](#multiplayer-firearms).
 The HUD and belt remain active. H01 attaches the selected mesh to its
 right hand. Climbing and swimming temporarily hide it without changing
 inventory. Face the ladder, hold **W** to climb, release to hang, use
@@ -35,16 +43,11 @@ for screenshots, test results and remaining differences.
 
 ### World hand actions
 
-To try the [local action study](../issues/h01-world-controls/README.md#world-hand-actions)
-with the existing `.build/survivor-study.res`, start the editor build
-with game arguments `-- --player-view=lab --lab-study-survivor`. This
-selects the study human for this session. With just
-`-- --lab-study-survivor`, use the normal Player settings to compare
-the two views. The study bake is local and excluded from exports.
-Original remains the default. H01 and the installed human retain their
-existing capabilities.
+The [action presenter](../addons/addon_character_calibration/anatomy/world_actions.gd)
+plays the survivor's poses and sends contacts to the active world. The world
+validates each action. H01 is a measurement mannequin with basic attachment.
 
-| World input | Study survivor |
+| World input | Lab survivor |
 |---|---|
 | Left-click with empty hands | Punch within normal melee range |
 | Left-click with a tool | Strike, harvest, dig or tap the assembly tool. Hold to repeat. |
@@ -56,7 +59,7 @@ existing capabilities.
 | Tab, wheel, F | World inventory, toolbelt and headlamp |
 
 The blue water bottle is a single serving of sweetened lemon water.
-Fresh local study merchants start with ten bottles at three coins
+Fresh merchants start with ten bottles at three coins
 each. Existing merchant stock stays as saved. The bottle uses the food
 meter and restores five percentage points. A full meter rejects it.
 The bucket still transports world water. There is no thirst meter or
@@ -98,25 +101,18 @@ empty hand and **Tab** then **2** to compare the fitted hatchet grip.
 
 ### Supply hand checks
 
-Launch the [study yard](../addons/addon_character_calibration/yard.study.tscn)
-with `-- --rest-grip` to try the [outer palm and book support](../issues/h01-world-controls/README.md#outer-palm-and-book-support).
-Compare **6** (manual) and **8** (journal) with **9** (empty) on the
-supplies rack. The thumb should brace the front cover, three fingertips
-should contact the back, and the little finger should support the bottom.
+Open [yard.tscn](../addons/addon_character_calibration/yard.tscn) with **F6**.
+Use **Tab** to switch racks. Compare **6** (manual) and **8** (journal) with
+**9** (empty) on the supplies rack. The thumb should brace the front cover,
+three fingertips should contact the back, and the little finger should support
+the bottom. With **3** (bread), look for the thumb pad braced against the near
+crust and compare the angle of the nail during the lift and return.
 
-For the [bread grip](../issues/h01-world-controls/README.md#bread-thumb-placement),
-add `--bread-grip` alongside `--rest-grip`. Use **Tab** to select supplies
-and **3** to equip Trail bread. Look for the thumb pad braced against
-the near crust and compare the angle of the nail during the lift and return.
-Omit both `--bread-grip` and `--grip-fit` for the previous hold.
-
-For the [full right-hand review](../issues/h01-world-controls/README.md#held-item-thumb-review),
-use `-- --rest-grip --grip-fit` in the same study yard. This includes the
-approved bread pose. **Tab** switches racks. Try **2–5** for food, **6–8**
-for reading, **1** for water, and **9** for empty hands. On the tools rack
-compare the hatchet (**2**) and the bucket (**7**). Use left click, then
-right click for a full bucket with building disabled. These options affect
-the study survivor only.
+For the [full review](../issues/h01-world-controls/README.md#held-item-thumb-review)
+try **2–5** for food and **1** for water. On the tools rack compare the
+hatchet (**2**) and bucket (**7**). Use left click, then right click for a
+full bucket with building disabled. These same grips follow the corresponding
+inventory items in a world. Yard samples stay in the yard.
 
 The open grips use the bread thumb base on the 05B hand. Choose a matching
 `Form` for a new item, register its surface in `CONTACT` or `SAME_CONTACT`,
@@ -153,18 +149,46 @@ still put the entire working end on screen left.
 
 Use the unbent [survivor](../authoring/lab_survivor/README.md) for volume,
 current 05B for empty-hand posture and the fitted axe for a closed grip.
-Build the raised first-person pair once in [SurvivorHands](../addons/addon_character_calibration/anatomy/survivor_hands.gd).
-Fit the right palm, thumb, index, nail splits and palm UVs before reflecting
-the finished mesh in wrist space. Keep the two UV sets, material and flex
-weights identical. A new correction belongs in that shared fit. Wrist
+Author the pair once in the fitted GLB. Keep the right palm, thumb,
+index, seam positions and both skin charts together. Reflect the finished
+mesh in wrist space with matching UVs, material and flex weights. Wrist
 motion, individual finger bends and contacts can differ by task.
+[SurvivorHands](../addons/addon_character_calibration/anatomy/survivor_hands.gd)
+selects the published pair. Only comparison fixtures rebuild the earlier pair. Keep new geometry
+out of that code and out of individual item scripts. A generated resource
+must identify the GLB it came from. Rebuild stale resources from that
+file. Never repair a cached mesh at startup.
 
 Use the [current review](../issues/h01-world-controls/README.md#left-hand-support)
 for both empty and loaded poses. The yard has no hand version selector.
-The unbent GLB remains the reference for dimensions and attachment points.
+Use the embedded unbent construction mesh as the reference for dimensions
+and attachment points. The [fitted GLB](../authoring/lab_survivor/README.md#fitted-survivor-source)
+opens on 05B by default. Its editable power grip resamples the original
+index and its fitted packet keeps the exact wrist-local reference.
+The authoring file includes both camera-relative and full-body actions.
+For foreground inspection use the embedded FirstPerson camera with an
+FP_ clip at 60 Hz with immutable tracks retained. Keep the two optical wrist nodes independent of the
+body skeleton. A second grip solver on these tracks would double the fit.
+
+For any new item read [the current fitted source](../authoring/lab_survivor/README.md#starting-a-new-weapon-grip)
+through `fitted.gd`. Check the input geometry and its chart before
+applying a pose. Derive the chart per hand from the pose. PowerGrip
+and Slide both use the shaft layout. Cup and Relaxed use the open
+layout. Measure the actual web and grip contacts in wrist space. Never
+carry a vertex number or a socket offset from one layout to the other.
+Compare both posed hands to their own inputs in the final camera.
+The [shared thumb and wrist review](../issues/h01-world-controls/README.md#shared-thumb-wrist-and-forearm)
+separates shape, material and seating. Measure the thumb web and the
+pad individually. Keep the nail and distal section together through
+the final hinge. If the nail faces away, change the grip or approach
+of the arm. Keep skin, forearm shape and thumb thickness in the GLB.
+A clean pair of hands still requires a contact check against each
+other as well as against the tool.
 
 1. Run `py -3 -B authoring/lab_survivor/check_hands.py` from TerraForest.
-   The builder runs the same check before publishing. Reflect local X once,
+   That check covers the unbent construction. Verify the current poses
+   separately with [the active hand checks](../authoring/survivor_controls/README.md#publishing-an-authored-hand-change).
+   For the construction, reflect local X once,
    reverse triangle winding, reflect normals and preserve atlas and flex
    weights. Keep the 921-vertex base and five 241-vertex chains in order.
    [Reference lengths and pad thicknesses](../authoring/lab_survivor/check_hands.py)
@@ -251,13 +275,13 @@ eye camera, first/third person and look sensitivity. The world does not
 instantiate the yard, fixtures, bench, instruments or another HUD. The
 Windows preset includes the player component and excludes the course.
 
-Press **7** in the [standalone yard](../addons/addon_character_calibration/README.md#try-the-cottage-steps)
+Press **Alt + 7** with the belt in the [standalone yard](../addons/addon_character_calibration/README.md#try-the-cottage-steps)
 to exercise unmarked stairs, a high step and a low ceiling. **T** restarts
 the run and **M** toggles the movement meter. These controls belong to
 the course. The shared player motor also handles the real cottage prefab.
 
 The [yard stations](../addons/addon_character_calibration/README.md#try-the-new-stations)
-on **8**, **9** and **0** exercise the same climb, swim and item attachment
+on **Alt + 8**, **Alt + 9** and **Alt + 0** exercise the same climb, swim and item attachment
 code as the world. The host passes a ladder source and pose lookup,
 chest depth and vertical input to `configure_traversal`. It passes the
 selected item ID and mesh to `hold_item`. World selections use the active
@@ -286,9 +310,25 @@ The character never edits a block, inventory or resource itself. Switching
 off cancels the presenter, releases H01, restores native contacts,
 the previous camera mode, the rig and its controls. The existing HUD
 keeps its own hints and interaction prompts. World entry fly-in and player feel controls
-belong to Original. Network prediction temporarily uses Original while it
-owns movement. Leaving the session restores the local base. Switching
+belong to Original. During prediction the network controller owns the
+capsule and camera. The selected survivor keeps the same hands and action
+presenter without a local motor. Leaving restores local control. Switching
 during a vehicle ride, network session or editor camera is unavailable.
+
+## Multiplayer firearms
+
+Select the player before joining. The carbine (7), Ranger (8) and PX9 (9)
+stay on the selected body through draw, locomotion, shot, reload and
+holster. Survivor uses one [firearm presenter](../addons/addon_character_calibration/anatomy/firearm.gd)
+in the prediction view and on peers. Its item clock owns the visible
+magazine and the two hand targets. Replication still sends the original
+equipment and action messages. Animation events do not apply damage or
+transfer rounds. Each viewer's explicit Original selection keeps the
+legacy presentation on that viewer.
+
+[Rebuild and verify weapon motion](../authoring/survivor_controls/README.md#multiplayer-weapon-motion)
+after editing the source clips. The offline Clyoan addon has its own
+item selection. Its VORAN model does not replace the session PX9.
 
 ## Adding or retiring a base
 
@@ -331,20 +371,21 @@ Player controls are built from the installed IDs.
 * For a new visual using the existing lab motor, set `player_visual_scene`
   to a Node3D that implements `apply_calibration_pose(sample)`. H01 remains
   the lab's dimensional reference. No extra player addon is needed.
-* Either addon can be removed between launches. A missing preference
-  selects a remaining provider with a notice. Missing both stops startup
-  before save initialization. Use `--player-view=original` or
+* Missing or retired saved choices resolve to Survivor with a notice.
+  If Survivor is unavailable, select Original explicitly to launch it.
+  Startup otherwise stops before save initialization. Use `--player-view=original` or
   `--player-view=lab` as strict, temporary user arguments. The earlier
   `calibrated` ID is an alias for Lab. Temporary, offscreen and read-only
   sessions do not store the selection or calibration preferences.
 
 ## Planned deprecations
 
-The Addons page groups the Original human view, the PX9 pistol and the
-current zombie under **Planned deprecations**. Only Original has a
-replacement available today. Original remains the default. Its restore
-action and the pistol trial settings use existing host controls.
-Neither the weapon nor the zombie is separately removable.
+The Addons page lists the Original human view, the PX9 pistol and
+Zombie R4 under **Planned deprecations**. The human view keeps its
+existing restore action, and the pistol keeps its trial settings.
+[Zombie A](ZOMBIE_A_WORLD.md) is the world default. Select **Zombie R4**
+in the Dev Spawner to spawn a legacy resident. The player view selection
+does not change either zombie.
 
 1. Review the current H01 grip, climbing and swimming on authored equipment,
    player-built ladders and lake shores. Keep gameplay input, inventory
@@ -353,9 +394,8 @@ Neither the weapon nor the zombie is separately removable.
    it with the current pistol in the same character setup. Isolate the
    current implementation behind an independent switch before retiring
    it. Check equip, fire, reload, interaction, item drops and restoration.
-3. After the character creation workflow exists, evaluate a new zombie
-   against the existing rig, locomotion, navigation, hit reactions and
-   save compatibility. Keep that work independent of the player toggle.
+3. Keep the two zombie profiles independent of the player toggle and
+   verify both when changing population storage or multiplayer playback.
 
 ## Verification
 
@@ -498,8 +538,9 @@ CPU range below. Lab took about 33.5 µs per view update and Original took
 9.8 µs. The additional mannequin work and different visible geometry
 prevent an equivalent-work comparison. Restored poses and rendering
 work varied. Zero net changes do not quantify allocation events. The
-results leave frame stability and total cost during travel open. Keep
-the lab as a local trial with Original selected by default.
+results leave frame stability and total cost during travel open. Original
+was the default at the time of this trial. The current selection and
+legacy fallback are described at the top of this page.
 
 ### Earlier R11 experiment
 

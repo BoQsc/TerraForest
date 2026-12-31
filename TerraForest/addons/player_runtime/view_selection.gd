@@ -4,10 +4,17 @@ extends RefCounted
 ## packages can supply a path. ResourceLoader also sees exported remaps.
 const Provider = preload("res://addons/player_runtime/view_provider.gd")
 const PATHS := {
-	"original": "res://addons/tf_player_view_old/player_view.gd",
 	"lab": "res://addons/addon_character_calibration/player_view.tscn",
+	"original": "res://addons/tf_player_view_old/player_view.gd",
 }
-const LABELS := {"original": "Original", "lab": "Calibration Lab (H01)"}
+const LABELS := {"original": "Original (legacy)", "lab": "Survivor"}
+const DEFAULT := "lab"
+const DISPLAY := "res://addons/addon_character_calibration/anatomy/survivor_display.gd"
+
+static func display_script(id:=DEFAULT) -> Script:
+	if id!="lab" or not ResourceLoader.exists(DISPLAY): return null
+	var script:=load(DISPLAY) as Script
+	return script if script and script.can_instantiate() and script.available() else null
 const FLAG := "--player-view="
 const DEFAULT_FIXED_FOV := 61
 const MIN_FOV := 55
@@ -40,7 +47,7 @@ func open(args: PackedStringArray, path: String) -> Provider:
 			return explicit
 	settings_path = path
 	var config := ConfigFile.new()
-	var preferred := "original"
+	var preferred := DEFAULT
 	if not path.is_empty() and config.load(path) == OK:
 		var locked: Variant = config.get_value("camera", "lock_fov", false)
 		var degrees: Variant = config.get_value("camera", "fixed_fov", DEFAULT_FIXED_FOV)
@@ -48,10 +55,9 @@ func open(args: PackedStringArray, path: String) -> Provider:
 		if degrees is int: fixed_fov = clampi(degrees, MIN_FOV, MAX_FOV)
 		preferred = str(config.get_value("camera", "player_view", preferred))
 		if preferred == "calibrated": preferred = "lab"
-	var choices := installed.duplicate()
-	if preferred in choices:
-		choices.erase(preferred)
-		choices.push_front(preferred)
+	# Original is opt-in. A missing package may never change the art silently.
+	var choices := [DEFAULT]
+	if preferred=="original":choices.push_front(preferred)
 	for id: String in choices:
 		var provider := create(id)
 		if provider == null: continue
@@ -59,11 +65,12 @@ func open(args: PackedStringArray, path: String) -> Provider:
 		if preferred != active:
 			message = "Saved view unavailable. Using %s." % LABELS[id]
 		return provider
-	message = "Install Original or Calibration Lab before opening a world."
+	message = "Survivor is unavailable. Install it or explicitly select Original (legacy)."
 	return null
 
 func create(id: String) -> Provider:
 	if id not in installed or not ResourceLoader.exists(PATHS[id]): return null
+	if id==DEFAULT and display_script(id)==null:return null
 	var source := ResourceLoader.load(PATHS[id])
 	if source is PackedScene:
 		if not source.can_instantiate(): return null

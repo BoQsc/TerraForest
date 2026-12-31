@@ -11,6 +11,46 @@ func check(ok: bool, label: String) -> void:
 func _initialize() -> void:
 	run.call_deferred()
 
+func check_continuation(id:String, path:String) -> void:
+	# Use the actual host's local startup route with an isolated preference
+	# file. The temporary test process never reads the user's model settings.
+	var host=load("res://addons/player_runtime/player_view.gd").new()
+	host.settings_path=path
+	var launch=load("res://demo/world_launch.gd")
+	# The browser only needs an existence marker to resolve a slot. Keep it
+	# in the check receipt, never in the save directory. No world is opened.
+	var folder:=path.get_base_dir()
+	var marker:=FileAccess.open(folder.path_join("selection_test.trw"),FileAccess.WRITE)
+	marker.close()
+	var result:Dictionary=launch.command("selection_test",false,launch.INTEGRATED_PRESET,1703,true,folder)
+	check(result.ok,"Last World builds the saved-slot command")
+	if not result.ok:
+		host.free()
+		return
+	var arguments:PackedStringArray=result.args
+	var session:=arguments.slice(arguments.find("--")+1)
+	check("--temporary" not in session and "--snapshot-readonly" not in session,"ordinary local session")
+	var ready:bool=host.select_initial(session,false)
+	check(ready and host.selection.active==id and host.selection.settings_path==path,"Last World restores "+id)
+	if ready:
+		check((host.feel.character_scene!=null)==(id=="lab"),"Last World provider "+id)
+	if ready and id=="lab":
+		var player:=CharacterBody3D.new()
+		var collision:=CollisionShape3D.new()
+		collision.shape=CapsuleShape3D.new()
+		player.add_child(collision)
+		root.add_child(player)
+		var lab=host.feel.character_scene.instantiate()
+		lab.mount(player,false,15)
+		lab.reset_pose()
+		check(lab.body.human and lab.study_hands!=null and lab.action_presenter()!=null,"human with 05B and gestures on first mount")
+		check(lab.body.survivor_library==lab.body.CURRENT,"packaged survivor without authoring output")
+		check(lab.change_model(false) and not lab.body.human and not lab.action_presenter().available(),"switch to H01")
+		check(lab.change_model(true) and lab.action_presenter().available(),"restore survivor actions")
+		lab.unmount()
+		player.free()
+	host.free()
+
 func solid(at:Vector3, size:Vector3)->StaticBody3D:
 	var body:=StaticBody3D.new()
 	var collider:=CollisionShape3D.new()
@@ -171,18 +211,19 @@ func run() -> void:
 	check(not selection.fov_locked and selection.fixed_fov == 61, "61 degree lock is optional")
 	print("VIEW_INSTALLED ", selection.installed, " selected=", selection.active)
 	check(load("res://demo/world.gd").can_instantiate(), "world compiles independently")
-	if selection.installed.is_empty():
+	if not "lab" in selection.installed:
 		check(provider == null and not selection.message.is_empty(), "controlled missing provider")
 	else:
 		check(provider != null and selection.active == selection.installed[0], "default priority")
 		if selection.installed.size() == 2:
-			check(selection.active == "original", "original default")
-			check(not ResourceLoader.has_cached(Selection.PATHS.lab), "unselected script stays unloaded")
+			check(selection.active == "lab" and provider.character_scene!=null, "survivor default")
+			check(not ResourceLoader.has_cached(Selection.PATHS.original), "unselected adapter stays unloaded")
+			check_continuation("lab",path)
 		var config := ConfigFile.new()
 		config.set_value("camera", "third_person", true)
 		config.set_value("camera", "player_view", "retired")
 		check(config.save(path) == OK, "seed isolated preference")
-		check(selection.open(args, path) != null and not selection.message.is_empty(), "fallback with warning")
+		check(selection.open(args, path) != null and selection.active=="lab" and not selection.message.is_empty(), "unknown choice uses Survivor with warning")
 		check(selection.set_fov_lock(true, 64) == OK, "save graphics preference")
 		selection.open(args, path)
 		check(selection.fov_locked and selection.fixed_fov == 64, "reload graphics preference")
@@ -192,6 +233,9 @@ func run() -> void:
 			check(selection.save(id) == OK, "save " + id)
 			var reopened := Selection.new()
 			check(reopened.open(args, path) != null and reopened.active == id, "reopen " + id)
+			var continued:=Selection.new()
+			check(continued.open(PackedStringArray(["--continue-last"]),path)!=null and continued.active==id,"continue flag preserves view")
+			check_continuation(id,path)
 			check(config.load(path) == OK and config.get_value("camera", "third_person") == true, "retain other preferences")
 			var before := FileAccess.get_sha256(path)
 			provider = selection.open(PackedStringArray(["--player-view=" + id]), path)
@@ -235,5 +279,33 @@ func run() -> void:
 		check(not restored.hands and not restored.interpolate_motion and restored.third and not restored.allow_ledge_jump, "lab toggles persist")
 		check(is_equal_approx(restored.eye_target,1.65) and is_equal_approx(restored.sensitivity,.11) and restored.vertical_fov==71,"shared lab camera settings")
 		restored.free()
+		var yard_path:="res://addons/addon_character_calibration/yard.tscn"
+		if DisplayServer.get_name()=="headless" and ResourceLoader.exists(yard_path):
+			# F6 runs the yard as the current scene. Embedded calibration
+			# fixtures intentionally start on the H01 measurement reference.
+			if change_scene_to_file(yard_path)==OK:
+				await scene_changed
+				var yard=current_scene
+				check(not yard.interactive and yard.character.settings_path.is_empty(),"isolated standalone yard")
+				check(yard.character.survivor and yard.character.study_hands!=null and yard.body.study_gait,"ordinary yard starts on the active human")
+				check(yard.body.survivor_library==yard.body.CURRENT and yard.has_method("mount_belt"),"ordinary yard has packaged model and action rack")
+				# The yard already scales its motor. Applying the world animation
+				# adjustment here a second time would slow the hands and feet again.
+				for low in [false,true]:
+					yard.warp(0)
+					for i in 16:await physics_frame
+					if low:yard.keys[KEY_CTRL]=true
+					yard.keys[KEY_W]=true
+					var start:float=yard.player.position.z
+					var turns:=0.
+					for i in 60:
+						var angle:float=yard.body.phase
+						await physics_frame
+						turns+=angle_difference(angle,yard.body.phase)/TAU
+					var distance:float=start-yard.player.position.z
+					print("YARD_PACE low=",low," distance=",distance," cycles=",turns)
+					check(absf(distance-(.8 if low else 1.4))<.01 and absf(turns-distance/1.4)<.01,"natural yard gait")
+				unload_current_scene()
+			else:check(false,"load the ordinary yard")
 	print("VIEW_SELECTION failures=", failures)
 	quit(1 if failures else 0)

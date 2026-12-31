@@ -68,13 +68,13 @@ func bucket_use(pouring:bool)->bool:
 
 func available()->bool:
 	return actor.survivor and actor.body.human and actor.study_hands!=null and actor.visible \
-		and not actor.player.climbing and not actor.player.swimming and actor.body.local_view!=actor.third
+		and (not actor.player or (not actor.player.climbing and not actor.player.swimming)) and actor.body.local_view!=actor.third
 
 func unavailable_hint()->String:
 	if not actor.survivor or not actor.body.human or not actor.study_hands:
-		return "Choose the study survivor to use items"
-	if actor.player.climbing:return "Leave the ladder before using an item"
-	if actor.player.swimming:return "Leave the water before using an item"
+		return "Enable Human survivor in Player settings to use items"
+	if actor.player and actor.player.climbing:return "Leave the ladder before using an item"
+	if actor.player and actor.player.swimming:return "Leave the water before using an item"
 	return "Wait for the camera to return to the character"
 
 func profile(item:int)->Dictionary:

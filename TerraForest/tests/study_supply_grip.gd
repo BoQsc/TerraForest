@@ -110,7 +110,7 @@ func check_standard(id:int)->void:
 			mismatch+=1
 	test.check(painted>0 and mismatch==0,"shared palm and thumb saddle %d (%d mismatches)"%[id,mismatch])
 	var end:=count-Fit.FREE
-	if "--rest-grip" in test.args:
+	if Rest.use_rest:
 		var pad:=_pad_width(points,end-2*Rest.DIGIT+11*Fit.ROOT)
 		test.check(pad>11. and pad<13.,"little pad thickness %d at %.2f mm"%[id,pad])
 	var worst:=0.
@@ -159,6 +159,8 @@ func run(suite:SceneTree,yard:Node)->void:
 	c.reset_pose()
 	test.rack_key(lab,KEY_TAB)
 	test.rack_ticks(c,60)
+	# Exercise the real rack's lazy binding before checking its presenter.
+	if "--addon-defaults" in test.args:test.check_defaults(c)
 	lab.hud.hide()
 	eye=c.view
 	right=c.body.parts.HandR
@@ -174,7 +176,7 @@ func run(suite:SceneTree,yard:Node)->void:
 	cost.meter=ClassDB.instantiate("NativeResourceUsage")
 	clock=test.folder.is_empty()
 	RenderingServer.viewport_set_measure_render_time(cost.viewport,true)
-	if "--rest-grip" in test.args:check_outer_hand()
+	if Rest.use_rest:check_outer_hand()
 	var rev:int=lab.belt.inventory.get_revision()
 	var skin:Mesh=c.study_hands.current
 
@@ -198,7 +200,7 @@ func run(suite:SceneTree,yard:Node)->void:
 		test.rack_ticks(c,42)
 	for frame in 6:await RenderingServer.frame_post_draw
 	if clock:await time_supply()
-	if "--bread-grip" in test.args:
+	if Standard.fitted or "--bread-grip" in test.args:
 		test.rack_key(lab,KEY_3)
 		test.rack_ticks(c,65)
 		var prior:=bread_comparison()
@@ -208,8 +210,8 @@ func run(suite:SceneTree,yard:Node)->void:
 	elif not clock:
 		await compare_grips()
 		await capture()
-		if "--rest-grip" in test.args:await compare_palms()
-	if "--rest-grip" in test.args:await check_requip()
+		if Rest.use_rest:await compare_palms()
+	if Rest.use_rest:await check_requip()
 	await resources()
 	test.check(rev==lab.belt.inventory.get_revision(),"no rack debit")
 	RenderingServer.viewport_set_measure_render_time(cost.viewport,false)
@@ -336,7 +338,7 @@ func contact(id:int)->void:
 		if tint.a<1.:loose+=1
 	test.check(loose==0,"no additional shader curl "+str(id))
 	var end:int=c.body.open_right_hand().surface_get_array_len(0)-Fit.FREE
-	if "--rest-grip" in test.args and id in [214,216]:check_book_support(id,pts,end,shell)
+	if Rest.use_rest and id in [214,216]:check_book_support(id,pts,end,shell)
 	var labels:=""
 	var tips:=""
 	for digit in 6:
@@ -744,7 +746,7 @@ func resources()->void:
 	const IDS:=[201,202,203,204,205,206,210,211,213,220,221,222,224,225,226,227,228,301,302,306,601,209,212,304,207,208,223,303,305]
 	const MINI:=Vector2i(344,230)
 	var sheet:Image
-	if not clock and "--bread-grip" not in test.args:
+	if not clock and not Standard.fitted and "--bread-grip" not in test.args:
 		sheet=Image.create_empty(4*(MINI.x+4)-4,6*(MINI.y+4)-4,false,Image.FORMAT_RGBA8)
 		sheet.fill(Color("132023"))
 	var woodland:=0

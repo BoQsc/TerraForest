@@ -20,6 +20,7 @@ var _feel_fov:=0.0
 var _last_feel_fov:=-1.0
 var _feel_yaw:=0.0
 var game:Node
+var network_character:Node3D
 var enabled:=false
 var active:=false
 var overview:=false
@@ -51,6 +52,7 @@ func select_initial(args: PackedStringArray, temporary: bool) -> bool:
 
 func switch_view(id: String, persist:=true) -> Error:
 	if id == selection.active: return OK
+	if network_character!=null:return ERR_BUSY
 	if game.motion_driver!=null or game.world_vehicle.driving or editor_camera!=null or entry.active:
 		return ERR_BUSY
 	var next := selection.create(id)
@@ -140,23 +142,11 @@ static func _stair_entry(hit:Dictionary,motion:Vector3,blocks:Node3D)->bool:
 
 func _carry(item:int)->void:
 	var scene:Node3D=game.character_driver
+	if network_character!=null:
+		scene=network_character
+		if scene.carry_firearm(item,_carry):return
 	if scene==null or not scene.has_method("hold_item"):return
-	var mesh:Mesh
-	var actions:RefCounted=game.tool_view.presenter
-	if actions and not (item>=401 and item<=411):actions.show_fill(-1.)
-	if item>0:
-		var pickups:Node=game.pickups
-		if actions and Supplies.Items.placement_only(item):
-			scene.hold_item(0)
-			return
-		if pickups.item_catalog!=null:mesh=pickups.item_catalog.mesh_for(item)
-		if actions and Supplies.uses_item_rig(item):
-			Supplies.show_item(actions,item,mesh)
-			return
-		if actions and item>=401 and item<=411:item=401
-		if mesh==null:mesh=pickups.meshes.get(pickups.store_item(item))
-	scene.hold_item(item,mesh)
-	if actions and item==401:actions.show_fill(game.tool_view.water_fraction())
+	Supplies.carry(scene,game.tool_view.presenter,item,game.pickups.item_catalog,game.pickups,game.tool_view.water_fraction())
 
 func _enter_character(scene:Node3D)->void:
 	_saved_flight=game.fly
@@ -179,6 +169,9 @@ func _enter_character(scene:Node3D)->void:
 	game.movement.update_crouch(game.player,game.crouched)
 	game.character_driver=scene
 	scene.mount(game.player,not selection.settings_path.is_empty(),15)
+	if scene.has_method("show_equipment"):
+		game.player_hud.character_panel.equipment_presented.connect(scene.show_equipment)
+		scene.show_equipment(game.player_hud.equipment.snapshot(1).slots)
 	if scene.has_method("configure_traversal"):
 		scene.configure_traversal(game.world_catalog.ladder.collection,_ladder_frame,game._player_water_depth,_swim_axis)
 	if scene.has_method("configure_stair_entry"):
@@ -200,15 +193,58 @@ func _enter_character(scene:Node3D)->void:
 	_last_position=Vector3.INF
 	set_physics_process(true)
 
-func _leave_character()->void:
+func start_prediction()->void:
+	var scene:Node3D=game.character_driver
+	_leave_character(true)
+	# Keep the compatibility renderer suspended during prediction.
+	game.tool_view.hide()
+	game.tool_view.process_mode=Node.PROCESS_MODE_DISABLED
+	network_character=scene
+	scene.firearm_ready.connect(_bind_firearm)
+	scene.view=game.camera
+	scene.third=false
+	scene.body.first_person(true)
+	scene.presentation.valid=false
+	scene.hide()
+	game.first_person_view.bind_character(scene)
+	_carry(game.equipped_tool)
+
+func _bind_firearm(channel:Node3D)->void:
+	game.tool_view.bind_firearm(channel)
+	game.first_person_view.bind_character(network_character)
+
+func show_prediction(delta:float,show_player:bool)->bool:
+	if not network_character or not game.tool_view.presenter:return false
+	network_character.visible=show_player
+	if show_player:
+		var pawn:CharacterBody3D=game.player
+		network_character.present_replica(delta,pawn.global_position+correction_offset,pawn.get_real_velocity(),pawn.is_on_floor(),game.crouched)
+	else:game.tool_view.presenter.cancel()
+	return true
+
+func end_prediction()->void:
+	if not network_character:return
+	var scene:=network_character
+	network_character=null
+	game.first_person_view.bind_character(null)
+	game.tool_view.bind_firearm(null)
+	game.tool_view.process_mode=_rig_mode
+	if game.tool_view.presenter:game.tool_view.bind_presenter(null,false)
+	scene.free()
+	if game.shutdown_requested:return
+	_enter_character(_new_character(feel))
+	refresh_processing()
+	update()
+
+func _leave_character(keep_view:=false)->void:
 	set_physics_process(false)
 	var scene:Node3D=game.character_driver
 	game.character_driver=null
 	game.first_person_view.bind_character(null)
-	if game.tool_view.presenter:game.tool_view.bind_presenter(null)
+	if not keep_view and game.tool_view.presenter:game.tool_view.bind_presenter(null)
 	_bind_view(game.camera)
 	scene.unmount()
-	scene.free()
+	if not keep_view:scene.free()
 	game.camera.position=_saved_eye
 	game.camera.rotation=Vector3(game.pitch,0,0)
 	game.player.rotation.y=game.yaw
@@ -250,6 +286,7 @@ func prepare(world:Node)->void:
 		if feel_config.load(feel_settings_path)==OK:feel_enabled=feel_config.get_value("feel","enabled",true)==true
 	_sync_feel()
 	_feel_yaw=game.camera.global_rotation.y
+	game.player_hud.character_panel.portrait.selection=selection
 	game.player_hud.character_panel.equipment_presented.connect(game.tool_view.human.clothing.set_slots)
 	game.tool_view.human.clothing.set_slots(game.player_hud.equipment.snapshot(1).slots)
 	arm=SpringArm3D.new();arm.name="ThirdPersonBoom"

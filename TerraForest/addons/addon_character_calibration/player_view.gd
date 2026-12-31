@@ -25,10 +25,57 @@ var body:Figure
 var _world_player:=false
 var _gait_scale:=1.0
 var step_provider:Callable
+var humanoid:Skeleton3D
+var rig_enabled := false
 var held_item:=0
 var held_visual:MeshInstance3D
 var study_hands:RefCounted
 var _world_actions:RefCounted
+signal firearm_ready(target:Node3D)
+var firearm:Node3D
+
+# Replicated avatars and predicted hands use the same weapon and action clock.
+func carry_firearm(item:int,restore:Callable) -> bool:
+    if item not in [7,8,9] and not presentation.firearm:return false
+    if not firearm:
+        firearm=load("res://addons/addon_character_calibration/anatomy/firearm.gd").new()
+        firearm.name="Firearm"
+        body.add_child(firearm)
+        firearm.stowed.connect(func(next:int):
+            presentation.firearm=null
+            presentation.invalidate_body_pose()
+            restore.call(next))
+        firearm_ready.emit(firearm)
+    if not presentation.firearm:
+        _world_actions.cancel()
+        hold_item(0)
+        presentation.firearm=firearm
+    firearm.select(item,body)
+    return true
+
+func advance_firearm(dt:float,speed:float,grounded:bool) -> void:
+    if presentation.firearm:
+        firearm.advance(dt,speed,grounded)
+        presentation.invalidate_pose()
+
+var wardrobe:Node
+
+func garment_anchors(clothes:Node,names:Array)->Skeleton3D:
+    var rig:=preload("anatomy/garment_anchors.gd").new()
+    body.add_child(rig)
+    rig.bind(self,clothes,names)
+    return rig
+
+func show_equipment(slots:Array)->void:
+    # The yard also runs without an inventory. Load the host adapter
+    # only when clothing is actually equipped in a world.
+    if not wardrobe:
+        if not slots.any(func(slot):return slot.get("count",0)>0):return
+        wardrobe=load("res://addons/characters/wearables/clothing.gd").new()
+        add_child(wardrobe)
+        wardrobe.prepare(self)
+    wardrobe.set_slots(slots)
+
 var _held_source:Mesh
 var _supply_span:=0.
 var _supply_use:=""
@@ -49,7 +96,9 @@ func configure_stair_entry(resolve:Callable) -> void:
 func first_person_parts() -> Array:
     if custom or not body.uses_current_survivor():return []
     var p:=body.parts
-    return [p.UpperArmL,p.UpperArmR,p.ForearmL,p.ForearmR,p.HandL,p.HandR]
+    var roots:=[p.UpperArmL,p.UpperArmR,p.ForearmL,p.ForearmR,p.HandL,p.HandR]
+    if firearm:roots.append(firearm)
+    return roots
 
 func first_person_parts_visible() -> bool:
     return body.human and body.local_view and not third
@@ -68,7 +117,7 @@ func hold_item(id:int,model:Mesh=null,span_in_hand:=0.,verb:="") -> void:
         body.parts.HandR.add_child(held_visual)
     # Keep the hidden attachment's surfaces available for foreground depth to
     # restore. Clearing its mesh first strands the previous item's overrides.
-    if model!=null or not (study_hands and body.survivor_library==Figure.CURRENT or OS.get_cmdline_user_args().has("--rest-grip")):
+    if model!=null or not study_hands:
         held_visual.mesh=model
     if model!=null:
         var bounds:=model.get_aabb()
@@ -93,7 +142,7 @@ func hold_item(id:int,model:Mesh=null,span_in_hand:=0.,verb:="") -> void:
     _update_grip()
 
 func _update_grip() -> void:
-    var showing:=held_item!=0 and not player.swimming and not player.climbing
+    var showing:=held_item!=0 and (not player or (not player.swimming and not player.climbing))
     if held_visual.visible!=showing: held_visual.visible=showing
     body.grip(showing)
 const Presentation = preload("presentation.gd")
@@ -132,7 +181,7 @@ func player_options() -> Array[Dictionary]:
         {"key": &"vertical_fov", "label": "Lab vertical FOV (°)" if not _fov_override else "Lab vertical FOV (overridden in Graphics)",
             "range": Vector3(55,95,1), "disabled": _fov_override!=0},
     ]
-    if not custom and ResourceLoader.exists(Figure.SURVIVOR):
+    if not custom and ResourceLoader.exists(body.survivor_library):
         options.push_front({"key": &"survivor", "label": "Human survivor (off for H01)"})
     return options
 
@@ -150,17 +199,54 @@ func set_player_option(value:Variant, key:StringName) -> void:
     save_settings()
 
 func change_model(use_human:bool) -> bool:
+    if use_human and body.survivor_library==Figure.CURRENT and not preload("anatomy/survivor_package.gd").ready():
+        return false
     if _world_actions:_world_actions.cancel()
-    if custom or not body.use_survivor(use_human):return false
+    if rig_enabled and body.human and not use_human:humanoid.enable(false)
+    if custom or not body.use_survivor(use_human):
+        if rig_enabled and body.human:humanoid.enable(true)
+        return false
     survivor=use_human
     if body.uses_current_survivor():
-        if use_human and body.survivor_library==Figure.CURRENT:body.enable_neck_motion()
+        if use_human:body.enable_neck_motion()
         if use_human and not study_hands:
             study_hands=load("res://addons/addon_character_calibration/anatomy/survivor_hands.gd").new(body)
             body.traversal=load("res://addons/addon_character_calibration/anatomy/traversal.gd").new()
             if _world_actions:_world_actions.prepare()
         if held_item!=0:hold_item(held_item,_held_source,_supply_span,_supply_use)
+    if rig_enabled and use_human:humanoid.enable(true)
     return true
+
+# Both the yard and a borrowed world body can use the comparison. The
+# choice is session-local while draw cost and startup are under review.
+func use_humanoid(enabled:bool) -> bool:
+    if enabled==rig_enabled:return true
+    if enabled and (custom or not body.human or not body.uses_current_survivor()):return false
+    if not humanoid:
+        var rig_script := load("res://addons/addon_character_calibration/anatomy/live_survivor.gd") as GDScript
+        if not rig_script or not rig_script.can_instantiate():return false
+        humanoid = rig_script.new()
+        humanoid.name = "Humanoid57"
+        humanoid.hide()
+        presentation.add_child(humanoid)
+        if not humanoid.bind(body):
+            humanoid.free()
+            return false
+    if not enabled and presentation.independent and body.human:
+        var travel_local := player.global_basis.inverse()*player.last_motion
+        if not player.swimming and not player.climbing:travel_local.y = 0.
+        body._can_reuse = false
+        body.pose(0.,crouch_blend,travel_local*_gait_scale,player.supported,hands,look_pitch,0.)
+        body.fit_skin()
+    rig_enabled = enabled
+    humanoid.enable(enabled)
+    if enabled and presentation.independent:present_humanoid()
+    return true
+
+func present_humanoid() -> void:
+    if not rig_enabled or not body.human:return
+    if presentation.independent:humanoid.animate_actor(presentation.pose_fraction,presentation.gesture,look_pitch)
+    else:humanoid.follow()
 
 # A host may lock its lens. Keep the yard's own preference untouched.
 func default_fov() -> float:
@@ -189,6 +275,10 @@ func mount(actor: CharacterBody3D, persist:bool, mask:int=1, reference:Node3D=nu
     presentation=Presentation.new()
     view=Camera3D.new()
     _scene_fov=vertical_fov
+    # The world supplies no reference. Start with the addon's human on a
+    # fresh profile. A saved H01 selection and custom scenes take priority.
+    var world_survivor:=reference==null and player_visual_scene==null
+    if world_survivor:survivor=true
     settings_path=SETTINGS if persist else ""
     if not settings_path.is_empty(): load_settings(settings_path)
     player.allow_ledge_jump=allow_ledge_jump
@@ -203,22 +293,30 @@ func mount(actor: CharacterBody3D, persist:bool, mask:int=1, reference:Node3D=nu
     _chase.collision_mask=mask
     _clearance.exclude=[player.get_rid()]
     _chase.exclude=[player.get_rid()]
+    _build_body(reference,world_survivor)
+    view.name = "Eye"
+    presentation.add_child(view)
+    presentation.setup({} if custom else body.parts,null if custom else body)
+    view.keep_aspect = Camera3D.KEEP_HEIGHT
+    view.fov = vertical_fov
+    view.near = .08
+    view.far = 3300
+    view.make_current()
+    view.position.y=stance_height
+
+# Same assembly for a driven player, passive replica or portrait.
+func _build_body(reference:Node3D,world_survivor:bool) -> void:
     body.name = "H01"
     presentation.name = "Presentation"
     add_child(presentation)
     presentation.add_child(body)
     if reference!=null: body.construct_from(reference)
     else: body.construct()
-    # Explicit local world comparison only. The installed survivor has
-    # a different hand topology and cannot use the study finger weights.
-    if reference==null and OS.has_feature("editor") and "--lab-study-survivor" in OS.get_cmdline_user_args():
-        if ResourceLoader.exists(Figure.STUDY):
-            survivor=true
-            body.survivor_library=Figure.STUDY
-            body.study_gait=true
-            body.crouch_pose=load("res://addons/addon_character_calibration/anatomy/crouch.gd").new(body.parts)
-            _world_actions=load("res://addons/addon_character_calibration/anatomy/world_actions.gd").new(self)
-        else:push_warning("Missing lab survivor study. Using the installed survivor.")
+    if world_survivor:
+        body.survivor_library=Figure.survivor_path()
+        body.study_gait=true
+        body.crouch_pose=load("res://addons/addon_character_calibration/anatomy/crouch.gd").new(body.parts)
+        _world_actions=load("res://addons/addon_character_calibration/anatomy/world_actions.gd").new(self)
     if player_visual_scene!=null:
         var visual := player_visual_scene.instantiate()
         if visual is Node3D and visual.has_method("apply_calibration_pose"):
@@ -231,15 +329,6 @@ func mount(actor: CharacterBody3D, persist:bool, mask:int=1, reference:Node3D=nu
     if survivor and not change_model(true):
         survivor=false
         if not custom:push_warning("Survivor meshes unavailable. Using H01.")
-    view.name = "Eye"
-    presentation.add_child(view)
-    presentation.setup({} if custom else body.parts,null if custom else body)
-    view.keep_aspect = Camera3D.KEEP_HEIGHT
-    view.fov = vertical_fov
-    view.near = .08
-    view.far = 3300
-    view.make_current()
-    view.position.y=stance_height
 
 # The optional yard inventory can exercise the same presentation without
 # a session, inventory debits or an attack authority.
@@ -438,6 +527,11 @@ func sample(dt:float) -> Vector3:
     if _world_player and body.study_gait and body.human and body.plant_boots \
             and not traversing and player.stride_speed<=Figure.RUN_THRESHOLD:
         _gait_scale=body.walk_scale(player.duck)
+    if rig_enabled and body.human and not body.local_view and not pose_updated.has_connections():
+        humanoid.advance_motor(dt,vel*_gait_scale,player,look_pitch,hands,crouch_blend)
+        presentation.record(player.global_position,_camera_sample,false,player.reset_id,false,true)
+        return eye
+    if presentation.independent: body._can_reuse=false
     body.pose(dt,crouch_blend,vel*_gait_scale,player.supported,hands or traversing or performing,look_pitch,wall,_camera_sample.origin)
     presentation.record(player.global_position,_camera_sample,body.local_view,player.reset_id,body.pose_reused)
     if custom or pose_updated.has_connections():
@@ -449,6 +543,29 @@ func sample(dt:float) -> Vector3:
         pose_updated.emit(packet)
     return eye
 
+# Session prediction supplies the feet and the eye. Do not feed a second
+# movement solution or a camera transform back into the authoritative body.
+func present_replica(delta:float,feet:Vector3,velocity:Vector3,grounded:bool,low:bool) -> void:
+    var eye:=view.global_transform
+    look_yaw=eye.basis.get_euler().y
+    look_pitch=eye.basis.get_euler().x
+    var facing:=Basis(Vector3.UP,look_yaw)
+    var optical:=Transform3D(facing,feet).affine_inverse()*eye
+    var travel:=facing.inverse()*velocity
+    travel.y=0.
+    body.first_person(true)
+    body.climbing=false
+    body.swimming=false
+    body.on_steps=false
+    advance_firearm(delta,travel.length(),grounded)
+    presentation.begin_tick()
+    body.pose(delta,float(low),travel,grounded,hands or _world_actions.active or presentation.firearm!=null,look_pitch,0.,optical.origin)
+    if body.carry_pose and body.gripping and body.reach>0.:
+        body.carry_pose.advance(delta,travel.length(),body.arm_state.y,grounded)
+        presentation.invalidate_pose()
+    presentation.record(feet,optical,true,0,body.pose_reused)
+    present(1.,delta)
+
 func present(alpha:float,carry_delta:float=-1.) -> void:
     if not presentation.valid: return
     if _world_actions and _world_actions.active:
@@ -457,7 +574,7 @@ func present(alpha:float,carry_delta:float=-1.) -> void:
     draw_pose(alpha,carry_delta)
 
 func draw_pose(alpha:float,carry_delta:float,lifting:=false) -> void:
-    if body.carry_pose and body.gripping and not third and body.reach>0.:
+    if player and body.carry_pose and body.gripping and not third and body.reach>0.:
         var dt:=get_process_delta_time() if carry_delta<0. else carry_delta
         body.carry_pose.advance(dt,player.stride_speed*_gait_scale,body.arm_state.y,player.supported or not study_hands.shared_carry)
         presentation.invalidate_pose()
@@ -465,4 +582,6 @@ func draw_pose(alpha:float,carry_delta:float,lifting:=false) -> void:
         presentation.gesture.advance(self,get_process_delta_time() if carry_delta<0. else carry_delta)
     var weight:=presentation.phase(alpha,_ticks,soften_double_ticks) if interpolate_motion else 1.0
     _ticks=0
-    presentation.show_frame(weight,look_yaw,look_pitch,view)
+    presentation.show_frame(weight,look_yaw,look_pitch,view if player else null)
+    if rig_enabled:present_humanoid()
+    if wardrobe:wardrobe.sync_pose()

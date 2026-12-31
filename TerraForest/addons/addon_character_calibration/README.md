@@ -1,7 +1,7 @@
 # Character calibration lab
 
 Open [yard.tscn](yard.tscn) in the TerraForest editor and press **F6** to
-play the scene. The yard and **Esc → Addons → Calibration Lab (H01)** use
+play the scene. The yard and **Esc → Addons → Survivor** use
 the same [player scene](player_view.tscn). Change the character, motor or
 view there to update both. The yard contains the course, meter and bench.
 The Windows preset excludes those fixtures and includes the player.
@@ -70,14 +70,26 @@ Add `--zombie-low` for the previous crouched stance and
 damage, `--zombie-light` for the faster opponent or `--zombie-classic`
 for the original single-swipe opponent.
 
-The standalone yard uses the [packaged survivor](anatomy/survivor.res)
-and respects saved player preferences. The F1 encounter only affects
-this visit. The original world selection stays in place.
+Both playable yards and the game use the [packaged survivor](anatomy/presentation.res)
+on a fresh lab profile. The selected character, hands, grips and actions follow
+the addon through a world switch and **Last World**. An explicit model or
+camera preference stays in effect. The prior bake at `survivor.res` is kept
+as a control. Only authoring checks select the local build output.
 Press **P** to compare the human and the original
 H01 mannequin in place. At station **1** the human also stands to the
 left of H01 while selected. **V** shows the back of the character and
 **F** raises or lowers the hands. Both models use the same eye height,
 camera, movement, collision shape and held item.
+
+With the survivor selected in either yard, **F2** compares the current
+survivor and the [57-bone rig](../../docs/HUMANOID_RIG.md) on the same
+player. Use **V** for third person and **F3** to show the rig through the
+clothes. **P** still selects H01. The comparison is local to this lab visit.
+The current survivor remains the default. The first switch builds the skin.
+Try switching while crouch-walking, sprinting, jumping, climbing the steps
+or carrying a tool. The rig drives third-person movement, including ladders
+and swimming. Existing gestures and grips follow the moving skeleton.
+First person retains the established 05B hands and camera.
 
 To try the [hatchet carry](../../issues/h01-world-controls/README.md#hatchet-carry),
 open [yard.study.tscn](yard.study.tscn) with **F6**. Choose the human
@@ -116,12 +128,11 @@ Lowering the hatchet keeps the fingers around the handle. Third person
 aligns the grip with the world-space forearm. Swimming and climbing
 still stow the tool.
 
-For the [local world trial](../../docs/PLAYER_VIEWS.md#world-hand-actions)
-with the editor binary, append `-- --player-view=lab --lab-study-survivor`
-to a game launch. With the local study bake installed, the trial
-connects this human's hands to the world tools, building, item use and
-interaction systems. The world keeps its own belt and controls. The
-study bake is excluded from exports.
+Use **Esc → Addons → Survivor** to enable
+[world hand actions](../../docs/PLAYER_VIEWS.md#world-hand-actions).
+The world keeps its own belt and controls. Choose Original by turning the
+lab off. The addon switch is sufficient for the current 05B hands, fitted
+grips, punch, swings and item gestures.
 
 Try the [shared tool poses](../../issues/h01-world-controls/README.md#shared-tool-poses)
 with the study human in first person and hands raised. Start with **2**
@@ -251,15 +262,10 @@ or opens the fingers. These controls belong to the fitting studio.
 
 At station **1** in [yard.study.tscn](yard.study.tscn), **K** cycles the
 reference beside H01 through relaxed, T-pose and the earlier display.
-The same local study library is required for both inspections. The
-new rig is a reference figure. **P** still changes the playable model.
-
-Open [yard.study.tscn](yard.study.tscn) with **F6** to try the revised
-face, arms and workwear in this same yard. It uses the local
-[study bake](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear)
-on both the playable survivor and the station **1** reference. If that
-bake is absent the yard warns and loads the installed model. The regular
-yard and world continue to use the installed survivor. For the
+The reference and player share the packaged model. **P** changes the playable
+model. Both yard scenes use this survivor for the station **1** comparison
+and for the [revised face and workwear](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear).
+For the
 [revised elbows, rolled sleeves and walking swing](../../issues/h01-world-controls/README.md#survivor-arms),
 lower the hands with **F** and use **V** to walk in third person.
 The [underarm and finger close-ups](../../issues/h01-world-controls/README.md#underarms-and-relaxed-fingers)
@@ -305,21 +311,24 @@ In TerraForest the world owns the toolbelt, HUD and interaction keys.
 Use **Esc → Player** for H01 settings and **Esc → Graphics** for the lens
 lock. The wheel cycles the belt, **F** toggles the headlamp and **E**
 interacts. These course shortcuts apply only in the standalone yard.
+When the belt is absent, use station numbers and the wheel without Alt.
 
 | Yard controls | Function |
 |---|---|
 | P | Swap between the human and H01 without resetting the pose |
-| 1 through 6 | Eye level, doorways, stairs, forest, slopes, building bench |
-| 7, T | Load the cottage steps, restart the selected station and clear measurements |
-| 8 | Face the wooden ladder. Hold W to climb, release to hang, use S to descend or Space to jump off |
-| 9 | Swim across the lane. Hold Ctrl to dive, Space to rise or Shift to swim faster |
-| 0, Y | Visit the tool rack, cycle through seven TerraForest items and an empty hand |
+| 1 through 0, wheel | Select a toolbelt slot or cycle the belt |
+| Tab | Switch between the tool and supply racks |
+| Alt + 1 through 6 | Eye level, doorways, stairs, forest, slopes, building bench |
+| Alt + 7, T | Load the cottage steps, restart the selected station and clear measurements |
+| Alt + 8 | Face the wooden ladder. Hold W to climb, release to hang, use S to descend or Space to jump off |
+| Alt + 9 | Swim across the lane. Hold Ctrl to dive, Space to rise or Shift to swim faster |
+| Alt + 0, Y | Visit the tool rack, cycle through seven TerraForest items and an empty hand |
 | WASD, Shift, Ctrl, Space | Move, sprint, crouch, jump |
-| Mouse, wheel | Look and adjust vertical field of view |
+| Mouse, Alt + wheel | Look and adjust vertical field of view |
 | C, E, [ and ] | Change reference distance, compare eye heights, adjust by 1 cm |
 | F, V, M, H | Raise hands, change perspective, measure, show readouts |
 | X, G, I | Swing door, toggle continuous stair support, toggle interpolation |
-| B, Q, R, left/right mouse, Z | Toggle building, choose shape, rotate, place/remove, undo |
+| B, Q, R, right mouse, Delete, Z | Toggle building, choose shape, rotate, place, remove, undo |
 | Esc | Pause or resume |
 
 ## H01 reference
@@ -338,7 +347,7 @@ It leaves the player and the standing yard reference in their usual poses.
 
 ## Try the new stations
 
-Start at **0** and select an item with **Y**. Visit **8** or **9** and
+Start at **Alt + 0** and select an item with **Y**. Visit **Alt + 8** or **Alt + 9** and
 walk forward. H01 puts the item away during climbing and swimming and
 shows it again on land. The meter includes vertical speed and chest
 depth in water. The deck is 3 m high and the lane is 2.30 m deep.
@@ -350,7 +359,7 @@ supplies its own water queries, ladder collisions and belt selection.
 
 ## Try the cottage steps
 
-Press **7** and walk straight ahead through the middle doorway. Walk
+Press **Alt + 7** and walk straight ahead through the middle doorway. Walk
 backwards to descend. Repeat while sprinting, crouching or stopping
 partway up. Four 25 cm steps give a 1 m rise. The entrance is 1 m wide
 and 2 m high above the landing. These are plain static boxes built on

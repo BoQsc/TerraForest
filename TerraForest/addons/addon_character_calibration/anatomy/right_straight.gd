@@ -106,6 +106,11 @@ static func _pose_digit(points:PackedVector3Array,normals:PackedVector3Array,
 # One cached blend target. Match split nail and UV vertices by their
 # original positions so the seams stay welded as the fist closes.
 static func make_gesture(source:Mesh,rest_count:int,pose:Shape,cradle:=false)->ArrayMesh:
+	const Package=preload("survivor_package.gd")
+	if source.has_meta(Package.SLOT):
+		if cradle:return Package.pose("Cradle")
+		if pose==Shape.POINT and source.get_meta(Package.SLOT)=="RelaxedL":return Package.pose("LeftPoint")
+		return Package.pose(Shape.keys()[pose].capitalize())
 	# Use the original reflected arrays for all three targets. Each pose
 	# replaces its own array slots without reading the uploaded mesh back.
 	var a:Array=source.get_meta(&"reflected_arrays").duplicate() if source.has_meta(&"reflected_arrays") else source.surface_get_arrays(0)

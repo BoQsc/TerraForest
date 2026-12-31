@@ -27,7 +27,11 @@ func run()->void:
 	var before:=Time.get_ticks_usec();hud.show_side("Character");print("WORLD_PORTRAIT_BUILD_US ",Time.get_ticks_usec()-before)
 	for frame in 6:await process_frame
 	var portrait:Control=hud.character_panel.portrait
-	check(portrait.model_resource==game.tool_view.human.MODEL,"portrait shares the actual current player model resource")
+	if game.character_driver!=null:
+		var avatar=game.character_driver
+		check(portrait.model_resource==load(avatar.body.survivor_library) and portrait.actor.study_hands.current==avatar.study_hands.current,"portrait shares the current survivor and hands")
+	else:
+		check(portrait.model_resource==game.tool_view.human.MODEL,"portrait shares the original model")
 	check(portrait.viewport.render_target_update_mode==SubViewport.UPDATE_DISABLED,"portrait stops rendering after its requested view")
 	await photograph("character-world")
 	portrait.rotate_view(-1)

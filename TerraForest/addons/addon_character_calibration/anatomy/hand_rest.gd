@@ -6,10 +6,10 @@ extends RefCounted
 var left:Mesh
 var right:Mesh
 
-# Use the fitted pair in the material yard and its isolated comparisons.
-# Other hosts retain the explicit rest and grip switches.
+# One released hand configuration for every host. Only isolated historical
+# comparisons can request a subset of the fits. Never read shell settings in play.
 static var _args:=OS.get_cmdline_user_args()
-static var current:bool = "--material-contact" in _args or "--axe-study" in _args or ("--temporary" in _args and "--civilian-surfaces" in " ".join(_args))
+static var current:=not ("--temporary" in _args and ("--rest-grip" in _args or "--lab-study-survivor" in _args))
 static var use_rest:=current or "--rest-grip" in _args
 
 # Fit the right hand once. Both sides use the same palm coordinates,

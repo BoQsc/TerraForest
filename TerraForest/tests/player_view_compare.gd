@@ -110,8 +110,21 @@ func verify_lab() -> void:
 		check(false, "lab mounted")
 		return
 	check(avatar.player==game.player and avatar.player.native==null and avatar.player.backend=="Lab motor", "standalone lab movement on the one player body")
-	check(not game.tool_view.is_visible_in_tree() and not game.tool_view.can_process() and not game.tool_view.begin_attack(123), "old player and attacks inactive")
-	check(not game._model_edit_available(true) and not game.combat.can_use(), "no invisible weapon")
+	check(not game.tool_view.is_visible_in_tree() and not game.tool_view.can_process(), "old player inactive")
+	avatar.player.last_motion=Vector3.ZERO
+	for i in 18:game.player_view._physics_process(DT)
+	game.player_view.update()
+	var survivor:bool=avatar.body.human
+	if survivor:
+		check(game.tool_view.presenter==avatar.action_presenter() and game.tool_view.presenter.available(),"mounted presenter")
+		check(game.tool_view.begin_attack(123) and avatar.action_presenter().active,"survivor takes the action")
+		game.tool_view.cancel_attack()
+		check(not avatar.action_presenter().active and game.tool_view.attack_identity==0,"cancel survivor action")
+		game._equip_player_tool(9)
+		check(not game._model_edit_available(true) and not game.combat.can_use() and not game.tool_view.begin_attack(124),"no invisible weapon")
+		game._equip_player_tool(1)
+	else:
+		check(not game.tool_view.begin_attack(123) and not game._model_edit_available(true) and not game.combat.can_use(),"reference cannot attack")
 	check(avatar.body.name=="H01" and avatar.body.vertex_count==2485 and avatar.body.visible, "actual H01")
 	check(avatar.view.current and not game.camera.current and avatar.view.fov==75, "lab lens")
 	check(not ResourceLoader.has_cached("res://addons/addon_character_calibration/course.gd"), "no yard in world")
@@ -121,8 +134,15 @@ func verify_lab() -> void:
 	check(avatar.body.parts.HandR.is_visible_in_tree() and avatar.body.parts.HandL.is_visible_in_tree(), "H01 hands")
 	check(avatar.held_item==1 and avatar.held_visual.mesh==game.pickups.meshes[1] and avatar.body.gripping and avatar.held_visual.is_visible_in_tree(),"H01 starts with the selected pickaxe")
 	for side in [-1,1]:
-		var expected:Vector3=avatar.view.transform*Vector3(.18*side,-.226,-.268)
-		check(avatar.body.parts["HandL" if side<0 else "HandR"].position.distance_to(expected)<.002,"lab wrist target")
+		var tag:="L" if side<0 else "R"
+		var hand:MeshInstance3D=avatar.body.parts["Hand"+tag]
+		if survivor:
+			var forearm:Node3D=avatar.body.parts["Forearm"+tag]
+			check(absf(forearm.position.distance_to(hand.position)-.26)<.002,"fitted forearm length "+tag)
+			check(hand.mesh.get_meta("survivor_slot","")==("RelaxedL" if side<0 else "PowerGripR"),"packaged pickaxe "+tag)
+		else:
+			var expected:Vector3=avatar.view.transform*Vector3(.18*side,-.226,-.268)
+			check(hand.position.distance_to(expected)<.002,"lab wrist target")
 	avatar.command(KEY_V)
 	game.player_view._physics_process(DT)
 	game.player_view.update()
@@ -147,7 +167,7 @@ func compare_in_place() -> void:
 	camera.rotation.y=0
 	var inventory:PackedByteArray=game.player_hud.capture_snapshot()
 	var progression:PackedByteArray=game.player_hud.progression.capture_storage_snapshot()
-	var profile:Dictionary=game.tool_view.attack_profile()
+	var profiles:={initial:game.tool_view.attack_profile()}
 	var reviewing:=not review_folder.is_empty() and DisplayServer.get_name()!="headless" and "--compare-fov" not in OS.get_cmdline_user_args()
 	var both:bool=alternate in view.selection.installed
 	var menu=game.session_menu
@@ -213,7 +233,13 @@ func compare_in_place() -> void:
 		if reviewing and i<2:await capture("calibrated" if id=="lab" else id)
 		check(game.player==body and game.camera==camera,"same character body and original camera")
 		check(game.player_hud.capture_snapshot()==inventory and game.player_hud.progression.capture_storage_snapshot()==progression,"inventory and progression")
-		check(game.tool_view.attack_profile()==profile,"pickaxe profile")
+		# Each rig owns its own timing. Require a working profile on entry
+		# and the identical profile on return to that provider.
+		var profile:Dictionary=game.tool_view.attack_profile()
+		if id=="original":check(profile==game.tool_view.human.swing_profile(),"legacy pickaxe profile")
+		else:check(profile==game.character_driver.action_presenter().profile(1),"survivor pickaxe profile")
+		check(not profile.is_empty() and profile==profiles.get(id,profile),"pickaxe profile "+id)
+		profiles[id]=profile
 		check(view.feel_toggle.visible==(id=="original"),"original controls")
 	print("VIEW_SWITCH ",order)
 
@@ -320,7 +346,10 @@ func live_motion() -> void:
 	var start:=body.global_position
 	print("LAB_FLOOR ",start," supported=",avatar.player.supported," blocked=",game.structure_motion_blocked)
 	check(avatar.player.supported,"standing on actual terrain")
-	check(not game.tool_view.visible and not game.first_person_view.active and avatar.view.current,"live lab owns rendering")
+	var foreground=game.first_person_view
+	check(not game.tool_view.visible and avatar.view.current and not foreground.meshes.active,"live lab owns rendering")
+	if avatar.body.human:
+		check(foreground.parts!=null and foreground.parts.source==avatar,"foreground follows mounted survivor")
 	avatar.command(KEY_SPACE)
 	await physics_frame
 	check(avatar.player.jump_kind==1 and body.velocity.y>0 and body.global_position.y>start.y,"standalone jump in world physics")
@@ -332,9 +361,35 @@ func live_motion() -> void:
 		var driver:=preload("res://addons/player_runtime/player_driver.gd").new()
 		var owner:=RefCounted.new()
 		var bound:bool=driver.bind(game,owner)
-		check(bound and game.character_driver==null and view.selection.active=="original","network driver suspends local motor")
+		check(bound and game.character_driver==null and game.player.get_script()==null,"network driver suspends local motor")
 		if bound:
-			check(view.switch_view("lab")==ERR_BUSY,"no duplicate motor while network driver owns movement")
+			if view.network_character!=null:
+				var retained:Node3D=view.network_character
+				var feet:Transform3D=body.global_transform
+				var lens:Transform3D=game.camera.transform
+				check(view.selection.active=="lab" and retained==avatar and retained.player==null,"network retains the selected survivor without a motor")
+				for frame in 24:check(view.show_prediction(DT,true),"replicated survivor")
+				check(feet==body.global_transform and lens==game.camera.transform and game.camera.current,"passive presentation preserves native pose and eye")
+				check(game.tool_view.presenter==retained.action_presenter() and retained.held_item==1 and retained.action_presenter().available(),"replica reuses live hands and pickaxe")
+				var identity:int=retained.body.get_instance_id()
+				for firearm in [9,7,8]:
+					game._equip_player_tool(firearm)
+					for tick in 105:view.show_prediction(DT,true)
+					var channel:Node=game.combat.weapon_view()
+					check(channel==retained.firearm and channel.current==firearm and channel.visible,"session weapon clock "+str(firearm))
+					check(retained.visible and game.tool_view.presenter==retained.action_presenter() and retained.body.get_instance_id()==identity,"same survivor")
+					check(channel.rifle_action("HipFire"),"confirmed shot")
+					for tick in 36:view.show_prediction(DT,true)
+					check(channel.rifle_action("Reload"),"reload")
+					view.show_prediction(DT,true)
+					channel.cancel_rifle_reload()
+					check(channel.action_remaining==0. and lens==game.camera.transform and feet==body.global_transform,"cancel leaves physics and camera untouched")
+				game._equip_player_tool(1)
+				for tick in 64:view.show_prediction(DT,true)
+				check(retained.visible and retained.held_item==1 and not retained.firearm.visible,"network restores tool after holster")
+				check(view.switch_view("original")==ERR_BUSY,"no duplicate motor while network driver owns movement")
+			else:
+				check(view.selection.active=="original" and view.switch_view("lab")==ERR_BUSY,"no duplicate legacy motor while network driver owns movement")
 			driver.close()
 			check(game.character_driver!=null and view.selection.active=="lab","return to local lab base")
 		check(view.switch_view("original")==OK and body.get_script()==null,"return after jumping")
@@ -456,6 +511,8 @@ func run() -> void:
 		var profile: Dictionary = game.tool_view.attack_profile()
 		check(not profile.is_empty(), "R11 pickaxe profile")
 		print("VIEW_ACTIVE ", game.player_view.selection.active)
+		if "--player-world" in OS.get_cmdline_user_args():
+			check(game.player_view.selection.active=="lab" and game.character_driver!=null and game.character_driver.body.human,"fresh world survivor")
 		if game.character_driver!=null and "--survivor" in OS.get_cmdline_user_args():
 			check(game.character_driver.change_model(true),"survivor before replay")
 		if "--compare-fov" in OS.get_cmdline_user_args():

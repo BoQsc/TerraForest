@@ -39,7 +39,10 @@ func bind(game:Node,owner:RefCounted)->bool:
 	var local_view:=""
 	if game.get("character_driver")!=null:
 		local_view=game.player_view.selection.active
-		if game.player_view.switch_view("original",false)!=OK:return false
+		var scene:Node3D=game.character_driver
+		if not scene.has_method("present_replica"):return false
+		if not scene.survivor and not scene.change_model(true):return false
+		game.player_view.start_prediction()
 	game.world_item_use.cancel();game.world_attack.cancel();game.terrain_placement.cancel()
 	game.vehicle_radial.cancel()
 	_standing=_collider.shape.height;_game=weakref(game);_owner=weakref(owner)
@@ -328,7 +331,10 @@ func world_process(_delta:float)->void:
 		game.camera.position=Vector3(0,_eye_height,0)+game.player.global_basis.inverse()*offset
 		game.player_view.correction_offset=offset
 	if activity!=null:activity.present(_delta)
-	game.water_camera.update();game.tool_view.visible=shared_asset()==null and not game.loading_active and not seated()
+	game.water_camera.update()
+	var shown:bool=shared_asset()==null and not game.loading_active and not seated()
+	var mounted:bool=game.player_view.show_prediction(_delta,shown)
+	game.tool_view.visible=shown and not mounted
 	game.combat.session_hud(seated(),_delta)
 	if game.ground_mode and not seated() and shared_asset()==null and _ground_available(game,game.equipped_tool):
 		game.ground_preview.update(game,_delta)
@@ -402,6 +408,8 @@ func close()->void:
 			if is_instance_valid(node):node.process_mode=_modes[key]
 		if _saved.developer and not game.session_menu.developer and not game.shutdown_requested:game.session_menu.toggle_developer()
 		game.camera.rotation.y=0;game.camera.position=Vector3(0,_eye_height,0);game.player_view.correction_offset=Vector3.ZERO;game._clear_motion()
-		if _saved.has("local_view") and not game.shutdown_requested:
+		if game.player_view.network_character!=null:
+			game.player_view.end_prediction()
+		elif _saved.has("local_view") and not game.shutdown_requested:
 			game.player_view.switch_view(_saved.local_view,false)
 	_game=null;_owner=null;_saved.clear();_modes.clear();_buttons.clear();_collider=null;_selection=null

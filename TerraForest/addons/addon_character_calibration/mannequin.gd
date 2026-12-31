@@ -74,10 +74,10 @@ var carry_pose:RefCounted:
 var _open_hand:Mesh
 var _closed_hand:Mesh
 const SURVIVOR:="res://addons/addon_character_calibration/survivor.res"
-const CURRENT:="res://addons/addon_character_calibration/anatomy/survivor.res"
+const CURRENT:=preload("anatomy/survivor_package.gd").PATH
 # Only explicit authoring checks may select the local bake.
 const STUDY:="res://.build/survivor-study.res"
-var survivor_library:=SURVIVOR
+var survivor_library:=CURRENT
 var _tailored_arms:=false
 var _relaxed_hands:=false
 var _trousers:=false
@@ -287,14 +287,19 @@ func _set_survivor_surfaces(enabled:bool,reference_parts:Dictionary) -> bool:
         for key in parts:
             _reference[key]=reference_parts[key].mesh
         if gripping:_reference.HandR=_open_hand
-        # Old study bakes embed the earlier joint shader. Refresh it in
-        # memory once, retaining the shared material and draw batching.
-        # Only the player's instance supplies a nonzero sleeve offset.
-        if uses_current_survivor():
+        # Production carries the same sleeve and leg shaders as the lab.
+        # Only unpromoted historical study bakes need a material refresh.
+        if survivor_library==STUDY:
             var joint:Shader=models.UpperArmR.surface_get_material(0).shader
             var source:String=load(STUDY_JOINT).code
             if joint.code!=source:joint.code=source
-            _view_sleeve=true
+        _view_sleeve=uses_current_survivor()
+        if survivor_library==CURRENT:
+            const Package=preload("anatomy/survivor_package.gd")
+            if not Package.ready():return false
+            models.HandR=Package.pose("RelaxedR")
+            models.HandL=Package.pose("RelaxedL")
+            models.GripR=Package.pose("PowerGripR")
         _left_eye=_attach_eye(models,"EyeL",1)
         _right_eye=_attach_eye(models,"EyeR",-1)
         _eye_rng=RandomNumberGenerator.new()
@@ -320,7 +325,7 @@ func _set_survivor_surfaces(enabled:bool,reference_parts:Dictionary) -> bool:
 func _fit_study_cloth() -> void:
     if not parts.has("Pelvis"):return
     var pelvis:MeshInstance3D=parts.Pelvis
-    if not (study_gait and human and _trousers and uses_current_survivor()):
+    if not (study_gait and human and _trousers and survivor_library==STUDY):
         if _study_cloth:pelvis.material_override=null
         return
     if not _study_cloth:
@@ -445,7 +450,10 @@ func _grip_mesh()->Mesh:
 
 # Item selection can happen between physics ticks. Restore the selected
 # hands immediately so the old open mesh never flashes during a swap.
+# A two-handed action owns both mesh slots until it releases them.
+var paired_grip:=false
 func _sync_open_hands() -> void:
+    if paired_grip:return
     var active:=empty_pose!=null and local_view and not climbing and not swimming and reach>0.
     var left:Mesh=empty_pose.left if active else _survivor.HandL
     if parts.HandL.mesh!=left:parts.HandL.mesh=left

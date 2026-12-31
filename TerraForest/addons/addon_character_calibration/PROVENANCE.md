@@ -1,5 +1,46 @@
 # Character calibration source
 
+[The multiplayer motion library](anatomy/firearm_motion.res) is a compiled
+derivative of existing CC0 equipment and motion in `addons/characters/runtime`.
+[The sampler](../../authoring/survivor_controls/firearms.gd) reads the R11
+carbine surfaces and action trajectories and the PX9 item mount. The
+[R11 handoff](../characters/runtime/px9/reference/Human_R11_HANDOFF.md),
+[PX9 notices](../characters/runtime/px9/THIRD_PARTY_NOTICES.txt) and
+[Ranger dedication](../characters/runtime/assets/Ranger.LICENSE.txt)
+retain the source terms. The check verifies the complete SHA-256 values
+stored in the motion library for these inputs.
+
+| Input | SHA-256 prefix |
+|---|---|
+| assets/Human.r11.glb | `0dc8fdbcfac451f6` |
+| px9/Human.px9_eclipse.res | `38cc90ee77a8136b` |
+| px9/item_px9.json | `38efa6c6305e939b` |
+| px9/PX9_Eclipse_FP.glb | `ae41ea1651ba958d` |
+
+TerraForest contributors with OpenAI Codex wrote the adapter and checks
+under 0BSD. New grip placement data and Godot renders are CC0-1.0.
+The compiled weapon movements contain no player skin or body meshes.
+
+TerraForest contributors with OpenAI Codex authored the diagonal and
+wide grip pickaxe motion in `anatomy/haft.gd` and `anatomy/pickaxe.gd` and the comparison
+in `tests/pick_drive.gd`. Original code is 0BSD and the original motion
+is CC0-1.0. The comparison uses the existing pickaxe, hand meshes,
+stone and impact sounds under their existing terms.
+
+TerraForest contributors with OpenAI Codex authored the shovel poses,
+soil geometry, debris and three synthesized digging cues in
+`anatomy/spade.gd`, `anatomy/pickaxe.gd` and `anatomy/soil_bed.gd`,
+and the paired choreography in `tests/shovel_study.gd`. Original code
+is 0BSD. Original motion, procedural art and sound are CC0-1.0.
+The existing shovel, hands, actors and impact and vocal recordings
+retain their existing terms. No new external material.
+
+TerraForest contributors with OpenAI Codex authored the supporting wrist
+motion in `anatomy/haft.gd` and `anatomy/pickaxe.gd` and the paired grip
+review in `tests/pick_drive.gd`. Original motion data is CC0-1.0 and
+code is 0BSD. The trial uses the existing sliding hand fits, tools and
+yard sound cues under their existing terms. No new external material.
+
 TerraForest contributors with OpenAI Codex authored the two-handed
 diagonal axe motion, grip timing and material responses in
 `anatomy/haft.gd` and `anatomy/pickaxe.gd` and the paired choreography
@@ -95,8 +136,8 @@ player's request for visible contact. New code in `anatomy/hatchet_contact.gd`,
 is 0BSD. Original particle shapes, motion, stain pattern and diagnostic
 captures are CC0-1.0. No external assets or textures were used.
 
-The [infected civilian](infected/README.md) uses the shared rig extracted from the
-existing study in `anatomy/human.gd` and defined in `anatomy/humanoid_57.gd`.
+The [playable rig comparison](../../docs/HUMANOID_RIG.md) extracts the
+existing study hierarchy from `anatomy/human.gd` into `humanoid_57.gd`.
 TerraForest contributors with OpenAI Codex adapted the existing survivor,
 clothing, eye shader, contact shapes and joint data in response to the
 request for a shared rig and a playable lab comparison. The adapter,
@@ -145,7 +186,16 @@ identifies the original GLB, all four texture inputs, their hashes, the
 user's CC0 design reference, authoring process and build commands.
 The new model shares the lab's pose markers. H01 remains available.
 
-The playable [anatomy/survivor.res](anatomy/survivor.res) is the existing
+The current [presentation package](anatomy/presentation.res) is generated
+from the [authoritative GLB](../../authoring/lab_survivor/survivor.glb)
+by the [existing body exporter](../../tests/character_calibration.gd) and
+[hand extractor](../../authoring/survivor_controls/hand_bake.gd). It uses
+the same TerraForest CC0-1.0 body, textures, hand shapes and action data,
+with the existing 0BSD joint, lower, eye, neck and grip shaders. The source
+and construction hashes travel with the resource. No external material
+was added. See [publication](../../authoring/survivor_controls/README.md#publish-the-playable-survivor).
+
+The earlier [anatomy/survivor.res](anatomy/survivor.res) is the existing
 CC0-1.0 survivor study by TerraForest contributors with OpenAI Codex,
 SHA-256 `8c768682bcea637bc7c24275f7effbe4fe8f3cd97a5b67560e5b9c070bcdaa5a`.
 The accompanying `anatomy/{joint,lower}.gdshader` sources originate

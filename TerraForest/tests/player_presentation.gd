@@ -113,14 +113,27 @@ func camera_collision()->void:
 	pawn.free();wall.free()
 func character()->void:
 	var provider=load("res://addons/addon_coop_gameplay/actor_presentation.gd").new()
-	var avatar:Node3D=provider.create_avatar(42,1);root.add_child(avatar)
+	var survivor:Node3D=provider.create_avatar(42,1);root.add_child(survivor)
+	var peer:Node3D=provider.create_avatar(43,1);root.add_child(peer)
+	check(survivor.human.body.human and survivor.human.body.survivor_library==survivor.human.body.CURRENT,"default remote survivor")
+	check(survivor.find_children("*","CollisionObject3D",true,false).is_empty() and survivor.find_children("*","Camera3D",true,false).is_empty(),"passive remote player")
+	check(instance_from_id(survivor.get_meta("_tf_player_visual")).is_ancestor_of(survivor.human) and world_layers(survivor.human),"survivor visual and world layers")
+	check(survivor.human.study_hands.current==peer.human.study_hands.current and survivor.human.body_mesh!=peer.human.body_mesh,"shared meshes and independent poses")
+	peer.present_motion(Vector3.FORWARD,true,true,.2)
+	peer.present_carried(2,1,0)
+	peer.human._process(.05)
+	check(peer.human.action_presenter().active and not survivor.human.action_presenter().active and peer.human.crouched,"replica pose isolation")
+	peer.free()
+	survivor.free()
+	# Exercise the exact existing R11 clip contract under explicit legacy selection.
+	var avatar:Node3D=load("res://addons/characters/runtime/remote_avatar.gd").new("original");root.add_child(avatar)
 	var camera:=Camera3D.new();camera.position=Vector3(1.7,1.4,-3.8);root.add_child(camera);camera.look_at(Vector3(0,1,0));camera.current=true
 	var light:=DirectionalLight3D.new();light.rotation_degrees=Vector3(-30,150,0);root.add_child(light)
 	var environment:=WorldEnvironment.new();environment.environment=Environment.new();environment.environment.background_mode=Environment.BG_COLOR;environment.environment.background_color=Color(.16,.19,.22);environment.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;environment.environment.ambient_light_color=Color.WHITE;environment.environment.ambient_light_energy=.7;root.add_child(environment)
 	check(avatar.find_children("*","Skeleton3D",true,false).size()==1 and avatar.find_children("*","CollisionObject3D",true,false).is_empty(),"default provider creates the real character rig without another physics body")
 	check(instance_from_id(avatar.get_meta("_tf_player_visual",0))==avatar.human,"default avatar retains the shared visual identity used by normal scene entry")
 	check(world_layers(avatar.human),"remote body and clothing remain visible when the local body layer is culled")
-	var other:Node3D=provider.create_avatar(43,1);root.add_child(other)
+	var other:Node3D=load("res://addons/characters/runtime/remote_avatar.gd").new("original");root.add_child(other)
 	var first=avatar.human
 	var second=other.human
 	check(first.unarmed_body_mesh==second.unarmed_body_mesh and first.handgun_body_mesh==second.handgun_body_mesh,"entering interest reuses prepared body geometry")

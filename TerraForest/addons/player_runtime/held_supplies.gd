@@ -23,3 +23,24 @@ static func show_item(presenter:RefCounted,item:int,mesh:Mesh=null)->void:
 	if MESHES.has(item) and mesh==MESHES[item]:
 		span=minf(.115 if item==217 else span,mesh.get_aabb().get_longest_axis_size())
 	presenter.hold_supply(item,mesh,span,gesture)
+
+# Local, predicted and remote actors use the same presentation decisions.
+# Only the world has a pickup cache and the exact water amount.
+static func carry(scene:Node3D,actions:RefCounted,item:int,catalog:RefCounted,pickups:Node=null,water:=-1.)->void:
+	var mesh:Mesh
+	var bucket:=item>=401 and item<=411
+	if actions and not bucket:actions.show_fill(-1.)
+	if item>0:
+		if actions and Items.placement_only(item):
+			scene.hold_item(0)
+			return
+		if catalog:mesh=catalog.mesh_for(item)
+		if actions and uses_item_rig(item):
+			show_item(actions,item,mesh)
+			return
+		if actions and bucket:
+			if water<0.:water=(item-401)/10.
+			item=401
+		if not mesh:mesh=pickups.meshes.get(pickups.store_item(item)) if pickups else Models.model(item)
+	scene.hold_item(item,mesh)
+	if actions and item==401:actions.show_fill(water)

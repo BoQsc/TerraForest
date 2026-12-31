@@ -4048,15 +4048,19 @@ func mannequin_photo() -> void:
 		check(file!=null and file.store_buffer(data),"save T-pose photo")
 	stage.free()
 
-func bake_survivor() -> void:
+func bake_survivor(destination:=SURVIVOR_LIBRARY,finish:=Callable()) -> void:
 	var study:="--study-survivor" in OS.get_cmdline_user_args()
-	var destination:=SURVIVOR_LIBRARY
 	if study:
 		destination=preload("res://addons/addon_character_calibration/mannequin.gd").STUDY
 		if DirAccess.make_dir_recursive_absolute(destination.get_base_dir())!=OK:
 			check(false,"create survivor study directory")
 			return
-	var digest:=FileAccess.get_sha256(SURVIVOR_SOURCE)
+	var packet:=preload("res://authoring/lab_survivor/construction.gd")
+	var source_bytes:=packet.extract(FileAccess.get_file_as_bytes(SURVIVOR_SOURCE))
+	if source_bytes.is_empty():
+		check(false,"survivor construction integrity")
+		return
+	var digest:=packet.digest(source_bytes)
 	var source:=SURVIVOR_SOURCE.get_base_dir().path_join("joint.gdshader")
 	var neck_source:=SURVIVOR_SOURCE.get_base_dir().path_join("neck.gdshader")
 	var face_hash:=FileAccess.get_sha256(SURVIVOR_SOURCE.get_base_dir().path_join("face.png"))
@@ -4087,7 +4091,7 @@ func bake_survivor() -> void:
 				and control.get_meta("fitted_trousers",false),"only the leg shader may change")
 		if failures:return
 	var matched:=false
-	if not knees and ResourceLoader.exists(destination):
+	if not knees and not finish.is_valid() and ResourceLoader.exists(destination):
 		var current:MeshLibrary=load(destination)
 		if (current.get_meta("source_sha256","")==digest and current.get_meta("shader_sha256","")==shader_hash
 				and current.get_meta("face_sha256","")==face_hash
@@ -4109,7 +4113,7 @@ func bake_survivor() -> void:
 		return
 	var doc:=GLTFDocument.new()
 	var state:=GLTFState.new()
-	if doc.append_from_file(SURVIVOR_SOURCE,state)!=OK:
+	if doc.append_from_buffer(source_bytes,ProjectSettings.globalize_path(SURVIVOR_SOURCE.get_base_dir())+"/",state)!=OK:
 		check(false,"load GLB")
 		return
 	var library:=MeshLibrary.new()
@@ -4247,6 +4251,7 @@ func bake_survivor() -> void:
 	library.set_meta("eye_sha256",eye_hash)
 	library.set_meta("shader_sha256",shader_hash)
 	library.set_meta("neck_sha256",neck_hash)
+	if finish.is_valid() and not finish.call(library):return
 	check(ResourceSaver.save(library,destination,ResourceSaver.FLAG_COMPRESS|ResourceSaver.FLAG_BUNDLE_RESOURCES)==OK,"save mesh library")
 	print("SURVIVOR_BAKE ",meshes.size()," parts ",digest)
 

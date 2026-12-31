@@ -30,7 +30,22 @@ func part(parent: Node3D,size: Vector3,at: Vector3,color: Color,angle: float=0.0
 	var material:=StandardMaterial3D.new();material.albedo_color=color;material.roughness=0.8
 	var node:=MeshInstance3D.new();node.mesh=mesh;node.material_override=material;node.position=at;node.rotation.z=angle
 	node.layers=1<<19;node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;parent.add_child(node)
-var human = preload("res://addons/characters/runtime/human_view.gd").new()
+var _original = preload("res://addons/characters/runtime/human_view.gd").new()
+var _weapon:Node3D
+# Session input and combat already read this interface. They must observe
+# the same clock that renders the visible firearm, including holstering.
+var human:
+	get:
+		if is_instance_valid(_weapon) and _weapon.current:return _weapon
+		return _original
+
+func bind_firearm(source:Node3D)->void:
+	_weapon=source
+	if source:
+		# Combat and audio subscribe once when the world opens.
+		source.handgun_event.connect(_original.handgun_event.emit)
+		source.rifle_reload_finished.connect(_original.rifle_reload_finished.emit)
+
 func _ready() -> void:
 	add_child(human)
 	human.swing_contact.connect(_contact)
@@ -53,7 +68,7 @@ func _finished(identity:int,cancelled:bool)->void:
 	attack_identity=0
 	attack_finished.emit(identity,cancelled)
 
-func bind_presenter(source:RefCounted)->void:
+func bind_presenter(source:RefCounted,restore_tool:=true)->void:
 	cancel_attack()
 	if presenter:
 		presenter.cancel()
@@ -71,7 +86,7 @@ func bind_presenter(source:RefCounted)->void:
 		presenter.finished.connect(_finished)
 		presenter.item_use_finished.connect(item_use_finished.emit)
 		presenter.permitted=_permitted
-	else:equip(401+_bucket_step if current==401 else current,_water_ml)
+	elif restore_tool:equip(401+_bucket_step if current==401 else current,_water_ml)
 
 func _permitted()->bool:
 	if presenter and presenter.use_identity>0:return not item_use_allowed.is_valid() or item_use_allowed.call()
@@ -160,6 +175,6 @@ func place() -> bool:
 	return true
 
 func _process(_delta:float)->void:
-	if human.item_use_identity>0 and (not is_visible_in_tree() or (item_use_allowed.is_valid() and not item_use_allowed.call())):human.cancel_item_use()
+	if _original.item_use_identity>0 and (not is_visible_in_tree() or (item_use_allowed.is_valid() and not item_use_allowed.call())):_original.cancel_item_use()
 	if attack_identity>0 and (not is_visible_in_tree() or (attack_allowed.is_valid() and not attack_allowed.call())):cancel_attack()
-	if tools.has(current):tools[current].visible=not human.placement_active
+	if tools.has(current):tools[current].visible=not _original.placement_active

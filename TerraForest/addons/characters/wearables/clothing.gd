@@ -8,13 +8,19 @@ var garments:Dictionary={}
 var covered:Array[Dictionary]=[]
 var third_person:=true
 var ready_to_wear:=false
+var anchors:Skeleton3D
 
 func prepare(model:Node3D)->bool:
 	if ready_to_wear:return true
-	var skeletons:=model.find_children("*","Skeleton3D",true,false)
-	if skeletons.is_empty():return false
-	var rig:Skeleton3D=skeletons[0]
 	var names:Array=ITEMS[301].get_meta("bone_names")
+	var rig:Skeleton3D
+	if model.has_method("garment_anchors"):
+		anchors=model.garment_anchors(self,names)
+		rig=anchors
+	else:
+		var skeletons:=model.find_children("*","Skeleton3D",true,false)
+		if skeletons.is_empty():return false
+		rig=skeletons[0]
 	var skin:=Skin.new()
 	for name:String in names:
 		var index:=rig.find_bone(name)
@@ -29,6 +35,9 @@ func prepare(model:Node3D)->bool:
 		instance.layers=1<<19;rig.add_child(instance);instance.skeleton=instance.get_path_to(rig);garments[id]=instance
 	ready_to_wear=true;refresh_visibility();return true
 
+func sync_pose()->void:
+	if anchors and anchors.equipped:anchors.sync()
+
 func set_slots(slots:Array)->bool:
 	var selected:=PackedInt32Array([0,0,0])
 	for i in mini(3,slots.size()):
@@ -42,6 +51,7 @@ func set_third_person(value:bool)->void:
 
 func refresh_visibility()->void:
 	if not ready_to_wear:return
+	if anchors:anchors.sync()
 	for id:int in garments:
 		var mesh:MeshInstance3D=garments[id]
 		mesh.visible=id in worn and (SLOTS[id]!=0 or third_person)

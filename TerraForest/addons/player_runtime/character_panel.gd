@@ -19,7 +19,9 @@ func _ready() -> void:
 	visibility_changed.connect(func():_sync_clothing_portrait.call_deferred())
 	refresh()
 func set_active(value:bool)->void:
-	if portrait!=null:portrait.set_active(value)
+	if portrait!=null:
+		portrait.set_active(value)
+		if value:_sync_clothing_portrait()
 func refresh() -> void:
 	if buttons.is_empty():return
 	var state: Dictionary=hud.equipment.snapshot(1)
@@ -33,7 +35,7 @@ func _sync_clothing_portrait()->void:
 	# Optional so this presentation adapter also works with the slot-only panel.
 	var preview:Control=get("portrait")
 	if preview==null or preview.actor==null:return
-	if clothing==null:
+	if not is_instance_valid(clothing):
 		clothing=preload("res://addons/characters/wearables/clothing.gd").new();preview.actor.add_child(clothing);clothing.prepare(preview.actor)
 	if clothing.set_slots(hud.equipment.snapshot(1).slots):preview.request_render()
 func drag_data(side: String,slot: int) -> Dictionary:

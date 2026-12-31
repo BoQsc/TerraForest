@@ -163,7 +163,7 @@ func _add_planned_deprecations(parent:VBoxContainer) -> void:
 	parent.add_child(rows)
 	if "original" in game.player_view.selection.installed:
 		label(rows,"Original human view · R11").size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		restore_original=button(rows,"Use Original",_select_view.bind(true,"original"))
+		restore_original=button(rows,"Use Original (legacy)",_select_view.bind(true,"original"))
 		restore_original.name="UseOriginal"
 	label(rows,"PX9 pistol · Built-in weapon").size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var pistol:=button(rows,"Pistol trial settings",show_page.bind("Pistol trial"))
@@ -350,7 +350,9 @@ func _ready() -> void:
 		game.tool_view.human.set_new_eclipse_grip(bool(grip_settings.get_value("grip","enabled",false)))
 	grip_toggle.button_pressed=game.tool_view.human.handgun_grip.enabled
 	grip_toggle.toggled.connect(func(enabled:bool):
-		game.tool_view.human.set_new_eclipse_grip(enabled)
+		# This preview belongs only to Original's PX9.
+		if game.player_view.selection.active=="original":
+			game.tool_view.human.set_new_eclipse_grip(enabled)
 		if persist_grip:
 			grip_settings.set_value("grip","enabled",enabled);grip_settings.save("user://eclipse_grip.cfg"))
 	player.add_child(grip_toggle)

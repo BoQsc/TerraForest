@@ -8,10 +8,9 @@ are preserved.
 
 ### Switch player addons
 
-In an open local world, **Esc → Addons → Calibration Lab (H01)** switches
-the entire local player. Off is **Original**, the default, with the human
-and equipped tools. On gives you the lab mannequin, basic item holding,
-camera, climbing and swimming. The Player page mirrors the toggle. Both retain your
+New profiles start with **Survivor**. Use **Esc → Addons → Survivor**
+to change the local player. Turning it off selects **Original (legacy)**.
+The Player page mirrors this choice. Both retain your
 HUD and inventory. Scroll to cycle the belt, use **E** to interact and
 **F** for the headlamp. With H01 selected, **Esc → Player** also has the
 lab's hand, camera, stance and movement preferences. The yard's test keys

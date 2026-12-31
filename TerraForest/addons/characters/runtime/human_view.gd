@@ -11,8 +11,9 @@ var handgun_grip=preload("res://addons/characters/runtime/px9_grip_preview.gd").
 var handgun_flash:Node3D
 var handgun_empty:=true
 var handgun_aiming:=false
-const PX9_RELOAD_SPEED:=1.25 # Feel trial: 20% shorter paired reloads.
-const PX9_PATH="res://addons/characters/runtime/px9/item_px9.json"
+const FirearmArt=preload("firearm_art.gd")
+const PX9_RELOAD_SPEED=FirearmArt.PX9_RELOAD_SPEED
+const PX9_PATH=FirearmArt.PX9_PATH
 const PX9=preload("res://addons/characters/runtime/px9/item_instance.gd")
 signal rifle_reload_finished
 signal item_use_finished(identity:int,cancelled:bool)
@@ -139,10 +140,7 @@ func _ready() -> void:
 		var equipment:Node3D=part.scene.instantiate();equipment.set_meta("first_person_equipment",true);attachment.add_child(equipment)
 		equipment.transform=skeleton.get_bone_global_rest(skeleton.find_bone(part.bone)).affine_inverse()*equipment.transform
 		if part.bone=="Weapon_Carbine":
-			rifle_flash=MeshInstance3D.new();rifle_flash.name="Equipment_Ranger_Flash"
-			var flash:=SphereMesh.new();flash.radius=.022;flash.height=.10;flash.radial_segments=8;flash.rings=3
-			var glow:=StandardMaterial3D.new();glow.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;glow.albedo_color=Color(1,.77,.24);flash.material=glow
-			rifle_flash.mesh=flash;rifle_flash.position=Vector3(0,.127,.61);rifle_flash.rotation.x=PI/2;equipment.add_child(rifle_flash)
+			rifle_flash=FirearmArt.ranger_flash(equipment)
 	for item:int in EQUIPMENT:
 		var attachment:=BoneAttachment3D.new()
 		attachment.bone_name="RightHand" if item==6 else ("Weapon_Axe" if item==3 else "Weapon_Pickaxe")
@@ -243,7 +241,7 @@ func _prepare_handgun_presentation()->void:
 	prepared_handgun.hide();prepared_handgun.process_mode=Node.PROCESS_MODE_DISABLED
 	prepared_handgun.set_meta("first_person_equipment",true)
 	add_child(prepared_handgun)
-	_prepare_empty_px9(prepared_handgun,prepared_handgun_definition)
+	FirearmArt.empty_clips(prepared_handgun,prepared_handgun_definition)
 	_collect_px9(prepared_handgun)
 	_prepare_px9_flash(prepared_handgun)
 	last_equip_stages["loading_prepare_us"]=Time.get_ticks_usec()-began
@@ -446,33 +444,6 @@ func _sync_bucket_water()->void:
 	var radius:=lerpf(.108,.137,bucket_display_fill)/.135
 	bucket_water.scale=Vector3(radius,1,radius)
 
-func _prepare_empty_px9(weapon:Node3D,definition:Dictionary)->void:
-	# Keep authored human locomotion and weapon-root motion while freezing the
-	# mechanical parts in their authored locked-open pose. Source assets stay intact.
-	var player:AnimationPlayer=weapon.find_children("*","AnimationPlayer",true,false)[0]
-	var names:={}
-	for name in player.get_animation_list():names[String(name).get_slice("/",String(name).get_slice_count("/")-1)]=name
-	var empty:Animation=player.get_animation(names["FP_PX9_ECLIPSE_Idle_Empty"])
-	var library:=AnimationLibrary.new()
-	var additions:Array=[]
-	for action:Dictionary in definition.actions:
-		if action.id not in ["walk","run","jump"]:continue
-		var animation:Animation=player.get_animation(names[action.item_clip]).duplicate(true)
-		for track in range(animation.get_track_count()-1,-1,-1):
-			var path:=animation.track_get_path(track)
-			if path.get_subname_count()!=1 or String(path.get_subname(0))!="weapon_root":animation.remove_track(track)
-		for track in empty.get_track_count():
-			var path:=empty.track_get_path(track)
-			if path.get_subname_count()==1 and String(path.get_subname(0))=="weapon_root":continue
-			empty.copy_track(track,animation)
-			var added:=animation.get_track_count()-1
-			for key in range(animation.track_get_key_count(added)-1,0,-1):animation.track_remove_key(added,key)
-			animation.track_set_key_time(added,0,0)
-		var name:String=action.id+"_empty";library.add_animation(name,animation)
-		var variant:Dictionary=action.duplicate(true);variant.id=name;variant.item_clip="px9_empty/"+name
-		if not variant.return_action.is_empty():variant.return_action="idle_empty"
-		additions.append(variant)
-	player.add_animation_library("px9_empty",library);definition.actions.append_array(additions)
 
 func _collect_px9(node:Node)->void:
 	if node is MeshInstance3D:
@@ -483,19 +454,11 @@ func _collect_px9(node:Node)->void:
 func _prepare_px9_flash(weapon:Node3D=null)->void:
 	if is_instance_valid(handgun_flash):return
 	if weapon==null:weapon=px9.item
-	var skeleton:Skeleton3D=weapon.find_children("*","Skeleton3D",true,false)[0]
-	var socket:=BoneAttachment3D.new();socket.name="PX9Muzzle";socket.bone_name="muzzle_socket"
-	skeleton.add_child(socket)
-	handgun_flash=preload("res://addons/characters/runtime/muzzle_flash.gd").new()
-	# Supplied socket's -X follows the bore; the reusable effect points along +Z.
-	handgun_flash.basis=Basis(Vector3(0,-1,0),Vector3(0,0,1),Vector3(-1,0,0))
-	socket.add_child(handgun_flash)
+	handgun_flash=FirearmArt.pistol_flash(weapon)
 
 func flash_handgun()->void:
 	if current!=9 or px9==null or not is_instance_valid(handgun_flash):return
-	var socket:=handgun_flash.get_parent() as BoneAttachment3D
-	socket.get_skeleton().force_update_all_bone_transforms();socket.on_skeleton_update()
-	handgun_flash.fire()
+	FirearmArt.flash(handgun_flash)
 
 func handgun_action(action:String)->bool:
 	if current!=9 or px9==null or rifle_holster_item>=0:return false
@@ -508,7 +471,7 @@ func handgun_action(action:String)->bool:
 
 func rifle_action(action:String)->bool:
 	if current==9:
-		var requested:String={"Reload":"reload_empty" if handgun_empty else "reload","Fire":"aim_fire_last" if handgun_empty else "aim_fire","HipFire":"fire_last" if handgun_empty else "fire"}.get(action,action)
+		var requested:=FirearmArt.pistol_action(action,handgun_empty)
 		return handgun_action(requested)
 	if current not in [7,8] or action_remaining>0 or rifle_holster_item>=0:return false
 	var clip:String=("Rifle_" if third_person else "FP_Rifle_")+action
