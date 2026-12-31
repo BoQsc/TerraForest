@@ -1,0 +1,60 @@
+{
+  "creator": "TerraForest project contributors with OpenAI Codex and OpenAI ImageGen, 2026-12-28",
+  "rights": "CC0-1.0. Original work for TerraForest. The authors dedicate any rights in these new assets to the public domain under https://creativecommons.org/publicdomain/zero/1.0/legalcode per the project contribution instructions. No external artwork, template, models, or reference files were provided to the texture generator.",
+  "scope": "Review source only. The included .trtex files are exact, separate PNG originals, 1254 x 1254. Godot normalizes to 512 x 512 with mipmaps in memory. All are candidates pending visual and technical review. No catalog changes.",
+  "scene": "atrium.tscn is original 3D geometry authored in kit.py and atrium.py (code under 0BSD). Architectural reference only: the project’s concept B close-ups, produced with ImageGen in this design session. No concept pixels in the scene.",
+  "reference_sha256": {
+    "B-Entrance.png": "e53ecfacd7d1450da7f0f3e6c9368f13bfaf8ad3e8fee1efa420c894f729a267",
+    "B-Reception.png": "042f4fe2dd194ef462a9aa4a8df0938448b1737b12f25120433bf789f44bb68f"
+  },
+  "textures": [
+    {
+      "path": "fibre.trtex",
+      "source": "exec-2876d6a0-9ccb-4323-9e92-b0733d8c9993.png",
+      "sha256": "f835d1a5bd501f3a4157c6eb3168a1afad9c73713c03a266e44ab31d8c4ea8e0",
+      "repeat_m": 1,
+      "edge_mae_8bit_yx": [
+        1.61,
+        1.63
+      ],
+      "interior_mae_8bit_x": 1.14,
+      "prompt": "Create a production game texture map. Square 1:1, seamless and perfectly tileable on both axes with all opposite edges matching. Warm ivory fibre cement architectural facade panel. Pale softly warmed limestone-white tones with extremely faint cloudy mineral traces and the faintest suggestion of short cellulose fibres. Modern high-end Scandinavian civic building. Honed and smooth, at a distance it reads as almost a flat off-white. No visible aggregate or spots. Single sheet. The whole image covers one square metre of material with no edges visible. Orthographic material scan, diffuse ALBEDO ONLY. Perfectly neutral even flat lighting, no gradients, shadows or highlights, no perspective. Keep contrast low. Absolutely no tile pattern, seams, cracks, lines, joints, borders, objects, writing, labels or watermarks. Full bleed from edge to edge."
+    },
+    {
+      "path": "metal.trtex",
+      "source": "exec-7b53c67c-cb66-4a68-819f-627a37504ef6.png",
+      "sha256": "74d15cdf186fed1868a27a12e8fb00afb1e781371d3aae6c7254ab3a64afacdd",
+      "repeat_m": 1,
+      "edge_mae_8bit_yx": [
+        1.17,
+        1.15
+      ],
+      "interior_mae_8bit_x": 0.85,
+      "prompt": "Create a production game texture map. Square 1:1, seamless and perfectly tileable on both axes with all opposite edges matching. Deep muted slate petrol blue-grey powder-coated metal sheet. Refined architectural finish, desaturated blue grey, very subtle soft bands of unevenness in the coating, extremely fine satin powder texture, reads as a solid colour at a distance. Impeccable as new condition, no scratches, fasteners, noise or specks. Single unbroken sheet. The whole image covers one square metre of material with no edges visible. Orthographic material scan, diffuse ALBEDO ONLY. Perfectly neutral even flat lighting, no gradients, shadows or highlights, no perspective. Keep contrast low. Absolutely no tile pattern, seams, cracks, lines, joints, borders, objects, writing, labels or watermarks. Full bleed from edge to edge."
+    },
+    {
+      "path": "resin.trtex",
+      "source": "exec-2dd4d0a1-7924-475f-9c3c-9247ac679274.png",
+      "sha256": "0fdf0a1ca1bd8db2cef90451187f4c612ad904195530730939a228ae38bbca13",
+      "repeat_m": 1,
+      "edge_mae_8bit_yx": [
+        1.05,
+        1.04
+      ],
+      "interior_mae_8bit_x": 0.64,
+      "prompt": "Create a production game texture map. Square 1:1, seamless and perfectly tileable on both axes with all opposite edges matching. Pearl warm grey poured polyurethane resin floor of a contemporary architectural lobby, satin sealed. A near-solid neutral light grey, with the most delicate wide swirls from trowelling and extremely subtle scuff variations in sheen, immaculate. No chips or granules, no speckling. Single unbroken surface. The whole image covers one square metre of material with no edges visible. Orthographic material scan, diffuse ALBEDO ONLY. Perfectly neutral even flat lighting, no gradients, shadows or highlights, no perspective. Keep contrast low. Absolutely no tile pattern, seams, cracks, lines, joints, borders, objects, writing, labels or watermarks. Full bleed from edge to edge."
+    },
+    {
+      "path": "paving.trtex",
+      "source": "exec-415df758-2ced-4864-a5e4-f0dd4cc04c4f.png",
+      "sha256": "90cd9234c370d53d802e6ba720e046ffe70570a6879613bc2ab13fdef0ba3edd",
+      "repeat_m": 1,
+      "edge_mae_8bit_yx": [
+        4.3,
+        4.27
+      ],
+      "interior_mae_8bit_x": 3.97,
+      "prompt": "Create a production game texture map. Square 1:1, seamless and perfectly tileable on both axes with all opposite edges matching. Sawn natural warm medium grey sandstone architectural paving stone, beautiful cloudy taupe mineral variations mottled in broad soft subtle patches with very fine irregular sandy grain. Premium honed finish, single flat solid piece of stone, no veining. No pebbles, no grit. The whole image covers one square metre of material with no edges visible. Orthographic material scan, diffuse ALBEDO ONLY. Perfectly neutral even flat lighting, no gradients, shadows or highlights, no perspective. Keep contrast low. Absolutely no tile pattern, seams, cracks, lines, joints, borders, objects, writing, labels or watermarks. Full bleed from edge to edge."
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "creator": "TerraForest contributors, original work with OpenAI Codex and built-in OpenAI ImageGen, 2026-12-28",
+  "rights": "CC0-1.0. The contributors dedicate their rights in the new original review assets to the public domain per the TerraForest contribution terms, https://creativecommons.org/publicdomain/zero/1.0/legalcode. No external models, scans, artwork or reference files provided to the generator.",
+  "scope": "Independent Godot art fixture B3. No catalog registration or release. The PNG originals below are retained unmodified as .trtex files. Single-surface UV layouts and atlas rectangles are authored in Python. Source images are loaded with mipmaps in the scene. The numbers and signs are fictional review props.",
+  "scene": "atrium.tscn and assets.tfmesh contain original geometry, instance layouts, UVs and vertex shading baked offline by ../atrium.py --joinery, mesh.py and fittings.py. Source code is 0BSD. The surrounding B2 environment and its textures are documented by ../detail/provenance.json and ../provenance.json. The reference illustration remains separate.",
+  "textures": [
+    {
+      "path": "veneer.trtex",
+      "source": "exec-ec1aae15-0592-48eb-9029-be9d0c02befb.png",
+      "sha256": "1d4fbe617b4d2989693399dbf8e661ff2cee974c722bcf76b7bf9894fd3b1774",
+      "width": 887,
+      "height": 1774,
+      "mapping": "Full door leaf 1.0 x 2.08 m",
+      "prompt": "Photorealistic video game material map, an orthographic diffuse colour texture, completely flat. A front-on albedo scan of a full height single slab of beautiful medium-smoked golden oak door veneer. Pronounced realistic mostly vertical long cathedral wood grain, warm muted brown wood. Fine darker grain lines, restrained tonal variation, pores, aged lacquer rubbed slightly dull at the sides and a few very subtle vertical wear marks, no heavy damage. Entire field covers a single continuous 1m x 2m vertical door face. No rails, fittings, moldings, panels, joints or handle. All wood, right to the edges. Portrait, 1:2. Perfectly even neutral illumination with no directional shading or shadows. No border, template, text, watermarks or framing. No surrounding image, fill the entire canvas."
+    },
+    {
+      "path": "powder.trtex",
+      "source": "exec-88aa6a57-fa8e-4419-963b-d16036322419.png",
+      "sha256": "4eed3cc11a5cdc6718853ef2cd8753fcaa9f0510472ab4c3b4605e9c607eb222",
+      "width": 1254,
+      "height": 1254,
+      "mapping": "Each cabinet door or smaller folded panel",
+      "prompt": "Photorealistic video game material map, an orthographic diffuse colour texture, completely flat. Full bleed square scan of the subtly weathered face of a hospital filing cabinet, eggshell pale warm light-grey with a tiny sage tint, powder coated old enamel steel, fine pebbled paint texture, thin delicate irregular grey scrapes and mild wear concentrated along the bottom 5%, scattered pin sized nicks on the enamel. Immaculate overall, medium low contrast with discernible fine paint grain and softly mottled surface. No seams, joints, edges, panels, hardware, objects or rust streaks, solid flat material. Perfectly even neutral illumination with no directional shading or shadows. No border, template, text, watermarks or framing. No surrounding image, fill the entire canvas."
+    },
+    {
+      "path": "bookcloth.trtex",
+      "source": "exec-a881d822-de0c-47e7-8e9a-7a9cc9b54b4f.png",
+      "sha256": "fa7dfac03f47c9d04447dfe387d26cdaf2566803e0087fa4653298304907ae2c",
+      "width": 1254,
+      "height": 1254,
+      "mapping": "18 cm sample projected on spine and cover",
+      "prompt": "Photorealistic video game material map, an orthographic diffuse colour texture, completely flat. Seamless tiling dark muted midnight blue library binder book cloth. Extreme close up square, 18 cm x 18 cm area, clearly legible small regular woven cross-thread grain with lightly rubbed highlights, fine ivory thread flecks. Well used office supply quality. Worn in a few places. Even balanced overall medium dark navy tone, no seams, joints, edges or lettering. Perfectly even neutral illumination with no directional shading or shadows. No border, template, text, watermarks or framing. No surrounding image, fill the entire canvas."
+    },
+    {
+      "path": "shelftimber.trtex",
+      "source": "exec-fb01fe6a-1c0a-416c-a6ae-a01b12800be8.png",
+      "sha256": "2f2002b5f876fb60e354b79c8b5febcdf55b0544f69c51150eb04a55b921e41a",
+      "width": 1254,
+      "height": 1254,
+      "mapping": "Per board, along its length",
+      "prompt": "Photorealistic video game material map, an orthographic diffuse colour texture, completely flat. Horizontal continuous fine wood grain of a pale muted honey birch plywood veneer bookcase. Soft contrast with delicate irregular pores and darker lines, subtle colour variation, a few natural small knots, a hint of edge scuffs, authentic office shelving furniture. Square, seamless tiling, continuous uninterrupted wood all the way to four edges. No plank or board seams or grooves. Perfectly even neutral illumination with no directional shading or shadows. No border, template, text, watermarks or framing. No surrounding image, fill the entire canvas."
+    },
+    {
+      "path": "cutpaper.trtex",
+      "source": "exec-2cf30945-a42b-44f1-974c-b31020beeb84.png",
+      "sha256": "ed91e407ff41bfe3ce0c9c2fd536ef7f73e1e5822aaddfbaf8a6715103f504bd",
+      "width": 1254,
+      "height": 1254,
+      "mapping": "Page block side or top per file",
+      "prompt": "Photorealistic video game material map, an orthographic diffuse colour texture, completely flat. Single flat square material. Tight side view of the ivory paper fore-edges of hundreds of stacked manila office documents. Extremely fine crowded horizontal, slightly irregular overlapping warm off-white page edges, with a few aged buff paper sheets and darker gaps. Continuous seamless tile. Absolutely no visible book cover, no spines or curved page edges, no written text, no perspective. Perfectly even neutral illumination with no directional shading or shadows. No border, template, text, watermarks or framing. No surrounding image, fill the entire canvas."
+    },
+    {
+      "path": "nickel.trtex",
+      "source": "exec-286755a7-ff7a-4dc3-ada7-aacb0263103e.png",
+      "sha256": "fda0999a50595fa5473137dd7facc35abeb7d3cf294f2c828652349c414f15de",
+      "width": 1254,
+      "height": 1254,
+      "mapping": "Per strip or fitting",
+      "prompt": "Photorealistic video game material map, an orthographic diffuse colour texture, completely flat. Realistic architectural satin nickel door handle metal, full bleed square texture, light neutral steel midtone grey with fine linear brushing and highly legible individual hairline scratches, faint grease scuffing and tiny burnish specks from use. Neutral silver, not rusty. No gradient, broad specular streaks or reflections. Brushed grain runs horizontally. Flat single material sample, no hardware or objects. Seamless tile. Perfectly even neutral illumination with no directional shading or shadows. No border, template, text, watermarks or framing. No surrounding image, fill the entire canvas."
+    },
+    {
+      "path": "indexes.trtex",
+      "source": "exec-0f3cab17-7feb-42a8-8cf7-16632daa7349.png",
+      "sha256": "3742ac0e03449e34702a2c198db3ebc3dacc14d2d646faad743c50194ba81a5a",
+      "width": 1254,
+      "height": 1254,
+      "mapping": "Four columns by two rows of inserts",
+      "prompt": "Make a square 1:1 game asset sheet for the paper labels inserted in archive binder spines. It is a perfectly flat full bleed PRINTED graphic occupying all pixels. IMPORTANT geometric layout is exactly FOUR columns by TWO rows of eight tall slim rectangular labels, all 8 EXACTLY equal sized, arranged edge to edge, top row 0-50%, bottom row 50-100%. The labels have no borders. Each label is a small vertical 1:2 piece of aged off-white paper with generous margins and a restrained realistic 1980s office typography in black ink. Put a short colored horizontal header band near the top of each label, alternating faded turquoise, grey, ochre, maroon. Below the band print a very large bold number (top row 01 02 03 04, bottom 05 06 07 08), a thin rule, a short corresponding category in small uppercase (REPORTS, FINANCE, ORDERS, FACILITY, STAFF, DESIGN, PROJECTS, ARCHIVE), small year 1998, 2001, 2002 etc, fine horizontal ruled lines, tiny archival index codes and a small barcode near bottom. Vary category and little details. Realistic printed ink, immaculate alignment, subtle paper fibre texture, no shadowing. All text horizontal, upright. NO binder body, no clip, no object, backgrounds or frames, only flat printed paper label artwork."
+    },
+    {
+      "path": "signs.trtex",
+      "source": "exec-5dc8a715-3b61-4422-8ef4-7802d44f3a7e.png",
+      "sha256": "3a012d5eaf2cf77beb14746da20bcd91fe548a4a1be2e029f203881a5f757fc2",
+      "width": 1254,
+      "height": 1254,
+      "mapping": "Five room strips",
+      "prompt": "Square image, 1:1 full bleed flat architectural signage print artwork, a texture atlas. Exactly FIVE horizontal strips stacked vertically edge to edge, identical heights of exactly 20% each, each row 5:1. Fill background to edges very dark desaturated teal. White Swiss modernist sans serif type. Within every horizontal strip place a bold clear number on the left quarter, separated from a single short horizontal room name on the right by a thin vertical mint line. Large readable beautiful typography. Precise text by row is \"01 | Archives\", \"02 | Offices\", \"03 | Meeting room\", \"04 | Records\", \"05 | Staff room\". Nothing else. Strictly no other letters, arrows, icons or imagery, no logo. Use generous even inner margins (20% top and bottom padding for each row). Absolutely no perspective, lighting, 3D, shadows, gaps, no borders, full bleed flat graphic design. This will be UV mapped onto 5 small individual office room plaques in a game."
+    },
+    {
+      "path": "archive.trtex",
+      "source": "exec-a3dc9c28-10c1-4210-b36a-5910e996d5ec.png",
+      "sha256": "7fbf4eefb39007ff8a3880f73209e479380c0feb44c6ada9c2358000f5711a25",
+      "width": 1942,
+      "height": 809,
+      "mapping": "Individual box label",
+      "prompt": "Generate a flat rectangle full bleed printed illustration for a label on the front of a cardboard archive storage box used in a fictional research centre. Wide landscape 2.4:1. Thin double black rectangular frame inset into slightly cream matte paper, a deep muted navy header with clean bold white words \"DOCUMENT STORAGE\". Below the header in black, \"ARCHIVE  /  04\" then small tidy printed ruled lines, tiny inventory codes, barcode. Attractive restrained typography in a late 1990s filing system, utilitarian realistic stationary label design with slightly faded black ink and subtle fibres. Everything landscape, horizontal upright, viewed straight on as a 2D game graphic texture, no perspective lighting shadow or 3D objects, no box, no mockup. Fill the image with the label only."
+    }
+  ]
+}

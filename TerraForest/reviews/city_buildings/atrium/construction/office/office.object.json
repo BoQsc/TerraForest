@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "id": "architecture/office_door/v1",
+  "name": "Glazed office door",
+  "visual": {
+    "source": "models/office_leaf.glb"
+  },
+  "collision": {
+    "position": [
+      -0.497,
+      0.019,
+      -0.012
+    ],
+    "size": [
+      0.994,
+      2.064,
+      0.061
+    ]
+  },
+  "behavior": {
+    "type": "hinged_door",
+    "pivot": [
+      0.498,
+      0,
+      0.054
+    ],
+    "opening_degrees": 90,
+    "zombie_breakable": true
+  },
+  "recipe": {
+    "wood": 5,
+    "metal": 3
+  },
+  "salvage": {
+    "wood": 2,
+    "metal": 1
+  },
+  "durability": {
+    "health": 120,
+    "material": "wood"
+  }
+}

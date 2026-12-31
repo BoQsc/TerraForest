@@ -1,0 +1,120 @@
+{
+  "creator": "TerraForest contributors with OpenAI Codex and built-in OpenAI ImageGen, 2026-12-28",
+  "rights": "CC0-1.0. Original work for TerraForest. The authors dedicate any rights in these new assets to the public domain under https://creativecommons.org/publicdomain/zero/1.0/legalcode per the project contribution instructions. No external assets, templates, third-party source pixels or reference files were incorporated.",
+  "scope": "Review source only. All included .trtex files are individual 1254x1254 PNG originals. Normalized and mipmapped at 512 in memory. Leaves are cutouts, not tiles. Repeat lengths describe the principal application in metres. Painted surfaces also reuse the earlier set, with original hashes and prompts in ../provenance.json. No changes to the playable catalog.",
+  "scene": "atrium.tscn is the second visualization of the referenced original concept B. Native Godot MultiMeshes from ../atrium.py --detail, ../kit.py and products.py. Original code under 0BSD. No concept pixels in the fixture.",
+  "reference_sha256": {
+    "B-Entrance.png": "e53ecfacd7d1450da7f0f3e6c9368f13bfaf8ad3e8fee1efa420c894f729a267",
+    "B-Reception.png": "042f4fe2dd194ef462a9aa4a8df0938448b1737b12f25120433bf789f44bb68f"
+  },
+  "textures": [
+    {
+      "path": "limestone.trtex",
+      "source": "exec-6238437f-50d4-411b-98de-f8231497d5a8.png",
+      "sha256": "1d21dcb6340d07149f854e67cbff3e8c3a6a8f583755a307fa8f6545ff27ca65",
+      "repeat_m": 1,
+      "edge_mae_8bit_yx": [
+        10.59,
+        8.19
+      ],
+      "interior_mae_8bit_x": 6.35,
+      "prompt": "Create a photoreal architectural 3D game material texture sample, SQUARE 1:1, tileable seamlessly left-right and top-bottom. Newer but lightly weathered warm ivory architectural compressed limestone fibre cement, tan and bone, finely porous, restrained but clearly visible age, material variations at several scales. Subtle grey-beige wisps, ochre oxide spots, faint cloudy mineral swirls, irregular water patina and scattered tiny pore pits. Moderately detailed tactile chalky surface. NO sand, no gravel, avoid uniform grain or dots. One entire panel. Albedo map from an orthographic direct scan of the single material, perfectly flat and evenly lit from edge to edge, neutral diffuse colour, no shadows or highlights, no perspective. No painted light, no vignetting, no hard borders, seams, cracks, joints, logos, objects or writing. Full bleed."
+    },
+    {
+      "path": "brushed.trtex",
+      "source": "exec-068b4287-870b-4eba-a95e-1bcebc614642.png",
+      "sha256": "8084c5c93ca2c194e3f164e3119a0f96ed4037f76d541fe65a308eb9ac7cffeb",
+      "repeat_m": 0.5,
+      "edge_mae_8bit_yx": [
+        4.52,
+        4.65
+      ],
+      "interior_mae_8bit_x": 1.24,
+      "prompt": "Create a photoreal architectural 3D game material texture sample, SQUARE 1:1, tileable seamlessly left-right and top-bottom. Satin stainless steel, medium neutral grey, well-used commercial furniture metal, extremely fine horizontal hairline brushing with delicate streaks and a few thin bright shallow scuffs and faint short marks, slight aged warmth in places. Legible brushed grain at several scales, low to medium contrast. No lighting streaks or gradients. One unbroken metal surface. Albedo map from an orthographic direct scan of the single material, perfectly flat and evenly lit from edge to edge, neutral diffuse colour, no shadows or highlights, no perspective. No painted light, no vignetting, no hard borders, seams, cracks, joints, logos, objects or writing. Full bleed."
+    },
+    {
+      "path": "weave.trtex",
+      "source": "exec-db38bb47-032d-486a-b7d9-4073b3c5dea6.png",
+      "sha256": "367d6bbc2c2d9ac8d11a772fab8e95ca6bb99f3812802bba0358f649e64ef078",
+      "repeat_m": 0.15,
+      "edge_mae_8bit_yx": [
+        17.92,
+        21.72
+      ],
+      "interior_mae_8bit_x": 9.97,
+      "prompt": "Create a photoreal architectural 3D game material texture sample, SQUARE 1:1, tileable seamlessly left-right and top-bottom. Well-used desaturated charcoal teal woven upholstery on an office waiting chair, the woven details and tiny slubs of thick wool thread are clearly legible. Mid-tone petrol blue heathered wool, slightly faded in irregular areas, visible tactile flecks and bumps in a small diagonal weave. Covers a fifteen centimetre sample of commercial upholstery fabric. Flat, no folds, no buttons, no stitching. Albedo map from an orthographic direct scan of the single material, perfectly flat and evenly lit from edge to edge, neutral diffuse colour, no shadows or highlights, no perspective. No painted light, no vignetting, no hard borders, seams, cracks, joints, logos, objects or writing. Full bleed."
+    },
+    {
+      "path": "epoxy.trtex",
+      "source": "exec-fcfbf6ef-ccd6-4d73-841a-1bda2989775a.png",
+      "sha256": "1d884d09e5963d66daf59533c6d3ee42e49af711cca5e115f3966e000cc99a84",
+      "repeat_m": 1,
+      "edge_mae_8bit_yx": [
+        3.2,
+        3.75
+      ],
+      "interior_mae_8bit_x": 2.68,
+      "prompt": "Create a photoreal architectural 3D game material texture sample, SQUARE 1:1, tileable seamlessly left-right and top-bottom. Warm medium grey satin epoxy sealed floor in a hospital reception. Muted stony taupe grey with subtle but visible irregular patchy scuff wear, a few very fine hairline scratches, faint overlapping grey shoe scuffs with no recognizable shoe prints. One smooth, clean but lived-in surface, no stains. Fine restrained granular detail. No cracks, tile lines, footprints, shapes, design or grid. Albedo map from an orthographic direct scan of the single material, perfectly flat and evenly lit from edge to edge, neutral diffuse colour, no shadows or highlights, no perspective. No painted light, no vignetting, no hard borders, seams, cracks, joints, logos, objects or writing. Full bleed."
+    },
+    {
+      "path": "patina.trtex",
+      "source": "exec-034eabe8-1bfb-41b2-b197-d55164165230.png",
+      "sha256": "dacb140de73f2812b35f47a035efd41a564704097870c0f156abda7c1e031979",
+      "repeat_m": 1,
+      "edge_mae_8bit_yx": [
+        4.65,
+        4.53
+      ],
+      "interior_mae_8bit_x": 4.27,
+      "prompt": "Create a photoreal architectural 3D game material texture sample, SQUARE 1:1, tileable seamlessly left-right and top-bottom. Dark desaturated petrol blue painted steel architectural metal panel, visible subtle irregular evidence of age. Faded powder paint with fine pebbled orange peel finish, faint rubbed cloudy patches and occasional thin shallow pale scratches of various sizes scattered irregularly, a few tiny nicks exposing grey steel. Well maintained. No rust or grunge streaks, no seams or edges, medium-low contrast. Rich satisfying detail for a game prop. Albedo map from an orthographic direct scan of the single material, perfectly flat and evenly lit from edge to edge, neutral diffuse colour, no shadows or highlights, no perspective. No painted light, no vignetting, no hard borders, seams, cracks, joints, logos, objects or writing. Full bleed."
+    },
+    {
+      "path": "rubberleaf.trtex",
+      "source": "exec-76f891f0-650a-46d6-b020-c28fb1b2188c.png",
+      "sha256": "683237c275b592f5121f4b1c3603ffcb96d7d357adce2cb6fbcf98ad920732f1",
+      "repeat_m": null,
+      "edge_mae_8bit_yx": null,
+      "interior_mae_8bit_x": null,
+      "prompt": "Create a square 1:1 cutout texture on a truly TRANSPARENT background for a 3D game. One single medium broad tropical ficus leaf, anatomically natural pointed lance-oval tip at very top center, short stem at bottom center. Long axis runs perfectly vertically top to bottom. Leaf occupies almost all the image. Satisfying detailed natural vein and diagonal rib structure, rich medium olive green with subtle variation and one lighter central vein, small yellowed edge. Completely flat front orthographic botanical photograph with perfectly even soft diffuse light as if scanned, no shadows or reflections. No other objects, no writing, logos, borders or shadows on the background. Crisp clean natural edges. Transparent alpha channel everywhere outside the subject."
+    },
+    {
+      "path": "branch.trtex",
+      "source": "exec-2d640349-8daa-4de2-bea4-d8af38a72d26.png",
+      "sha256": "4e0931b5a2f9f77e583c927663c7977954ae94f157f472abd3f5eb13be8f8dcd",
+      "repeat_m": null,
+      "edge_mae_8bit_yx": null,
+      "interior_mae_8bit_x": null,
+      "prompt": "Create a square 1:1 cutout texture on a truly TRANSPARENT background for a 3D game. A realistic photographic game-ready cluster of fine leafy branches from a mature broadleaf deciduous tree, a single airy irregular spray of many hundreds of small individual distinct leaves, summer muted warm olive greens with a few ochre leaves, branching irregular thin twigs fan out from a main slender forked stem that enters at bottom middle. Foliage mass fills most of square from edge to edge, cropped only at base stem, open natural scattering of leaves, small holes of transparency within foliage. Flat orthographic camera with natural soft diffuse light. No sky, no ground, no trunk, no shrub pot. No other objects, no writing, logos, borders or shadows on the background. Crisp clean natural edges. Transparent alpha channel everywhere outside the subject."
+    },
+    {
+      "path": "oak.trtex",
+      "source": "exec-8d20bf9e-fd6e-48fe-834b-e6453037e08b.png",
+      "sha256": "7bfbbf84ab8fd6ba7bdc272c87ecf5c8e51329354893ba2cb04665a8a6c56eee",
+      "repeat_m": 1,
+      "edge_mae_8bit_yx": [
+        11.71,
+        8.13
+      ],
+      "interior_mae_8bit_x": 3.15,
+      "prompt": "A square 1:1 seamless game albedo texture of aged satin warm medium ash wood furniture veneer. Close natural wood grain runs horizontally left to right with varied natural pore structure, slightly darkened streaks, a few soft cathedrals. Mid warm honey brown, restrained low contrast. One continuous quarter-cut sheet. Flat orthogonal albedo scan, even neutral lighting from edge to edge, no lighting gradients or specular. No joining lines, borders, boards, grooves, knots, shadows, logos or words. Tileable left-right and top-bottom. Full bleed."
+    },
+    {
+      "path": "stationery.trtex",
+      "source": "exec-48458fe8-0618-458e-aa51-5d8644a2f7f0.png",
+      "sha256": "a5abb994da9c2cb240d8322ec88e290754da827453a7355b25417907a387c2b8",
+      "repeat_m": null,
+      "edge_mae_8bit_yx": null,
+      "interior_mae_8bit_x": null,
+      "prompt": "Create a single square 1:1 full bleed flat 2D game prop texture. Orthographic graphic design for the top sheet in a stack of off-white reception office forms for a fictional research centre. A restrained deep petrol blue bar at top with an abstract botanical logo and the simple words 'VISITOR RECORD'. White background, thin teal rules, several small blank rows and columns, tiny faint grey linework, tiny empty checkboxes, footer line. Blank unfilled form, no personal data. Design fills the full square, edges of paper not visible. No lighting, no objects, no folds, no borders, no shadows or perspective."
+    },
+    {
+      "path": "postcard.trtex",
+      "source": "exec-2f0e3f33-7c81-4bf8-96cd-3b312643bb90.png",
+      "sha256": "c4bb3e890805edfa172b800dcc711aeb38e17b7eda88f484286b5f32a557ba6b",
+      "repeat_m": null,
+      "edge_mae_8bit_yx": null,
+      "interior_mae_8bit_x": null,
+      "prompt": "An original full-bleed square, softly faded slightly grainy travel photograph, forested mountain ridge across a small blue Alpine lake and pine trees on the left framing distant snow peaks. Warm sun, clear sky. Natural blues, greens. Full image fills the square to the edges. This will be an image inside a very small personal desk photo frame in a game. No text, frame, borders, people or watermarks."
+    }
+  ]
+}

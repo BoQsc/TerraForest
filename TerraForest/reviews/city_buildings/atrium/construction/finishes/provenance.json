@@ -1,0 +1,44 @@
+{
+  "creator": "TerraForest contributors, original AI-assisted artwork with OpenAI Codex and built-in ImageGen, 2026-12-28",
+  "rights": "CC0-1.0. Contributors dedicate their rights in these original assets under https://creativecommons.org/publicdomain/zero/1.0/legalcode in accordance with the project contribution terms. New code is 0BSD.",
+  "scope": "Native B5 materials review only. The PNG outputs are retained byte-for-byte as .trtex. Each was made independently from the text prompt below, with no supplied image or other source artwork. No third-party scans or external assets. Hashes cover the full originals.",
+  "activation": "office_materials_v2 via NativeBlockWorld.set_texture_layers. All four block layers are 512 square in memory with mipmaps and 1 m projected repeats. Oak is also mapped to the hinged leaf via ObjectCatalog at the existing 1024 texture size. The object shader and cell identities stay unchanged.",
+  "textures": [
+    {
+      "path": "clinker.trtex",
+      "source": "exec-6fc77e90-22d0-4a58-a442-93adc5a6807b.png",
+      "sha256": "09db004ceb1851257b76feb0cb74d4dad188d87d53664beccff7ee7e7e2911e9",
+      "width": 1254,
+      "height": 1254,
+      "layout": "Brick slot. Actual scan has 8 complete running-bond courses and a partial row. Take x 0..1253, y 6..1162 inclusive, aligned to the same grout phase, before square resampling. Three brick lengths per metre.",
+      "prompt": "Original photorealistic video-game PBR diffuse base-color texture. Produce ONLY one perfectly square, seamless, tileable albedo scan representing an area of one metre by one metre. A dark fired ceramic engineering brick wall from a maintained northern European pharmaceutical institute, circa 1988, recently scrubbed and resealed. WIDE low rectangular architectural bricks. Exactly 10 horizontal courses per metre, three equal brick lengths per row in precise running bond, alternate rows staggered half a brick. Start the top edge in the middle of a thin grout joint, same at bottom. Edges should join to make flawless continuous brickwork in both directions. Tightly flush-pointed dark warm grey cement joints about 5 mm wide with fine pits. Softened edges, matte semi-vitrified tile finish with fine fired mineral freckles and mottled kiln clouds. Deep smoked umber, muted charcoal, tobacco brown and occasional dull iron oxide, with quiet warmth under the graphite. Subtle but clearly different values in each individual brick. Approximate average sRGB #56463e, dark. Not orange, not beige. Subdued varied blacks and lighter mineral flecks like old industrial architecture. Cleanable, sturdy, institutional. No overt stains, damage, grime or missing mortar. The image must fill the entire square edge to edge, straight orthographic scan at 90 degrees with both pairs of opposite edges repeating. The material itself supplies all the contrast. Even diffuse cross-polarized light, perfectly flat exposure throughout, no cast shadows, highlights, baked light, vignette, perspective, border, text, logo, watermarks, sample ball, montage or render of a room. High quality grounded gritty realism."
+    },
+    {
+      "path": "aggregate.trtex",
+      "source": "exec-4b8cb02a-38c0-4f16-b353-605e0c54479c.png",
+      "sha256": "41c6221cc67628e916b9f74cd23a0e7170a4204016f6ac2d47e7e99c610d0163",
+      "width": 1254,
+      "height": 1254,
+      "layout": "Concrete slot, including stairs and floor. Continuous honed aggregate, full scan.",
+      "prompt": "Original photorealistic video-game PBR diffuse base-color texture. Produce ONLY one perfectly square, seamless, tileable albedo scan representing an area of one metre by one metre. Continuous dark gunmetal grey burnished industrial concrete in the lobby of an older operating pharmaceutical research works. A meticulously scrubbed cement and basalt aggregate surface that has years of subtle wear under a clear satin seal. The material contains a close random mixture of tiny lighter and darker slate and sand grains, fine scattered exposed small stone chips no larger than 4-7 mm, hairline burnishing and overlapping faint short scuffs, softly mottled mineral clouds and rubbed, slightly lightened passages 5-15 cm wide. Dense realistic detail in shadows and midtones, organic tonal variations at multiple scales. The color averages around sRGB #686562, a medium-dark warm graphite grey with mineral taupe undertones and cooler charcoal patches. Controlled contrast. Quiet, substantial and used but cared for. Continuous plain cast surface across the entire square, no seams, joints, edges, tiles, large stones, veining, cracks, leaks, spills, paint marks, dust, footprints or objects. Avoid directional lighting effects. The image must fill the entire square edge to edge, straight orthographic scan at 90 degrees with both pairs of opposite edges repeating. The material itself supplies all the contrast. Even diffuse cross-polarized light, perfectly flat exposure throughout, no cast shadows, highlights, baked light, vignette, perspective, border, text, logo, watermarks, sample ball, montage or render of a room. High quality grounded gritty realism."
+    },
+    {
+      "path": "zinc.trtex",
+      "source": "exec-7b6fb775-4206-4a7a-9d58-4f61b93157fe.png",
+      "sha256": "7b06d86ab2b3b32b5073f4e7a0e8083ba45ca5a053f9f432cad63c6c4ee7f304",
+      "width": 1254,
+      "height": 1254,
+      "layout": "Metal slot. Two vertical pans in a metre, full scan.",
+      "prompt": "Original photorealistic video-game PBR diffuse base-color texture. Produce ONLY one perfectly square, seamless, tileable albedo scan representing an area of one metre by one metre. Close dead-on seamless pattern of two adjoining equal-width 500 mm vertical zinc-coated steel cladding pans on an older clean and functioning laboratory. Deep desaturated blue-black graphite gunmetal finish, averaging sRGB #465055. Two visible vertical flush narrow folded seams exactly at x=25% and 75%, ruler straight from top to bottom. Pans run infinitely vertically. No horizontal lines or horizontal edges. The metal has rich, fine, varied grain, subtle rolling and spangled zinc patterns beneath an aged dark enamel, soft vertical polish streaks, quiet shifts of colour and fine scratches. Only the seam edges show fine bright steel rubs. Minor speckled muted bronze discolouration near the folds as restrained evidence of age. Clean, no deep rust, no damage, no grime or heavy streaks. No bolts or lettering. Matte in this albedo map. No lighting gradients. The image must fill the entire square edge to edge, straight orthographic scan at 90 degrees with both pairs of opposite edges repeating. The material itself supplies all the contrast. Even diffuse cross-polarized light, perfectly flat exposure throughout, no cast shadows, highlights, baked light, vignette, perspective, border, text, logo, watermarks, sample ball, montage or render of a room. High quality grounded gritty realism."
+    },
+    {
+      "path": "oak.trtex",
+      "source": "exec-ac01cdf5-b41b-44be-b6e4-5b04df9410a0.png",
+      "sha256": "5de4753fc17f5cf288cead1ca33464374dd830d43099c2903922d1254d5fb474",
+      "width": 1254,
+      "height": 1254,
+      "layout": "Wood slot and door veneer. Vertical grain, full scan. Door uses one repeat over its leaf.",
+      "prompt": "Original photorealistic video-game PBR diffuse base-color texture. Produce ONLY one perfectly square, seamless, tileable albedo scan representing an area of one metre by one metre. Full-bleed stained smoked quarter-sawn European oak veneer on maintained institutional fire doors from the late 1980s. Grain runs vertically top to bottom. Deep brown with cool coffee and subtle muted chestnut and tobacco undertones, average sRGB #74533e. Strong, legible realistic long grain figure with a few soft arching cathedral patterns and slender medullary rays, fine dark open pores, nuanced variation within the wood and subtle rubbed hairline wear in the finish. Cared-for satin sealed wood. Entire area ONE large unbroken continuous book-matched oak veneer with no seams, frames, joins, knots, hardware, damage, dirt, lettering or visible door. No planks. No bright amber, orange or red color. The image must fill the entire square edge to edge, straight orthographic scan at 90 degrees with both pairs of opposite edges repeating. The material itself supplies all the contrast. Even diffuse cross-polarized light, perfectly flat exposure throughout, no cast shadows, highlights, baked light, vignette, perspective, border, text, logo, watermarks, sample ball, montage or render of a room. High quality grounded gritty realism."
+    }
+  ]
+}

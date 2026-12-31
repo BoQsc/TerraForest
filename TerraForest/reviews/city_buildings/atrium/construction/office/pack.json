@@ -1,0 +1,638 @@
+{
+  "schema": 1,
+  "id": "terraforest.office",
+  "name": "Office",
+  "asset_license": "CC0-1.0",
+  "code_license": "0BSD",
+  "objects": [
+    {
+      "id": "surround",
+      "item": 9680,
+      "name": "Surround",
+      "recipe": [
+        104,
+        5
+      ],
+      "salvage": [
+        104,
+        1
+      ],
+      "health": 110,
+      "material": "other",
+      "mount": "wall",
+      "boxes": [
+        [
+          -0.57,
+          0,
+          -0.029,
+          0.07,
+          2.43,
+          0.083
+        ],
+        [
+          0.5,
+          0,
+          -0.029,
+          0.07,
+          2.43,
+          0.083
+        ],
+        [
+          -0.5,
+          2.09,
+          -0.116,
+          1,
+          0.91,
+          0.17
+        ]
+      ]
+    },
+    {
+      "id": "room_plate_1",
+      "item": 9681,
+      "name": "Room Plate 1",
+      "recipe": [
+        104,
+        3
+      ],
+      "salvage": [
+        104,
+        1
+      ],
+      "health": 110,
+      "material": "other",
+      "mount": "wall",
+      "boxes": [
+        [
+          -0.176,
+          -0.045,
+          0,
+          0.352,
+          0.09,
+          0.017
+        ]
+      ]
+    },
+    {
+      "id": "room_plate_2",
+      "item": 9682,
+      "name": "Room Plate 2",
+      "recipe": [
+        104,
+        3
+      ],
+      "salvage": [
+        104,
+        1
+      ],
+      "health": 110,
+      "material": "other",
+      "mount": "wall",
+      "boxes": [
+        [
+          -0.176,
+          -0.045,
+          0,
+          0.352,
+          0.09,
+          0.017
+        ]
+      ]
+    },
+    {
+      "id": "room_plate_3",
+      "item": 9683,
+      "name": "Room Plate 3",
+      "recipe": [
+        104,
+        3
+      ],
+      "salvage": [
+        104,
+        1
+      ],
+      "health": 110,
+      "material": "other",
+      "mount": "wall",
+      "boxes": [
+        [
+          -0.176,
+          -0.045,
+          0,
+          0.352,
+          0.09,
+          0.017
+        ]
+      ]
+    },
+    {
+      "id": "room_plate_4",
+      "item": 9684,
+      "name": "Room Plate 4",
+      "recipe": [
+        104,
+        3
+      ],
+      "salvage": [
+        104,
+        1
+      ],
+      "health": 110,
+      "material": "other",
+      "mount": "wall",
+      "boxes": [
+        [
+          -0.176,
+          -0.045,
+          0,
+          0.352,
+          0.09,
+          0.017
+        ]
+      ]
+    },
+    {
+      "id": "room_plate_5",
+      "item": 9685,
+      "name": "Room Plate 5",
+      "recipe": [
+        104,
+        3
+      ],
+      "salvage": [
+        104,
+        1
+      ],
+      "health": 110,
+      "material": "other",
+      "mount": "wall",
+      "boxes": [
+        [
+          -0.176,
+          -0.045,
+          0,
+          0.352,
+          0.09,
+          0.017
+        ]
+      ]
+    },
+    {
+      "id": "bookcase",
+      "item": 9686,
+      "name": "Bookcase",
+      "recipe": [
+        102,
+        3
+      ],
+      "salvage": [
+        102,
+        1
+      ],
+      "health": 110,
+      "material": "wood",
+      "mount": "floor",
+      "boxes": [
+        [
+          -0.641,
+          0,
+          -0.194,
+          1.282,
+          2.092,
+          0.39
+        ]
+      ],
+      "container": 12
+    },
+    {
+      "id": "files",
+      "item": 9687,
+      "name": "Files",
+      "recipe": [
+        102,
+        3
+      ],
+      "salvage": [
+        102,
+        1
+      ],
+      "health": 110,
+      "material": "wood",
+      "mount": "floor",
+      "boxes": [
+        [
+          -0.641,
+          0,
+          -0.194,
+          1.282,
+          2.092,
+          0.39
+        ]
+      ],
+      "container": 12
+    },
+    {
+      "id": "filing_cabinet",
+      "item": 9688,
+      "name": "Filing Cabinet",
+      "recipe": [
+        104,
+        4
+      ],
+      "salvage": [
+        104,
+        1
+      ],
+      "health": 110,
+      "material": "other",
+      "mount": "floor",
+      "boxes": [
+        [
+          -0.549,
+          0,
+          -0.55,
+          1.098,
+          1.895,
+          0.56
+        ],
+        [
+          -0.426,
+          1.895,
+          -0.366,
+          0.712,
+          0.264,
+          0.321
+        ]
+      ],
+      "container": 16
+    },
+    {
+      "id": "reception",
+      "item": 9689,
+      "name": "Reception",
+      "recipe": [
+        104,
+        4
+      ],
+      "salvage": [
+        104,
+        1
+      ],
+      "health": 110,
+      "material": "other",
+      "mount": "floor",
+      "boxes": [
+        [
+          -2,
+          0,
+          -1.105,
+          3,
+          1.12,
+          1.124
+        ],
+        [
+          1,
+          0,
+          -1.16,
+          1,
+          0.805,
+          1.18
+        ]
+      ]
+    },
+    {
+      "id": "waiting",
+      "item": 9690,
+      "name": "Waiting",
+      "recipe": [
+        104,
+        4
+      ],
+      "salvage": [
+        104,
+        1
+      ],
+      "health": 110,
+      "material": "other",
+      "mount": "floor",
+      "boxes": [
+        [
+          -0.284,
+          0,
+          -0.927,
+          0.58,
+          0.54,
+          1.854
+        ],
+        [
+          0.097,
+          0.53,
+          -0.92,
+          0.214,
+          0.49,
+          1.84
+        ]
+      ]
+    },
+    {
+      "id": "task_chair",
+      "item": 9691,
+      "name": "Task Chair",
+      "recipe": [
+        104,
+        4
+      ],
+      "salvage": [
+        104,
+        1
+      ],
+      "health": 110,
+      "material": "other",
+      "mount": "floor",
+      "boxes": [
+        [
+          -0.294,
+          0,
+          -0.304,
+          0.588,
+          0.54,
+          0.608
+        ],
+        [
+          -0.26,
+          0.52,
+          -0.324,
+          0.52,
+          0.52,
+          0.098
+        ]
+      ]
+    },
+    {
+      "id": "display",
+      "item": 9692,
+      "name": "Display",
+      "recipe": [
+        104,
+        4
+      ],
+      "salvage": [
+        104,
+        1
+      ],
+      "health": 110,
+      "material": "other",
+      "mount": "floor",
+      "boxes": [
+        [
+          -0.138,
+          0,
+          -0.134,
+          0.276,
+          0.23,
+          0.268
+        ],
+        [
+          -0.31,
+          0.15,
+          -0.094,
+          0.62,
+          0.374,
+          0.108
+        ]
+      ]
+    },
+    {
+      "id": "ficus",
+      "item": 9693,
+      "name": "Ficus",
+      "recipe": [
+        104,
+        3
+      ],
+      "salvage": [
+        104,
+        1
+      ],
+      "health": 110,
+      "material": "other",
+      "mount": "floor",
+      "boxes": [
+        [
+          -0.212,
+          0,
+          -0.212,
+          0.424,
+          0.496,
+          0.424
+        ]
+      ]
+    },
+    {
+      "id": "lobby_glass",
+      "item": 9694,
+      "name": "Lobby Glass",
+      "recipe": [
+        104,
+        3
+      ],
+      "salvage": [
+        104,
+        1
+      ],
+      "health": 110,
+      "material": "other",
+      "mount": "wall",
+      "boxes": [
+        [
+          -0.5,
+          0,
+          -0.045,
+          1,
+          3,
+          0.09
+        ]
+      ]
+    },
+    {
+      "id": "office_glass",
+      "item": 9695,
+      "name": "Office Glass",
+      "recipe": [
+        104,
+        3
+      ],
+      "salvage": [
+        104,
+        1
+      ],
+      "health": 110,
+      "material": "other",
+      "mount": "wall",
+      "boxes": [
+        [
+          -0.5,
+          0,
+          -0.045,
+          1,
+          3,
+          0.09
+        ]
+      ]
+    },
+    {
+      "id": "back_glass",
+      "item": 9696,
+      "name": "Back Glass",
+      "recipe": [
+        104,
+        3
+      ],
+      "salvage": [
+        104,
+        1
+      ],
+      "health": 110,
+      "material": "other",
+      "mount": "wall",
+      "boxes": [
+        [
+          -0.5,
+          0,
+          -0.045,
+          1,
+          2,
+          0.09
+        ]
+      ]
+    },
+    {
+      "id": "rail",
+      "item": 9697,
+      "name": "Rail",
+      "recipe": [
+        104,
+        6
+      ],
+      "salvage": [
+        104,
+        1
+      ],
+      "health": 110,
+      "material": "other",
+      "mount": "floor",
+      "boxes": [
+        [
+          -0.047,
+          1.08,
+          -0.25,
+          0.094,
+          0.21,
+          0.25
+        ],
+        [
+          -0.047,
+          1.33,
+          -0.5,
+          0.094,
+          0.21,
+          0.25
+        ],
+        [
+          -0.047,
+          1.58,
+          -0.75,
+          0.094,
+          0.21,
+          0.25
+        ],
+        [
+          -0.047,
+          1.83,
+          -1.0,
+          0.094,
+          0.21,
+          0.25
+        ]
+      ]
+    },
+    {
+      "id": "worktop",
+      "item": 9698,
+      "name": "Worktop",
+      "recipe": [
+        102,
+        3
+      ],
+      "salvage": [
+        102,
+        1
+      ],
+      "health": 110,
+      "material": "wood",
+      "mount": "floor",
+      "boxes": [
+        [
+          -0.83,
+          0,
+          -0.343,
+          1.66,
+          0.8,
+          0.686
+        ]
+      ]
+    },
+    {
+      "id": "landing_rail",
+      "item": 9699,
+      "name": "Landing Rail",
+      "recipe": [
+        104,
+        3
+      ],
+      "salvage": [
+        104,
+        1
+      ],
+      "health": 110,
+      "material": "other",
+      "mount": "floor",
+      "boxes": [
+        [
+          -0.5,
+          0,
+          -0.038,
+          1,
+          1.2,
+          0.076
+        ]
+      ]
+    },
+    {
+      "id": "luminaire",
+      "item": 9700,
+      "name": "Luminaire",
+      "recipe": [
+        104,
+        3
+      ],
+      "salvage": [
+        104,
+        1
+      ],
+      "health": 110,
+      "material": "other",
+      "mount": "wall",
+      "boxes": [
+        [
+          -0.846,
+          -0.032,
+          -0.059,
+          1.692,
+          0.056,
+          0.118
+        ]
+      ]
+    }
+  ]
+}
