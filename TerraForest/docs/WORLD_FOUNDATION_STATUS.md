@@ -5360,7 +5360,10 @@ The [world generation standard](WORLD_GENERATION_STANDARD.md) applies to all
 supported new-world settings. The [seed reliability issue](../issues/world-generator/README.md#seed-reliability)
 tracks the Blackridge reproduction, local recovery, native preflight, regional
 fallbacks and the gameplay and cost evidence needed for closure. The standard
-is adopted. The guarantee remains open.
+is adopted. The guarantee remains open. [Blackridge station recovery](../issues/world-generator/README.md#island-replay-and-cost)
+repaired the reproduced seed-1703 support failure on the baked terrain.
+The current station stayed unchanged on 1703 and 42. A complete save,
+reload and quest with the repaired placement remain unverified.
 
 ## Last World launcher / new-world generation repair - 2026-11-13
 

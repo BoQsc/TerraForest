@@ -1,3 +1,18 @@
+## Seed reliability, 31 December 2026
+
+The maintainer authorized a one-time **4 MiB total** for protected headless
+`coal_mine` and `expedition_plan` logs and receipts during the
+[seed reliability investigation](../issues/world-generator/README.md#seed-reliability).
+The ordinary launch stopped at [admission](../reports/checks/20261231T073559087406Z/run.json).
+Count the approved runs together from 07:41:14 UTC. Reserve 512 KiB per
+launch plus receipt space, charging at least 64 KiB per completed check.
+Count all other existing reports and scratch separately with no additional
+scratch allowance. Keep the free-space check, private desktop, source checkout
+and normal per-family two-ready player-log retention. The checks use native
+in-memory excavation, snapshot and planning data, no disk plan cache and no
+saved worlds, isolated builds, exports or media. The allowance is specific to
+this verification session and leaves the shared limits unchanged.
+
 ## Checkpoint verification, 31 December 2026
 
 The maintainer allowed a one-time total of 8 MiB of reports and 64 MiB of temporary

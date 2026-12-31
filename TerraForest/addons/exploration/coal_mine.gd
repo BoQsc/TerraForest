@@ -32,9 +32,35 @@ static func attachments()->Array:
 	add_rail(result,"curve",Vector3(-19.5,0,20.5),PI)
 	for x in [-15.5,-11.5,-7.5]:add_rail(result,"straight",Vector3(x,0,16.5),PI*.5)
 	for z in [38.5,42.5,46.5,50.5,54.5]:add_rail(result,"straight",Vector3(.5,0,z),0)
+	# The last attachment is the east station heap. Its alternate stays
+	# inside the station, one metre closer to the sorting benches.
 	for position:Vector3 in [Vector3(3,0,31),Vector3(-22,0,29),Vector3(-3,0,57),Vector3(5,0,57.5)]:
 		result.append({"model":preload("res://addons/exploration/coal_resource.gd").KEY,"transform":Transform3D(Basis.IDENTITY,position)})
 	return result
+
+const STATION_RESERVE:=Vector3(5,0,56.5)
+
+static func station_alternative(asset:Resource,site:Dictionary,models:Dictionary,failed:Vector3)->Resource:
+	# Identify this heap by its own native support samples. The same
+	# transformation and proxy bounds are used in the full station survey.
+	var rows:Array=asset.get_model_attachments()
+	if rows.is_empty() or rows.back().model!=preload("res://addons/exploration/coal_resource.gd").KEY:return null
+	var heap:Dictionary=rows.back()
+	var single:Resource=ClassDB.instantiate("NativeBlockPrefab")
+	if not single.configure_model_attachments([heap]):return null
+	var probes:Dictionary=ClassDB.instantiate("NativePrefabPlacement").ground_model_samples(
+			single,site.origin,site.rotation,models)
+	if not probes.get("ok",false) or not probes.support.has(failed):return null
+	var moved:Transform3D=heap.transform
+	if moved.origin==STATION_RESERVE:return null
+	moved.origin=STATION_RESERVE
+	var mesh:=mesh_for(heap.model)
+	if mesh==null or not asset.get_attachment_envelope().encloses(moved*mesh.get_aabb()):return null
+	heap.transform=moved
+	var alternative:=asset.duplicate()
+	if not alternative.configure_model_attachments(rows):return null
+	return alternative
+
 static func add_rail(result:Array,part:String,position:Vector3,yaw:float)->void:
 	result.append({"model":Rails.key(part),"transform":Transform3D(Basis(Vector3.UP,yaw),position)})
 static func mesh_for(key:String)->Mesh:

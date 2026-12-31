@@ -16,15 +16,106 @@ moved it to (5, 0, 57.5). [Original and corrected contact results](../building-e
 That change fixes one asset. A future contact rejection can still stop
 the entire creation. These runs provide logs, not visual approval.
 
+### Blackridge station support
+
+The [source check](../../tests/coal_mine.gd) reconstructs the original
+attachment on a private copy and excavates both levels in all four turns.
+The [first control](../../reports/checks/20261231T074444804638Z/run.json)
+and [repeat](../../reports/checks/20261231T074534920073Z/run.json) both
+rejected turns 1 and 2 at the deep support scan. Turns 0 and 3 passed.
+With the current layout all four turns passed. The separate
+[ordinary](../../reports/checks/20261231T074145496641Z/run.json) and
+[repeat](../../reports/checks/20261231T074245742244Z/run.json) runs before
+adding the historical case passed 123 checks each.
+
+The [local repair](../../addons/exploration/generation.gd) applies to the
+[east station heap](../../addons/exploration/coal_mine.gd) of a newly
+generated two-level mine. Match the failed support point against that
+heap's native samples. Try the reserve at local (5, 0, 56.5) on a copy
+inside the original envelope. Resurvey all props, including deep support
+and clearance, before the existing atomic placement. Reject unrelated
+failures, a second conflict or a changed terrain revision. The original
+site, blocks, other attachments, cut commands, road access and inventory
+quantities must stay intact. Existing saves are never scanned or repaired.
+
+Reproduce on the source checkout from `TerraForest`. The control exercises
+the historical rejection alongside the current preferred layout. Both
+commands request only headless logs. The island check runs the native
+region plan and earthworks in memory without publishing a save.
+
+```powershell
+py -3 -B tools/run_godot_check.py coal_mine --headless --timeout 150 --require "failures=0" -- --station-control --station-island=1703
+py -3 -B tools/run_godot_check.py coal_mine --headless --timeout 150 --require "failures=0" -- --station-island=1703
+```
+
+In the [forced conflict check](../../reports/checks/20261231T074855455142Z/run.json)
+the original two failures recovered. Replacing just the east heap's final
+deep probe with an air column forced a conflict on each of the four current
+rotations. All four alternatives retained four coal heaps and admitted
+the lower structure. The heap snapshots restored byte for byte. Forcing
+both positions to fail stopped at the second survey. A different unsupported
+object, cancellation and a late terrain revision produced no placement.
+
+### Island replay and cost
+
+The [first replay](../../reports/checks/20261231T080247229549Z/run.json),
+[control](../../reports/checks/20261231T080321467784Z/run.json) and
+[repeat with island 42](../../reports/checks/20261231T080356103332Z/run.json)
+passed 172, 137 and 177 checks on private desktops. On island 1703,
+terrain 38, all three uncached plans kept 88 buildings, the mine at
+(701, 47, 553) on turn 2, the same plan digest and the same 9,393
+earthworks commands by hash. On that baked field the historical position
+failed in the control and recovered in both trials. The current position
+was unchanged in all three. Both locations passed directly on island 42,
+turn 3, with 88 buildings and 9,829 commands. In the separate four-turn
+excavations, a physics ray within tool reach hit the correct restored
+heap ID on every turn.
+
+| Island 1703 operation | Scans | Samples | Density scan time | Scan thread cycles | Elapsed including frames |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Valid station, control | 3 | 6,298 | 899 µs | 2,266,768 | 49.10 ms |
+| Valid station, two trials | 3 | 6,298 | 709 / 764 µs | 1,798,175 / 1,935,912 | 49.02 / 48.94 ms |
+| Original defect, rejected | 2 | 3,070 | 451 µs | 1,054,337 | 30.92 ms |
+| Original defect, repaired | 5 | 9,368 | 1,098 / 1,361 µs | 2,766,846 / 2,825,466 | 81.88 / 82.00 ms |
+
+Successful first choices do the same work with the same retained changes
+of 67,004 static bytes and three engine objects. Recovery adds one complete
+survey to the rejected attempt and retains the replacement prefab. Measured
+static memory increased by 24,196 bytes and three objects during each
+recovery. These are net changes, not a count of transient allocations.
+The scans include in-memory transport. This operation has no GPU pass.
+The two unchanged startup controls used 906 / 828 ms process CPU and
+169.57 / 169.63 MB peak working set. The longer single-island replay used
+27.84 s CPU and 307.03 MB peak against 26.89 s and 312.83 MB in its control.
+Those processes perform different numbers of forced tests. The earlier
+second historical run overlapped another job. Neither comparison establishes
+an end-to-end speed change.
+
+The [original trader route](../../reports/checks/20261231T074401331300Z/run.json)
+and [repeat](../../reports/checks/20261231T080455950114Z/run.json) passed
+14 checks each with 4,551 outbound and 8,631 return ticks on fresh plans,
+22.19 s process CPU each and 252.58 / 250.65 MB peak. Two earlier attempts
+at 07:53 UTC expired waiting for the runtime slot without starting Godot.
+The [storage note](../../docs/DEVELOPMENT_RETENTION.md#seed-reliability-31-december-2026)
+records the verification scope. Use the receipt and its adjacent archive
+manifest when logs have moved to cold retention.
+
 ### Remaining work
 
-1. Reproduce the original support conflict on actual stacked excavations.
-   Prove an alternative retains all four coal heaps, preserves the first
-   valid layout and rejects invalid input and unsafe alternatives.
+1. Recheck a forced recovery through complete world creation, pickaxe
+   harvesting, quest completion and fresh-process restore when a full
+   integration fixture is available. The restored ray, regional bake and
+   simulated road journey cover separate parts of that route. Inspect the
+   station from ground level before visual approval.
 2. Move checks of the combined excavation, construction and exposed model
-   surfaces into native planning. Include lower-mine depth in candidate
-   selection. Check every mandatory dependency and validate the resulting
-   footprint before the preview can promise a site.
+   surfaces into native planning. The [hillside survey](../../addons/volumetric_terrain/native/exploration_sites.hpp)
+   accepts a floor at 12 m while [Blackridge's lower works](../../addons/world_runtime/native/blackridge.cpp)
+   require 13 m or higher. The [planner](../../addons/world_runtime/custom_world_plan.gd)
+   can reject that fit after selecting the mine. This is a code-level
+   mismatch. No failing seed has been identified for it yet. Exercise the
+   12 m and 13 m boundaries on the native planner, retain other caves'
+   rules and prove that the next valid hillside keeps the required route.
+   Check every mandatory dependency before preview.
 3. Implement bounded local and district backtracking and a constructive
    last layout per supported preset. Retain the requested seed, cost and
    quality limits. Start with the [Shuffle regressions](#shuffle-failures--2026-11-13)

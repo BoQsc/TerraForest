@@ -12,12 +12,28 @@ static func location_bounds(asset:Resource,layout:Dictionary,origin:Vector3i,rot
 	var upper:Vector3=bounds.grow(.25).end.ceil()
 	return AABB(lower,upper-lower)
 
-static func check_models(game:Node,asset:Resource,origin:Vector3i,rotation:int)->bool:
-	var foundation:RefCounted=game.foundation_check
-	if not foundation.begin_ground_models(game.terrain,asset,origin,rotation,game.structures.model_collections()):return false
-	while foundation.status=="checking" and not game.shutdown_requested:
-		foundation.tick(game.terrain);await game.get_tree().process_frame
-	return foundation.status=="supported"
+static func fit_models(game:Node,asset:Resource,site:Dictionary,allow_alternative:bool=true)->Resource:
+	var probe:RefCounted=game.foundation_check
+	var terrain:Node=game.terrain
+	if not probe.begin_ground_models(terrain,asset,site.origin,site.rotation,game.structures.model_collections()):return null
+	while probe.status=="checking" and not game.shutdown_requested:
+		probe.tick(terrain);await game.get_tree().process_frame
+	# The final reply can arrive a frame before the coroutine resumes.
+	if game.shutdown_requested or terrain.stopping:return null
+	if terrain.pending_edit or not terrain.world_ready or probe.epoch!=terrain.epoch or probe.revision!=terrain.density_revision:
+		probe.status="Terrain changed during model survey"
+		return null
+	if probe.status=="supported":return asset
+	# Only a measured support conflict can select an authored alternative.
+	# Check the entire substitute before any blocks or models are committed.
+	if not allow_alternative or site.id!=Blackridge.ID or not site.get("last_shift",false):return null
+	if not probe.failure_point.is_finite() or probe.clearance or probe.surfaces:return null
+	var failed:Vector3=probe.failure_point
+	var replacement:=Blackridge.station_alternative(asset,site,game.structures.model_collections(),failed)
+	if replacement==null:return null
+	var selected:=await fit_models(game,replacement,site,false)
+	print("BLACKRIDGE_STATION_RETRY ",[site.origin,site.rotation,failed,Blackridge.STATION_RESERVE,probe.status])
+	return selected
 
 static func contact_error(probe:RefCounted,site:Dictionary,layer:String)->Dictionary:
 	# Leave the valid generation path untouched. Associate a failed sample
@@ -42,7 +58,9 @@ static func publish(game:Node,sites:Array)->Dictionary:
 			while game.foundation_check.status=="checking" and not game.shutdown_requested:
 				game.foundation_check.tick(game.terrain);await game.get_tree().process_frame
 			if game.foundation_check.status!="supported":return contact_error(game.foundation_check,site,"blocks")
-		if not tower and not await check_models(game,asset,site.origin,site.rotation):return contact_error(game.foundation_check,site,"props")
+		if not tower:
+			asset=await fit_models(game,asset,site)
+			if asset==null:return contact_error(game.foundation_check,site,"props")
 		var placer:RefCounted=ClassDB.instantiate("NativePrefabPlacement")
 		var result:Dictionary=placer.place(game.structures.blocks,asset,site.origin,site.rotation,game.structures.model_collections(),[])
 		if not result.get("ok",false):return result

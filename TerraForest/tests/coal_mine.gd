@@ -2,10 +2,150 @@
 extends "res://tests/exploration_layouts.gd"
 const Blackridge=preload("res://addons/exploration/coal_mine.gd")
 const Rails=preload("res://addons/structures/mine_rail_catalog.gd")
+const Generation=preload("res://addons/exploration/generation.gd")
+const Coal=preload("res://addons/exploration/coal_resource.gd")
+
+class StationField extends "res://tests/terrain_block_contract.gd".Field:
+	var scans:=0
+	var samples:=0
+	var deep:=0
+	var scan_us:=0
+	var scan_cycles:=0
+	var meter:RefCounted=ClassDB.instantiate("NativeResourceUsage")
+	var rejected_columns:=0
+	var stale_on_scan:=0
+	var reject_first:=false
+	func request_density_scan(batch:PackedVector3Array,token:int,depth:int,interpolated:bool)->bool:
+		scans+=1
+		samples+=batch.size()
+		if depth>0:
+			deep+=batch.size()
+			if rejected_columns>0:
+				# Use an actual air column for the chosen support sample.
+				# Never edit the validator's copy of its world coordinates.
+				batch=batch.duplicate()
+				batch[0 if reject_first else -1]+=Vector3.UP*200
+				rejected_columns-=1
+		var before:PackedInt64Array=meter.thread_work()
+		var started:=Time.get_ticks_usec()
+		var queued:=super.request_density_scan(batch,token,depth,interpolated)
+		scan_us+=Time.get_ticks_usec()-started
+		scan_cycles+=meter.thread_work()[0]-before[0]
+		if scans==stale_on_scan:set_deferred("density_revision",density_revision+1)
+		return queued
+
+class StationGame extends Node:
+	var structures:Node
+	var terrain:StationField
+	var foundation_check:RefCounted
+	var shutdown_requested:=false
+
+func displaced_heap(asset:Resource,position:Vector3)->Resource:
+	var copy:=asset.duplicate()
+	var rows:Array=copy.get_model_attachments()
+	if rows.back().model!=Coal.KEY:return null
+	rows.back().transform=Transform3D(Basis.IDENTITY,position)
+	if not copy.configure_model_attachments(rows):return null
+	# Reproduce the original authored envelope as well as the attachment.
+	if not copy.configure_attachment_envelope(copy.get_attachment_envelope().merge(
+			(rows.back().transform*Coal.mesh().get_aabb()).grow(.01))):return null
+	return copy
+
+func check_heap_pick(world:Node,site:Dictionary,id:int)->void:
+	# Approach on the station floor just south of the heap, outside the
+	# railway, storage chest and the last row of sleeping residents.
+	var target:=Vector3(site.origin)+Layouts.turn(Blackridge.STATION_RESERVE+Vector3.UP*.3,site.rotation)
+	var eye:=Vector3(site.origin)+Layouts.turn(Vector3(5,1.65,58.5),site.rotation)
+	var collection:Node=world.model(Coal.KEY)
+	world.set_model_focus(eye)
+	for tick in 12:await physics_frame
+	var hit:Dictionary=world.blocks.raycast_scene(eye,target,0xFFFFFFFF,[])
+	check(eye.distance_to(target)<3.5 and hit.get("collider")==collection and collection.placement_for_body(hit.rid)==id,
+			"tool ray reaches the restored heap on turn %d"%site.rotation)
+
+func station_case(game:StationGame,asset:Resource,site:Dictionary,label:String)->Resource:
+	var field:=game.terrain
+	field.scans=0;field.samples=0;field.deep=0;field.scan_us=0;field.scan_cycles=0
+	var control:bool="--station-control" in OS.get_cmdline_user_args()
+	var memory:=OS.get_static_memory_usage()
+	var objects:=int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	var began:=Time.get_ticks_usec()
+	var selected:=await Generation.fit_models(game,asset,site,not control)
+	var elapsed:=Time.get_ticks_usec()-began
+	print("RECOVERY_COST ",[label,site.rotation,selected!=null,field.scans,field.samples,field.deep,elapsed,
+			OS.get_static_memory_usage()-memory,int(Performance.get_monitor(Performance.OBJECT_COUNT))-objects,
+			OS.get_static_memory_peak_usage(),field.scan_us,field.scan_cycles])
+	return selected
+
+func station_trials(field:StationField,asset:Resource,world:Node,origins:Array[Vector3i])->void:
+	var game:=StationGame.new()
+	game.terrain=field;game.structures=world;game.foundation_check=field.validator
+	root.add_child(game)
+	var old:=displaced_heap(asset,Vector3(4,0,59))
+	check(old!=null,"original Blackridge station layout reconstructed")
+	if old==null:game.free();return
+	var control:bool="--station-control" in OS.get_cmdline_user_args()
+	var before:Array=old.get_model_attachments()
+	var placer:RefCounted=ClassDB.instantiate("NativePrefabPlacement")
+	var models:Dictionary=world.model_collections()
+	for turn in 4:
+		var site:={"id":"coal_mine","origin":origins[turn],"rotation":turn,"last_shift":true}
+		var normal:=await station_case(game,asset,site,"normal")
+		check(normal==asset and field.scans==3,"supported station keeps the original asset and three scans")
+		var original:=await station_case(game,old,site,"original")
+		if control:
+			check((original==null and field.validator.deep_support and field.validator.failure_point.is_finite())
+					if turn in [1,2] else original==old,"historical deep contact outcome on turn %d"%turn)
+			continue
+		if turn in [0,3]:check(original==old and field.scans==3,"valid historical layout kept on turn %d"%turn)
+		else:check(original!=null and original!=old and field.scans==5,"one complete retry on turn %d"%turn)
+		field.rejected_columns=1
+		var recovered:=await station_case(game,asset,site,"forced")
+		check(recovered!=null and recovered!=asset and field.scans==5,"current layout recovers once on turn %d"%turn)
+		if recovered==null:continue
+		var after:Array=recovered.get_model_attachments()
+		if turn in [1,2] and original!=null:
+			check(original.get_model_attachments()==after,"same accepted transforms for both isolated failures")
+		check(old.get_model_attachments()==before and after.slice(0,-1)==before.slice(0,-1)
+				and after.back().transform.origin==Blackridge.STATION_RESERVE
+				and recovered.get_records()==asset.get_records() and recovered.get_attachment_envelope()==asset.get_attachment_envelope(),
+				"only the east heap moves, while the original stays immutable")
+		check(placer.model_counts(recovered)==placer.model_counts(old) and placer.model_counts(recovered)[Coal.KEY]==4,
+				"resource and attachment counts retained")
+		var result:Dictionary=placer.place(world.blocks,recovered,origins[turn],turn,models,[])
+		check(result.get("ok",false) and result.placements[Coal.KEY].size()==4,
+				"native station publication retains four collectible heaps "+str(result.get("reason","")))
+		var lower:Resource=Blackridge.lower_prefab(world.blocks)
+		var installed:Dictionary=placer.place(world.blocks,lower,origins[turn],turn,models,[])
+		check(installed.get("ok",false),"lower timbers, trestle and bell gate still fit")
+		var collection:Node=world.model(Coal.KEY)
+		var snapshot:PackedByteArray=collection.capture_snapshot()
+		check(not snapshot.is_empty() and collection.restore_snapshot(snapshot) and collection.capture_snapshot()==snapshot,
+				"the accepted heap transforms survive native snapshot restoration")
+		if result.get("ok",false):await check_heap_pick(world,site,result.placements[Coal.KEY][-1])
+	if not control:
+		var site:={"id":"coal_mine","origin":origins[0],"rotation":0,"last_shift":true}
+		var saved:PackedByteArray=world.model(Coal.KEY).capture_snapshot()
+		field.rejected_columns=2
+		var refused:=await station_case(game,asset,site,"exhausted")
+		check(refused==null and field.scans==4 and field.rejected_columns==0,"no third attempt on unsafe ground")
+		field.reject_first=true;field.rejected_columns=1
+		refused=await station_case(game,asset,site,"other")
+		check(refused==null and field.scans==2,"an unrelated support failure cannot move a heap")
+		field.reject_first=false;field.rejected_columns=1;field.stale_on_scan=5
+		refused=await station_case(game,asset,site,"stale")
+		check(refused==null and field.scans==5,"a late change invalidates the accepted retry")
+		game.shutdown_requested=true
+		refused=await station_case(game,asset,site,"cancelled")
+		check(refused==null and field.scans==0,"shutdown stops the survey")
+		check(world.model(Coal.KEY).capture_snapshot()==saved,"rejected attempts leave the published collection intact")
+	game.free()
+
 # The two levels share ground. A valid station floor at the surface of
 # a deposit can still span a void in its eight-metre support column.
-func check_stacked_tunnels(layout:Dictionary,asset:Resource,models:Dictionary)->void:
-	var field:=preload("res://tests/terrain_block_contract.gd").Field.new()
+func check_stacked_tunnels(layout:Dictionary,asset:Resource,world:Node)->void:
+	var models:Dictionary=world.model_collections()
+	var field:=StationField.new()
 	field.core=ClassDB.instantiate("TerrainCore")
 	field.validator=preload("res://addons/structures/foundation_check.gd").new()
 	var initialized:=Codec.reply_ok(field.core.execute(Codec.command(6,[1703,35])))
@@ -31,7 +171,50 @@ func check_stacked_tunnels(layout:Dictionary,asset:Resource,models:Dictionary)->
 				await process_frame
 			check(started and field.validator.status=="supported",
 					"stacked station props on solid ground, turn %d. %s" % [turn,field.validator.status])
+		await station_trials(field,asset,world,origins)
 	field.free()
+
+func check_island(world_seed:int,asset:Resource,world:Node)->void:
+	# The Places contact audit builds the real uncached recipe and applies
+	# the entire native packet stream in memory, without a new world slot.
+	var audit:=preload("res://addons/addon_places/tools/contact_audit.gd").new()
+	audit.request={"seed":world_seed,"generator":38}
+	audit.options=preload("res://addons/world_runtime/world_recipe.gd").INHABITED_ISLAND.duplicate()
+	audit.options.introduction=1
+	var worker:=Thread.new()
+	if worker.start(audit.regional)!=OK:check(false,"island worker");return
+	while worker.is_alive():await process_frame
+	var region:Dictionary=worker.wait_to_finish()
+	check(region.get("ok",false),"island %d regional plan and earthworks %s"%[world_seed,region.get("reason","")])
+	if not region.get("ok",false):return
+	var mines:Array=region.exploration.sites.filter(func(row):return row.id==Blackridge.ID)
+	check(mines.size()==1 and mines[0].get("last_shift",false),"one complete Blackridge on the island")
+	if mines.size()!=1:return
+	var site:Dictionary=mines[0]
+	print("RECOVERY_ISLAND ",[world_seed,site.origin,site.rotation,audit.report.buildings,audit.report.commands,
+			audit.report.plan_digest,audit.report.command_hash,audit.report.planning_us,audit.report.bake_us])
+	var game:=StationGame.new()
+	root.add_child(game)
+	var field:=StationField.new()
+	field.core=audit.core
+	field.density_revision=field.core.execute(Codec.command(0)).decode_u32(12)
+	field.validator=preload("res://addons/structures/foundation_check.gd").new()
+	game.terrain=field;game.structures=world;game.foundation_check=field.validator
+	var started:bool=field.validator.begin(field,asset,site.origin,site.rotation)
+	while started and field.validator.status=="checking":
+		field.validator.tick(field);await process_frame
+	check(started and field.validator.status=="supported","station blocks and exposed surfaces fit on the actual island")
+	var normal:=await station_case(game,asset,site,"island")
+	check(normal==asset,"the current station is unchanged")
+	var old:=displaced_heap(asset,Vector3(4,0,59))
+	var selected:=await station_case(game,old,site,"island_original")
+	if world_seed==1703:
+		var control:bool="--station-control" in OS.get_cmdline_user_args()
+		check(selected==null if control else selected!=null and selected!=old,
+				"1703 reproduces the reported failed column and uses the reserve only with recovery")
+	else:
+		check(selected!=null,"historical layout admitted or repaired")
+	field.free();game.free()
 
 func run()->void:
 	core=ClassDB.instantiate("TerrainCore");core.execute(Codec.command(6,[1703,29]))
@@ -58,7 +241,10 @@ func run()->void:
 	check(joint.get("ok",false),"joined 45-degree modular bends publish: "+str(joint.get("reason","ok")))
 	var asset:=Layouts.prefab(layout);check(asset!=null,"coal mine composes grid building and model attachments")
 	if asset==null:world.free();quit(1);return
-	await check_stacked_tunnels(layout,asset,world.model_collections())
+	for argument:String in OS.get_cmdline_user_args():
+		if argument.begins_with("--station-island="):
+			await check_island(argument.trim_prefix("--station-island=").to_int(),asset,world)
+	await check_stacked_tunnels(layout,asset,world)
 	var cuts:=Layouts.segments(layout,site.origin,site.rotation);cuts.push_front(site.approach)
 	for packet:PackedByteArray in Earthworks.packets(cuts):check(Codec.reply_ok(core.execute(packet)),"native mountain excavation")
 	var lower:=Blackridge.layout(site)
