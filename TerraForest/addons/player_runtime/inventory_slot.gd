@@ -24,25 +24,37 @@ func _notification(what:int)->void:
 		controller.restore_drag_layer()
 
 var appearance: int=-1
-var styles: Dictionary={}
+# Immutable variants shared by belt, inventory and transfer slots. Configure
+# them before binding, so each border edit doesn't relayout the whole HUD.
+static var _variants:Dictionary={}
+
 func _ready() -> void:
+	set_appearance(true)
+
+static func _variant(empty:bool,active:bool,selected:bool)->Dictionary:
+	var result:Dictionary={}
 	for state in ["normal","hover","pressed","disabled"]:
 		var style:=StyleBoxFlat.new()
 		for edge in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:style.set_content_margin(edge,5)
-		style.set_corner_radius_all(5);add_theme_stylebox_override(state,style);styles[state]=style
-	set_appearance(true,false,false)
-func set_appearance(empty: bool,active: bool=false,selected: bool=false) -> void:
-	var next:=int(empty)+int(active)*2+int(selected)*4
-	if next==appearance or styles.is_empty():return
-	appearance=next
-	for state in styles:
-		var style: StyleBoxFlat=styles[state]
+		style.set_corner_radius_all(5)
 		style.bg_color=Color(0.10,0.23,0.20,0.94) if active else Color(0.06,0.105,0.12,0.30 if empty else 0.88)
 		if state in ["hover","pressed"]:style.bg_color=Color(0.13,0.26,0.23,0.80 if empty else 0.98)
 		style.border_color=Color("f1cf83") if selected else (Color("88e8c5") if active else Color(0.30,0.46,0.43,0.45 if empty else 0.8))
 		for edge in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:style.set_border_width(edge,2 if active or selected else 1)
 		style.set_border_width(SIDE_BOTTOM,4 if active else (2 if selected else 1))
+		result[state]=style
+	return result
+
+func set_appearance(empty: bool,active: bool=false,selected: bool=false) -> void:
+	var next:=int(empty)+int(active)*2+int(selected)*4
+	if next==appearance:return
+	appearance=next
+	if not _variants.has(next):_variants[next]=_variant(empty,active,selected)
+	var styles:Dictionary=_variants[next]
+	begin_bulk_theme_override()
+	for state in styles:add_theme_stylebox_override(state,styles[state])
 	add_theme_color_override("font_color",Color("ecfff6") if active else (Color(0.75,0.82,0.81,0.65) if empty else Color("e0ebe8")))
+	end_bulk_theme_override()
 
 # Presentation is updated only by inventory events. No per-frame work.
 var item_texture: Texture2D

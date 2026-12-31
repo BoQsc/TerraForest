@@ -327,6 +327,7 @@ def run(mode, render):
             if mode in FIREARMS:
                 runtime = ROOT/'addons/characters/runtime'
                 paths.extend([HERE/'firearms.gd',ROOT/'addons/player_runtime/tool_view.gd',
+                              ROOT/'addons/player_runtime/presentation_cache.gd',runtime/'muzzle_flash.gd',
                               ROOT/'addons/addon_coop_gameplay/actor_presentation.gd',runtime/'human_view.gd',runtime/'px9_aim_layer.gd',runtime/'assets/Human.r11.glb',
                               runtime/'assets/Ranger.body.glb',runtime/'assets/Ranger.magazine.glb',
                               *sorted((runtime/'px9').glob('*.gd')), runtime/'px9/item_px9.json',

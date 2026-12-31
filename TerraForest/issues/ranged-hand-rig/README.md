@@ -7,6 +7,237 @@ KORVEN trigger contact and full-body motion remain open. An
 earlier KORVEN grip cleared the weapon while the support thumb passed
 through the index finger during pickup. Those rejected views remain below.
 
+## Equipment switching
+
+The saved-world replay uses the ordinary belt, camera and meshes. Each
+selection runs for 24 frames with timing from four frames before the input.
+The local Survivor uses one fitted view per carried Clyoan weapon.
+[The attachment cache](../../addons/player_runtime/presentation_cache.gd)
+parks inactive instances with processing disabled. The character owns the
+instances. Dropping the last copy releases the view. Duplicate stacks share
+one instance. Tools and supplies still use the existing HeldItem node,
+catalog meshes and pickup art. The belt updates changed highlights and names
+on a selection. Inventory changes still run a full refresh.
+
+The multiplayer presenter uses the same cache for its three weapon bodies
+and two separate magazines. It retains a single clock and the actor's hands.
+A new avatar builds a mechanism on first use and reuses it thereafter.
+The game still controls draw time, attack gates, ammunition and reloads.
+
+For a new mesh-only item, register its art with the existing catalog or
+pickup model provider. Register a fitted scene in the weapon selector when
+it needs its own moving parts. Keep the instance on its actor and use
+`mount` and `unmount` to reset transient state and bind the camera. Avoid
+adding loaders to the input handler. An item acquired after loading can
+still take time to appear while its scene is prepared.
+
+Run from TerraForest with a read-only Hidden_Haven fixture containing
+both firearms, pickaxe, hatchet and assembly tool on the belt.
+
+```powershell
+py -3 -B authoring/ranged_weapons/check_game.py switch --isolated-render --korven
+py -3 -B authoring/ranged_weapons/check_game.py switch-depth --isolated-render --korven
+py -3 -B authoring/ranged_weapons/check_game.py switch-catalog --isolated-render
+py -3 -B authoring/ranged_weapons/check_game.py actions --isolated-render
+py -3 -B authoring/ranged_weapons/check_game.py actions --isolated-render --korven
+py -3 -B authoring/survivor_controls/check.py player-cues
+py -3 -B authoring/survivor_controls/check.py player-firearms --isolated-render
+```
+
+### Saved-world evidence
+
+The detailed-shadow controls use gameplay from `0c0c71dd`, with the same timing probe
+and read-only save. Before timing, advance 24 fixed steps to complete the
+initial arm raise. During the replay, advance the character once per frame.
+The ordered belt sequence includes two first equips, 23 further firearm
+changes, six repeat selections and 12 tool selections.
+
+[Control 1](../../reports/korven_game/20261231T073101250913Z/switch.csv) and
+[control 2](../../reports/korven_game/20261231T073159621786Z/switch.csv) built
+25 fitted views each. Before the final depth change, [cached 1](../../reports/korven_game/20261231T073255539595Z/switch.csv)
+and [cached 2](../../reports/korven_game/20261231T073640488246Z/switch.csv) built two each.
+All five items kept their final foreground primitive and draw counts.
+Fitted views are tracked by instance ID. Timing uses the real HUD equip
+call with a fixed 1/60 s pose step. The replay disables the zombie population
+and manual input. It measures switching in a stationary world.
+
+| Item | Primitives | Draws |
+| --- | ---: | ---: |
+| Pickaxe | 12,768 | 5 |
+| Hatchet | 12,772 | 5 |
+| Assembly tool | 12,440 | 5 |
+| KORVEN | 34,028 | 5 |
+| VORAN | 17,692 | 7 |
+
+| Time in ms | Control 1 | Control 2 | Cached 1 | Cached 2 |
+| --- | ---: | ---: | ---: | ---: |
+| Total belt selection CPU | 587.01 | 618.26 | 107.91 | 100.53 |
+| Median first firearm selection | 162.74 | 178.01 | 2.49 | 2.28 |
+| Median repeated firearm change | 6.57 | 6.61 | 2.53 | 2.34 |
+| Median tool selection | 6.26 | 5.77 | 2.60 | 2.12 |
+| Slowest selection | 167.62 | 185.18 | 3.29 | 3.50 |
+| Median full switch frame | 25.28 | 24.91 | 21.31 | 20.61 |
+| Slowest full switch frame | 186.93 | 205.30 | 28.82 | 25.16 |
+| Median foreground GPU | 1.48 | 1.49 | 1.50 | 1.49 |
+| Median world GPU | 6.84 | 6.86 | 6.78 | 6.78 |
+
+Static peak fell from 1,031 MiB to 1,024 MiB. Peak video memory in
+the detailed shadow pass was 1,656.6 MiB before and 1,656.5–1,656.8 MiB after.
+Peak live object count fell from 41,458 to 40,676. The cache shifts work
+into loading and keeps carried resources resident between equips.
+Time to opening the test view was 28.8–30.0 s in the controls and 34.3–34.5 s
+in the two cached runs above. The whole process includes terrain restore
+and does not isolate asset loading. Total process CPU time was 81.5–84.0 s
+in the controls and 89.6–92.1 s in those early runs. Peak sampled working
+sets were 2,739–2,748 MiB and 2,737–2,745 MiB respectively.
+
+In a separate test the [normal depth pass](../../reports/korven_game/20261231T073356484666Z/switch.csv)
+still had a 48.9 ms pistol frame and a 58.9 ms assembly frame when only the
+foreground viewport was ready under the loading screen. The root viewport
+had 3D disabled at that point. The final implementation awaits the usual
+world rendering resume, then draws each fitted pair and uses one temporary
+mesh slot to prepare the original carried tool materials.
+
+A [second trace](../../reports/voran_game/20261231T074409388686Z/switch.csv)
+still spent 31.9 ms before drawing on first VORAN use. A hidden tool
+changed meshes under the fitted pair and triggered material work. Keep
+that binding dirty and refresh the overrides on return to a visible tool.
+An [intermediate trace](../../reports/voran_game/20261231T074537300530Z/run.json)
+had a concurrent process at exit and is excluded from the timings.
+
+[Fire and interrupted reload](../../reports/korven_game/20261231T073541780562Z/console.log),
+[pistol cue order](../../reports/voran_game/20261231T073420467809Z/console.log),
+[character switching](../../reports/survivor_player/20261231T073339615555Z/console.log),
+[replication](../../reports/survivor_player/20261231T073451750054Z/console.log),
+[view selection](../../reports/survivor_player/20261231T073805576486Z/console.log),
+[universal items](../../reports/korven_game/20261231T073309979197Z/console.log),
+[physical drops](../../reports/korven_game/20261231T073500007679Z/console.log)
+and [G input](../../reports/korven_game/20261231T073820975097Z/console.log)
+passed on the shared selection path.
+
+### Final checks
+
+The [default depth replay](../../reports/korven_game/20261231T074850727988Z/switch.csv)
+and [repeat](../../reports/voran_game/20261231T074949198266Z/switch.csv) each
+passed 251 checks, including depth restoration for every tool return.
+The first pistol frame took 23.04 and 20.90 ms. No new draw or specialization
+pipelines were recorded. Here the world draws the hands directly, so the
+separate foreground counts are zero.
+
+| Default depth | Run 1 | Run 2 |
+| --- | ---: | ---: |
+| Total belt selection CPU, ms | 121.52 | 96.39 |
+| Median selection, ms | 2.64 | 2.16 |
+| Median full switch frame, ms | 21.71 | 20.50 |
+| Slowest full switch frame, ms | 29.68 | 25.54 |
+| Median world GPU, ms | 6.58 | 6.47 |
+| Peak static memory, MiB | 1,024.63 | 1,024.38 |
+| Peak video memory, MiB | 1,500.2 | 1,492.4 |
+| Peak live objects | 40,601 | 40,579 |
+
+The slowest selection was the third visit to the assembly tool, 9.61 ms
+in the first run and 3.57 ms in the repeat. Both runs stayed below
+33.33 ms across 1,032 frames each. Median settled frames were 16.61 and
+16.68 ms. World opening took 30.75 and 33.02 seconds.
+
+The [detailed shadow check](../../reports/voran_game/20261231T075548832075Z/switch.csv)
+and [repeat](../../reports/korven_game/20261231T075744819643Z/switch.csv)
+each passed 239 assertions. Both preserved the five draw and primitive
+counts above, made two fitted instances and compiled zero new draw or
+specialization pipelines. Controls recorded ten specializations. The first
+check had one 41.97 ms assembly-tool frame, with 23.41 ms inside the equip
+call. The repeat took at most 2.96 ms to select tools. It had 17 intervals
+over 33.33 ms around steps 6–10, 13 without a selection. Across steps
+6–12, median world render CPU was 10.65 ms versus 4.08 ms at the same
+positions in the first check. Those frames remain in the comparison.
+
+A [third replay](../../reports/voran_game/20261231T075931250183Z/switch.csv)
+repeated the same sequence. World render CPU at steps 6–12 returned to
+4.05 ms. No interval exceeded 33.33 ms. The two earlier outliers did
+not recur. The cause of the broader slowdown is unresolved.
+
+| Final detailed shadows | Run 1 | Run 2 | Run 3 |
+| --- | ---: | ---: | ---: |
+| Total belt selection CPU, ms | 137.87 | 120.68 | 102.16 |
+| Median first firearm selection, ms | 3.21 | 2.38 | 2.88 |
+| Median repeated firearm change, ms | 2.49 | 2.64 | 2.12 |
+| Median tool selection, ms | 2.29 | 2.24 | 2.38 |
+| Median selection, ms | 2.44 | 2.41 | 2.30 |
+| Slowest selection, ms | 23.41 | 7.08 | 3.31 |
+| Median full switch frame, ms | 20.33 | 21.39 | 20.46 |
+| Slowest full switch frame, ms | 41.97 | 40.11 | 24.40 |
+| Median foreground GPU, ms | 1.48 | 1.54 | 1.50 |
+| Median world GPU, ms | 6.72 | 7.21 | 6.82 |
+| Peak live objects | 40,676 | 40,676 | 40,733 |
+| Peak static memory, MiB | 1,024.08 | 1,023.85 | 1,028.42 |
+| Peak video memory, MiB | 1,657.5 | 1,656.5 | 1,659.1 |
+| Peak process working set, MiB | 2,746 | 2,750 | 2,750 |
+| Whole process CPU, s | 86.72 | 93.91 | 90.56 |
+| Time to open, s | 29.98 | 30.90 | 31.59 |
+
+Each row covers 1,032 frames. The 60-frame column is the highest mean
+over any 60 consecutive frames, in ms. Late counts use 1/60 s and 1/30 s.
+
+| Run | p95 ms | p99 ms | Worst ms | 60-frame ms | Over 1/60 | Over 1/30 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Shadow control 1 | 21.79 | 27.83 | 186.93 | 21.51 | 518 | 3 |
+| Shadow control 2 | 20.12 | 25.94 | 205.30 | 22.08 | 515 | 2 |
+| Depth 1 | 21.35 | 24.46 | 29.68 | 17.68 | 495 | 0 |
+| Depth 2 | 19.80 | 21.12 | 26.28 | 16.89 | 511 | 0 |
+| Shadow 1 | 20.13 | 21.75 | 41.97 | 17.08 | 523 | 1 |
+| Shadow 2 | 28.33 | 37.35 | 46.12 | 30.31 | 574 | 17 |
+| Shadow 3 | 20.45 | 22.85 | 25.27 | 16.88 | 511 | 0 |
+
+The repeatable gain is CPU time spent selecting equipment and the
+elimination of first-use scene construction for carried fitted weapons.
+Whole-process CPU includes loading, preparing equipment and shutdown.
+Allow for that startup cost. GPU readings vary between replays. A steady
+60 FPS during every switch remains open. To investigate a recurrence,
+compare the equip, pose, pre-draw and presentation columns at the same
+steps and on adjacent frames without input. Repeat both camera modes
+when changing presenters or their materials. Check live pickups separately
+because their preparation can extend beyond the equip input.
+
+The [catalog replay](../../reports/voran_game/20261231T075243117455Z/console.log)
+passed 98 checks on two passes over the nine catalog items plus the bucket.
+It used the same attachment for eight models and the same two fitted pairs.
+It confirmed reuse across separate pistol stacks, release after the last
+copy, reacquisition and continued ownership of the rifle. Inventory edits
+were confined to the temporary session. The source save hash was unchanged.
+
+### Multiplayer
+
+In multiplayer the same 15 changes originally created
+[15 bodies](../../reports/survivor_player/20261231T020135603982Z/console.log)
+[twice](../../reports/survivor_player/20261231T071527704222Z/console.log).
+The two [replays](../../reports/survivor_player/20261231T071756262326Z/console.log)
+[with reuse](../../reports/survivor_player/20261231T071813525896Z/console.log)
+created three. The slowest actor update took 0.48–0.50 ms versus 2.29–2.96 ms.
+Total CPU time over 1,725 ticks fell from 78.8–99.4 ms to 74.1–75.0 ms.
+The retained attachments added 0.15 MiB to the static high-water mark.
+Three rendered actors took 1.23–1.57 ms GPU per frame in
+[two](../../reports/survivor_player/20261231T071821011881Z/run.json)
+[checks](../../reports/survivor_player/20261231T071835286193Z/run.json),
+compared with [1.41](../../reports/survivor_player/20261231T020039479206Z/run.json)
+and [2.08 ms](../../reports/survivor_player/20261231T020113702257Z/run.json).
+Draw and primitive totals varied by a single two-triangle draw across
+134 frames. The actor loop added no objects in either version.
+
+### Earlier checks
+
+A [stopped cue run](../../reports/survivor_player/20261231T020143640510Z/run.json)
+had no completion marker. The [first pistol replay](../../reports/voran_game/20261231T072604871051Z/console.log)
+assumed a listener expired on holster. The updated assertion requires the
+exact eight events across the interrupted and successful reloads.
+The [partial-lift test](../../reports/korven_game/20261231T072710194182Z/console.log)
+froze the raised-hand weight at 0.275. Those tool counts cannot establish
+visible geometry. The [early assembly spike](../../reports/korven_game/20261231T071953462414Z/switch.csv)
+preceded reuse of the object picker.
+
+A [detailed shadow pass](../../reports/korven_game/20261231T075405964416Z/run.json)
+passed gameplay assertions but two input files changed during the run.
+That sample is excluded.
+
 ## VORAN resting angle
 
 The [unchanged pistol](../../reports/voran_game/20261231T004221953914Z/console.log)

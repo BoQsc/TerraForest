@@ -13,21 +13,26 @@ var _layers:=PackedInt32Array()
 var _render_layer:=0
 var _replacement:Node3D
 var _masked:Dictionary
+var _pairs:Dictionary
 
-# Keep one camera pass and the same foreground depth and shadow settings
-# when equipment supplies its own pair. Restore all original layers on exit.
+# Bind a fitted pair once for the lifetime of this camera. Hidden parked
+# models retain their layer/depth bindings. Only the real arms need masking.
 func replace_arms(pair:Node3D)->void:
 	if pair==_replacement:return
-	if _replacement:
-		_detach(_replacement)
-		_masked.clear()
-		for i in _nodes.size():_nodes[i].layers=_render_layer if _render_layer else _layers[i]
 	_replacement=pair
-	if pair:
-		for node in _nodes:
-			_masked[node]=true
-			node.layers=0
+	if pair and not _pairs.has(pair):
+		_pairs[pair]=true
+		pair.tree_exiting.connect(_forget.bind(pair))
 		_attach(pair)
+	for i in _nodes.size():
+		if _masked.has(_nodes[i]):
+			_nodes[i].layers=0 if pair else (_render_layer if _render_layer else _layers[i])
+
+func _forget(pair:Node3D)->void:
+	if _replacement==pair:replace_arms(null)
+	if pair.tree_exiting.is_connected(_forget.bind(pair)):pair.tree_exiting.disconnect(_forget.bind(pair))
+	_pairs.erase(pair)
+	_detach(pair)
 
 func _init(character:Node3D,roots:Array=[])->void:
 	source=character
@@ -35,8 +40,11 @@ func _init(character:Node3D,roots:Array=[])->void:
 	_roots.assign(source.first_person_parts() if roots.is_empty() else roots)
 	for root:Node in _roots:_attach(root)
 
-func wanted()->bool:
-	return source.view.current and source.is_visible_in_tree() and source.first_person_parts_visible()
+func wanted(covered:=false)->bool:
+	# The body learns its first-person stance on the first motor sample.
+	# During loading only the mounted pair needs a render before that tick.
+	return source.view.current and source.is_visible_in_tree() and (source.first_person_parts_visible() \
+		or (covered and _replacement!=null and _replacement.is_visible_in_tree()))
 
 func arm_meshes()->Array[MeshInstance3D]:
 	return _nodes
@@ -50,9 +58,13 @@ func _attach(node:Node)->void:
 		_layers.append(node.layers)
 		_meshes.append(node.mesh)
 		depth.register(node)
-		if _replacement and not _replacement.is_ancestor_of(node):
-			_masked[node]=true
-			node.layers=0
+		var ordinary:=true
+		for pair:Node3D in _pairs:
+			if pair==node or pair.is_ancestor_of(node):
+				ordinary=false
+				break
+		if ordinary:_masked[node]=true
+		if _replacement and ordinary:node.layers=0
 		elif _render_layer:node.layers=_render_layer
 	for child:Node in node.get_children():_attach(child)
 
@@ -82,7 +94,13 @@ func sync(use_depth:bool,render_layer:=0)->void:
 	if use_depth or depth.active:
 		for i in _nodes.size():
 			var node:=_nodes[i]
+			# The original held item can change beneath the fitted pair.
+			# Rebind it only when its layer is visible again.
 			if _meshes[i]!=node.mesh:
+				if _replacement and _masked.has(node):
+					# Even reselecting the same tool needs fresh overrides.
+					_meshes[i]=null
+					continue
 				depth.release(node)
 				_meshes[i]=node.mesh
 				depth.register(node)
@@ -90,6 +108,7 @@ func sync(use_depth:bool,render_layer:=0)->void:
 
 func dispose()->void:
 	replace_arms(null)
+	for pair:Node3D in _pairs.keys():_forget(pair)
 	for root:Node in _roots:
 		if is_instance_valid(root):_detach(root)
 	_roots.clear()

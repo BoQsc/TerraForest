@@ -53,10 +53,8 @@ var _clock:=0.
 var reloading:=false
 var _lens:float
 
-func mount(node:Node3D,parts:RefCounted,empty:bool)->void:
-	_parts=parts
+func prepare(node:Node3D)->void:
 	_eye=get_parent()
-	handgun_empty=empty
 	model=node
 	add_child(model)
 	_studio=model.get_meta("eye")
@@ -91,14 +89,33 @@ func mount(node:Node3D,parts:RefCounted,empty:bool)->void:
 	# Keep the muzzle pulse off the near hand's specular highlight.
 	flash.lamp.omni_attenuation=.7
 	flash.lamp.omni_range=.64
-	_parts.replace_arms(self)
 	player.play("Motion")
+	player.seek(0.,true)
+	set_process(false)
+
+func mount(parts:RefCounted,empty:bool)->void:
+	_parts=parts
+	_parts.replace_arms(self)
+	handgun_empty=empty
+	rifle_aiming=false
+	_burst=0
+	_draw=0.
+	_aim=0.
+	_recoil=1.
+	_inspect=0.
+	_elapsed=0.
+	_clock=0.
+	_lift=-1.
+	_held_frame=-1.
 	action_remaining=DRAW
+	set_process(true)
 	_process(0.)
 
 func unmount()->void:
+	cancel_rifle_reload()
 	set_process(false)
 	hide()
+	flash.reset_burst()
 	if _parts and _parts.source:_parts.replace_arms(null)
 	_parts=null
 

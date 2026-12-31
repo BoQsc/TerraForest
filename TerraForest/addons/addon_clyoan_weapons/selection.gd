@@ -14,7 +14,13 @@ var settings_path:=""
 var toggle:CheckButton
 var host:Node
 var view:WeaponView
+const Cache=preload("res://addons/player_runtime/presentation_cache.gd")
+var _views:=Cache.new()
 var _resources:Dictionary
+var _pending:Dictionary
+var _carried:Dictionary
+var _warming:WeaponView
+var _warm_queue:Array[int]=[]
 var _failed:Dictionary
 
 func prepare(combat:Node,path:String)->void:
@@ -25,6 +31,7 @@ func prepare(combat:Node,path:String)->void:
 		var value:Variant=config.get_value("weapons","clyoan",DEFAULT)
 		if value is bool:enabled=value
 	host.game.tool_view.equipped.connect(_equipped)
+	host.tree_exiting.connect(_shutdown)
 
 func add_control(parent:Control)->void:
 	toggle=CheckButton.new()
@@ -50,6 +57,7 @@ func set_enabled(value:bool)->void:
 			return
 	enabled=value
 	if toggle:toggle.set_pressed_no_signal(value)
+	host.game.player_view.prepare_equipment(true)
 	sync()
 	if view:host.game._show_lake_notice(hint())
 
@@ -78,9 +86,7 @@ func _equipped(item:int)->void:
 
 func withdraw()->void:
 	if not is_instance_valid(view):return
-	var previous:=view
 	_release()
-	previous.queue_free()
 
 func _release()->void:
 	if not is_instance_valid(view):return
@@ -88,6 +94,7 @@ func _release()->void:
 	var item:=view.current
 	if host.reload_weapon==item:host.cancel_reload()
 	view.unmount()
+	Cache.park(view)
 	view=null
 	if _borrowed:
 		var renderer:Node=host.game.first_person_view
@@ -120,6 +127,122 @@ func _matches(character:Node3D,node:Node3D)->bool:
 	var package:=hands.get_script().get_script_constant_map().get("Package") as Script
 	return package!=null and package.ready() and node.get_meta("survivor_sha256","")==package.library.get_meta("source_sha256","")
 
+# Refresh membership only when ownership changes. Multiple stacks share
+# one model. Explicitly disabled addons do not request new resources.
+func inventory_changed(items:Dictionary)->void:
+	var game:Node=host.game
+	if game.motion_driver!=null:return
+	_carried.clear()
+	for item:int in ASSETS:
+		if items.has(item):_carried[item]=true
+	if view and not _carried.has(view.current):withdraw()
+	_views.retain(_carried)
+	for item:int in _resources.keys():
+		if not _carried.has(item):_resources.erase(item)
+	if not enabled or not game.character_driver:return
+	for item:int in _carried:
+		if _resources.has(item):
+			_instance(item)
+		else:
+			_request(item)
+
+func _request(item:int)->void:
+	if _pending.has(item) or _failed.has(item):return
+	if ResourceLoader.load_threaded_request(ASSETS[item],"PackedScene")!=OK:
+		_failed[item]=true
+		return
+	_pending[item]=true
+	if not host.get_tree().process_frame.is_connected(_prepare_next):
+		host.get_tree().process_frame.connect(_prepare_next)
+
+func _shutdown()->void:
+	if host.get_tree().process_frame.is_connected(_prepare_next):
+		host.get_tree().process_frame.disconnect(_prepare_next)
+	# Every accepted threaded request needs one retrieval, even on early quit.
+	for item:int in _pending:ResourceLoader.load_threaded_get(ASSETS[item])
+	_pending.clear()
+
+func _prepare_next()->void:
+	var game:Node=host.game
+	for item:int in _pending.keys():
+		var path:String=ASSETS[item]
+		if ResourceLoader.load_threaded_get_status(path)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:continue
+		var scene:=ResourceLoader.load_threaded_get(path) as PackedScene
+		_pending.erase(item)
+		if _carried.has(item) and enabled and game.character_driver and not game.shutdown_requested:
+			if not scene:
+				_failed[item]=true
+				break
+			_resources[item]=scene
+			var actor:=_instance(item)
+			if actor and game.loading_active:_warm_queue.append(item)
+		break
+	if _pending.is_empty():host.get_tree().process_frame.disconnect(_prepare_next)
+
+# The normal loading cover lets each material draw once through the
+# actual first-person pass without equipping it or changing inventory.
+func warm_loading()->void:
+	var game:Node=host.game
+	if is_instance_valid(_warming):
+		_warming.unmount()
+		Cache.park(_warming)
+	_warming=null
+	if _warm_queue.is_empty():return
+	if not enabled or not game.character_driver:
+		_warm_queue.clear()
+		return
+	var renderer:Node=game.first_person_view
+	if not renderer.parts or not game.character_driver.view.current or not game.loading_layer.visible or game.loading_layer.layer<=renderer.canvas.layer:
+		_warm_queue.clear()
+		return
+	var actor:=_views.find(_warm_queue.pop_front(),game.character_driver.view) as WeaponView
+	if actor:
+		_warming=actor
+		actor.mount(renderer.parts,false)
+		actor._process(actor.DRAW)
+		Cache.wake(actor)
+
+func previewing()->bool:
+	return is_instance_valid(_warming) and host.game.loading_layer.visible \
+		and host.game.loading_layer.layer>host.game.first_person_view.canvas.layer
+
+func warming()->bool:
+	return enabled and (not _pending.is_empty() or _warming!=null or not _warm_queue.is_empty())
+
+func leave_character()->void:
+	withdraw()
+	if is_instance_valid(_warming):_warming.unmount()
+	_warming=null
+	_warm_queue.clear()
+	_views.retain({})
+	_failed.clear()
+
+func _instance(item:int)->WeaponView:
+	var game:Node=host.game
+	var eye:Node3D=game.character_driver.view
+	var actor:=_views.find(item,eye) as WeaponView
+	if actor:return actor
+	if not _resources.has(item):
+		# A pickup can arrive before the HUD reports its new revision.
+		if not _carried.has(item):game.player_view.prepare_equipment()
+		if _carried.has(item):_request(item)
+		return null
+	var scene:PackedScene=_resources.get(item)
+	var node:Node3D=scene.instantiate() if scene else null
+	if not _matches(game.character_driver,node):
+		if node:node.free()
+		_failed[item]=true
+		game._show_lake_notice(TITLES[item]+" unavailable for this Survivor build. Use Original.")
+		return null
+	actor=WeaponView.new()
+	actor.current=item
+	actor.name="Clyoan"+TITLES[item]
+	actor.rifle_reload_finished.connect(host.finish_reload)
+	actor.handgun_event.connect(game.tool_view.human.handgun_event.emit)
+	_views.add(item,eye,actor)
+	actor.prepare(node)
+	return actor
+
 func sync()->void:
 	var game:Node=host.game
 	var item:int=game.equipped_tool
@@ -128,25 +251,14 @@ func sync()->void:
 		withdraw()
 		return
 	if is_instance_valid(view):return
-	var path:String=ASSETS[item]
-	if not _resources.has(item) and ResourceLoader.exists(path):_resources[item]=load(path) as PackedScene
-	var scene:PackedScene=_resources.get(item)
-	var node:Node3D=scene.instantiate() if scene else null
-	if not _matches(game.character_driver,node):
-		if node:node.free()
-		_failed[item]=true
-		game._show_lake_notice(TITLES[item]+" unavailable for this Survivor build. Use Original.")
-		return
+	var actor:=_instance(item)
+	if not actor:return
 	if not game.first_person_view.parts:
 		var p:Dictionary=game.character_driver.body.parts
 		_borrowed=Parts.new(game.character_driver,[p.UpperArmL,p.UpperArmR,p.ForearmL,p.ForearmR,p.HandL,p.HandR])
 		game.first_person_view.parts=_borrowed
-	view=WeaponView.new()
-	view.current=item
-	view.name="Clyoan"+TITLES[item]
-	view.rifle_reload_finished.connect(host.finish_reload)
-	view.handgun_event.connect(game.tool_view.human.handgun_event.emit)
-	game.character_driver.view.add_child(view)
-	view.mount(node,game.first_person_view.parts,item==9 and host.displayed_count(9)==0)
+	view=actor
+	view.mount(game.first_person_view.parts,item==9 and host.displayed_count(9)==0)
+	Cache.wake(view)
 	view.tree_exiting.connect(_release)
 	_label(item,true)

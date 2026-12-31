@@ -68,6 +68,10 @@ var _pending_profile:Dictionary={}
 var _pending_transfer:Dictionary={}
 var _pending_equip:=-1
 var equipping_inventory:=false
+var _painted_revision:=-1
+var _painted_slot:=-1
+var _painted_selection:=-1
+var _painted_weapon:=0
 var reward_inbox: RefCounted
 var progression: RefCounted
 const Progression=preload("res://addons/player_runtime/progression_rules.gd")
@@ -373,9 +377,49 @@ func refresh_action_hint()->void:
 		var bucket_state:String="Full" if water_amount==1000000 else "Empty" if water_amount==0 else "Older partial: refill first"
 		action_hint.text="Bucket - %s | Left mouse: collect 1 water unit | Right mouse: place 1 water unit | G drop"%bucket_state
 
+func _paint_slot(i:int)->void:
+	var row: Dictionary=state.slots[i]
+	var item_name: String=tool_names.get(row.item,MATERIALS.get(row.item,RESOURCES.get(row.item,"Empty")))
+	if row.item==equipped_weapon_id and not equipped_weapon_name.is_empty():item_name=equipped_weapon_name
+	if i>=10:
+		slots[i].set_appearance(row.count==0,false,i==selected_slot)
+		slots[i].present(row,item_name)
+	if i<10:
+		belt[i].disabled=false
+		if developer_belt:
+			belt[i].clear_presentation()
+			belt[i].text="%d\n%s"%[(i+1)%10,DEV_TOOLS[i]]
+			belt[i].tooltip_text=DEV_TOOLS[i]
+			belt[i].set_appearance(i==9,i==developer_slot,false)
+		else:
+			belt[i].present(row,item_name,str((i+1)%10))
+			belt[i].set_appearance(row.count==0,i==active_slot,i==selected_slot)
+
+func _record_belt()->void:
+	_painted_revision=-1 if developer_belt or inventory_open else int(state.revision)
+	_painted_slot=active_slot
+	_painted_selection=selected_slot
+	_painted_weapon=equipped_weapon_id
+
 func refresh() -> void:
-	deliver_mining_rewards()
+	_refresh_inventory(false)
+
+func _refresh_inventory(selection_only:bool)->void:
 	if equipping_inventory:return
+	deliver_mining_rewards()
+	# A count, water level, ownership or inventory revision change still
+	# uses the full transaction path. An ordinary belt switch changes only
+	# the two highlights, any alternate weapon labels and the action hint.
+	if selection_only and not inventory_open and not developer_belt and _painted_revision==inventory.get_revision() and _painted_revision==state.get("revision",-1):
+		refresh_action_hint()
+		for i in 10:
+			var id:int=state.slots[i].item
+			if i==active_slot or i==_painted_slot or i==selected_slot or i==_painted_selection \
+					or (id>0 and (id==_painted_weapon or id==equipped_weapon_id)):
+				_paint_slot(i)
+		_record_belt()
+		hud_refreshed.emit()
+		return
 	var latest: Dictionary=inventory.snapshot()
 	# A carried/worn transfer is one native transaction delivered by two private
 	# components. Observe totals only after both owners publish that gesture.
@@ -387,25 +431,8 @@ func refresh() -> void:
 	elif inventory_changed_since_view and active_slot>=0 and active_item!=int(state.slots[active_slot].item):
 		active_item=int(state.slots[active_slot].item);tool_requested.emit(active_item)
 	refresh_action_hint()
-	for i in range(32):
-		var row: Dictionary=state.slots[i]
-		var title: String=tool_names.get(row.item,MATERIALS.get(row.item,RESOURCES.get(row.item,"Empty")))
-		if row.item in MATERIALS or row.item in RESOURCES: title += " ×%d" % row.count
-		var item_name: String=tool_names.get(row.item,MATERIALS.get(row.item,RESOURCES.get(row.item,"Empty")))
-		if row.item==equipped_weapon_id and not equipped_weapon_name.is_empty():item_name=equipped_weapon_name
-		if i>=10:
-			slots[i].set_appearance(row.count==0,false,i==selected_slot)
-			slots[i].present(row,item_name)
-		if i<10:
-			belt[i].disabled=false
-			if developer_belt:
-				belt[i].clear_presentation()
-				belt[i].text="%d\n%s"%[(i+1)%10,DEV_TOOLS[i]]
-				belt[i].tooltip_text=DEV_TOOLS[i]
-				belt[i].set_appearance(i==9,i==developer_slot,false)
-			else:
-				belt[i].present(row,item_name,str((i+1)%10))
-				belt[i].set_appearance(row.count==0,i==active_slot,i==selected_slot)
+	for i in range(32):_paint_slot(i)
+	_record_belt()
 	_refresh_recipes()
 	character_panel.refresh()
 	if skills_panel.visible:skills_panel.refresh()
@@ -630,7 +657,7 @@ func publish_equipment(item:int)->void:
 	equipping_inventory=true
 	tool_requested.emit(item)
 	equipping_inventory=outer_equip
-	refresh()
+	_refresh_inventory(true)
 
 func equip_item(item: int) -> bool:
 	state=inventory.snapshot()

@@ -530,6 +530,10 @@ and [VORAN gameplay](../issues/ranged-hand-rig/README.md#voran-in-a-saved-world)
 record each weapon's approved rendering cost. The [KORVEN](../issues/ranged-hand-rig/README.md#korven-resting-angle)
 and [VORAN](../issues/ranged-hand-rig/README.md#voran-resting-angle) resting
 angles keep each grip intact and point the barrel toward the crosshair at 12 m.
+[Equipment switching](../issues/ranged-hand-rig/README.md#equipment-switching)
+covers the shared attachment cache, inventory selection, camera warm-up and
+remaining whole-frame stalls. Keep checking both render paths when adding
+a weapon, tool provider or foreground material.
 The [authoring study](../authoring/ranged_weapons/README.md)
 keeps the Holo variant, studio effects and sound outside gameplay. The [KORVEN thumb pad](../issues/ranged-hand-rig/README.md#korven-thumb-pad)
 has six wrist-local guides and a reversible narrowing preview on the

@@ -224,6 +224,28 @@ func verify()->void:
 	tick(actor,8,70)
 	expect(actor._weapon_cue.is_empty(),"delayed event consumed")
 	print("AUDIT reloads ",reloads," sound events ",sounds)
+	# Compare repeated equipment changes independently of idle animation.
+	var instances:Dictionary={}
+	var memory:=OS.get_static_memory_usage()
+	var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)
+	var switch_us:=0
+	var worst_us:=0
+	for cycle in 5:
+		for id:int in [9,7,8]:
+			for frame in 115:
+				var start:=Time.get_ticks_usec()
+				actor.present_carried(id,0,0.)
+				actor.human._process(1./60.)
+				var dt:=Time.get_ticks_usec()-start
+				switch_us+=dt
+				worst_us=maxi(worst_us,dt)
+			var active:Node3D=display.firearm
+			expect(active.current==id and active._body.is_visible_in_tree(),"active equipment")
+			instances[active._body.get_instance_id()]=true
+			for child:Node3D in active.weapon.get_children():
+				if child!=active._body:expect(not child.visible and not child.can_process(),"parked body")
+	expect(instances.size()==3,"one body per weapon across all changes")
+	print("SWITCH changes=15 bodies=",instances.size()," cpu_us=",switch_us," worst_us=",worst_us," bytes=",OS.get_static_memory_usage()-memory," objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects," peak=",OS.get_static_memory_peak_usage())
 	actor.free()
 	second.free()
 

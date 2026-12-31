@@ -1168,7 +1168,8 @@ func _equip_player_tool(item: int) -> void:
 	if world_vehicle.driving:return
 	combat.cancel_reload()
 	editor_tool_active=false;equipped_tool=item
-	_set_player_tool_mode(item==4 or item in player_hud.MATERIALS,item==4,3)
+	# Publish a single final item hint after the presenter has resolved its name.
+	_set_player_tool_mode(item==4 or item in player_hud.MATERIALS,item==4,3,false)
 	if item in player_hud.MATERIALS:
 		structure_shape=session_menu.dev_shapes.shape_for_material(item) if session_menu.dev_shapes!=null else 1
 		structure_rotation%=ShapeCatalog.rotation_count(structure_shape);structure_prefab_index=-1;structure_material=item-101;_sync_construction_palette()
@@ -1321,7 +1322,7 @@ func _construction_selection(field: String,value: int) -> void:
 	_prefab_preview_timer=0.0
 	_sync_construction_palette()
 
-func _set_player_tool_mode(building: bool,objects: bool,terrain_tool: int) -> bool:
+func _set_player_tool_mode(building: bool,objects: bool,terrain_tool: int,announce:=true) -> bool:
 	if loading_active or benchmark_enabled or shutdown_requested or not app_focused or not terrain.world_ready: return false
 	# All tool entry points cancel unsubmitted strokes before changing mode.
 	# Already accepted terrain edits finish independently; they do not lock equipment.
@@ -1333,7 +1334,7 @@ func _set_player_tool_mode(building: bool,objects: bool,terrain_tool: int) -> bo
 	structure_mode=building
 	tool=terrain_tool
 	_sync_player_tool()
-	_show_lake_notice(player_hud.tool_names.get(player_hud.active_item,"Terrain editing"))
+	if announce:_show_lake_notice(player_hud.tool_names.get(player_hud.active_item,"Terrain editing"))
 	return true
 
 func _ui_owns_cursor() -> bool:
@@ -2078,21 +2079,24 @@ func _process(delta: float) -> void:
 		world_identity.text = "%s · Seed %d" % [terrain.save_slot, terrain.backend.world_seed]
 		world_identity.tooltip_text = world_identity.text
 		var activity: String = "Updating terrain…" if terrain.pending_edit else "Explore · Sculpt · Build"
-		var building_stream: Dictionary = structures.blocks.streaming_stats()
-		var building_collision: Dictionary = structures.blocks.collision_stats()
-		var paging: Dictionary = structures.region_paging_stats()
-		if paging.active and paging.pending>0:
-			activity="Loading nearby buildings…"
-		if paging.active and paging.failed_reads>0:
-			activity="Building region unavailable · retrying"
-		if building_collision.pending_chunks>0 or building_collision.unresolved_mesh_chunks>0:
-			activity="Preparing nearby building collision…"
-		if structure_motion_blocked:
-			activity="Waiting for building collision ahead…"
-		if building_stream.budget_blocked_chunks>0:
-			activity="Building detail limit · %d chunks deferred" % building_stream.budget_blocked_chunks
+		# An active notice already determines the message. Avoid querying
+		# streaming and collision statistics only to discard them on equip.
 		if Time.get_ticks_msec() < _lake_notice_until:
 			activity = _lake_notice
+		else:
+			var building_stream: Dictionary = structures.blocks.streaming_stats()
+			var building_collision: Dictionary = structures.blocks.collision_stats()
+			var paging: Dictionary = structures.region_paging_stats()
+			if paging.active and paging.pending>0:
+				activity="Loading nearby buildings…"
+			if paging.active and paging.failed_reads>0:
+				activity="Building region unavailable · retrying"
+			if building_collision.pending_chunks>0 or building_collision.unresolved_mesh_chunks>0:
+				activity="Preparing nearby building collision…"
+			if structure_motion_blocked:
+				activity="Waiting for building collision ahead…"
+			if building_stream.budget_blocked_chunks>0:
+				activity="Building detail limit · %d chunks deferred" % building_stream.budget_blocked_chunks
 		if world_vehicle.driving:
 			activity="Passenger · E to leave or request a stop" if world_vehicle.passenger!=null else world_vehicle.adapter(world_vehicle.car).status_text(world_vehicle.car)
 		telemetry.text = "%d FPS  ·  %s trees  ·  %d cells\n%s" % [Engine.get_frames_per_second(), str(vegetation.renderer.roots.size()), ecosystem.resident.size(), activity]
@@ -2226,6 +2230,11 @@ func _update_loading() -> void:
 	if startup_complete and terrain.world_ready and terrain.snapshot_restore_ok and not lakes.offline_preparation and not quests.resetter.busy:
 		if not temporary_world:world_map.prepare_for_play()
 		elif get_meta("session_view",false):world_map.prepare_guest_map()
+	if startup_complete and terrain.snapshot_restore_ok and not shutdown_requested:
+		player_view.prepare_equipment()
+		# The main depth pass is suspended during early restore. Wait for
+		# the normal uncover before submitting materials behind the UI.
+		if _covered_viewport==null:player_view.warm_equipment()
 	_population_checked=false
 	super._update_loading()
 	if loading_active and zombies.population_enabled and not _population_checked and terrain.backend.regional_water:
@@ -2378,6 +2387,9 @@ func _additional_loading_ready() -> bool:
 	if not map_ready:
 		loading_stage_percent=96;loading_stage_text="Preparing world map"
 		loading_work_text=world_map.updates.description()
+		return false
+	if startup_complete and terrain.snapshot_restore_ok and not shutdown_requested and player_view.preparing_equipment():
+		loading_stage_text="Preparing carried equipment"
 		return false
 	return true
 

@@ -14,7 +14,7 @@ MIB = 1024**2
 BUDGET = 16*MIB
 TEMP = 12*MIB
 TESTS = ('drop_key_standard', 'universal_item_drop', 'physical_item_drops')
-MODES = ('bake', 'baseline', 'world', 'cost', 'gates', *TESTS)
+MODES = ('bake', 'baseline', 'world', 'cost', 'gates', 'switch', 'switch-depth', 'switch-catalog', 'actions', *TESTS)
 
 
 def used(path):
@@ -71,11 +71,12 @@ def run(mode, render, rifle=False):
         else:
             inputs += [ROOT/'demo/world.gd', source/'play_pistol.gd',
                        ROOT/'addons/player_runtime/combat_world.gd', ROOT/'addons/player_runtime/player_hud.gd',
-                       ROOT/'addons/player_runtime/first_person_parts.gd',
+                       ROOT/'addons/player_runtime/first_person_parts.gd',ROOT/'addons/characters/runtime/muzzle_flash.gd',
                        ROOT/'addons/addon_character_calibration/anatomy/presentation.res',
                        *dest.parent.glob('*.gd'), dest]
-            if rifle:
-                inputs.append(dest.with_name('voran.scn'))
+            inputs += [ROOT/'addons/player_runtime'/name for name in ('tool_view.gd','player_view.gd','first_person_view.gd','inventory_slot.gd','presentation_cache.gd','developer_hud.gd')]
+            if rifle or mode.startswith('switch'):
+                inputs.append(dest.with_name('voran.scn' if rifle else 'korven.scn'))
         sources = {str(p.relative_to(ROOT)):sha(p) for p in inputs if p.is_file()}
         result = dict(private_desktop=False, passed=False)
         receipt = dict(command=cmd, weapon=weapon, mode=mode, engine=sha(engine), sources=sources,
@@ -120,7 +121,7 @@ def run(mode, render, rifle=False):
                 result['passed'] = False
             receipt['runtime_slot'] = slot.stats
             manifest.write_text(json.dumps(receipt,indent=2))
-    if mode in ('baseline','gates','cost') and not slot.stats.get('qualified'):
+    if mode in ('baseline','gates','cost','switch','switch-depth','switch-catalog') and not slot.stats.get('qualified'):
         result['passed'] = False
     manifest.write_text(json.dumps(receipt,indent=2))
     print('Finished',mode,stamp,result['passed'],flush=True)

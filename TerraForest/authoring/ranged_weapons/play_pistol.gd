@@ -62,6 +62,13 @@ func run()->void:
 	while (game.loading_active or game.needs_floor_spawn) and Time.get_ticks_msec()<deadline:
 		game.app_focused=true
 		await process_frame
+		if mode.begins_with("switch") and game.startup_complete and game.first_person_view.shadows_enabled!=(mode=="switch"):
+			game.first_person_view.set_shadows_enabled(mode=="switch",false)
+		if mode.begins_with("switch") and game.player_view._sample:
+			print("PREPARED tool ",game.player_view._sample.mesh.resource_path," active=",game.first_person_view.active)
+		if mode.begins_with("switch") and game.combat.weapon_addon and game.combat.weapon_addon.previewing():
+			var actor:Node3D=game.combat.weapon_addon._warming
+			print("PREPARED ",actor.current," visible=",actor.is_visible_in_tree()," active=",game.first_person_view.active," eye=",game.character_driver.view.current)
 	if check(not game.loading_active and not game.needs_floor_spawn and game.terrain.backend.readonly_snapshot,"read-only gameplay ready"):
 		game.player_view.entry.finish()
 		game._clear_motion()
@@ -78,7 +85,8 @@ func run()->void:
 		game.player_view.set_physics_process(false)
 		game.player_view.set_process(false)
 		game.tool_view.human.set_process(false)
-		await exercise()
+		if mode.begins_with("switch"):await switches()
+		else:await exercise()
 	game.shutdown_requested=true
 	await game.terrain.shutdown_after_edits()
 	game.free()
@@ -97,6 +105,158 @@ func select_survivor()->bool:
 	game.player_view.set_physics_process(false)
 	game.player_view.set_process(false)
 	return true
+
+# Use the live inventory (including backpack swaps) on a read-only snapshot.
+# Keep these ownership transactions out of the fixed belt timing sample.
+func catalog_switches()->void:
+	var hud:Node=game.player_hud
+	var bag:RefCounted=hud.inventory
+	var addon:RefCounted=game.combat.weapon_addon
+	var c:Node3D=game.character_driver
+	var attachment:MeshInstance3D=c.held_visual
+	var parts:RefCounted=game.first_person_view.parts
+	var serials:Dictionary={}
+	var models:Dictionary={}
+	var items:Array=hud.ItemCatalog.CATALOG.keys()
+	items.append(401)
+	for round_index in 2:
+		for id:int in items:
+			if not check(equip(id),"catalog item %d from belt or backpack"%id):return
+			for tick in 3:
+				await process_frame
+				game.app_focused=true
+				game.player_view._physics_process(DT)
+				game.player_view.update(DT)
+				await RenderingServer.frame_post_draw
+			if id in addon.ASSETS:
+				if not check(game.combat.mounted_weapon() and addon.view.current==id and parts._replacement==addon.view,"mounted %d"%id):return
+				if round_index:check(serials[id]==addon.view.get_instance_id(),"same fitted view %d"%id)
+				serials[id]=addon.view.get_instance_id()
+			else:
+				check(not game.combat.mounted_weapon() and parts._replacement==null and c.held_item==id,"ordinary equipment %d"%id)
+				check(attachment==c.held_visual and attachment.is_visible_in_tree() and attachment.layers!=0 and attachment.mesh!=null,"same visible socket %d"%id)
+				check(parts.depth.active and parts.depth.entries.has(attachment) and parts._meshes[parts._nodes.find(attachment)]==attachment.mesh,"depth on %d"%id)
+				if round_index:check(models[id]==c._held_source,"reused source %d"%id)
+				models[id]=c._held_source
+	# Adding another stack must not instantiate a second pair. Remove all
+	# copies one slot at a time and verify the first remains until the last.
+	if not check(bag.grant(9,1,bag.get_revision()).ok,"second pistol"):return
+	hud.refresh()
+	var count:=0
+	var slots:Array=bag.snapshot().slots
+	for i in slots.size():
+		if slots[i].item==9 and slots[i].count>0:count+=1
+	if not check(count>=2,"separate pistol stacks"):return
+	for i in slots.size():
+		if slots[i].item!=9 or slots[i].count==0:continue
+		if not check(bag.consume(i,slots[i].count,bag.get_revision()).ok,"remove pistol stack"):return
+		hud.refresh()
+		count-=1
+		var node:Node=addon._views.find(9,c.view)
+		check((node!=null and node.get_instance_id()==serials[9]) if count else (node==null and not addon._resources.has(9)),"last copy owns the view")
+	await process_frame
+	check(not is_instance_id_valid(serials[9]),"released pistol instance")
+	if not check(equip(9),"new pickup"):return
+	for tick in 240:
+		await process_frame
+		game.app_focused=true
+		addon.sync()
+		if game.combat.mounted_weapon():break
+	check(game.combat.mounted_weapon() and addon.view.current==9 and addon.view.get_instance_id()!=serials[9],"new pickup after background load")
+	check(addon._views.find(8,c.view).get_instance_id()==serials[8],"rifle retained throughout")
+	print("METRIC catalog=",items," models=",models.size()," fitted=",serials.size())
+
+# Exercise actual belt selection and the live first-person pass. The fixture
+# is the read-only save with the two guns and a selection of hand tools.
+func switches()->void:
+	var hud:Node=game.player_hud
+	var combat:Node=game.combat
+	var addon:RefCounted=combat.weapon_addon
+	var pass_view:Node=game.first_person_view
+	if not check(select_survivor() and addon.enabled,"Survivor + Clyoan"):return
+	var slots:Dictionary={}
+	for i in 10:
+		var id:int=hud.inventory.snapshot().slots[i].item
+		if id>0:slots[id]=i
+	if not check(slots.has(9) and slots.has(8) and slots.has(2),"both guns and hatchet on belt"):return
+	hud.equip(slots[2])
+	if mode=="switch-catalog":
+		await catalog_switches()
+		return
+	# Loading can finish on a different physics tick. Measure fully raised
+	# hands on every run instead of freezing a random portion of the lift.
+	for n in 24:
+		game.player_view._physics_process(DT)
+		game.player_view.update(DT)
+	if not check(game.character_driver.body.reach>=.999,"hands fully raised"):return
+	pass_view.set_shadows_enabled(mode=="switch",false)
+	if not check(not game.player_view.preparing_equipment() and game.player_view._sample==null,"loading work drained"):return
+	var picker:Node=game.session_menu.developer_hud._catalog
+	var attachment:MeshInstance3D=game.character_driver.held_visual
+	var sequence:=[9,8,9,9,8,8,9,8,9,9,8,8,9,8,9,8,9,8,8,9,9,8]
+	for repeat in 3:
+		for item in [2,1,5,4,9,2,8,5,9]:
+			if slots.has(item):sequence.append(item)
+	for n in 110:
+		game.app_focused=true
+		await RenderingServer.frame_post_draw
+	var monitor:=root.get_viewport_rid()
+	var fg:RID=pass_view.viewport.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(fg,true)
+	RenderingServer.viewport_set_measure_render_time(monitor,true)
+	var stream:=FileAccess.open(folder.path_join("switch.csv"),FileAccess.WRITE)
+	stream.store_line("step,item,tick,equip_us,interval_us,main_us,fg_gpu_ms,fg_cpu_ms,fg_draws,fg_prims,world_gpu_ms,world_cpu_ms,objects,bytes,video_bytes,draws,prims,setup_ms,compile_draw,compile_special,pose_us,before_draw_us,present_us")
+	var last:=Time.get_ticks_usec()
+	var serials:Dictionary={}
+	var instances:Dictionary={}
+	for step in sequence.size():
+		var item:int=sequence[step]
+		for tick in range(-4,20):
+			await process_frame
+			game.app_focused=true
+			var start:=Time.get_ticks_usec()
+			var us:=0
+			if tick==0:
+				hud.equip(slots[item])
+				us=Time.get_ticks_usec()-start
+				if not check(game.equipped_tool==item and hud.active_slot==slots[item],"slot"):return
+				if item in addon.ASSETS:
+					if not check(combat.mounted_weapon() and addon.view.current==item and addon.view.visible and pass_view.parts._replacement==addon.view,"single active weapon"):return
+					instances[addon.view.get_instance_id()]=true
+					serials[item]=addon.view.get_instance_id()
+				else:
+					if not check(not combat.mounted_weapon() and pass_view.parts._replacement==null and game.character_driver.held_item==item,"tool restored"):return
+				if item==4:
+					if not check(is_instance_valid(picker) and picker.is_visible_in_tree() and picker.selected==game.model_tool.selected and picker.item_count==game.model_tool.catalog.size(),"reuse assembly picker"):return
+				for id:int in addon.ASSETS:
+					var held:Node3D=addon._views.find(id,game.character_driver.view)
+					if not check(held!=null and (held==addon.view or (not held.visible and not held.can_process() and not held.reloading)),"carried, parked or active"):return
+				if not check(hud.belt[slots[item]].appearance==2 and hud.equipped_weapon_id==(item if item in addon.ASSETS else 0),"belt highlight and label"):return
+				game.player_view.set_process(false)
+			var pose_start:=Time.get_ticks_usec()
+			game.player_view._physics_process(DT)
+			game.player_view.update(DT)
+			var pose_end:=Time.get_ticks_usec()
+			await RenderingServer.frame_pre_draw
+			var prepared:=Time.get_ticks_usec()
+			await RenderingServer.frame_post_draw
+			var end:=Time.get_ticks_usec()
+			if tick==19 and item<7:
+				var c:Node3D=game.character_driver
+				var source:Mesh=game.pickups.meshes.get(game.pickups.store_item(item))
+				check(c.held_visual==attachment and attachment.is_visible_in_tree() and attachment.mesh==source and attachment.layers!=0,"original attachment, mesh and visible layer")
+				if mode=="switch-depth":
+					check(pass_view.parts.depth.active and pass_view.parts.depth.entries.has(attachment) and pass_view.parts._meshes[pass_view.parts._nodes.find(attachment)]==source,"depth restored on tool return")
+				if step<=24:
+					print("TOOL ",item," mesh=",source.resource_path," at=",c.view.to_local(attachment.global_position)," reach=",c.body.reach," layers=",attachment.layers," grip=",c.body.gripping)
+			var row:=[step,item,tick,us,end-last,end-start,RenderingServer.viewport_get_measured_render_time_gpu(fg),RenderingServer.viewport_get_measured_render_time_cpu(fg),pass_view.viewport.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),pass_view.viewport.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),RenderingServer.viewport_get_measured_render_time_gpu(monitor),RenderingServer.viewport_get_measured_render_time_cpu(monitor),Performance.get_monitor(Performance.OBJECT_COUNT),OS.get_static_memory_usage(),Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),RenderingServer.get_frame_setup_time_cpu(),Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW),Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION),pose_end-pose_start,prepared-pose_end,end-prepared]
+			stream.store_line(",".join(row))
+			last=end
+	stream.close()
+	check(serials.size()==2 and instances.size()==serials.size(),"one fitted pair per weapon")
+	print("METRIC switches=",sequence.size()," slots=",slots," instances=",instances.size()," unique=",serials.size()," peak=",OS.get_static_memory_peak_usage())
+	RenderingServer.viewport_set_measure_render_time(fg,false)
+	RenderingServer.viewport_set_measure_render_time(monitor,false)
 
 func exercise()->void:
 	if not check(select_survivor(),"Survivor player selected"):return
@@ -124,12 +284,13 @@ func exercise()->void:
 	var actor:Node=addon.view
 	actor.set_process(false)
 	game.player_view.set_process(false)
-	if mode=="world":await gameplay(actor)
+	if mode in ["world","actions"]:await gameplay(actor)
 	elif mode=="gates":await compare()
 	else:await profile(actor)
 
 func capture(label:String)->void:
 	await RenderingServer.frame_post_draw
+	if mode=="actions":return
 	var image:=root.get_texture().get_image()
 	if image.get_width()>1560:
 		image.resize(1560,roundi(image.get_height()*1560./image.get_width()),Image.INTERPOLATE_LANCZOS)
@@ -223,7 +384,7 @@ func gameplay(actor:Node)->void:
 	await capture("reload")
 	check(equip(2) and addon.view==null and parts._replacement==null,"tool restores grip")
 	check(combat.reload_slot<0 and state.get_rounds(9)==14 and combat.rounds_in_bag(9)==reserve,"cancel keeps ammunition")
-	check(equip(9),"re-equip")
+	check(equip(9) and actor==addon.view and actor.flash.bursts==0 and not actor.reloading,"re-equip without leaked effects or reload")
 	combat._physics_process(DT)
 	actor=addon.view
 	actor.set_process(false)
@@ -244,7 +405,10 @@ func gameplay(actor:Node)->void:
 	check(actor.reloading,"empty automatic reload")
 	actor._process(4.05)
 	check(state.get_rounds(9)==15 and combat.rounds_in_bag(9)==reserve-16,"automatic reload spends matching rounds")
-	check(eye.fov==old_fov and signals.count("case_eject")==1 and signals.count("magazine_out")==1,"lens and audio events")
+	# The listener survives holstering. Cover both shots, the interrupted
+	# magazine change, a partial refill and a complete empty reload.
+	check(eye.fov==old_fov,"unchanged lens")
+	check(signals==["case_eject","magazine_out","magazine_out","magazine_seated","case_eject","magazine_out","magazine_seated","slide_release"],"one cue per crossed marker")
 	var config:=ConfigFile.new()
 	addon.settings_path=folder.path_join("selection.cfg")
 	config.set_value("camera","player_view","lab")
@@ -296,6 +460,7 @@ func read_preference(combat:Node,path:String)->bool:
 	var selection:=load("res://addons/addon_clyoan_weapons/selection.gd").new() as RefCounted
 	selection.prepare(combat,path)
 	game.tool_view.equipped.disconnect(selection._equipped)
+	combat.tree_exiting.disconnect(selection._shutdown)
 	return selection.enabled
 
 # Exercise the shipped body that predates the shared hand library. Only

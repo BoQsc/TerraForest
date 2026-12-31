@@ -4,6 +4,9 @@ extends Node
 const Selection = preload("res://addons/player_runtime/view_selection.gd")
 const Supplies=preload("res://addons/player_runtime/held_supplies.gd")
 var selection := Selection.new()
+var _prepared_revision:=-1
+var _warm_tools:Array[Mesh]=[]
+var _sample:MeshInstance3D
 var feel: Selection.Provider
 var _rig_mode:int
 var _saved_flight:=false
@@ -140,6 +143,62 @@ static func _stair_entry(hit:Dictionary,motion:Vector3,blocks:Node3D)->bool:
 	var uphill:Vector3=blocks.shape_orientation(block.rotation)*Vector3.BACK
 	return uphill.dot(motion)>0.0
 
+# One ownership scan for the whole inventory, independent of which
+# presentation is active. The catalog and pickup system already own meshes.
+func prepare_equipment(force:=false)->void:
+	if not game.startup_complete or game.shutdown_requested:return
+	var hud:Node=game.player_hud
+	var bag:RefCounted=hud.inventory
+	if not bag or (not force and _prepared_revision==bag.get_revision()):return
+	_prepared_revision=bag.get_revision()
+	var state:Dictionary=hud.state if hud.state.get("revision",-1)==_prepared_revision else bag.snapshot()
+	var items:Dictionary={}
+	for row:Dictionary in state.slots:
+		if row.count>0:items[row.item]=true
+	_warm_tools.clear()
+	for id:int in items:
+		var mesh:Mesh=hud.addon_catalog.mesh_for(id) if hud.addon_catalog else null
+		if not game.loading_active or not game.character_driver:continue
+		if not mesh and hud.tool_names.has(id):mesh=game.pickups.meshes.get(id)
+		if mesh and not _warm_tools.has(mesh):_warm_tools.append(mesh)
+	if game.combat.weapon_addon:game.combat.weapon_addon.inventory_changed(items)
+
+func preparing_equipment()->bool:
+	return _sample!=null or not _warm_tools.is_empty() or (game.combat.weapon_addon!=null and game.combat.weapon_addon.warming())
+
+# Use the same camera and material overrides as live play. A single
+# temporary mesh slot cycles the catalog references, never the player's
+# hand, item selection or animation state.
+func warm_equipment()->void:
+	var renderer:Node=game.first_person_view
+	var parts:RefCounted=renderer.parts
+	var addon:RefCounted=game.combat.weapon_addon
+	if addon and addon.warming():
+		_end_sample()
+		addon.warm_loading()
+		return
+	if _warm_tools.is_empty():
+		_end_sample()
+		return
+	if DisplayServer.get_name()=="headless" or not game.character_driver or not parts or not game.character_driver.view.current \
+			or not game.loading_layer.visible or game.loading_layer.layer<=renderer.canvas.layer:
+		_warm_tools.clear()
+		_end_sample()
+		return
+	var mesh:Mesh=_warm_tools.pop_back()
+	if not _sample:
+		_sample=MeshInstance3D.new()
+		game.character_driver.view.add_child(_sample)
+	_sample.mesh=mesh
+	var bounds:=mesh.get_aabb()
+	var basis:=Basis.IDENTITY.scaled(Vector3.ONE*.2/maxf(.001,bounds.get_longest_axis_size()))
+	_sample.transform=Transform3D(basis,Vector3(0,0,-.5)-basis*bounds.get_center())
+	parts.replace_arms(_sample)
+
+func _end_sample()->void:
+	if is_instance_valid(_sample):_sample.free()
+	_sample=null
+
 func _carry(item:int)->void:
 	var scene:Node3D=game.character_driver
 	if network_character!=null:
@@ -190,6 +249,7 @@ func _enter_character(scene:Node3D)->void:
 	scene.view.environment=game.camera.environment
 	_bind_view(scene.view)
 	game.first_person_view.bind_character(scene)
+	prepare_equipment(true)
 	_last_position=Vector3.INF
 	set_physics_process(true)
 
@@ -237,6 +297,9 @@ func end_prediction()->void:
 	update()
 
 func _leave_character(keep_view:=false)->void:
+	_end_sample()
+	_warm_tools.clear()
+	if game.combat.weapon_addon:game.combat.weapon_addon.leave_character()
 	set_physics_process(false)
 	var scene:Node3D=game.character_driver
 	game.character_driver=null
@@ -280,6 +343,7 @@ func prepare(world:Node)->void:
 	game=world
 	_original_default_fov = game.camera.fov
 	set_physics_process(false)
+	game.player_hud.hud_refreshed.connect(prepare_equipment)
 	game.tool_view.equipped.connect(func(item:int):_carry(item);_clear_feel();refresh_processing())
 	if not game.temporary_world and not settings_path.is_empty() and not ProjectSettings.get_setting("terraforest/offscreen_session",false):
 		var feel_config:=ConfigFile.new()
@@ -381,9 +445,12 @@ func consume(event:InputEvent)->bool:
 func update(delta:float=0.0)->void:
 	if game.character_driver!=null:
 		var scene:Node3D=game.character_driver
-		scene.visible=not game.loading_active and not game.player_life.dead and not game.world_vehicle.driving and editor_camera==null
+		# A hidden parent also hides its camera children. Permit a covered
+		# warm-up without advancing the motor or taking the eye.
+		var warming:bool=game.loading_active and (_sample!=null or (game.combat.weapon_addon!=null and game.combat.weapon_addon.previewing()))
+		scene.visible=(not game.loading_active or warming) and not game.player_life.dead and not game.world_vehicle.driving and editor_camera==null
 		if game.world_vehicle.driving and not game.camera.current:_bind_view(game.camera)
-		if scene.visible:
+		if scene.visible and not warming:
 			if not scene.view.current:_bind_view(scene.view)
 			if game.tool_view.presenter:scene.present(Engine.get_physics_interpolation_fraction(),delta)
 			else:scene.present(Engine.get_physics_interpolation_fraction())

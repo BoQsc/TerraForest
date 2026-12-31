@@ -10,6 +10,13 @@ var resume_mouse_after_focus:=false
 var displayed_slot:=-1
 var displayed_developer:=false
 var title: Label
+var _general:VBoxContainer
+var _objects:VBoxContainer
+var _object_title:Label
+var _object_help:Label
+var _catalog:OptionButton
+var _inspection:CheckBox
+var _names:CheckBox
 func context_slot()->int:
 	if game.session_menu.developer:return game.player_hud.developer_slot
 	if game.equipped_tool in game.player_hud.MATERIALS:return 3
@@ -22,6 +29,17 @@ func _ready() -> void:
 	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:style.set_content_margin(side,14)
 	panel.add_theme_stylebox_override("panel",style)
 	content=VBoxContainer.new();content.add_theme_constant_override("separation",10);panel.add_child(content)
+	_general=content
+	# Populate the large object selector during startup, not on the first
+	# assembly-tool selection. Other slots keep their normal live controls.
+	_objects=VBoxContainer.new()
+	_objects.add_theme_constant_override("separation",10)
+	_objects.hide()
+	panel.add_child(_objects)
+	content=_objects
+	_build(4)
+	_object_title=title
+	content=_general
 	game.player_hud.menu_changed.connect(func(_value: bool):refresh())
 	get_window().focus_entered.connect(_restore_mouse_after_focus,CONNECT_DEFERRED)
 	refresh()
@@ -29,10 +47,11 @@ func label(text: String) -> Label:
 	var out:=Label.new();out.text=text;out.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;out.custom_minimum_size.x=290;content.add_child(out);return out
 func button(text: String,action: Callable) -> void:
 	var out:=Button.new();out.text=text;out.focus_mode=Control.FOCUS_NONE;out.pressed.connect(action);content.add_child(out)
-func option(text: String,values: Array,index: int,action: Callable) -> void:
+func option(text: String,values: Array,index: int,action: Callable) -> OptionButton:
 	label(text);var out:=OptionButton.new();out.focus_mode=Control.FOCUS_NONE;out.fit_to_longest_item=false;out.clip_text=true;out.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	for entry in values:out.add_item(str(entry))
 	out.select(maxi(0,index));out.item_selected.connect(action);content.add_child(out)
+	return out
 func number(text: String,value: float,minimum: float,maximum: float,step: float,action: Callable) -> void:
 	label(text);var out:=SpinBox.new();out.min_value=minimum;out.max_value=maximum;out.step=step;out.value=value;out.value_changed.connect(action);content.add_child(out)
 func refresh() -> void:
@@ -43,8 +62,39 @@ func refresh() -> void:
 	if slot<0:return
 	if displayed_slot==slot and displayed_developer==game.session_menu.developer and (was_visible or not panel.visible):return
 	displayed_slot=slot;displayed_developer=game.session_menu.developer
+	_general.visible=slot!=4
+	_objects.visible=slot==4
+	if slot==4:
+		content=_objects
+		title=_object_title
+		title.text=_heading(slot)
+		_object_help.text=_object_instructions()
+		var items:Array=game.model_tool.catalog
+		var changed:=items.size()!=_catalog.item_count
+		if not changed:
+			for i in items.size():
+				if items[i].title!=_catalog.get_item_text(i):
+					changed=true
+					break
+		if changed:
+			_catalog.clear()
+			for entry in items:_catalog.add_item(entry.title)
+		if _catalog.item_count:_catalog.select(maxi(0,game.model_tool.selected))
+		_inspection.set_pressed_no_signal(game.object_inspector.enabled)
+		_names.set_pressed_no_signal(game.object_inspector.nearby_names)
+		return
+	content=_general
 	for child in content.get_children():content.remove_child(child);child.queue_free()
-	title=label(("DEVELOPMENT / " if game.session_menu.developer else "TOOL / ")+game.player_hud.DEV_TOOLS[slot]);title.add_theme_color_override("font_color",Color("83d6b2"))
+	_build(slot)
+
+func _heading(slot:int)->String:
+	return ("DEVELOPMENT / " if game.session_menu.developer else "TOOL / ")+game.player_hud.DEV_TOOLS[slot]
+
+func _object_instructions()->String:
+	return ("Left mouse: remove" if game.session_menu.developer else "Left mouse: attack")+"\nRight mouse: place"
+
+func _build(slot:int)->void:
+	title=label(_heading(slot));title.add_theme_color_override("font_color",Color("83d6b2"))
 	label("Hold Alt to use controls
 Shift + F1 hide / show this panel")
 	match slot:
@@ -66,15 +116,17 @@ Right mouse: fill")
 			button("Prefabs / detailed settings",game.session_menu.open_current_tool)
 			label("Prefab outline: red means blocked; amber means placement checks are pending; green means block space is clear. Materials are checked when placing.")
 		4:
-			label(("Left mouse: remove" if game.session_menu.developer else "Left mouse: attack")+"\nRight mouse: place")
+			_object_help=label(_object_instructions())
 			var names: Array=[]
 			for entry in game.model_tool.catalog:names.append(entry.title)
-			option("Object",names,game.model_tool.selected,func(i: int):game.model_tool.select(i))
+			_catalog=option("Object",names,game.model_tool.selected,func(i: int):game.model_tool.select(i))
 			button("Transforms / detailed settings",game.session_menu.open_current_tool)
 			var inspect:=CheckBox.new(); inspect.text="Inspect aimed object"; inspect.button_pressed=game.object_inspector.enabled; inspect.focus_mode=Control.FOCUS_NONE; content.add_child(inspect)
 			inspect.toggled.connect(func(value: bool):game.object_inspector.enabled=value)
 			label("Turn inspection off to place or remove objects.")
 			var names_toggle:=CheckBox.new(); names_toggle.text="Show nearby object names"; names_toggle.button_pressed=game.object_inspector.nearby_names; names_toggle.focus_mode=Control.FOCUS_NONE; content.add_child(names_toggle)
+			_inspection=inspect
+			_names=names_toggle
 			names_toggle.toggled.connect(func(value: bool):game.object_inspector.nearby_names=value; game.object_inspector.enabled=true; inspect.set_pressed_no_signal(true))
 			label("Names avoid walls and overlapping text. Aim at an object for priority. Hold Alt to select a mode.")
 			button("Scatter Outdoor 01 at aim",func():game.outdoor_scatter.scatter_at_aim(game))

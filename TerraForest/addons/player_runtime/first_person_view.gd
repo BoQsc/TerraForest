@@ -119,7 +119,7 @@ func update()->void:
 	var covered:bool=cover!=null and cover.visible and cover.layer>canvas.layer
 	var eye:Camera3D=parts.source.view if parts else game.camera
 	var wanted:bool=enabled and not game.world_vehicle.driving and (not game.loading_active or covered) and not game.shutdown_requested
-	if parts:wanted=wanted and parts.wanted()
+	if parts:wanted=wanted and parts.wanted(game.loading_active and covered)
 	else:wanted=wanted and eye.current and not game.player_view.active and game.tool_view.is_visible_in_tree()
 	var overlay:bool=wanted and shadows_enabled
 	var original:bool=wanted and not parts

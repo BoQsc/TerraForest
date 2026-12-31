@@ -37,6 +37,15 @@ var _local:=false
 var _aim=preload("../../characters/runtime/px9_aim_layer.gd").new()
 var _mechanism:Skeleton3D
 var _mag_index:=-1
+# A magazine is animated on a separate socket. Cache each attachment
+# once per actor, while the motion clock and both hand meshes stay shared.
+const Cache=preload("res://addons/player_runtime/presentation_cache.gd")
+var _bodies:=Cache.new()
+var _magazines:=Cache.new()
+var _pistol_data:Dictionary
+var _pistol_player:AnimationPlayer
+var _pistol_flash:Node3D
+var _rifle_flash:Node3D
 var _body:Node3D
 var _mag:Node3D
 var _flash:Node3D
@@ -89,35 +98,45 @@ func _equip(item:int)->void:
 	_remaining=0.
 	handgun_empty=false
 	rifle_aiming=false
-	var data:Dictionary
-	var mechanism:AnimationPlayer
-	match item:
-		7:
-			_body=MeshInstance3D.new()
-			_body.mesh=Tracks.get_meta("body")
-			_mag=MeshInstance3D.new()
-			_mag.mesh=Tracks.get_meta("magazine")
-		8:
-			_body=preload("../../characters/runtime/assets/Ranger.body.glb").instantiate()
-			_mag=preload("../../characters/runtime/assets/Ranger.magazine.glb").instantiate()
-			_flash=Art.ranger_flash(_body)
-			_flash.hide()
-		9:
-			_body=preload("../../characters/runtime/px9/PX9_Eclipse_FP.glb").instantiate()
-			data=Definition.load_definition(Art.PX9_PATH)
-			Art.empty_clips(_body,data)
-			_flash=Art.pistol_flash(_body)
-			mechanism=Mount.find_player(_body)
-			_mechanism=Mount.find_skeleton(_body)
-			_mag_index=_mechanism.find_bone("magazine")
-	if item!=9:
-		data=Tracks.get_meta("local" if _local else "rifle")
-		magazine.add_child(_mag)
-	weapon.add_child(_body)
-	var status:=clock.configure(_player,mechanism,data) if item==9 else clock.configure_tracks(_player,null,data)
+	_body=_bodies.find(item,weapon)
+	if not _body:
+		match item:
+			7:
+				_body=MeshInstance3D.new()
+				_body.mesh=Tracks.get_meta("body")
+			8:
+				_body=preload("../../characters/runtime/assets/Ranger.body.glb").instantiate()
+				_rifle_flash=Art.ranger_flash(_body)
+				_rifle_flash.hide()
+			9:
+				_body=preload("../../characters/runtime/px9/PX9_Eclipse_FP.glb").instantiate()
+				_pistol_data=Definition.load_definition(Art.PX9_PATH)
+				Art.empty_clips(_body,_pistol_data)
+				_pistol_flash=Art.pistol_flash(_body)
+				_pistol_player=Mount.find_player(_body)
+				_mechanism=Mount.find_skeleton(_body)
+				_mag_index=_mechanism.find_bone("magazine")
+		_bodies.add(item,weapon,_body)
+	var status:Error
+	if item==9:
+		_flash=_pistol_flash
+		status=clock.configure(_player,_pistol_player,_pistol_data)
+	else:
+		if item==8:_flash=_rifle_flash
+		_mag=_magazines.find(item,magazine)
+		if not _mag:
+			if item==7:
+				_mag=MeshInstance3D.new()
+				_mag.mesh=Tracks.get_meta("magazine")
+			else:
+				_mag=preload("../../characters/runtime/assets/Ranger.magazine.glb").instantiate()
+			_magazines.add(item,magazine,_mag)
+		status=clock.configure_tracks(_player,null,Tracks.get_meta("local" if _local else "rifle"))
 	if status!=OK:
 		push_error("Survivor firearm tracks do not match equipment")
 		return
+	Cache.wake(_body)
+	if _mag:Cache.wake(_mag)
 	if _local:_aim.prepare(clock,item!=9)
 	_right.mesh=_grip
 	_support.mesh=_left
@@ -129,8 +148,11 @@ func _stow()->void:
 	_aim.clips.clear()
 	clock.clear()
 	_player.stop()
-	_body.free()
-	if is_instance_valid(_mag):_mag.free()
+	if current==9:_flash.reset_burst()
+	elif current==8:_flash.hide()
+	Cache.park(_body)
+	if _mag:Cache.park(_mag)
+	_body=null
 	_mag=null
 	_flash=null
 	if wanted in [7,8,9]:

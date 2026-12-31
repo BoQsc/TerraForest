@@ -48,6 +48,13 @@ func make_card(size: Vector2, material: ShaderMaterial) -> MeshInstance3D:
     card.layers = 1 << 19; add_child(card); card.hide()
     return card
 
+# Holstering a cached model must also retire top-level smoke.
+func reset_burst() -> void:
+    if is_processing():
+        fresh = false
+        advance(maxf(FLASH_SECONDS, SMOKE_SECONDS))
+    bursts = 0
+
 func fire() -> void:
     if not is_visible_in_tree(): return
     bursts += 1; age = 0.0; fresh = true
