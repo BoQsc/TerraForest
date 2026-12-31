@@ -363,6 +363,7 @@ def native_hashes(staged=False):
 
 def evidence(reg, wanted, history, native, now, folder=REPORTS):
     found = {name: [] for name in wanted}
+    reasons = {}
     for data in history:
         name = driver(data)
         if name not in wanted:
@@ -377,6 +378,21 @@ def evidence(reg, wanted, history, native, now, folder=REPORTS):
         except OSError:
             data["archive"] = (run / "homestead.archive.json").is_file()
         current = verdict(data, name, spec, wanted[name], now, native, log)
+        if not found[name]:
+            if current == "stale":
+                if TAG + wanted[name] not in data["command"]:
+                    reasons[name] = "mapped inputs or probe changed"
+                elif native != data.get("native_sha256"):
+                    reasons[name] = "native libraries changed"
+                else:
+                    reasons[name] = "receipt outside the freshness window"
+            elif current == "failed":
+                reasons[name] = ("required assertions missing" if log and log["missing"]
+                                 else "probe failed, inspect the runner diagnostics")
+            elif current == "blocked":
+                reasons[name] = "incomplete run or unverified execution conditions"
+            elif current == "archived":
+                reasons[name] = "archived console evidence"
         prior_success = (data.get("result", {}).get("passed") is True
                          and log is not None and not log["missing"] and not log["errors"]
                          and current in ("passed", "stale"))
@@ -386,6 +402,7 @@ def evidence(reg, wanted, history, native, now, folder=REPORTS):
         stamp, state, count, _ = rows[0] if rows else (None, "missing", None, False)
         last_pass = next((t for t, _, _, success in rows if success), None)
         results[name] = dict(state=state, receipt=stamp, assertions=count, runs=len(rows),
+                             reason=reasons.get(name, "" if stamp else "no tagged receipt in window"),
                              last_pass=last_pass, regressed=state == "failed" and bool(last_pass))
     return results
 
@@ -496,7 +513,8 @@ def main(argv=None):
             row = contracts[key]
             print(row["priority"], key, state, row.get("review", {}).get("reason", "") if state != "passed" else "")
         for name, info in results.items():
-            print(name, info["state"], info["receipt"] or "-", "REGRESSION" if info["regressed"] else "")
+            print(name, info["state"], info["receipt"] or "-", info["reason"],
+                  "REGRESSION" if info["regressed"] else "")
         if uncovered:
             print("Unmapped, assess for new experience contracts:", ", ".join(uncovered[:12]))
         if unregistered:
@@ -511,8 +529,10 @@ def main(argv=None):
                 for p in contracts[k]["probes"]}
     missing = sorted(p for p in required if results[p]["state"] != "passed")
     if missing and not args.json:
-        print("Required evidence missing or unsuccessful. Run tools/check_experience.py --run"
-              + (" --staged" if args.staged else "") + (" --all" if args.all else ""))
+        print("Required evidence missing or unsuccessful. Run py -3 -B tools/check_experience.py --run"
+              + (" --staged" if args.staged else "")
+              + (" --base " + base if args.base != "HEAD" else "")
+              + "".join(" --id " + key for key in args.id))
     # An unautomated path must not silently pass as a result of an empty suite.
     # Wider acceptance (e.g. two machines) remains a separate release decision.
     automated = set().union(*(paths[k] for k in selected if contracts[k]["probes"]))
