@@ -28,14 +28,45 @@ func run(owner:SceneTree,yard:Node,cost:RefCounted) -> void:
 	yard.command(KEY_F4)
 	place(yard,false)
 	await suite.practice(yard,28)
-	yard._pick_preset()
+	for mode in owner.args:
+		if mode.begins_with("--civilian-surfaces-axe-wrist-diagonal"):
+			yard.pick_comparison=true
+			yard.load_comparison="-load" in mode
+			yard.loaded_pick=yard.load_comparison and not mode.ends_with("-ref")
+			yard.diagonal_pick=not mode.ends_with("-original")
+	if yard.pick_comparison:yard._work_preset()
+	else:yard._pick_preset()
 	await suite.practice(yard,38)
+	if yard.pick_comparison:
+		suite.check(yard.character.held_item==1 and not yard.long_axe and yard.moving_grip and yard.pick.haft.loaded_pick==yard.loaded_pick,"start with the selected pick at the stone")
 	suite.check(yard.pick.mounted and yard.pick.haft and not yard.pick.axe,"F8 pick")
 	if suite.failures:return
 	suite.check(yard.pick.haft.quick,"F8 release enabled")
 	if prior:yard.pick.haft.quick = false
 	yard.quarry.cue.connect(heard)
 	for mode in owner.args:
+		if mode.begins_with("--civilian-surfaces-axe-wrist-diagonal"):
+			if mode.ends_with("-angle"):await diagonal_views(yard,true,true)
+			elif mode.ends_with("-sheet") or mode.ends_with("-film"):await diagonal_views(yard,mode.ends_with("-film"))
+			elif mode.ends_with("-grip"):await wrist_sheets(yard,true)
+			else:await diagonal_check(yard,cost)
+			yard.command(KEY_F1)
+			return
+		if mode.begins_with("--civilian-surfaces-axe-spade"):
+			await load("res://tests/shovel_study.gd").new().run(owner,yard,cost)
+			yard.command(KEY_F1)
+			return
+		if mode.begins_with("--civilian-surfaces-axe-wrist"):
+			var test:String=mode.trim_prefix("--civilian-surfaces-axe-wrist")
+			if test in ["-film","-preview"]:await wrist_movie(yard,test=="-film")
+			elif test=="-sheet":await wrist_sheets(yard)
+			elif test=="-chop":await axe_comparison(yard,cost,"")
+			elif test=="-guards":await axe_comparison(yard,cost,"-guards")
+			elif test=="-pick":
+				for lane in 3:await stroke(yard,cost,lane)
+			else:await wrists(yard,cost,test)
+			yard.command(KEY_F1)
+			return
 		if mode.begins_with("--civilian-surfaces-axe"):
 			await axe_comparison(yard,cost,mode.trim_prefix("--civilian-surfaces-axe"))
 			yard.command(KEY_F1)
@@ -399,6 +430,530 @@ func compare_hands(yard:Node,cost:RefCounted,baseline:bool,stills:bool) -> void:
 const AXE = preload("res://addons/addon_character_calibration/anatomy/long_axe.gd")
 const AXE_PRESS := 24
 
+# Identical inputs in each run, including release into air and material recoil.
+func diagonal_views(yard:Node,film:bool,angle:=false) -> void:
+	clip=film
+	var outside:=Camera3D.new()
+	suite.stage.add_child(outside)
+	var wide:bool=yard.load_comparison
+	var realtime:=wide and film
+	outside.fov=49. if wide else 46.
+	if clip:
+		frames.resize(150 if angle else (960 if realtime else 420))
+		pcm.resize(frames.size()*(800 if realtime else 1600))
+		make_caption()
+		caption.add_theme_font_size_override("font_size",19)
+	else:sheet=Image.create_empty(1620,1728,false,Image.FORMAT_RGB8)
+	var ticks:=[8,18,26,34,40,43,45,47,51,68]
+	# Each 60 Hz take has an uninterrupted hold, strike and recovery.
+	# Show the same action from the observer camera immediately afterwards.
+	var order:=[0,3,1,5,2,4] if realtime else [0,1,2,3,4]
+	if angle:order=[5]
+	var first_frame:=0
+	for lane:int in order:
+		if not film and lane in [2,4]:continue
+		if (lane>=3)!=yard.character.third:yard.command(KEY_V)
+		var count:= (180 if lane in [0,3] else 150) if realtime else 120
+		var press:=count-112 if realtime else PRESS
+		for after in [false,true]:
+			if yard.load_comparison:yard.loaded_pick=after
+			else:yard.diagonal_pick=after
+			yard.view.current=true
+			var action:int=[0,1,2,0,2,1][lane]
+			await diagonal_lane(yard,action)
+			suite.check((yard.pick.haft.loaded_pick if yard.load_comparison else yard.pick.haft.diagonal)==after,"pick comparison mounted")
+			if lane>=3:
+				var yaw:Basis=yard.player.global_basis
+				var centre:Vector3=yard.player.global_position+yaw*Vector3(0.,.85 if lane==4 else 1.17,-.42)
+				if wide and lane!=4:centre.y-=.03
+				var side:=Vector3(2.76,.204,.62) if wide else Vector3(2.21,.38,-1.69)
+				if angle:side=Vector3(1.03,.30,-2.61)
+				outside.global_position=centre+yaw*side
+				outside.look_at(centre)
+				outside.current=true
+			if clip:
+				caption.get_theme_stylebox("normal").border_color=Color("74e1bc") if after else Color("efbd81")
+				var variant:="DIAGONAL" if after else "ORIGINAL"
+				if wide:variant="WIDE GRIP" if after else "DIAGONAL"
+				caption.text=variant+"    /    "+["Stone","Miss","Crouched","Third person","Third person, crouched","Third person, miss"][lane]
+				if angle:caption.text=variant+"    /    Follow-through"
+				if after:yard.quarry.cue.connect(wrist_audio)
+			wrist_replay=lane==0 and not realtime
+			for i in count:
+				await suite.physics_frame
+				tick=i+first_frame if realtime else i+([0,360,480,600,720][lane] if clip else 0)
+				if i==press:yard.strike_button(true)
+				if i==press+2:yard.strike_button(false)
+				yard._physics_process(DT)
+				yard.character.present(1.,DT)
+				yard.animate_hands(DT)
+				var at:int=ticks.find(i)
+				if clip and not realtime and lane and i%2:continue
+				if not clip and (at<0 or lane==2 or lane==4):continue
+				await RenderingServer.frame_post_draw
+				if realtime:wrist_frame(suite.stage,tick,after,0)
+				elif clip:
+					if lane==0:
+						if i%2==0:wrist_frame(suite.stage,i>>1,after,0)
+						wrist_frame(suite.stage,60+i,after,0)
+					else:wrist_frame(suite.stage,tick>>1,after,0)
+				elif lane==0 or at in [0,2,5,7,9]:
+					var img:Image=suite.stage.get_texture().get_image()
+					img.resize(324,216,Image.INTERPOLATE_LANCZOS)
+					img.convert(Image.FORMAT_RGB8)
+					var col:int=at%5 if lane==0 else [0,2,5,7,9].find(at)
+					var row:int=(at/5 if lane==0 else (2 if lane==1 else 3))*2+int(after)
+					sheet.blit_rect(img,Rect2i(0,0,324,216),Vector2i(col*324,row*216))
+			if clip and after:yard.quarry.cue.disconnect(wrist_audio)
+			print("DIAGONAL take=",lane," candidate=",after," resisted=",yard._motion.resisted," sounds=",sound_ticks)
+			suite.check(yard._motion.resisted==(action!=1),"expected contact in comparison")
+			if realtime:
+				var mark:=first_frame+press+37
+				suite.check(sound_ticks==([mark-8] if action==1 else [mark-8,mark]),"paired contact audio")
+			if suite.failures:return
+		first_frame+=count
+	yard.view.current=true
+	outside.queue_free()
+	if clip:
+		caption.queue_free()
+		print("DIAGONAL sounds=",cues," peak=",peak_audio)
+		if angle:suite.check(cues==1 and first_frame==150,"clear miss across the body")
+		elif realtime:suite.check(cues==10 and first_frame==960,"all six takes and sound cues")
+		suite.check(peak_audio>1000 and peak_audio<32767,"audible pick cues")
+		suite.encode(frames,true,pcm)
+	else:
+		sheet.resize(1350,1440,Image.INTERPOLATE_LANCZOS)
+		save_paired_sheet("pick-wide.jpg" if wide else "pick-diagonal.jpg",540)
+
+# Follow the fitted pick point, head and both palm sockets through a full stroke.
+func diagonal_lane(yard:Node,lane:int) -> void:
+	await wrist_setup(yard,false,lane!=1)
+	if lane==2:
+		yard.keys[KEY_CTRL]=true
+		yard.character.look_pitch=-.32
+		await suite.practice(yard,30)
+	if lane==3:
+		place(yard,true)
+		await suite.practice(yard,24)
+	sound_ticks.clear()
+
+func diagonal_check(yard:Node,cost:RefCounted) -> void:
+	var c=yard.character
+	var p:Dictionary=yard.body.parts
+	var tool:MeshInstance3D=c.held_visual
+	var strokes:=0
+	cost.start_cost()
+	for third in [false,true]:
+		if third:yard.command(KEY_V)
+		for lane in 4:
+			await diagonal_lane(yard,lane)
+			var pick=yard.pick
+			var slip:=0.
+			var length_error:=0.
+			var bend:=Vector2.ZERO
+			var axis:=Vector3.ZERO
+			var previous:=Vector3.ZERO
+			var last_tip:=Vector3.ZERO
+			var elbow:Vector3=p.ForearmL.position
+			var jump:=0.
+			var rotation:Basis=p.HandL.basis
+			var spin:=0.
+			var path:=PackedVector3Array()
+			var gaps:=PackedFloat32Array()
+			var speeds:=PackedFloat32Array()
+			var on_screen:=0
+			var lift:=Vector3.ZERO
+			var strike:=Vector3.ZERO
+			var turn:=0.
+			var travel:=0.
+			var mark:=-1
+			for i in 106:
+				await suite.physics_frame
+				tick=i
+				cost.begin_tick()
+				if i==PRESS:yard.strike_button(true)
+				if i==PRESS+2:yard.strike_button(false)
+				yard._physics_process(DT)
+				c.present(1.,DT)
+				yard.animate_hands(DT)
+				cost.end_tick()
+				var inv:Transform3D=(yard.player if third else yard.view).global_transform.affine_inverse()
+				var tip:Vector3=inv*tool.to_global(pick.TIP)
+				var head:Vector3=inv*tool.to_global(Vector3(-.012,.133,0.))
+				var right:Vector3=p.HandR.to_global(pick.Hatchet.SOCKET)
+				var left:Vector3=p.HandL.to_global(pick.LEFT_SOCKET)
+				path.append(tip)
+				if i in [8,27,34,40,44,47,51,100]:gaps.append(snappedf(left.distance_to(right)*1000.,1.))
+				var delta:=rad_to_deg(rotation.get_rotation_quaternion().angle_to(p.HandL.basis.get_rotation_quaternion()))
+				if delta>40:print("PICK rotation ",third,"/",lane," i=",i," deg=",delta)
+				spin=maxf(spin,delta)
+				rotation=p.HandL.basis
+				slip=maxf(slip,maxf(left.distance_to(tool.to_global(pick.haft.seat)),right.distance_to(tool.to_global(pick.haft.guide))))
+				for k in 2:
+					var f:Node3D=p.ForearmR if k else p.ForearmL
+					var w:Node3D=p.HandR if k else p.HandL
+					var b:Node3D=p.UpperArmR if k else p.UpperArmL
+					bend[k]=maxf(bend[k],rad_to_deg(w.basis.y.angle_to(w.position-f.position)))
+					length_error=maxf(length_error,maxf(absf(w.position.distance_to(f.position)-.26),absf(b.position.distance_to(f.position)-.30)))
+				if lane!=3 and (elbow.distance_to(p.ForearmL.position)>.059 or (third and i%4==0)):
+					print("PICK arm ",third,"/",lane," i=",i," left=",snappedf(rad_to_deg(p.HandL.basis.y.angle_to(p.HandL.position-p.ForearmL.position)),.1)," right=",snappedf(rad_to_deg(p.HandR.basis.y.angle_to(p.HandR.position-p.ForearmR.position)),.1)," jump=",snappedf(elbow.distance_to(p.ForearmL.position),.001)," roll=",snappedf(pick.support.roll,.01))
+				jump=maxf(jump,elbow.distance_to(p.ForearmL.position))
+				elbow=p.ForearmL.position
+				if i==8:previous=head
+				if i>=PRESS and i<=contact_tick:
+					lift=lift.max(head-previous)
+					if not third and tip.z<0. and suite.stage.get_visible_rect().has_point(yard.view.unproject_position(tool.to_global(pick.TIP))):on_screen+=1
+				if i>=contact_tick-6 and i<=contact_tick+2:speeds.append(snappedf(1000.*tip.distance_to(last_tip),.1))
+				if mark<0 and (yard.infected.hp<100 or yard.quarry.remaining<60):mark=i
+				if i==contact_tick:
+					axis=tip-last_tip
+					strike=tip
+					if not third:suite.check(Vector2(tip.x,tip.y).length()<.002,"point on sight")
+				if i==contact_tick+1:turn=rad_to_deg(axis.angle_to(tip-last_tip))
+				if i==contact_tick+6:travel=strike.distance_to(tip)
+				if lane==0 and i in [8,19,27,34,38,40,42,43,44,45,46,47,51,60,78]:
+					print("PICK pose ",third," ",i," tip=",tip," head=",head," right=",inv*right," left=",inv*left)
+				last_tip=tip
+				if i%2==1:
+					await RenderingServer.frame_post_draw
+					cost.sample_draw()
+			strokes+=1
+			print("PICK lane=",lane," third=",third," hit=",mark," hp=",yard.infected.hp," rock=",yard.quarry.remaining," cues=",sound_ticks," visible=",on_screen," lift=",lift," incoming=",axis," speed=",speeds," turn=",turn," travel=",travel," bend=",bend," jump=",jump," spin=",spin," slip=",slip," length=",length_error," hash=",hash(path))
+			suite.check(mark==(-1 if lane==1 else contact_tick) and not yard._motion.active,"one timed strike and return")
+			suite.check(yard.quarry.remaining==(30 if lane in [0,2] else 60) and yard.infected.hp==(58 if lane==3 else 100),"single damage event")
+			if yard.loaded_pick:
+				print("PICK spacing ",third," lane=",lane," mm=",gaps)
+				suite.check(gaps[0]>290. and gaps[1]>330. and gaps[2]>290. and gaps[3]>200.,"wide carry and delayed slide")
+				suite.check(gaps[5]>120. and gaps[5]<145. and gaps[6]==gaps[5] and gaps[7]==gaps[0],"grip catch and reset")
+			if yard.diagonal_pick:
+				suite.check(axis.x<-.05 and axis.y<-.05 and -axis.x>-.60*axis.y,"down and across")
+				suite.check(jump<.06 and spin<40,"continuous support arm")
+				suite.check(maxf(bend.x,bend.y)<80.,"no folded wrist")
+				if not third:
+					for j in range(1,7):suite.check(speeds[j]>speeds[j-1],"accelerate into contact")
+					if lane==1:suite.check(turn<12. and absf(speeds[7]-speeds[6])<12. and travel>.45,"miss stays on the arc")
+					else:suite.check(travel<(.1 if lane==3 else .03),"resisted contact")
+			suite.check(slip<.001 and length_error<.001,"two seated grips and constant arm lengths")
+			suite.check(yard._motion.resisted==(lane!=1),"resist a real hit")
+			suite.check(sound_ticks.has(contact_tick-8) and (lane==1 or sound_ticks.has(contact_tick+(12 if lane==3 else 0))),"swing and material sounds")
+	print("PICK strokes=",strokes," ticks=",strokes*106)
+	cost.log_cost("PICK cost")
+	for view in 2:
+		var old:bool=yard.loaded_pick if yard.load_comparison else yard.diagonal_pick
+		yard.command(KEY_F10)
+		suite.check(yard.pick.mounted and (yard.pick.haft.loaded_pick if yard.load_comparison else yard.pick.haft.diagonal)!=old,"switch pick while idle")
+		yard.command(KEY_F10)
+		suite.check(yard.pick.mounted and (yard.pick.haft.loaded_pick if yard.load_comparison else yard.pick.haft.diagonal)==old,"restore pick")
+		yard.command(KEY_V)
+		await suite.practice(yard,12)
+	yard.keys.clear()
+	yard.command(KEY_V)
+
+func wrist_setup(yard:Node,axe:bool,hit:bool) -> void:
+	var c = yard.character
+	yard.keys.clear()
+	place(yard,false)
+	yard.quarry.restore()
+	yard.infected.recovery=9.
+	if not hit:
+		c.look_yaw = PI*1.52
+		c.look_pitch = 0.
+		yard.player.reset_at(Vector3(-5.4,.004,6.6),c.look_yaw)
+	elif axe:
+		c.look_yaw=PI+.39
+		c.look_pitch=-.46
+		yard.player.reset_at(yard.quarry.LOG_SITE+Basis(Vector3.UP,c.look_yaw).z*1.40,c.look_yaw)
+	else:
+		c.look_yaw=PI-.51
+		c.look_pitch=-.388
+	c.reset_pose()
+	yard._select_sample(0)
+	yard._select_sample(2 if axe else 1)
+	if axe:yard.command(KEY_F7)
+	await suite.practice(yard,32)
+	c.body.carry_pose.reset(c.held_item,false)
+	suite.check(yard.pick.mounted and yard.pick.axe==axe,"wrist study tool")
+	sound_ticks.clear()
+
+func wrists(yard:Node,cost:RefCounted,mode:String) -> void:
+	var c = yard.character
+	var p:Dictionary=yard.body.parts
+	var tool:MeshInstance3D=c.held_visual
+	var strokes:=0
+	var ticks:=0
+	cost.start_cost()
+	for third in [false,true]:
+		if third:yard.command(KEY_V)
+		for axe in [false,true]:
+			for hit in [false,true]:
+				await wrist_setup(yard,axe,hit)
+				if suite.failures:return
+				var peak:=Vector2.ZERO
+				var total:=0.
+				var slip:=0.
+				var path:=PackedVector3Array()
+				var prev:Vector3=p.ForearmL.position
+				var step:=0.
+				var length_error:=0.
+				for i in 114:
+					await suite.physics_frame
+					tick=i
+					cost.begin_tick()
+					if i==10:yard.strike_button(true)
+					if i==12:yard.strike_button(false)
+					yard._physics_process(DT)
+					c.present(1.,DT)
+					yard.animate_hands(DT)
+					cost.end_tick()
+					ticks+=1
+					var hand:Vector3=p.HandL.position
+					var elbow:Vector3=p.ForearmL.position
+					var top:Vector3=p.UpperArmL.position
+					var axis:Vector3=p.HandL.basis.y
+					var left:=rad_to_deg(axis.angle_to(hand-elbow))
+					var right:=rad_to_deg(p.HandR.basis.y.angle_to(p.HandR.position-p.ForearmR.position))
+					peak=peak.max(Vector2(left,right))
+					total+=left
+					length_error=maxf(length_error,maxf(absf(hand.distance_to(elbow)-.26),absf(elbow.distance_to(top)-.30)))
+					step=maxf(step,prev.distance_to(elbow))
+					prev=elbow
+					var seat:=tool.to_global(yard.pick.haft.seat)
+					slip=maxf(slip,seat.distance_to(p.HandL.to_global(yard.pick.LEFT_SOCKET)))
+					for point:Vector3 in [tool.global_position,tool.to_global(Vector3.UP),tool.to_global(Vector3.RIGHT),p.HandR.global_position,yard.view.get_camera_transform().origin]:
+						path.append(point)
+					if i%3==0:
+						await RenderingServer.frame_post_draw
+						cost.sample_draw()
+				strokes+=1
+				print("WRIST ",strokes," third=",third," axe=",axe," hit=",hit," peak=",peak," avg=",total/114.," slip=",slip," length=",length_error," elbow=",step," path=",hash(path)," sounds=",sound_ticks," resisted=",yard._motion.resisted)
+				suite.check(slip<.001 and length_error<.001,"seat and lengths")
+				if mode=="-ref":
+					if not hit and not third:suite.check(peak.x>(90. if axe else 63.),"reproduce original wrist fold")
+				else:
+					suite.check(peak.x<(61. if third else (69. if axe and not hit else 51.)),"support wrist peak")
+					suite.check(step<.06,"no elbow snap")
+				suite.check(yard._motion.resisted==hit and not yard._motion.active,"material stop and return")
+				if hit:suite.check(sound_ticks.has(49 if axe else 47),"sound at strike")
+	print("WRIST ticks=",ticks)
+	cost.log_cost("WRIST cost")
+	if mode=="":
+		yard.command(KEY_V)
+		await wrist_cost(yard,cost)
+
+# Time only the optical sample and two-hand fit. The full draw and reaction
+# measurements above run separately. Discard one warm cycle per variant.
+func wrist_cost(yard:Node,cost:RefCounted) -> void:
+	for axe in [false,true]:
+		await wrist_setup(yard,axe,false)
+		var pick=yard.pick
+		var haft=pick.haft
+		var support=pick.support
+		var shoulder:Vector3=yard.body.VIEW_SHOULDER
+		var half:=Vector3(.21,0.,0.)
+		var mark:=40 if axe else 38
+		var span:=90 if axe else 84
+		var saved:bool=haft.wrist_study
+		var baseline:=Vector3.ZERO
+		for pass_index in 7:
+			haft.wrist_study=pass_index==1 or pass_index==4 or pass_index==6
+			var sum:=Vector3.ZERO
+			var loops:=1 if pass_index<2 else 32
+			cost.start_cost()
+			cost.begin_tick()
+			for k in loops:
+				var response:int=pick.AIR if k%2 else (pick.WOOD if axe else pick.STONE)
+				for i in span:
+					var guide:Transform3D=haft.sample(haft.ready,i*DT,mark*DT,span*DT,response,support)
+					var top:=shoulder+half.rotated(Vector3.UP,haft.yaw)
+					var pair:Transform3D=support.fit_pair(guide,top,shoulder-half,.557)
+					sum+=pair.origin
+			cost.end_tick()
+			if pass_index<2:continue
+			if pass_index==2:baseline=sum
+			suite.check(sum.is_equal_approx(baseline),"same leading wrist in optical samples")
+			print("FIT axe=",axe," roll=",haft.wrist_study," n=",loops*span," cycles=",cost.cycles,
+				" us=",cost.elapsed," retained=",OS.get_static_memory_usage()-cost.mem,
+				" objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-cost.objects," peak=",OS.get_static_memory_peak_usage())
+		haft.wrist_study=saved
+
+func wrist_sheets(yard:Node,pick_only:=false) -> void:
+	var hands:=preload("handling_study.gd").new()
+	hands.suite=suite
+	hands.receipt=suite.receipt
+	var proof:=preload("haft_study.gd").new()
+	proof.suite=suite
+	for axe in [false,true]:
+		if pick_only and axe:break
+		await wrist_setup(yard,axe,true)
+		proof.check_grip(yard.body)
+		var marks:=[0,8,32,40 if axe else 38,54,76]
+		if pick_only:marks=[0,16,24,34,38,53,76]
+		sheet=Image.create_empty(1600,512*(1+marks.size()),false,Image.FORMAT_RGB8)
+		for row in marks.size():
+			if row==1:yard.request_tool_strike()
+			if row:await suite.practice(yard,marks[row]-marks[row-1])
+			await hands.hand_review(yard,true,true)
+			if not row:sheet.blit_rect(hands.sheet,Rect2i(0,0,1600,512),Vector2i.ZERO)
+			sheet.blit_rect(hands.sheet,Rect2i(0,512,1600,512),Vector2i(0,512+row*512))
+		suite.check(yard._motion.resisted,"material grip review")
+		if pick_only:save_paired_sheet("wide-grip.jpg" if yard.load_comparison else "diagonal-grip.jpg",1600)
+		else:save_paired_sheet("wrist-axe.jpg" if axe else "wrist-pick.jpg",832)
+		await suite.practice(yard,20)
+
+# Follow the lower socket in a separate review viewport. Mirror the live
+# transforms, both skinning quaternions and finger weights without resampling.
+func wrist_camera() -> Camera3D:
+	var studio:=SubViewport.new()
+	studio.size=Vector2i(720,480)
+	studio.world_3d=World3D.new()
+	studio.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	studio.msaa_3d=Viewport.MSAA_2X
+	suite.root.add_child(studio)
+	var env:=Environment.new()
+	env.background_mode=Environment.BG_COLOR
+	env.background_color=Color("202e39")
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color=Color("edf5ff")
+	env.ambient_light_energy=.58
+	studio.world_3d.environment=env
+	var camera:=Camera3D.new()
+	studio.add_child(camera)
+	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+	camera.size=.295
+	for i in 5:studio.add_child(MeshInstance3D.new())
+	for rim in [false,true]:
+		var light:=DirectionalLight3D.new()
+		camera.add_child(light)
+		light.rotation_degrees=Vector3(-25,125,0) if rim else Vector3(-38,-26,0)
+		light.light_energy=1.65 if rim else 1.24
+		light.light_color=Color("bfdffe") if rim else Color("fff3dc")
+	return camera
+
+func wrist_copy(yard:Node,camera:Camera3D,third:bool) -> void:
+	var p:Dictionary=yard.body.parts
+	var tool:MeshInstance3D=yard.character.held_visual
+	var basis:Basis=yard.player.global_basis if third else yard.view.global_basis
+	var seat:=tool.to_global(yard.pick.haft.seat)
+	var look:=seat+basis*Vector3(.0,-.021,.028)
+	var side:=Vector3(-.96,.68,-.46) if third else Vector3(-.41,.5,.75)
+	if not third and yard.pick.axe:side=Vector3(.32,.54,.91)
+	camera.look_at_from_position(look+basis*side,look,basis.y)
+	var sources:=[tool,p.HandL,p.HandR,p.UpperArmL,p.UpperArmR]
+	for k in sources.size():
+		var copy:MeshInstance3D=camera.get_parent().get_child(k+1)
+		var src:MeshInstance3D=sources[k]
+		if copy.mesh!=src.mesh:
+			copy.mesh=src.mesh
+			copy.material_override=src.material_override
+			for i in src.get_surface_override_material_count():
+				copy.set_surface_override_material(i,src.get_surface_override_material(i))
+		copy.global_transform=src.global_transform
+		for i in src.get_blend_shape_count():
+			copy.set_blend_shape_value(i,src.get_blend_shape_value(i))
+		if k:
+			for key in [&"joint_turn",&"joint_end",&"sleeve_root"]:
+				var v:Variant=src.get_instance_shader_parameter(key)
+				if v!=null:copy.set_instance_shader_parameter(key,v)
+
+func wrist_frame(view:SubViewport,index:int,after:bool,shot:int) -> void:
+	var img:=view.get_texture().get_image()
+	img.convert(Image.FORMAT_RGB8)
+	if not clip:
+		img.resize(300,200,Image.INTERPOLATE_LANCZOS)
+		sheet.blit_rect(img,Rect2i(0,0,300,200),Vector2i((shot%3*2+int(after))*300,shot/3*200))
+	elif not after:frames[index]=img.save_jpg_to_buffer(.955)
+	else:
+		var old:=Image.new()
+		suite.check(old.load_jpg_from_buffer(frames[index])==OK,"wrist reference frame")
+		var pair:=Image.create_empty(1440,480,false,Image.FORMAT_RGB8)
+		pair.blit_rect(old,Rect2i(0,0,720,480),Vector2i.ZERO)
+		pair.blit_rect(img,Rect2i(0,0,720,480),Vector2i(720,0))
+		pair.fill_rect(Rect2i(719,0,2,480),Color("14202b"))
+		frames[index]=pair.save_jpg_to_buffer(.94)
+
+var wrist_replay:=false
+func wrist_audio(wave:AudioStreamWAV,pitch:float) -> void:
+	axe_sound(wave,pitch)
+	if wrist_replay:
+		var saved:=tick
+		tick=(tick/720)*720+120+2*(tick%720)
+		axe_sound(wave,pitch)
+		tick=saved
+
+func wrist_movie(yard:Node,film:bool) -> void:
+	clip=film
+	var camera:=wrist_camera()
+	var studio:SubViewport=camera.get_parent()
+	if clip:
+		frames.resize(720)
+		pcm.resize(720*1600)
+	else:sheet=Image.create_empty(1800,1600,false,Image.FORMAT_RGB8)
+	make_caption()
+	var eye:=caption
+	make_caption()
+	caption.reparent(studio,false)
+	for label in [eye,caption]:label.add_theme_font_size_override("font_size",19)
+	for lane in 3:
+		var third:=lane==2
+		if third:yard.command(KEY_V)
+		for axe in [false,true]:
+			var base:=360 if axe else 0
+			var name:="Axe" if axe else "Pickaxe"
+			var material:="wood" if axe else "stone"
+			var paths:=PackedVector3Array()
+			for after in [false,true]:
+				yard.wrist_study=after
+				await wrist_setup(yard,axe,lane!=1)
+				if suite.failures:break
+				suite.check(yard.pick.haft.wrist_study==after and yard.pick.full_body==third,"paired grip selector")
+				var prefix:=("AFTER" if after else "BEFORE")+"    /    "+name
+				for label in [eye,caption]:
+					label.get_theme_stylebox("normal").border_color=Color("73debc") if after else Color("ffbe7b")
+				eye.text=prefix+" on "+material+"    /    1×"
+				caption.text=prefix+"    /    "+(["Contact    /    ½×","Miss    /    ½×","Third person    /    1×"][lane])
+				wrist_replay=lane==0
+				if after and clip:yard.quarry.cue.connect(wrist_audio)
+				var max_error:=0.
+				var marks:=[8,42 if axe else 37,49 if axe else 47] if lane==0 else [42,56 if axe else 51,76]
+				if third:marks=[8,35,51]
+				for i in 120:
+					await suite.physics_frame
+					tick=2*base+[i,360+2*i,600+i][lane]
+					if i==10:yard.strike_button(true)
+					if i==12:yard.strike_button(false)
+					yard._physics_process(DT)
+					yard.character.present(1.,DT)
+					yard.animate_hands(DT)
+					var tr:Transform3D=yard.character.held_visual.global_transform
+					for j in 3:
+						var point:Vector3=tr.basis[j] if j<2 else tr.origin
+						if not after:paths.append(point)
+						else:max_error=maxf(max_error,paths[i*3+j].distance_to(point))
+					var at:=marks.find(i)
+					if not clip and at<0:continue
+					if clip and third and i%2:continue
+					wrist_copy(yard,camera,third)
+					await RenderingServer.frame_post_draw
+					var row:=int(axe)*12+lane*3+at
+					if lane==0 and (not clip or i%2==0):
+						wrist_frame(suite.stage,base+(i>>1),after,row)
+					var index:int=base+[60+i,180+i,300+(i>>1)][lane]
+					wrist_frame(studio,index,after,row+3)
+				if after and clip:yard.quarry.cue.disconnect(wrist_audio)
+				print("WRIST take=",lane," axe=",axe," after=",after," path error=",max_error," sound=",sound_ticks)
+				suite.check(max_error<.00002 and yard._motion.resisted==(lane!=1),"same swing and response")
+				if suite.failures:break
+			if suite.failures:break
+		if suite.failures:break
+	eye.queue_free()
+	studio.queue_free()
+	if suite.failures:return
+	if clip:
+		print("WRIST cues=",cues," peak=",peak_audio)
+		suite.check(cues==14 and peak_audio>1000 and peak_audio<32767,"wrist audio and impacts")
+		suite.encode(frames,true,pcm)
+	else:save_paired_sheet("wrist-preview.jpg",680)
+
 func axe_sound(wave:AudioStreamWAV,pitch:float) -> void:
 	# The generated timber split is 48 kHz. Match the 24 kHz voice track.
 	mix(wave,pitch*wave.mix_rate/24000.)
@@ -429,7 +984,7 @@ func axe_framing(yard:Node) -> void:
 		sheet.blit_rect(img,Rect2i(0,0,360,240),Vector2i((n%3)*360,(n/3)*240))
 	print("AXE lift outside=",outside)
 	suite.check(not outside,"lower hand stays on screen")
-	save_axe_sheet("axe-lift.jpg",304)
+	save_paired_sheet("axe-lift.jpg",304)
 
 func axe_grips(yard:Node) -> void:
 	var proof=preload("handling_study.gd").new()
@@ -452,7 +1007,7 @@ func axe_grips(yard:Node) -> void:
 		if not row:sheet.blit_rect(proof.sheet,Rect2i(0,0,1600,512),Vector2i.ZERO)
 		sheet.blit_rect(proof.sheet,Rect2i(0,512,1600,512),Vector2i(0,512+row*512))
 	suite.check(yard.quarry.timber==30,"grip check reached wood")
-	save_axe_sheet("axe-grip.jpg")
+	save_paired_sheet("axe-grip.jpg")
 
 func axe_guards(yard:Node,cost:RefCounted) -> void:
 	var c=yard.character
@@ -617,7 +1172,7 @@ func axe_comparison(yard:Node,cost:RefCounted,mode:String) -> void:
 				if i%4==0 or shot>=0 or (clip and i%2==0):
 					await RenderingServer.frame_post_draw
 					if i%4==0:cost.sample_draw()
-					if shot>=0 or (clip and i%2==0):axe_frame(third,lane,shot)
+					if shot>=0 or (clip and i%2==0):paired_frame(third,lane,shot)
 			print("AXE third=",third," lane=",lane," mounted=",pick.mounted," ticks=",marks," slip=",slip," arm=",arm," drift=",drift," seam=",spine," face=",face," at=",closest," y=",Vector2(floor_y,top)," error=",error)
 			if not lane:
 				print("AXE travel mm ",travel)
@@ -642,31 +1197,7 @@ func axe_comparison(yard:Node,cost:RefCounted,mode:String) -> void:
 	if clip:
 		suite.check(cues==16 and peak_audio<32767 and voice_check.peak<32767.,"cuts, splits, hits and withdrawal without clipping")
 		if not suite.failures:suite.encode(frames,true,pcm)
-	if review:save_axe_sheet("axe-views.jpg")
-
-func axe_frame(third:bool,lane:int,shot:int) -> void:
-	var img:Image=suite.stage.get_texture().get_image()
-	img.convert(Image.FORMAT_RGB8)
-	if review:
-		img.resize(360,240,Image.INTERPOLATE_LANCZOS)
-		sheet.blit_rect(img,Rect2i(0,0,360,240),Vector2i(shot*360,(lane*2+int(third))*240))
-	elif not third:frames.append(img.save_jpg_to_buffer(.94))
-	else:
-		var n:=tick>>1
-		var other:=Image.new()
-		suite.check(other.load_jpg_from_buffer(frames[n])==OK,"eye frame")
-		var pair:=Image.create_empty(1440,480,false,Image.FORMAT_RGB8)
-		pair.blit_rect(other,Rect2i(0,0,720,480),Vector2i.ZERO)
-		pair.blit_rect(img,Rect2i(0,0,720,480),Vector2i(720,0))
-		frames[n]=pair.save_jpg_to_buffer(.94)
-
-func save_axe_sheet(name:String,limit:=840) -> void:
-	var data:=sheet.save_jpg_to_buffer(.92)
-	if data.size()>limit*1024:data=sheet.save_jpg_to_buffer(.84)
-	suite.check(data.size()>0 and data.size()<=limit*1024,"axe view budget")
-	if data.size()>0 and data.size()<=limit*1024:
-		var out:=FileAccess.open(suite.receipt.path_join(name),FileAccess.WRITE)
-		suite.check(out!=null and out.store_buffer(data),"save axe views")
+	if review:save_paired_sheet("axe-views.jpg")
 
 func body_comparison(yard:Node,cost:RefCounted,mode:String) -> void:
 	var baseline := mode=="-base"
@@ -1031,7 +1562,7 @@ func crouched_tools(yard:Node,cost:RefCounted) -> void:
 	for s in vest.mesh.get_surface_count():
 		points.append_array(vest.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX])
 	print("CROUCH torso=",vest.mesh.get_aabb()," belt=",belt.mesh.get_aabb()," vertices=",points.size(),
-			" near=",yard.view.near," fov=",yard.view.fov)
+			" near=",yard.view.near," fov=",yard.view.fov," rig=",yard.rig_enabled)
 	var outside := Camera3D.new()
 	if review:
 		sheet = Image.create_empty(1320,1100,false,Image.FORMAT_RGB8)
@@ -1185,6 +1716,7 @@ func surfaces_test(yard:Node,cost:RefCounted,legacy:bool) -> void:
 	var proof = preload("handling_study.gd").new()
 	proof.suite = suite
 	proof.receipt = suite.receipt
+	suite.check(proof.world_limits(yard,cost),"world targeting")
 	if suite.failures:return
 	review = "--civilian-surfaces-sheet" in suite.args
 	var check_feedback:bool = review or "--civilian-surfaces-hands-contact" in suite.args

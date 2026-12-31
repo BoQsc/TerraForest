@@ -8,6 +8,43 @@ GPU and memory comparisons below still need follow-up before promotion.
 The linked local reports are retained playtest evidence. Run the checks
 below to generate fresh reports in another checkout.
 
+## Wide grip pickaxe
+
+For the [paired grip study](../../../issues/h01-world-controls/README.md#wide-grip-pickaxe)
+start `res://addons/addon_character_calibration/yard.tscn` with
+`-- --zombie-a --grounded-voice --pick-grip --single-pass-arms`.
+The yard starts paused at the stone with B Grounded and Wide Grip.
+Click to resume. Hold left click for repeat swings. Release and use
+**F10** between swings to compare Wide Grip with the previous Diagonal
+on slot 1. **V** switches view, **Ctrl** crouches and **T** faces A.
+The separate Diagonal preset still compares against Original.
+
+## Diagonal pickaxe
+
+For the optional [swing comparison](../../../issues/h01-world-controls/README.md#diagonal-pickaxe)
+start `res://addons/addon_character_calibration/yard.tscn` with
+`-- --zombie-a --grounded-voice --diagonal-pick --single-pass-arms`.
+The yard starts paused at the stone with B Grounded, the sliding
+grip and Diagonal selected. Click to resume. Press **F10** between
+strokes to alternate Diagonal and Original. **V** switches view,
+**Ctrl** crouches and **T** faces Zombie A. Hold left click to repeat.
+The comparison belongs to the standalone pickaxe on slot 1.
+
+## Two-handed shovel
+
+Use the standalone yard with
+`-- --zombie-a --grounded-voice --shovel-study --single-pass-arms`.
+The paused B Grounded preset faces the soil patch. The lab centres the
+shovel blade on the shaft while equipped. Click to resume.
+Aim at soil and hold left click to repeat a scoop. Aim at Zombie A
+for a thrust. Ctrl crouches, V changes view and T resets the encounter
+and replenishes the soil. With the sliding grip enabled, slot 5 returns
+to the shovel. The material or actor under the aim line at contact
+decides the result. Steering a thrust onto soil before contact picks
+up a load and completes the scoop, including on held repeats. A miss
+carries through. The soil is a lab fixture and does not write terrain
+or inventory changes.
+
 ## Two-handed axe
 
 Start the standalone yard with
@@ -17,6 +54,11 @@ stance. Click to resume. Hold the left mouse button for two cuts or
 tap for one. Hold Ctrl for a low chop and aim at the lower half of the
 post. Switch views with V between strokes. T resets the samples and
 faces Zombie A. F7 swaps the long axe and the one-handed hatchet.
+
+For the experimental [supporting hand](../../../issues/h01-world-controls/README.md#two-handed-grips)
+append `--wrist-study` to that command. Use **1** to equip the pickaxe.
+Omit the extra switch to replay the original grips. Both trials use
+the same tool paths, hit timing, sounds and material responses.
 
 The [axe trial](../../../issues/h01-world-controls/README.md#two-handed-axe)
 keeps the existing axe model, grip meshes and feedback. The right hand
@@ -301,6 +343,12 @@ A shove still gives a palm thud without blood. Normal tool strikes
 slow briefly on a hit. B keeps its dedicated
 hatchet stroke, blade film and pull-out sound. Every handling style
 uses the F5 voice choice. The bucket, pointing and supplies are unchanged.
+
+For world play, use **Esc → Player → Longer melee reach (+24 cm)**.
+The session starts with this comparison off. It extends world combat
+from 1.65 to 1.89 m for fists and from 3.50 to 3.74 m for melee tools.
+Digging, harvesting and repairs keep their former ranges. The world
+continues to use its own zombies, impact particles and Stillwood sounds.
 
 ### One-handed hatchet
 

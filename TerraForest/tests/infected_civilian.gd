@@ -688,16 +688,34 @@ func encode(frames:Array[PackedByteArray], encounter:=false, pcm:=PackedByteArra
 	if "--civilian-surfaces-axe-film" in args:
 		hatchet = true
 		mode = "--axe"
+	if "--civilian-surfaces-axe-spade-film" in args:
+		hatchet = true
+		mode = "--shovel"
+	if "--civilian-surfaces-axe-wrist-film" in args:
+		hatchet = true
+		mode = "--wrist"
+	if "--civilian-surfaces-axe-wrist-diagonal-film" in args:
+		hatchet = true
+		mode = "--diagonal"
+	if "--civilian-surfaces-axe-wrist-diagonal-load-film" in args:
+		hatchet = true
+		mode = "--pick-grip"
+	if "--civilian-surfaces-axe-wrist-diagonal-load-angle" in args:
+		hatchet = true
+		mode = "--pick-angle"
 	var arcs := "--civilian-arc-film" in args
 	var rack := "--civilian-arc-tools" in args
 	if arcs or rack:
 		hatchet = true
 		mode = "--arcs" if arcs else "--rack"
 	var expected := 180 if contact or short_chop else (540 if handling else (360 if encounter else 270))
-	if mode=="--axe":expected = 420
+	if mode in ["--axe","--shovel","--diagonal"]:expected = 420
+	if mode=="--pick-angle":expected = 150
+	if mode=="--pick-grip":expected = 960
+	if mode=="--wrist":expected = 720
 	if detail:expected = 72
 	if arcs or stances:expected = 540
-	check(frames.size()==expected and (not (contact or hatchet) or pcm.size()==expected*1600),"motion frame count")
+	check(frames.size()==expected and (not (contact or hatchet) or pcm.size()==expected*(800 if mode in ["--pick-angle","--pick-grip"] else 1600)),"motion frame count")
 	if failures:return
 	var encoder := OS.execute_with_pipe("py.exe",PackedStringArray(["-3","-B",script,mode]))
 	check(not encoder.is_empty(),"motion encoder")
@@ -723,6 +741,11 @@ func encode(frames:Array[PackedByteArray], encounter:=false, pcm:=PackedByteArra
 	if mode=="--flow":cap = 768
 	if mode=="--body":cap = 3008
 	if mode=="--axe":cap = 3520
+	if mode=="--shovel":cap = 2420
+	if mode=="--pick-angle":cap = 1050
+	if mode=="--pick-grip":cap = 6000
+	if mode=="--diagonal":cap = 3100
+	if mode=="--wrist":cap = 5184
 	if detail:cap = 152
 	if arcs or rack:cap = 4224 if arcs else 3328
 	if stances:cap = 2160
@@ -755,6 +778,11 @@ func encode(frames:Array[PackedByteArray], encounter:=false, pcm:=PackedByteArra
 	if stances:name = "crouch-poses.mp4"
 	if mode=="--body":name = "pick-views.mp4"
 	if mode=="--axe":name = "axe-views.mp4"
+	if mode=="--shovel":name = "shovel.mp4"
+	if mode=="--pick-angle":name = "pickaxe-follow-through.mp4"
+	if mode=="--pick-grip":name = "pickaxe-wide-grip.mp4"
+	if mode=="--diagonal":name = "pickaxe-diagonal.mp4"
+	if mode=="--wrist":name = "two-handed-grips.mp4"
 	var out := FileAccess.open(receipt.path_join(name),FileAccess.WRITE)
 	check(out != null and out.store_buffer(video),"write video")
 	print("MOTION frames=",frames.size()," bytes=",size)
@@ -861,6 +889,8 @@ func yard_run(turns:=false,limbs:=false,forces:=false,closeup:=false,weight:=fal
 	var yard = load(LAB+"yard.tscn").instantiate()
 	if not pick_views.is_empty():
 		var axe_trial := pick_views.begins_with("--civilian-surfaces-axe")
+		yard.shovel_study = pick_views.begins_with("--civilian-surfaces-axe-spade") and not pick_views.ends_with("-ref")
+		yard.wrist_study = yard.shovel_study or pick_views.begins_with("--civilian-surfaces-axe-wrist") and (not pick_views.ends_with("-ref") or pick_views.ends_with("-load-ref"))
 		yard.axe_study = axe_trial and not pick_views.ends_with("-base")
 		var hands_trial := pick_views.begins_with("--civilian-surfaces-hands")
 		yard.steady_hands = axe_trial or (hands_trial and not pick_views.ends_with("-base"))

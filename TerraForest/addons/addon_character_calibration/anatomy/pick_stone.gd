@@ -54,6 +54,8 @@ var rush := false
 var tug := false
 var warm := 0
 
+var soil:Node3D
+
 func _ready() -> void:
 	position = SITE
 	var source := Woodland.build(0,false)
@@ -161,6 +163,7 @@ func _make_post() -> void:
 	sparks.visible_instance_count = 0
 
 func restore() -> void:
+	if soil:soil.reset()
 	if post:
 		sounds[SPLIT].stop()
 		durability.forget("timber")
@@ -183,9 +186,16 @@ func restore() -> void:
 func probe(start:Vector3,aim:Vector3,item:int) -> Dictionary:
 	work_ray.from = start
 	work_ray.to = start+aim*Attack.work_reach(item)
-	return get_world_3d().direct_space_state.intersect_ray(work_ray)
+	var hit:=get_world_3d().direct_space_state.intersect_ray(work_ray)
+	if soil and item==5:
+		var limit:float=Attack.work_reach(item) if hit.is_empty() else start.distance_to(hit.position)
+		var patch:Dictionary=soil.probe(start,aim,limit)
+		if not patch.is_empty():return patch
+	return hit
 
 func contact(yard:Node,hit:Dictionary,item:int) -> int:
+	if soil and hit.collider==soil and item==5:
+		return yard.Contact.SOIL if soil.dig(hit.position) else yard.Contact.AIR
 	var wood:bool = post!=null and hit.collider==post
 	if not wood and hit.collider!=solid:return yard.Contact.AIR
 	if not (timber if wood else remaining):return yard.Contact.AIR
@@ -262,6 +272,7 @@ func _scatter() -> void:
 		fragments.set_instance_transform(i,Transform3D(Basis(axis,age*(13.+i)).scaled(Vector3.ONE*size),at))
 
 func advance(pick:RefCounted,dt:float) -> void:
+	if soil:soil.advance(pick,dt)
 	# Stage samples outside contact. Even the shortest tool has its impact
 	# ready on tick six. Preserve the existing pick swish, ring and split.
 	if warm<sounds.size():

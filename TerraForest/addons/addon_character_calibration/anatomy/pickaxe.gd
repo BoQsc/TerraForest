@@ -25,6 +25,32 @@ class ButtGrip extends RefCounted:
 	var follow := false
 	var spread := 0.
 	var offset:Transform3D
+	# Start from the old two-arm reach solution. Only the supporting hand
+	# moves around the wood. Never feed its new reach back into the swing.
+	var rolling := false
+	var diagonal := false
+	var loaded_pick := false
+	var roll := 0.
+	var along:Vector3
+	func roll_on_shaft(hand:Transform3D,axis:Vector3,shoulder:Vector3,limit:float) -> Transform3D:
+		var radius := hand.basis*LEFT_SOCKET
+		var pivot := hand.origin+radius
+		var turn := Basis(axis,roll)
+		if (pivot-turn*radius).distance_squared_to(shoulder)>limit*limit:
+			# The wrist traces a circle normal to the shaft. Intersect it
+			# with the sphere of reachable positions before the arm solve.
+			var arm := pivot-shoulder
+			var out := radius.slide(axis)
+			var centre := arm.slide(axis)
+			var scale := 2.*out.length()*centre.length()
+			if scale<.000001:return hand
+			var bound := (arm.length_squared()+radius.length_squared()-limit*limit-2.*arm.dot(axis)*radius.dot(axis))/scale
+			var arc := acos(clampf(bound,-1.,1.))
+			var mid := out.signed_angle_to(centre,axis)
+			turn = Basis(axis,clampf(roll,mid-arc,mid+arc))
+		hand.basis = turn*hand.basis
+		hand.origin = pivot-hand.basis*LEFT_SOCKET
+		return hand
 	func elbow(_side:float) -> Vector3:
 		return right
 	# Find the nearest common reach limit along the sight line. Neither
@@ -41,6 +67,13 @@ class ButtGrip extends RefCounted:
 				pole.x -= spread*1.83
 				right.x += spread*1.27
 		guide.origin.z += maxf(0.,maxf(_shortfall(guide.origin-r,reach),_shortfall(rear-l,reach)))
+		if rolling:
+			second = roll_on_shaft(guide*offset,guide.basis*along,l,reach)
+			# Keep the bend plane clear of the shoulder-to-wrist axis
+			# when the lower grip passes beside the lens.
+			if loaded_pick:pole = Vector3(.10,-1.12,.34)-second.basis.y
+			else:pole = (Vector3(.42,-.02,.88) if diagonal else Vector3(.18,-.46,0.))-second.basis.y
+			offset = guide.affine_inverse()*second
 		return guide
 	func _shortfall(v:Vector3,reach:float) -> float:
 		return -v.z-sqrt(maxf(0.,reach*reach-v.x*v.x-v.y*v.y))
@@ -60,6 +93,7 @@ var motion:RefCounted
 var arc:RefCounted
 var haft:RefCounted
 var axe := false
+var shovel := false
 var _saved:Mesh
 var _axe_mesh:Mesh
 var left:Mesh
@@ -141,7 +175,7 @@ func release(c:Node) -> void:
 	if haft:haft.release()
 	if c.study_hands.rest.left==left:c.study_hands.rest.left = _open
 	if c.body.parts.HandL.mesh==left:c.body.parts.HandL.mesh = _open
-	if c.held_item==(2 if axe else 1):
+	if c.held_item==(5 if shovel else (2 if axe else 1)):
 		c.held_visual.transform = _attachment
 		if axe:c.held_visual.mesh = _saved
 	_saved = null
@@ -153,7 +187,10 @@ func release(c:Node) -> void:
 
 func begin(c:Node) -> void:
 	if not mounted:return
-	if axe and haft and haft.chop:
+	if shovel:
+		motion.contact = (36. if haft.digging else 23.)/60.
+		motion.duration = motion.contact+haft.SCOOP_RECOVERY if haft.digging else 66./60.
+	elif axe and haft and haft.chop:
 		motion.contact = 40./60.
 		motion.duration = 90./60.
 	elif axe:
@@ -234,7 +271,16 @@ func pose_third(rig:Node3D,pitch:float) -> void:
 	var carry := gather*(1.-withdraw)
 	var effort:float = low*(1.-rig.stride if not rig.on_steps else 0.)
 	var chop:bool = haft.chop
-	if chop:
+	var toss := 0.
+	if shovel:
+		load = smoothstep(.02,.49,wind)*(1.-smoothstep(.48,.98,wind))
+		lean = smoothstep(.42,1.,wind)*(1.-smoothstep(.12,.53 if haft.digging else .77,after))
+		if response==Contact.SOIL:
+			toss = smoothstep(.26,.65,after)*(1.-smoothstep(.68,1.,after))
+		raise = load+.66*toss
+		carry = load+lean+toss
+		effort = clampf(1.-rig.stride,0.,1.) if not rig.on_steps else 0.
+	elif chop:
 		gather = smoothstep(.015,.55,wind)
 		drive = haft.axe_drive(wind)
 		raise = gather*(1.-smoothstep(.495,.945,wind))
@@ -242,13 +288,29 @@ func pose_third(rig:Node3D,pitch:float) -> void:
 		lean = smoothstep(.484,1.,wind)*(1.-smoothstep(.135,.82,after))
 		carry = gather*(1.-smoothstep(.21,.98,after))
 		effort = clampf(1.-rig.stride,0.,1.) if not rig.on_steps else 0.
+	elif haft.diagonal:
+		if haft.loaded_pick:
+			# Hips turn before the drop. Keep the boots planted as the
+			# knees absorb the stop, then straighten during extraction.
+			load = smoothstep(0.,.405,wind)*(1.-smoothstep(.398,.836,wind))
+			raise = smoothstep(.022,.46,wind)*(1.-smoothstep(.443,.895,wind))
+			lean = smoothstep(.426,1.045,wind)*(1.-smoothstep(.17,.79,after))
+			carry = load+lean
+		effort = clampf(1.-rig.stride,0.,1.) if not rig.on_steps else 0.
 	# Rise onto the rear leg, transfer over the front boot, then unload.
 	# The gait supplies both contacts. No foot, camera or capsule translation.
 	if effort>0. and carry>0.:
-		if chop:
+		if shovel:
+			hip+=effort*Vector3(.053*raise-.037*lean,lerpf(-.024,.046,low)*load-lerpf(.109 if haft.digging else .047,.034,low)*lean+.038*toss,.05*raise-.089*lean)
+		elif chop:
 			# Sink into the rear leg in a standing wind-up. A low cutter
 			# rises from the squat to make room for the returning haft.
 			hip+=effort*Vector3(.048*load-.061*lean,lerpf(-.034,.072,low)*load-.054*lean,.043*load-.078*lean)
+		elif haft.loaded_pick:
+			var settle := sin(PI*smoothstep(0.,.208,after))
+			hip+=effort*Vector3(.059*load-.064*lean,lerpf(-.037,.059,low)*load-lerpf(.074,.042,low)*lean-.015*settle,.064*load-.127*lean)
+		elif haft.diagonal:
+			hip+=effort*Vector3(.056*load-.048*lean,lerpf(-.034,.062,low)*load-.05*lean,.057*load-.101*lean)
 		else:hip+=effort*Vector3(.048*load-.043*lean,.091*load-.046*lean,.052*load-.138*lean)
 		p.Pelvis.position=hip
 		torso.position=hip
@@ -264,9 +326,17 @@ func pose_third(rig:Node3D,pitch:float) -> void:
 			rig.bone("Shin"+tag,knee,boot)
 	var dip := (.44+.09*smoothstep(.32,.54,-pitch))*lean-.28*load
 	var yaw := -.37*raise+.42*lean
-	if chop:
+	if shovel:
+		dip = ((.66-.48*low) if haft.digging else (.22-.09*low))*lean-.075*load-.09*toss
+		yaw = -.33*load-.21*lean-.48*toss
+	elif chop:
 		dip = (.29-.096*low+.23*smoothstep(.03,.61,-pitch))*lean-.12*load
 		yaw = -.61*raise+.55*lean
+	elif haft.loaded_pick:
+		yaw = -.11-.43*raise+.58*lean
+		dip = (.416+.092*smoothstep(.29,.57,-pitch))*lean-.177*load
+	elif haft.diagonal:
+		yaw = -.57*raise+.44*lean
 	torso.basis=Basis(Vector3.RIGHT,-dip)*torso.basis*Basis(Vector3.UP,yaw)*Basis(Vector3.BACK,.065*raise-.04*lean)
 	var centre := hip+torso.basis.y*(Scale.SHOULDER-Scale.HIP)
 	var half := torso.basis.x*(Scale.SPAN*.5)
@@ -276,10 +346,22 @@ func pose_third(rig:Node3D,pitch:float) -> void:
 	p.Neck.transform=Transform3D(Body.frame(neck),centre)
 
 	var shaft:Transform3D
-	if chop:shaft = _axe_shaft(centre,pitch,low,gather,drive,wind,after)
+	if shovel:shaft = haft.body_shaft(centre,pitch,low,wind,after,strike_goal,response)
+	elif chop:shaft = _axe_shaft(centre,pitch,low,gather,drive,wind,after)
 	else:shaft = _pick_shaft(centre,pitch,low,gather,drive,wind,after,withdraw)
 	var right:Transform3D = haft.sample(haft.ready,t,hit,end,response,support,shaft)
 	var left_pose:Transform3D = right*support.offset
+	# Let the supporting wrist turn around the wood before applying the
+	# shared reach limit. Keep the elbow below the shoulder as the body turns.
+	var pole := Vector3(-.26,-1.,.18)
+	if haft.diagonal:
+		var pivot := shaft.origin
+		var axis := shaft.basis.y
+		var shoulder := centre-half
+		var fore := pivot-Body.hinge(shoulder,pivot,pole,Scale.ARM,Scale.FOREARM+.05)
+		var turn := left_pose.basis.y.slide(axis).signed_angle_to(fore.slide(axis),axis)
+		left_pose.basis=Basis(axis,turn)*left_pose.basis
+		left_pose.origin=pivot-left_pose.basis*LEFT_SOCKET
 	# Move the entire tool to the intersection of both arms' reach.
 	# Clamping the wrists separately would pull the palms off the haft.
 	const LIMIT := Scale.ARM+Scale.FOREARM-.002
@@ -292,8 +374,57 @@ func pose_third(rig:Node3D,pitch:float) -> void:
 		if r.length_squared()<=LIMIT*LIMIT and l.length_squared()<=LIMIT*LIMIT:break
 	right.origin+=correction
 	left_pose.origin+=correction
-	_grasp(rig,"R",centre+half,right,Vector3(.95,-.85,.56))
-	_grasp(rig,"L",centre-half,left_pose,Vector3(-.86,-1.,.51))
+	var rear := Vector3(.42,-.57,.82)-right.basis.y*1.17 if shovel else Vector3(.95,-.85,.56)
+	if haft.diagonal:rear-=right.basis.y*.7
+	_grasp(rig,"R",centre+half,right,rear)
+	var elbow := Vector3(-.86,-1.,.51)
+	if haft.diagonal:elbow=pole
+	elif support.rolling:
+		left_pose = support.roll_on_shaft(left_pose,shaft.basis.y,centre-half,LIMIT)
+		elbow = Vector3(-.82,-.7,.3)-left_pose.basis.y*.46
+	_grasp(rig,"L",centre-half,left_pose,elbow)
+
+func _diagonal_shaft(centre:Vector3,aim:Vector3,wind:float,after:float,tip:Vector3) -> Transform3D:
+	var rest := Transform3D(haft.pick_plane(.98,.66),centre+Vector3(.028,-.295,-.312))
+	if haft.loaded_pick:rest=Transform3D(haft.pick_plane(.966,.824),centre+Vector3(-.096,-.338,-.257))
+	if wind<=0.:return rest
+	var raised := Transform3D(haft.pick_plane(2.12,.717),centre+Vector3(.079,.193,-.271))
+	if haft.loaded_pick:raised=Transform3D(haft.pick_plane(2.17,.659),centre+Vector3(.041,.15,-.289))
+	var sight := atan2(aim.y-centre.y,maxf(.16,centre.z-aim.z))
+	# On a high target, raise the head relative to the grip so the
+	# drive wrist can stay below the forearm through the rebound.
+	var angle := clampf(sight+.57+.30*smoothstep(-.17,.14,sight),-.41,1.08)
+	var stop := Transform3D(haft.pick_plane(angle,.64),Vector3.ZERO)
+	stop.origin=aim-stop.basis*tip
+	if haft.loaded_pick and wind<1.:
+		var up := smoothstep(.024,.493,wind)
+		var pull := smoothstep(.413,1.115,wind)/smoothstep(.413,1.115,1.)
+		var knob := rest.origin.lerp(raised.origin,up).lerp(stop.origin,pull)
+		knob+=Vector3(.072,-.037,-.046)*sin(PI*up)+Vector3(.048,.026,-.035)*sin(PI*pull)
+		var basis := rest.basis.slerp(raised.basis,smoothstep(.062,.534,wind))
+		return Transform3D(basis.slerp(stop.basis,haft.loaded_drive(wind)),knob)
+	if wind<1.:
+		var up := smoothstep(0.,.59,wind)
+		var pull := smoothstep(.45,1.10,wind)/smoothstep(.45,1.10,1.)
+		var x := maxf(0.,(wind-.54)/.46)
+		var knob := rest.origin.lerp(raised.origin,up).lerp(stop.origin,pull)
+		knob+=Vector3(.084,-.02,-.058)*sin(PI*up)+Vector3(.04,.023,-.026)*sin(PI*pull)
+		var basis := rest.basis.slerp(raised.basis,smoothstep(.04,.65,wind))
+		return Transform3D(basis.slerp(stop.basis,x*x*(.62+.38*x)),knob)
+	var pose := stop
+	if response==AIR:
+		var coast := 1.-pow(1.-minf(1.,after/.267),2.30)
+		pose.basis=haft.pick_plane(angle-.84*coast,.64)
+		pose.origin+=Vector3(-.16,-.121,.11)*coast
+	else:
+		var ring := sin(47.*after)*exp(-14.*after)
+		var lift := smoothstep(.037,.37,after)
+		pose.basis=haft.pick_plane(angle+.21*lift+.052*ring,.64)
+		pose.origin+=Vector3(.053,.038,.127)*lift
+	var back := smoothstep(.206,.97,after)
+	pose=pose.interpolate_with(rest,back)
+	pose.origin+=Vector3(-.065,-.142,.063)*sin(PI*back)
+	return pose
 
 func _pick_shaft(centre:Vector3,pitch:float,low:float,gather:float,drive:float,wind:float,after:float,withdraw:float) -> Transform3D:
 	var ready := centre+Vector3(-.084,-.244,-.34)
@@ -305,9 +436,10 @@ func _pick_shaft(centre:Vector3,pitch:float,low:float,gather:float,drive:float,w
 	aim.z=minf(-1.145,aim.z)
 	aim.y=maxf(.27,aim.y)
 	if strike_goal!=Vector3.ZERO:aim=strike_goal
+	var tip:Vector3 = (TIP-Vector3(-.012,haft.low,0.))*SCALE
+	if haft.diagonal:return _diagonal_shaft(centre,aim,wind,after,tip)
 	var goal := clampf(atan2(aim.y-centre.y,maxf(.16,centre.z-aim.z))+.39,-.75,.89)
 	var strike := _axes(goal,.025)
-	var tip:Vector3 = (TIP-Vector3(-.012,haft.low,0.))*SCALE
 	var seat := ready.lerp(raised,gather)
 	seat.x+=.112*sin(PI*gather)
 	seat=seat.lerp(aim-strike*tip,smoothstep(.57,1.,wind))
@@ -403,7 +535,7 @@ func wrist(_base:Transform3D,beat:float,centre:Vector3,offset:Vector3) -> Transf
 	# withdrawal from wood cannot trigger a flesh cue or blood.
 	var resistance := (FLESH if axe else STONE) if response==WOOD else response
 	if haft:
-		if haft.chop:resistance = response
+		if haft.chop or shovel:resistance = response
 		var hand:Transform3D = haft.sample(target,_clock if _swing else 0.,motion.contact if _swing else CONTACT,
 				motion.duration if _swing else FINISH,resistance,support)
 		var spin := Basis(Vector3.UP,haft.yaw)

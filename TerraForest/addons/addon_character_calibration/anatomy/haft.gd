@@ -14,7 +14,10 @@ var axe := false
 var lap_clearance := 0.
 var previous := false
 var drive_pick := false
+var diagonal := false
+var loaded_pick := false
 var chop := false
+var wrist_study := false
 var quick := false
 var tool:MeshInstance3D
 var right:MeshInstance3D
@@ -78,6 +81,22 @@ func mount(c:Node,cut:bool,tip:Vector3) -> void:
 		strike = Stroke.shaft(Vector3.ZERO,Vector3(.358,.469,-.807),Vector3(-.69,-.61,-.58))
 		through = Stroke.shaft(Vector3(-.143,-.262,-.284),Vector3(-.35,-.145,-.928),Vector3(-.7,-.71,.32))
 		free = Stroke.shaft(Vector3(-.049,-.229,-.245),Vector3(.652,.135,-.73),Vector3(-.35,-.4,-.78))
+	if diagonal:
+		ready = Stroke.shaft(Vector3(.015,-.172,-.288),Vector3(.51,.647,-.566),Vector3(-.19,-.36,-1.))
+		load_pose = Transform3D(pick_plane(2.26,.714),Vector3(-.086,.046,-.196))
+		strike.basis = pick_plane(.72,.69)*Basis(Vector3.UP,.36)
+		through = Transform3D(pick_plane(-.19,.69)*Basis(Vector3.UP,.36),Vector3(-.258,-.17,-.287))
+		free = Stroke.shaft(Vector3(-.066,-.281,-.236),Vector3(.47,.077,-.89),Vector3(-.57,-.72,-.34))
+	if loaded_pick:
+		# Carry the head with the high hand. Leave the left heel on the
+		# flare throughout, including while the other hand comes back up.
+		home = -.136
+		high = .041
+		ready = Stroke.shaft(Vector3(-.022,-.144,-.269),Vector3(.588,.529,-.611),Vector3(-.39,-.27,-1.))
+		load_pose = Transform3D(pick_plane(2.12,.66),Vector3(-.076,.011,-.244))
+		strike.basis = pick_plane(.77,.63)*Basis(Vector3.UP,.27)
+		through = Transform3D(pick_plane(-.19,.63)*Basis(Vector3.UP,.27),Vector3(-.143,-.235,-.206))
+		free = Stroke.shaft(Vector3(-.064,-.238,-.258),Vector3(.53,.19,-.84),Vector3(-.46,-.56,-.74))
 	var end := strike.basis*((tip-Vector3(-.012,low,0.))*SCALE)
 	strike.origin = Vector3(-end.x,-end.y,-.224)
 
@@ -173,9 +192,13 @@ func _finish(hold:Transform3D,dt:float,u:float,response:int) -> Transform3D:
 		# No collision. Keep the closing velocity through the aim point.
 		# Turn the head low, then bring the butt back around the hip.
 		var span := 7./60. if quick else 10./60.
+		if loaded_pick:span=14.1/60.
+		elif diagonal:span=7.7/60.
 		var coast := 1.-pow(1.-minf(1.,dt/span),2.86 if quick else 2.14)
 		result = strike.interpolate_with(bottom,coast)
 		var arc := Vector3(0.,.143,-.022) if quick else Vector3(.03,.095,-.011)
+		if loaded_pick:arc = Vector3(-.056,.012,.014)
+		elif diagonal:arc = Vector3(-.012,.003,-.012)
 		result.origin += arc*coast*(1.-coast)
 		var collect := smoothstep(.037 if quick else .081,.605,u)
 		result = result.interpolate_with(recover,collect)
@@ -196,6 +219,33 @@ func _finish(hold:Transform3D,dt:float,u:float,response:int) -> Transform3D:
 	result = result.interpolate_with(hold,return_t)
 	result.origin += Vector3(.051,.021,-.04)*sin(PI*return_t)
 	return result
+
+# Swing in an inclined plane about the lower grip. The shaft and striking
+# point stay perpendicular as the upper hand slides down to join the lower.
+static func pick_plane(angle:float,bank:float) -> Basis:
+	var up := Vector3(sin(bank),cos(bank),0.)
+	var handle := up*sin(angle)+Vector3.FORWARD*cos(angle)
+	var edge := Vector3.FORWARD*sin(angle)-up*cos(angle)
+	return Basis(edge,handle,edge.cross(handle))
+
+static func loaded_drive(p:float) -> float:
+	var x := maxf(0.,(p-.497)/.503)
+	return x*x*(.15+.85*x)
+
+func _diagonal_lift(hold:Transform3D,p:float) -> Transform3D:
+	# The butt rises first. It is already pulling across the chest
+	# while the head is still going up behind the right shoulder.
+	var wind := smoothstep(.042,.614,p)
+	var rise := smoothstep(0.,.505,p)
+	var pull := clampf((p-.432)/.568,0.,1.)
+	var x := maxf(0.,(p-.524)/.476)
+	var drop := x*x*(.47+.53*x*x)
+	var knob := hold.origin.lerp(load_pose.origin,rise)
+	knob += Vector3(.014,-.027,-.03)*sin(PI*rise)
+	knob = knob.lerp(strike.origin,pull*pull)
+	knob += Vector3(.146,-.019,-.057)*sin(PI*pull*pull)
+	var turn := hold.basis.slerp(load_pose.basis,wind).slerp(strike.basis,drop)
+	return Transform3D(turn,knob)
 
 func _pick_lift(hold:Transform3D,p:float,wind:float,drop:float) -> Transform3D:
 	# Roll through the first pull in one sweep. The lower hand crests
@@ -230,7 +280,7 @@ func _pick_lift(hold:Transform3D,p:float,wind:float,drop:float) -> Transform3D:
 # Remap the whole pose, including fingers, shoulders and lens, with a
 # continuous slope at release and no easing into the collision.
 func _phase(ratio:float) -> float:
-	if not quick or ratio>=1.:return minf(1.,ratio)
+	if loaded_pick or not quick or ratio>=1.:return minf(1.,ratio)
 	var x := maxf(0.,(ratio-.65)/.35)
 	return .85*ratio+.15*x*x*(1.76-.76*x)
 
@@ -251,6 +301,17 @@ func sample(hold:Transform3D,t:float,mark:float,end:float,response:int,support:R
 		target = body_pose
 	elif chop:
 		target = _chop_pose(hold,p,drop,dt,u,response)
+	elif loaded_pick and t<mark:
+		# The butt starts up under the right shoulder and pulls forward
+		# before the head comes over. Keep the point moving through the mark.
+		var raise := smoothstep(.024,.493,p)
+		var pull := smoothstep(.412,1.115,p)/smoothstep(.412,1.115,1.)
+		var knob := hold.origin.lerp(load_pose.origin,raise).lerp(strike.origin,pull)
+		knob += Vector3(.052,-.026,-.036)*sin(PI*raise)+Vector3(.058,.024,-.041)*sin(PI*pull)
+		var basis := hold.basis.slerp(load_pose.basis,smoothstep(.062,.534,p))
+		target = Transform3D(basis.slerp(strike.basis,loaded_drive(p)),knob)
+	elif diagonal and t<mark:
+		target = _diagonal_lift(hold,p)
 	elif t<mark and not axe and not previous:
 		wind = smoothstep(.033,.579,p)
 		drive = maxf(0.,(p-.554)/.446)
@@ -273,12 +334,28 @@ func sample(hold:Transform3D,t:float,mark:float,end:float,response:int,support:R
 		target = _finish(hold,dt,u,response)
 	var catch := smoothstep(.04,.31,p)*(1.-smoothstep(.59,.89,u))
 	var gather := smoothstep(.075,.316,p)*(1.-smoothstep(.54,.975,u))
-	var slide := smoothstep(.51 if axe else .425,.965,p)*(1.-smoothstep(.24,.624,u))
+	var slide:float
 	seat = Vector3(-.012,lerpf(home,low,catch),0.)
-	guide = Vector3(-.012,lerpf(lerpf(-.009,high,gather),low+.061,slide),0.)
+	if loaded_pick:
+		# Keep leverage until the shoulders have started to unwind.
+		# Carry, slide, catch and re-grip use the same distances in both views.
+		slide = smoothstep(.562,.982,p)*(1.-smoothstep(.20,.72,u))
+		guide = Vector3(-.012,lerpf(lerpf(.022,high,gather),low+.070,slide),0.)
+	else:
+		# The old diagonal feeds early to keep the butt clear of the lens.
+		var early_feed := diagonal and body_pose==Transform3D.IDENTITY
+		var feed_start := .27 if early_feed else (.51 if axe else .425)
+		slide = smoothstep(feed_start,.905 if early_feed else .965,p)*(1.-smoothstep(.24,.624,u))
+		guide = Vector3(-.012,lerpf(lerpf(-.009,high,gather),low+.061,slide),0.)
 	var brace := wind*(1.-drop)
 	var push := drop*(1.-reset)
-	if not axe and not previous:
+	if loaded_pick:
+		var turn_back := smoothstep(.018,.445,p)
+		var unwind := smoothstep(.424,.973,p)
+		brace = turn_back*(1.-unwind)
+		push = unwind*(1.-reset)
+		yaw = .212*(1.-turn_back*(1.-reset))-.31*brace+.37*push
+	elif not axe and not previous:
 		# Lead the blade with the shoulder. Keep turning through the
 		# handoff from the lift to the drive.
 		var lead := smoothstep(.515,1.,p)
@@ -290,15 +367,43 @@ func sample(hold:Transform3D,t:float,mark:float,end:float,response:int,support:R
 		brace = wind*(1.-lead)
 	support.spread = 0. if axe else .78*smoothstep(.3,.55,p)*(1.-smoothstep(.704,.925,p))
 	if chop:support.spread = .68*brace
-	yaw = (-.41 if axe else -.29)*brace+(.46 if axe else .29)*push
 	if chop:yaw = -.235*brace+.46*push
+	elif not loaded_pick:
+		yaw = -.42*brace+.39*push if diagonal else (-.41 if axe else -.29)*brace+(.46 if axe else .29)*push
 	# The lower fingers feed and catch the butt, then relax once the
 	# upper hand has retaken the weight. The two releases never coincide.
-	left.set_blend_shape_value(0,.15*(1.-catch)+.84*sin(PI*catch))
+	var loose := sin(PI*catch)
+	if loaded_pick:loose*=.22
+	var feed := .15*(1.-catch)+.84*loose
 	right.set_blend_shape_value(0,.66*sin(PI*slide))
 	var palm := Basis(Vector3.UP,.33+.17*brace-.22*push-.14*sin(PI*slide))*frame
 	var turn := 1.05-(.48 if axe else .89)*brace+(.32 if axe else -.31)*push
-	var heel := Basis(Vector3.UP,turn+.46*sin(PI*catch))*Basis.FLIP_Z*frame*Basis.FLIP_X
+	# Settle the heel on the lift, brace during the descent and let the
+	# palm follow the steel only when the edge actually runs past the aim.
+	support.rolling = wrist_study and physics_drive()
+	support.diagonal = diagonal
+	support.loaded_pick = loaded_pick
+	if support.rolling:
+		var carry := smoothstep(.04,.63,p)*(1.-smoothstep(.63,1.014,p+u))
+		var close := smoothstep(.735,1.032,p+u)*(1.-smoothstep(.27,.83,u))
+		var coast := 0.
+		if response==Contact.AIR:
+			var release := minf(1.,u/.208)
+			coast = release*(1.68-.68*release)*(1.-smoothstep(.208,.62,u))
+		var wrap := (.35 if axe else .55)-(.56 if axe else .78)*carry+(.87 if axe else .22)*close
+		wrap += (1.58 if axe else .49)*coast-.085*loose
+		if loaded_pick and body_pose==Transform3D.IDENTITY:
+			# Roll the heel under the haft as the elbow drops below it.
+			wrap += .426*smoothstep(.15,.43,p)*(1.-smoothstep(.659,.90,p))
+		if body_pose!=Transform3D.IDENTITY:
+			var swing := smoothstep(.69 if axe else .89,1.,p)*(1.-smoothstep(.13,.5,u))
+			wrap = (-1.08 if axe else -.62)-.52*loose-(1.38 if axe else .79)*swing+.2*brace
+		support.roll = wrap-turn-.46*loose
+		support.along = palm.transposed().y
+		var ease := smoothstep(.024,.20,u)*(1.-smoothstep(.34,.61,u))
+		feed += .23*ease+.21*sin(PI*coast)
+	left.set_blend_shape_value(0,feed)
+	var heel := Basis(Vector3.UP,turn+.46*loose)*Basis.FLIP_Z*frame*Basis.FLIP_X
 	var a := Transform3D(palm,(guide-seat)*SCALE-palm*Fit.SOCKET)
 	var b := Transform3D(heel,-(heel*LEFT))
 	support.offset = a.affine_inverse()*b

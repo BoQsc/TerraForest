@@ -162,7 +162,7 @@ func tick(yard:Node,dt:float) -> void:
 	if splash:splash.advance(dt)
 	if regular:
 		var m = yard._motion
-		if not _rush and m.arc and m.arc.style and m.active and not yard.character.third and m.item in [3,4,5,6]:
+		if not _rush and m.arc and m.arc.style and m.active and not yard.character.third and m.item in [3,4,5,6] and not (m.item==5 and yard.pick and yard.pick.mounted):
 			if _feedback.sounds.size()==Feedback.SWISH:
 				_feedback.add_wave(preload("hatchet_stroke.gd").sound(0))
 			var rate:float = [1.13,1.53,.81,1.24][m.item-3]
