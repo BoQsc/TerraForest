@@ -18,6 +18,7 @@ TERRAIN_CHECKS = {
 }
 
 FAMILIES = {
+    "clyoan_sources": ("console.log", "engine.log", "clyoan.jpg"),
     "zombie_alert": ("console.log", "engine.log"),
     **TERRAIN_CHECKS,
     "fixed_simulation_cost": ("console.log", "engine.log"),
@@ -290,6 +291,8 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
         family = Path(script).stem
         if family not in families or script != "res://tests/" + family + ".gd":
             continue
+        if family == "clyoan_sources" and not single_check(command, run["result"], script):
+            continue
         if family == "zombie_alert" and not (gait_frame_check(command) and single_check(command, run["result"], script)):
             continue
         if family == "player_action_hover" and not ("--no-captures" in command and single_check(command, run["result"], script)):
@@ -347,6 +350,8 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
         if any((folder / pin).exists() for pin in (".retain", "RETAIN_READY", "homestead.archive.json")):
             continue
         members = tuple(name for name in families[family] if (folder / name).is_file())
+        if family == "clyoan_sources" and "--isolated-render" not in command:
+            members = tuple(name for name in members if name != "clyoan.jpg")
         if family == "infected_civilian" and "--civilian-preview" not in command:
             members = tuple(name for name in members if name != "civilian.jpg")
         if family == "infected_civilian" and "--civilian-motion" not in command:

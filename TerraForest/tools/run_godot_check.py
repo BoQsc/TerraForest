@@ -195,6 +195,19 @@ def _survivor_landscape_reports():
     return min(total, 24 * 2**20)
 
 
+def clyoan_source_bytes(command):
+    """Source GLBs are opened directly. No import cache, build or save fixture."""
+    if "--" not in command or not temporary_player_check(command, "res://tests/clyoan_sources.gd"):
+        return 0
+    engine, args = command[:command.index("--")], command[command.index("--")+1:]
+    modes = [a for a in args if not a.startswith(("--world-slot=", "--derived-cache=", "--check-evidence-dir="))]
+    if modes == ["--temporary"] and "--headless" in engine:
+        return 512 * 1024
+    if modes == ["--temporary", "--isolated-render"] and "--windowed" in engine:
+        return 2 * 2**20
+    return 0
+
+
 def loading_experiment_limits(command):
     if places_studio_storage.planned(command):
         return places_studio_storage.limits()
@@ -1048,6 +1061,8 @@ def survivor_study_bake(command):
 
 
 def planned_report_bytes(command):
+    if clyoan_source_bytes(command):
+        return clyoan_source_bytes(command)
     if places_studio_storage.planned(command):
         return places_studio_storage.planned(command)
     if places_review_storage.review_bytes(command):
@@ -1540,6 +1555,10 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     world_bytes = 0  # Synthetic directory and loopback ENet only.
                 if hollow_yew_bytes(command):
                     world_bytes = 0
+                if "res://tests/clyoan_sources.gd" in command:
+                    if not clyoan_source_bytes(command):
+                        raise ValueError("Use a temporary headless or isolated Clyoan source check")
+                    world_bytes = 0
                 if yew_review_storage.SCRIPT in command:
                     if not yew_review_storage.review_bytes(command):
                         raise ValueError("Invalid Hollow Yew bank review")
@@ -1956,7 +1975,7 @@ def main(argv=None):
             or (args.test == "navigation_support_cache" and "--support-lab" in command)
             or (args.test == "zombie_pressure" and any(flag in command for flag in
                     ("--view-batch-lab", "--view-batch-images", "--spacing-lab", "--intent-lab")))
-            or args.test in {"build_stamp", "hud_packages", "player_survival_ui", "play_spikes",
+            or args.test in {"build_stamp", "hud_packages", "player_survival_ui", "play_spikes", "clyoan_sources",
                              "item_presentation", "item_hold_integration"}
             or infected_civilian_check(command)
             or (args.test == "player_navigation" and "--quit-feedback" in command)):

@@ -11,6 +11,17 @@ from maintain_homestead_captures import FAMILIES, PLAYER_LOGS, candidates, maint
 
 
 class PreviewOwnership(unittest.TestCase):
+    def test_only_isolated_clyoan_check_owns_the_sheet(self):
+        family = "clyoan_sources"
+        headless = self.recorded_check(0, family, "--headless")
+        rendered = self.recorded_check(1, family, "--isolated-render")
+        self.recorded_check(2, family, "--isolated-render", "--script", "extra.gd")
+        self.recorded_check(3, family, "--headless").joinpath(".retain").touch()
+        self.recorded_check(4, family, "--headless")
+        self.recorded_check(5, family, "--isolated-render")
+        self.assertEqual(candidates(self.root, only_family=family),
+                         [(headless, ("console.log", "engine.log")), (rendered, FAMILIES[family])])
+
     def test_only_yard_reviews_own_stair_image(self):
         family = "character_calibration"
         with patch.dict(FAMILIES, {family: PLAYER_LOGS[family]}):

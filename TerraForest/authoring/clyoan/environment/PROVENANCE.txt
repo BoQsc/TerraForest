@@ -1,0 +1,33 @@
+FOREST TREES   /   EDITION 03   /   PUBLIC
+
+  Silver Birch   /   R01   /   1,000 triangles
+  Aspen   /   R01   /   1,000 triangles
+  Maple   /   R01   /   1,000 triangles
+  English Oak   /   R01   /   1,000 triangles
+  Wild Cherry   /   R01   /   1,000 triangles
+  European Beech   /   R01   /   1,000 triangles
+  Coconut Palm   /   R01   /   1,000 triangles
+  Saguaro Cactus   /   R02   /   966 triangles
+  Foothill Palo Verde   /   R03   /   1,242 triangles
+  Snow Gum   /   R02   /   1,503 triangles
+  Subalpine Fir   /   R02   /   1,641 triangles
+  African Baobab   /   R02   /   2,260 triangles
+  Joshua Tree   /   R02   /   1,651 triangles
+
+The models were authored for an original first-person forest project.
+ChatGPT image generation supplied visual design references. OpenAI
+coding assistance was used for procedural authoring, review and packaging.
+The reference sheets are excluded from the delivery. Blender geometry
+and original numerical texture routines provided the artwork. The
+procedural map checks matched the release data. No generated concept
+sheet was used as a texture input.
+
+The portraits and eight-view sheets are renders of the source studies.
+The heights include any transparent atlas margins. GLB counts may
+include extra vertices at material, UV and shading boundaries.
+The included license statement records the contributor's directions.
+The register and checksums identify these files. They are not independent
+certification of ownership or the dates of creation.
+
+Cactus roughness uses normal alpha in the green channel. Its PNG metadata
+was minimized for release. Geometry and decoded map values are preserved.

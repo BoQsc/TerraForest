@@ -10,6 +10,17 @@ from run_godot_check import survivor_study_bake, arm_studio_bytes, loading_exper
 
 
 class CheckLauncherTests(unittest.TestCase):
+    def test_clyoan_in_memory_review(self):
+        from run_godot_check import clyoan_source_bytes
+        base = ["--script", "res://tests/clyoan_sources.gd", "--", "--temporary", "--check-evidence-dir=a"]
+        headless = ["godot", "--headless", *base]
+        review = ["godot", "--windowed", *base, "--isolated-render"]
+        self.assertEqual(planned_report_bytes(headless), 512 * 1024)
+        self.assertEqual(planned_report_bytes(review), 2 * 2**20)
+        for invalid in (review[:-1], headless + ["--isolated-render"], review + ["--publish"],
+                        headless[:-1], ["godot", "--fullscreen", *base]):
+            self.assertFalse(clyoan_source_bytes(invalid))
+
     def test_infected_civilian_storage_scope(self):
         from run_godot_check import infected_civilian_check
         cmd = ["godot", "--script", "res://tests/infected_civilian.gd", "--", "--temporary",

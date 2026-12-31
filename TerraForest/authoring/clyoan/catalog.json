@@ -1,0 +1,375 @@
+{
+  "schema": 1,
+  "author": "Clyoan",
+  "release": "v2026.12.26",
+  "url": "https://github.com/Federic20-collab/Clyoan-3D-Assets/releases/download/v2026.12.26/Clyoan-3D-Assets.7z",
+  "sha256": "e64976b0fedf702839b8150b40bdad51be06a165b67118e137c0d424247648f4",
+  "terms": "CC0-1.0",
+  "boundary": "Authoring sources only. Clyoan dedicates original art and data to the extent of rights held. Separate notices and legal texts retain their own terms.",
+  "packages": [
+    {
+      "folder": "animals",
+      "source": "03 - PUBLIC RELEASES/Animals/Animals-R1-Public.zip",
+      "sha256": "cd26e89272a6b36f073c6473e8051c766c9e67b379cbc0f9812e70d126b87a53",
+      "notices": {
+        "authoring/clyoan/animals/LICENSE.txt": "0d3cc702d18809030c1de0653691f1c81673870a1bc19b510310eb9e949f6519",
+        "authoring/clyoan/animals/PROVENANCE.txt": "fedd992b903108f2598b7d006f2fb946767d6257411dcd1c3a6f22b547c954c5",
+        "authoring/clyoan/LICENSES/CC0-1.0.txt": "82006e1af74cb12fcfe79571dc8d9e06ada2fdd6202d8eb211831c439ad99ea5"
+      },
+      "models": [
+        {
+          "source": "Animals/Wolf-01/Wolf-01-Static.glb",
+          "purpose": "Tested static GLB",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/animals/Animals/Wolf-01/Wolf-01-Static.glb",
+          "bytes": 41403280,
+          "sha256": "5b2ed8218d817f5f74ae0be24cc81ac451b8a14652bfa8b06f6f25ce2795f6b1"
+        }
+      ]
+    },
+    {
+      "folder": "environment",
+      "source": "03 - PUBLIC RELEASES/Environment/Forest-Trees-E03-Public.zip",
+      "sha256": "0785f8ea366ad7e87d17295f28f365fab93daa7b48b024b913172ccd8d87867e",
+      "notices": {
+        "authoring/clyoan/environment/LICENSE.txt": "74da31cb61ee22cb610e6d52dce9931d919bfc7a47d6dda0b3c401137b4bf5f6",
+        "authoring/clyoan/environment/PROVENANCE.txt": "c0fd9ceb7f8cc34cd3e62e9c71f2d155355fcb5d9d5a5f95a3ab5afa9ca92db4",
+        "authoring/clyoan/LICENSES/CC0-1.0.txt": "82006e1af74cb12fcfe79571dc8d9e06ada2fdd6202d8eb211831c439ad99ea5"
+      },
+      "models": [
+        {
+          "source": "Trees/AfricanBaobab/AfricanBaobab.glb",
+          "purpose": "Static game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/environment/Trees/AfricanBaobab/AfricanBaobab.glb",
+          "bytes": 14693732,
+          "sha256": "4819b145615afb52e1e96693ff3c7dec381f48ea58b6548d3d0e97e501818bce"
+        },
+        {
+          "source": "Trees/Aspen/Aspen.glb",
+          "purpose": "Static game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/environment/Trees/Aspen/Aspen.glb",
+          "bytes": 14092320,
+          "sha256": "5ea4d4507b69df659c6eecaa8b4715d774484d691b1a43ad7d7d42864a4f53fb"
+        },
+        {
+          "source": "Trees/CoconutPalm/CoconutPalm.glb",
+          "purpose": "Static game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/environment/Trees/CoconutPalm/CoconutPalm.glb",
+          "bytes": 8574620,
+          "sha256": "1d8ac7e5cf09e0c1afc61a4545bd06004f65be3a01b8dc18e0ca51a543755b99"
+        },
+        {
+          "source": "Trees/EnglishOak/EnglishOak.glb",
+          "purpose": "Static game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/environment/Trees/EnglishOak/EnglishOak.glb",
+          "bytes": 15182056,
+          "sha256": "548553e650481700bfdc35bd52aac20e7cfbbf6df83bf93eba9e981f71a4f7e6"
+        },
+        {
+          "source": "Trees/EuropeanBeech/EuropeanBeech.glb",
+          "purpose": "Static game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/environment/Trees/EuropeanBeech/EuropeanBeech.glb",
+          "bytes": 13879560,
+          "sha256": "613db9bbb152c5b04d982d4ae75a3bf7940402287d3f05e1a1f65c8c24da5122"
+        },
+        {
+          "source": "Trees/JoshuaTree/JoshuaTree.glb",
+          "purpose": "Static game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/environment/Trees/JoshuaTree/JoshuaTree.glb",
+          "bytes": 8915232,
+          "sha256": "b0e8da08ffbd6938511cd8f90cd78a3b1476cf2cb47c0af38eb30e7212cf9584"
+        },
+        {
+          "source": "Trees/Maple/Maple.glb",
+          "purpose": "Static game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/environment/Trees/Maple/Maple.glb",
+          "bytes": 14835456,
+          "sha256": "15cc4a7d7ad535837d248b3ef4d3ed6149f01d8acd9d17d09131f31230b57b09"
+        },
+        {
+          "source": "Trees/PaloVerde/PaloVerde.glb",
+          "purpose": "Static game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/environment/Trees/PaloVerde/PaloVerde.glb",
+          "bytes": 12680128,
+          "sha256": "3debedde8840b560608fbbfd942a08f44c279735e9ee1043a4d72bca23a7fba8"
+        },
+        {
+          "source": "Trees/SaguaroCactus/SaguaroCactus.glb",
+          "purpose": "Static game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/environment/Trees/SaguaroCactus/SaguaroCactus.glb",
+          "bytes": 19838020,
+          "sha256": "30b87ec9114262f0c22cf2fb8685cf7317683875cde8256f592a79378ee063df"
+        },
+        {
+          "source": "Trees/SilverBirch/SilverBirch.glb",
+          "purpose": "Static game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/environment/Trees/SilverBirch/SilverBirch.glb",
+          "bytes": 13943080,
+          "sha256": "2848f3f0adb096cbf0671656b371aa69e862b129d7c82c09982943be4b2ed319"
+        },
+        {
+          "source": "Trees/SnowGum/SnowGum.glb",
+          "purpose": "Static game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/environment/Trees/SnowGum/SnowGum.glb",
+          "bytes": 10405128,
+          "sha256": "556b72ca303ba814fe7717684cdb9320ec816af3f7101b1805cc78db240ea46f"
+        },
+        {
+          "source": "Trees/SubalpineFir/SubalpineFir.glb",
+          "purpose": "Static game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/environment/Trees/SubalpineFir/SubalpineFir.glb",
+          "bytes": 13380108,
+          "sha256": "49c804178f79ae6baec64ddc4b2577272e31e724053071d32da2acb2aeb3bb30"
+        },
+        {
+          "source": "Trees/WildCherry/WildCherry.glb",
+          "purpose": "Static game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/environment/Trees/WildCherry/WildCherry.glb",
+          "bytes": 12938844,
+          "sha256": "a1c330bdeb1dba1e70e19789292f7963df46f9b866a61afb468a2cc12a4e0262"
+        }
+      ]
+    },
+    {
+      "folder": "props",
+      "source": "03 - PUBLIC RELEASES/Furniture & Props/Furniture-and-Props-R4-Public.zip",
+      "sha256": "99fb5fd19f32168e99323d88429d1dd0effb5a28a0bec304caac30aad6eb7862",
+      "notices": {
+        "authoring/clyoan/props/LICENSE.txt": "1f1d9743988b5d988f36b6cf3f46388776b28df64024ae5f48e60a449a46b38e",
+        "authoring/clyoan/props/PROVENANCE.txt": "229e7c102251e3a9c28d210ad091f65ab17b804c88293acd671d7904b10a2e9e",
+        "authoring/clyoan/LICENSES/CC0-1.0.txt": "82006e1af74cb12fcfe79571dc8d9e06ada2fdd6202d8eb211831c439ad99ea5"
+      },
+      "models": [
+        {
+          "source": "Assets/IRONVAULT-M420/IRONVAULT-M420-Animated.glb",
+          "purpose": "Animated game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/props/Assets/IRONVAULT-M420/IRONVAULT-M420-Animated.glb",
+          "bytes": 8405576,
+          "sha256": "47b4a7403d2f100447903bea8786abecf07863e8b0187aadb7288d8ebc3611a6"
+        },
+        {
+          "source": "Assets/IRONVAULT-M420/IRONVAULT-M420.glb",
+          "purpose": "Static game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/props/Assets/IRONVAULT-M420/IRONVAULT-M420.glb",
+          "bytes": 8389064,
+          "sha256": "9ca3d6e0b770316f14e1d63370fb4fc7453bd3afb298f7acabe4bbba58abb5b0"
+        },
+        {
+          "source": "Assets/Library-Bookcase-04/Library-Bookcase-04.glb",
+          "purpose": "Static game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/props/Assets/Library-Bookcase-04/Library-Bookcase-04.glb",
+          "bytes": 8395020,
+          "sha256": "d3972721c5909fe7038667f82c1ec66ff3590ba2ae349e79b79ac98626e47d97"
+        },
+        {
+          "source": "Assets/Walnut-Chair-01B/Walnut-Chair-01B.glb",
+          "purpose": "Static game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/props/Assets/Walnut-Chair-01B/Walnut-Chair-01B.glb",
+          "bytes": 6680124,
+          "sha256": "0c5db1281fbd314b651b86421346006070fd674cacf31ffe45e9ce19330284bf"
+        },
+        {
+          "source": "Assets/Walnut-Door-03/Walnut-Door-03-Animated.glb",
+          "purpose": "Animated game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/props/Assets/Walnut-Door-03/Walnut-Door-03-Animated.glb",
+          "bytes": 5711432,
+          "sha256": "12f8be9dcd3d4e0c88071690d4cd09acf9fac595c9a74e60cc107f51c64021cd"
+        },
+        {
+          "source": "Assets/Walnut-Door-03/Walnut-Door-03.glb",
+          "purpose": "Static game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/props/Assets/Walnut-Door-03/Walnut-Door-03.glb",
+          "bytes": 5698996,
+          "sha256": "83c09b207512283232b64668d2e8d292705fb59b44360595649880cb8917255d"
+        },
+        {
+          "source": "Assets/Walnut-Table-05/Walnut-Table-05.glb",
+          "purpose": "Static game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/props/Assets/Walnut-Table-05/Walnut-Table-05.glb",
+          "bytes": 7759468,
+          "sha256": "34bcca1a5be44affb86541f1f7b7b08d9ffded4559387396e6b96f0337a87c4a"
+        },
+        {
+          "source": "Assets/Weathered-Door-02/Weathered-Door-02-Animated.glb",
+          "purpose": "Animated game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/props/Assets/Weathered-Door-02/Weathered-Door-02-Animated.glb",
+          "bytes": 7994632,
+          "sha256": "d12dc0e32cc0e6a08c6ce17c677f8e51c887e67d524010d3968a3e57c71d33a3"
+        },
+        {
+          "source": "Assets/Weathered-Door-02/Weathered-Door-02.glb",
+          "purpose": "Static game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/props/Assets/Weathered-Door-02/Weathered-Door-02.glb",
+          "bytes": 7982192,
+          "sha256": "c9d8ac39b3aa5a0ea08cae88bc214bde9a2572408de0f564002942f5ff896fa5"
+        }
+      ]
+    },
+    {
+      "folder": "vehicles",
+      "source": "03 - PUBLIC RELEASES/Vehicles/Vehicles-R1-Public.zip",
+      "sha256": "58f4acdb36301642b2adb717ce973724837a8d25a270abeacdbf7bea6da68dec",
+      "notices": {
+        "authoring/clyoan/vehicles/LICENSE.txt": "366ce52102f7d2da4b6986b73ea9532fd688d43882f1b85e946d6c9fdb6e4802",
+        "authoring/clyoan/vehicles/PROVENANCE.txt": "b2b103c302ccb76f73c3ee3f678fa83374be78b8ee03441d93bb397afc9bcd7a",
+        "authoring/clyoan/LICENSES/CC0-1.0.txt": "82006e1af74cb12fcfe79571dc8d9e06ada2fdd6202d8eb211831c439ad99ea5"
+      },
+      "models": [
+        {
+          "source": "Vehicles/SUV-06/SUV-06-Animated.glb",
+          "purpose": "Animated game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/vehicles/Vehicles/SUV-06/SUV-06-Animated.glb",
+          "bytes": 14235900,
+          "sha256": "47d4eb5f752cbe960904fe933a5dd31c1d1ecae2dba82aaee34f259bb7f482dc"
+        },
+        {
+          "source": "Vehicles/SUV-06/SUV-06-Static.glb",
+          "purpose": "Static game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/vehicles/Vehicles/SUV-06/SUV-06-Static.glb",
+          "bytes": 14185760,
+          "sha256": "6e11cc42b74449dea50a11fb02976606421df9ffee067abfff78c4d83dbbaa66"
+        }
+      ]
+    },
+    {
+      "folder": "weapons",
+      "source": "03 - PUBLIC RELEASES/Weapons/Guns-R1-Public.zip",
+      "sha256": "8e0506aa0f22f41c81964eb8d04514c22288396aecf61fa86496048a9c640f19",
+      "notices": {
+        "authoring/clyoan/weapons/LICENSE.txt": "3f91610950beae4d69b14f395c8de03505fe05226f02809c49b9f571581bef19",
+        "authoring/clyoan/weapons/PROVENANCE.txt": "6dc7ec5b0a22874dd0befea2b1f7a1426b3ef808e9764826920ecdd486685f14",
+        "authoring/clyoan/LICENSES/CC0-1.0.txt": "82006e1af74cb12fcfe79571dc8d9e06ada2fdd6202d8eb211831c439ad99ea5"
+      },
+      "models": [
+        {
+          "source": "Guns/KORVEN/KORVEN_Holo_R6.6.glb",
+          "purpose": "Game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/weapons/Guns/KORVEN/KORVEN_Holo_R6.6.glb",
+          "bytes": 453888,
+          "sha256": "bc732bf24cea0f8606863cd16885c93905b9e80b99452870e7dcc69845cfce0d"
+        },
+        {
+          "source": "Guns/KORVEN/KORVEN_KSR-7_R6.6.glb",
+          "purpose": "Game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/weapons/Guns/KORVEN/KORVEN_KSR-7_R6.6.glb",
+          "bytes": 7844844,
+          "sha256": "39a5cca6ecd07f182fc025275224a4d04de648f28d1b69556184dd0484c19b26"
+        },
+        {
+          "source": "Guns/KORVEN/KORVEN_KSR-7_R6.6_Animated.glb",
+          "purpose": "Game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/weapons/Guns/KORVEN/KORVEN_KSR-7_R6.6_Animated.glb",
+          "bytes": 7905068,
+          "sha256": "364dcc29efa1244880a0695d85f27dd8f4f97d196ed101912d7e483119247c4a"
+        },
+        {
+          "source": "Guns/KORVEN/KORVEN_KSR-7_R6.6_Holo.glb",
+          "purpose": "Game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/weapons/Guns/KORVEN/KORVEN_KSR-7_R6.6_Holo.glb",
+          "bytes": 7905508,
+          "sha256": "c02a2ab8bbe100ba3ffa1f224a7289ccc10afa64e08a3a14d4bcc2feefc410f2"
+        },
+        {
+          "source": "Guns/KORVEN/KORVEN_KSR-7_R6.6_Holo_Animated.glb",
+          "purpose": "Game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/weapons/Guns/KORVEN/KORVEN_KSR-7_R6.6_Holo_Animated.glb",
+          "bytes": 7966112,
+          "sha256": "8ed176627062f028b9e6326c37b333d991f6fbee936265f024f392982d457a04"
+        },
+        {
+          "source": "Guns/KORVEN/Lite/KORVEN_KSR-7_R6.6.glb",
+          "purpose": "Game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/weapons/Guns/KORVEN/Lite/KORVEN_KSR-7_R6.6.glb",
+          "bytes": 3111644,
+          "sha256": "56f00ef39f7b79567c9d08a42d82d040b0dddc54d65e9b9d1bd6d083a077f902"
+        },
+        {
+          "source": "Guns/KORVEN/Lite/KORVEN_KSR-7_R6.6_Animated.glb",
+          "purpose": "Game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/ranged_weapons/clyoan/korven.glb",
+          "bytes": 3171868,
+          "sha256": "c4c01ec8802f264ecfa2630007f86298616368d772b917153a13f9545f942e68"
+        },
+        {
+          "source": "Guns/KORVEN/Lite/KORVEN_KSR-7_R6.6_Holo.glb",
+          "purpose": "Game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/weapons/Guns/KORVEN/Lite/KORVEN_KSR-7_R6.6_Holo.glb",
+          "bytes": 3172308,
+          "sha256": "cc78dfa44e3cc3cb3d6096b3b03a1e1e94de07883c1a0f501152bd7bfb1d2bf0"
+        },
+        {
+          "source": "Guns/KORVEN/Lite/KORVEN_KSR-7_R6.6_Holo_Animated.glb",
+          "purpose": "Game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/ranged_weapons/clyoan/korven_holo.glb",
+          "bytes": 3232912,
+          "sha256": "f38b900f05dafaaf68bb4f3d090039b5814dbc119416adebbec836239fef2695"
+        },
+        {
+          "source": "Guns/VORAN/Detail/Voran.glb",
+          "purpose": "Game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/weapons/Guns/VORAN/Detail/Voran.glb",
+          "bytes": 8664064,
+          "sha256": "923e3dc08fc888c04262a6b905fc46337f8c1fa9bd82d7052b80bbb2a69b3eb5"
+        },
+        {
+          "source": "Guns/VORAN/Detail/Voran_Animated.glb",
+          "purpose": "Game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/weapons/Guns/VORAN/Detail/Voran_Animated.glb",
+          "bytes": 8676440,
+          "sha256": "4b5fcc32cc8e0b36cf2575a19b3d59e404ae430f38839f4c0efab7fdca266c37"
+        },
+        {
+          "source": "Guns/VORAN/Voran.glb",
+          "purpose": "Game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/clyoan/weapons/Guns/VORAN/Voran.glb",
+          "bytes": 8411604,
+          "sha256": "cce4bc232970ebc284b6d179bece440bb212fb11c5290216a857167435b357f3"
+        },
+        {
+          "source": "Guns/VORAN/Voran_Animated.glb",
+          "purpose": "Game model",
+          "terms": "CC0-1.0",
+          "path": "authoring/ranged_weapons/clyoan/voran.glb",
+          "bytes": 8423980,
+          "sha256": "c9961008b9d254f1da5b524410b3b57d0d19148e0d76e3ecb6085dd47b4be866"
+        }
+      ]
+    }
+  ]
+}

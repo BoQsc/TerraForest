@@ -1,0 +1,16 @@
+FOREST TREES   /   EDITION 03   /   PUBLIC
+
+CC0-1.0    Original art, data and documentation
+The project contributor dedicates the original model geometry, materials,
+texture artwork, renders, asset data and original release documentation
+under CC0 1.0 Universal to the extent of rights held. The full terms are
+in LICENSES/CC0-1.0.txt.
+
+0BSD    Standalone file check
+VERIFY.py is independently written code under the Zero-Clause BSD
+license. The full terms are in LICENSES/0BSD.txt.
+
+The license texts retain their own terms. No rights in external tools,
+reference imagery, trademarks, third-party content or identities are
+asserted. These files are supplied without warranty. See MANIFEST.csv
+for file roles and Model register.csv for the specific model versions.

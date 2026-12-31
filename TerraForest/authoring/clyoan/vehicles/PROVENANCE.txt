@@ -1,0 +1,17 @@
+VEHICLES    /    SUV 06    /    ORIGINS
+
+A generated concept and a four-view sheet informed the proportions.
+The body follows measured side-elevation coordinates and modeled depth.
+The emblem is built from polygon profiles. The model uses separate rigid
+parts and procedural surface nodes. The creative and technical process
+included AI assistance. Reference images remain outside the package.
+
+The map pixels come from numerical Cycles bakes of Blender materials.
+No photograph, concept image, stock map or external model was used as
+a texture. The renders use a neutral world, area lights and a studio floor.
+Views/Editable.png shows the clean Blender file. Static.png shows the
+reimported static GLB. The three other views show the animated GLB.
+
+See LICENSE.txt for scope. No affiliation, exclusivity or trademark
+clearance is claimed for the shape or emblem. Third-party rights remain
+outside the dedication. No creation tools or source references are included.

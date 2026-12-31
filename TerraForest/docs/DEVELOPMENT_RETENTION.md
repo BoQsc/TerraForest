@@ -1,3 +1,23 @@
+## Clyoan source review, 31 December 2026
+
+The maintainer approved a one-time 8 MiB of reports and 32 MiB of scratch
+above measured usage of 5,164,771,523 and 6,712,008,656 bytes after ordinary
+admission refused a 512 KiB check. The temporary allowance is closed.
+The [source check](../tests/clyoan_sources.gd) reads the authoring files
+directly. The protected runner reserves 512 KiB headless or 2 MiB rendered,
+including up to 1.5 MiB for one JPEG. There is no scratch, saved world,
+build, editor import or export. Use ordinary admission on future runs.
+
+The [initial run](../reports/checks/20261231T081309313210Z/run.json)
+mistook three short local weapon filenames for static models. Its
+`.retain` pin keeps the diagnostic logs until the source migration
+review closes. The [isolated render](../reports/checks/20261231T081452999738Z/run.json)
+and [headless repeat](../reports/checks/20261231T081823122759Z/run.json)
+passed and reported matching geometry, bounds and animation counts.
+The three directories used 332,597 bytes together. Keep two ordinary
+ready runs. After exit, `tools/maintain_homestead_captures.py` archives
+only receipt-owned logs and `clyoan.jpg` for this family.
+
 ## Seed reliability, 31 December 2026
 
 The maintainer authorized a one-time **4 MiB total** for protected headless

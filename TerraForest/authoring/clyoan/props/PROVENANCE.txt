@@ -1,0 +1,37 @@
+FURNITURE & PROPS    /    DESIGN AND MATERIAL ORIGINS
+
+IRONVAULT M-420
+A generated safe design guided the form. The sides were simplified. The Stable revision uses drawn dial markings, custom vector lettering and numerically generated grain and fluting. The display name is a project label.
+
+Weathered Door 02
+The generated 02 reference informed the leaf and hardware. The release uses the procedural revision with numerically synthesized weathered oak and original steel detail masks.
+
+Walnut Door 03
+The generated 03 reference informed the panels and fittings. The release uses the procedural revision with numerically synthesized walnut and original brass detail masks.
+
+Library Bookcase 04
+A generated concept guided the original shape. Revision 04 uses numerical oak grain, surface relief and baked occlusion. No reference pixels were used as texture data.
+
+Walnut Table 05
+The 05 concept guided the original proportions. Revision 03 changes the leg profile, UVs and shading. Numerical wood grain and baked contact shading supply the finish. No concept pixels were used as textures.
+
+Walnut Chair 01B
+An earlier generated concept guided the 01B silhouette. Revision 02 reshapes the original geometry and replaces the finish with numerical grain and baked contact shading. No reference pixels were used as texture data.
+
+The original design process used OpenAI-generated visual references
+and AI-assisted Blender authoring. Hidden surfaces and dimensions were
+interpreted. The references remain private. All bookcase maps come from
+a numerical wood function and mesh-based baking. No generated image
+supplied texture pixels.
+The chair and table use their own numerical walnut maps. The safe and
+both doors use procedural materials and original detail masks.
+
+This edition includes original studio renders and previews made from
+the selected scenes. Game.png in each Views folder is a studio render
+after GLB import. Any clay or wireframe view illustrates the same
+geometry. No third-party model, stock texture, lighting library or
+production script is included.
+
+Editable file paths were normalized in release copies and preview
+metadata was screened. Checksums identify file contents. They do
+not establish ownership or authenticate a publisher.

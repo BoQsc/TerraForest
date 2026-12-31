@@ -1,0 +1,19 @@
+ANIMALS    /    PUBLIC EDITION 01    /    CLYOAN
+
+CC0-1.0
+To the extent I hold the relevant rights and may waive or license them,
+I apply CC0 1.0 Universal to the original art and data in this edition.
+This includes the original wolf meshes, the editable scene, GLB, maps,
+renders, original documentation, model register, manifest and checksums.
+See LICENSES/CC0-1.0.txt for the legal code and fallback license.
+
+0BSD
+VERIFY.py is the sole distributed program. The independent integrity
+checker uses the Zero-Clause BSD license in LICENSES/0BSD.txt.
+
+Scope
+MANIFEST.csv identifies the terms for each package file. The dedication
+excludes other parties' rights, license texts and third-party software.
+Names identify the project and files. No trademark or patent rights are
+granted. No worldwide uniqueness, exclusivity or clearance is claimed.
+No concept images, prompts or production tools are included.

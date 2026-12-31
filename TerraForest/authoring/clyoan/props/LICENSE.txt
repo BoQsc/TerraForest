@@ -1,0 +1,20 @@
+FURNITURE & PROPS    /    PUBLIC EDITION 04
+
+CC0-1.0
+To the extent I hold the relevant rights and may waive or license them,
+I apply CC0 1.0 Universal to the original art and data in this edition.
+This includes the meshes, editable scenes, original texture maps, motion,
+renders, videos, original documentation, model register, manifest and
+checksum data included here. LICENSES/CC0-1.0.txt contains the legal code
+including the fallback license.
+
+0BSD
+VERIFY.py is the independent integrity checker. Its terms are in
+LICENSES/0BSD.txt. No other scripts are distributed.
+
+LIMITS
+This dedication covers only rights held by the contributor. It excludes
+third-party rights, software and license texts. Names are project labels.
+No trademark or patent rights are granted. No exclusivity, trademark
+clearance or worldwide uniqueness is claimed. No reference images or
+production tools are distributed. See MANIFEST.csv for the file terms.

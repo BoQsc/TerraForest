@@ -1,0 +1,26 @@
+WOLF 01    /    STATIC    /    26 DECEMBER 2026
+
+Project credit    Clyoan
+AI assistance     ChatGPT, including generated visual references and code
+
+The owner chose the wolf direction, profile, scale, budget and winter
+finish, requested sculpting followed by retopology and approved this
+static edition. The design references guided proportions and markings.
+No reference pixels, stock textures, photographs or external model data
+were used to generate the mesh or maps.
+
+The assembly was built in Blender 5.3.1 using original procedural geometry
+and a higher-detail sculpt. Retopology preserved the main silhouette.
+The coat uses custom UVs and seeded procedural patterns evaluated against
+the model surface. Python, NumPy and OpenCV were used for the textures.
+The final map set separates the dark tail markings from the hind paws.
+
+Cycles rendered the views. The released GLB is the file tested by runtime
+loading in Godot 4.8. The editable copy omits the studio and uses the
+three supplied external maps. Mesh coordinates, topology, UVs and corner
+normals were compared with the source after reopening. The package GLB
+embeds exact copies of the three maps.
+
+See LICENSE.txt and MANIFEST.csv for the scope of the dedication. Tools,
+dependencies, reference material and their separate terms remain outside
+the package. Project credit is provided for context.
