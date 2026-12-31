@@ -526,8 +526,9 @@ uses the Ranger item and cartridges, and the pistol uses PX9. Both keep
 the existing combat rules and save format. A saved opt-out stays off.
 Original keeps Ranger and PX9. [KORVEN gameplay](../issues/ranged-hand-rig/README.md#korven-in-a-saved-world)
 and [VORAN gameplay](../issues/ranged-hand-rig/README.md#voran-in-a-saved-world)
-record each weapon's approved rendering cost. The [KORVEN resting angle](../issues/ranged-hand-rig/README.md#korven-resting-angle)
-keeps the existing grip and aims the barrel toward the crosshair at 12 m.
+record each weapon's approved rendering cost. The [KORVEN](../issues/ranged-hand-rig/README.md#korven-resting-angle)
+and [VORAN](../issues/ranged-hand-rig/README.md#voran-resting-angle) resting
+angles keep each grip intact and point the barrel toward the crosshair at 12 m.
 The [authoring study](../authoring/ranged_weapons/README.md)
 keeps the Holo variant, studio effects and sound outside gameplay. The [KORVEN thumb pad](../issues/ranged-hand-rig/README.md#korven-thumb-pad)
 has six wrist-local guides and a reversible narrowing preview on the

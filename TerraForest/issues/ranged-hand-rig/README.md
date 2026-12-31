@@ -7,6 +7,45 @@ KORVEN trigger contact and full-body motion remain open. An
 earlier KORVEN grip cleared the weapon while the support thumb passed
 through the index finger during pickup. Those rejected views remain below.
 
+## VORAN resting angle
+
+The [unchanged pistol](../../reports/voran_game/20261231T004221953914Z/console.log)
+in `b1ae5e11` pointed 3.24 m high and 0.21 m left at the rifle's 12 m
+reference distance. [The camera adjustment](../../addons/addon_clyoan_weapons/weapon_view.gd)
+places the pistol and both hands together. It blends back to the original
+camera transform for the sights and the raised reload. The first
+[assembly adjustment](../../reports/voran_game/20261231T004422711301Z/console.log)
+introduced scale drift. Moving the unanimated parent preserves both the
+hand tracks and the full aimed transform. Shot direction, world FOV and
+spread are unchanged.
+
+| Before, Hidden Haven | After, same view | Aimed |
+| --- | --- | --- |
+| [Studio angle](../../reports/voran_game/20261231T004937223446Z/before.jpg) | [Resting angle](../../reports/voran_game/20261231T004937223446Z/after.jpg) | [Aligned sights](../../reports/voran_game/20261231T005054802099Z/aim.jpg) |
+
+The [first comparison](../../reports/voran_game/20261231T004634753831Z/console.log)
+released the control before its last timing read. The [repeat](../../reports/voran_game/20261231T004756639112Z/console.log)
+showed variable CPU time. The manual player now reuses a held frame
+until aim, recoil, reload or slide lock changes it. The [final comparison](../../reports/voran_game/20261231T004937223446Z/console.log)
+passed 6,586 checks. It ran two controls before alternating versions.
+Both skeletons and their local bone poses matched for all 360 ticks.
+Each pass fired three shots and reloaded once. The last seven passes
+each drew 959 calls and 2,120,808 primitives across 120 foreground frames.
+Over these warm passes median animation CPU went from 12.22 to 10.93 ms.
+Median render CPU was 55.82 and 48.67 ms. GPU totals were 206.98 and
+213.78 ms within the control range of 197.25–224.39 ms.
+Scene object deltas ranged from −2 to +1 and extra static memory from
+32 to 82 kB in these passes. The [process](../../reports/voran_game/20261231T004937223446Z/run.json)
+peaked at 2.89 GB. Streaming contributes to the memory counters.
+
+The [VORAN world replay](../../reports/voran_game/20261231T005054802099Z/run.json)
+passed 70 checks. The largest sampled miss after draw, recoil recovery
+and reload was 3.33 mm, including breathing. The [KORVEN replay](../../reports/korven_game/20261231T005139275135Z/run.json)
+passed 66 checks using the same bore test. Both runs preserved the save.
+From TerraForest, run `py -3 -B authoring/ranged_weapons/check_game.py world --isolated-render`
+for VORAN and add `--korven` for the rifle. The screenshots are in-game
+renders. Final visual approval remains with the player.
+
 ## KORVEN resting angle
 
 The [before replay](../../reports/korven_game/20261230T234048551919Z/run.json)

@@ -156,6 +156,17 @@ func button(code:MouseButton,down:bool)->void:
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 
+# Test the barrel itself in eye space. Projectiles already follow the
+# camera, even if a presentation error points the model somewhere else.
+func check_rest(actor:Node,label:String)->void:
+	var pose:Transform3D=actor.transform*actor.model.transform*actor.assembly.transform
+	var muzzle:Vector3=pose*Vector3(actor.model.get_meta("muzzle"))
+	var forward:Vector3=-pose.basis.z
+	var hit:=muzzle+forward*((-12.-muzzle.z)/forward.z)
+	print("WEAPON ",label," muzzle=",muzzle," bore_at_12m=",hit)
+	check(muzzle.x>0. and muzzle.y<0. and forward.z<0. and Vector2(hit.x,hit.y).length()<.008,
+			label+" barrel converges on crosshair within idle sway")
+
 func gameplay(actor:Node)->void:
 	var combat:Node=game.combat
 	var addon:RefCounted=combat.weapon_addon
@@ -174,6 +185,7 @@ func gameplay(actor:Node)->void:
 	await RenderingServer.frame_post_draw
 	check("VORAN" in hud.action_hint.text,"active VORAN controls")
 	check(game._lake_notice==addon.hint(),"active VORAN equip notice")
+	check_rest(actor,"idle")
 	await capture("idle")
 	check(parts._replacement==actor and parts._masked.size()>=6,"one equipped pair")
 	for mesh in parts._masked:check(mesh.layers==0,"original hidden")
@@ -203,6 +215,7 @@ func gameplay(actor:Node)->void:
 	combat._physics_process(DT)
 	actor._process(.6)
 	check(not actor.rifle_aiming,"aim release")
+	check_rest(actor,"recovery")
 	var reserve:int=combat.rounds_in_bag(9)
 	key(KEY_R)
 	check(actor.reloading and combat.reload_slot==hud.active_slot and not combat.fire(),"R accepts reload and blocks shot")
@@ -219,6 +232,7 @@ func gameplay(actor:Node)->void:
 	actor._process(3.92)
 	check(14==state.get_rounds(9) and not combat.reload(),"no early or repeated refill")
 	actor._process(.09)
+	check_rest(actor,"reload")
 	check(15==state.get_rounds(9) and combat.rounds_in_bag(9)==reserve-1 and combat.reload_slot<0,"one refill")
 	while state.get_rounds(9)>1:state.take_round(9)
 	combat.timer+=1.

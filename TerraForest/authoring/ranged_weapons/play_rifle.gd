@@ -2,17 +2,6 @@
 # Use the same read-only slot, input, camera and isolated foreground pass as VORAN.
 extends "play_pistol.gd"
 
-# Test the barrel itself in eye space. Projectiles already follow the
-# camera, even if a presentation error points the model somewhere else.
-func check_rest(actor:Node,label:String)->void:
-	var pose:Transform3D=actor.transform*actor.model.transform*actor.assembly.transform
-	var muzzle:Vector3=pose*Vector3(actor.model.get_meta("muzzle"))
-	var forward:Vector3=-pose.basis.z
-	var hit:=muzzle+forward*((-12.-muzzle.z)/forward.z)
-	print("WEAPON ",label," muzzle=",muzzle," bore_at_12m=",hit)
-	check(muzzle.x>0. and muzzle.y<0. and forward.z<0. and Vector2(hit.x,hit.y).length()<.008,
-			label+" barrel converges on crosshair within idle sway")
-
 func exercise()->void:
 	if not check(select_survivor(),"Survivor player selected"):return
 	var combat:Node=game.combat

@@ -8,7 +8,7 @@
 
 [Wide grip pickaxe](h01-world-controls/README.md#wide-grip-pickaxe) compares the new two-handed carry and later slide with Diagonal in both views. All eight contact and miss checks passed. Live review and performance remain open.
 
-The [KORVEN and VORAN reloads](ranged-hand-rig/README.md#reload-trials) were approved for authoring on 2026-12-31. [KORVEN](ranged-hand-rig/README.md#korven-in-a-saved-world) and [VORAN](ranged-hand-rig/README.md#voran-in-a-saved-world) document the first-person Survivor defaults, saved opt-out and approved rendering costs. The [resting rifle comparison](ranged-hand-rig/README.md#korven-resting-angle) checks barrel direction separately from the iron sights. Full-body motion remains open.
+The [KORVEN and VORAN reloads](ranged-hand-rig/README.md#reload-trials) were approved for authoring on 2026-12-31. [KORVEN](ranged-hand-rig/README.md#korven-in-a-saved-world) and [VORAN](ranged-hand-rig/README.md#voran-in-a-saved-world) document the first-person Survivor defaults, saved opt-out and approved rendering costs. The [rifle](ranged-hand-rig/README.md#korven-resting-angle) and [pistol](ranged-hand-rig/README.md#voran-resting-angle) comparisons check resting barrel direction separately from the iron sights. Full-body motion remains open.
 
 The [VORAN animation](ranged-hand-rig/README.md#voran-motion) keeps the [fitted grip](ranged-hand-rig/README.md#voran-skin-detail) at rest. The right index approaches, squeezes and releases the trigger for three shots. Both hands cleared the pistol and each other at 301 samples. The small contact gap, thumb highlight and rear lip still warrant visual review.
 

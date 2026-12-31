@@ -13,7 +13,8 @@ const INSPECT:=1.8
 const RIFLE_AIM:=120.
 # Point the bore from the lower right at the centre ray, 12 m ahead.
 # These are camera-space metres before the presentation lens is applied.
-const REST_BORE:=Vector3(.112,-.115,-.455)
+const RIFLE_BORE:=Vector3(.112,-.115,-.455)
+const PISTOL_BORE:=Vector3(.095,-.056,-.400)
 const REST_TARGET:=Vector3(0.,0.,-12.)
 const FIRST_SHOT:=132.
 const CYCLE:=6.
@@ -38,6 +39,10 @@ var _pos:int
 var _rot:int
 var _aimed_inverse:Transform3D
 var _rifle_rest:Transform3D
+var _pistol_rest:Transform3D
+var _studio:Transform3D
+var _lift:=-1.
+var _held_frame:=-1.
 var _sighted:Transform3D
 var _draw:=0.
 var _aim:=0.
@@ -54,7 +59,8 @@ func mount(node:Node3D,parts:RefCounted,empty:bool)->void:
 	handgun_empty=empty
 	model=node
 	add_child(model)
-	model.transform=model.get_meta("eye")
+	_studio=model.get_meta("eye")
+	model.transform=_studio
 	_lens=model.get_meta("lens")
 	assembly=model.get_node("KORVEN_Assembly" if current==8 else "VORAN_Assembly")
 	player=model.get_node("AnimationPlayer")
@@ -64,19 +70,22 @@ func mount(node:Node3D,parts:RefCounted,empty:bool)->void:
 	_rot=_motion.find_track(model.get_path_to(assembly),Animation.TYPE_ROTATION_3D)
 	_sighted=_frame(RIFLE_AIM if current==8 else AIM)
 	_aimed_inverse=_sighted.affine_inverse()
+	# Both barrels run along assembly -Z. Correct the studio camera pitch
+	# once for the fitted pair, preserving the local grip and slide keys.
+	var muzzle:Vector3=model.get_meta("muzzle")
+	var origin:=RIFLE_BORE if current==8 else PISTOL_BORE
+	var bore:=Transform3D(Basis.looking_at(REST_TARGET-origin),origin)
+	var rest:=bore.translated_local(Vector3(-muzzle.x,-muzzle.y,0.))
 	if current==8:
-		# K20's barrel runs along local -Z. Move the entire fitted pair
-		# in one rigid transform, keeping both wrists and every key intact.
-		var muzzle:Vector3=model.get_meta("muzzle")
-		var bore:=Transform3D(Basis.looking_at(REST_TARGET-REST_BORE),REST_BORE)
-		_rifle_rest=model.transform.affine_inverse()*bore.translated_local(Vector3(-muzzle.x,-muzzle.y,0.))
+		_rifle_rest=_studio.affine_inverse()*rest
 	else:
+		_pistol_rest=rest
 		_slide=assembly.get_node("Pistol/Body/Slide")
 		_bridge=_slide.get_node("Bridge")
 		_closed=_slide.position
 		_barrel=_bridge.position
 	flash=Flash.new()
-	flash.position=model.get_meta("muzzle")
+	flash.position=muzzle
 	flash.rotation.y=PI
 	assembly.add_child(flash)
 	# Keep the muzzle pulse off the near hand's specular highlight.
@@ -106,6 +115,7 @@ func rifle_action(action:String)->bool:
 	if reloading or action_remaining>0.:return false
 	if action=="Reload":
 		reloading=true
+		_held_frame=-1.
 		_elapsed=0.
 		_recoil=1.
 		action_remaining=player.get_animation("Reload").length
@@ -177,6 +187,15 @@ func _rifle_pose(focus:float)->void:
 		var settle:=residual.interpolate_with(Transform3D.IDENTITY,smoothstep(0.,14.,tail))
 		assembly.transform=neutral*_aimed_inverse*settle*assembly.transform
 
+# The pistol keys already carry the full lift and recoil. Change only
+# their unanimated parent, so repeated seeks cannot accumulate scale.
+func _pistol_camera(lift:float)->void:
+	if lift==_lift:return
+	_lift=lift
+	if lift==0.:model.transform=_pistol_rest
+	elif lift==1.:model.transform=_studio
+	else:model.transform=_pistol_rest.interpolate_with(_studio,lift)
+
 func _pose()->void:
 	var focus:=smoothstep(0.,1.,_aim)
 	var lens:=lerpf(42.,32.2,focus) if current==8 else lerpf(_lens,29.8,focus)
@@ -184,7 +203,8 @@ func _pose()->void:
 		player.seek(_elapsed,true)
 		var n:=_elapsed*RATE
 		var raised:=smoothstep(19.,69.,n)*(1.-smoothstep(166.,222.,n))
-		if current==8 and raised<1.:
+		if current==9:_pistol_camera(maxf(raised,focus))
+		elif raised<1.:
 			# The magazine take starts and ends at the original identity.
 			assembly.transform=_rifle_rest.interpolate_with(Transform3D.IDENTITY,raised)*assembly.transform
 		lens=lerpf(lens,43. if current==8 else 40.,raised)
@@ -196,10 +216,16 @@ func _pose()->void:
 		if _recoil<.33:
 			# One confirmed shot samples only the first kick. Apply its relative
 			# motion around the grip so hip shots never jump to the sight line.
+			_held_frame=-1.
 			player.seek(SHOT/RATE+_recoil,true)
 			assembly.transform=_frame(n)*_aimed_inverse*assembly.transform
-		else:
+		elif n!=_held_frame or handgun_empty:
+			# The manual player holds this sample until the next seek.
+			# Empty-slide overrides must never become the cached hold.
 			player.seek(n/RATE,true)
+			_held_frame=-1. if handgun_empty else n
+		# VORAN's lift runs between frames 43 and 99 of Motion.
+		_pistol_camera(smoothstep(43.,99.,n))
 	if current==9 and (handgun_empty or reloading):
 		var lock:=1. if handgun_empty else 0.
 		if reloading:lock*=1.-smoothstep(151.,155.,_elapsed*RATE)
