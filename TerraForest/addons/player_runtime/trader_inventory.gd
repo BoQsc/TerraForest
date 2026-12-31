@@ -72,9 +72,9 @@ static func make_inventory() -> RefCounted:
 	result.register_item(CURRENCY, stack_limit(CURRENCY))
 	return result
 
-# A saved stack always keeps its ID. Only the local study supplies new
-# bottles to a fresh merchant, without topping up existing stock.
-func _init(include_drinks:bool=OS.has_feature("editor") and "--lab-study-survivor" in OS.get_cmdline_user_args()) -> void:
+# Stock belongs to the world, independent of the selected player view.
+# The save replaces the initial stock. Never top up existing traders.
+func _init(include_drinks:bool=true) -> void:
 	stock = make_inventory()
 	var grants := PackedInt64Array([CURRENCY, 2400])
 	for id: int in GOODS:

@@ -19,8 +19,8 @@ func run()->void:
 	root.add_child(hud)
 	hud.inventory_open=true;hud.enabled=false
 	var player:RefCounted=hud.inventory
-	check(Trade.count(Trade.new(false).stock,230)==0,"ordinary stock has no study bottles")
-	var trader=Trade.new(true)
+	check(Trade.count(Trade.new(false).stock,230)==0,"old stock without bottles stays valid")
+	var trader=Trade.new()
 	var ui=preload("res://addons/player_runtime/trader_panel.gd").new()
 	root.add_child(ui);ui.hud=hud
 	ui.closed.connect(func():hud.inventory_open=false;hud.enabled=true;hud.refresh())
