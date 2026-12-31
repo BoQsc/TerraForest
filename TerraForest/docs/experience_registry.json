@@ -1,0 +1,516 @@
+{
+  "version": 1,
+  "areas": {
+    "storage": [
+      "addons/player_runtime/storage.gd",
+      "addons/player_runtime/pack_storage.gd",
+      "addons/player_runtime/container_*.gd",
+      "addons/player_runtime/native/container*.*",
+      "addons/addon_coop_gameplay/container_session.gd"
+    ],
+    "economy": [
+      "addons/player_runtime/trade*.gd",
+      "addons/player_runtime/quest*.gd",
+      "addons/player_runtime/crafting.gd",
+      "addons/player_runtime/progression_rules.gd",
+      "addons/player_runtime/native/quests.*",
+      "addons/player_runtime/native/trader_stock.*"
+    ],
+    "packages": ["addons/player_runtime/package_panel.gd", "addons/tf_runtime/engine/package_host.gd"],
+    "reset": ["addons/world_runtime/location_reset_*.gd"],
+    "transport": ["addons/vehicle_runtime/*.gd", "addons/player_runtime/trader_seat.gd"],
+    "core": ["project.godot", "demo/world.gd", "demo/world.tscn", "addons/world_runtime/world_session.gd"],
+    "input": [
+      "demo/controller*.gd",
+      "demo/world_interaction.gd",
+      "addons/player_runtime/session_menu.gd",
+      "addons/player_runtime/player_actions.gd",
+      "addons/player_runtime/escape_policy.gd",
+      "addons/world_runtime/mouse_ownership.gd"
+    ],
+    "view": [
+      "addons/player_runtime/player_view.gd",
+      "addons/player_runtime/view_*.gd",
+      "addons/player_runtime/entry_fly_in.gd",
+      "addons/addon_character_calibration/player_view.gd",
+      "addons/addon_character_calibration/motor.gd",
+      "addons/tf_player_view_old/*.gd"
+    ],
+    "startup": ["demo/world_launch.gd", "demo/worlds.gd", "demo/world_library.gd", "addons/world_runtime/session_options.gd"],
+    "tools": [
+      "addons/player_runtime/developer_*.gd",
+      "addons/player_runtime/tool_workspace.gd",
+      "addons/player_runtime/authoring_panel.gd"
+    ],
+    "hud": [
+      "addons/player_runtime/player_hud.gd",
+      "addons/player_runtime/inventory_*.gd",
+      "addons/player_runtime/text_input_focus.gd",
+      "addons/addon_player_hud/*.gd",
+      "addons/tf_player_hud/*.gd"
+    ],
+    "items": [
+      "addons/player_runtime/item_catalog.gd",
+      "addons/player_runtime/catalog_packs.gd",
+      "addons/player_runtime/native/inventory.*",
+      "addons/player_runtime/world_drop_target.gd",
+      "addons/world_runtime/material_pickups.gd"
+    ],
+    "vitals": [
+      "addons/player_runtime/native/survival.*",
+      "addons/player_runtime/consumables.gd",
+      "addons/player_runtime/player_life.gd",
+      "addons/player_runtime/native/progression.*"
+    ],
+    "motor": [
+      "addons/player_runtime/native/movement.*",
+      "addons/player_runtime/native/player_replica.*",
+      "addons/player_runtime/native/session_players.*",
+      "addons/player_runtime/player_driver.gd",
+      "addons/addon_game_session/player_bridge.gd"
+    ],
+    "roles": [
+      "addons/addon_game_session/server_chat.gd",
+      "addons/addon_game_session/session_service.gd",
+      "addons/player_runtime/server_hud.gd"
+    ],
+    "session": [
+      "addons/addon_game_session/*.gd",
+      "addons/addon_network_peer/*.gd",
+      "addons/addon_session_beacon/*.gd",
+      "addons/world_runtime/native/session_*.*"
+    ],
+    "coop": ["addons/addon_coop_gameplay/*.gd"],
+    "discovery": ["addons/hub/server_*.gd", "addons/hub/public_host.gd", "addons/addon_game_session/session_panel.gd"],
+    "combat": [
+      "addons/player_runtime/combat*.gd",
+      "addons/player_runtime/world_attack.gd",
+      "addons/player_runtime/native/combat_state.*"
+    ],
+    "building": [
+      "addons/player_runtime/construction_inventory.gd",
+      "addons/player_runtime/object_placement.gd",
+      "addons/player_runtime/terrain_placement*.gd",
+      "addons/player_runtime/world_editor.gd"
+    ],
+    "avatars": [
+      "addons/world_runtime/sound_observer.gd",
+      "addons/addon_character_calibration/anatomy/survivor_display.gd",
+      "addons/player_runtime/held_supplies.gd",
+      "addons/addon_game_session/player_bridge.gd",
+      "addons/vehicle_runtime/vehicle_adapter.gd"
+    ],
+    "map": [
+      "addons/player_runtime/map_markers.gd",
+      "addons/player_runtime/destination_guide.gd",
+      "addons/world_runtime/world_map*.gd"
+    ]
+  },
+  "probes": {
+    "player_action_hover": {
+      "mode": "isolated-render",
+      "marker": "PLAYER_ACTION_HOVER checks=",
+      "expect": [
+        "PASS wheel preserves gameplay belt and inventory",
+        "PASS Space climbs without jumping",
+        "PASS Survivor resumes gravity above ground",
+        "PASS short tap changes only the belt",
+        "PASS tilde F toggles once without losing W or changing the lamp",
+        "PASS switching back to Survivor keeps flight",
+        "PASS World tools reflects landing immediately",
+        "PASS restored flight keeps the Survivor camera"
+      ]
+    },
+    "player_view_selection": {
+      "mode": "headless",
+      "marker": "VIEW_SELECTION failures=0",
+      "expect": ["VIEW_INSTALLED "]
+    },
+    "drop_key_standard": {
+      "mode": "isolated-render",
+      "marker": "DROP_KEY_STANDARD checks=",
+      "expect": ["PASS gameplay G drops exactly one held coin after equipping it"]
+    },
+    "universal_item_drop": {
+      "mode": "headless",
+      "marker": "UNIVERSAL_ITEM_DROP checks=",
+      "expect": ["PASS stack recollection conserves every unit", "PASS old saves without universal drops restore empty defaults"]
+    },
+    "physical_item_drops": {
+      "mode": "headless",
+      "marker": "PHYSICAL_ITEM_DROPS checks=",
+      "expect": ["PASS old saves without physical motion load with empty physics state"]
+    },
+    "text_input_focus": {
+      "mode": "headless",
+      "marker": "TEXT_INPUT_FOCUS checks=",
+      "expect": ["PASS Tab also resets a regular inventory page to Backpack"]
+    },
+    "toolbelt_cycle": {
+      "mode": "isolated-render",
+      "marker": "TOOLBELT_CYCLE checks=",
+      "expect": [
+        "PASS wheel-up cycles every toolbelt slot",
+        "PASS Survivor starts exactly one equipped pickaxe swing",
+        "PASS no attack from inactive equipment",
+        "PASS menu swaps the gripped hand",
+        "PASS return to H01 with same grip",
+        "PASS classic belt and exact co-op loadout return",
+        "PASS menu scrolling leaves selection and inventory unchanged"
+      ]
+    },
+    "player_survival": {
+      "mode": "headless",
+      "marker": "PLAYER_SURVIVAL ",
+      "expect": ["PASS invalid pending migration fails without mutating merchant inventory"]
+    },
+    "coop_controls": {
+      "mode": "headless",
+      "marker": "COOP_CONTROLS assertions=",
+      "expect": [
+        "PASS an admin cannot delegate owner permissions",
+        "PASS owner revokes access by player ID",
+        "PASS disconnect expires admin rights",
+        "PASS party text never reaches the host public chat log",
+        "PASS a changed world view cancels the unsent action instead of replaying its captured intent into a new view"
+      ]
+    },
+    "coop_inventory": {
+      "mode": "headless",
+      "marker": "COOP_INVENTORY assertions=",
+      "expect": ["PASS inflated decompression length refuses before allocation or native receiver mutation"]
+    },
+    "coop_gathering": {
+      "mode": "headless",
+      "marker": "COOP_HARVEST assertions=",
+      "expect": ["PASS actual harvested trunk retires once while its owner reservation awaits reconciliation"]
+    },
+    "server_directory": {
+      "mode": "headless",
+      "marker": "SERVER_DIRECTORY failures=0",
+      "expect": ["PASS Leave withdraws the listing and stops public admission"]
+    },
+    "player_replication": {
+      "mode": "headless",
+      "marker": "PLAYER_REPLICATION position_error=",
+      "expect": ["PASS a released button never restarts after world recovery"]
+    },
+    "player_resync": {
+      "mode": "headless",
+      "marker": "PASS actual new-view input acknowledgement",
+      "expect": ["PASS local prediction alone cannot claim the authority has resumed its player input"]
+    },
+    "game_session_controls": {
+      "mode": "isolated-render",
+      "marker": "PASS Leave restores the original solo combat tick",
+      "expect": [
+        "PASS visible remote torch burns, lights and plays its spatial loop",
+        "PASS guest third-person view returns after leaving the seat",
+        "PASS host exit restores third-person view and the previous crosshair",
+        "PASS host sees the guest reload before ammo is spent"
+      ]
+    },
+    "session_original": {
+      "mode": "isolated-render",
+      "marker": "PASS Leave restores the original solo combat tick",
+      "expect": [
+        "PASS visible remote torch burns, lights and plays its spatial loop",
+        "PASS guest third-person view returns after leaving the seat",
+        "PASS host exit restores third-person view and the previous crosshair",
+        "PASS host sees the guest reload before ammo is spent"
+      ]
+    },
+    "session_authority": {
+      "mode": "isolated-render",
+      "marker": "PASS Leave restores the original solo combat tick",
+      "expect": [
+        "PASS ordinary player cannot fly with tilde F",
+        "PASS admin cannot fly with tilde F",
+        "PASS admin cannot bypass the flight restriction through the menu",
+        "PASS admin grant reaches real host inventory",
+        "PASS authority refuses direct grants and spawns after revocation",
+        "PASS revoking admin closes the page and cancels pending travel",
+        "PASS native support check places the admin and releases the travel hold"
+      ]
+    }
+  },
+  "contracts": {
+    "player.flight": {
+      "priority": "P0",
+      "outcome": "Hold tilde, release on Fly, climb, cancel and land without changing inventory or belt. Preserve flight across Survivor and Original switches.",
+      "areas": ["core", "input", "view"],
+      "probes": ["player_action_hover"]
+    },
+    "player.selection": {
+      "priority": "P0",
+      "outcome": "Resolve an explicit provider, preserve saved selection on Last World and reject missing overrides.",
+      "areas": ["view", "startup"],
+      "probes": ["player_view_selection"]
+    },
+    "player.drop": {
+      "priority": "P0",
+      "outcome": "Gameplay G drops exactly one held item. Preserve metadata, collect it once and restore old and new storage.",
+      "areas": ["input", "hud", "items"],
+      "probes": ["drop_key_standard", "universal_item_drop", "physical_item_drops"]
+    },
+    "player.belt": {
+      "priority": "P1",
+      "outcome": "Cycle all slots and switch HUD providers without lost items or menu click-through.",
+      "areas": ["hud", "input", "view"],
+      "probes": ["toolbelt_cycle"]
+    },
+    "player.survival": {
+      "priority": "P1",
+      "outcome": "Apply survival effects, preserve snapshots and migrate stock without loss.",
+      "areas": ["vitals"],
+      "probes": ["player_survival"]
+    },
+    "developer.belt": {
+      "priority": "P0",
+      "outcome": "Short tap toggles tools, tilde F preserves movement, leaving restores walking and the World tools button reflects actual flight.",
+      "areas": ["input", "tools", "view"],
+      "probes": ["player_action_hover"]
+    },
+    "developer.search": {
+      "priority": "P1",
+      "outcome": "Typing into developer search keeps inventory untouched. Tab closes and returns to Backpack.",
+      "areas": ["input", "hud", "tools"],
+      "probes": ["text_input_focus"]
+    },
+    "admin.roles": {
+      "priority": "P0",
+      "outcome": "Only the owner grants or revokes access. Disconnect expires the grant and a new connection starts without implicit admin.",
+      "areas": ["roles", "session"],
+      "probes": ["coop_controls"]
+    },
+    "admin.authority": {
+      "priority": "P0",
+      "outcome": "Deny ordinary users, allow authorized grants, diagnostics and travel, then revoke pending travel, grants and spawns. Neither role may fly.",
+      "areas": ["roles", "tools", "input", "motor", "session"],
+      "probes": ["session_authority"]
+    },
+    "multiplayer.discovery": {
+      "priority": "P1",
+      "outcome": "Validate synthetic listings, join locally and withdraw on Leave without a real gateway.",
+      "areas": ["discovery", "session"],
+      "probes": ["server_directory"]
+    },
+    "multiplayer.movement": {
+      "priority": "P0",
+      "outcome": "Fence stale movement and actions after a reset until acknowledged new input. Preserve held or released intent exactly once.",
+      "areas": ["motor", "session"],
+      "probes": ["player_replication", "player_resync"]
+    },
+    "multiplayer.chat": {
+      "priority": "P1",
+      "outcome": "Limit party delivery, redact reports and keep private speech out of the public log.",
+      "areas": ["roles"],
+      "probes": ["coop_controls"]
+    },
+    "multiplayer.items": {
+      "priority": "P0",
+      "outcome": "Host owns inventory, crafting and harvesting. Reject stale actions, duplicates and invalid state without client debit.",
+      "areas": ["coop", "items"],
+      "probes": ["coop_controls", "coop_inventory", "coop_gathering"]
+    },
+    "multiplayer.lifecycle": {
+      "priority": "P0",
+      "outcome": "Host through the menu, bind authority once and restore solo movement and combat on Leave.",
+      "areas": ["session", "discovery", "coop"],
+      "probes": ["session_authority"]
+    },
+    "multiplayer.presentation": {
+      "priority": "P0",
+      "outcome": "Present remote torch and reload effects, release avatar bindings and restore the host and guest cameras after vehicle exit.",
+      "areas": ["avatars", "view"],
+      "probes": ["game_session_controls", "session_original"]
+    },
+    "player.continue": {
+      "priority": "P0",
+      "outcome": "Create, save, quit and resume an actual playable world with the same addon choices, body, belt, drops and bindings.",
+      "areas": ["startup", "core", "view"],
+      "probes": [],
+      "review": {
+        "drivers": ["shutdown_save_ordering", "inventory_drop_persistence", "continue_last_presentation"],
+        "reason": "Selection uses a marker. A full playable round trip and export parity still need proof.",
+        "reference": "docs/ADDON_WORKFLOW.md"
+      }
+    },
+    "player.combat": {
+      "priority": "P1",
+      "outcome": "Damage valid targets, earn rewards, die and respawn without duplicate drops.",
+      "areas": ["combat", "vitals"],
+      "probes": [],
+      "review": {
+        "drivers": ["world_attack", "combat_world", "player_life", "player_survival_world"],
+        "reason": "Historical fixture and survival-world failures need a current replay.",
+        "reference": "docs/REGRESSION_STATUS.md"
+      }
+    },
+    "player.worlds": {
+      "priority": "P1",
+      "outcome": "Choose a world and a matching preview, load or cancel and navigate the correct roads.",
+      "areas": ["startup", "map"],
+      "probes": [],
+      "review": {
+        "drivers": ["world_browser", "world_browser_cancel", "world_map"],
+        "reason": "Historical terrain-profile and road-width mismatches need a current replay.",
+        "reference": "docs/REGRESSION_STATUS.md"
+      }
+    },
+    "player.focus": {
+      "priority": "P1",
+      "outcome": "Escape closes the topmost surface and returns mouse control. Tool switching survives accepted edits.",
+      "areas": ["input", "hud"],
+      "probes": [],
+      "review": {
+        "drivers": ["escape_ui_priority", "focus_return", "player_hud_smoke"],
+        "reason": "Historical HUD failure and focus recovery need a current integrated run.",
+        "reference": "docs/REGRESSION_STATUS.md"
+      }
+    },
+    "developer.authoring": {
+      "priority": "P1",
+      "outcome": "Open the correct workspace, edit and spawn, restore gameplay restrictions and return input on Escape.",
+      "areas": ["tools", "building"],
+      "probes": [],
+      "review": {
+        "drivers": ["developer_tools", "developer_vehicle_spawn", "developer_shapes"],
+        "reason": "Historical Escape failure and two stale legacy flight drivers need reconciliation.",
+        "reference": "docs/REGRESSION_STATUS.md"
+      }
+    },
+    "developer.diagnostics": {
+      "priority": "P2",
+      "outcome": "Open diagnostics, inspect a target, switch pages and close overlays without changing the selected tool.",
+      "areas": ["tools"],
+      "probes": [],
+      "review": {
+        "drivers": ["player_workflow", "developer_belt"],
+        "reason": "Replay the complete overlay and inspection flow on the default player.",
+        "reference": "docs/REGRESSION_STATUS.md"
+      }
+    },
+    "admin.persistence": {
+      "priority": "P1",
+      "outcome": "Restore only intended owner policy across restart and exercise remote moderation with a separate guest.",
+      "areas": ["roles"],
+      "probes": [],
+      "review": {
+        "drivers": ["game_session_restart", "coop_controls"],
+        "reason": "Local role checks do not qualify a remote restart.",
+        "reference": "docs/MULTIPLAYER_HOST_JOIN.md"
+      }
+    },
+    "multiplayer.recovery": {
+      "priority": "P0",
+      "outcome": "Admit peers under severe impairment and finish the 384 m return, shared gameplay and Save within existing limits.",
+      "areas": ["session", "coop"],
+      "probes": [],
+      "review": {
+        "drivers": ["coop_world_catchup", "coop_save_recovery"],
+        "reason": "Severe final admission and impaired return remain open in M07.",
+        "reference": "docs/COOP_GAMEPLAY_MILESTONE.md"
+      }
+    },
+    "player.storage": {
+      "priority": "P1",
+      "outcome": "Open a container, transfer and split stacks exactly once, honor locks and close it without opening another menu.",
+      "areas": ["storage"],
+      "probes": [],
+      "review": {
+        "drivers": ["backpack_storage", "container_drag", "container_lock_gameplay", "coop_containers"],
+        "reason": "Recheck the current gestures, lock rules and shared inventory after reconnect.",
+        "reference": "docs/REGRESSION_STATUS.md"
+      }
+    },
+    "player.movement": {
+      "priority": "P0",
+      "outcome": "Move, crouch, jump and interact with the same input ownership after switching providers and resuming play.",
+      "areas": ["motor", "view"],
+      "probes": [],
+      "review": {
+        "drivers": ["player_movement", "player_navigation", "player_stance"],
+        "reason": "Standalone movement, shared prediction and the current solo body require separate comparisons.",
+        "reference": "docs/REGRESSION_STATUS.md"
+      }
+    },
+    "player.economy": {
+      "priority": "P1",
+      "outcome": "Craft, trade and finish a quest once, then retain inventory, rewards and progression after reload.",
+      "areas": ["economy", "vitals"],
+      "probes": [],
+      "review": {
+        "drivers": ["trade_all_items", "inventory_crafting", "player_progression_world", "quest_reward_delivery"],
+        "reason": "A trade catalog pass does not cover the complete progression loop.",
+        "reference": "docs/REGRESSION_STATUS.md"
+      }
+    },
+    "player.transport": {
+      "priority": "P1",
+      "outcome": "Enter, drive, exit and resume walking with camera and input restored. Preserve rider payments.",
+      "areas": ["transport"],
+      "probes": [],
+      "review": {
+        "drivers": ["regional_vehicle_travel", "trader_ride_state", "trader_ride_payment"],
+        "reason": "Recheck a full default-player trip and the explicit fallback.",
+        "reference": "docs/REGRESSION_STATUS.md"
+      }
+    },
+    "developer.addons": {
+      "priority": "P1",
+      "outcome": "Install, enable, switch and disable addons without duplicate owners or a lost saved selection.",
+      "areas": ["packages"],
+      "probes": [],
+      "review": {
+        "drivers": ["package_lifecycle", "game_session_addons"],
+        "reason": "Verify the same implementation on live switch, Last World and a packaged launch.",
+        "reference": "docs/ADDON_WORKFLOW.md"
+      }
+    },
+    "admin.reset": {
+      "priority": "P1",
+      "outcome": "Authorize a full location reset only for host or admin and preserve protected contents and unrelated locations.",
+      "areas": ["reset", "roles"],
+      "probes": [],
+      "review": {
+        "drivers": ["location_reset_plan", "location_reset_runtime", "location_reset_admission"],
+        "reason": "Verify both denied requests and successful host publication with an active guest.",
+        "reference": "docs/MULTIPLAYER_HOST_JOIN.md"
+      }
+    },
+    "multiplayer.join": {
+      "priority": "P0",
+      "outcome": "Join with an authorized invitation, reject invalid identities, disconnect and resume the correct player.",
+      "areas": ["session", "discovery"],
+      "probes": [],
+      "review": {
+        "drivers": ["game_session_identity", "game_session_transport", "coop_join_client"],
+        "reason": "Local discovery and listen-host startup leave the separate guest path unqualified.",
+        "reference": "docs/MULTIPLAYER_HOST_JOIN.md"
+      }
+    },
+    "multiplayer.build": {
+      "priority": "P1",
+      "outcome": "Share terrain, construction and loot once, reconcile denials and recover them from an authoritative save.",
+      "areas": ["building", "coop"],
+      "probes": [],
+      "review": {
+        "drivers": ["coop_construction", "coop_world_replay", "coop_save_recovery"],
+        "reason": "Current full two-peer build, reconnect and recovery evidence is open.",
+        "reference": "docs/COOP_GAMEPLAY_MILESTONE.md"
+      }
+    },
+    "multiplayer.devices": {
+      "priority": "P0",
+      "outcome": "Pass PC01 through PC12 on two physical computers with the same candidate.",
+      "areas": ["session", "coop"],
+      "probes": [],
+      "review": {
+        "drivers": ["game_session_controls"],
+        "reason": "Physical acceptance has not run.",
+        "reference": "docs/COOP_TWO_COMPUTER_VALIDATION.md"
+      }
+    }
+  }
+}

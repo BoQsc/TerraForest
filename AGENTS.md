@@ -38,6 +38,23 @@ without developer flags, environment variables or local build output.
 Respect explicit settings and keep the fallback switchable. See the
 [activation checks](TerraForest/docs/ADDON_WORKFLOW.md#normal-addon-activation).
 
+## Mandatory experience checks for every chat
+
+Before changing the project, read the [experience contract](TerraForest/docs/EXPERIENCE_CONTRACT.md)
+and [audit](TerraForest/docs/REGRESSION_STATUS.md). Run
+`py -3 -B TerraForest/tools/check_experience.py --plan`. Identify affected
+player, developer, admin and multiplayer workflows, including callers,
+saved choices, denied actions and any unmapped paths. Add missing contracts
+and reproduce affected behavior before editing. Repeat the plan after edits.
+
+Keep stable IDs and proof for both old and new implementations. Before
+committing, run the affected protected probes, check the staged change with
+`py -3 -B TerraForest/tools/check_experience.py --staged` and resolve affected
+failures. Never bypass the hook, weaken a check to match a replacement or
+report missing, stale, blocked or partial evidence as a pass. Record open
+issues and require the complete gate before declaring a milestone qualified.
+These checks supplement the existing cost, design, storage and activation rules.
+
 ## Gameplay frame stability
 
 **Measure the actual computational cost of the changed system using

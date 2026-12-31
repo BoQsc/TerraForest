@@ -32,6 +32,17 @@ visual approval. The normal performance rules still apply to later work.
   every texture, and compare CPU, allocations and peak memory before
   adopting a different queue policy. The M3.2 performance study stays paused.
 
+## Experience regression audit
+
+Use the [experience contract](EXPERIENCE_CONTRACT.md) for all changes.
+The [31 December audit](REGRESSION_STATUS.md) tracks role coverage,
+historical failures, stale drivers and the remaining acceptance work.
+The [remote Survivor check](../issues/coop-item-input/README.md#survivor-regression-31-december-2026)
+failed twice. Recheck torch, reload, roster and vehicle handoff on both
+providers before closing that scope. Keep severe join, impaired return,
+playable save restoration and two-computer qualification open until their
+own evidence passes. Run the release gate after updating those records.
+
 ## Infected civilian A
 
 [Zombie A world integration](ZOMBIE_A_WORLD.md) makes the Humanoid57

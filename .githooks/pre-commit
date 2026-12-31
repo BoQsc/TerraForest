@@ -24,6 +24,18 @@ if git ls-files --error-unmatch -- "$register" >/dev/null 2>&1; then
   check_staged "$register"
 fi
 
+experience=TerraForest/tools/check_experience.py
+if git cat-file -e "HEAD:$experience" 2>/dev/null ||
+   git ls-files --error-unmatch -- "$experience" >/dev/null 2>&1; then
+  # Never run a different, unstaged copy of the checker on a partial commit.
+  if ! test -f "$experience" || ! git diff --quiet -- "$experience" ||
+     ! git ls-files --error-unmatch -- "$experience" >/dev/null 2>&1; then
+    echo "The experience checker must be present and match the Git index." >&2
+    exit 1
+  fi
+  check_staged "$experience"
+fi
+
 # Existing UID changes belong with the source being committed. NUL-delimited
 # paths preserve spaces, brackets and other valid resource filename characters.
 git diff --cached --name-only --diff-filter=ACMR -z -- \

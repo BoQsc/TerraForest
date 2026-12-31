@@ -162,6 +162,23 @@ from universal resolution and user visual approval. Update the issue/index and
 linked foundation status together. Link existing logs rather than moving them.
 Keep tracker images out of Godot imports and game exports.
 
+## Mandatory experience checks for every chat
+
+Read [the contract](docs/EXPERIENCE_CONTRACT.md) and [current audit](docs/REGRESSION_STATUS.md).
+Run `py -3 -B tools/check_experience.py --plan` before work and again after
+edits. Trace changes through the four roles and add missing workflows, paths,
+positive assertions and forbidden actions in [the registry](docs/experience_registry.json).
+Compare replacements against the previous revision, explicit fallback, fresh
+default, Last World and live switching wherever applicable. Preserve evidence
+of failures. Never delete IDs or silently reduce scope.
+
+Stage only the intended change. Run `py -3 -B tools/check_experience.py --run --staged`
+for affected probes, complete the indicated reviews and run
+`py -3 -B tools/check_experience.py --staged` before committing. A blocked or
+failed affected check needs resolution. Document issues, scope and return
+criteria. Use `--status` for current coverage and `--release` before milestone
+qualification. Retain the specialist, performance and visual gates below.
+
 ## Design and validation
 
 Before editing the lab survivor GLB, first-person hands, grips or support
