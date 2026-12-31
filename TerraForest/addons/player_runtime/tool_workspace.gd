@@ -74,10 +74,12 @@ func show_tool(name:String)->void:
 	radius.set_value_no_signal(game.radius);radius.visible=game.player_hud.developer_slot!=2
 	box_mode.visible=name=="Terrain" and game.player_hud.developer_slot==1;box_mode.select(1 if game.tool==4 else 0)
 	material.select(game.material_id-1)
-	fly_button.text="Flight: "+("on" if game.fly else "off")
+	refresh_flight()
 	if name=="Actors":rebuild_actors()
 	panel.show()
 	layout.call_deferred()
+func refresh_flight()->void:
+	fly_button.text="Flight: "+("on" if game.fly else "off")
 func rebuild_actors()->void:
 	for child in actors.get_children():actors.remove_child(child);child.queue_free()
 	menu.label(actors,"Aim first, then hold Alt and use the actor controls. Orders act on the selected actor.")

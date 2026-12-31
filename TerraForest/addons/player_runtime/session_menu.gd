@@ -645,11 +645,13 @@ func activate_developer_slot(slot: int) -> void:
 	game.player_hud.refresh();refresh()
 
 func toggle_flight() -> void:
-	if game.world_vehicle.driving or game.loading_active or game.shutdown_requested:return
-	if game.character_driver!=null:
-		game._show_lake_notice("Flight requires Original movement")
-		return
-	game.fly=not game.fly;game.player.velocity=Vector3.ZERO;game._cancel_edit_input();refresh()
+	if game.motion_driver!=null or game.world_vehicle.driving or game.loading_active or game.shutdown_requested:return
+	game.fly=not game.fly
+	if game.fly and game.character_driver!=null:game.character_driver.begin_flight()
+	else:game.player.velocity=Vector3.ZERO
+	game._cancel_edit_input()
+	if workspace:tool_workspace.refresh_flight()
+
 func confirm(text: String,action: Callable) -> void:
 	pending_action=action;confirmation.dialog_text=text;confirmation.popup_centered(Vector2i(450,160))
 func save_world() -> void:

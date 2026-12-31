@@ -489,6 +489,9 @@ def in_memory_cover_check(command):
 
 def mouse_log_check(command):
     scripts = [arg for arg in command if str(arg).endswith(".gd")]
+    if scripts == ["res://tests/player_action_hover.gd"]:
+        return ("--" in command and "--no-captures" in command[command.index("--")+1:]
+                and temporary_player_check(command, scripts[0]))
     return "--temporary" in command and len(scripts) == 1 and scripts[0] in {
         "res://tests/focus_return.gd", "res://tests/loading_mouse_ownership.gd"}
 

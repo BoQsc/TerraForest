@@ -25,6 +25,7 @@ FAMILIES = {
     "navigation_support_cache": ("console.log", "engine.log"),
     "focus_return": ("console.log", "engine.log"),
     "loading_mouse_ownership": ("console.log", "engine.log"),
+    "player_action_hover": ("console.log", "engine.log"),
     "water_equilibrium_scope": ("console.log", "engine.log"),
     "water_edit_cancellation": ("console.log", "engine.log"),
     "water_contact_volume": ("console.log", "engine.log"),
@@ -290,6 +291,8 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
         if family not in families or script != "res://tests/" + family + ".gd":
             continue
         if family == "zombie_alert" and not (gait_frame_check(command) and single_check(command, run["result"], script)):
+            continue
+        if family == "player_action_hover" and not ("--no-captures" in command and single_check(command, run["result"], script)):
             continue
         if family == "fixed_simulation_cost" and not fixed_simulation_check(command):
             continue

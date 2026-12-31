@@ -421,6 +421,10 @@ func reset_pose() -> void:
     presentation.begin_tick()
     _camera(0.0)
 
+func begin_flight() -> void:
+    jump_requested=false
+    player.clear_motion()
+
 func simulate(dt:float,dir:Vector3,fast:bool,low:bool) -> void:
     player.face(look_yaw)
     player.simulate(dt,dir,fast,jump_requested,low)

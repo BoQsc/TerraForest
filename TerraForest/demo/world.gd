@@ -744,14 +744,12 @@ func _terrain_initialized(text: String) -> void:
 		pending_spawn=_restored_pose.position
 		spawn_override_y=pending_spawn.y
 		fly=_restored_pose.fly and session_menu.developer
-		if character_driver!=null:
-			player_view.remember_flight(fly)
-			fly=false
 		yaw=_restored_pose.yaw
 		pitch=_restored_pose.pitch
 		player.rotation.y=yaw
 		camera.rotation.x=pitch
 		if character_driver!=null:
+			if fly:character_driver.begin_flight()
 			character_driver.look_yaw=yaw
 			character_driver.look_pitch=pitch
 		# Put saved modes away during loading; choose a default gameplay tool only when ready.

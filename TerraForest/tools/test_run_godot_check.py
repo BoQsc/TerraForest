@@ -816,6 +816,11 @@ class CheckLauncherTests(unittest.TestCase):
             self.assertGreater(planned_report_bytes(command), 512 * 2**10)
             self.assertEqual(planned_report_bytes(command + ["--temporary"]), 512 * 2**10)
             self.assertGreater(planned_report_bytes(command + ["--temporary", "another.gd"]), 512 * 2**10)
+        wheel = ["godot", "--script", "res://tests/player_action_hover.gd", "--",
+                 "--temporary", "--isolated-render", "--check-evidence-dir=fixture"]
+        self.assertEqual(planned_report_bytes(wheel + ["--no-captures"]), 512 * 2**10)
+        self.assertGreater(planned_report_bytes(wheel), 512 * 2**10)
+        self.assertGreater(planned_report_bytes(wheel + ["--no-captures", "another.gd"]), 512 * 2**10)
 
     def test_water_logs_keep_the_receipt_separate_from_shared_reports(self):
         for name in ('water_edit_cancellation', 'water_contact_volume', 'water_volume_scale'):

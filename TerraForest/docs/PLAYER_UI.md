@@ -219,11 +219,13 @@ Choose **Dig terrain** or **Fill terrain**, then a sphere, grid box or single vo
   (rounded down, minimum one). Chest grids support the same exact-slot actions.
   Invalid or stale transactions preserve both inventories; nonempty chests stay
   protected from removal.
-- **Tap the ` / ~ key** to switch development mode. Hold at least 0.45 seconds
-  and release to toggle flight; **~+F** is also a flight chord. The chord consumes
-  F and does not toggle the headlamp or toggle flight again on release. The
-  World tools Alt panel has a Flight button; Session has the Headlamp button. Plain F
-  remains an optional headlamp shortcut.
+- **Tap the backtick (~) key** to switch development mode. In single player,
+  hold it for 0.35 seconds to open the action wheel. Release over the centre
+  or press **1** to toggle flight with either Survivor or Original. **Space**
+  climbs and **Ctrl** descends. **Esc** cancels the wheel.
+  Pressing **~+F** before the wheel opens enters development mode and toggles
+  flight once. Plain **F** controls the headlamp. The World tools panel also
+  has a Flight button.
 - Development terrain brushes, radius and material choices live with their tools,
   outside inventory. Returning to gameplay restores its selected belt slot, disables flight and
   restores costs/mining rewards. Mode changes wait for pending authoring work.

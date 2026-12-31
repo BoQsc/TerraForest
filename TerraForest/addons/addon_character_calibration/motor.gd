@@ -123,11 +123,22 @@ func stance(request:bool) -> void:
         capsule.position.y = h*.5
 
 func reset_at(p:Vector3,yaw:float) -> void:
+    reset_id += 1
+    global_position = p+Vector3.UP*S.MARGIN
+    face(yaw)
+    clear_motion()
+    stance(false)
+    if native!=null and native.has_method("refresh_contacts"):
+        native.call("refresh_contacts",self)
+    reset_physics_interpolation()
+
+# Flight borrows the same body without a warp. Discard ground and traversal
+# state so landing cannot reuse a ladder, step or late jump from takeoff.
+func clear_motion() -> void:
     climbing=false
     swimming=false
     detach_time=0.0
     depth=0.0
-    reset_id += 1
     resting = false
     _can_rest = false
     grace_left = 0.0
@@ -135,8 +146,6 @@ func reset_at(p:Vector3,yaw:float) -> void:
     previous_support = false
     wall_contact = false
     jump_kind = 0
-    global_position = p+Vector3.UP*S.MARGIN
-    face(yaw)
     velocity = Vector3.ZERO
     supported = false
     tread = false
@@ -147,10 +156,6 @@ func reset_at(p:Vector3,yaw:float) -> void:
     last_motion = Vector3.ZERO
     delta_y = 0
     stride_speed = 0
-    stance(false)
-    if native!=null and native.has_method("refresh_contacts"):
-        native.call("refresh_contacts",self)
-    reset_physics_interpolation()
 
 func ray(a:Vector3,b:Vector3) -> Dictionary:
     _ray.from = a

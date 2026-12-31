@@ -2361,6 +2361,17 @@ logs. After exit, keep two ready runs per check and archive older
 receipt-owned console and engine logs through `maintain_homestead_captures.py`.
 Respect both pin files. The Windows permission probe uses no Godot build or save.
 
+The 2026-12-31 [Survivor flight regression](../issues/player-action-hover/README.md)
+has a one-time allowance of 4 MiB total for logs and receipts, including
+failed attempts and the three required item input checks. Charge only
+these checks against the allowance. No new scratch, screenshots, saved
+worlds, builds or changes to shared limits. The isolated wheel replay
+uses `--no-captures` and reserves 512 KiB per run. Its first diagnostic
+repeated the rejection notice in both logs and exceeded that estimate.
+Count the full 1,306,201 log bytes against the total. The bounded replay
+uses 64 requests per batch. Keep two ready runs and use
+`maintain_homestead_captures.py` for older receipt-owned logs after exit.
+
 ## Storage warnings and inspection, 2026-12-15
 
 The [footprint inventory](RUNTIME_STORAGE.md) and offline inspection

@@ -9,7 +9,6 @@ var _warm_tools:Array[Mesh]=[]
 var _sample:MeshInstance3D
 var feel: Selection.Provider
 var _rig_mode:int
-var _saved_flight:=false
 var _saved_overview:=false
 var _saved_eye:=Vector3.ZERO
 var _last_position:=Vector3.INF
@@ -84,9 +83,6 @@ func _new_character(provider:Selection.Provider) -> Node3D:
 	if node is Node3D and node.has_method("can_mount") and node.can_mount(game.player,game.character_driver!=null):return node
 	if node!=null:node.free()
 	return null
-
-func remember_flight(value:bool)->void:
-	_saved_flight=value
 
 func current_fov() -> float:
 	if game.character_driver!=null: return game.character_driver.view.fov
@@ -208,11 +204,9 @@ func _carry(item:int)->void:
 	Supplies.carry(scene,game.tool_view.presenter,item,game.pickups.item_catalog,game.pickups,game.tool_view.water_fraction())
 
 func _enter_character(scene:Node3D)->void:
-	_saved_flight=game.fly
 	_saved_overview=overview
 	_saved_eye=game.camera.position
 	overview=false
-	game.fly=false
 	active=false
 	_bound_overview=false
 	arm.process_mode=Node.PROCESS_MODE_DISABLED
@@ -228,6 +222,7 @@ func _enter_character(scene:Node3D)->void:
 	game.movement.update_crouch(game.player,game.crouched)
 	game.character_driver=scene
 	scene.mount(game.player,not selection.settings_path.is_empty(),15)
+	if game.fly:scene.begin_flight()
 	if scene.has_method("show_equipment"):
 		game.player_hud.character_panel.equipment_presented.connect(scene.show_equipment)
 		scene.show_equipment(game.player_hud.equipment.snapshot(1).slots)
@@ -314,7 +309,6 @@ func _leave_character(keep_view:=false)->void:
 	game.crouched=game.movement.update_crouch(game.player,game.crouched)
 	game.camera.position.y=1.0 if game.crouched else 1.68
 	game.movement.refresh_contacts(game.player)
-	game.fly=_saved_flight
 	overview=_saved_overview
 	game.tool_view.process_mode=_rig_mode
 	game.tool_view.human.set_third_person(false)

@@ -8254,6 +8254,16 @@ depression and user visual review remain open; arbitrary excavations, fleet trav
 and extreme-speed dismounts are not qualified. Revisit if the original workflow
 still sinks a car. [Correction, evidence and remaining scope](../issues/vehicle-exit-terrain/README.md).
 
+## Survivor flight — 2026-12-31
+
+Two baseline runs confirmed that selecting Fly reached the menu and
+Survivor rejected it. The [flight replay](../issues/player-action-hover/README.md)
+now verifies takeoff, altitude changes, gravity on return, keyboard
+selection, tool controls and live switches to and from Original.
+The temporary world used a simulated wheel pointer. Physical cursor and
+packaged play remain unreviewed for this change. If a centred release
+fails again, record wheel selection, active player and flight state at release.
+
 ## Fly wheel stationary selection — 2026-10-26
 
 The single-action backtick wheel no longer excludes its own centred Fly label
