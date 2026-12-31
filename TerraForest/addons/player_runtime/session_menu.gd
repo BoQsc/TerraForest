@@ -125,6 +125,16 @@ func _sync_fov_controls() -> void:
 		fov_note.text = "%s uses %d° vertical. Lock to use one FOV across player views." % [
 			player_name, roundi(view.current_fov())]
 
+func add_melee_option(parent:Control) -> CheckButton:
+	var toggle := CheckButton.new()
+	toggle.name = "ExtendedMelee"
+	toggle.text = "Longer melee reach (+24 cm)"
+	toggle.tooltip_text = "For this session, punches and tool strikes can reach enemies 24 cm farther away. Digging and repairs keep their usual range. In multiplayer the host decides."
+	toggle.button_pressed = game.world_attack.extended_melee
+	toggle.toggled.connect(func(enabled:bool):game.world_attack.extended_melee = enabled)
+	parent.add_child(toggle)
+	return toggle
+
 func add_view_picker(parent: Node) -> void:
 	var selection = game.player_view.selection
 	for id:String in selection.PATHS:
@@ -281,6 +291,7 @@ func _ready() -> void:
 	player.add_child(player_options)
 	game.combat.add_controls(self,player)
 	game.combat.add_pistol_controls(self,page("Pistol trial"))
+	add_melee_option(player)
 	drop_physics_toggle=CheckButton.new();drop_physics_toggle.text="Physical item drops"
 	drop_physics_toggle.tooltip_text="Dropped items fall, bounce and settle. Applies to new drops; existing physical drops keep simulating. Off places new drops directly on clear ground."
 	drop_physics_toggle.button_pressed=game.pickups.physics_enabled

@@ -14,6 +14,7 @@ var direction:=Vector3.FORWARD
 var previous_dig:Dictionary={}
 var active_slot:=-1
 var item:=0
+var repairing:=false
 var profile:=0
 var hud:Node
 var message:=""

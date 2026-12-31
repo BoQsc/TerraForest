@@ -31,6 +31,8 @@ func run(owner:SceneTree,yard:Node,cost:RefCounted) -> void:
 	if "--civilian-melee-before" in owner.args or "--civilian-melee" in owner.args or "--civilian-melee-sheet" in owner.args:
 		before = "--civilian-melee-before" in owner.args
 		review = "--civilian-melee-sheet" in owner.args
+		suite.check(world_limits(yard,cost),"world combat fixture completed")
+		if suite.failures:return
 		await all_melee(yard,cost)
 		if not before and not review and not suite.failures:
 			await suite.physics_frame
@@ -77,6 +79,34 @@ func run(owner:SceneTree,yard:Node,cost:RefCounted) -> void:
 		await range_check(yard,cost)
 		await interactions(yard)
 
+# Run the real world target resolver and zombie world picker with a known
+# skin plane and optional nearer surface, without creating or saving a world.
+class StrikePlane extends CharacterBody3D:
+	const PARTS := {"torso":{"health":100},"head":{"health":100}}
+	var health := 100.
+	var limb_health := {"head":100.}
+	var missing := {"head":false}
+	var alive := true
+	var response := ""
+	func receive_hit(_part:String,amount:float,_point:Vector3,_force:Vector3,_cut:bool,kind:String,_react:bool,_motion:bool) -> void:
+		health -= amount
+		response = kind
+	var physical_bones := {}
+	var anatomy
+	var depth := 0.
+	var probes := 0
+	func pick(start:Vector3,stop:Vector3) -> Dictionary:
+		probes += 1
+		if depth>start.distance_to(stop):return {}
+		return {"position":start+Vector3.FORWARD*depth,"normal":Vector3.BACK,"part":"head"}
+
+class TestWear extends RefCounted:
+	var uses := 0
+	var reactions := 0
+	func snapshot() -> Dictionary:return {"revision":1}
+	func wear_tool(_slot:int,_amount:int,_revision:int) -> void:uses += 1
+	func provoke(_id:int,_point:Vector3) -> void:reactions += 1
+
 class TestHud extends Node:
 	var inventory:RefCounted
 	var progression:RefCounted
@@ -104,6 +134,112 @@ class SceneQuery extends Node3D:
 		return {"position":start+Vector3.FORWARD*wall,"normal":Vector3.BACK}
 	func _terrain_pick(_a:Vector3,_b:Vector3) -> Dictionary:
 		return {}
+
+func world_limits(yard:Node,cost:RefCounted) -> bool:
+	var game := SceneQuery.new()
+	game.world_vehicle = game
+	game.structures.blocks = game
+	game.zombies = load("res://addons/characters/runtime/zombie_world.gd").new()
+	game.zombies.world_geometry = game
+	game.player = yard.player
+	game.camera = Node3D.new()
+	yard.add_child(game)
+	game.add_child(game.player_hud)
+	game.add_child(game.camera)
+	var skin := StrikePlane.new()
+	game.add_child(skin)
+	skin.anatomy = skin
+	game.zombies.residents.append(skin)
+	var attack = load("res://addons/player_runtime/world_attack.gd").new()
+	attack.game = game
+	game.world_attack = attack
+	var menu = load("res://addons/player_runtime/session_menu.gd").new()
+	menu.game = game
+	var page := VBoxContainer.new()
+	var toggle:CheckButton = menu.add_melee_option(page)
+	suite.check(not toggle.button_pressed and not attack.extended_melee,"normal work distances on entry")
+	toggle.button_pressed = not before
+	suite.check(attack.extended_melee==(not before),"player reach setting")
+	var actor = load("res://addons/player_runtime/world_action_context.gd").new()
+	actor.body = game.player
+	var errors := 0
+	var hits := 0
+	var ticks := 0
+	cost.start_cost()
+	for repeat in 64:
+		cost.begin_tick()
+		for item in 7:
+			game.equipped_tool = item
+			actor.item = item
+			var base := 1.65 if item==0 else 3.5
+			for test in 7:
+				# Old edge, added distance, too far, obstructed, out-of-range
+				# work, near work, and cover within the new combat margin.
+				skin.depth = base+float([-.01,.23,.25,.12,2.,2.,.20][test])
+				game.wall = base+float([2.,2.,2.,-.10,.10,-.01,.07][test])
+				var choice:Dictionary = attack.target(actor if repeat%2 else null)
+				if game.rays!=2*(ticks+1) or skin.probes!=ticks+1:
+					suite.check(false,"world target returned no dictionary")
+					errors += 1
+					break
+				var kind:String = choice.get("kind","")
+				var want := "terrain" if test in [3,5] else ("zombie" if test==0 or (test==1 and not before) else "")
+				if kind!=want:
+					if not errors:print("MELEE unexpected item=",item," test=",test," got=",kind," expected=",want)
+					errors += 1
+				if kind=="zombie":hits += 1
+				ticks += 1
+			if errors:break
+		cost.end_tick()
+		if errors:break
+	print("MELEE world requests=",ticks," hits=",hits," rays=",game.rays," skin=",skin.probes," errors=",errors,
+		" cycles=",cost.cycles," cpu_us=",cost.cpu_us," elapsed_us=",cost.elapsed," net=",OS.get_static_memory_usage()-cost.mem,
+		" objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-cost.objects," peak=",OS.get_static_memory_peak_usage())
+	suite.check(errors==0 and game.rays==ticks*2 and skin.probes==ticks,"world reach and occlusion")
+	# Follow the resolved target into the world's real damage and feedback
+	# adapters. The test target and wear counter have no persistent state.
+	var tally := TestWear.new()
+	game.zombies.awareness = tally
+	game.zombies.target = game.player
+	game.zombies.enabled = true
+	actor.inventory = tally
+	actor.active_slot = 0
+	game.wall = INF
+	var particles = load("res://addons/impact_effects/impact_effects.gd").new()
+	for item in 7:
+		actor.item = item
+		skin.depth = (1.65 if item==0 else 3.5)+(.23 if not before else -.01)
+		skin.health = 100.
+		var target:Dictionary = attack.target(actor)
+		if target.get("kind")!="zombie":
+			suite.check(false,"missing combat contact")
+			break
+		suite.check(attack.apply_target(target,actor) and skin.health==100.-attack.TOOLS[item].other,"one damage event")
+		suite.check(tally.uses==item and tally.reactions==item+1 and actor.feedback.remaining==int(skin.health),"wear, provocation and damage readout")
+		suite.check(skin.response==attack.ZOMBIE_IMPACTS[item] and particles.material_for(target)=="flesh" and target.has("normal"),"impact and particle routing")
+	particles.free()
+	print("MELEE world impacts=",tally.reactions," tool_wear=",tally.uses)
+	actor.item = 3
+	skin.depth = 3.62
+	game.wall = INF
+	actor.repairing = true
+	suite.check(attack.target(actor).is_empty(),"repair cannot reach a distant zombie")
+	game.wall = 3.6
+	suite.check(attack.target(actor).is_empty(),"repair cannot reach a distant surface")
+	game.wall = 3.49
+	suite.check(attack.target(actor).get("kind")=="terrain","repair probe keeps old work range")
+	game.equipped_tool = 3
+	game.wall = INF
+	attack.pending = {"repairing":true}
+	suite.check(attack.target().is_empty(),"local repair ignores distant zombie")
+	attack.pending.clear()
+	toggle.button_pressed = false
+	suite.check(attack.target().is_empty(),"live switch restores shorter reach")
+	page.free()
+	menu.free()
+	game.zombies.free()
+	game.free()
+	return true
 
 func all_melee(yard:Node,cost:RefCounted) -> void:
 	await suite.practice(yard,1)

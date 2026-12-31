@@ -944,6 +944,7 @@ func advance_gather()->void:
 				_contact_feedback().complete(actor,pending.ticket,false,"Player or world changed before contact");continue
 			var context:RefCounted=ActionContext.from_actor(state,pending.context.active_slot)
 			context.previous_dig=pending.context.previous_dig
+			context.repairing=pending.repairing
 			var selected:Dictionary=state.world.world_attack.target(context)
 			if selected.get("kind","") not in ["terrain","tree","cover","block","model","zombie"] or (pending.repairing and selected.kind=="zombie"):
 				_contact_feedback().complete(actor,pending.ticket,false);continue

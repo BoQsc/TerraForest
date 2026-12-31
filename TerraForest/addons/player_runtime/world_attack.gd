@@ -25,6 +25,8 @@ const TOOLS={0:{"stone":5,"wood":5,"other":5},1:{"stone":30,"wood":10,"other":15
 const ZOMBIE_IMPACTS={0:"unarmed",1:"melee",2:"cutting",3:"melee",4:"melee",5:"melee",6:"melee"}
 const BARE_HAND_REACH := 1.65
 const TOOL_REACH := 3.5
+const MELEE_BONUS := .24
+var extended_melee := false
 # Work surfaces use the same reach and base damage in the yard and in play.
 # Only the world owns skill scaling, harvesting, tool wear and terrain edits.
 static func work_reach(item:int) -> float:return BARE_HAND_REACH if item==0 else TOOL_REACH
@@ -42,15 +44,25 @@ func block_key(cell: Vector3i) -> String:return "block:%d:%d:%d"%[cell.x,cell.y,
 func target(context:RefCounted=null) -> Dictionary:
 	var actor:RefCounted=ActionContext.local(game) if context==null else context
 	var start:Vector3=actor.origin
-	var end:Vector3=start+actor.direction*(BARE_HAND_REACH if actor.item==0 else 3.5)
-	var hit: Dictionary=game.structures.blocks.raycast_scene(start,end,0xFFFFFFFF,[actor.body.get_rid()])
-	var zombie_hit:Dictionary=game.zombies.pick(start,end,[actor.body.get_rid()]) if game.get("zombies")!=null else {}
+	var work := work_reach(actor.item)
+	var end:Vector3=start+actor.direction*work
+	var combat:bool = extended_melee and not (actor.repairing if context!=null else pending.get("repairing",false)) and TOOLS.has(actor.item)
+	var tip:Vector3 = end+actor.direction*MELEE_BONUS if combat else end
+	var exclude := [actor.body.get_rid()]
+	var hit: Dictionary=game.structures.blocks.raycast_scene(start,tip,0xFFFFFFFF,exclude)
+	var zombie_hit:Dictionary=game.zombies.pick(start,tip,exclude) if game.get("zombies")!=null else {}
 	var collider=hit.get("collider")
 	# The scene ray can reach ordinary terrain behind the skinned surface.
 	# Only a physical limb carries a zombie owner.
 	var same_zombie:bool=not zombie_hit.is_empty() and is_instance_valid(collider) and (collider==zombie_hit.zombie or (collider.has_meta("zombie") and collider.get_meta("zombie")==zombie_hit.zombie))
 	if not zombie_hit.is_empty() and (hit.is_empty() or same_zombie or start.distance_squared_to(zombie_hit.position)<=start.distance_squared_to(hit.position)+0.001):
 		return zombie_hit
+	# Occlusion was tested to the full tip. The extra segment can harm an
+	# actor but cannot supply a block, terrain, tree or other work target.
+	if combat and not hit.is_empty() and start.distance_squared_to(hit.position)>work*work:
+		if collider==null or game.get("actors")==null or game.actors.pool==null or collider.get_parent()!=game.actors.pool:
+			hit = {}
+			collider = null
 	var terrain_hit:bool=collider==null or (collider is CollisionObject3D and game.terrain.is_ancestor_of(collider) and collider.collision_layer&1)
 	if game.ground_enabled and game.get("ground_interaction")!=null and game.ground_interaction.available():
 		var candidate:Dictionary=game.ground_interaction.collection_probe(start,end,hit)
