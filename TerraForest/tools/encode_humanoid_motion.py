@@ -91,6 +91,11 @@ HATCHET_MOVIES = {
     "--flow": (720, 480, 360, "422k", "185k", "64k", 768),
     "--arcs": (960, 640, 540, "1650k", "720k", "80k", 4224),
     "--rack": (1584, 352, 360, "1990k", "800k", "80k", 3328),
+    "--pick-angle": (1440, 480, 150, "2660k", "800k", "96k", 1050),
+    "--pick-grip": (1440, 480, 960, "2680k", "1040k", "96k", 6000),
+    "--diagonal": (1440, 480, 420, "1510k", "690k", "96k", 3100),
+    "--wrist": (1440, 480, 720, "1536k", "824k", "96k", 5184),
+    "--shovel": (1440, 480, 420, "1170k", "550k", "96k", 2420),
     "--axe": (1440, 480, 420, "1810k", "784k", "96k", 3520),
     "--body": (1440, 480, 360, "1880k", "820k", "80k", 3008),
     "--hatchet-contact": (960, 640, 180, "1330k", "560k", "80k", 1152),
@@ -101,7 +106,7 @@ HATCHET_MOVIES = {
 def hatchet_movie(stream, mode="--hatchet"):
     """Interleave MJPEG and event PCM in memory for one ffmpeg stdin."""
     width, height, frames, bitrate, buffer, audio, limit = HATCHET_MOVIES[mode]
-    fps = 30
+    fps = 60 if mode in ("--pick-grip", "--pick-angle") else 30
     rate = 24000
     stride = 2 * rate // fps
     pcm = stream.read(frames * stride)
@@ -117,7 +122,7 @@ def hatchet_movie(stream, mode="--hatchet"):
         return chunk(b"LIST", b"strl" + chunk(b"strh", header) + chunk(b"strf", fmt))
 
     # A short sequential AVI needs no seek table. Each video frame carries
-    # precisely 800 signed mono samples, even across a silent section.
+    # exactly one frame of PCM, even across a silent section.
     main = struct.pack("<14I", 1000000 // fps, 0, 0, 0, frames, 0, 2, 0, width, height, 0, 0, 0, 0)
     bitmap = struct.pack("<IiiHH4sIiiii", 40, width, height, 1, 24, b"MJPG", width*height*3, 0, 0, 0, 0)
     wave = struct.pack("<HHIIHH", 1, 1, rate, rate*2, 2, 16)
@@ -140,7 +145,7 @@ def hatchet_movie(stream, mode="--hatchet"):
     result = subprocess.run([
         "ffmpeg", "-v", "error", "-f", "avi", "-i", "pipe:0",
         "-c:v", "libx264", "-threads", "4", "-crf", "17", "-maxrate", bitrate,
-        "-bufsize", buffer, "-g", "24" if frames == 72 else "30", "-bf", "0", "-pix_fmt", "yuv420p",
+        "-bufsize", buffer, "-g", "24" if frames == 72 else str(fps), "-bf", "0", "-pix_fmt", "yuv420p",
         # Leave room for AAC priming inside the initial silent carry.
         "-af", "atrim=start_sample=1024", "-c:a", "aac", "-b:a", audio,
         "-movflags", "frag_keyframe+empty_moov+default_base_moof",
