@@ -1,5 +1,9 @@
 # Clyoan weapons
 
+The [deprecation register](../../docs/DEPRECATIONS.md) tracks the old
+Ranger rifle and PX9 presentations. Their items, ammunition and saved
+identities remain supported.
+
 ## Play KORVEN and VORAN
 
 **Both weapons are enabled by default with Survivor in first person.**

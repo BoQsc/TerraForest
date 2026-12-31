@@ -1,5 +1,17 @@
 # World-building work
 
+## Deprecations
+
+Before adding dependencies, reusing assets or updating a fallback, run
+`py -3 -B tools/deprecations.py` here. Search by ID, key or path, for
+example `py -3 -B tools/deprecations.py res://addons/tf_ranger/assets/Vehicle.glb`.
+Review the scope and successor in the [register](docs/DEPRECATIONS.md).
+Avoid new uses of deprecated files. Keep required compatibility, saves,
+notices and explicit settings intact. A candidate is not a shipped replacement.
+Add or update the stable ID in `docs/deprecations.json` in the same change,
+including derivatives, evidence and what remains. Keep retired records.
+Run `py -3 -B tools/deprecations.py --check` and review `--staged` before commit.
+
 ## Background checks on Windows
 
 Use `tools/run_godot_check.py` headless by default or `--isolated-render`

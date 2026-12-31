@@ -383,6 +383,8 @@ Player controls are built from the installed IDs.
 The Addons page lists the Original human view, the PX9 pistol and
 Zombie R4 under **Planned deprecations**. The human view keeps its
 existing restore action, and the pistol keeps its trial settings.
+The [repository register](DEPRECATIONS.md) also tracks Ranger rifle
+presentation and art migrations outside the player menu.
 [Zombie A](ZOMBIE_A_WORLD.md) is the world default. Select **Zombie R4**
 in the Dev Spawner to spawn a legacy resident. The player view selection
 does not change either zombie.
@@ -390,10 +392,11 @@ does not change either zombie.
 1. Review the current H01 grip, climbing and swimming on authored equipment,
    player-built ladders and lake shores. Keep gameplay input, inventory
    and effects under host control.
-2. Prototype a separate weapon addon for grip, pose and animation. Compare
-   it with the current pistol in the same character setup. Isolate the
-   current implementation behind an independent switch before retiring
-   it. Check equip, fire, reload, interaction, item drops and restoration.
+2. The independent [Clyoan switch](../addons/addon_clyoan_weapons/README.md)
+   now defaults to VORAN and KORVEN for Survivor first person. Preserve
+   Original and the opt-out. Before removing either fallback check equip,
+   fire, reload, interaction, item drops and restoration on all remaining
+   camera, character and multiplayer paths.
 3. Keep the two zombie profiles independent of the player toggle and
    verify both when changing population storage or multiplayer playback.
 

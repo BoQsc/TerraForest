@@ -1,5 +1,15 @@
 # TerraForest repository instructions
 
+## Check deprecations before extending or replacing anything
+
+Run `py -3 -B TerraForest/tools/deprecations.py` from the repository root.
+Pass a name, stable key or path to see the affected files, evidence,
+successor and remaining work. Follow the [register guide](TerraForest/docs/DEPRECATIONS.md).
+Prefer the verified successor for new work. Maintain required compatibility
+and saved choices. Never infer deprecation from a filename or generator.
+Record decisions and migrations in `TerraForest/docs/deprecations.json`,
+retain retired IDs and run the tool with `--check` and then `--staged`.
+
 ## Keep desktop focus, keyboard and mouse free
 
 Run unattended Godot work headless whenever possible. For Windows checks

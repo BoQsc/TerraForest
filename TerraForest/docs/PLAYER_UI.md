@@ -24,11 +24,13 @@ It keeps the arms and held item visible at close range. The optional
 **Detailed first-person shadows** setting uses a second camera.
 Neither setting changes the swing or tool range.
 
-**Esc → Addons → Planned deprecations** lists the older implementations.
+**Esc → Addons → Planned deprecations** lists older player options.
 **Use Original** returns to the installed R11 human. **Pistol trial
 settings** opens the current effects page and leaves the player selection
-alone. The PX9 and zombie remain built in. Neither has a separate
-replacement switch yet.
+alone. **Clyoan weapons** independently selects VORAN and KORVEN for
+Survivor in first person. It starts on and remembers an explicit opt-out.
+Original retains PX9 and Ranger. Zombie A is the world default and Zombie
+R4 remains in the Dev Spawner. See the [full register](DEPRECATIONS.md).
 
 ### Lock the field of view
 

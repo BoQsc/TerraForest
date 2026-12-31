@@ -1,5 +1,8 @@
 # BG5 runtime exports
 
+**Deprecated for new work.** Keep these six portable models for existing
+mods and compatibility tests. See [replacement status](../../docs/DEPRECATIONS.md).
+
 CC0-1.0 derivatives of the unchanged user-supplied masters in `authoring/bg5/`.
 See `addons/structures/prefabs/BG5_LICENSE.md` and the generation receipt
 `bake.json`. Geometry is consolidated by material, textures are bounded to 1024

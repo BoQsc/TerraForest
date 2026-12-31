@@ -1,5 +1,10 @@
 # Ranger package
 
+**The vehicle art is deprecated for new work.** This includes the driven
+model, textures and parked mesh. The provider, controller and saved
+vehicle ID remain supported. See [replacement status](../../docs/DEPRECATIONS.md)
+and the [SUV 06 source review](../../authoring/clyoan/README.md).
+
 This package owns the supplied vehicle scene, model, textures, controller and
 parked prototype. Its stable package identity remains `terraforest.vehicles`;
 the vehicle type remains `terraforest.ranger.v1`. See [provenance](PROVENANCE.md)

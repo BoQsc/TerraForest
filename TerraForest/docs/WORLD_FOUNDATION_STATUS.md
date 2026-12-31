@@ -516,10 +516,13 @@ H01 uses existing TerraForest meshes. The [T-pose reference](../issues/h01-world
 preserves the current body before human proportions and PBR detail work.
 Review the grip and real ladder and shoreline transitions before promotion.
 Tool use and animation remain separate work for the equipment pass.
-The [planned deprecations](PLAYER_VIEWS.md#planned-deprecations) separate
-basic lab abilities, the weapon trial and the later zombie replacement.
-The pistol and zombie still need independent implementations before
-they can switch or be removed.
+The [deprecation register](DEPRECATIONS.md) tracks Original, PX9, Ranger
+rifle and legacy zombies. Preserve saved choices and remaining presentation
+paths. It also tracks the five BG5 props and Ranger vehicle art. The
+[Clyoan library](../authoring/clyoan/README.md) supplies source models.
+Production replacement remains open pending fitted door motion, furniture
+collision and storage identity, SUV driving and parked bindings, save
+compatibility, visual review and matched gameplay cost checks.
 
 The [Clyoan addon](../addons/addon_clyoan_weapons/README.md) enables KORVEN
 and VORAN by default with Survivor in first person. The iron-sight rifle

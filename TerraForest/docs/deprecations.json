@@ -1,0 +1,325 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "px9",
+      "status": "deprecated",
+      "since": "2026-12-31",
+      "title": "PX9 Eclipse presentation",
+      "reason": "Listed in Planned deprecations. The original source notes identify a TRELLIS.2 reference for the Astra package.",
+      "replacement": "Clyoan VORAN for Survivor first person (default)",
+      "remaining": "Keep item 9, cartridge 228, the saved opt-out and Original. Verify every remaining camera, pose, network and trial use before retiring the legacy presentation.",
+      "keys": [
+        "item 9",
+        "cartridge 228"
+      ],
+      "paths": [
+        "TerraForest/addons/characters/runtime/px9/PX9_Eclipse_FP.glb",
+        "TerraForest/addons/characters/runtime/px9/Human.px9_eclipse.glb",
+        "TerraForest/addons/characters/runtime/px9/Human.px9_eclipse.res",
+        "TerraForest/addons/characters/runtime/px9/Human.px9_eclipse.body.res",
+        "TerraForest/addons/characters/runtime/px9/first_person_arms.res",
+        "TerraForest/addons/characters/runtime/px9/first_person_body.res",
+        "TerraForest/addons/characters/runtime/px9/source/Human.px9_eclipse.blend"
+      ],
+      "successors": [
+        "TerraForest/addons/addon_clyoan_weapons/voran.scn"
+      ],
+      "evidence": [
+        "TerraForest/addons/characters/runtime/px9/PROVENANCE.json",
+        "TerraForest/addons/characters/runtime/px9/reference/Weapon_Original_SOURCE_NOTES.txt",
+        "TerraForest/docs/PLAYER_VIEWS.md",
+        "TerraForest/addons/player_runtime/session_menu.gd",
+        "TerraForest/addons/addon_clyoan_weapons/README.md",
+        "TerraForest/addons/addon_clyoan_weapons/selection.gd"
+      ]
+    },
+    {
+      "id": "ranger-rifle",
+      "status": "deprecated",
+      "since": "2026-12-31",
+      "title": "Ranger assault rifle presentation",
+      "reason": "Superseded in Survivor first person. The original rifle is project-authored Blender art.",
+      "replacement": "Clyoan KORVEN K20 iron sights for Survivor first person (default)",
+      "remaining": "Keep item 8, cartridge 223, Original and the saved opt-out. Verify other poses, automatic fire, reload and multiplayer before retiring the fallback.",
+      "keys": [
+        "item 8",
+        "cartridge 223"
+      ],
+      "paths": [
+        "TerraForest/addons/characters/authoring/Ranger.blend",
+        "TerraForest/addons/characters/runtime/assets/Ranger.body.glb",
+        "TerraForest/addons/characters/runtime/assets/Ranger.magazine.glb"
+      ],
+      "successors": [
+        "TerraForest/addons/addon_clyoan_weapons/korven.scn"
+      ],
+      "evidence": [
+        "TerraForest/addons/characters/authoring/Ranger.json",
+        "TerraForest/addons/addon_clyoan_weapons/README.md",
+        "TerraForest/addons/addon_clyoan_weapons/selection.gd"
+      ]
+    },
+    {
+      "id": "bg5-door",
+      "status": "deprecated",
+      "since": "2026-12-31",
+      "title": "BG5 Wooden door leaf, frame and motion",
+      "reason": "Maintainer confirmed this five-master set for replacement. Earlier reference generator unverified.",
+      "replacement": "Clyoan Weathered Door 02 and Walnut Door 03",
+      "remaining": "Keep the frame stationary. Verify the hinge, clearance, hardware, mid-swing saves, overrides and collision before switching.",
+      "keys": [
+        "architecture/wooden_door/v1"
+      ],
+      "paths": [
+        "TerraForest/authoring/bg5/BG5.Door.Parts.glb",
+        "TerraForest/addons/structures/prefabs/door_model.tres",
+        "TerraForest/mods/bg5_runtime/door_leaf.glb",
+        "TerraForest/mods/bg5_runtime/door_frame.glb",
+        "TerraForest/addons/structures/textures/bg5/01ea9e2e173e8bddfd9ec061.png",
+        "TerraForest/addons/structures/textures/bg5/3ea64aef4e025988c2d0c3f6.png",
+        "TerraForest/addons/structures/textures/bg5/50fefba314ce1e048a67acd7_normal.png",
+        "TerraForest/addons/structures/textures/bg5/558d1de1d21fffce91aba70a.png",
+        "TerraForest/addons/structures/textures/bg5/8e4c311114979ea036a783be.png",
+        "TerraForest/addons/structures/textures/bg5/f8e9690df129be9ab91b2c8c.png",
+        "TerraForest/addons/structures/textures/bg5/fc14d18fadaae02bbc99337e.png",
+        "TerraForest/addons/structures/door_animation/bg5_motion.scn"
+      ],
+      "evidence": [
+        "TerraForest/authoring/bg5/provenance.json",
+        "TerraForest/authoring/bg5/runtime_recipe.json",
+        "TerraForest/mods/bg5_runtime/bake.json",
+        "TerraForest/docs/DEPRECATIONS.md",
+        "TerraForest/addons/structures/door_animation/provenance.json",
+        "TerraForest/addons/structures/door_interaction.gd",
+        "TerraForest/authoring/clyoan/catalog.json"
+      ],
+      "successors": [
+        "TerraForest/authoring/clyoan/props/Assets/Walnut-Door-03/Walnut-Door-03-Animated.glb",
+        "TerraForest/authoring/clyoan/props/Assets/Walnut-Door-03/Walnut-Door-03.glb",
+        "TerraForest/authoring/clyoan/props/Assets/Weathered-Door-02/Weathered-Door-02-Animated.glb",
+        "TerraForest/authoring/clyoan/props/Assets/Weathered-Door-02/Weathered-Door-02.glb"
+      ]
+    },
+    {
+      "id": "bg5-chest",
+      "status": "deprecated",
+      "since": "2026-12-31",
+      "title": "BG5 Wooden storage chest",
+      "reason": "Maintainer confirmed this five-master set for replacement. Earlier reference generator unverified.",
+      "replacement": "Clyoan IRONVAULT M-420 safe (storage candidate)",
+      "remaining": "Preserve contents, recipes, material, drops and save identity. Resolve the safe versus wooden chest appearance and footprint before switching.",
+      "keys": [
+        "storage/wooden_chest/v1"
+      ],
+      "paths": [
+        "TerraForest/authoring/bg5/Chest_Rebuilt.glb",
+        "TerraForest/addons/structures/prefabs/storage_chest_model.tres",
+        "TerraForest/mods/bg5_runtime/chest.glb",
+        "TerraForest/addons/structures/textures/bg5/1d4c7f61a0612e93fcc043b3.png",
+        "TerraForest/addons/structures/textures/bg5/ff7e65f7def186974ca990ba.png"
+      ],
+      "evidence": [
+        "TerraForest/authoring/bg5/provenance.json",
+        "TerraForest/authoring/bg5/runtime_recipe.json",
+        "TerraForest/mods/bg5_runtime/bake.json",
+        "TerraForest/docs/DEPRECATIONS.md",
+        "TerraForest/addons/structures/storage_catalog.gd",
+        "TerraForest/authoring/clyoan/catalog.json"
+      ],
+      "successors": [
+        "TerraForest/authoring/clyoan/props/Assets/IRONVAULT-M420/IRONVAULT-M420-Animated.glb",
+        "TerraForest/authoring/clyoan/props/Assets/IRONVAULT-M420/IRONVAULT-M420.glb"
+      ]
+    },
+    {
+      "id": "bg5-shelf",
+      "status": "deprecated",
+      "since": "2026-12-31",
+      "title": "BG5 Wooden bookshelf",
+      "reason": "Maintainer confirmed this five-master set for replacement. Earlier reference generator unverified.",
+      "replacement": "Clyoan Library Bookcase 04",
+      "remaining": "Check front orientation, seven collision boxes, attachment clearances and saved placements.",
+      "keys": [
+        "furniture/shelf/v1"
+      ],
+      "paths": [
+        "TerraForest/authoring/bg5/Wooden_BookShelf_Retopo.glb",
+        "TerraForest/addons/structures/prefabs/shelf_model.tres",
+        "TerraForest/mods/bg5_runtime/shelf.glb",
+        "TerraForest/addons/structures/textures/bg5/2747a24b090093aa73a43c3f.png",
+        "TerraForest/addons/structures/textures/bg5/d27cadf34cd2b4cabc863014_normal.png",
+        "TerraForest/addons/structures/textures/bg5/eb3ad9b88d72457539907d46.png"
+      ],
+      "evidence": [
+        "TerraForest/authoring/bg5/provenance.json",
+        "TerraForest/authoring/bg5/runtime_recipe.json",
+        "TerraForest/mods/bg5_runtime/bake.json",
+        "TerraForest/docs/DEPRECATIONS.md",
+        "TerraForest/addons/structures/furniture_catalog.gd",
+        "TerraForest/authoring/clyoan/catalog.json"
+      ],
+      "successors": [
+        "TerraForest/authoring/clyoan/props/Assets/Library-Bookcase-04/Library-Bookcase-04.glb"
+      ]
+    },
+    {
+      "id": "bg5-chair",
+      "status": "deprecated",
+      "since": "2026-12-31",
+      "title": "BG5 Wooden chair",
+      "reason": "Maintainer confirmed this five-master set for replacement. Earlier reference generator unverified.",
+      "replacement": "Clyoan Walnut Chair 01B",
+      "remaining": "Check seat and facing, six collision boxes, attachment clearances and saved placements.",
+      "keys": [
+        "furniture/chair/v1"
+      ],
+      "paths": [
+        "TerraForest/authoring/bg5/WoodenChair_Retopo.glb",
+        "TerraForest/addons/structures/prefabs/chair_model.tres",
+        "TerraForest/mods/bg5_runtime/chair.glb",
+        "TerraForest/addons/structures/textures/bg5/818a5684eb56226bb3c6f003.png",
+        "TerraForest/addons/structures/textures/bg5/eb8806926b83d2cb83f0f3e5.png"
+      ],
+      "evidence": [
+        "TerraForest/authoring/bg5/provenance.json",
+        "TerraForest/authoring/bg5/runtime_recipe.json",
+        "TerraForest/mods/bg5_runtime/bake.json",
+        "TerraForest/docs/DEPRECATIONS.md",
+        "TerraForest/addons/structures/furniture_catalog.gd",
+        "TerraForest/authoring/clyoan/catalog.json"
+      ],
+      "successors": [
+        "TerraForest/authoring/clyoan/props/Assets/Walnut-Chair-01B/Walnut-Chair-01B.glb"
+      ]
+    },
+    {
+      "id": "bg5-table",
+      "status": "deprecated",
+      "since": "2026-12-31",
+      "title": "BG5 Wooden table",
+      "reason": "Maintainer confirmed this five-master set for replacement. Earlier reference generator unverified.",
+      "replacement": "Clyoan Walnut Table 05",
+      "remaining": "Check tabletop height, five collision boxes, attachment clearances and saved placements.",
+      "keys": [
+        "furniture/table/v1"
+      ],
+      "paths": [
+        "TerraForest/authoring/bg5/WoodenTable_Retopology.glb",
+        "TerraForest/addons/structures/prefabs/table_model.tres",
+        "TerraForest/mods/bg5_runtime/table.glb",
+        "TerraForest/addons/structures/textures/bg5/5b0538f721b3d37e7754f053_normal.png",
+        "TerraForest/addons/structures/textures/bg5/5ea29dd063fb512120087fe0.png",
+        "TerraForest/addons/structures/textures/bg5/73c72e2ca1c1e491d16a30a5.png",
+        "TerraForest/addons/structures/textures/bg5/935d9e4ca3f9f7be2a715a3e.png",
+        "TerraForest/addons/structures/textures/bg5/9bf5497e0d2571969c03e885.png",
+        "TerraForest/addons/structures/textures/bg5/a0081c478539155001a76288_normal.png"
+      ],
+      "evidence": [
+        "TerraForest/authoring/bg5/provenance.json",
+        "TerraForest/authoring/bg5/runtime_recipe.json",
+        "TerraForest/mods/bg5_runtime/bake.json",
+        "TerraForest/docs/DEPRECATIONS.md",
+        "TerraForest/addons/structures/furniture_catalog.gd",
+        "TerraForest/authoring/clyoan/catalog.json"
+      ],
+      "successors": [
+        "TerraForest/authoring/clyoan/props/Assets/Walnut-Table-05/Walnut-Table-05.glb"
+      ]
+    },
+    {
+      "id": "ranger-vehicle",
+      "status": "deprecated",
+      "since": "2026-12-31",
+      "title": "Ranger vehicle art (driven and parked)",
+      "reason": "Maintainer confirmed the supplied expedition vehicle for replacement. Earlier reference generator unverified.",
+      "replacement": "Clyoan SUV 06 (static and animated)",
+      "remaining": "Keep the vehicle provider and saves. Bind wheels and doors, align seats, damage and collisions, then verify driving, exit, parked bake and handoff.",
+      "keys": [
+        "terraforest.ranger.v1"
+      ],
+      "paths": [
+        "TerraForest/addons/tf_ranger/assets/Vehicle.glb",
+        "TerraForest/addons/tf_ranger/assets/Vehicle.parked.res",
+        "TerraForest/addons/tf_ranger/assets/Vehicle_Rebuilt_BaseColor.png",
+        "TerraForest/addons/tf_ranger/assets/Vehicle_Rebuilt_MetallicRoughness.png",
+        "TerraForest/addons/tf_ranger/assets/Vehicle_Rebuilt_Normal.png"
+      ],
+      "evidence": [
+        "TerraForest/addons/tf_ranger/PROVENANCE.md",
+        "TerraForest/addons/tf_ranger/assets/Vehicle.parked.bake.json",
+        "TerraForest/addons/tf_ranger/car.gd",
+        "TerraForest/addons/tf_ranger/module.json",
+        "TerraForest/docs/DEPRECATIONS.md",
+        "TerraForest/authoring/clyoan/catalog.json"
+      ],
+      "successors": [
+        "TerraForest/authoring/clyoan/vehicles/Vehicles/SUV-06/SUV-06-Animated.glb",
+        "TerraForest/authoring/clyoan/vehicles/Vehicles/SUV-06/SUV-06-Static.glb"
+      ]
+    },
+    {
+      "id": "original-r11",
+      "status": "deprecated",
+      "since": "2026-12-31",
+      "title": "Original R11 player view",
+      "reason": "Listed in Planned deprecations.",
+      "replacement": "Survivor",
+      "remaining": "Keep Use Original and explicit profiles. Check shared rigs, equipment, player controls and multiplayer before removing this view.",
+      "keys": [
+        "original"
+      ],
+      "paths": [
+        "TerraForest/addons/characters/runtime/assets/Human.r11.glb"
+      ],
+      "successors": [
+        "TerraForest/addons/addon_character_calibration/anatomy/presentation.res"
+      ],
+      "evidence": [
+        "TerraForest/docs/PLAYER_VIEWS.md",
+        "TerraForest/addons/player_runtime/session_menu.gd"
+      ]
+    },
+    {
+      "id": "zombie-r4",
+      "status": "deprecated",
+      "since": "2026-12-31",
+      "title": "Zombie R4 world presentation",
+      "reason": "Listed in Planned deprecations.",
+      "replacement": "Zombie A (world default)",
+      "remaining": "Keep Dev Spawner and legacy residents. Verify saved population and multiplayer playback for both profiles before retirement.",
+      "keys": [
+        "zombie_r4"
+      ],
+      "paths": [
+        "TerraForest/addons/characters/runtime/assets/Zombie.r4.glb",
+        "TerraForest/addons/characters/runtime/assets/Zombie.geometry.res"
+      ],
+      "successors": [
+        "TerraForest/addons/characters/runtime/assets/ZombieA.res"
+      ],
+      "evidence": [
+        "TerraForest/docs/PLAYER_VIEWS.md",
+        "TerraForest/addons/player_runtime/session_menu.gd",
+        "TerraForest/docs/ZOMBIE_A_WORLD.md"
+      ]
+    },
+    {
+      "id": "zombie-r3",
+      "status": "retired",
+      "since": "2026-12-31",
+      "title": "Zombie Lab F3 / R3",
+      "reason": "Archived and excluded from active selection.",
+      "replacement": "Use active Zombie Lab profiles.",
+      "remaining": "Keep the historical archive and the selection regression.",
+      "paths": [
+        "TerraForest/addons/characters/ZombieLab/archive/r3/Zombie.r3.glb",
+        "TerraForest/addons/characters/ZombieLab/archive/r3/Zombie.r3.blend"
+      ],
+      "evidence": [
+        "TerraForest/addons/characters/ZombieLab/archive/README.md",
+        "TerraForest/addons/characters/ZombieLab/assets/zombie.revisions.json"
+      ]
+    }
+  ]
+}

@@ -1,5 +1,9 @@
 # BG5 editable masters
 
+**Deprecated for new work.** These five masters and their derivatives
+remain for compatibility and repeatable bakes. See the [register](../../docs/DEPRECATIONS.md)
+and [Clyoan source library](../clyoan/README.md) before changing them.
+
 These five supplied GLBs are preserved byte-for-byte, including named parts,
 animations and embedded metadata. Their hashes and the contributor's explicit
 CC0 confirmation are recorded in `provenance.json`. Do not edit these files as a
