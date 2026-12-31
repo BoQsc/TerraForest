@@ -1,3 +1,17 @@
+## Startup checkpoint verification, 31 December 2026
+
+The maintainer allowed a single 8 MiB of reports and 64 MiB of temporary
+storage above 111,884,273 and 2,796,743,822 bytes in the Places integration
+folders. The protected startup check reserves 1 MiB and 16 MiB per run.
+The private profile contains no new world. The process counted existing
+profile worlds and held 25 MiB within the temporary allowance for the
+runner's 24 MiB stop margin. No global limit changed.
+
+Preserve the rejected general admission `20261230T235238747773Z` and the
+Places startup receipts `20261231T000325952968Z` and `20261231T000504899609Z`
+through review. Use receipt-owned retention afterwards. This allowance
+does not apply to future runs.
+
 ## Shared survivor GLB publication
 
 On 2026-12-29 the maintainer approved 12 MiB across all attempts under

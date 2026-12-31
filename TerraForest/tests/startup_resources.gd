@@ -17,6 +17,40 @@ func temporary_authoring(owner:Node)->WeakRef:
 	var resources=preload("res://addons/world_runtime/startup_resources.gd").new()
 	if not await resources.prepare_authoring(owner):return null
 	return authoring_probe(resources)
+func check_texture_ownership(owner:Node)->void:
+	# The private Places "owner" experiment serializes dummy-renderer
+	# textures. Installed startup serializes models only. Validate every
+	# texture in both configurations, including the independent queue.
+	var single_owner:=DisplayServer.get_name()=="headless" and "--expect-texture-owner" in OS.get_cmdline_user_args()
+	for independent in [false,true]:
+		# Use different assets for each queue. A loop-local reference from
+		# ordered delivery can leave one of its textures in the weak cache.
+		var paths:Array[String]=[]
+		if independent:
+			for id in ["coal","lockpick","mine_rail","coins"]:paths.append("res://addons/player_runtime/art/%s.svg"%id)
+		else:
+			for id in range(224,228):paths.append("res://addons/player_runtime/art/salvage/%d.svg"%id)
+		var job=preload("res://addons/world_runtime/startup_resources.gd").new()
+		var loaded:=true
+		if independent:
+			job.independent_queue.assign(paths)
+			while loaded and (job.independent_cursor<paths.size() or not job.independent_pending.is_empty()):
+				loaded=job.advance_independent()
+				await process_frame
+			loaded=await job.finish_independent(owner) and loaded and job.independent_completed==paths.size()
+		else:loaded=await job._prepare_ordered(owner,paths,Callable())
+		var found:={}
+		for resource:Resource in job.retained:
+			if resource is Texture2D and resource.get_rid().is_valid() and resource.get_width()>0 and resource.get_height()>0:
+				found[resource.resource_path]=true
+		check(loaded and found.size()==paths.size() and paths.all(func(path:String):return found.has(path)),
+				"cold icon textures are valid on "+("independent" if independent else "ordered")+" delivery")
+		var limit:int=(1 if independent else 0) if single_owner else job.PREFETCH_LIMIT
+		check(job.peak_pending==limit,"cold texture window on %s delivery (expected %d, observed %d)" % [
+				"independent" if independent else "ordered",limit,job.peak_pending])
+		job.retained.clear()
+		await process_frame
+
 func run()->void:
 	if "--generation-input-benchmark" in OS.get_cmdline_user_args():await generation_input_benchmark();return
 	if "--generation-inputs-only" in OS.get_cmdline_user_args():await generation_inputs_probe();return
@@ -45,6 +79,7 @@ func run()->void:
 	var expected:int=1 if DisplayServer.get_name()=="headless" else meshes.PREFETCH_LIMIT
 	check(loaded and meshes.retained.size()==paths.size() and meshes.peak_pending==expected,"headless mesh allocation is serialized and rendered startup keeps the full window")
 	meshes=null
+	await check_texture_ownership(owner)
 	var released_input:WeakRef=await temporary_authoring(owner)
 	for frame in 3:await process_frame
 	check(released_input!=null and released_input.get_ref()==null,"raw authoring mesh is released after its preparation scope returns")
