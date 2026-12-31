@@ -1,5 +1,1674 @@
 # H01 controls, movement and reference poses
 
+The [31 December checkpoint](../../docs/WORLD_FOUNDATION_STATUS.md#development-checkpoint-31-december-2026)
+preserves these studies and their earlier review decisions. The current
+Survivor source is in Git LFS. A fresh [asset audit](../../reports/survivor_player/20261230T235811731847Z/console.log)
+passed 757 checks, including 136,500 vertex samples. The
+[firearm replay](../../reports/survivor_player/20261230T235848745971Z/console.log)
+passed 6,584 checks. [Selection](../../reports/survivor_player/20261230T235821757814Z/console.log),
+[replica](../../reports/survivor_player/20261230T235837353074Z/console.log),
+[yard](../../reports/survivor_player/20261230T235856481137Z/console.log)
+and [temporary world](../../reports/survivor_player/20261230T235906016073Z/console.log)
+checks passed on private desktops. The [wrist audit](../../authoring/survivor_controls/wrist_audit.gd)
+is unfinished. Rifle seating, wrist bends and fingertip contact still
+need review in motion.
+
+The item checks passed for [universal drops](../../reports/checks/20261231T000919059735Z/console.log),
+[physical drops](../../reports/checks/20261231T000932863625Z/console.log)
+and [trading](../../reports/checks/20261231T000949184666Z/console.log).
+The [headless G input attempt](../../reports/checks/20261231T001004133982Z/console.log)
+reported mouse mode 0, so gameplay correctly refused the drop. The
+[isolated render](../../reports/checks/20261231T001126181277Z/console.log)
+exercised captured gameplay input and passed all 33 checks. Its unrelated
+world-image export warning remains visible in the log.
+
+## Playable survivor publication
+
+**Published implementation, 2026-12-31.** The active [source](../../authoring/lab_survivor/survivor.glb)
+starts with SHA-256 `aa1b9940`. The [playable package](../../addons/addon_character_calibration/anatomy/presentation.res)
+starts with `eaa97270`. [Publish and validate](../../authoring/survivor_controls/README.md#publish-the-playable-survivor)
+using the shared body and hand exporters. Earlier shape studies remain
+below. No weapon-specific poses were approved by these checks.
+
+The original compiled body still needed a joint shader replacement and
+a trouser material override. A construction digest alone missed both.
+The [failed input check](../../reports/survivor_player/20261230T221352238941Z/console.log)
+and [rejected nested shader](../../reports/survivor_player/20261230T221631345785Z/console.log)
+are retained. The corrected export embeds both body shaders and the
+grip shader, with one shared skin. The [reload check](../../reports/survivor_player/20261230T221926867966Z/console.log)
+covered 136,500 vertex samples, all gesture endpoints and inventory
+aliases. The legacy Pinch changed after Cradle. Published slots are
+independent.
+
+* [Fitted hands at five angles](../../reports/survivor_player/20261230T221729567776Z/sheet.jpg)
+  shows the construction controls on the left of each pair and the GLB
+  shapes on the right. Godot rendered the same textures and lights twice.
+* [Local front and remote back](../../reports/survivor_player/20261230T223248465377Z/actors.jpg)
+  shows the same body, clothes and hands on two independent players.
+  The [first Trail portrait](../../reports/survivor_player/20261230T223142251269Z/trail.jpg)
+  showed the trouser legs through the boot fronts. The boot attachment
+  now follows the cuff and ankle in the [Trail](../../reports/survivor_player/20261230T223248465377Z/trail.jpg)
+  and [Woven](../../reports/survivor_player/20261230T223248465377Z/portrait.jpg)
+  portraits. The [calibration yard](../../reports/survivor_player/20261230T224138921122Z/console.log)
+  also passed.
+* [Selection](../../reports/survivor_player/20261230T223719046668Z/console.log)
+  resolved the default to Survivor with Original available. The
+  [replica replay](../../reports/survivor_player/20261230T224104236891Z/console.log)
+  checked independent poses with shared geometry and the legacy clips.
+* [World replay](../../reports/survivor_player/20261230T223156683287Z/console.log)
+  exercised Survivor, Original, Survivor, native prediction with passive
+  presentation and local control again. The 48,000 pose samples had no
+  net object or memory growth. The save digest stayed unchanged.
+
+For the same 96 measured frames with local movement, a replicated actor
+and a paused inventory portrait, the [first](../../reports/survivor_player/20261230T215738991266Z/console.log)
+and [second](../../reports/survivor_player/20261230T215755138769Z/console.log)
+baseline paired the lab player with the previous R11 display. The
+[combined bake](../../reports/survivor_player/20261230T221913413036Z/console.log)
+and [repeat](../../reports/survivor_player/20261230T222847225698Z/console.log)
+used the shared survivor. Creation times below exclude resource loading.
+The combined package took 398–407 ms to open on these two runs.
+
+| Measure | Earlier pair | Full survivor pair |
+|---|---:|---:|
+| Actor and portrait setup | 599–786 ms | 237–251 ms |
+| Net objects | 267 | 253 |
+| Net setup bytes | 18,241,188 | 7,040,227 |
+| Peak engine memory | 286,856,509 B | 284,613,322–285,145,291 B |
+| Main calls, 96 samples | 12.19–12.61 ms | 12.19–12.35 ms |
+| Draw calls per frame | 29 | 14 |
+| Primitives per frame | 54,475 | 92,092 |
+| GPU time per frame | 0.59–2.41 ms | 1.06–2.94 ms |
+
+The [final clothing repeat](../../reports/survivor_player/20261230T223248465377Z/console.log)
+kept 14 draws and 92,092 primitives. Package loading took 385 ms,
+actor setup 169 ms and GPU work averaged 1.04 ms per frame.
+
+The user accepted the higher geometry cost and mixed GPU timing for
+the full default. This is a fixed scene test. Crowded multiplayer
+rendering, arbitrary clothing combinations in motion and item-specific
+contact quality need independent review.
+
+## Multiplayer firearms
+
+**Migration, 2026-12-31.** Selecting a firearm used to replace
+the remote body and hide the predicted Survivor. The
+[former equip](../../reports/survivor_player/20261230T225515481509Z/actors.jpg)
+and [former reload](../../reports/survivor_player/20261230T225515481509Z/reload.jpg)
+show R11. [The shared presenter](../../addons/addon_character_calibration/anatomy/firearm.gd)
+now applies one pair of fitted hand slots and the existing limb solver
+to first-person and remote targets. Original requires a saved or explicit
+selection. The existing world retains its compatibility node for the
+legacy provider and persistent signal connections.
+
+The [equipment export](../../reports/survivor_player/20261230T230256049480Z/console.log)
+validated 40 action clips and the two separate carbine parts. Rebuild
+with [the same sampler](../../authoring/survivor_controls/README.md#multiplayer-weapon-motion).
+A [replica replay](../../reports/survivor_player/20261230T230816709924Z/console.log)
+covers the explicit legacy branch as well. A type inference error stopped
+[the first updated world test](../../reports/survivor_player/20261230T230809489828Z/console.log).
+[The corrected test](../../reports/survivor_player/20261230T230931585159Z/console.log)
+exercised all three weapons in the network driver, cancelled reloads,
+returned to the pickaxe and preserved the save, capsule and camera.
+
+The [first render](../../reports/survivor_player/20261230T230756846579Z/actors.jpg)
+showed limited finger coverage on the rifle handguard. After correcting
+the support angle, [the first eye check](../../reports/survivor_player/20261230T230929379130Z/first.jpg)
+still selected third-person tracks. Matching the session's initial camera
+exposed [both stocks in the sightline](../../reports/survivor_player/20261230T231050867520Z/first.jpg).
+The correction moves all targets together relative to the eye. The
+[corrected sightlines](../../reports/survivor_player/20261230T231504177369Z/first.jpg)
+show the carbine, Ranger and PX9 in that order. The check covers model
+visibility and the sampled sightlines. Individual fingertip contact on
+every magazine frame still needs visual review.
+
+| Three replicas, 134 measured frames | Earlier pair of runs | Survivor pair of runs |
+|---|---:|---:|
+| Setup | 1,101–1,211 ms | 845–926 ms |
+| Net setup objects | 694 | 543 |
+| Net setup bytes | 20,918,411 | 10,204,084–10,210,856 |
+| Peak engine memory | 302.5–302.6 MB | 222.1 MB |
+| Script time in sampled calls | 114.5–123.8 ms | 52.9–63.1 ms |
+| Render CPU per frame | 0.26–0.32 ms | 0.21–0.24 ms |
+| GPU per frame | 1.47–3.25 ms | 1.37–1.65 ms |
+| Draw calls per frame | 76.3 | 49.3 |
+| Rendered primitives per frame | 61,003 | 150,855 |
+
+[Baseline A](../../reports/survivor_player/20261230T225515481509Z/console.log)
+and [B](../../reports/survivor_player/20261230T225733476802Z/console.log)
+used the same fixed input as [Survivor A](../../reports/survivor_player/20261230T230929379130Z/console.log)
+and [B](../../reports/survivor_player/20261230T231504177369Z/console.log).
+All four recorded zero net object growth in the loop. The approved
+full Survivor increases geometry. Timing ranges overlap. These are local
+render comparisons. A live host and guest with packet delays and repeated
+interest changes remain a separate check before claiming live network
+coverage.
+
+After the shared aim layer gained rigid targets, the
+[final eye and remote capture](../../reports/survivor_player/20261230T231640588294Z/console.log)
+passed 32 checks including intermediate aim and clear sightlines.
+Script calls took 48.9 ms in total across 134 frames. GPU work averaged
+1.23 ms per frame.
+[Both remote views](../../reports/survivor_player/20261230T231640588294Z/actors.jpg)
+and [the magazine frame](../../reports/survivor_player/20261230T231640588294Z/reload.jpg)
+were byte-identical to the prior repeat. [Action checks](../../reports/survivor_player/20261230T231514949664Z/console.log)
+passed all 6,584 assertions. [Selection](../../reports/survivor_player/20261230T231541155771Z/console.log)
+and [the final world replay](../../reports/survivor_player/20261230T231937202079Z/console.log)
+passed on a private desktop.
+
+## Survivor item handling
+
+**Partial local study, 2026-12-29.** The [fitted GLB](../../authoring/lab_survivor/README.md#starting-a-new-weapon-grip)
+is the hand reference. An accurate saved input can still be deformed
+badly by an item's own controls. The lab, GLB and weapon scripts remain
+unchanged by this investigation. Reproduce in the [independent studio](../../authoring/survivor_controls/README.md#item-handling-study).
+Godot 4.7.2 Steam used a private desktop and no saved world. The
+[manifest](images/manifest.json) records file hashes and rejected views.
+
+### What follows the hand into a new grip
+
+The [lab comparison](../../reports/survivor_controls/handling/20261229T121501401432Z/identity.jpg)
+shows both hands at one scale and five angles. Read each pair across the
+back, palm, thumb, little finger and tips. Mesh positions, both UV sets,
+colour and indices matched the lab for the empty 05B and the closed
+Slide inputs. Both Feed position arrays agreed at full blend. This
+comparison precedes the game camera and animated arm shader.
+
+The weapon review starts from those GLB layouts. VORAN uses Relaxed on
+the left and Cup on the right. KORVEN starts from Cup on both sides.
+[Measured sections](../../reports/survivor_controls/handling/20261229T121501401432Z/profiles.csv)
+near the tip of the index and little finger have equal-area diameters
+14.54 and 13.08 mm on the open layouts, including the sampled weapon
+grips. On the shaft they are 11.67 and 9.40 mm. The ring finger reads
+14.65 mm on the open layout and 15.55 mm on the shaft. The weapon poses
+preserve their own input sections. The two fitted layouts differ.
+A separate finish difference also exists. The closed mesh has 48
+negative V nail flags in UV2. Relaxed and Cup have zero. The [shader](../../addons/addon_character_calibration/anatomy/grip.gdshader)
+uses that flag for roughness. This does not measure nail shape or colour.
+
+The [weapon adapter](../../authoring/ranged_weapons/weapon_hand.gd)
+rotates a patch of palm with the supporting thumb, twists thumb sections
+and bends the wrist toward a prop-space forearm direction. It does not
+resolve that direction from the shoulder and elbow. On the KORVEN left,
+local palm relief toward the thumb fell from 10.70 mm in Cup to 5.81 mm.
+This two-point depth check describes a contour. It cannot establish
+lost volume. Review the thumb tip direction and the broad pad from thumb
+to wrist in the actual player camera. An [intermediate grip](../../reports/survivor_controls/handling/20261229T120451538380Z/console.log)
+put VORAN right at 1.34 times the combined wrist limit, KORVEN right
+at 1.41, and had 268 stock intersections. The weapon team reproduced
+the defect and adjusted its grips. The revised direct check cleared
+86 tests with stable source hashes. The right wrists now reach 0.998
+and 0.989 of the combined limit. Both support wrists passed too. The
+KORVEN left contour reading remained at 5.81 mm.
+
+The [current check](../../reports/survivor_controls/handling/20261229T121501401432Z/run.json)
+reads the assembled hands. The earlier [first](../../reports/survivor_controls/handling/20261229T114322652474Z/identity.jpg)
+and [second](../../reports/survivor_controls/handling/20261229T115019449886Z/identity.jpg)
+comparisons replayed specific pose settings that could drift as the
+weapon study changed. A [failed assembly](../../reports/survivor_controls/handling/20261229T115255470812Z/console.log)
+hid the prop before contact collection. The check now runs contact
+on visible triangles before isolating the hands. It confirms the
+input mesh and reports wrist warnings separately. Before adopting
+poses, use one shared calibration for the actual fitted thumb hinges,
+palm and arm chain, then review the thumb pad, wrist contour, contacts
+and grip through motion. Keep per-item contact and timing data separate
+from hand anatomy. See the [control regression](../../reports/survivor_controls/20261229T115255485166Z/console.log).
+
+### Sixteen item trials
+
+The [reel](../../reports/survivor_controls/handling/20261229T114414071380Z/handling.mp4)
+shows the body and a second close camera for 51.2 seconds, 1,024 frames
+at 20 fps. These are independent holds and transfers. They skip strikes,
+digging, gravity-driven bucket motion and item releases. The
+[tools](../../reports/survivor_controls/handling/20261229T113948290490Z/tools.jpg)
+and [supplies](../../reports/survivor_controls/handling/20261229T113948290490Z/supplies.jpg)
+sheets show four keys each. Review the
+[second key](../../reports/survivor_controls/handling/20261229T113948290490Z/details.jpg)
+from another angle. The torch overlaps the face in projection and the
+bucket tilts with the hand. Inspect both shaft hands and the remaining
+right hands [bare](../../reports/survivor_controls/handling/20261229T114150790565Z/paired.jpg)
+and [loaded](../../reports/survivor_controls/handling/20261229T114150790565Z/loaded.jpg).
+The shaft study uses the closed reference grip with fixed stations.
+It omits sliding and the shovel D handle.
+
+The [60 Hz sweep](../../reports/survivor_controls/handling/20261229T114126757060Z/console.log)
+passed 102,366 checks across 3,072 samples with 4,289 solves and 17,285
+seating iterations. Peak limb length error was 0.00012 mm and the largest
+mount error was 0.00213 mm. [Key readings](../../reports/survivor_controls/handling/20261229T114126757060Z/poses.csv)
+include the wrist and elbow angles. Across 3,960 sampled digit profiles,
+peak length change reached 0.296 mm against a 0.30 mm limit. These tests
+cover movement relative to each chosen grip. They cannot establish fit
+or consistent anatomy across different meshes.
+
+- [Prop contacts](../../reports/survivor_controls/handling/20261229T114126757060Z/contact.csv)
+  flagged crossings in 68 of 128 hand and key combinations. Fourteen
+  objects had a flag, including both hands on each long tool. The tin
+  and tray had none. Accessories, gaps and continuous contact remain
+  unverified. These counts apply to the studio holds only.
+- [Body strain](../../reports/survivor_controls/handling/20261229T113948290490Z/skin.csv)
+  found 11,549 changes over 50% in 2,046,592 edge samples. The worst
+  pelvis edge reached 4.23 times its bind length during low axe guard.
+  The left upper arm reached 2.03 times during pickaxe lift. Check
+  weights, sleeve folds and crouch silhouette from both sides.
+
+Two [load](../../reports/survivor_controls/handling/20261229T112420751499Z/console.log)
+[failures](../../reports/survivor_controls/handling/20261229T112952399198Z/console.log)
+preceded the [first sweep](../../reports/survivor_controls/handling/20261229T113318295395Z/console.log).
+The pickaxe met a thigh and both axe and shovel brought an elbow inside
+the torso. Raising the holds and guiding the elbows outward corrected
+those rejections. Changing the ready axe direction cleared the
+[remaining profile failures](../../reports/survivor_controls/handling/20261229T113436530824Z/console.log)
+without changing the tolerance. The [first close camera](../../reports/survivor_controls/handling/20261229T113501084302Z/details.jpg)
+was blank. Both cameras now share the scene explicitly.
+
+On 208 one-handed poses the solver took 52.83 and 55.88 ms, then
+76.90 ms with additional inspection. Wrist checksums agreed, retained
+memory delta was zero. The [sweep process](../../reports/survivor_controls/handling/20261229T114126757060Z/run.json)
+used 15.89 CPU seconds and peaked at 624,717,824 working-set bytes.
+GPU and temporary allocation costs remain unmeasured. Keep this study
+local and disabled. Recheck actual displayed poses, finger clearance,
+palm profile, wrist and elbow alignment, cloth strain and matched cost
+before adopting any hold in gameplay.
+
+### Single hand source and offline preparation
+
+[The extraction test](../../authoring/survivor_controls/README.md#removing-runtime-hand-fitting)
+turns the current fitted GLB into one temporary MeshLibrary for a cold
+reload. The GLB is authoritative. Only the lab comparison runs the old
+fit. No player or world reads the stage. The receipt pins the inputs and
+the temporary output. Regenerate on a source change.
+
+The [first reload](../../reports/survivor_hand_fit/20261229T121744560536Z/surface.csv)
+found a right power-grip normal discrepancy and different Pinch colours.
+The lab uses the alpha channel for finger flex. Its reflected hand arrays
+can share that channel across requests. On both runs asking for Cradle
+between two Pinch requests changed the second Pinch. The stored Pinch
+matches the initial state and retains its own weights regardless of the
+other gestures. During extraction preserve the stored shaft normal's
+16-bit octahedral cell to avoid a second truncation.
+
+The [reloaded resource](../../reports/survivor_hand_fit/20261229T122930662983Z/run.json)
+occupies 4,417,550 bytes. [607 checks](../../reports/survivor_hand_fit/20261229T122930662983Z/console.log)
+passed on 38 surfaces with eight morphs, 136,500 vertex samples and 34
+inventory lookups. [Vertex positions, topology, colours and both UV sets](../../reports/survivor_hand_fit/20261229T122930662983Z/surface.csv)
+agree exactly. Maximum normal vector difference was 0.000130. The
+first lighting attempt [failed to parse](../../reports/survivor_hand_fit/20261229T123155166701Z/console.log).
+The explicit ArrayMesh type fixes that test.
+
+The entire reference selection took 47.84 and 34.51 ms in the headless
+check. Reloading all surfaces took 27.30 and 19.44 ms with 7.20 MB
+retained each time. This includes a repeated gesture diagnostic on the
+reference side. Process peak was 667,365,376 bytes. Compare startup with
+only the empty pair before migrating. A full catalogue timing cannot
+settle the cost to an ordinary player.
+
+#### Lighting and startup comparison
+
+The [shader sheet](../../reports/survivor_hand_fit/20261229T123540926081Z/sheet.jpg)
+has five lab views on the left and the same five views from disk on the
+right. Each pass sampled 270 frames, 270 draw calls and 1,514,960 primitives.
+The two lab passes were pixel-identical. All three disk passes differed
+from their references by a mean absolute 0.03015 on a 0–255 scale, maximum 9.
+The measurements below are summed viewport times in milliseconds.
+
+| Run | Lab CPU A / B | Disk CPU | Lab GPU A / B | Disk GPU |
+| --- | ---: | ---: | ---: | ---: |
+| [First](../../reports/survivor_hand_fit/20261229T123540926081Z/console.log) | 33.801 / 36.849 | 37.839 | 52.467 / 98.543 | 81.866 |
+| [Second](../../reports/survivor_hand_fit/20261229T125029376124Z/console.log) | 37.013 / 31.037 | 31.277 | 87.519 / 43.700 | 41.034 |
+| [Third](../../reports/survivor_hand_fit/20261229T125107861446Z/console.log) | 34.566 / 40.843 | 30.966 | 33.717 / 40.228 | 78.626 |
+
+Initial empty pair preparation took 14.5–25.9 ms from disk and 31.2–88.3 ms
+in the lab. Timing order is fixed. Retained memory dropped during disk
+loading, so these samples cannot separate delayed frees from allocations.
+Temporary allocations remain unknown. GPU time is mixed. Keep the existing
+player path until controlled startup, gameplay and memory checks pass.
+
+### Support thumb review
+
+The KORVEN support hand's Cup hinges measure 22.602 and 43.308 degrees.
+The weapon team replaced the assumed 33 and 42 degree offsets. The
+[initial local pad](../../reports/survivor_hand_fit/20261229T122058784481Z/support.jpg)
+raised relief from 5.81 to 10.47 mm. Before is left, trial is right.
+The 132-frame sweep had 31 unique relative positions. No digit moved
+during the sculpt and all [support checks](../../reports/survivor_hand_fit/20261229T122058784481Z/console.log)
+passed. Only the Python launcher changed during this first capture.
+A [broader trial](../../reports/survivor_hand_fit/20261229T123340689969Z/support.jpg)
+looked rounder but [failed 11 checks](../../reports/survivor_hand_fit/20261229T123340689969Z/console.log)
+at the thumb socket. Reject it. Keep the GLB and shared hand asset
+free of unapproved changes.
+
+The [revised pad](../../reports/survivor_hand_fit/20261229T123540913883Z/support.jpg)
+pins the socket and feathers the brush away from the first crease.
+It reached 9.16 mm without shifting any finger. The [motion check](../../reports/survivor_hand_fit/20261229T123540913883Z/console.log)
+on the existing rifle sequence passed 69,344 checks, 132 frames and
+31 unique relative placements with no input changes. The first-person
+difference is subtle and the thumb tip is still upright. Review the
+static silhouette and hand contact against the reference before accepting
+a pose. The current review covers the left support hand on the scoped
+rifle. It does not certify the other grips or their animations.
+
+### Little-finger side of the palm
+
+The block below the KORVEN support fingers is visible in the original
+relaxed and Cup surfaces. The same strip occurs in the base and all
+32 open poses after reflection. The [December 27 fix](#outer-palm-and-book-support)
+restored little-finger volume and the outer palm profile. Its
+[measurement](../../tests/character_calibration.gd) samples the palm at
+538, 695 and 849. The [loaded hand](../../reports/survivor_controls/handling/20261229T121501401432Z/profiles.csv)
+still has a 12.43 mm little pad in 05B, Cup and KORVEN. The ridge lies
+two vertices around the cross-section from the middle landmark. At
+656, 693 and 730 the contour turns 52.3°, 58.5° and 66.3° in the GLB
+and 52.4°, 58.7° and 66.8° after posing. The weapon reveals the corner
+that the earlier width check missed.
+
+The [first offline trial](../../reports/survivor_hand_fit/20261229T125851313557Z/heel.jpg)
+rounded the outer edge but moved the palm's bearing surface. The
+[dominant grip check](../../reports/survivor_hand_fit/20261229T125851313557Z/console.log)
+failed with 4.52 mm clearance at the bottom of the rifle grip. Both
+unchanged passes measured 3.95 mm. The initial crop also cut off part
+of the palm. Reject that trial.
+
+The [narrower contour](../../reports/survivor_hand_fit/20261229T130248248378Z/heel.jpg)
+keeps the handle side fixed. Width, contact and the little pad survived
+in the [static check](../../reports/survivor_hand_fit/20261229T130248248378Z/console.log).
+The weapon team's fitted review and pairing scripts changed during that
+capture. Repeat on stable inputs. The close-up also exposed vertical
+streaks in the palm texture. At the little knuckle several neighbouring
+points sample the same column of the GLB's palm texture.
+
+The [first texture pass](../../reports/survivor_hand_fit/20261229T131112855483Z/heel.jpg)
+on stable inputs spread the palm samples along the contour. A corner
+remained near the finger root. Extending the taper to the last free row
+and spreading the existing skin texture across the back as well produced
+two identical JPEGs. The weapon review code changed during both
+[the initial capture](../../reports/survivor_hand_fit/20261229T131340474972Z/run.json)
+and [the repeat](../../reports/survivor_hand_fit/20261229T131444698640Z/run.json).
+The [shared study](../../authoring/survivor_controls/palm_edge.gd) acts
+once before posing, in memory. Keep the GLB and the player unchanged.
+
+The [final comparison](../../reports/survivor_hand_fit/20261229T131529895119Z/heel.jpg)
+has the same file hash with [stable inputs](../../reports/survivor_hand_fit/20261229T131529895119Z/run.json).
+Saved is on the left, trial on the right. The original six collapsed
+texture intervals now have positive width. The three loaded turns
+measure 26.0°, 26.6° and 28.1°. At most 3.07 mm moved. The patch covers
+238 faces. The 12.43 mm little pad, 15.39 mm flare and 4.61 mm relief
+are unchanged. All 71,313 digit and seam samples across 33 open shapes
+held still. The separate closed shaft and feed were untouched. Both
+[default weapon fits](../../reports/survivor_hand_fit/20261229T131529895119Z/console.log)
+passed. The rifle's bottom gap remained 3.95 mm. A crease is still
+visible by the finger root. The study has no reference mask. It cannot
+establish silhouette agreement or approve other grips or movement.
+
+In this offline check KORVEN tested 7,448 triangles. Narrow comparisons
+fell from 1,781 to 1,765. VORAN tested 5,992 triangles and 1,916 narrow
+comparisons throughout. Assembly took 1.12 / 1.34 s then 2.18 s for
+KORVEN and 1.30 / 2.01 s then 2.28 s for VORAN. The respective trial
+assemblies retained 5,984,106 and 4,739,366 bytes. Peak working set
+was 1,145,417,728 bytes for the process. Assembly time rose. No isolated
+GPU or transient allocation measurement is available for this sculpt.
+Keep this local pending review and measurement.
+
+### Shared thumb, wrist and forearm
+
+The [retained swap](../../reports/survivor_hand_release/20261230T081627801071Z/run.json)
+installed [survivor.glb](../../authoring/lab_survivor/survivor.glb) on 2026-12-30.
+Its SHA-256 is `aa1b99408b9987e8efe1ff7dc8c86a004b2f7bb024ad51be5ec76d4cbba87b2f`.
+The full fitted hand packet has SHA-256
+`4f8097f294c990475b85b631f982bebd2a44920e5f703c5faeefd75df67f0c09`.
+The previous source remains recoverable. Only the installed file is
+active. [Reloading the installation](../../reports/survivor_hand_release/20261230T081659910994Z/console.log)
+passed 70,295 checks. Its [five-angle sheet](../../reports/survivor_hand_release/20261230T081643777782Z/identity.jpg)
+and [60 profiles](../../reports/survivor_hand_release/20261230T081643777782Z/profiles.csv)
+match the staged extraction byte for byte.
+
+The [marked KORVEN view](../../reports/survivor_hand_release/20261230T081021289040Z/form.jpg)
+is reproduced in the left column. The centre changes just the grip from
+K17 to K18. The right uses that same K18 pose on the staged GLB. The
+first row uses the original camera. The other rows show the joint,
+unlit skin, forearm, nail side and fingers behind the guard. Compare
+the two right columns to separate a hand edit from a change of pose.
+
+| Reported problem | Cause and correction | Limit |
+|---|---|---|
+| Tube-shaped thumb | The open surface lost the eight signed thumbnail samples. The shaft layout retained them. Carry the detailed skin region and nail to the open thumb, remove the shaft pressure tint, narrow the neck and model the knuckles. The middle diameter changed from 23.7 to 22.9 mm. | The end pad and last seven sections stayed fixed. The nail can still turn edge-on. |
+| Flat palm below the thumb | Add the thenar pad in wrist space and taper it toward the sockets. In the empty pair the height difference between the centre and the thumb side at 34 mm rose from 6.01 to 9.83 mm. | This ray measures the open palm only. In a rotated grip it can hit a different surface. |
+| Black bands at the wrist | The [unlit view](../../reports/survivor_hand_release/20261229T153504031278Z/skin.jpg) retains the painted wrinkle strip. Feather its weight at the wrist. The average open weight from −13 to +5 mm fell from 77.5 to 21.8 on a 255 scale. | Keep normal skin detail, both original textures and signed seam copies. |
+| Straight forearm and distant grip | Offset the muscle contours, tendons and wrist landmarks. Space the arm skin coordinates by distance on each side so the hairs follow the surface. | In K18 the first thumb ring remains about 8.9 mm from the guard while the pad nearly touches it. Closing the window requires different support seating and arm direction. Preserve the hand shape. |
+
+The [first comparison](../../reports/survivor_hand_release/20261230T074915969264Z/form.jpg)
+made the wrist swell too abruptly. The [second](../../reports/survivor_hand_release/20261230T075307480698Z/form.jpg)
+reduced it and restored the nail. [The final preview](../../reports/survivor_hand_release/20261230T075753618968Z/form.jpg)
+also redistributed the forearm texture. The right column of the direct
+proof uses the actual GLB without the preview adjustment. All three raw
+first-person images and 9,261 support-hand samples agree byte for byte
+with the preview. The [offline design](../../authoring/survivor_controls/hand_form.py)
+does no work during game or weapon playback.
+
+The [isolated thumb study](../../reports/survivor_hand_release/20261229T154023931285Z/console.log)
+checked 35 inputs on both sides, including zero and signed bends. Moving
+the entire distal section together reduced maximum nail-region error
+from 0.4321 to 0.000024 mm. This hinge is an authoring control. The
+shared skin, nail flags and rest surfaces are in the file.
+
+#### Grip checks
+
+The [old static pair](../../reports/survivor_hand_release/20261230T080654185550Z/identity.jpg)
+failed. F66 has 82 hand-to-hand crossings on the fuller surface. K12
+reported zero crossings but the earlier failure also marked the second
+pose invalid. The [new review](../../authoring/survivor_controls/hand_identity.gd)
+counts each weapon separately. No intersection limit changed.
+Use the team's F267 and K18 controls for comparing the
+[previous file](../../reports/survivor_hand_release/20261230T080947816316Z/identity.jpg)
+with [the staged GLB](../../reports/survivor_hand_release/20261230T080903799779Z/identity.jpg).
+The first two rows are the unbent pair. The other pairs are empty,
+closed pick, feed, Cup, VORAN and KORVEN. From left to right inspect
+both faces, both edges and the fingertips. Each file passed 90 checks.
+The [staged contacts](../../reports/survivor_hand_release/20261230T080903799779Z/console.log)
+have no weapon or hand-to-hand intersections on either grip. Those
+are static checks. Neither pose is visually approved or part of the GLB.
+
+The [independent rebuild](../../reports/survivor_hand_release/20261230T080702435735Z/console.log)
+matched the staged file. It preserved all 13,699 channel identities and
+time samples, the body, camera, tool and joint tracks, 8,496 shaft
+triangles across both endpoints, and the original recovery data.
+The [native input check](../../reports/survivor_hand_release/20261230T080928872955Z/console.log)
+measured a maximum centre or length drift of 0.00000096 mm. No new
+disjoint triangle pairs crossed. The eight inherited warnings in the
+[native input table](#native-grip-inputs) remain. Use a clean bind for new work.
+
+The [hand playback audit](../../reports/survivor_hand_release/20261230T081105744859Z/console.log)
+compared 48,848,540 positions. The outer fold remained at 32.99° left
+and 37.43° right. No tested outer face reversed. The largest difference
+from an ideal uncompressed wrist fit was 7.35 mm on the forearm at
+ShovelDig frame 93, previously 7.38 mm. The four RMS errors range
+from 0.060 to 0.222 mm. Keep the existing action timing and review
+the shovel pose before replacing any player movement.
+[Godot import](../../reports/survivor_hand_release/20261230T081000092798Z/console.log)
+passed 70,622 checks on the staged file. It loaded all 133 clips on
+the 57-bone rig. The [imported meshes](../../reports/survivor_hand_release/20261230T081000092798Z/imported.jpg),
+[body poses](../../reports/survivor_hand_release/20261230T081000092798Z/body.jpg)
+and [first-person actions](../../reports/survivor_hand_release/20261230T081000092798Z/first.jpg)
+use only the saved scene. The [lighting sheet](../../reports/survivor_hand_release/20261230T081048864170Z/sheet.jpg)
+compares the old extraction on the left with the new one on the right.
+Both produced repeatable images on 270 views. Differences between
+the two extractions are expected.
+
+#### Installed regression checks
+
+The [recapture](../../reports/survivor_hand_release/20261230T082000973474Z/console.log)
+rebuilt the entire 263,620,656-byte file from the rig in memory, including
+123 takes. Its SHA-256 matches the installed GLB exactly. An earlier
+[attempt on the predecessor](../../reports/survivor_hand_release/20261229T153739429406Z/console.log)
+rounded an embedded numeric value when passing the hand description
+through a second JSON encoding. The capture now carries a digest of
+the original hand packet and verifies the bytes before reusing its
+directory. The [corrected predecessor capture](../../reports/survivor_hand_release/20261229T154053140538Z/console.log)
+also matched that earlier source byte for byte.
+
+On the installed file the [thumb hinge](../../reports/survivor_hand_release/20261230T081718495025Z/console.log)
+passed 423 checks with a maximum nail error of 0.000024 mm. The
+[control suite](../../reports/survivor_hand_release/20261230T081737042602Z/console.log)
+passed 213,299 checks. Its 115-row audit matched the previous run. The
+[item study](../../reports/survivor_hand_release/20261230T081858004419Z/console.log)
+passed 102,366 checks across 3,072 frames and 64 key poses. Grip drift
+peaked at 0.00213 mm. All elbow, wrist, crouch and grip readings matched
+the previous file. The largest change to a pad reading was under
+0.00006 mm. The separate [contact review](../../reports/survivor_hand_release/20261230T081858004419Z/contact.csv)
+still flags the same 68 of 128 hand and object combinations. Those
+warnings do not pass a final fit review.
+
+The two [previous](../../reports/survivor_hand_release/20261229T153608022465Z/console.log)
+[control runs](../../reports/survivor_hand_release/20261229T153633101933Z/console.log)
+and two [installed](../../reports/survivor_hand_release/20261230T081913400260Z/console.log)
+[replays](../../reports/survivor_hand_release/20261230T081937730559Z/console.log)
+each submitted 29,721 draws and 88,685,578 primitives over the
+180-tick segment. This includes the live rig. The isolated hand
+comparison below measures the effect of replacing the surface.
+
+#### Cost and activation
+
+The [reloaded extraction](../../reports/survivor_hand_release/20261230T080838670875Z/console.log)
+matched both GLBs to their respective derivatives, including 38
+surfaces, 16 combined morph endpoints and 34 item mappings. The older
+runtime pinch still changes after cradle. This warning is separate from
+the saved meshes, whose weights stayed fixed.
+
+[Interleaved viewport timings](../../reports/survivor_hand_release/20261230T081150098837Z/cost.csv)
+used 38 mesh bindings, 24 blend requests, 270 sampled views, 270 draws
+and 1,514,960 primitives per pass. The first two unchanged runs spent
+34.85 / 37.73 ms on viewport CPU and 60.48 / 55.16 ms on GPU. After those
+two, four paired passes per file gave the following totals per pass.
+
+| Measured work | Prior extraction | Revised extraction |
+|---|---:|---:|
+| Viewport CPU, median and range (ms) | 36.78 (32.81–48.28) | 41.27 (32.29–51.36) |
+| Viewport GPU, median and range (ms) | 65.00 (57.62–66.67) | 58.15 (39.46–71.21) |
+| Mesh and blend submission, median (µs) | 1,910 | 1,856 |
+| Retained engine bytes / net objects | 644 / 0 | 644 / 0 |
+| Peak engine bytes in shared process | 182,707,975 | 182,707,975 |
+
+The [process](../../reports/survivor_hand_release/20261230T081150098837Z/run.json)
+used 13.84 CPU seconds and peaked at 750,948,352 sampled working-set
+bytes. Timing evidence is mixed and the transient allocation count
+is unavailable. This is an authoring asset change only. Before migrating
+the lab, measure cold and repeated loads, callbacks, allocations, GPU and
+CPU cost on the actual player. Recheck crouch, elbow approach, sleeve,
+trigger and support grips, then require visual acceptance and stable
+cost before removing the old fitting code or committing.
+
+### Shared palm surface and hand playback
+
+The [earlier retained swap](../../reports/survivor_hand_release/20261229T150437992994Z/run.json)
+installed the [shared GLB](../../authoring/lab_survivor/survivor.glb)
+with digest `b3006ed3a996f7e9e1a38b34abccda53514496e91e519fe7416644be8ab4939c`.
+The previous file was verified separately as
+`5c1c2ca0a444ade174f79dd1fa6ab72e80305849923cbea9d725f3d202d975f2`.
+Only the active file is an authoring input. The retained original is
+a recovery copy. The staged resource is a derivative for measurement,
+outside the addon. The playable lab remains unchanged.
+
+The [original playback](../../reports/survivor_hand_release/20261229T144540871448Z/console.log)
+and [baked playback](../../reports/survivor_hand_release/20261229T145133204883Z/console.log)
+measure all 262 affected faces at 3,438 left and 2,062 right open-hand
+samples. In 1,441,000 face checks the largest fold went from 73.116°
+on both sides to 32.987° on the left and 37.430° on the right. The
+sharpest remaining example was frame 8 of the first-person punch.
+Against the intended fitted shape, playback preserved at least 99.13%
+of face area and all face orientations. Total audit wall time was
+51.34 s before the edit and 50.38 s after it.
+
+The [active file reimport](../../reports/survivor_hand_release/20261229T150747341584Z/console.log)
+passed 70,295 checks. [Direct hand extraction](../../reports/survivor_hand_release/20261229T150814222756Z/identity.jpg)
+from the installed GLB produced the same JPEG and
+[60 finger profiles](../../reports/survivor_hand_release/20261229T150814222756Z/profiles.csv)
+as the staged reload, byte for byte. The static study reads
+`fitted.gd` directly. No palm sculpt or lab fitting runs to obtain a hand.
+
+#### Native grip inputs
+
+The [input audit](../../reports/survivor_hand_release/20261229T150959919393Z/console.log)
+checked 35 endpoints in both files. All 175 digit centre lengths
+are identical across the change. The new surface introduced zero
+additional pairs of intersecting disjoint triangles. No such pair
+involves the edited strip. Twenty-seven inputs preserved lengths to
+0.01 mm within their layout and passed the strict crossing test.
+These include Cup, Round, Corner, ThinEdge, PowerGrip and the supplies.
+Length here means the sum of short links between section centres.
+
+| Previous and current input | Pairs in strict intersection | Largest centre length change vs layout |
+|---|---:|---:|
+| Relaxed | 21 | <0.001 mm |
+| Cradle / Pinch / Support | 39 / 33 / 43 | <0.001 mm |
+| Point / LeftPoint | 21 / 21 | 23.260 / 23.264 mm |
+| Fist | 762 | 17.368 mm |
+| Feed at full weight | 281 | <0.001 mm |
+
+The counts describe the unposed endpoints, including concealed faces.
+They do not measure penetration depth or visibility during an action.
+Keep the archive and existing animation targets intact. Do not start
+a new grip from an already intersecting endpoint. Recheck all controls
+and model contacts on the final pose. In particular a wrist within its
+allowed angles can obscure a distorted thumb.
+
+#### Static KORVEN support hand
+
+The [first independent assembly](../../reports/survivor_hand_release/20261229T151705877394Z/console.log)
+omitted the trial's native primary hinge mode. The primary thumb crossed
+the palm and the test refused the pair. Enabling the same measured
+hinges as the registered caller on the trial only resolved it. Keep
+the reported K13 baseline unchanged.
+
+[Same-camera views](../../reports/survivor_hand_release/20261229T151907757436Z/wrist.jpg)
+and [per-stage strain](../../reports/survivor_hand_release/20261229T151907757436Z/wrist.csv)
+compare K13 on the left with K17 on the right. K13 starts at Cup.
+K17 uses Round for support and Corner for the primary grip. The first
+camera reproduces the reported oblique view. In rows four and five
+the prop and material are removed. Compare the readings to each
+grip's actual GLB input. The net turn measures how the thumb skin
+rotates about its centre line after allowing for the bend.
+
+| Left hand | K13 | K17 |
+|---|---:|---:|
+| Lean toward the front of the prop | −3.27° | 21.85° |
+| Lean in the reported camera | −10.51° | 6.93° |
+| Net axial skin rotation | 76.22° | −0.48° |
+| Longest relative thumb edge | 1.639 | 1.295 |
+| Smallest relative palm triangle | 17.97% | 52.08% |
+| Ray distance from first thumb centre to nearest visible skin | 70.03 mm | 27.08 mm |
+
+The local section radii and centre intervals stayed within 0.0001 mm
+of each input on both hands. The earlier hand passed these local checks
+despite severe strain between sections. K17 passed the static web and
+edge limits, with little margin on a web edge at 1.395 against 1.40.
+The remaining highlight, contact and silhouette still need visual
+review. Neither weapon pose is baked into the character.
+
+#### Playback and reload measurements
+
+The [last row of the previous trial](../../reports/survivor_hand_fit/20261229T131529895119Z/heel.jpg)
+still ended in a corner at the little-finger socket. The attachment is
+part of the source hand. A weapon pose cannot round that edge. The first
+[extended contour](../../reports/survivor_hand_release/20261229T133813697259Z/heel.jpg)
+takes the arc through the last palm row. Reject that version because
+some skin triangles reversed direction. The [skin and clay comparison](../../reports/survivor_hand_release/20261229T134435221801Z/heel.jpg)
+also distributes the skin coordinates by distance. The left column is
+the previous file. The right is the authored contour. The final row
+separates the shape from the creases in the skin. This is a material and
+shape comparison without a reference mask.
+
+The [registered static check](../../reports/survivor_hand_release/20261229T134435221801Z/console.log)
+measured 60.31° to 24.97° at the outer palm edge and 47.86° to 32.85°
+where it meets the little finger. The maximum movement was 3.226 mm.
+The little pad, flare and relief stayed at 12.43, 15.39 and 4.61 mm.
+All 71,313 digit and seam samples held. The closed hand and its Feed
+endpoint are unchanged. The [stage](../../reports/survivor_hand_release/20261229T135156837330Z/run.json)
+checks 262 affected faces per shape across 33 shapes. The smallest
+area ratio over all shapes was 0.583. None flipped. The registered F66
+and K12 tests check geometry. They do not approve either weapon's pose.
+
+The [independent rebuild](../../reports/survivor_hand_release/20261229T135441694467Z/console.log)
+matched the serialized file. It checked 13,699 animation channels,
+8,496 shaft triangles and 2,771,952 split positions and normals on the
+editable and attached open hands. The largest vector difference was
+0.0000001. The source joint and tool tracks, action data and earlier
+checkpoints are intact. The four open corrective tracks have new
+weights for the reshaped surface at the same sample times.
+
+[Reloading the GLB](../../reports/survivor_hand_release/20261229T142448940213Z/heel.jpg)
+without a brush matched the prior in-memory trial in every view. The
+middle 386 rows of each 800 × 500 tile were byte-identical after JPEG
+decoding, excluding 64 rows above and 50 below. The hard ledge became
+a rounded edge. A finer skin line and some facets in the silhouette
+remain. The three loaded turns changed from 52.36°, 58.67°, 66.80°
+to 25.97°, 26.64°, 28.11°. Both registered weapons kept zero digit
+drift and no new intersections.
+
+The [offline static assemblies](../../reports/survivor_hand_release/20261229T142448940213Z/console.log)
+took 1.618 / 1.479 s then 2.048 s for KORVEN and 0.974 / 1.910 s then
+1.672 s for VORAN. KORVEN checked 7,448 triangles. Its narrow comparisons
+fell from 1,858 to 1,842. VORAN checked 5,992 triangles and 3,660 narrow
+comparisons throughout. The final assemblies retained 5,979,518 and
+4,334,942 bytes. The process took 20.73 CPU seconds with a peak working
+set of 1,242,603,520 bytes. The KORVEN time rose. These assembly timings
+include offline fitting for the props. No such assembly is needed to
+read the saved palm.
+
+The [fresh Godot import](../../reports/survivor_hand_release/20261229T142755029666Z/console.log)
+passed 70,622 checks on the full scene. It recovered one skeleton with
+57 joints, 56 weighted bones and 133 clips. Inspect [both hands from
+five directions](../../reports/survivor_hand_release/20261229T142755029666Z/imported.jpg),
+the [body actions](../../reports/survivor_hand_release/20261229T142755029666Z/body.jpg)
+and the [first-person actions](../../reports/survivor_hand_release/20261229T142755029666Z/first.jpg).
+All 870 sampled camera-space wrist and prop translations matched
+exactly. Over 5,022 joint samples on 62 body takes, position error
+was below 0.000002 mm and rotation error below 0.04°. Full import
+and capture used 8.92 CPU seconds and peaked at 1,612,644,352 bytes.
+The player does not import this full authoring scene at startup.
+
+The [original](../../reports/survivor_hand_release/20261229T140330767751Z/console.log)
+and [new channel audit](../../reports/survivor_hand_release/20261229T135655151936Z/console.log)
+evaluated 48,848,540 wrist-space positions each. Both include the
+forearm. Each chart's peak still occurs at the same sample.
+
+| Surface | RMS error in mm, both files | Peak in mm | Location | Previous / new peak in the outer strip, mm |
+|---|---:|---:|---|---:|
+| Open left | 0.06214 | 3.238 | Pour 57 | 0.10736 / 0.10736 |
+| Open right | 0.10159 | 3.626 | Use229 38 | 0.08247 / 0.08229 |
+| Shaft left | 0.08282 | 5.269 | AxeChopMiss 43 | 0.18183 / 0.18183 |
+| Shaft right | 0.22239 | 7.383 | ShovelDig 93 | 0.57406 / 0.57406 |
+
+The [first reload test](../../reports/survivor_hand_release/20261229T143101534410Z/console.log)
+counted ten family contact IDs again as dedicated supplies. That made
+the lab build unrelated bag poses for items such as the manual. The
+[matched test](../../reports/survivor_hand_release/20261229T143918176647Z/console.log)
+counts each named family once. It checks all 34 inventory keys,
+including aliases, independently. Both tests read the same resource.
+The [mesh comparison](../../reports/survivor_hand_release/20261229T143918176647Z/surface.csv)
+is identical across runs. All 1,240 matched checks passed. These cover
+38 surfaces, eight distinct morphs and 286,020 vertex samples across the
+two comparisons and the unchanged shaft controls. Maximum normal vector
+difference was 0.000130. The old lab still changes the Pinch weights when
+Cradle is requested in between. The saved gestures have separate weights.
+
+The 4,420,624-byte resource took 2.284 s to build offline. Matched lab
+preparation took 36.535 / 36.386 ms with 7,217,664 / 6,536,172 bytes
+retained. Two full reloads took 13.674 / 16.537 ms with 7,189,184 /
+7,188,020 bytes retained. The headless process peaked at 686,030,848
+bytes. The reference work includes a repeated gesture diagnostic.
+Keep initial empty-pair loading separate from these catalogue numbers.
+
+The [staged identity check](../../reports/survivor_hand_release/20261229T144142770915Z/identity.jpg)
+passed [90 checks](../../reports/survivor_hand_release/20261229T144142770915Z/console.log).
+The [measurements](../../reports/survivor_hand_release/20261229T144142770915Z/profiles.csv)
+start from the actual pose, including the 2,170-point PowerGrip for
+VORAN's right hand. The first pair is the unbent lab reference. Hand
+identity and contact clearance alone cannot establish natural joint motion.
+
+The [new lighting sheet](../../reports/survivor_hand_release/20261229T145034386632Z/sheet.jpg)
+pairs five lab views with five from the extracted meshes. Each of four
+passes submitted 270 draws and 1,514,960 primitives. The lab passes
+matched pixel for pixel. Both disk passes differed from the old player
+by a mean absolute 0.286 levels on a 0–255 scale. The [peak per surface](../../reports/survivor_hand_release/20261229T145034386632Z/lighting.csv)
+reached 75 on the revised open contour and at most 9 on the unchanged
+shaft and Feed, consistent with the earlier packing difference.
+
+| [Order](../../reports/survivor_hand_release/20261229T145034386632Z/console.log) | Empty pair preparation, ms | Sum of viewport CPU, ms | Sum of viewport GPU, ms | Engine peak, bytes |
+|---|---:|---:|---:|---:|
+| Lab A | 96.183 | 34.516 | 62.459 | 191,400,871 |
+| Lab B | 40.642 | 37.650 | 52.650 | 191,554,687 |
+| Disk A | 20.395 | 40.856 | 29.058 | 191,652,271 |
+| Disk B | 20.261 | 43.778 | 27.015 | 191,656,175 |
+
+Process peak was 764,719,104 bytes. The fixed order includes first-use
+cost and delayed frees. Temporary allocations were not measured.
+Empty pair loading improved, viewport CPU increased and earlier GPU
+times varied. Keep the extracted library out of normal play. Recheck
+interleaved, warmed draws and real item transitions before replacing
+any live construction code.
+
+The 7.383 mm peak is 176 mm up the forearm at bind vertex 279. It
+predates this sculpt. Keep the action inputs intact. The optional
+[thumb control](../../authoring/survivor_controls/README.md#separate-thumb-and-palm-trial)
+is a separate static test. Its poses are outside the saved asset.
+
+On the [original F171 and K14 check](../../reports/ranged_weapons/20261229T143226148621Z/console.log)
+all six zero-angle calls returned byte-identical data. The four posed
+hands had zero seam error and maximum link drift of 0.00006 mm. VORAN
+came close to the test limits. Its support hand stretched an edge to
+1.391 times the initial length and the primary hand retained 51.26%
+of its smallest relative face area. The shaft socket stayed 0.240 mm
+above the bend boundary. These are measurements of the separate static
+trial on the preceding GLB. Keep contact and silhouette approval with
+the weapon review.
+
+## Survivor pose controls
+
+**Partial, local authoring work, 2026-12-29.** Awaiting user review.
+The GLB accurately preserves actions in which a wrist can bend sharply
+even with correct arm lengths. The right hand in `AxeChopMiss` at tick
+44 diverges 113.55° from the lower arm. The highest camera-space
+reading is 67.35° for `FP_ShovelDig` at tick 94. These measure the hand
+frame's longitudinal axis against the elbow-to-wrist vector. Use them
+to find poses worth inspecting. They do not measure clinical joint angles.
+
+The independent [Pose Studio](../../authoring/survivor_controls/README.md)
+reads the fitted survivor and constrains new poses and transitions.
+The original asset, ranged workbench, player and lab are unchanged.
+Reproduce with **Ready**, **Set start**, **Reach**, **Build path**.
+Scrub to the end and increase the right forward distance to 58 cm.
+The elbow stays bent and the editor keeps the previous pose. To inspect
+the thumb problem, use **Ready**, **Source**, **Set start**, **Curl**
+and **Build path**, then repeat starting with **Open**.
+
+### Studio evidence
+
+Local changes over cc336bfd, Godot 4.7.2 Steam, private desktop, no
+world or seed. The [studio](../../reports/survivor_controls/20261229T110834523125Z/studio.jpg)
+shows the reach with wrist guides and the checked timeline. The
+[body sheet](../../reports/survivor_controls/20261229T110834523125Z/body.jpg)
+shows rest, ready, reach and lift across the top. Below are front and
+side views of the crouch, reach and carry. The
+[hand sheet](../../reports/survivor_controls/20261229T110834523125Z/hands.jpg)
+shows the left and right source hands, then the left and right power
+grips. Each row has back, palm, two edges and a view from the fingertips.
+The [render checks](../../reports/survivor_controls/20261229T110834523125Z/run.json)
+verify the actual skin transforms and sockets in all eight views.
+
+The [first sheet](../../reports/survivor_controls/20261229T105334844257Z/body.jpg)
+was cropped. A [second framing](../../reports/survivor_controls/20261229T105430943158Z/studio.jpg)
+still clipped the boots. A fixed viewport and revised framing addressed
+both. [Early tests](../../reports/survivor_controls/20261229T105827574089Z/console.log)
+had bad boundary fixtures and unused viewport resources. The
+[next run](../../reports/survivor_controls/20261229T105917230438Z/console.log)
+exposed lost small rotations near the elbow. Explicit shortest-arc
+rotations restored alignment. A [slider test](../../reports/survivor_controls/20261229T110247147998Z/console.log)
+attempted to set its existing rounded value so it never emitted a change.
+The updated check drives a distinct curl value and verifies the joint.
+
+The [first recording](../../reports/survivor_controls/20261229T110411281210Z/console.log)
+stopped at a thumb-to-palm crossing during a direct source curl. Ten
+[intermediate poses](../../reports/survivor_controls/20261229T110521782987Z/console.log)
+also failed. New poses start in Relaxed. The source remains available
+with the direct curl blocked. Keep the guard active when revisiting
+the inherited thumb web and prove the full path in both directions
+before accepting that transition.
+
+The [motion preview](../../reports/survivor_controls/20261229T111105414199Z/preview.mp4)
+shows 634 samples at half speed, with holds and cuts between studies.
+The [earlier stream](../../reports/survivor_controls/20261229T110911549698Z/console.log)
+failed at the encoder's frame-count limit. Check duration before sending
+the stream. The [manifest](images/manifest.json) records original paths
+and hashes. All generated media remain in the pinned report folders.
+
+### Studio verification and remaining work
+
+The [motion audit](../../reports/survivor_controls/20261229T111313893420Z/motion_audit.csv)
+checks 54 body actions and 61 foreground actions with arm packets.
+Of 9,668 body arm samples, 874 exceeded the elbow review interval
+and 857 exceeded 55° wrist deviation. Of 10,544 foreground samples,
+662 and 253 respectively crossed those limits. Counts can overlap.
+No segment was off by 1 mm. Saving accurate lengths alone cannot
+rule out a visually broken wrist.
+
+The [headless suite](../../reports/survivor_controls/20261229T111313893420Z/console.log)
+checked 2,673 mirrored wrist targets at three crouch depths. Of these,
+905 passed the body solver and 1,768 were blocked. All 30 ordered
+transitions between the six body presets passed at 60 Hz. A deliberate
+crossing of the inner reach limit failed between two valid endpoints.
+The new tests also cover both hands independently through curl and
+release from Open, Relaxed and Point.
+
+Two unchanged runs of the existing 636 hand checks measured
+[1.452 s](../../reports/survivor_controls/20261229T104723760133Z/console.log)
+and [1.182 s](../../reports/survivor_controls/20261229T104739759897Z/console.log)
+for 20 grip evaluations. The expanded run reproduced their clearances
+and 287,528 retained bytes in 2.159 s. The three timed 240-solve body
+batches took 43.672, 46.754 and 49.491 ms, with identical summed wrist positions.
+The [process receipt](../../reports/survivor_controls/20261229T111313893420Z/run.json)
+records 89.05 s of total CPU and 596.7 MiB sampled peak
+working set. These are offline checks with concurrent work. The extra
+body solves have no previous equivalent. Render GPU time and transient
+allocation counts remain unmeasured. Keep the studio local, disabled
+in play and uncommitted pending matched cost checks.
+
+Inspection of the studio cannot establish a finished game animation.
+The feet are planted, body clearance is approximate and the closed
+hands are independent. Next test an actual two-hand prop across the
+axe miss and shovel dig in both cameras. Compare joint paths, tool
+contact, shank clearance, wrist seams, visual approval and cost against
+the existing actions before considering any rebake or runtime adoption.
+
+## Fitted survivor source
+
+See the [latest first- and third-person replays](#fitted-hands-and-material-impacts)
+for contact variants, joint and cloth motion, hand shading and the
+[weapon grip source](../../authoring/lab_survivor/README.md#starting-a-new-weapon-grip).
+
+**Local authoring checkpoint, 2026-12-29.** The previous fitted file
+used borrowed cameras and tools for the foreground review. The
+[current survivor](../../authoring/lab_survivor/survivor.glb) carries
+its own FirstPerson camera, inventory models, gesture and body tracks,
+and the complete earlier GLB. Open the asset and play FP_PickWide
+from the camera, then switch to an external view for PickWideLow.
+See [coverage and limitations](../../authoring/lab_survivor/README.md#what-the-checkpoint-covers)
+and [verification](../../authoring/lab_survivor/README.md#recovery-and-verification).
+The packaged player and gameplay controls remain unchanged.
+
+The following isolated captures render only the imported GLB, using
+a fixed background and review lights. Each sheet shows original
+TerraForest work by the contributors with OpenAI Codex. The source
+[provenance](../../authoring/lab_survivor/README.md) applies.
+
+* [First person](../../reports/checks/20261228T225957871756Z/view.jpg) shows Wide Grip,
+  Diagonal, axe chop, shovel dig and shovel thrust at rest, lift, contact
+  and recovery. The framing preserves the low supporting hand on both picks.
+* [External view](../../reports/checks/20261228T225957871756Z/tools.jpg) shows the
+  same order with crouched recovery at right.
+* [Actions](../../reports/checks/20261228T225957871756Z/actions.jpg) shows B Grounded
+  punch and shove, hatchet, torch, hammer and bucket scoop.
+  [Supplies](../../reports/checks/20261228T225957871756Z/belt.jpg) shows the bottle,
+  apple, tin, manual and letter.
+* [Hands](../../reports/checks/20261228T225957871756Z/hands.jpg) shows left and right
+  relaxed and closed from five angles. [Skin](../../reports/checks/20261228T225957871756Z/survivor.jpg)
+  shows the body, relaxed right hand, closed grip and fist.
+
+The first [import](../../reports/checks/20261228T224649662037Z/console.log)
+lost up to 30.53 mm of wrist travel at the default sampling rate.
+60 Hz restored the recorded positions. The [next review](../../reports/checks/20261228T224829458466Z/actions.jpg)
+retained the prior prop across clips, and nonuniform book scale rotated
+incorrectly. Distinct inactive keys and a separate scale node fixed both.
+The [next sheet](../../reports/checks/20261228T225040389697Z/actions.jpg)
+still lacked the bucket shell and wood textures. The [initial body sheet](../../reports/checks/20261228T225329609507Z/tools.jpg)
+revealed that all five original Low actions lacked a tool selection.
+The expanded tests check the inactive props, body poses and foreground
+transforms. Two script typing errors and an incomplete encoder stopped
+development runs before publication.
+
+The [first joint comparison](../../reports/checks/20261228T225638665191Z/console.log)
+caught the pelvis carrying over from the prior crouch to StudioGaze.
+The Godot import now retains constant joint reset tracks at 60 Hz.
+The [staged file](../../reports/checks/20261228T225821601162Z/run.json) and
+[clean review](../../reports/checks/20261228T225957871756Z/run.json) produced
+the same 69,395,472 bytes. The [reopened GLB](../../reports/checks/20261228T230154195749Z/run.json)
+matched a fresh capture byte for byte, including the 86 new takes.
+The 555 foreground transform samples matched
+the recorded positions exactly. The 3,726 body samples across 46 takes
+matched within 0.000002 mm and 0.00070 rad. The five standing strokes
+in both views followed identical paths before contact and separate
+hit and miss recoveries. The closed mesh's editable body index is
+resampled, while the foreground retains the exact grip topology.
+
+The two unchanged [control A](../../reports/checks/20261228T223632267437Z/console.log)
+and [control B](../../reports/checks/20261228T223701912235Z/console.log)
+runs and the final runs replayed the same 180 ticks before importing.
+Each produced 29,721 draw calls, 88,685,578 primitives, matching
+travel and wrist traces and 1,780,841 retained setup bytes. The tick
+loop retained one object and 5,080 bytes. Transient allocations remain
+unmeasured.
+
+| Run | Million CPU cycles | Render CPU ms | GPU ms | Peak bytes before export |
+|---|---:|---:|---:|---:|
+| Control A | 178.77 | 67.65 | 382.52 | 184,090,896 |
+| Control B | 178.05 | 66.87 | 247.22 | 184,090,880 |
+| Stage | 202.74 | 74.06 | 394.51 | 184,799,116 |
+| Review | 188.82 | 76.65 | 456.30 | 184,799,120 |
+| [Saved source](../../reports/checks/20261228T230154195749Z/console.log) | 175.35 | 64.33 | 164.72 | 184,799,116 |
+
+The export and review are offline. The review reached 699,781,422 bytes
+including the comparison buffers. Reopening the file peaked at
+648,326,283 bytes. The player still uses its packaged
+library. Performance evidence is mixed. Keep this local and retest
+equipped costs and visual parity before any change in game or commit.
+The independent studio arm fit is retained as authoring data. The
+foreground shader and live procedural movement still need separate
+parity checks before the game could switch to the captured tracks.
+
+### Fitted hands and material impacts
+
+[First person](../../reports/checks/20261229T083750770312Z/first-person.mp4) · [Third person](../../reports/checks/20261229T083750770312Z/third-person.mp4) · [Matched frames](../../reports/checks/20261229T083055032917Z/framing.jpg) · [Measurements](../../reports/checks/20261229T083750770312Z/console.log)
+
+**Local source, 2026-12-29.** The left pane shows the live calibration player
+and the right pane shows the GLB with its own animations and materials.
+Use the pair at 10.6 s to compare the axe on wood, stone and a body.
+The late soil catch is at 28.3 s. The movies show the sampled motion
+under the same light without target actors, collision effects, HUD or audio.
+
+The [asset](../../authoring/lab_survivor/survivor.glb) stores 133 clips,
+including 61 first-person actions. The original 96 captured takes retained
+the same keys, lens, vest, arm and capsule data. The 27 extra takes cover
+low misses and alternate contacts, including a stone rebound, hard shovel
+stop and a thrust turning into a scoop. The live third-person pick uses the
+same stop for resisted contacts. The GLB preserves that choice.
+
+The [fitted hand reader](../../authoring/lab_survivor/README.md#starting-a-new-weapon-grip)
+returns the actual wrist-space geometry. The original MeshLibrary has 2,126
+vertices per hand. The fitted open hand has 3,087. The fitted shaft grip
+has 2,170. Their indices are incompatible. The separate ranged hand study
+still uses the construction layout. No ranged pose or runtime was changed.
+
+The new hand materials use signed palm charts and nail roughness baked to
+embedded textures. Wrist and elbow folds, finger trail, sleeve drape and
+vest corrections play as standard glTF morphs. The [first fit](../../reports/checks/20261229T081917987387Z/console.log)
+left a 16.59 mm local peak at a hard bend. The [first comparison](../../reports/checks/20261229T082411132512Z/console.log)
+also rejected an authoring method name that conflicted with RefCounted.
+The reviewed export adds residual shapes for rare bends and uses
+`grip_reference`. Across both fitted shaft meshes, the worst local elbow
+deviation from the shader calculation was 7.38 mm during ShovelDig, frame
+93. The largest wrist deviation was 1.47 mm on AxeChopMiss, frame 44.
+The four hand surfaces measured 0.06 to 0.23 mm RMS. No added bend
+moved the rigid gripping fingers. Corrected clothing surfaces measured
+below 0.56 mm peak local error. These are local geometry checks, separate
+from the playback transforms and from the rendered appearance.
+
+[Stage](../../reports/checks/20261229T082714471072Z/run.json) · [Review](../../reports/checks/20261229T083147798116Z/run.json) · [Import](../../reports/checks/20261229T084027911003Z/run.json) · [Hand views](../../reports/checks/20261229T083147798116Z/hands.jpg)
+
+Across 3,661 source frame pairs at 60 Hz, 5,332 wrist samples agreed
+within 0.001 mm in position and the slide weights agreed to six decimals.
+For a visual cross-check, both H.264 streams decoded completely at 1440 × 624.
+Crop the two 720 × 480 panes starting at y=56, halve each dimension with
+area filtering, exclude four columns on each side and average absolute RGB
+differences over each active cut, omitting holds and the repeated slow cut.
+Averaging the common cuts equally, differences fell from 0.546 to 0.323
+across 16 first-person cuts and from 0.357 to 0.299 across 15 third-person
+cuts (8-bit channels). All common cuts improved. These figures include
+compression and background. They do not measure vertex alignment or prove
+that shading is identical.
+
+**Cost remains open.** The previous [stage](../../reports/checks/20261229T075036699751Z/console.log)
+and [review](../../reports/checks/20261229T074901848326Z/console.log) took 53.2–54.4 seconds
+of wall time through encoding with a Godot peak of 966 MB. With the larger
+inventory, the same procedures measured 164.9–170.2 seconds and 1,608 MB.
+These totals include sampling. They exclude the encoder worker's memory.
+The file grew from 123,941,720 to 259,140,824 bytes including recovery data.
+[Control one](../../reports/checks/20261229T080910570113Z/console.log) and
+[control two](../../reports/checks/20261229T081014100026Z/console.log) took
+4.89–5.40 seconds for 16 framing pairs, peaking at 275 MB. The new
+[framing pass](../../reports/checks/20261229T083055032917Z/console.log) took
+6.02 seconds for 19 pairs and peaked at 342 MB. The unchanged player preflight
+still drew 29,721 calls and 88,685,578 primitives over 180 ticks. Stage
+and review recorded 71.7–74.6 ms CPU, 208–307 ms GPU and 520–5,080 retained
+bytes versus the preceding 59.2–67.4 ms CPU, 291–376 ms GPU and 520–5,080
+retained bytes. Timing varied across shared-machine runs. The preflight loads the existing player. Transient allocations and
+separate import GPU costs remain unmeasured. Keep this local and outside
+gameplay pending performance qualification.
+
+### Fitted grip and waist comparison
+
+[First person](../../reports/checks/20261229T075915552151Z/first-person.mp4) · [Third person](../../reports/checks/20261229T075915552151Z/third-person.mp4) · [Matched views](../../reports/checks/20261229T075807057932Z/framing.jpg) · [Measurements](../../reports/checks/20261229T075915552151Z/console.log)
+
+**Local source only, 2026-12-29.** The left pane uses the calibration
+mannequin. The right pane runs the saved GLB's camera, materials, meshes
+and actions. The live character and packaged library are unchanged.
+Both views repeat Wide Grip at half speed, then show Diagonal, a miss,
+the crouched pick, standing and crouched axe and digging, shovel thrust,
+unarmed actions, the tool rack and the field manual. The cameras show
+the same tick under matched lighting. Contacts are sampled responses.
+The captures omit gameplay audio, impacts in the world and the HUD.
+
+The previous performance resampled shaft grips onto the open body
+mesh. The performed takes now share the actual open and closed meshes
+between optical wrists and bone attachments. Feed and the wrist and
+elbow bends have separate tracks. The rig retains all 57 bones and
+34 editable hand poses plus a fitted-mesh switch. All 8,496 grip
+triangles matched at both slide endpoints. The 78 existing frame arrays,
+46 joint arrays and six travel tracks were unchanged. The updated GLB
+contains 106 clips, including 45 foreground actions, and preserves the
+earlier 101-clip file by hash. See [recovery](../../authoring/lab_survivor/README.md#recovery-and-verification).
+
+A clean import of the previous performance [retained the colours but
+disabled vertex albedo](../../reports/checks/20261228T232217328096Z/console.log).
+The exporter now groups surface colours over the original texture maps
+and stores indexed flat swatches for the manual and other supplies.
+This costs more surfaces. Shading, nail highlights, elbow creases and
+skinned clothing still approximate the live shader. The optical stance
+is sampled with the camera. It does not adapt to new ground or player
+inputs. The game still owns depth protection.
+
+[First comparison](../../reports/checks/20261229T073954357126Z/framing.jpg)
+caught the wrong knee height. The next [stance check](../../reports/checks/20261229T074420087703Z/framing.jpg)
+confirmed the Working setback, but the [standing dig](../../reports/checks/20261229T074114450722Z/view.jpg)
+exposed an open waistband. [Motion preflight](../../reports/checks/20261229T074705406418Z/console.log)
+blocked that version. The final [vest](../../reports/checks/20261229T074901848326Z/view.jpg)
+follows the full belt-to-collar transform, including shear. Compare the
+standing dig at 14.3 s with the crouch at 16.6 s. The first
+[diagnostic](../../reports/checks/20261228T232132505852Z/console.log)
+failed on a duplicate local name and was rerun after correcting it.
+
+[Review](../../reports/checks/20261229T074901848326Z/run.json),
+[stage](../../reports/checks/20261229T075036699751Z/run.json) and
+[rebuild](../../reports/checks/20261229T075547612962Z/console.log) used isolated render
+desktops. The independent captures produced the same 123,941,720 bytes.
+The importer passed 630 optical transform comparisons and 4,131 body
+joint comparisons across 51 takes. The 60 Hz replay contains 1,361 pairs across
+16 first-person actions and 1,296 pairs across 15 third-person actions.
+The largest wrist-origin error was below 0.001 mm. The fitted attachments
+also matched to about 0.001 mm, with no slide difference at the reported
+precision in 3,324 samples. These measurements cover the wrist and feed
+tracks. They cannot establish identical pixels or the feel of live input.
+
+The [first render](../../reports/checks/20261229T075403986578Z/console.log)
+left a bucket water disc on the comparison actor during the manual cut.
+The comparison releases the rehearsal's sample before changing equipment
+and checks that it is hidden. No runtime or GLB change was needed.
+The corrected replay took 49.36 seconds through paired readback with
+a 398.3 MB peak in Godot, excluding the external encoder.
+
+The two unchanged framing runs ([A](../../reports/checks/20261228T231856672910Z/console.log),
+[B](../../reports/checks/20261228T231934227496Z/console.log)) each rendered
+13 pairs in 5.01 and 4.98 s with 246.4 MB peak static memory in Godot.
+The [16-pair stage review](../../reports/checks/20261229T075255125906Z/console.log) used 5.01 s and 274.5 MB. This includes readback,
+with three extra pairs. Comparing just the original 13 JPEG pairs with
+the corrected framing sheet and a four-pixel horizontal inset on each pane, mean absolute RGB error
+fell from 1.390 to 0.559 on an 8-bit scale. It fell in all 13 pairs.
+This includes the shared background and JPEG error.
+
+Both H.264 movies decoded to the expected frame counts at 60 Hz
+(1,883 first-person and 1,798 third-person frames). To compare motion,
+crop the 1440 × 480 picture below the 56-pixel title, average down to
+720 × 240, discard four columns at each side of each pane and compare
+8-bit RGB values. Average each normal-speed action across its original
+ticks, skipping cut holds. The mean across the 14 common first-person
+actions fell from 1.662 to 0.532. The 15 third-person actions went from
+0.913 to 0.357. All 29 decreased. The newer encodes have a larger bit
+budget. Compression and the background affect these visual scores.
+Use the geometry checks above for anatomical comparisons.
+
+The unchanged 180-tick lab preflight described below still submitted
+29,721 draws and 88,685,578 primitives. Review and stage used 166.09
+and 185.03 million CPU cycles, 59.17 and 67.38 ms render CPU, 375.97
+and 290.80 ms GPU and a 184.93 MB peak before export. They retained
+one object and 5,080 and 520 bytes, respectively. The final rebuild measured 227.97 million
+cycles, 87.87 ms render CPU, 569.56 ms GPU, 520 retained bytes and a
+184.93 MB peak before export. The separate review and stage
+offline authoring runs took 53.15 and 54.41 s through encoding and
+peaked at 965.8 MB during verification. The asset now has 298 glTF
+primitives across all meshes and extra recovery data. GPU timings vary
+and transient allocation counts remain unknown. These results do not
+qualify the file for gameplay, a commit or a push. Player review is open.
+
+Reproduce the two movies with the protected command below. Add
+`--review-staged` only to `--rig-source-framing` to test an unpublished
+candidate. The following section records the earlier comparison.
+
+### Live player and saved GLB in motion
+
+[First person](../../reports/checks/20261228T231220797288Z/first-person.mp4) · [Third person](../../reports/checks/20261228T231220797288Z/third-person.mp4) · [Framing pairs](../../reports/checks/20261228T231133729224Z/framing.jpg) · [Measurements](../../reports/checks/20261228T231220797288Z/console.log)
+
+**Earlier 101-clip comparison, 2026-12-29.** The yard mannequin on the left
+runs its own body, hand, gesture and equipment code. The right side
+loads the saved GLB directly and seeks its AnimationPlayer at 60 Hz
+with constant tracks retained. The capture uses the same scene light,
+view angle and action clock. It does not feed live joint transforms
+to the saved actor. The first-person actor is oriented to match the
+lab's optical frame. The GLB animates its own camera offsets. A
+crouched foreground uses the corresponding standing optical track.
+
+The first stroke repeats at half speed, then the comparison moves
+through the diagonal pick, a miss, crouch, axe, shovel, unarmed actions,
+hatchet, torch, hammer, bucket and manual. Each cut briefly holds the
+first and last frame. The marker shows the prescribed contact tick.
+These silent motion samples do not simulate damage, actual collisions,
+particles or transactions. The frames and recordings are review
+captures of existing TerraForest assets. See the [source credits](../../authoring/lab_survivor/README.md#recovery-and-verification).
+
+The two panes are aligned at 60 source ticks per second. The
+first-person comparison contains 1,149 pairs across 14 actions and
+third person contains 1,296 pairs across 15 actions. Across these
+2,445 pairs the largest sampled wrist origin discrepancy was under
+0.001 mm. This measures joint positions only. It does not test finger
+contact, mesh deformation, shader equivalence or input-driven transitions.
+The saved pickaxe and axe keep the timing of the swing. Check the
+supporting fingers on the crouched axe near 13 seconds. The GLB shows
+a different grip silhouette there. The live downward view includes the
+legs during the shovel dig. The foreground GLB omits them. Shading also
+differs on the hand, trousers, boots and field manual. Resolve these
+differences and repeat the comparison before considering migration.
+
+Capture took 47.25 seconds with 119,696,667 bytes of paired JPEG data
+in memory and a measured 361,217,291 byte peak in Godot during capture.
+This includes readback and paired rendering and excludes the external
+encoder. Use the separate gameplay measurements above for the preflight
+baseline. These movies provide visual evidence only. Both the GLB and
+the calibration runtime retained their original hashes. The player
+has not reviewed these movies yet.
+
+A [name conflict](../../reports/checks/20261228T230827485947Z/console.log)
+stopped the first test. Reject the [early pairs](../../reports/checks/20261228T230938677096Z/framing.jpg)
+because the exporter's skeleton follower changed live limb visibility
+and the lab's vest fit was disabled. The corrected test bypasses the
+exporter's sample collection, enables the fitted vest and keeps the
+live mannequin visible throughout.
+
+Reproduce from TerraForest using the existing GLB comparison allowance
+and the protected runner. For the framing sheet substitute
+`--rig-source-framing` for `--rig-source-motion`.
+
+```powershell
+py -3 -B tools/run_godot_check.py humanoid_rig --godot "$env:GODOT_EXE" --isolated-render --timeout 600 --require "HUMANOID failures=0" -- --rig-source-motion
+```
+
+### Previous 05B checkpoint
+
+The construction hands had no skeleton or clips. The first fitted
+snapshot retained 34 targets per hand and 20 animations. The following
+comparisons document that earlier file and its borrowed equipment.
+
+[Survivor and textured close-ups](../../reports/checks/20261228T222000129328Z/survivor.jpg)
+show Idle, relaxed, shaft grip and fist in reading order.
+[Paired hands](../../reports/checks/20261228T222000129328Z/hands.jpg)
+show relaxed left and right, then closed left and right. Columns are
+back, palm, thumb edge, little edge and fingertips. The narrow opening
+in the closed hand receives the shaft.
+[Tool attachment review](../../reports/checks/20261228T222000129328Z/tools.jpg)
+shows Wide Grip, Diagonal, axe chop, shovel dig and shovel thrust from
+top to bottom. Columns show standing ready, wind-up and contact, then
+crouched recovery. The review attaches the actual lab models to the
+imported ToolSocket. These are isolated Godot renders of original
+TerraForest CC0-1.0 work by TerraForest contributors with OpenAI Codex.
+
+[First-person reconstruction](../../reports/checks/20261228T222558102981Z/view.jpg)
+uses the saved wrist meshes, texture inputs, finger weights and arm
+transforms. Rows follow the same tool order. Columns show ready, the
+fifth tick, contact and recovery. The supporting hand is close to the lower
+edge on the pickaxe. The pose was preserved for a future handling study.
+An earlier [reader review](../../reports/checks/20261228T222451164126Z/console.log)
+stopped on a script type error. The rerun verified both open and closed
+meshes and sliding positions before rendering. The final
+[saved-file check](../../reports/checks/20261228T222710452411Z/console.log)
+also compared the reconstructed fist, points, support, pinch and cradle
+against the exact positions of their live targets. This repeated replay
+took 180.68 million cycles, 72.34 ms render CPU and 415.94 ms GPU before
+decoding, with the same draw and primitive counts. Offline peak with
+the independent reader was 322,710,377 bytes.
+
+The first [import](../../reports/checks/20261228T221333917707Z/console.log)
+failed an index-based bind comparison. The check now resolves every
+imported bind by name or bone, verifies its parent, rest and inverse
+transform and requires all 56 deform joints. The first
+[paired sheet](../../reports/checks/20261228T221819526992Z/hands.jpg)
+had the yard floor behind the dorsal views and poor palm lighting.
+The revised sheet shortens the far plane and adds fill. The revised
+source also captures the left-hand pinch, support and cradle directly.
+
+[Stage](../../reports/checks/20261228T222056430884Z/run.json) and
+[reopened file](../../reports/checks/20261228T222222146733Z/run.json)
+match the review SHA-256. The 3,087 source vertices per relaxed hand
+matched the imported positions to within 0.000061 mm, including vertices
+merged on import. The exact construction rebuild returned 47,094 triangles
+and the original digest. The editable shaft morph interpolates the original
+ring layout onto 05B. Inspect its web and fingertip contact on future edits.
+Base PBR materials do not reproduce the live skin shader.
+
+The unchanged [first](../../reports/checks/20261228T220616238450Z/console.log)
+and [second](../../reports/checks/20261228T220651750014Z/console.log)
+180-tick replays used 179.22 and 171.62 million cycles. The saved-file
+run measured 189.35 million before its offline import. Render CPU totals
+were 66.93, 62.57 and 71.08 ms. GPU totals were 356.63, 402.39 and
+375.50 ms. All three drew 29,721 calls and 88,685,578 primitives with
+matching travel and wrist traces. Setup retained 1,780,841 bytes each.
+Gameplay peaks were 183,537,499, 184,088,732 and 184,090,208 bytes.
+The offline check reached 314,549,129 bytes including the encoder pipe
+buffers and both imports. Transient allocations remain unmeasured. Keep
+the gameplay paths unchanged and this work local. Before replacing the
+runtime source, compare actual equipped hand loading, memory, frame cost
+and material parity in both views. The standalone checkpoint does not
+resolve the player's pickaxe pose concern or select a winning stroke.
+
+## Wide grip pickaxe
+
+**Opt-in lab comparison, 2026-12-28.** The player found the load and
+grip unconvincing on Diagonal. In the [standalone yard](../../addons/addon_character_calibration/infected/README.md#wide-grip-pickaxe)
+click to resume, release the button and press F10 between swings to compare
+Wide Grip with Diagonal. V switches view and Ctrl crouches. The dedicated
+pickaxe presets now skip the axe preset's automatic F7 and start at stone.
+The original Diagonal versus Original preset remains available separately.
+
+[Watch both views at 60 fps with sound](../../reports/checks/20261228T195148528365Z/pickaxe-wide-grip.mp4).
+Diagonal is on the left and Wide Grip on the right. Standing stone at
+0 and 3 s, misses at 6 and 8.5 s, crouched stone at 11 and 13.5 s.
+Each pair starts in first person. The side view uses the full body.
+The boulder appears behind the head during the side-view miss.
+[See the follow-through from the front](../../reports/checks/20261228T195532034962Z/pickaxe-follow-through.mp4)
+in a separate 60 fps take (5f35f209 modified).
+The same input and contact cues run on both sides. Audio plays once
+from the right, with six swing cues and four impacts. Godot 4.7.2 Steam
+60731026 modified, private Vulkan desktop. No retiming.
+
+[Paired poses](../../reports/checks/20261228T194942965664Z/pick-wide.jpg)
+show Diagonal above Wide Grip at each phase. [Grip close-ups](../../reports/checks/20261228T195123915649Z/wide-grip.jpg)
+show the original hands and seven sampled instants from five angles
+with and without the tool. Some axial views include the steel in front
+of the palm. The overhead lift takes the head above the first-person frame.
+
+The [grip](../../addons/addon_character_calibration/anatomy/haft.gd)
+places the left palm at the flare and the right closer to the head.
+In both views spacing starts at 30 cm (previously 16.3), opens to
+34.6 cm, measures 31.8 cm on tick 34, closes to 13.3 cm at the strike
+and returns to 30 cm. The [body](../../addons/addon_character_calibration/anatomy/pickaxe.gd)
+turns from the hips, shifts onto the lead foot and yields at the knees.
+The model, shaft length, contact ray, recovery window and sounds are unchanged.
+
+The [first attempt](../../reports/checks/20261228T194314579794Z/console.log)
+had a 227 mm elbow jump and a speed discontinuity on misses.
+The [next pose](../../reports/checks/20261228T194541246810Z/pick-wide.jpg)
+cropped most of the lower hand at rest. Bringing the shoulder forward
+and lowering the elbow [exposed the grip](../../reports/checks/20261228T194808593796Z/pick-wide.jpg)
+but bent the left wrist on the lift. The final heel roll reduced the
+largest first-person elbow step to 35.2 mm. The left wrist on a
+third-person miss still peaks at 77.3° and needs live review.
+
+Run the [protected test](../../tests/pick_drive.gd) in TerraForest.
+
+```powershell
+py -3 -B tools/run_godot_check.py infected_civilian --godot "$env:GODOT_EXE" --isolated-render --timeout 360 --require "CIVILIAN failures=0" -- --civilian-surfaces-axe-wrist-diagonal-load
+```
+
+Append `-ref` for Diagonal, `-sheet` for paired poses, `-grip` for
+hand views, `-film` for the two views or `-angle` for the alternate miss.
+Eight strokes per run cover standing and crouched stone, free swing and A
+in both views. The final checks exercise the startup choice and F10.
+All versions matched hit and cue ticks. One strike on tick 47 took
+30 stone or 42 health. Misses did no damage. The first-person point
+steps into stone were 54, 62, 72, 83, 94, 105 and 116 mm per tick.
+The previous last step was 229 mm. Six ticks after the mark Wide Grip
+travelled 18 mm from contact on stone, 72 mm on A and 496 mm on a miss.
+
+| Run (848 ticks, 424 render samples) | Tick cycles (millions) | Thread / elapsed ms | Render CPU / GPU ms | Draws / primitives | Retained / peak bytes |
+|---|---:|---:|---:|---:|---:|
+| [Diagonal 1](../../reports/checks/20261228T193156889344Z/console.log) | 1625 | 500 / 658 | 189 / 241 | 58656 / 178204250 | 795168 / 203615945 |
+| [Diagonal 2](../../reports/checks/20261228T193955502550Z/console.log) | 1621 | 672 / 655 | 192 / 976 | 58656 / 178204250 | 795200 / 204413357 |
+| [Wide Grip at capture](../../reports/checks/20261228T195109605621Z/console.log) | 1722 | 750 / 700 | 209 / 704 | 58770 / 178491922 | 795360 / 204873845 |
+| [Diagonal preset](../../reports/checks/20261228T195408280556Z/console.log) | 1294 | 516 / 515 | 152 / 639 | 58656 / 178204250 | 792032 / 204946543 |
+| [Wide Grip preset](../../reports/checks/20261228T195407541852Z/console.log) | 1234 | 484 / 489 | 148 / 701 | 58770 / 178491922 | 792064 / 204946511 |
+
+The preset runs reproduced all eight point hashes for their respective
+versions. Each run retained 14 additional objects. The last two runs
+overlapped and timing varied. Draws and primitives increased and transient
+allocations remain unmeasured. Keep the candidate local, uncommitted and
+off in normal play pending player review and an isolated repeat with
+allocation data and no cost regression. Some admissions stopped before
+launch during independent Hollow Yew fixture updates. The protected
+runner now measures that fixture separately at admission.
+
+## Diagonal pickaxe
+
+**Lab candidate, 2026-12-28.** The player found the current pick flat and
+the up and down travel too small. The [yard preset](../../addons/addon_character_calibration/infected/README.md#diagonal-pickaxe)
+starts paused at the stone with Diagonal selected. Click to resume.
+Press F10 between swings to compare with Original, V for the actual
+body and Ctrl to crouch. No world or default handling change.
+
+[Watch both swings with sound](../../reports/checks/20261228T192613981631Z/pickaxe-diagonal.mp4).
+Original on the left, Diagonal on the right. First-person stone at
+full speed, half-speed replay at 2 s, miss at 6 s, crouch at 8 s,
+then the side view standing and crouched at 10 and 12 s. Both sides
+use the same input. Audio comes from the right side, with the original
+pitch on replay. Godot 4.7.2 Steam, 60731026 modified, isolated Vulkan.
+[Five views of each grip](../../reports/checks/20261228T192548981043Z/diagonal-grip.jpg)
+show the fingers with and without the tool. The head obscures some
+fingers end-on.
+
+The [haft](../../addons/addon_character_calibration/anatomy/haft.gd)
+banks the swing over the right shoulder and slides the upper hand
+down earlier. The lower hand pulls across the body ahead of the point.
+The [full body](../../addons/addon_character_calibration/anatomy/pickaxe.gd)
+loads the rear leg, turns the chest and transfers weight over the lead
+boot. Both hands follow the same rigid shaft. Only contact at the
+original physics tick can award damage or resistance.
+
+[Early tracking](../../reports/checks/20261228T191128314883Z/console.log)
+caught a 266 mm elbow jump. The [first comparison](../../reports/checks/20261228T191324443957Z/pick-diagonal.jpg)
+hid the point behind the handle. The [next pass](../../reports/checks/20261228T192304064555Z/pick-diagonal.jpg)
+exposed it but put the fist too close to the eye. Revising the elbow
+direction and timing of the slide addressed both. An early sheet check
+failed to parse an untyped image. The first large sheet exceeded its
+limit. The corrected test uses a smaller image within the same allowance.
+The [filmed pass](../../reports/checks/20261228T192534412620Z/console.log)
+still folded the right wrist to 92.9° on a high third-person hit.
+
+Run the [protected check](../../tests/pick_drive.gd) from TerraForest.
+
+```powershell
+py -3 -B tools/run_godot_check.py infected_civilian --godot "$env:GODOT_EXE" --isolated-render --timeout 360 --require "CIVILIAN failures=0" -- --civilian-surfaces-axe-wrist-diagonal
+```
+
+Append `-original` for the reference, `-grip` for hand views, `-sheet`
+for sampled phases or `-film` for the paired replay. Each measured run
+covers 848 simulation ticks and 424 render samples in eight strokes.
+
+The [final run](../../reports/checks/20261228T193156889344Z/console.log)
+raises the head relative to the hands at high aim. The peak right wrist
+angle on Zombie A is now 72.9°. The five filmed paths have identical
+point hashes before and after this correction. The largest left elbow
+step was 53.3 mm. Support hand rotation stayed below 29° per tick.
+The measured first-person approach to stone changed from 19.6° to
+57.6° off vertical in the camera plane, and from 4.4° to 38.0° in
+the standing body plane. The last seven first-person point steps
+were 62, 73, 87, 109, 141, 183 and 229 mm. Six ticks after the mark
+the point was 25 mm from contact on stone, 78 mm on A and 639 mm on
+a miss. The cue and damage ticks stayed the same in both views.
+One hit on tick 47 removed 30 stone or 42 health. Misses did no damage.
+Both grips remained seated and F10 switched both ways while idle.
+
+| Run | Tick cycles (millions) | Thread / elapsed ms | Render CPU / GPU ms | Draws / primitives | Retained / peak bytes |
+|---|---:|---:|---:|---:|---:|
+| [Original 1](../../reports/checks/20261228T190446383877Z/console.log) | 1468 | 687.5 / 596.8 | 1202.2 / 919.9 | 58621 / 178070422 | 794976 / 196173782 |
+| [Original 2](../../reports/checks/20261228T190932810873Z/console.log) | 1411 | 421.9 / 588.3 | 177.6 / 1055.6 | 58621 / 178070422 | 794944 / 196173782 |
+| Diagonal | 1625 | 500.0 / 657.8 | 188.8 / 240.7 | 58656 / 178204250 | 795168 / 203615945 |
+
+All runs retained 14 extra objects. Tick cycles, visible and shadow
+draws combined, primitives and peak memory rose. Render times varied
+widely. Temporary allocations remain unmeasured. Keep this opt-in and
+uncommitted pending live comparison, profiling of the two arm solves
+and a repeat showing no cost regression with allocation counts.
+Separate capacity checks blocked some launches before Godot started.
+Only the measured concurrent building and ranged work is counted
+separately under the [approved limit](../../docs/DEVELOPMENT_RETENTION.md).
+
+## Two-handed shovel
+
+**Playtested lab checkpoint, 2026-12-28.** The player approved
+`baseline/two-handed-shovel-lab-20261228` as a one-time exception for the
+shovel checkpoint and tag push. During play the player saw incomplete
+or misplaced debris while turning or moving. This is open at the checkpoint.
+
+The previous slot 5 used a
+one-handed swing. In the [first](../../reports/checks/20261228T175438755819Z/console.log)
+and [second](../../reports/checks/20261228T175610283543Z/console.log)
+reference runs the same aim hit thin air over the ground and scored
+42 standing or 26 crouched on Zombie A. A shovel needs separate digging
+and thrust paths while retaining the same contact decision in both views.
+
+[Watch both views with sound](../../reports/checks/20261228T182054184474Z/shovel.mp4).
+Godot 4.7.2 Steam, 1cea3134 modified. Left is the protected first-person
+view. Right is a side camera on the actual third-person body. Standing
+dig at 0 s, thrust at 4.6 s, crouched dig at 7 s, thrust at 11.6 s.
+[Paired grips](../../reports/checks/20261228T181228586006Z/shovel-grips.jpg)
+show both source hands, rest and six fitted poses viewed from five angles.
+The D crossbar sits inside the right fist and the left hand slides on the
+shaft. The blade obscures part of the near hand in some axial views.
+
+Run the [standalone preset](../../addons/addon_character_calibration/infected/README.md#two-handed-shovel).
+The [motion](../../addons/addon_character_calibration/anatomy/spade.gd)
+seats both palms on the existing model, presses through the surface,
+levers a load up and tips it to the right. The [soil patch](../../addons/addon_character_calibration/anatomy/soil_bed.gd)
+lowers its triangles locally, releases clods from the bowl and plays
+entry, scrape and spill sounds. The aim at press selects the approach.
+The live aim at contact selects what it strikes. The thrust omits the
+downward blade sweep. The lab uses the usual hit feedback and vocals.
+
+The [initial pair](../../reports/checks/20261228T180316289434Z/spade.jpg)
+left the standing second cut 155 mm high. A [rejected take](../../reports/checks/20261228T180521432138Z/spade.jpg)
+changed the start distance and produced two unexpected head hits as the
+actor closed. The right wrist also folded by over 150°. The
+[next pass](../../reports/checks/20261228T180851580928Z/spade.jpg)
+still bent to 111° on the low pry. The [revised pass](../../reports/checks/20261228T181221031056Z/spade.jpg)
+reduced that bend and seated the soil in the protected view. The movie
+includes a further draw back of the thrust and adjusted crouch reach.
+
+The [first movie](../../reports/checks/20261228T181527946848Z/shovel.mp4)
+still had the rack's pitched blade. At the player's request the lab now
+refits the steel locally on equip and restores the original on release.
+The [profile and face comparison](../../reports/checks/20261228T181958507552Z/shovel-head.jpg)
+shows the centreline through the D-grip, ferrule and tip. The foremost
+vertex moved from 139.5 mm off-axis to 0.99 mm. The bowl keeps its
+transverse curve. The initial head capture failed to parse a camera
+expression. After correcting that test, [the first profile](../../reports/checks/20261228T181853289367Z/shovel-head.jpg)
+showed a gap at the underside rib. The final version seats the rib.
+
+The [updated check](../../reports/checks/20261228T181941754784Z/console.log)
+recorded two scoops on ticks 59 and 179 per work lane. Each thrust
+landed on tick 46 and took 26 HP with one vocal reaction. Both grip
+errors stayed under 0.002 mm. Left and right wrist peaks were 54.8°
+and 69.4° or less. Planted feet and the waist stayed joined. The
+[miss and switch check](../../reports/checks/20261228T181520565420Z/console.log)
+covered four misses, interruption, re-equipping and soil reset before
+the mesh refit. The head and movie checks run on an isolated desktop.
+
+| Same input over 1,680 ticks and 420 sampled draws | Reference 1 | Reference 2 | Straight shovel |
+|---|---:|---:|---:|
+| Tick CPU (ms) | 1,156 | 1,031 | 1,688 |
+| Render CPU / GPU (ms) | 152 / 1,184 | 141 / 1,484 | 203 / 813 |
+| Draw calls / primitives (millions) | 50,103 / 168.81 | 50,103 / 168.81 | 52,157 / 177.46 |
+| Retained bytes / object delta | 689,270 / 13 | 689,270 / 13 | 706,034 / 11 |
+| Peak bytes | 193,100,690 | 193,450,174 | 194,357,862 |
+
+The yard now renders active dirt and resolves eight additional contacts.
+Concurrent building checks and the change from 94398225 to 1cea3134
+for separate water work limit timing comparisons. CPU and draw work
+increased and temporary allocations remain unmeasured. Keep the trial
+disabled by default. Recheck equip, moving debris, repeated soil mesh
+updates, off-centre attacks, live travel and switches in isolation.
+Require player review and stable cost evidence before promotion.
+
+From TerraForest with GODOT_EXE set, use the protected check below.
+Append `-ref`, `-guards`, `-grip`, `-sheet`, `-head` or `-film` to the last
+argument for each comparison, subject to report admission.
+
+```powershell
+py -3 -B tools/run_godot_check.py infected_civilian --godot "$env:GODOT_EXE" --isolated-render --timeout 360 --require "CIVILIAN failures=0" -- --civilian-surfaces-axe-spade
+```
+
+### Moving shovel debris
+
+**Local lab correction, 2026-12-28.** The published checkpoint
+`c255cabf` predates the fix. Start a successful dig, then sidestep,
+turn or raise the view as the blade lifts. Repeat crouched and in both
+camera views. Changing aim *before* contact can still cause a real miss.
+
+Physics sampled the tool before the grips were fitted for the next
+frame. Walking could therefore emit dirt from the walking pose.
+The throw also used the heading at contact, 0.87 seconds before
+release, and a 0.45 second timer cut off high throws. The yard now
+releases dirt once after the grips are fitted, using the rendered bowl
+and current right direction. Airborne clods keep their world path
+and fade near the slab. The low spray at contact is still brief.
+
+Append `-guards` to the command above. The [test](../../tests/shovel_study.gd)
+covers standing still, walking, turning, looking up and crouch-walking
+through a turn in each view. [Baseline 1](../../reports/checks/20261228T183832209072Z/console.log)
+and [baseline 2](../../reports/checks/20261228T183934335991Z/console.log)
+both measured up to 997 mm of separation, 73.49° of direction error
+and 171 of 190 clods disappearing with more than 122 mm of clearance
+on the prior tick. [Trial 1](../../reports/checks/20261228T184056667867Z/console.log)
+and [trial 2](../../reports/checks/20261228T184253420411Z/console.log)
+measured 0 mm, under 0.001° and zero early losses. All ten releases
+occurred on tick 87. Four deliberate misses and four switches passed.
+The [contact rerun](../../reports/checks/20261228T184410958788Z/console.log)
+kept eight digs on ticks 59 and 179, four thrusts on tick 46 and all
+four hurt cues across both stances and views. It recorded 1,516 ms
+of tick CPU, 208 / 900 ms render CPU / GPU, 52,168 draws, 177,501,700
+primitives, 706,034 retained bytes, 11 extra objects and a peak of
+195,507,343 bytes.
+
+| 1,680 ticks and 420 sampled draws | Baseline 1 | Baseline 2 | Trial 1 | Trial 2 |
+|---|---:|---:|---:|---:|
+| Visible clod updates | 4,849 | 4,849 | 6,503 | 6,503 |
+| Tick CPU (ms) | 1,734 | 1,359 | 1,203 | 1,500 |
+| Tick cycles (millions) | 3,624 | 3,467 | 3,191 | 3,176 |
+| Render CPU / GPU (ms) | 177 / 961 | 171 / 1,113 | 165 / 1,031 | 174 / 1,108 |
+| Draw calls | 68,189 | 68,178 | 68,177 | 68,178 |
+| Primitives | 229,340,882 | 229,301,416 | 229,359,882 | 229,361,250 |
+| Peak bytes | 195,496,158 | 195,496,158 | 195,507,387 | 195,507,371 |
+
+All runs retained 110,488 bytes with an object delta of −1. The longer
+flights draw more geometry. The trial reuses launch velocities and spin
+bases. Tick cycles fell, but timing varied, peak memory rose slightly
+and transient allocations remain unmeasured. Keep this uncommitted in
+the opt-in lab. Recheck live turns at variable frame intervals, draw
+work and allocation churn before promotion.
+
+### Soil picked up mid-swing
+
+**Playtest follow-up, 2026-12-28.** The player still saw loads vanish
+while continually turning and moving. The first five movement cases
+above always began with the shovel pointed at soil. To reproduce the
+remaining issue, begin a thrust beyond the bed, strafe and steer down
+onto the bed before contact. Also hold attack through one successful
+dig, aim away during recovery and steer back during the next thrust.
+
+The surface at impact correctly changed and the shovel removed soil.
+The initial aim still selected the shorter recovery. The load disappeared
+from the blade after 43 ticks (0.72 s), before release
+at 0.87 s. Flight changes alone could never recover that load.
+
+The expanded `-guards` check uses the character's look input with
+lateral movement, a held repeat, and a crouched walk looking steeply
+down in both views. [Reproduction 1](../../reports/checks/20261228T185047743962Z/console.log)
+and [reproduction 2](../../reports/checks/20261228T185218705677Z/console.log)
+each lost four visible loads after 18 cuts. The correction retains
+the original approach and contact mark and gives any confirmed soil
+cut the existing 84-tick scoop recovery. A miss cannot load the blade.
+The [local correction](../../reports/checks/20261228T185349381835Z/console.log)
+released all 18 loads with no dropped loads or early losses among
+342 clods. On both cameras the two redirected strikes made contact
+on ticks 22 and 142 and released on ticks 74 and 194 respectively
+(zero-based). The test includes four deliberate misses and four switches.
+
+| 2,928 ticks and 732 sampled draws | Reproduction 1 | Reproduction 2 | Trial |
+|---|---:|---:|---:|
+| Visible clod updates | 8,776 | 8,776 | 11,468 |
+| Tick CPU (ms) / cycles (millions) | 1,938 / 5,533 | 2,438 / 5,994 | 2,250 / 6,330 |
+| Render CPU / GPU (ms) | 308 / 1,724 | 287 / 1,831 | 309 / 1,473 |
+| Draw calls / primitives | 114,742 / 387,544,340 | 114,752 / 387,582,438 | 114,744 / 387,483,876 |
+| Retained bytes / object delta | 110,268 / −2 | 112,396 / −1 | 110,268 / −2 |
+| Peak bytes | 195,507,371 | 195,507,371 | 195,503,843 |
+
+The [standard contact check](../../reports/checks/20261228T185526364311Z/console.log)
+retained eight ordinary digs, four 26 HP thrusts and four hurt cues
+at the original marks standing and crouched in both views. Over 1,680
+ticks it recorded 1,438 ms tick CPU, 243 / 847 ms render CPU / GPU,
+52,179 draws, 177,541,890 primitives, 706,066 retained bytes, 11 extra
+objects and 195,503,831 peak bytes.
+
+The corrected case completed four extra throws and used more CPU
+cycles. Transient allocations remain unmeasured. Keep the fix local
+and opt-in pending another live playtest and isolated cost review.
+
+## Two-handed grips
+
+**Playtested lab checkpoint, 2026-12-28.** The player approved
+`baseline/two-handed-grips-lab-20261228` under a one-time exception for
+the opt-in grip changes. The exception covers this tag and its push only.
+At 97d2f571, swing the pickaxe at stone and the long axe at timber,
+then miss with each. The supporting hand stayed on the shaft while its
+wrist folded sharply on the descent and follow-through. The old attachment
+test missed this. The [new test](../../tests/pick_drive.gd) follows each
+wrist axis relative to its own forearm through every tick.
+
+[Watch the paired replay with sound](../../reports/checks/20261228T172157570631Z/two-handed-grips.mp4).
+B Grounded, 97d2f571 modified, isolated yard. The left panel uses the
+checkpoint grip and the right uses the trial. Pickaxe starts at 0 s, axe
+at 12 s. Each sequence shows a live eye-view strike, half-speed contact
+and miss, then a real-time third-person grip. Close-ups track the lower
+socket in a studio with both hands, sleeves and tool posed from the
+actual draws. The replay uses the yard sound events once per pair at
+their original pitch, timed to the displayed action.
+
+The [supporting hand](../../addons/addon_character_calibration/anatomy/haft.gd)
+feeds the existing slide, braces and loosens during recovery. The
+[arm fit](../../addons/addon_character_calibration/anatomy/pickaxe.gd)
+keeps the previous reach correction, then rotates the lower wrist about
+the handle within arm reach. The elbow follows that hand. A missed cut
+gets additional roll. The full body uses its own elbow direction.
+
+| Peak left wrist angle | First person before / trial | Third person before / trial |
+|---|---:|---:|
+| Pickaxe on stone | 58.7° / 42.8° | 90.8° / 58.3° |
+| Pickaxe miss | 63.9° / 44.9° | 110.6° / 58.3° |
+| Axe on wood | 90.7° / 47.1° | 127.6° / 52.7° |
+| Axe miss | 90.7° / 62.6° | 115.6° / 52.7° |
+
+Across 912 ticks the [reference](../../reports/checks/20261228T172003095942Z/console.log)
+and [trial](../../reports/checks/20261228T172042858290Z/console.log)
+matched all eight trajectory hashes (tool, right wrist position and eye
+position), cue times, resistance and right wrist peaks. Lower socket
+error stayed below 0.002 mm. [Pickaxe](../../reports/checks/20261228T172312262760Z/console.log)
+kept its acceleration, stone stop and Zombie A hit. [Axe](../../reports/checks/20261228T172340708540Z/console.log)
+kept all 12 standing and crouched contacts and four vocal responses.
+The [stance and switch test](../../reports/checks/20261228T172436888386Z/console.log)
+matched all ten actions across 1808 ticks while crouching and aiming down.
+
+The [pickaxe](../../reports/checks/20261228T172238934283Z/wrist-pick.jpg)
+and [axe](../../reports/checks/20261228T172238934283Z/wrist-axe.jpg)
+sheets compare both sides at equal scale, from back, palm, thumb,
+little edge and tips. Unbent source and empty rest come first, then six
+grips with the object hidden and shown. The tool can obscure finger
+contact in the end views. The source profile, mirror and seam checks
+passed. The [first angle](../../reports/checks/20261228T171746801620Z/wrist-preview.jpg)
+hid the third-person hand behind a sleeve. The initial [release](../../reports/checks/20261228T171547452945Z/console.log)
+also peaked at 66.8° on the axe miss. The [revised release](../../reports/checks/20261228T171931243411Z/wrist-preview.jpg)
+starts earlier. The movie restores both sleeves with a closer angle.
+See [capture hashes](images/manifest.json) and [source notes](../../addons/addon_character_calibration/PROVENANCE.md).
+The first [script parse](../../reports/checks/20261228T171532129293Z/console.log)
+and [preview indexing](../../reports/checks/20261228T171725994453Z/console.log)
+failures preceded the passing runs.
+
+Run `py -3 -B tools/run_godot_check.py infected_civilian --isolated-render --timeout 360 --require "CIVILIAN failures=0" -- --civilian-surfaces-axe-wrist`.
+Append `-ref` for the old grip, `-pick`, `-chop` or `-guards` for
+gameplay, `-sheet` for paired grips, `-preview` for frames and `-film` for
+the comparison. To play, add `--wrist-study` to the [lab command](../../addons/addon_character_calibration/infected/README.md#two-handed-axe).
+Omit that switch for the checkpoint.
+
+| 912 ticks, 304 measured draws | Mcycles | Thread / elapsed ms | Render CPU / GPU ms | Calls / primitives | Retained bytes / net objects | Static peak bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| [Unchanged 1](../../reports/checks/20261228T171153861914Z/console.log) | 1139 | 500 / 452 | 102 / 817 | 48219 / 136416668 | 1068445 / 11 | 191364583 |
+| [Unchanged 2](../../reports/checks/20261228T171228354873Z/console.log) | 1383 | 438 / 548 | 124 / 795 | 48219 / 136416668 | 1068381 / 11 | 191364599 |
+| Reference without geometry trace | 1225 | 422 / 489 | 111 / 771 | 48219 / 136416668 | 1033753 / 11 | 192610028 |
+| Revised without geometry trace | 1307 | 563 / 519 | 112 / 1106 | 48209 / 136374188 | 1033785 / 11 | 192610012 |
+
+The [isolated sample and fit loop](../../reports/checks/20261228T172426568055Z/console.log)
+alternated two warmed references, trial, reference and trial. Per 2688
+pick poses it took 12.7–13.6 ms before and 15.3–16.3 ms after.
+Per 2880 axe poses it took 17.0–17.4 ms before and 20.4–27.1 ms after.
+All batches retained zero bytes and objects at a 192942171 byte static
+peak. That run overlapped other validation, so exclude its viewport
+timing from the table. The additional grip work, variable GPU cost and
+unknown transient allocations still block wider use. Keep the grip opt-in.
+Profile the second wrist transform and repeat on an idle machine.
+Review the axe miss and the unchanged leading wrist, especially in
+third person, before considering either grip finished.
+
 ## Two-handed axe
 
 **Open for playtest, 2026-12-28.** The player approved a one-time
@@ -1055,6 +2724,10 @@ through review per the [retention rules](../../docs/DEVELOPMENT_RETENTION.md).
 
 ## Shared melee reach
 
+**Local comparison, 2026-12-28.** The player asked for the longer B
+reach and contact feedback across punches and tools, including world
+combat while preserving digging and repairs.
+
 * In the [F1 yard](../../addons/addon_character_calibration/infected/README.md#first-person-handling),
   try all four F4 choices and slots 1–6. Punches and available shoves
   reach 1.40 m. All six melee tools reach 1.81 m. F5 controls the voice.
@@ -1062,7 +2735,83 @@ through review per the [retention rules](../../docs/DEVELOPMENT_RETENTION.md).
   resolves each hit once. [Handling](../../addons/addon_character_calibration/anatomy/unarmed_study.gd)
   plays the cue on contact. Fresh damage produces a scaled burst.
   The [tool](../../addons/addon_character_calibration/anatomy/tool_motion.gd)
-  checks the follow-through only on confirmed hits. World combat is outside this checkpoint.
+  slows on contact and completes on its existing clock.
+* In a world, enable **Esc → Player → Longer melee reach (+24 cm)**.
+  The [session option](../../addons/player_runtime/session_menu.gd) starts
+  off. The host resolves combat for co-op. The [world resolver](../../addons/player_runtime/world_attack.gd)
+  permits actors and zombies at 1.89 m with empty hands and 3.74 m with
+  tools. The [authority](../../addons/addon_coop_gameplay/gameplay_domain.gd)
+  passes repair intent explicitly. Resource probes, mining prefetch
+  and repairs keep 1.65 m and 3.50 m. The existing world hit response,
+  Stillwood pain and impact audio and optional flesh particles remain
+  in place. The lab encounter, voice bank and hand poses stay in F1.
+
+[Contact review](../../reports/checks/20261228T101807432114Z/melee.jpg)
+shows the B punch, pickaxe and hatchet above hammer, shovel and torch,
+five or six ticks after an impact 1 cm inside the new limit. The earlier
+[frames](../../reports/checks/20261228T101649920731Z/melee.jpg) hid much
+of the punch spray behind the fist. The revised fan leaves smaller
+droplets beside the hand. Large tools still obscure the face. See
+the [two-handed trial](#two-handed-pickaxe) for the later pickaxe arc
+and separate one-handed hatchet. These are isolated Godot frames from the
+[test](../../tests/handling_study.gd). Live feel remains unreviewed.
+
+From TerraForest with an admitted budget, use the protected command
+below. Replace the last argument with `--civilian-melee-before` to
+compare the old limits or `--civilian-melee-sheet` to inspect impacts.
+
+```powershell
+py -3 -B tools/run_godot_check.py infected_civilian --godot $engine --isolated-render --timeout 360 --require "CIVILIAN failures=0" -- --civilian-melee
+```
+
+The fixed fixture ran 3,136 world target requests with 6,272 scene
+rays and 3,136 skin probes. It alternates local and supplied contexts.
+The [first baseline](../../reports/checks/20261228T101242896304Z/console.log)
+and [repeat](../../reports/checks/20261228T101334578023Z/console.log)
+returned 448 hits each. The extended segment produced 896. The lab
+used 2,142 ticks and 42 attempts across 14 actions. Test each 1 cm
+inside the old limit, 1 cm inside the new limit and 1 cm beyond it.
+Hits rose from 17 to 28. Each intended miss remained a miss.
+The lab added 200 draw calls over 110,148 and 16,080 primitives over
+370,743,168 in the revised review. Times are totals in ms.
+
+| Run | World CPU / elapsed | Lab CPU / elapsed | Lab view CPU / GPU | Net lab bytes / objects | Godot peak bytes |
+|---|---:|---:|---:|---:|---:|
+| Old 1 | 15.6 / 25.5 | 812.5 / 852.6 | 361.4 / 2131.2 | 1814852 / 43 | 319017036 |
+| Old 2 | 31.3 / 34.7 | 1125 / 859.8 | 367.7 / 2106.6 | 1814840 / 43 | 319017020 |
+| [First extension](../../reports/checks/20261228T101501663630Z/console.log) | 46.9 / 56.5 | 781.3 / 940.7 | 374.4 / 2497.4 | 1845006 / 48 | 319059928 |
+| [Review with menu](../../reports/checks/20261228T101807432114Z/console.log) | 46.9 / 44.2 | 1062.5 / 938.3 | 391.3 / 1938.6 | 1845230 / 48 | 322734224 |
+| [Approach diagnostic](../../reports/checks/20261228T102103239056Z/console.log) | 31.3 / 31.1 | 875 / 821.2 | 360.0 / 2385.3 | 1840602 / 48 | 321503194 |
+| [Final comparison](../../reports/checks/20261228T102449210258Z/console.log) | 31.3 / 33.2 | 1046.9 / 924.4 | 389.0 / 2483.7 | 1840586 / 48 | 322206900 |
+
+The last run spent 10.6 µs per world query and 432 µs per simulated lab
+tick. The world resolver and zombie picker use a controlled skin plane
+and geometry fixture. They exercised seven hits through the real damage
+adapter, including one unarmed strike and six wear charges. The test
+also checks flesh material, damage readout, normal and repair contexts,
+the live setting and its reset. Net world allocations were 176 bytes and
+zero objects in each sequence. This does not measure transient allocations.
+
+The approach diagnostic expected three misses from a 1.67 m start
+and failed on C Heavy. The final check measured the head along the
+sight line just before contact. A was 1.461 m away, B was 1.419 m
+away and C was 1.361 m away after its longer windup. Only C hit.
+All three hit from 1.50 m and missed from 1.95 m. All missed when
+aimed away. The separate B boundary and wall check also passed.
+
+The extra reactions raise draw and retained object counts. Timing varies
+across runs, including higher GPU time in the final lab comparison.
+Keep this uncommitted with the normal world option off. Repeat matched
+output tests under stable load, check full-resolution frame timing,
+world audio and live host/client behavior before changing defaults.
+
+Preserved failed checks include a [test class name collision](../../reports/checks/20261228T101004285017Z/console.log),
+a [HUD fixture type error](../../reports/checks/20261228T101053236916Z/melee.archive.json)
+and a [type inference error](../../reports/checks/20261228T101649920731Z/console.log)
+while wiring the menu. The protected runner rejected that review even
+though its lab section finished. The corrected test requires both
+sections. See [retention](../../docs/DEVELOPMENT_RETENTION.md) for the
+verified compressed logs. No new saved world or scratch was needed.
 
 ### Pickaxe follow-up
 
@@ -1377,6 +3126,340 @@ promotion. These protected checks skip device playback. Original CC0-1.0
 motion, impact sounds and Godot captures by TerraForest contributors with
 OpenAI Codex. The linked local reports stay pinned through review.
 
+## Playable humanoid rig
+
+### Forearms and swim stroke
+
+[Watch the corrected 27-second tour](../../.build/survivor-anatomy/20261228T004459678706Z/comparison.mp4).
+This [isolated replay](../../reports/checks/20261228T004459678706Z/run.json)
+keeps the original cameras and all 803 frames at 30 fps. Swimming starts
+at 0:15, followed by the bucket, bottle, bread and book. The two actors
+appear at 0:24. This CC0-1.0 capture used a temporary 6.5 MiB output cap.
+
+Compare the [corrected arms](../../.build/survivor-anatomy/20261228T001609781697Z/comparison.mp4)
+with the [earlier F2 rig](../../.build/survivor-anatomy/20261228T001121760926Z/comparison.mp4).
+Both are CC0-1.0 Godot yard captures at 30 fps, with the same cameras and
+timing. Watch the swim recovery and pool exit, the supporting arm during
+scoop and pour at 3.5 and 6.1 s, the bottle at 9.1 s and both arms holding
+the book at 10.8 s. The last shots show bread and the hatchet.
+
+The original player fitted the forearm to the elbow each display sample.
+The [F2 adapter](../../addons/addon_character_calibration/anatomy/live_survivor.gd)
+copied bend parameters from the hidden hand after bypassing that step.
+The wrist and prop followed the skeleton while the other end of the mesh
+swung outside the cuff. It now derives both bends from the final arm
+bones. Grip geometry, item targets, first-person hands and timing are
+unchanged. Across 1,137 fitted hand samples the peak elbow errors in mm
+were as follows. The [check](../../tests/humanoid_rig.gd) reconstructs
+the centre of the elbow from the actual mesh attachment and shader
+rotations. It does not measure every visible seam vertex.
+
+| Action | Previous | Corrected |
+|---|---:|---:|
+| Scoop | 179.60 | 0.052 |
+| Pour | 174.86 | 0.082 |
+| Drink | 190.04 | 0.061 |
+| Read | 184.03 | 0.001 |
+| Eat | 181.31 | 0.001 |
+| Hatchet | 72.39 | 0.087 |
+
+Swimming used the open skinned hand. During recovery the wrist goal
+folded the forearm back, even though bone lengths were intact. The
+[stroke](../../addons/addon_character_calibration/anatomy/survivor_locomotion.gd)
+now moves the upper arm and forearm together, with palm rotation on the
+twist bone. The [first revision](../../reports/checks/20261228T001310886794Z/console.log)
+and [transition test](../../reports/checks/20261228T001450863171Z/console.log)
+still showed a 109 mm wrist jump. The [shoulder trace](../../reports/checks/20261228T001525420645Z/console.log)
+located a 108 mm drop when the leg reach limit released on the bank.
+The ramp now takes the weight gradually. Across entry, swimming and exit,
+peak wrist travel fell from 122.8 to 77.1 mm per tick. The full stroke
+peaked at 62.1 mm per tick. Peak elbow flexion fell from 140.6° to 120.7°.
+
+The [log-only replay](../../docs/HUMANOID_RIG.md#repeat-the-comparison)
+covers 960 measured ticks. Item action durations and summed wrist positions
+matched in both revisions. Each run submitted 78,699 draws and 254,433,080
+primitives. Net object count stayed flat. Retained bytes measure net change.
+
+| Run | Million cycles | Thread ms | Elapsed ms | Render CPU ms | GPU ms | Retained bytes | Peak bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Previous 1](../../reports/checks/20261228T001002881686Z/console.log) | 1,115.73 | 531.25 | 446.52 | 339.85 | 3,183.95 | 50,232 | 218,109,558 |
+| [Previous 2](../../reports/checks/20261228T001050846809Z/console.log) | 1,098.45 | 593.75 | 441.05 | 330.06 | 3,480.06 | 45,672 | 218,109,574 |
+| [Corrected 1](../../reports/checks/20261228T001644321728Z/console.log) | 1,067.52 | 312.50 | 425.89 | 332.36 | 2,911.37 | 45,456 | 218,145,458 |
+| [Corrected 2](../../reports/checks/20261228T001717054833Z/console.log) | 1,043.79 | 406.25 | 417.20 | 334.98 | 1,585.77 | 45,456 | 218,145,474 |
+
+Total cycles fell in these trials. Reading cost varied and peak memory
+rose by about 35 KiB. Keep F2 local pending performance and visual review.
+The [expanded trial](../../reports/checks/20261228T001752004497Z/console.log)
+and [attachment replay](../../reports/checks/20261228T001833757879Z/console.log)
+passed with the same elbow check shared across tool and supply tests.
+The following tour predates this correction.
+
+### Independent movement and actor reuse
+
+[Watch the 27-second Godot preview](../../.build/survivor-anatomy/20261227T235303046393Z/comparison.mp4)
+at normal speed. The first six seconds cover stance, sprint and landing.
+Punch, point and chop lead into the steps, ladder and pool. The bucket,
+drink, bread and book follow at 0:17. At 0:24 a second character walks low
+and stands up alongside the player. Both use the same 57-bone convention.
+The [manifest](../../.build/survivor-anatomy/20261227T235303046393Z/review.json)
+identifies the packaged survivor and the source files used for the render.
+These are original CC0-1.0 yard captures. The water and door frame
+partially conceal the legs during traversal. Visual review remains open.
+
+The old comparison returned control to the body solver whenever a tool,
+action or traversal took over. The [movement driver](../../addons/addon_character_calibration/anatomy/survivor_locomotion.gd)
+now owns all 1,300 third-person ticks across seven fixed sequences, up
+from 485. In the 186-tick punch, point and chop sequence, 146 ticks had
+an active action. Previously only 19 of the 186 ran on the independent rig.
+The [adapter](../../addons/addon_character_calibration/anatomy/live_survivor.gd)
+samples the moving skeleton and applies existing grip and gesture targets
+to the upper body. First person and clients subscribed to per-part pose
+updates retain the shared solver. Use **V** then **F2** in the lab to
+compare, and **F3** to inspect the skeleton. The switch is session-local.
+
+The [trial](../../reports/checks/20261227T235714280428Z/console.log)
+equipped seven tools, exercised eight supplies, switched bodies and cameras,
+and checked all 56 weighted bones. The root has no vertex weights. Peak
+changes in travel per tick stayed at 1.43, 4.77 and 6.29 mm for pelvis,
+knee and ankle. The 24 flat support samples showed less than 0.001 mm
+slip in the level lab walk. This result applies to that calibrated speed.
+
+The [actor and host check](../../reports/checks/20261227T235407585492Z/console.log)
+mounted the player view on a TerraForest capsule in the isolated yard.
+One second of movement covered 5.5 m. The axe and punch each sent one
+contact, both reach gestures recovered, and returning to the original
+view succeeded. The incline check found 39 aligned foot samples on the
+20° ramp. At full stair blend both feet were within 1 mm of their targets
+on descent. The crouch test measured at least 315 mm knee clearance.
+These checks do not exercise a saved world, network peers or an export.
+
+The [actor factory](../../addons/addon_character_calibration/anatomy/human.gd)
+shares skin resources and keeps each skeleton and motion clock separate.
+With the same 960 × 720 yard view, 12 warm-up ticks and 60 measured ticks,
+the actor check recorded the following totals. Time on the GPU includes
+the rest of the viewport. The highest static memory reading was 219,172,647
+bytes. Net object count stayed flat. Retained bytes measure net change
+only and cannot quantify temporary allocations.
+
+| Actors | Million cycles | Elapsed ms in actor loop | Render CPU ms | GPU ms | Draws | Primitives | Retained bytes |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 14.89 | 5.46 | 16.82 | 189.32 | 4,680 | 14,216,280 | 168 |
+| 8 | 72.19 | 28.39 | 34.60 | 323.32 | 15,480 | 54,401,880 | 0 |
+| 24 | 140.03 | 55.98 | 50.45 | 357.17 | 47,400 | 174,958,680 | 4 |
+
+This supports prototyping one independently driven character. The actor
+counts measure animation and skin rendering without pathfinding or combat.
+The first live player bind took 234 ms in the trial. Keep the rig off in
+normal play and uncommitted pending the performance checks below.
+See the [repeat commands and spawn example](../../docs/HUMANOID_RIG.md).
+
+#### Route cost
+
+The [first route](../../reports/checks/20261227T234132555714Z/console.log)
+attempted an unarmed action with a tool equipped. Both controls below use
+the corrected tool action. The [first independent result](../../reports/checks/20261227T234603889791Z/console.log)
+cost 218.6 million cycles with tools and 210.6 with the ladder. The
+[first tour](../../.build/survivor-anatomy/20261227T234742272114Z/comparison.mp4)
+preceded rear heel and arm swing adjustments. The first
+[world capsule test](../../reports/checks/20261227T234851360623Z/console.log)
+ran into the parked lab player. Moving that fixture clear restored travel.
+The [blocked trial](../../reports/checks/20261227T235442937722Z/run.json)
+hit the previous study's output limit before launch. The integration
+allowance covers the repeated log-only checks.
+
+Each row totals seven sequences after 12 warm-up ticks per sequence.
+CPU cycles and elapsed time cover the simulation and presentation calls.
+The thread clock has coarse granularity. Render CPU and GPU timings cover
+the viewport, including the yard. Controls use the previous F2 driver.
+Both intermediate runs include the heel and sprint changes. The final
+pair also includes the incline correction.
+
+| Log | Million cycles | Thread ms | Elapsed ms | Render CPU ms | GPU ms | Retained bytes | Peak bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Control 1](../../reports/checks/20261227T234216801780Z/console.log) | 1,542.67 | 718.75 | 627.14 | 540.63 | 3,107.76 | 8,400 | 217,102,026 |
+| [Control 2](../../reports/checks/20261227T234252342700Z/console.log) | 1,531.77 | 765.62 | 609.49 | 491.88 | 3,545.89 | 8,368 | 217,102,026 |
+| [Intermediate 1](../../reports/checks/20261227T235131743399Z/console.log) | 1,286.64 | 531.25 | 523.07 | 486.99 | 2,073.23 | 8,292 | 217,332,579 |
+| [Intermediate 2](../../reports/checks/20261227T235206737822Z/console.log) | 1,392.80 | 593.75 | 552.21 | 556.31 | 2,246.97 | 8,292 | 217,332,563 |
+| [Final 1](../../reports/checks/20261228T000014738682Z/console.log) | 1,417.34 | 515.62 | 565.34 | 523.31 | 4,038.77 | 8,292 | 217,372,495 |
+| [Final 2](../../reports/checks/20261228T000340625073Z/console.log) | 1,364.67 | 656.25 | 544.27 | 467.10 | 3,616.69 | 3,732 | 217,372,495 |
+
+Both controls, both final runs and the preview matched for each sequence's
+tick count, summed position, action duration and traversal counters. The
+final pair used fewer cycles overall. Tools took 254.4 and 213.8 million
+cycles against 212.1 and 211.0 in the controls. Both final GPU totals
+exceeded the controls. Peak static memory increased by 270,469 bytes.
+The measurements do not establish a performance win in normal play.
+
+The measured tool sequence changed from 33,828 to 33,822 draws and from
+96,329,940 to 96,304,452 primitives. The route went from 184,554 draws
+and 547,088,340 primitives to 184,548 and 547,062,852. The timings
+include those output differences. All runs retained one object across
+the measured intervals. Review the tool action layer in isolation and
+repeat the complete route with controlled render load before promotion.
+
+### Independent walk smoothing
+
+[Watch the same walk before and after at 60 fps](../../.build/survivor-anatomy/20261227T233310946978Z/comparison.mp4).
+The left side uses the [recorded leg poses](../../.build/survivor-anatomy/20261227T232545640568Z/review.json).
+The right side uses the revised solver. Both show the independent 57-bone
+rig at 1.4 m/s. The four shots show front three-quarter, profile, a closer
+leg profile and rear three-quarter. All 480 ticks matched for motor path,
+phase, pelvis rotation and horizontal travel, and other local bone poses
+outside the legs. Each upper body rides its own pelvis height.
+
+The hard pelvis limit and fast heel and toe transitions made the knee
+snap near extension. The [driver](../../addons/addon_character_calibration/anatomy/survivor_locomotion.gd)
+now blends the reach correction and samples a continuous boot arc.
+Over the full eight seconds, minimum knee bend increased from 7.68° to
+12.93° and the largest single-tick change dropped from 10.07° to 3.86°.
+Peak changes in displacement per tick for pelvis, knee and ankle fell
+from 6.11 / 25.81 / 12.70 mm to 1.45 / 4.82 / 6.29 mm. The separate
+152-tick test measured 24 flat-support intervals and less than 0.001 mm
+of drift per interval in the final runs. It now guards all three peaks,
+knee bend and extension speed. These results cover level walking.
+
+Runs in `reports/checks/20261227T<time>Z` used the private desktop.
+The [procedure](../../docs/HUMANOID_RIG.md#repeat-the-comparison)
+replays the same 150 walking ticks and 960 × 720 draws after idle.
+
+| UTC receipt time | Solver | Idle / walk / stop M cycles | Walk elapsed ms | Render CPU / GPU ms | Peak bytes |
+| --- | --- | --- | ---: | --- | ---: |
+| 232242589089 | Before | 48.06 / 133.32 / 51.49 | 52.91 | 47.29 / 537.27 | 201726821 |
+| 232425624313 | Before | 48.11 / 139.90 / 49.01 | 56.49 | 64.52 / 331.21 | 201726821 |
+| 233151025026 | After | 53.02 / 137.30 / 47.52 | 54.01 | 50.18 / 207.54 | 201863571 |
+| 233230349132 | After | 51.11 / 157.55 / 52.13 | 61.98 | 55.85 / 277.38 | 201863571 |
+
+Travel and lens sums, 24,934 draws, 73,692,862 primitives, zero net
+objects and −5,248 retained bytes matched. Transient allocations remain
+unmeasured. The 180-tick mixed replay took 181.42 / 182.70 M cycles
+before and 182.18 / 211.09 M after. The second trial exceeded the
+baseline CPU range. Keep the rig local to the F2 comparison pending
+isolated solver measurements and repeat gameplay checks. The snapshot
+at 232513273668 failed on quaternion indexing before capture. The first
+curve at 233009303823 and 233050643405 passed the checks but advanced
+the swinging foot early. Those receipts remain available for review.
+
+### Independent idle and walk
+
+**Local lab comparison, 2026-12-27 UTC.** [Watch both survivors at normal speed](../../.build/survivor-anatomy/20261227T231414309605Z/comparison.mp4).
+In the yard, switch to third person, select empty hands with **0**, lower
+them with **F** if raised, then use **F2** while standing and walking.
+The [motion driver](../../addons/addon_character_calibration/anatomy/survivor_locomotion.gd)
+replaces the duplicate body solve on level ground. Other states still
+use shared poses. It runs on a bare v1 skeleton without a player or skin.
+The comparison clip is two uninterrupted takes. Each contains two
+seconds of idle, a six-second 8.4 m walk and one second of settling.
+All 270 sampled world positions matched. Each gait chooses its own
+leading foot. The original is on the left.
+
+The [isolated check](../../tests/humanoid_rig.gd) compared pelvis, chest,
+head, hand and both feet to the bare skeleton. All 240 ticks matched
+while the hidden original hand and pelvis stayed unchanged. Idle chest
+travel exceeded 5 mm. During straight walking the right ankle moved less
+than 0.002 mm per tick across 24 successive flat-support samples. This
+measures level support only. It does not measure sliding during turns or
+stops. The check covers direction reversal, sidesteps, F2 and F3,
+two interpolated presentations per tick, first-person handoff and
+the shared actions below. The bare skeleton needed to be in the scene
+tree to refresh its global poses. A lateral crossover found at 23:08:44
+was fixed by centring side steps. The first video at 23:11:58 failed
+because the decoded left frame lacked alpha. Both halves now use RGBA.
+
+Compare runs under `reports/checks/20261227T<time>Z` on the isolated
+desktop with identical travel and camera sums. Each row measures 60 idle,
+150 walking and 60 stopping ticks, each with a 960 × 720 draw. The
+baseline is the rig that followed the original pose solver.
+
+| UTC receipt time | Driver | Idle / walk / stop M cycles | Elapsed ms | Walk render CPU / GPU ms | Peak bytes |
+| --- | --- | --- | --- | --- | ---: |
+| 230228206432 | Follower | 44.17 / 161.93 / 46.98 | 17.24 / 64.19 / 18.80 | 48.72 / 471.88 | 200723853 |
+| 230259885256 | Follower | 46.66 / 168.84 / 48.72 | 18.35 / 67.30 / 18.97 | 51.86 / 354.60 | 200723853 |
+| 231115481580 | Independent | 50.50 / 140.94 / 53.26 | 20.40 / 56.47 / 21.40 | 47.45 / 495.63 | 201689983 |
+| 231528145436 | Independent | 48.00 / 142.23 / 49.70 | 18.76 / 56.40 / 20.94 | 49.88 / 139.21 | 201702211 |
+
+All four walk windows recorded 24,934 draws, 73,692,862 primitives,
+zero net engine objects and −5,248 retained bytes. Transient allocations
+are unmeasured. GPU time varied and thread time was coarsely sampled.
+The two independent binds retained 1,547,266 bytes apiece. Walking took
+fewer CPU cycles, but idle and stop increased. Keep this trial uncommitted
+and disabled by default. Check reuse of stationary limb calculations
+and bind preparation before repeating the same checks and visual review.
+Review the handoff to equipped and traversal poses before adding more states.
+
+For comparison, F2 off in runs `231613145136` and `231630935826` took
+139.25 and 137.94 M cycles over the same walk, with 24,634 draws and
+72,694,462 primitives each. The independent rig has not beaten the original
+survivor. Both control runs preserved the original flat replay's camera
+path, mixed replay's player endpoint and summed wrist positions.
+
+### Initial follower comparison
+
+**Local lab comparison, 2026-12-27 UTC. Performance and visual review open.**
+The [v1 profile](../../docs/HUMANOID_RIG.md) now drives a clothed character
+on the active player through `anatomy/live_survivor.gd` and `yard_study.gd`.
+Select the survivor with P if necessary. Use V for third person, F2 to swap
+the rendering while moving, and F3 to see the bones. Repeat with a tool
+equipped. The current survivor stays the default.
+
+The [isolated check](../../tests/humanoid_rig.gd) used the packaged
+survivor with SHA-256 `8c768682bcea637bc7c24275f7effbe4fe8f3cd97a5b67560e5b9c070bcdaa5a`.
+The 57 inverse binds cover 11 surfaces with 20,627 vertices and 9,103
+blended vertices. All 56 joints below Root have positive influences.
+The cap follows Head. The palms switch between a skinned hand and
+the existing fitted mesh at the wrist. The lab tests verified both wrists,
+knees, rigid transforms, punches, pointing, seven tool selections, eight
+supply gestures, H01 and the anatomy reference. The motor reached the
+cottage landing, climbed the ladder past 1.1 m and entered the swim lane.
+The pose checks cover alignment. They cannot establish visual quality
+for every gesture, transition or angle.
+
+Matched Godot evidence from receipt `20261227T224857350241Z` is pinned
+for visual review. Each column holds the same camera and animation time.
+
+- [Stand](../../.build/survivor-anatomy/20261227T224857350241Z/standing.jpg) shows the current and rigged survivor from three angles.
+- [Movement](../../.build/survivor-anatomy/20261227T224857350241Z/movement.jpg) compares walking, crouching and a hatchet swing.
+- [Bones](../../.build/survivor-anatomy/20261227T224857350241Z/bones.jpg) shows the actual joint frames over the clothed survivor.
+- [First person](../../.build/survivor-anatomy/20261227T224857350241Z/first-person.jpg) shows the preserved hatchet foreground.
+
+Rejected views under the same evidence root include `20261227T224100003970Z`
+(head hidden after restoring), `20261227T224201369794Z` (studio cap omission)
+and `20261227T224639661112Z` (generic finger curl outside the handle).
+The fixes save visibility once, attach the original cap and derive finger
+frames from each fitted pose. Earlier parse failures at 22:39:49 and
+22:48:32 and short traversal runs at 22:45:06 and 22:45:55 are retained.
+The traversal test now accounts for the lab's 1.4 m/s walk and 0.48 m/s
+stair approach. No gameplay timing changed.
+
+### Cost of the live comparison
+
+Receipts under `reports/checks/20261227T<time>Z` use a private desktop.
+Discard the 22:35:02 and 22:36:15 controls for timing because the motor
+read variable render deltas. The following runs each use 180 fixed
+physics ticks and 180 draws at 960 × 720, with walking, crouching,
+sprinting, jumping and stopping. Summed positions of the player and
+right wrist and the endpoint matched. The character geometry changes.
+The active pose path is timed separately from downstream viewport costs.
+
+| UTC receipt time | Mode | Thread cycles (M) | Thread ms | Elapsed ms | Render CPU / GPU ms | Draws / primitives | Retained / peak bytes |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 223651813572 | Original A | 149.05 | 109.375 | 58.395 | 50.945 / 372.259 | 29526 / 88036618 | 968 / 197655295 |
+| 223706273035 | Original B | 149.74 | 93.750 | 58.776 | 52.039 / 412.745 | 29526 / 88036618 | 968 / 197655295 |
+| 224949067862 | Rig A | 188.34 | 109.375 | 76.347 | 72.567 / 342.509 | 29721 / 88685578 | 5080 / 200709320 |
+| 225127131982 | Current | 149.63 | 78.125 | 60.359 | 53.852 / 183.928 | 29526 / 88036618 | 968 / 197970598 |
+| 225140178602 | Rig B | 177.06 | 62.500 | 69.776 | 63.061 / 374.186 | 29721 / 88685578 | 5080 / 200709336 |
+
+Each timed window retained one additional engine object. Allocation
+churn is unmeasured. Initial rig creation took 146–156 ms and retained
+1,395,334 bytes before the replay. Thread time is coarsely sampled and
+GPU times vary. Cycles, elapsed time, memory and render CPU increased.
+Keep this trial local and opt-in. Before default use or commit, reduce
+the initial bind cost and duplicated pose work, then repeat the matched
+checks and user review. Crowd performance, authored animation clips,
+world integration of this trial and zombie conversion remain untested.
+See [source and rights](../../addons/addon_character_calibration/PROVENANCE.md).
+
+## Earlier controls and stair report
+
 **Improved for the reproduced cases, 2026-12-21.** Local changes on
 `704fdda4`, pending user review. The reported symptoms were a wheel
 that changed field of view during gameplay and a mannequin that could
@@ -1527,6 +3610,106 @@ These are log-only checks. The gameplay and camera require no test flags.
   also passed all 192 checks, including single presses and view switches.
   The [first test draft](../../reports/checks/20261227T212903723651Z/console.log)
   called the world outside physics and is excluded from the comparison.
+
+## Lab addon activation
+
+On the previous build **Last World** selected the saved lab provider but
+the provider mounted its full survivor and action presenter only with an
+editor flag. The grip variants also depended on separate flags and shell
+variables. The desktop shortcut has no role in picking an animation set.
+The [host](../../addons/player_runtime/player_view.gd) reads the saved
+selection, and the [lab](../../addons/addon_character_calibration/player_view.gd)
+owns the character. The active lab loads its own model, grip, joint and
+trouser shaders. Both playable yards use the same survivor. See the
+[activation policy](../../docs/ADDON_WORKFLOW.md#normal-addon-activation).
+
+To check the change, enable Calibration Lab in **Esc → Addons**, equip
+a hatchet, switch to supplies, then return to Original. Re-enable the lab
+and continue the same slot. A saved mannequin setting is respected. Select
+**Human survivor** in Player to restore gestures. The replay uses an
+isolated preference file, a slot existence marker and temporary worlds.
+It neither opens a personal save nor changes desktop shortcuts.
+
+* [Selection, Last World and F6](../../reports/checks/20261227T205818524643Z/console.log)
+  check both saved providers, the normal saved-slot command, packaged
+  model, H01 round trip and ordinary standalone yard.
+* [World actions](../../reports/checks/20261227T205925250618Z/console.log)
+  felled a tree with each character in three hits, eight wood and three
+  durability. The same run exercised tools, digging, doors and third person.
+  See [depth](../../reports/checks/20261227T204520803279Z/console.log),
+  [traversal](../../reports/checks/20261227T204603898226Z/console.log),
+  [water](../../reports/checks/20261227T204650465485Z/console.log)
+  and [trading](../../reports/checks/20261227T204710568485Z/console.log).
+* [44 equipped views](../../.build/world-hands/20261227T204742535679Z/eye-all.webp),
+  [tool gestures](../../.build/world-hands/20261227T204742535679Z/tools-use.webp),
+  [supplies](../../.build/world-hands/20261227T204742535679Z/supplies-use.webp)
+  and [support](../../.build/world-hands/20261227T204742535679Z/support.webp)
+  came from the yard. Compare the temporary forest world's
+  [carry](../../.build/world-hands/20261227T205837423602Z/held-219.webp),
+  [pinch](../../.build/world-hands/20261227T205837423602Z/pinch-219.webp)
+  and [return](../../.build/world-hands/20261227T205837423602Z/after-219.webp).
+  This [world replay](../../reports/checks/20261227T205837423602Z/console.log)
+  passed 204 checks after the shared hand update.
+
+Reproduce from TerraForest using the protected runner. The last two options
+identify the test and its [storage allowance](../../docs/DEVELOPMENT_RETENTION.md#lab-addon-activation).
+Normal play needs neither.
+
+```powershell
+py -3 -B tools/run_godot_check.py player_view_selection --require "failures=0" -- --world-hands --addon-defaults
+py -3 -B tools/run_godot_check.py world_player_actions --isolated-render --timeout 235 --require "failures=0" -- --world-hands --addon-defaults
+py -3 -B tools/run_godot_check.py world_player_actions --isolated-render --timeout 235 --require "failures=0" -- --world-hands --addon-defaults --items-only --supply-grip
+py -3 -B tools/run_godot_check.py world_player_actions --isolated-render --timeout 235 --require "failures=0" -- --world-hands --addon-defaults --yard-only --supply-grip --grip-review
+```
+
+### Activation measurements
+
+Godot 4.7.2, Forward+, isolated desktop, same existing build. Two unchanged
+[yard](../../reports/checks/20261227T203341607742Z/console.log)
+[controls](../../reports/checks/20261227T203407005593Z/console.log)
+and [world](../../reports/checks/20261227T203432638467Z/console.log)
+[controls](../../reports/checks/20261227T203721521081Z/console.log)
+used all previous activation options. The previous ordinary world mount
+skipped the presenter and fitted hands because the editor argument was
+absent. The separate paired-hand changes landed during the first comparison.
+Keep the earlier runs as historical evidence. Repeat the comparison with
+the same hand implementation on both sides.
+
+For the local-bake control, set `TF_LEFT_05B`, `TF_SUPPORT_FIT` and
+`TF_PAIRED_HANDS` to `1` in the test child and append
+`--lab-study-survivor --rest-grip --bread-grip --grip-fit` to the last
+two checks above. The ordinary replay omits all seven settings. Both
+libraries have the same [recorded hash](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear).
+The controls require the existing local bake. The normal game does not.
+
+| 864 yard ticks, eight supplies | Equip Mcycles | Action Mcycles | Action CPU ms | Render CPU / GPU ms | Peak private / dedicated GPU MB |
+|---|---:|---:|---:|---:|---:|
+| [Local 1](../../reports/checks/20261227T205633975828Z/run.json) | 26.10 | 552.13 | 234.38 | 376.8 / 3963.1 | 1685.45 / 662.11 |
+| [Local 2](../../reports/checks/20261227T205702964529Z/run.json) | 23.74 | 497.26 | 250.00 | 382.0 / 4380.4 | 1699.32 / 662.11 |
+| [Packaged 1](../../reports/checks/20261227T205732343786Z/run.json) | 25.25 | 468.11 | 125.00 | 298.1 / 4382.5 | 1687.29 / 661.98 |
+| [Packaged 2](../../reports/checks/20261227T205801774751Z/run.json) | 34.64 | 551.52 | 171.88 | 349.5 / 4440.8 | 1689.88 / 662.11 |
+
+All four passed 828 checks. Each drew 143,036 calls and 433,012,700
+primitives with camera hash 1089153544. Net retention was 17 objects /
+63,052 bytes across equip and eight objects / 150,415 bytes across use.
+Static peaks were 220,784,375 and 220,788,351 bytes respectively.
+These counters measure retained objects, not total transient allocations.
+The control spread was about 11% for both action cycles and GPU time.
+
+For the two inventory transactions in the temporary world, the first
+[control](../../reports/checks/20261227T205343034325Z/console.log)
+and [packaged run](../../reports/checks/20261227T205503713411Z/console.log)
+matched on 171,944 draws, 597,152,900 primitives and 153 net objects.
+The calls took 254.54 / 217.34 million thread cycles, 404.4 / 336.4 ms
+render CPU and 2881.2 / 2837.4 ms GPU, retaining 5,680,212 / 5,605,216
+bytes. The [second control](../../reports/checks/20261227T205423822704Z/console.log)
+and [second packaged run](../../reports/checks/20261227T205543747374Z/console.log)
+finished the same transactions with different streaming work.
+
+The functional checks passed. Equip cost and GPU timing remain mixed under
+concurrent load. Repeat with the paired-hand revision fixed and the GPU idle
+before committing. Keep this in the locally selected lab. Original remains
+the default. Exported gameplay and multiplayer were outside this check.
 
 ## Left hand support
 

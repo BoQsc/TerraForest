@@ -1,6 +1,6 @@
-## Startup checkpoint verification, 31 December 2026
+## Checkpoint verification, 31 December 2026
 
-The maintainer allowed a single 8 MiB of reports and 64 MiB of temporary
+The maintainer allowed a one-time total of 8 MiB of reports and 64 MiB of temporary
 storage above 111,884,273 and 2,796,743,822 bytes in the Places integration
 folders. The protected startup check reserves 1 MiB and 16 MiB per run.
 The private profile contains no new world. The process counted existing
@@ -11,6 +11,14 @@ Preserve the rejected general admission `20261230T235238747773Z` and the
 Places startup receipts `20261231T000325952968Z` and `20261231T000504899609Z`
 through review. Use receipt-owned retention afterwards. This allowance
 does not apply to future runs.
+
+The two startup attempts added 104,677 report bytes and 23,854,708
+temporary bytes. The item, trading and G input checks used the remaining
+allowance with a ceiling of 6 MiB of reports and 36 MiB of scratch over
+the then current 5,150,529,340 and 6,697,051,039 bytes. Each requested
+512 KiB for logs. Their measured increase was 299,429 report bytes and
+zero scratch bytes. Keep the failed headless input receipt with the
+isolated repeat. Use normal receipt-owned archival after review.
 
 ## Shared survivor GLB publication
 

@@ -272,5 +272,358 @@
       "source": "reports/checks/20261221T224926641599Z/survivor-t-pose.jpg",
       "file": "survivor-ear-detail.jpg"
     }
-  ]
+  ],
+  "grip_review": {
+    "date": "2026-12-28",
+    "context": "97d2f571 modified. Protected Godot calibration yard, no saved world. Local review media under receipt-owned retention.",
+    "media": [
+      {
+        "source": "reports/checks/20261228T171746801620Z/wrist-preview.jpg",
+        "sha256": "855818a703fd94785b2bb8fa44dbd7784b6a992d97a4aa434bb1a6a70b5bfcc9",
+        "caption": "Rejected review angle. Sleeve masks the third-person grip and the axe release needs easing."
+      },
+      {
+        "source": "reports/checks/20261228T171931243411Z/wrist-preview.jpg",
+        "sha256": "accb9983b368eada8a1bc38e223d22c6158b557bf6f9866642f8e174296807c5",
+        "caption": "Revised release. Alternate angle without third-person sleeves, superseded by the movie."
+      },
+      {
+        "source": "reports/checks/20261228T172238934283Z/wrist-pick.jpg",
+        "sha256": "34d9b4d06769d5b79b7693e5d47e786d822029025d9a5d083e1a0ed137e62091",
+        "caption": "Pickaxe. Unbent source, fitted rest and six pairs on and off the handle."
+      },
+      {
+        "source": "reports/checks/20261228T172238934283Z/wrist-axe.jpg",
+        "sha256": "c84e91c43394f34b698e06611d3b01144dfdd1640a60c23be6584cc7d05903e8",
+        "caption": "Axe. Unbent source, fitted rest and six pairs on and off the handle."
+      },
+      {
+        "source": "reports/checks/20261228T172157570631Z/two-handed-grips.mp4",
+        "sha256": "d057abf324bab64d6b608dfbf8596a9e0cef97ba53d77e274ef7ea7aeca9c444",
+        "caption": "B Grounded. Original on left, candidate on right. First-person strike, slow contact and miss, then third-person grip for each tool."
+      }
+    ]
+  },
+  "shovel_review": {
+    "date": "2026-12-28",
+    "context": "Godot 4.7.2 Steam on private desktops. Local lab review receipts. 94398225 modified for the initial motion, 1cea3134 modified for alignment and final motion.",
+    "media": [
+      {
+        "source": "reports/checks/20261228T180316289434Z/spade.jpg",
+        "sha256": "af82bcbbff618f7cfc70b9ab126af1722ef0ef89d3e538269bf30f138324ed85",
+        "caption": "First prototype. Standing cut stops above the second surface."
+      },
+      {
+        "source": "reports/checks/20261228T180521432138Z/spade.jpg",
+        "sha256": "557909a5f6cafa457241c4ac318e5b923893bea2e0cc4297487a51713813740f",
+        "caption": "Rejected longer approach. Two unintended head hits and a folded right wrist."
+      },
+      {
+        "source": "reports/checks/20261228T180851580928Z/spade.jpg",
+        "sha256": "02724b16fc3569c0d310dc89a8a6dbb07b4520f8c1e445fd8bb8baa76fc29e9b",
+        "caption": "Intermediate lever action. Excess rear wrist bend in the crouch."
+      },
+      {
+        "source": "reports/checks/20261228T181221031056Z/spade.jpg",
+        "sha256": "de658a0e6aaab67c7b5d4f26ab4950add3218612d7d73b1b116b1b13221c5df2",
+        "caption": "Revised grip, soil and plate view before final thrust and alignment."
+      },
+      {
+        "source": "reports/checks/20261228T181228586006Z/shovel-grips.jpg",
+        "sha256": "3ea68c866886840f026f8a3e00de7b659c261a5879b287272fbebf97aa1e39cf",
+        "caption": "Five views of each source hand and six fitted poses during digs and thrusts."
+      },
+      {
+        "source": "reports/checks/20261228T181527946848Z/shovel.mp4",
+        "sha256": "e4840a00e0519023e5bd14e5823f0ff8a79e584372e737ad52f14e2bdbc931bb",
+        "caption": "Original pitched head. Protected first person and third-person observer with audio."
+      },
+      {
+        "source": "reports/checks/20261228T181853289367Z/shovel-head.jpg",
+        "sha256": "c76d35d6cf621b2ef77032885d318cdc7f6931defd6a5de0f5752c92c45944de",
+        "caption": "Intermediate profile showing a gap under the reinforcing rib."
+      },
+      {
+        "source": "reports/checks/20261228T181958507552Z/shovel-head.jpg",
+        "sha256": "d94f2072c486c5dfb8a97e2d6de9694e07b3cdf7778d5614ef8bf5ab57c4caa1",
+        "caption": "Original and corrected profile and face with a dashed shaft centreline."
+      },
+      {
+        "source": "reports/checks/20261228T182054184474Z/shovel.mp4",
+        "sha256": "ac7a1d3d535c3f9594c33f964df3c6dd6bb9408f4320577e2587520b8d568ab5",
+        "caption": "Straightened shovel. Standing dig and thrust, then both crouched. First person left, full body right. Two work strokes and a Zombie A hit in each stance with sound."
+      }
+    ]
+  },
+  "survivor_controls": {
+    "date": "2026-12-29",
+    "context": "Local survivor controls over cc336bfd, Godot 4.7.2 Steam private desktop, no saves. Authoring study only. The run.json beside each file records exact sources.",
+    "media": [
+      {
+        "source": "reports/survivor_controls/20261229T105334844257Z/body.jpg",
+        "sha256": "bcd004c8a8618a2cd63c61c1763221197e549994d8b8c85eb5dc735cdf57b81c",
+        "caption": "Rejected first body sheet, wrong capture size."
+      },
+      {
+        "source": "reports/survivor_controls/20261229T105430943158Z/studio.jpg",
+        "sha256": "049f9a617714857905c78778f689534255d9fbdb999ef8255479a1028494bfd2",
+        "caption": "Rejected reach framing with feet obscured."
+      },
+      {
+        "source": "reports/survivor_controls/20261229T110834523125Z/studio.jpg",
+        "sha256": "d60ef601994885b886710401c06b15c44d926f97467b139d8267c2c47ad6fb03",
+        "caption": "Studio with wrist controls and joint guides."
+      },
+      {
+        "source": "reports/survivor_controls/20261229T110834523125Z/body.jpg",
+        "sha256": "2b38c88643e7e834a3cb09df71f6f0350adb8371347b60ee0212718aacff3f0c",
+        "caption": "Rest, ready, reach, lift, front and side crouch, reach and carry."
+      },
+      {
+        "source": "reports/survivor_controls/20261229T110834523125Z/hands.jpg",
+        "sha256": "48f42a6e34abf87fe13f2c21a1bddaa0c2c2f663cfd981a0a75ef6815ddc8561",
+        "caption": "Source left and right then closed grip left and right. Five angles per hand."
+      },
+      {
+        "source": "reports/survivor_controls/20261229T111105414199Z/preview.mp4",
+        "sha256": "38e55f008937c92848a79876f8b55213d465b1791d9d9070f5f7eddeb846de45",
+        "caption": "Half speed. Reach and rejection, lift, crouch, roll, finger curl and closed grip."
+      }
+    ]
+  },
+  "survivor_handling": {
+    "context": "Local authoring study on 2026-12-29. Godot 4.7.2 Steam private desktop, no saves. Survivor GLB and lab fit. Final silhouettes sample the existing weapon review with props hidden. See authoring/ranged_weapons/NOTICE.md and the per-run receipts.",
+    "media": [
+      {
+        "source": "reports/survivor_controls/handling/20261229T113501084302Z/tools.jpg",
+        "sha256": "a46b27f13d7178a2c33b3330851d599c8794b80938d8d455283371cf2ad4fddf",
+        "caption": "Superseded tools sheet before the second camera was corrected."
+      },
+      {
+        "source": "reports/survivor_controls/handling/20261229T113501084302Z/supplies.jpg",
+        "sha256": "8427d1b167c84f0016a2ee4b417a8bcea716e81092d5c0246f6e812b1ece0140",
+        "caption": "Superseded supplies sheet before the second camera was corrected."
+      },
+      {
+        "source": "reports/survivor_controls/handling/20261229T113501084302Z/details.jpg",
+        "sha256": "61af3742ab5b950b4ec006b5bcd108d06c35c2cf4b9bfeeac58bdeb40d4a7361",
+        "caption": "Rejected close-ups. The second viewport did not share the main world."
+      },
+      {
+        "source": "reports/survivor_controls/handling/20261229T113948290490Z/tools.jpg",
+        "sha256": "d82054f59812e47fce8e40677a9e413d7b2c9043f745075656adaadac86b5cf9",
+        "caption": "Four body placements for each of eight tools and carries."
+      },
+      {
+        "source": "reports/survivor_controls/handling/20261229T113948290490Z/supplies.jpg",
+        "sha256": "8427d1b167c84f0016a2ee4b417a8bcea716e81092d5c0246f6e812b1ece0140",
+        "caption": "Four placements for each food, drink and reading example."
+      },
+      {
+        "source": "reports/survivor_controls/handling/20261229T113948290490Z/details.jpg",
+        "sha256": "f99702483bde7f403278a13c4865dc97d42085669ebad6ea1fabbd3177beffa7",
+        "caption": "Other camera at the second key of each route. Review torch position and bucket tilt."
+      },
+      {
+        "source": "reports/survivor_controls/handling/20261229T114150790565Z/paired.jpg",
+        "sha256": "8b02f91aa154715de3a8e8b55277ffa725839acfa5421ba159707a3e43137de8",
+        "caption": "Unloaded views. Source pair, both long-tool hands and the other right-hand holds at five angles."
+      },
+      {
+        "source": "reports/survivor_controls/handling/20261229T114150790565Z/loaded.jpg",
+        "sha256": "de4eabcac7c6e7a531a6a0efe7e9678b3c90d82c295a07d812f2b2b1e391bbc5",
+        "caption": "Matching views with carried objects visible."
+      },
+      {
+        "source": "reports/survivor_controls/handling/20261229T114322652474Z/identity.jpg",
+        "sha256": "9938b0c1e5903e4b995d97e7519640dc3b0fc31280ea116d0795b65d0de6efa8",
+        "caption": "Earlier silhouette test with mirrored weapon parameters. Superseded by direct assembly."
+      },
+      {
+        "source": "reports/survivor_controls/handling/20261229T114414071380Z/handling.mp4",
+        "sha256": "d1aee38ddc8f9420859776b16b905948e62c56a32e865533226ba4588ec86c1f",
+        "caption": "16 handling loops at 20 fps. External body and close camera. Contact and skin warnings remain."
+      },
+      {
+        "source": "reports/survivor_controls/handling/20261229T115019449886Z/identity.jpg",
+        "sha256": "b1a843dcb65f35cd8fc79e8b855e9c7163750338a6dcb5cbc629bb70919280d8",
+        "caption": "Later adjustments with mirrored parameters. Superseded by direct assembly."
+      },
+      {
+        "source": "reports/survivor_controls/handling/20261229T121501401432Z/identity.jpg",
+        "sha256": "0d4a4070f02645a46cc16fefd0b51ce9ad1aed1ed958e33d5ad9996a5c5923e0",
+        "caption": "Runtime empty hands, both slide endpoints, saved Cup and actual VORAN and KORVEN assemblies at one scale, props hidden. Review support thumb relief and pistol wrist."
+      }
+    ]
+  },
+  "survivor_hand_fit": {
+    "context": "Isolated Godot 4.7.2 Steam. The fitted GLB is authoritative. MeshLibrary stages are generated test output only. Existing rifle geometry and textures follow authoring/ranged_weapons/NOTICE.md. No imported reference images. Adjacent run.json records inputs and check status.",
+    "media": [
+      {
+        "source": "reports/survivor_hand_fit/20261229T122058784481Z/support.jpg",
+        "sha256": "d804c27a0b3f7b1675187a36847bd031a8c2f45aaf8c698dcff707d068dda4f7",
+        "caption": "First contour trial on the support hand. Left current, right trial. Only the launcher changed during capture."
+      },
+      {
+        "source": "reports/survivor_hand_fit/20261229T123340689969Z/support.jpg",
+        "sha256": "d533cad8520df826c228b4552e63ef06eddfa12354a33c9cc28b06dda0a029a2",
+        "caption": "Rejected broader contour. The thumb attachment crossed during the magazine reach."
+      },
+      {
+        "source": "reports/survivor_hand_fit/20261229T123540913883Z/support.jpg",
+        "sha256": "26687568367f3d7b81a61474ec25278df9947e5fb82b7852a9ea24baf80c3b91",
+        "caption": "Socket held fixed. Current on left, candidate on right. Eyes, sights and two details, pending pose approval."
+      },
+      {
+        "source": "reports/survivor_hand_fit/20261229T123540926081Z/sheet.jpg",
+        "sha256": "482fd636ef7fef35dbc598d0d48b3b72716fd7931e73897db9ef98431ba88d6f",
+        "caption": "Five lab angles on the left and five GLB-derived angles on the right. Sample rows show 05B, shaft grips, gestures and carried items."
+      },
+      {
+        "source": "reports/survivor_hand_fit/20261229T125851313557Z/heel.jpg",
+        "sha256": "2c9b8fbd3f35c22a1ec0750ede98379688e7b95d97c403b9bb238a595d1839f3",
+        "caption": "Rejected outer palm. Lost rear grip contact and clipped the close-up."
+      },
+      {
+        "source": "reports/survivor_hand_fit/20261229T130248248378Z/heel.jpg",
+        "sha256": "ab7ffc225c9aa29d9b7440c354ac409f6a011c31ede8650a0d454cd1d7b1bc40",
+        "caption": "Bearing surface held fixed. Two external review scripts changed during capture."
+      },
+      {
+        "source": "reports/survivor_hand_fit/20261229T131112855483Z/heel.jpg",
+        "sha256": "0884a78b40994a67e057ea3247cad0b207844b48f0200fd6fec7bce12809ed26",
+        "caption": "Stable open-hand contour and palm texture spacing. The transition at the knuckle still shows a corner."
+      },
+      {
+        "source": "reports/survivor_hand_fit/20261229T131529895119Z/heel.jpg",
+        "sha256": "c88471daae426c94ef026e40c4fdf42a8cc873258413f1c6baa0e972f2a85b4d",
+        "caption": "Static study of the shared palm and texture mapping. GLB on the left, offline contour on the right. KORVEN support, detail, Cup and empty. No matched outline. Same JPEG as the preceding two captures, with stable inputs."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261229T133813697259Z/heel.jpg",
+        "sha256": "bc8c3ac02b97a3a381e33899f14983462f0db97c9fb4f12d4cbfd062165bbba5",
+        "caption": "Extended outer contour. This first study rounded the geometry but reversed some skin coordinates. Rejected for publication."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261229T134435221801Z/heel.jpg",
+        "sha256": "921e90c9e3afcdb4e05cdd4ee2f878df75192f9d492e0bd4118f59b6fe07d35a",
+        "caption": "Second study. Old input left, corrected contour and UVs right. The last row shows the shape without the skin. Static registered KORVEN, Cup and empty hand."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261229T142448940213Z/heel.jpg",
+        "sha256": "e5fa1c2e343b4a9ac60249ddc1ef0a8223c6676ea6366c1c111b84c034fbc977",
+        "caption": "Godot loaded the previous file on the left and the serialized survivor on the right, with no contour step. Both columns match the study in the image areas. Geometry and skin review only."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261229T142755029666Z/imported.jpg",
+        "sha256": "e5b34be4dd120f92ce52dbfb8d2352dfc10b6bfa1e57ff064cd8fec320152aa8",
+        "caption": "Loaded full survivor with the standard Godot glTF importer. Left then right for open and PowerGrip, each shown from five angles in clay. No lab rig builder."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261229T142755029666Z/body.jpg",
+        "sha256": "899d07617b506cdc4d621bc69bc2430b7f1c2b808f79c0c34121e4f38340bd1b",
+        "caption": "Body playback in the imported GLB. Axe, two pickaxe takes and shovel dig and thrust at ready, load, contact and low recovery."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261229T142755029666Z/first.jpg",
+        "sha256": "4b4fd6e2bf855ba5a616987ad715deb932cf0e5ab9c9613aca43805c0f260fe6",
+        "caption": "Saved first-person camera and props. Punch, shove, wide pickaxe, axe, shovel, bucket, manual and apple. Four frames per action."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261229T144142770915Z/identity.jpg",
+        "sha256": "744a3cb9f4c12e81131dc44625d3ebd9a0f32c1535ea9d45c3e00d20ae9f4f3a",
+        "caption": "Staged GLB and registered static hand poses in five angles, with the original unbent pair first."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261229T145034386632Z/sheet.jpg",
+        "sha256": "7024dfdae8ab15c6a14b3d7185a6c220698db1815ea93d6ad15b7cbf9a50e429",
+        "caption": "The live lab on the left and the extracted GLB on the right, with five matched angles per pose."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261229T150814222756Z/identity.jpg",
+        "sha256": "744a3cb9f4c12e81131dc44625d3ebd9a0f32c1535ea9d45c3e00d20ae9f4f3a",
+        "caption": "Unbent reference, freshly extracted hands, Cup, and static weapon inputs from the installed GLB."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261229T151749735073Z/wrist.jpg",
+        "sha256": "2ee27abcd56e84e3fa2b2783ac528281c64093ee38bc0096c7f8f59438a30b18",
+        "caption": "K13 and K17 in the reported camera, first person and three supplementary static angles. The untextured row is obstructed by the arm."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261229T151907757436Z/wrist.jpg",
+        "sha256": "84daccfb3dff4af1eacea6270f7b1fd83f17e70b31faeaf2bf546f4cdf30e472",
+        "caption": "Static support-hand comparison including matte views of the thumb attachment with the prop hidden."
+      }
+    ]
+  },
+  "shared_thumb_and_forearm": {
+    "context": "Isolated Godot 4.7.2 Steam, TerraForest authoring only. Original survivor shape and captures by TerraForest contributors with OpenAI Codex. The original Clyoan prop usage follows authoring/ranged_weapons/NOTICE.md. See each adjacent run.json for input hashes and check status. No external reference image is included.",
+    "media": [
+      {
+        "source": "reports/survivor_hand_release/20261229T153504031278Z/skin.jpg",
+        "sha256": "52e34d3eb5ae9a0913c41bce3d27d6a9f3e1090388d9df456b87d536e30d877c",
+        "caption": "The K17 wrist in controlled lighting, including a view of the unlit skin. The dark band remained in the texture."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261230T074915969264Z/form.jpg",
+        "sha256": "13ed44965ad6cf1a59eb65b8f8a5dbaa3747233218d335757f268da4cc97b5f0",
+        "caption": "Rejected first thumb and forearm preview. The wrist swelled too abruptly."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261230T075307480698Z/form.jpg",
+        "sha256": "a50be55cc960d3a9eb82137e40dad08067526835c7df37f10442800846742400",
+        "caption": "Intermediate shape with a softer wrist and the missing nail restored. Arm texture spacing still needed work."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261230T075753618968Z/form.jpg",
+        "sha256": "e6afe48efde9f49fd148887690256fa7552752997eb4e62a5a9919bac16d0791",
+        "caption": "Last in-memory preview on the earlier fitted source. Left K17, centre K18, right K18 with the complete revised form."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261230T080654185550Z/identity.jpg",
+        "sha256": "2448e709a9af5fc2b594d981b5ed23084ca714765ee8c26ba812ee75a4d2c137",
+        "caption": "Rejected legacy F66 and K12 check on the new geometry. The two F66 hands cross. The old check carried its failure into K12."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261230T080947816316Z/identity.jpg",
+        "sha256": "69e533e077f92b5a82ea3896c61bb0f34385cdc9d376df5773a91b26b8243876",
+        "caption": "Earlier GLB in five directions with the unbent pair first. The last two pairs are F267 and K18 under the shared rigid control."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261230T080903799779Z/identity.jpg",
+        "sha256": "6651f54e4598806c71af12e95a8aab133af73f015a98ca28d8d902938cea5178",
+        "caption": "Staged GLB under the same controls. Empty hands, closed and sliding left and right grips, Cup and both static weapon pairs."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261230T081021289040Z/form.jpg",
+        "sha256": "e6afe48efde9f49fd148887690256fa7552752997eb4e62a5a9919bac16d0791",
+        "caption": "K17, K18 and the direct staged K18 hand in the same first-person view with lit and unlit details. The first-person frame and full hand samples match the preview."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261230T081000092798Z/imported.jpg",
+        "sha256": "0014c5208dcc337cb44b77646867224f7a028e02b2bc6a4b999c355d75f62ff1",
+        "caption": "Independently imported left and right open and closed hands. Both faces, both edges and fingertips."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261230T081000092798Z/body.jpg",
+        "sha256": "1a19549dccdc58b3dc5a3e6a48417773e8285e06fc7c6d35ab1e4adc27e4667b",
+        "caption": "Full body with axe, pickaxe and shovel. Saved action at rest, preparation, contact and low stance."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261230T081000092798Z/first.jpg",
+        "sha256": "ec89d7459ea549aba3ff22be7e7c257bd1a3768aaa6c5576349fd0cbc41a7245",
+        "caption": "Saved first-person punch, shove, wide pickaxe, axe, shovel, bucket, field manual and apple. Four frames per action."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261230T081048864170Z/sheet.jpg",
+        "sha256": "5eac06f576307eac761de6c8a3a7e2e990d6dfbe34720143d6664746bda6f3b7",
+        "caption": "Five angles of the previous extraction on the left and the staged extraction on the right, under the same light."
+      },
+      {
+        "source": "reports/survivor_hand_release/20261230T081643777782Z/identity.jpg",
+        "sha256": "6651f54e4598806c71af12e95a8aab133af73f015a98ca28d8d902938cea5178",
+        "caption": "Direct extraction after installation, identical to the staged pair in all five angles."
+      }
+    ]
+  }
 }

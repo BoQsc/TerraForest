@@ -1,10 +1,130 @@
+## Development checkpoint, 31 December 2026
+
+The maintainer approved a one-time checkpoint of the current work on
+master, including trials with mixed measurements. Earlier requests to
+keep these specific snapshots local describe their status at review time.
+The checkpoint changes no feature selection and grants no release or
+visual approval. The normal performance rules still apply to later work.
+
+- **Characters.** New profiles use [Survivor](PLAYER_VIEWS.md) and
+  [Zombie A](ZOMBIE_A_WORLD.md). Original and R4 remain available.
+  Repeat the crowd, allocation and GPU comparisons on a quiet machine,
+  then verify the host and guest in a live two-client session. Review
+  weapon contacts and wrist bends before accepting the individual poses.
+- **Yard.** The [tool studies](../issues/h01-world-controls/README.md#wide-grip-pickaxe)
+  stay in the lab. The extra combat reach remains off by default. Check
+  steering during a dig, sustained inputs and the cost of each grip.
+- **Buildings.** Keep the [atrium](../issues/city-buildings/README.md)
+  outside the playable catalogue pending review. The [block capacity
+  overlay](../tools/block_capacity/README.md) predates the 39-shape
+  integration. Its exact-context guard rejects the current native files.
+  The archived cemetery and bank evidence passed read-only verification.
+  Test vehicle clearance at [Alder Run](../issues/places-library/ALDER_RUN_DRIVEWAY.md)
+  before claiming vehicle access.
+- **Startup.** The installed loader allows four concurrent texture requests
+  on each queue. The private owner experiment expects zero pending ordered
+  requests and one independent request in headless mode. The [first run](../reports/places_integration/20261231T000325952968Z/console.log)
+  applied those experimental limits to the installed loader. The [repeat](../reports/places_integration/20261231T000504899609Z/console.log)
+  checked all eight icons and both installed queue sizes, with 27 checks
+  passing. Use `--expect-texture-owner` with the experimental loader.
+  Earlier [invalid independent texture delivery](../reports/places_integration/20261230T165239408015Z/console.log)
+  remains open. Repeat cold loads alongside model preparation, verify
+  every texture, and compare CPU, allocations and peak memory before
+  adopting a different queue policy. The M3.2 performance study stays paused.
+
 ## Infected civilian A
+
+[Zombie A world integration](ZOMBIE_A_WORLD.md) makes the Humanoid57
+resident the default and preserves explicit legacy R4 spawns. See the
+linked checks and the remaining work on world performance, cut surfaces
+and multiplayer presentation.
+
+## Survivor
+
+The [playable survivor](PLAYER_VIEWS.md) uses a single
+[GLB source](../authoring/lab_survivor/survivor.glb). The
+[existing export pipeline](../authoring/survivor_controls/README.md#publish-the-playable-survivor)
+packages the body, current shaders and fitted hands together. The
+[outer palm](../issues/h01-world-controls/README.md#little-finger-side-of-the-palm)
+and [thumb, wrist and forearm](../issues/h01-world-controls/README.md#shared-thumb-wrist-and-forearm)
+are part of the shared geometry. Item-specific contacts and sampled
+takes still need review when the source changes. The user accepted
+the additional rendering cost for the full survivor. Original remains
+available as a legacy selection. See [measurements and remaining checks](../issues/h01-world-controls/README.md#playable-survivor-publication)
+for the shared weapon, clothing and remote player limits.
+[Multiplayer firearm presentation](PLAYER_VIEWS.md#multiplayer-firearms)
+retains the selected Survivor during weapon changes. For action replay,
+performance and live-session review see [the migration check](../issues/h01-world-controls/README.md#multiplayer-firearms).
+
+The [item study](../issues/h01-world-controls/README.md#survivor-item-handling)
+previously found a flatter support palm on the correct GLB input. The weapon team
+resolved the measured static wrist violations. The K13 thumb and web
+still distorted within that wrist range. Compare each grip to its own
+GLB input before accepting it. K18 passes static contacts, but leaves
+a gap under the thumb and an almost edge-on nail. Check the grip and
+arm approach together from the side and through the player camera.
+F66 crosses at the palms on the revised source. F267 passes contacts,
+but its fit still needs review. Neither static assembly is in gameplay.
+Revisit the 68 prop crossings and crouch and sleeve strain once the grip
+fits each object. Compare the same outputs and costs before integration.
+
+The [survivor pose studio](../issues/h01-world-controls/README.md#survivor-pose-controls)
+is an isolated authoring trial. Preserving the old actions in the GLB
+also preserved large wrist angles. Review the axe miss and shovel dig
+against the new limits in both cameras before refitting any clips. Keep
+the current asset and runtime in place until the new movement has passed
+contact, visual and cost comparisons on the same inputs.
+
+The [fitted survivor source](../issues/h01-world-controls/README.md#fitted-survivor-source)
+opens with fitted hand shapes, the skeleton, a first-person camera,
+16 carried models and 133 clips. The [staged import](../reports/checks/20261229T082714471072Z/console.log)
+matched the [review](../reports/checks/20261229T083147798116Z/console.log). Use 60 Hz with immutable tracks retained.
+The [side-by-side motion](../issues/h01-world-controls/README.md#fitted-hands-and-material-impacts)
+compares material impacts, wrist and elbow bends, sleeves and hand
+finishes from both cameras. New item studies can read the [fitted grips](../authoring/lab_survivor/README.md#starting-a-new-weapon-grip). Shader details and the cost of
+importing the enlarged source still need review before migration.
+The [coverage audit](../authoring/lab_survivor/README.md#what-the-checkpoint-covers)
+records the sampled actions and remaining live inputs. The legacy construction
+mesh remains recoverable for the existing baker. The game still uses the
+packaged library. The publication checks above cover the shared source.
+Equipped runtime parity, transient allocation measurements and repeat cost
+comparisons remain open for the individual actions.
+
+The [wide grip pickaxe](../issues/h01-world-controls/README.md#wide-grip-pickaxe)
+trial uses the same spacing and slide timing in both views. The standalone
+preset compares it with Diagonal via F10. It retains damage and sound
+timing across eight strokes. Keep it opt-in pending player review, repeat
+profiling, allocation counts and resolution of the extra draws.
+
+The opt-in [diagonal pickaxe](../issues/h01-world-controls/README.md#diagonal-pickaxe)
+preserves the timed contact and sliding grip in both views. The player
+can compare it with the original using F10 in the study. Eight strokes
+passed. Await player review and repeat cost checks before promotion.
+Tick cycles, draw counts and peak memory rose. Temporary allocations
+remain unmeasured.
+
+The [two-handed shovel](../issues/h01-world-controls/README.md#two-handed-shovel)
+is a playtested lab-only checkpoint under a one-time tag exception.
+After the initial release correction, live testing exposed a second loss
+when steering onto soil during a thrust. The [local follow-up](../issues/h01-world-controls/README.md#soil-picked-up-mid-swing)
+completed all 18 loads in the expanded check. Tick cycles increased
+while completing four extra throws. Recheck live turns, held repeats
+and allocations before promotion.
+The lab fits the current shovel to a straight
+centreline, supports repeated digs on a resettable patch and tests a
+thrust against A. Keep the trial opt-in until live movement, off-centre
+hits, sustained use and visual review pass. Measure the extra CPU work,
+draw calls, allocation churn and GPU cost under matched load before
+promotion. Terrain excavation and normal world equipment are unchanged.
 
 The [two-handed axe](../issues/h01-world-controls/README.md#two-handed-axe)
 is an opt-in standalone yard trial. The player approved a one-time
-lab-only checkpoint and push on 2026-12-28. Investigate the reported
-left-hand distortion on both two-handed tools. Check wrist motion and
-the wrist-to-forearm transition during the lift, strike and recovery.
+lab-only checkpoint and push on 2026-12-28. A separate [supporting hand trial](../issues/h01-world-controls/README.md#two-handed-grips)
+reduces left wrist bend on the pickaxe and axe. The matched tool paths,
+feedback and stance checks passed. The fit costs more CPU time and GPU
+timing varied. The player approved a one-time lab-only exception for
+the grip checkpoint and tag push. Keep it opt-in pending further review
+of the miss and leading wrist, profiling and allocation measurements.
 Review live chopping, the view switch,
 moving targets, range limits and steep cuts. Check matched CPU and GPU
 cost, temporary allocations and real weapon clearance before wider use.
@@ -55,7 +175,13 @@ considering normal play. The world still uses its existing actions.
 
 [Shared melee reach](../issues/h01-world-controls/README.md#shared-melee-reach)
 applies in F1 to the four punch styles, palm shoves and six toolbelt
-attacks. World combat stays separate.
+attacks. Esc > Player offers the additional 24 cm for world combat
+during the current session. Digging and repairs retain their existing
+range. The new option starts off while performance remains mixed.
+Repeat on a quiet machine with matched hits, transient allocation
+tracking and world and co-op play before considering a default change.
+The next handling study is the two-handed pickaxe. Keep the hatchet
+one-handed and verify both grips and the separate digging action.
 
 [Zombie A vocals](../issues/h01-world-controls/README.md#zombie-a-vocals)
 are a local F5 option in the F1 yard. The normal world and its Stillwood
@@ -69,7 +195,7 @@ The [revision and fixed-aim replay](../issues/h01-world-controls/README.md#first
 restore the fitted resting pose and original reach. Playtest contact and
 recovery. Check the first exchange's retained memory and repeat matched
 CPU, GPU and allocation measurements before promotion.
-The pickaxe exception covers the lab dependencies only.
+The baseline exception below does not extend to these changes.
 
 The [one-handed hatchet](../issues/h01-world-controls/README.md#one-handed-hatchet)
 uses B Grounded in first person in that same lab. A miss carries through.
@@ -105,6 +231,20 @@ floor contact before extending the baseline beyond the yard. Uneven
 ground, saved damage, population and a switchable world addon still need
 separate navigation, gameplay, performance and activation verification.
 
+## Humanoid rig v1 — lab comparison
+
+The [57-bone survivor](HUMANOID_RIG.md) is a local F2 comparison.
+The [latest replay](../issues/h01-world-controls/README.md#forearms-and-swim-stroke)
+checks both ends of the fitted forearm and the revised swim stroke.
+Its third-person driver covers ground movement, jumps, traversal and
+upper-body actions. The [integration checks](../issues/h01-world-controls/README.md#independent-movement-and-actor-reuse)
+exercised the world player inside the isolated yard and up to 24 separate
+skinned actors. A single infected prototype can now use its own driver
+and appearance on this skeleton. This trial predates the separate
+Zombie A integration described above. Resolve tool and traversal cost variability, peak memory and
+first bind cost before promotion. Measure the live game, including AI,
+navigation, contact, visibility and level of detail, before a crowd rollout.
+
 ## 2026-12-21 - First-person view comparison
 
 The [survivor walking check](../issues/h01-world-controls/README.md#survivor-walking-in-terraforest)
@@ -132,11 +272,11 @@ The [paired hand review](../issues/h01-world-controls/README.md#paired-hand-revi
 restored both little pads to 12.43 mm in the isolated study. The user
 approved the [mirrored left hand and revised arm motion](../issues/h01-world-controls/README.md#left-hand-support)
 for the bucket and food comparison. At the sampled berry lift the wrist
-bend fell from 39.16 to 12.88 degrees. Keep this study opt-in while
-other gestures and normal gameplay remain unverified.
+bend fell from 39.16 to 12.88 degrees. The [activation checks](../issues/h01-world-controls/README.md#lab-addon-activation)
+cover the default lab grips in a temporary game world.
 
-The [player addon trial](PLAYER_VIEWS.md) keeps Original as the default.
-The lab toggle mounts the yard's H01 character, camera and standalone
+The earlier [player addon trial](PLAYER_VIEWS.md) used Original as its default.
+The lab toggle mounts the current survivor, paired hands, camera and standalone
 movement on the existing player body. Its course stays in the yard. The
 guide records local checks, timing evidence and remaining verification
 for travel, multiplayer handoff and exported installations.
@@ -203,24 +343,23 @@ the book. Empty-slot switches now keep the intended materials. Review
 the berry hold. The user approved the [bread thumb placement](../issues/h01-world-controls/README.md#bread-thumb-placement)
 in first person for an opt-in checkpoint.
 The [held item thumb review](../issues/h01-world-controls/README.md#held-item-thumb-review)
-carries that placement to the other open grips. The opt-in
-`--rest-grip --grip-fit` snapshot passed all 44 thumb checks, but both
-yard runs took more GPU time. It remains disabled by default.
-Repeat the 864-tick comparison at matched load, isolate startup memory and confirm
-the GPU cost of the restored materials before enabling the study.
+carries that placement to the other open grips. The earlier opt-in
+snapshot passed all 44 thumb checks, but both yard runs took more GPU time.
+The [lab addon activation](../issues/h01-world-controls/README.md#lab-addon-activation)
+comparison measures the same fitted content with automatic selection. Keep the
+earlier material cost question separate from the cost of loading the addon.
 
 The [world hand trial](../issues/h01-world-controls/README.md#world-hand-actions)
 connects the local study survivor to real tool use, harvests, placement,
 food, drink, reading and interactions. The yard can rehearse supplies.
 Compare the same tree species, damage, loot, wear and controls in both
-views. Original remains the normal choice. The trial requires the
-[local bake and switch](PLAYER_VIEWS.md#world-hand-actions). The local
+views. Original was the default during this study. The [lab switch](PLAYER_VIEWS.md#world-hand-actions)
+loads the packaged model and all available gestures. The local
 arms and tools use first-person depth protection. Swing paths are
 independent of walls and terrain in both views. Before promotion, repeat
 the measured work under matching streaming and GPU load, review first-person
 visibility, climbing and swimming in play, and check allocations and slow
-frames. A portable survivor bake and
-network action mapping are prerequisites for export and multiplayer tests.
+frames. Exported gameplay and multiplayer action mapping still need verification.
 Firearms belong to a future weapon addon. Keep the existing weapon path
 with Original.
 
@@ -274,15 +413,10 @@ normal play. The preview has no hit detection or damage.
 
 The [05B empty-hand pose](../issues/h01-world-controls/README.md#05b-empty-hands)
 with the rebuilt index and corrected thumb is the study survivor's
-default. Both standalone lab scenes prefer the study bake when present.
-The fitted hatchet keeps the relaxed left hand. The yard has one
-hand configuration. The world component can load that
-survivor locally with `-- --lab-study-survivor`. Ordinary worlds still
-use the installed model, whose hands have different vertex layouts.
-The [selection checks](../issues/h01-world-controls/README.md#study-survivor-defaults)
-cover the component and both yards. Resolve the higher rendered CPU
-times and first-fit cost, verify allocation counts, package compatible
-hand data and replay item switches in a real world before promotion.
+default. The fitted hatchet keeps the relaxed left hand. Both yards and
+ordinary worlds share the packaged survivor. The [selection checks](../issues/h01-world-controls/README.md#lab-addon-activation)
+cover the component, saved startup and switching in a temporary world.
+The earlier head-turn model remains a measurement control.
 
 The [upper torso gaze loop](../issues/h01-world-controls/README.md#upper-torso-gaze)
 shows the restored face in motion from three perspective angles. It stays
@@ -7050,6 +7184,73 @@ E2, even if unused; do not reapply old materials to any building for this reques
 Both earlier four-material sets are byte-identical to baseline `63337456` and
 remain selectable. Existing GPU texture/switching checks pass in
 `reports/checks/20261101T023833189351Z`; the material standard records this policy.
+
+The [28 December building review](../issues/city-buildings/README.md#current-catalog-review-2026-12-28)
+records user feedback across the six city and nine expansion buildings.
+Revisit architectural form and scale as well as the shared concrete.
+Keep the church stone’s close-up character and test its seams and repetition.
+Compare each proposal with the current views before individual approval,
+then verify the populated site and measured cost before changing defaults.
+For [05 Research centre](../issues/city-buildings/README.md#05-research-centre--concept-b-selected)
+the user selected concept B, a modern pharmaceutical facility, and encouraged
+replacing weak assets across the shared palette. The user requires
+[native construction prototypes](../issues/city-buildings/modern-palette.md#standard-for-the-wider-building-overhaul).
+The [material additions](../issues/city-buildings/README.md#independent-material-additions)
+follow the user's request to expand the TerraForest family with distinct
+materials, without blending old textures. The native travertine trial
+changes one layer. Review its repeating bands and resolve the reception
+and hinge timings before integration. Ceramic and rubber still need
+native room checks if selected. All three remain review assets.
+The [B6 trial](../issues/city-buildings/README.md#pharmaceutical-reception-b6)
+restores the selected pharmaceutical design. Use existing TerraForest
+materials as a reference for visible surface detail. Brick was an
+assistant suggestion and has no approval for this lobby. Keep B6 in review
+pending visual review of tile joints, stair contrast, door stripe and
+material wear. Resolve the isolated GPU timing increase and compare
+capture overhead, allocations and populated travel before integration.
+The [B5 finish comparison](../issues/city-buildings/README.md#native-finishes-b5)
+shows installed block textures, B4 and B5 from four matched views. All
+five checks restored the same native structure. The user prefers the
+existing finishes for their detail and TerraForest character. Keep B5
+in review. Compare any revision with existing textures in the same views,
+checking brick edges, aggregate, panel seams and stair visibility in shadow.
+Per-building selection, allocation measurements and investigation of
+archive CPU and setup costs remain open.
+Keep B1–B3 as historical art references. The [B4 reception](../issues/city-buildings/README.md#native-reception-b4)
+uses native cells and registered objects with shared textures. It passes
+isolated placement, recipe compilation, block and shelf removal, hinge
+and snapshot checks. The player-facing catalog remains unchanged. Await
+visual review of the stairs, material repeats and furniture. Preserve
+the full entrance and service passage as outstanding scope. Keep B4 in review
+pending investigation of the long stock hinge call,
+allocation and travel measurements, material selection compatible with
+other buildings, normal object activation, container use and populated
+site traversal, damage, support loss and save restoration evidence.
+
+The separate [Town & Yard source pack](../issues/building-expansion/town_and_yard/README.md)
+has [seven visual approvals](../reviews/block_materials/town_and_yard/approval.json)
+from the [building gallery](../issues/building-expansion/town_and_yard/BUILDINGS.md).
+The user rejected 05 bottle-green tile and its shopfront application.
+Keep the original aged brick. Retain all eight comparison sources as evidence.
+The [local block integration and costs](../issues/building-expansion/town_and_yard/INTEGRATION.md)
+cover the seven prebuilt 512 px finishes, independent selection, original
+layer and snapshot identity, mixed persistence, structural cost and damage.
+Debug and release contracts passed. No automatic world or building assignment.
+Before promotion, measure transient allocations, first publication, GPU time,
+streaming and damage/restore on a matched populated-world traversal. The small
+in-memory test has variable GPU timing and no full-world performance verdict.
+
+The [isolated block capacity trial](../issues/building-expansion/block_capacity/README.md)
+extends the native word, chunk, edit and mesh paths in a separate debug fixture.
+It preserves the installed pair. The two rendered comparisons agree on all nine
+catalogue shells and exercise 200 simultaneous diagnostic layers. The three
+new profiles are unapproved. The user rejected both in-memory fieldstone
+cottage views (IDs 8 and 199). Preserve the authored cottage. Keep this
+experiment out of play. See the [historical build constraints](../tools/block_capacity/README.md#compatibility-with-the-installed-runtime).
+Before any integration, validate complete pack bindings and missing assets,
+authoring and map semantics, interactions, real building application and visual
+review. Measure expanded chunk and texture costs, release builds, populated
+travel, saves and restoration with equivalent work. No player saves were used.
 
 The [Places library](../addons/addon_places/README.md) groups 55 records
 in nine collections. The [workshop checks](../issues/places-library/README.md)
