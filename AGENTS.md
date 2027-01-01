@@ -8,12 +8,17 @@ through its normal entry point without asking again. Handle performance
 as part of the work. Keep routine measurements brief in updates unless
 they affect delivery. Respect explicit limits and required approvals.
 
-Check recent commits, staged, unstaged and untracked work, the active
-implementation and any existing issue or trial. Verify what already works
-and finish the gaps in place. Resume partial work from the current files,
-even if an older plan describes a different state. Recheck overlapping edits
-before writing and committing. Coordinate conflicts while continuing
-independent work. Never reset, stash, overwrite or commit unrelated changes.
+Check recent commits, staged, unstaged and untracked work, live callers
+and prior trials to find overlap and protect work in progress. Choose the
+design from the current request and verified requirements. Reuse code only
+where it fits. Implement afresh when requested or when extending old code
+would carry forward stale assumptions, defects or unnecessary dependencies.
+
+Keep valuable prior work recoverable without making the new implementation
+depend on it. Preserve required behavior, stable IDs and saved choices.
+Recheck overlapping edits before writing and committing. Coordinate conflicts
+while continuing independent work. Never reset, stash, overwrite or commit
+unrelated changes.
 
 Ask once, only for a consequential decision you cannot safely resolve,
 such as incompatible requirements or unavoidable loss of work. Explain the

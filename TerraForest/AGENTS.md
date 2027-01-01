@@ -2,19 +2,23 @@
 
 ## Feature requests
 
-Implement a clear request through the existing game or tool entry point.
+Deliver a clear request through the appropriate game or tool entry point.
 Handle routine edits, integration, testing and performance checks without
 asking for confirmation. Respect explicit limits and required approvals.
 Raise only a concrete decision you cannot safely resolve, such as a choice
 between incompatible behaviors. Continue independent work in the meantime.
 
-Trace the live caller to its implementation. Check recent commits, staged,
-unstaged and untracked work and any existing issue or trial. If the feature
-already works, verify it and skip the rewrite. Otherwise extend the current
-implementation and update its existing record. Avoid duplicate providers,
-switches and tracking entries. Preserve required fallbacks and saved choices.
-If inputs change during the task, reread them, reconcile the edits and
-rerun affected checks. Leave unrelated work intact.
+Trace live callers and inspect recent commits, local changes and prior trials
+for overlap. Evaluate existing code against the request before reusing it.
+Build a fresh implementation when requested or when the old design would
+carry forward defects or obsolete assumptions. Keep prior work recoverable
+and isolate any required legacy compatibility from the new logic.
+
+For a replacement, verify the new path and switch callers so each action
+has one active owner. Check for duplicate registrations and stale bindings.
+Preserve stable IDs, saved choices and explicit fallbacks. Update the existing
+issue or contract. If inputs change, reconcile edits and rerun affected
+checks. Leave unrelated work intact.
 
 ## Deprecations
 
