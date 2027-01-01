@@ -1,5 +1,275 @@
 # Zombie A in the world
 
+## Knockdown on a second heavy hit, 1 January 2027
+
+This updates the repeat-hit rule below. A heavy, cutting or firearm hit
+during an active recovery step can put a surviving Zombie A on the
+ground. The step must have advanced at least one physics tick. Multiple
+contacts on that first tick cannot cause an immediate collapse. A light
+hit, suppressed reaction or a hit after the step deals its normal damage
+without knocking the resident down. The cooldown still governs the
+first stagger. Aim for two torso hits with a PX9 to try it in play.
+
+The second impact interrupts the step and adds directional recoil to
+the opening of the existing fall to hands and knees. The resident
+settles low at 0.89 s. At 1.38 s it tries to stand. If the standing
+capsule is blocked, it waits low and checks again about every 0.12 s.
+The rise uses the same poses with a separate clock, an arm brace, a
+weight shift and a leading boot plant. At 2.68 s with clear headroom,
+the normal controller can blend into pursuit or a limp. Attacks stay
+locked for another 0.23 s and stagger for at least 0.8 s.
+
+Further hits still damage the body. They cannot restart the recovery.
+Lethal damage and loss of standing legs take priority. Knockdown alone
+never records a leg injury or enables crawl attacks. Suspending the
+resident pauses the sequence. No new saved fields, assets or variant.
+The host sends the fall or rise cursor in two unused bytes of the
+same 69-byte resident entry. Guests follow that clip and the host
+transform. As with the stumble, the procedural limb and recoil offsets
+run on the combat actor only. Explicit R4 keeps its previous behavior.
+
+### Verification and cost
+
+Run `py -3 -B tools/check_experience.py --run --id player.zombie_combat`
+to exercise the commitment fixture. It covers the step cutoff, repeat
+damage, suspension, guest playback, blocked standing clearance, return
+to both gaits, leg collapse and death. Full physical multiplayer and
+impaired recovery acceptance are separate from this local replay.
+
+For the paired comparison against `98c213a2`, use the flat 60 Hz
+shambler setup below with Godot 4.7.2, seed 417 and 278 ticks. Apply
+5 torso damage at tick 36 and again at tick 44 or 64. Alternate center
+and offset hits at 1.36 and 1.0 m and cycle the four directions below.
+Use light melee at tick 44 for the control. Swap sides and interleave
+the two residents. Drop the warm-up pair from each 25-pair batch.
+
+Two identical baselines differed by -0.31% and +0.06% in mean actor
+time across the two timings (paired median absolute deviation about
+1%). Mean milliseconds for both hit calls and actor ticks 44 through
+235, then the entire 278-tick encounter including host updates, were
+
+| Follow-up | Actor before / after | Whole before / after |
+| --- | ---: | ---: |
+| Heavy at tick 44 | 28.324 / 18.069 | 56.994 / 47.373 |
+| Heavy at tick 64 | 30.517 / 17.587 | 60.822 / 48.832 |
+| Light at tick 44 | 27.885 / 27.924 | 57.647 / 57.855 |
+
+Each side ran 20,016 measured ticks and 144 hits. Downed residents
+spend fewer ticks in pursuit. These are different outcomes, so this
+does not measure a navigation speedup. The control was within noise.
+Process CPU for each complete candidate pair batch including warm-up
+was 4.98, 5.19 and 5.64 s. Godot static memory peaked at 166.15 MiB.
+Net live changes per paired batch were +14,856 B and two objects at
+first use, then +3,200 B and zero objects each. These are retained
+counts, not allocation totals. This was headless CPU work. No new
+render passes, materials or geometry. Check motion separately in an
+isolated render.
+
+For guest playback, alternate 24 pairs of 128 snapshot, receive and
+present calls at 60 Hz per pose after warm-up. Two original drivers
+differed by 3.18%, -4.81% and -5.46% in mean time. Original versus
+candidate means per cycle were 45.39 / 39.28 microseconds prone,
+40.19 / 39.46 rising and 39.09 / 37.83 walking. The same 70-byte
+single-resident packet was used throughout. The three paired batches
+used 0.250, 0.234 and 0.250 s of process CPU, with zero net new live
+objects per batch, 1,180 to 1,252 B retained and a 186.80 MiB peak.
+The guest now holds and reverses the clip at the host's cursor.
+
+## Directional recovery steps, 1 January 2027
+
+For a surviving, standing Zombie A, the first accepted heavy stagger can
+take a step. Keep the existing heavy, cutting and firearm categories,
+the animation and reaction switches, and the 1.8 s stagger cooldown.
+A second blow can still twist the pose and deal damage. It cannot reset
+the footfalls. A lethal hit, leg collapse, sleeper or traversal keeps
+its own transition. A nearly vertical impulse has no horizontal step.
+
+Project the contact onto the posed spine and measure its distance
+across the incoming line of force. A high, centered torso or head hit
+on two sound legs can carry through for two steps (24 + 18 cm over a
+0.60 s stagger). Low, limb, steep or glancing hits use the first step
+and settle for the length of the existing 0.56 s hit clip. A lateral shove leads with the outward boot. A
+front or rear blow moves the trailing boot first. A blocked step loses
+its remaining travel. The navigator guards each moving tick and the
+shared body slides once, without voluntary stair assistance. The
+ordinary controller resumes pursuit, limping or attacking as appropriate.
+
+After the short entry blend, the shared impact and leg solvers drive
+the held hit pose. They plant one boot, lift the other and transfer
+weight across the pelvis. A 125 ms blend returns the
+legs to animation control. Stumble travel never winds the walk cycle.
+The host owns the displacement. Remote display rigs still receive the
+host transform and hit/walk clips, without the local procedural foot
+or recoil offsets. No new asset, save field or network message.
+
+### Reproduction and cost
+
+Run `py -3 -B tools/check_experience.py --run --id player.zombie_combat`.
+The commitment fixture covers both lateral directions, centered and
+glancing blows, a wounded leg, a second heavy hit, a suppressed hit,
+a vertical impulse, a wall and a ledge. For a cost replay against
+`df370a92` use Godot 4.7.2 at 60 Hz with seed 417, a single shambler on
+a flat floor and a forced target 9 m ahead. At tick 36 of 150 apply
+5 damage to the torso from -Z, -X, +X and normalized (0.63, 0, -0.77).
+Use relative points (x, 1.36, 0.10) with x alternating 0 and 0.22 m.
+Repeat at y = 1 m for the low hit. Swap execution order after each pair.
+Time hit dispatch, the next 50 actor ticks, and full host and actor work.
+
+The original advanced another 19.6 cm through a frontal hit. Solving
+the feet over continuous travel raised median actor response cost by
+27.5% in four-encounter batches. Holding the underlying hit pose after
+170 ms and disabling stair assistance narrowed that to 10.8%. Both
+versions were rejected. A shorter entry and two bounded transfers
+brought the two-step response back within noise. In 64 warm high-hit
+pairs the original and new responses averaged 7.33 and 7.13 ms. This
+uses 30 guarded ticks versus 23 in the 50-tick window. Dispatch rose
+from 109 to 122 microseconds and animation work fell from 2.20 to
+1.37 ms. Process CPU was 7.86 and 7.84 s over 4.99 and 4.96 s of
+wall time. The shared process peaked at 166.7 MiB with zero net live
+object growth. Median tracked growth was 64 bytes per encounter. One
+candidate encounter grew by 231,520 bytes without a new peak.
+
+A separate single-step run had a long outlier (85.7 ms in the response
+window). To control for timing drift, replay two independent encounters
+6 m either side of the origin in the same process, alternating update
+order every physics tick. Swap positions and first update between
+trials. With the internal profiler disabled, time each resident tick,
+dispatch and world update separately. The 0.45 s version still cost
+5.3% more over 48 paired single-step responses. Skipping only the last few solves
+did not fix this. The final version plants through the hit clip, skips
+the redundant leg solves during the planted interval and releases
+into the next gait. No changes to the light-hit clock or cooldown.
+
+In 24 unchanged pairs per height the median absolute deviation of
+response differences was 1.8 to 1.9 percentage points. For 64 pairs
+per condition on the final controller, mean response times in ms were
+7.41 vs 6.92 for low hits, 7.77 vs 7.62 for high hits and 9.13 vs 9.19
+for light hits. Full host and resident times were 34.75 vs 34.31,
+36.19 vs 36.12 and 37.36 vs 37.44 respectively. The old stagger
+occupied 27 ticks, the new ones 33 and 35. The extra settling time
+reduces the number of pursuit ticks. Light hits occupied zero stagger
+ticks and gave identical endpoints. The interleaved process peaked at
+165.3 MiB. Treat sub-percent differences as noise. This measures
+simulation on a flat fixture. The rendered review uses the same rig
+and draw surfaces. It does not measure GPU cost or qualify an export.
+
+## Stronger light hits during a swing, 1 January 2027
+
+Zombie A scales light hits to 8 units per unit impulse, up from 7.
+At full extension a strike now retains 64% of the torso reaction and
+57% of the arm response, up from 48% and 39%. The underlying attack
+clock, reach, injury conditions and stagger thresholds are unchanged.
+Severe impacts and disabled limbs can still interrupt an attack.
+
+For the comparison against `28a818f2`, replay both hooks at 60 Hz with
+seed 417. Use distances 0.68, 0.85, 0.96 and 1.02 m, light hits after
+15, 34, 43 and 51 ticks and 11 combinations of body part and angle.
+Across the 352 cases each hook made one contact on tick 50 and ended
+on tick 103. Six ticks after a blow on tick 43, mean torso deflection
+for three chest strikes increased from 5.1 to 7.7 degrees. The matching
+forearm hits moved the striking upper arm by 8.6 instead of 5.1 degrees.
+
+The unmodified 352-hook runs differed by 3.54% during the response and
+3.25% over the full swing. Long batches showed timing drift (7.6% in
+the first comparison, 1.2% with shorter batches). To control for drift,
+alternate the two residents after each individual swing and reverse
+order and positions across passes. Seven warm pairs per case measured
+2,464 swings and 261,184 physics ticks per version. Hit handling plus
+28 active ticks averaged 1.478 vs 1.489 ms per swing. The paired changes
+ranged from -1.16% to +2.20%, within the unchanged spread. Full swing
+times averaged 5.158 vs 5.189 ms. The shorter batches sampled 6.44 vs
+6.55 s of process CPU for 1,408 hooks each and identical 39,944-byte
+tracked growth per batch. The paired process peaked at 162.1 MiB with
+zero net live object growth after warmup. These are simulation timings
+on Godot 4.7.2. No rendering, asset or network changes were required.
+
+## Directional hit reactions, 1 January 2027
+
+One impact driver reads the real contact point and the incoming direction
+in the current skeleton's coordinates. The spine sets the height and
+centerline for a blow, even when the resident is leaning. A chest hit
+turns the ribs toward the impulse. A low hit folds the waist. The head
+responds quickly to a direct blow and follows a body hit with a delay.
+An arm hit deflects the struck segments. The knee turns about the current
+hip-to-ankle line with a matching correction at the ankle to preserve
+the boot position and orientation.
+
+The layer settles over 0.46 s and carries any remaining deflection into
+the next blow for 0.16 s. During a strike the shoulders resist some of
+the force near contact. Evaluate the layer once after sampling the clip
+and before testing the hand or mouth. Damage still comes from the
+existing hit test. Staggers, disabled limbs, collapse, ragdolls and
+explicit reaction suppression keep their existing rules. The host owns
+the additive pose. Remote clients still receive the ordinary clip and
+action time without the per-joint offsets.
+
+The commitment fixture tests mirrored hits, a turned resident, limb
+isolation, unchanged boot transforms, return to gait and a forearm hit
+six ticks before contact. The rendered check uses the standard resident.
+In the local 60 Hz replay on Godot 4.7.2, 13 contacts on each of the
+alert walk and right hook were repeated 24 times per pass. Four passes
+per implementation alternated the previous driver from `f45e7edf` and
+the current one on the same rig. Both ran 2,496 hits and 114,816 sampled
+frames. The mean time spent starting and applying each reaction went
+from 194 to 177 microseconds. The shorter tail ends in 28 ticks instead
+of 44. Both had zero net live object growth and shared a 164 MiB peak.
+The full sampling loop averaged 1.16 and 1.13 ms per hit respectively.
+Timings include variation between runs and exclude rendering.
+
+## Standard pursuit and hit response, 1 January 2027
+
+Worlds, Dev Spawner, population streaming and practice use the same
+`zombie_a.gd` resident. One world host supplies the recipient, sighting and
+native route. Fresh, awake placements face the nearest recipient with the
+shambler profile. Persistent residents keep the encounter descriptor, yaw,
+injuries and style from their records. Explicit R4 remains available.
+
+- The shared pressure driver applies the encounter speed to an alert
+  standing chase. Only confirmed sightings can shorten a valid route.
+  Clearance across the approach keeps low obstacles relevant. The
+  native step guard and character mover still own actual travel.
+- A healthy standing hook can **start** at 1.15 m. The first 0.46 s of the
+  swing can move the body up to 0.53 m along its initial heading. The
+  **contact** test remains 1.03 m with the original hand, arc, wall and
+  limb checks. The step cannot home in on a dodge. Explicit previews,
+  compromised legs, crawling and door attacks get no extra step.
+- Light hits add a local torso, head or arm reaction over the live pose.
+  Another blow carries the remaining offset for up to 0.16 s. Severe
+  hits still interrupt when the injury rules permit a stagger. The normal
+  animation transition blends into the standing hit clip. New damage,
+  hit timing and movement stay with the host. A replica does not run
+  local attack logic.
+
+Tune approach and step limits in `infected/pressure.gd`, the additive pose
+in `infected/impact.gd`, and world collision and action integration in the
+resident. Keep spawners, playtest controls and display rigs free of alternate
+AI implementations. After tuning, run `py -3 -B tools/check_zombie_a.py sync`
+and `py -3 -B tools/check_experience.py --run --id player.zombie_combat`.
+The commitment fixture checks an early swing, short and long retreats,
+overlapping blows, interrupted strikes, a denied guest spawn and remote
+playback. Confirm the visual feel by crossing a group and applying two
+quick body blows followed by a heavy hit.
+
+### Group replay
+
+On the same Godot 4.7.2 process, compare the resident and host from
+`259ca090` with the standard controller using the same rig, native movers,
+shared base and floor. Seed 417, fixed 60 Hz, six standing shamblers.
+Alternate the order twice in each direction across still, retreat, staggered
+arrival, circle, crossing, burst, chute, line, zigzag and a closed wall.
+Each side completed 80,100 resident ticks. The old controller was in
+attack for 3,068 of those ticks and the new one for 21,841. The closed
+wall allowed no hits. Continuous retreat escaped in both versions.
+
+Host plus actor timing averaged 197.92 and 198.14 microseconds per
+resident tick respectively. The two halves measured 206.56 vs 203.47
+and 189.29 vs 192.80. Whole-process CPU samples summed to 29.47 vs
+29.11 s. Treat that as similar cost within replay variation. The median
+live object change was 460 vs 461 and tracked memory rose by about
+8.6 KiB per group. The shared process peaked at 164.3 MiB. One reusable
+ray query now serves the entire roster. The headless replay measured
+simulation only. Rendering and standalone export costs remain unmeasured.
+
 ## Combined character checkpoint, 31 December 2026
 
 After the Survivor migration, the generator still expected a literal

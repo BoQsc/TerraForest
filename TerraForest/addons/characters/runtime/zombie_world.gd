@@ -7,6 +7,7 @@ const RAGDOLL_LAYER := 1 << 18
 const LIMIT := 6
 const ENCOUNTER_LIMIT := 16
 var residency_limit := LIMIT
+var _spawn_serial:=0
 const RETIRE_RADIUS := 96.0
 var population: RefCounted
 var population_enabled := true
@@ -44,6 +45,9 @@ var navigator: Node3D
 var navigation_status: Dictionary={}
 var _obstacles: Dictionary={}
 var _obstacle_clock: Dictionary={}
+# Perception, attack visibility and approach all query the same world mask
+# synchronously. Share the recipient exclusions and the query across the roster.
+var _sight_ray:=PhysicsRayQueryParameters3D.create(Vector3.ZERO,Vector3.ZERO,7)
 var _navigation_exclusions: Array[RID]=[]
 var residents: Array = []
 var _corpse_age: Dictionary = {}
@@ -204,22 +208,23 @@ func _update_navigation(delta: float, available: bool) -> void:
 	# Refresh only when the recipient body changes: assignment invalidates routes.
 	if excluded!=_navigation_exclusions:
 		navigator.set_exclusions(excluded);_navigation_exclusions=excluded
+		_sight_ray.exclude=excluded
 	# Fair bounded service: a low update rate or a crowded station must not let
 	# the first residents consume every probe forever.
 	var probes:Dictionary={}
-	for zombie:CharacterBody3D in residents:
+	for zombie:Zombie in residents:
 		if available and zombie.alive and zombie.process_mode!=Node.PROCESS_MODE_DISABLED:
 			var id:int=zombie.get_instance_id();_sense_clock[id]=float(_sense_clock.get(id,0.0))-delta
 	var count:=residents.size()
 	for offset in count:
 		var index:=(_sense_cursor+offset)%count
-		var zombie:CharacterBody3D=residents[index];var id:int=zombie.get_instance_id()
+		var zombie:Zombie=residents[index];var id:int=zombie.get_instance_id()
 		if not available or not zombie.alive or zombie.process_mode==Node.PROCESS_MODE_DISABLED or float(_sense_clock.get(id,0.0))>0:continue
 		probes[id]=true;_sense_clock[id]=.1
 		if probes.size()==2:_sense_cursor=(index+1)%count;break
 	var sight_budget:=2
-	for zombie in residents:
-		var recipient:=nearest_recipient(zombie.global_position)
+	for zombie:Zombie in residents:
+		var recipient:=target if session_targets.is_empty() else nearest_recipient(zombie.global_position)
 		if not session_targets.is_empty() and recipient.get_parent() is CharacterBody3D:
 			noise_speed=recipient.get_parent().velocity.length()
 		var id:int=zombie.get_instance_id()
@@ -239,7 +244,8 @@ func _update_navigation(delta: float, available: bool) -> void:
 							eye=head.get_center()
 						var player_eye:Vector3=recipient.global_position+Vector3.UP*1.1
 						var sight_bounds:=AABB(eye,Vector3.ZERO).expand(player_eye).grow(0.1)
-						seen=readiness.is_valid() and bool(readiness.call(sight_bounds)) and get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eye,player_eye,7,excluded)).is_empty()
+						_sight_ray.from=eye;_sight_ray.to=player_eye
+						seen=readiness.is_valid() and bool(readiness.call(sight_bounds)) and get_world_3d().direct_space_state.intersect_ray(_sight_ray).is_empty()
 					awareness.observe(id,recipient.global_position,seen,zombie.global_position.distance_to(recipient.global_position))
 					if not seen and noise_speed>1.0:awareness.hear(id,zombie.global_position,recipient.global_position,12.0 if noise_speed>6.0 else 8.0 if noise_speed>3.0 else 3.0)
 			intent=awareness.advance(id,zombie.global_position,minf(delta,0.1),active,navigator.state(id))
@@ -259,9 +265,9 @@ func _update_navigation(delta: float, available: bool) -> void:
 						if destination.is_finite():break
 				awareness.accept_roam(id,destination)
 				intent=awareness.status(id)
-		if active and zombie.sleeper_active() and intent.state=="sleeping" and zombie.sleeper.phase!="sleeping":
+		if active and intent.state=="sleeping" and zombie.sleeper_active() and zombie.sleeper.phase!="sleeping":
 			awareness.provoke(id,zombie.global_position);intent=awareness.status(id)
-		if active and zombie.sleeper_active() and intent.state=="waking":
+		if active and intent.state=="waking" and zombie.sleeper_active():
 			zombie.sleeper.wake_speed=float(intent.wake_speed)
 			zombie.sleeper.wake()
 			if zombie.sleeper.phase=="ready" and intent.wake_ready and awareness.finish_waking(id):
@@ -271,7 +277,7 @@ func _update_navigation(delta: float, available: bool) -> void:
 			_alarm_clock[id]=4.
 			# Only an actual sighting broadcasts a local clue; listeners cannot
 			# propagate an alarm by hearing it, or reveal a hidden player's motion.
-			for peer:CharacterBody3D in residents:
+			for peer:Zombie in residents:
 				if peer!=zombie and peer.alive and peer.process_mode!=Node.PROCESS_MODE_DISABLED:awareness.hear(peer.get_instance_id(),peer.global_position,zombie.global_position,8.)
 		awareness_status[id]=intent
 		if intent.has("chase_speed_multiplier"):zombie.chase_speed_multiplier=float(intent.chase_speed_multiplier)
@@ -287,11 +293,21 @@ func _update_navigation(delta: float, available: bool) -> void:
 			obstacle=obstacle_provider.call(zombie)
 			if obstacle!=null:_obstacles[id]=obstacle
 		zombie.set_behavior_target(obstacle if is_instance_valid(obstacle) else (recipient if intent.combat else null))
+		if zombie is Styles.Current:
+			# Only a confirmed player sighting may shorten a valid route.
+			zombie.seen_goal=Vector3.INF
+			if active and not is_instance_valid(obstacle) and intent.get("visible",false):
+				if intent.state=="chase":zombie.seen_goal=intent.goal
+				elif intent.state=="reposition" and zombie.strike_pause>0.:
+					# A stationary strike was not a path failure. End the incidental
+					# sidestep on the next awareness tick without inventing a sighting.
+					awareness.accept_roam(id,zombie.global_position)
 		zombie.navigation_attack_clear=false
 		if active and is_instance_valid(zombie.target) and zombie.global_position.distance_to(zombie.target.global_position)<1.6:
 			var start:Vector3=zombie.global_position+Vector3.UP*1.1
 			var end:Vector3=zombie.target.global_position+Vector3.UP*1.1
-			var hit:Dictionary=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(start,end,7,excluded))
+			_sight_ray.from=start;_sight_ray.to=end
+			var hit:Dictionary=get_world_3d().direct_space_state.intersect_ray(_sight_ray)
 			zombie.navigation_attack_clear=(hit.is_empty() or (is_instance_valid(obstacle) and hit.get("collider")==obstacle.surface)) and absf(zombie.target.global_position.y-zombie.global_position.y)<=0.5
 		var goal:Vector3=obstacle.approach_point if is_instance_valid(obstacle) else intent.goal
 		var combat_target:=is_instance_valid(zombie.target)
@@ -309,7 +325,7 @@ func _update_navigation(delta: float, available: bool) -> void:
 		measured_begin=Time.get_ticks_usec()
 	navigation_status["perception_probes"]=2-sight_budget
 	navigation_status["perception_probe_limit"]=2
-	for zombie in residents:
+	for zombie:Zombie in residents:
 		var id:int=zombie.get_instance_id()
 		zombie.navigation_target=navigator.steering_target(id)
 		# Within melee range the source controller may approach its contact
@@ -490,6 +506,10 @@ func supported_resident_point(point:Vector3,standing:bool)->Vector3:
 func make_resident(identity:int,legacy:=false,corpse:=false,mask:=0)->CharacterBody3D:
 	if identity>0 and population!=null:legacy=population.styles.legacy(identity)
 	var actor:CharacterBody3D=Styles.provider(legacy).new(corpse,mask)
+	if not legacy and not corpse:
+		actor.approach_ray=_sight_ray
+		actor.movement_seed=417+(identity if identity>0 else _spawn_serial)
+		if identity==0:_spawn_serial+=1
 	actor.geometry_template=legacy_geometry if legacy else geometry_template
 	return actor
 
@@ -525,6 +545,7 @@ func spawn_at(point: Vector3,restoring_sleep:bool=false,authored:bool=false,pers
 	var excluded:=_recipient_exclusions()
 	if excluded!=_navigation_exclusions:
 		navigator.set_exclusions(excluded);_navigation_exclusions=excluded
+		_sight_ray.exclude=excluded
 	add_child(zombie)
 	# _ready finished synchronous configuration. Live actors own their
 	# individual state, and never prolong the population's loading batch.
@@ -532,6 +553,14 @@ func spawn_at(point: Vector3,restoring_sleep:bool=false,authored:bool=false,pers
 	if profiling_enabled:update_phase_us["admission attach"]=Time.get_ticks_usec()-measured_begin;measured_begin=Time.get_ticks_usec()
 	if deferred:return zombie
 	if not finish_spawn(zombie,persistent_id,world_seed):zombie.queue_free();return null
+	# Fresh placements use the standard profile and face the nearest recipient.
+	# Loaded residents have their own stored yaw and encounter descriptor.
+	if authored and persistent_id==0 and not restoring_sleep and zombie is Styles.Current:
+		var toward:Vector3=nearest_recipient(supported).global_position-zombie.global_position
+		zombie.rotation.y=atan2(toward.x,toward.z)
+		if not configure_encounter(zombie,{"profile":"shambler"}):
+			_retire(residents.find(zombie))
+			return null
 	return zombie
 
 

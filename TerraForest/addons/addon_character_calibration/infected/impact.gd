@@ -12,16 +12,35 @@ var elapsed := 1.
 var count := 0
 var _turn := Vector3.ZERO
 var _snap := Vector3.ZERO
-var _arm := -1
-var _joint_turn := Vector3.ZERO
+var _head_hit := false
+var _arm_turns:Dictionary = {}
+var _knees := Vector2.ZERO
+var _pose_knees := Vector2.ZERO
+var _carry_knees := Vector2.ZERO
 var _aim := Vector3.ZERO
 var _sweep := Vector3.ZERO
 var _close_punch := false
+# Keep the residual local pose, never an old skeleton transform. Repeated
+# blows can overlap without replacing the walk, strike or limb injury pose.
+const HANDOFF := .16
+const DURATION := .46
+var _carry_turn:=Vector3.ZERO
+var _carry_snap:=Vector3.ZERO
+var _pose_turn:=Vector3.ZERO
+var _pose_snap:=Vector3.ZERO
+var _arms:Dictionary={}
+var _carry_arms:Dictionary={}
 
 func reset() -> void:
 	on_body = false
 	elapsed = 1.
 	count = 0
+	_arms.clear()
+	_arm_turns.clear()
+	_carry_arms.clear()
+	_pose_knees = Vector2.ZERO
+	_pose_turn=Vector3.ZERO
+	_pose_snap=Vector3.ZERO
 	bone = -1
 	_aim = Vector3.ZERO
 	_sweep = Vector3.ZERO
@@ -51,6 +70,16 @@ func strike(player:CharacterBody3D,aim:Vector3,axe:bool) -> Vector3:
 func begin(body:CharacterBody3D,id:int,where:Vector3,force:Vector3) -> void:
 	on_body = false
 	_close_punch = false
+	_head_hit = false
+	var overlap := elapsed < DURATION
+	_carry_turn = _pose_turn if overlap else Vector3.ZERO
+	_carry_snap = _pose_snap if overlap else Vector3.ZERO
+	_carry_knees = _pose_knees if overlap else Vector2.ZERO
+	_carry_arms.clear()
+	if overlap:
+		for joint in _arms: _carry_arms[joint] = _arms[joint]
+	_knees = Vector2.ZERO
+	_arm_turns.clear()
 	bone = id
 	point = where
 	impulse = force
@@ -61,28 +90,61 @@ func begin(body:CharacterBody3D,id:int,where:Vector3,force:Vector3) -> void:
 	var j:Dictionary = motion.joints
 	var local := rig.global_transform.affine_inverse()
 	var hit := local*point
-	var push := local.basis*impulse
-	lever = hit-rig.get_bone_global_pose(j.Pelvis).origin
-	var head:bool = bone==j.Head
-	var low:bool = bone==j.Pelvis
-	_arm = -1
-	for l in motion.legs:
-		if id==l.hip or id==l.knee or id==l.ankle: low = true
-		if id==l.upper or id==l.elbow or id==l.hand:
-			_arm = l.upper if id==l.upper else l.elbow
-			var base := rig.get_bone_global_pose(_arm).origin
-			_joint_turn = ((hit-base).cross(push)*.091).limit_length(.69)
-	var wrench := lever.cross(push)
-	_turn = (wrench*Vector3(.022,.056,.026)).limit_length(.68)
-	if low: _turn = (_turn*.68+Vector3(-.14,0.,signf(lever.x)*.14)).limit_length(.49)
-	_snap = Vector3.UP.cross(push)*(.026 if head else .006)
-	if head:
-		_snap += (hit-rig.get_bone_global_pose(j.Neck).origin).cross(push)*.043
-	_snap = _snap.limit_length(.72)
-	if motion.resistant:
-		_turn = (_turn*.39).limit_length(.21)
-		_snap = (_snap*.31).limit_length(.18)
-		_joint_turn *= .51
+	var push := (local.basis*impulse).limit_length(30.)
+	var pelvis := rig.get_bone_global_pose(j.Pelvis).origin
+	var spine := rig.get_bone_global_pose(j.Chest).origin-pelvis
+	lever = hit-pelvis
+	# Measure height along the posed spine. A hunched back by itself
+	# shouldn't turn a centered blow into a hit on one side of the ribs.
+	var up := spine.normalized()
+	var height := lever.dot(up)
+	var offset := lever-up*height
+	var twist := offset.cross(push).dot(up)
+	var bend := up.cross(push)
+	var drive := .84 if motion.resistant else 1.
+	_head_hit = id==j.Head
+	if _head_hit:
+		var neck := rig.get_bone_global_pose(j.Neck).origin
+		_snap = bend*.016+(hit-neck).cross(push)*.062+Vector3.RIGHT*push.dot(up)*.009
+		_turn = bend*.006+up*twist*.022
+	else:
+		# Low blows fold the waist. Chest hits carry the shoulders back.
+		var high := smoothstep(.08,.33,height)
+		_turn = bend*lerpf(-.009,.014,high)+up*twist*.088
+		_turn += offset.cross(up*push.dot(up))*.056
+		_snap = bend*.004
+		for l in motion.legs:
+			if id==l.upper or id==l.elbow or id==l.hand:
+				_turn = bend*.005+up*twist*.031
+				_arm_response(rig,l,hit,push*drive)
+				break
+			if id==l.hip or id==l.knee or id==l.ankle:
+				_turn = -bend*.007+up*twist*.041
+				_snap = -bend*.003
+				# Check the struck knee inward or outward around its support
+				# line. A longitudinal blow also changes how it bears weight.
+				var side := int(l.s>0.)
+				_knees[side] = clampf((push.x*.022+l.s*(push.z*.011-push.y*.009))*drive,-.34,.34)
+				break
+	_turn = (_turn*drive).limit_length(.36)
+	_snap = (_snap*drive).limit_length(.43)
+
+func _arm_response(rig:Skeleton3D,l:Gait.Leg,hit:Vector3,push:Vector3)->void:
+	var shoulder := rig.get_bone_global_pose(l.upper).origin
+	var elbow := rig.get_bone_global_pose(l.elbow).origin
+	# Include the segment's center of mass so hitting a joint directly
+	# still moves the arm. The shoulder cap follows the upper arm.
+	if bone==l.upper:
+		var collar := rig.get_bone_global_pose(l.clavicle).origin
+		_arm_turns[l.clavicle] = ((shoulder-collar).cross(push)*.074).limit_length(.18)
+	var lever_arm := (hit-shoulder).lerp((elbow-shoulder)*.5,.4)
+	var lift := (lever_arm.cross(push)*.083).limit_length(.31)
+	_arm_turns[l.upper] = lift
+	_arm_turns[l.cap] = lift*.55
+	if bone!=l.upper:
+		var wrist := rig.get_bone_global_pose(l.hand).origin
+		var forearm := (hit-elbow).lerp((wrist-elbow)*.5,.43)
+		_arm_turns[l.elbow] = (forearm.cross(push)*.125).limit_length(.40)
 
 # An unarmed contact checks the struck joint quickly. Limit the turn
 # so the hips and the heavy opponent's footing still carry the attack.
@@ -91,25 +153,49 @@ func check_punch(side:float,head:bool) -> void:
 	if head:_snap = (_snap+Vector3(.0,side*.17,.045*side)).limit_length(.29)
 	else:_turn = (_turn+Vector3(0.,side*.1,0.)).limit_length(.22)
 
-# Damped angular pulses about the actual local joint axes. Pose is
-# rebuilt from the live gait each tick so no impulses accumulate as drift.
-func apply(motion:Gait,dt:float) -> void:
-	if elapsed>=.72: return
+# Always layer onto the freshly sampled pose. A committed swing absorbs
+# some of the impulse through the shoulders and keeps its contact clock.
+func apply(motion:Gait,dt:float,commitment:=0.) -> void:
+	if elapsed>=DURATION: return
 	elapsed += dt
 	var t := elapsed
-	var body_wave := sin(13.*t)*exp(-5.3*t)*1.61
-	var head_wave := sin(19.*t)*exp(-6.9*t)*1.58
-	if motion.resistant:
-		body_wave = Gait.pulse(t,.068,.102,.41) if _close_punch else Gait.pulse(t,.14,.16,.55)
-		head_wave = Gait.pulse(t,.041,.078,.32) if _close_punch else Gait.pulse(t,.095,.125,.43)
+	var tail := 1.-smoothstep(0.,HANDOFF,t)
+	var body_wave := Gait.pulse(t,.105,.122,.355)-.115*Gait.pulse(t,.335,.35,DURATION)
+	var head_wave := Gait.pulse(t,.058,.082,.255)-.14*Gait.pulse(t,.245,.27,.39)
+	if not _head_hit:
+		head_wave = Gait.pulse(t-.046,.08,.096,.33)
+	if _close_punch: body_wave = Gait.pulse(t,.068,.102,.32)
 	var rig:Skeleton3D = motion.rig
 	var j:Dictionary = motion.joints
-	_rotate(rig,j.Lumbar,_turn*(.33*body_wave))
-	_rotate(rig,j.Spine,_turn*(.42*body_wave))
-	_rotate(rig,j.Chest,_turn*(.25*body_wave))
-	_rotate(rig,j.Neck,_snap*(.41*head_wave))
-	_rotate(rig,j.Head,_snap*(.59*head_wave))
-	if _arm>=0: _rotate(rig,_arm,_joint_turn*head_wave)
+	_pose_turn = (_carry_turn*tail+_turn*body_wave*(1.-.52*commitment)).limit_length(.39)
+	_pose_snap = (_carry_snap*tail+_snap*head_wave*(1.-.28*commitment)).limit_length(.46)
+	_rotate(rig,j.Lumbar,_pose_turn*.33)
+	_rotate(rig,j.Spine,_pose_turn*.42)
+	_rotate(rig,j.Chest,_pose_turn*.25)
+	_rotate(rig,j.Neck,_pose_snap*.41)
+	_rotate(rig,j.Head,_pose_snap*.59)
+	_pose_knees = _carry_knees*tail+_knees*body_wave
+	for i in 2:
+		if absf(_pose_knees[i])>.0001:
+			_knee_response(rig,motion.legs[i],clampf(_pose_knees[i],-.34,.34))
+	_arms.clear()
+	if tail>0.:
+		for joint in _carry_arms: _arms[joint] = _carry_arms[joint]*tail
+	if not _arm_turns.is_empty():
+		var wave := Gait.pulse(t,.072,.089,.32)*(1.-.61*commitment)
+		for joint in _arm_turns:
+			var residual:Vector3 = _arms.get(joint,Vector3.ZERO)
+			_arms[joint] = (residual+_arm_turns[joint]*wave).limit_length(.43)
+	for joint in _arms: _rotate(rig,joint,_arms[joint])
+	if elapsed>=DURATION: elapsed = 1.
+
+# Spin the two leg segments together about the current hip-to-ankle
+# line, then undo the rotation on the boot. Both endpoints stay put.
+static func _knee_response(rig:Skeleton3D,l:Gait.Leg,angle:float)->void:
+	var hip := rig.get_bone_global_pose(l.hip).origin
+	var axis := (rig.get_bone_global_pose(l.ankle).origin-hip).normalized()*angle
+	_rotate(rig,l.hip,axis)
+	_rotate(rig,l.ankle,-axis)
 
 static func _rotate(rig:Skeleton3D,id:int,axis:Vector3) -> void:
 	var angle := axis.length()

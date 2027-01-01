@@ -327,10 +327,15 @@ func snapshot()->PackedByteArray:
 		# CLIP_BYTES is 44. Preserve the stride and all timing fields.
 		bytes[base+24]=clip.size()|(128 if zombie.revision_id==ZombieStyles.Current.REVISION else 0)
 		for i in clip.size():bytes[base+25+i]=clip[i]
-		# Wake animations are clearance-driven and may stop or reverse. Use
+		# Waking and recovering can both hold or reverse a pose. Use
 		# two unused padding bytes for the host cursor, keeping the old stride.
 		if zombie.sleeper_active() and zombie.sleeper.phase=="waking" and clip.size()<=CLIP_BYTES-2:
 			bytes.encode_u16(base+STRIDE-2,1+clampi(roundi(zombie.sleeper.cursor*1000),0,65534))
+		elif zombie._current_clip=="Zombie_To_Crawl" and zombie.revision_id==ZombieStyles.Current.REVISION:
+			var cursor:=0
+			if zombie._down_time>=0.:
+				cursor=1+clampi(roundi(zombie.animation_player.current_animation_position*1000),0,65534)
+			bytes.encode_u16(base+STRIDE-2,cursor)
 		elif String(zombie._current_clip).get_file() in GAITS and zombie.animation_player!=null:
 			# Short gait names leave four padding bytes. A nonzero phase code
 			# distinguishes a paused gait from older snapshots without timing.
@@ -356,7 +361,8 @@ func receive(bytes:PackedByteArray)->void:
 		if size>CLIP_BYTES or id<=0 or not pose.is_finite():return
 		var clip:=bytes.slice(base+25,base+25+size).get_string_from_utf8()
 		var wake_ms:=0
-		if size<=CLIP_BYTES-2 and clip.begins_with("Zombie_Wake_") and SleepClips.has_animation(clip):
+		if size<=CLIP_BYTES-2 and ((clip.begins_with("Zombie_Wake_") and SleepClips.has_animation(clip))
+				or (kind==ZombieStyles.DEFAULT_KIND and clip=="Zombie_To_Crawl")):
 			wake_ms=bytes.decode_u16(base+STRIDE-2)
 		next["z%d"%id]={"kind":kind,"pose":pose,"clip":clip if not clip.is_empty() else "Zombie_Idle","wake_ms":wake_ms}
 		if clip in GAITS and bytes.decode_u16(base+STRIDE-2)>0:
@@ -396,7 +402,7 @@ func present(delta:float)->void:
 				animation.add_animation_library("drag_walk",Zombie.DRAG_WALK)
 				animation.add_animation_library("alert_walk",Zombie.ALERT_WALK)
 			for name:String in animation.get_animation_list():
-				if name.get_file()==row.clip:animation.play(name,0.0 if posture else .12);break
+				if name.get_file()==row.clip:animation.play(name,0.0 if posture or row.wake_ms>0 else .12);break
 		animation.speed_scale=row.get("speed",1.0)
 		if row.has("phase") and String(animation.current_animation).get_file()==row.clip:
 			var length:=animation.current_animation_length
