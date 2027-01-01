@@ -1,6 +1,20 @@
 {
   "version": 1,
   "areas": {
+    "survivor_actions": [
+      "addons/addon_character_calibration/anatomy/*.gd",
+      "addons/player_runtime/native/survivor_arms.cpp",
+      "addons/player_runtime/native/register_types.cpp",
+      "addons/player_runtime/bin/player_runtime.*.dll",
+      "addons/addon_character_calibration/anatomy/presentation.res",
+      "addons/addon_character_calibration/mannequin.gd",
+      "addons/addon_character_calibration/presentation.gd",
+      "addons/player_runtime/held_supplies.gd",
+      "addons/player_runtime/tool_view.gd",
+      "addons/player_runtime/world_attack.gd",
+      "tests/player_view_compare.gd",
+      "tests/world_player_actions.gd"
+    ],
     "storage": [
       "addons/player_runtime/storage.gd",
       "addons/player_runtime/pack_storage.gd",
@@ -127,7 +141,7 @@
     "player_view_selection": {
       "mode": "headless",
       "marker": "VIEW_SELECTION failures=0",
-      "expect": ["VIEW_INSTALLED "]
+      "expect": ["VIEW_INSTALLED ", "PASS Last World Survivor first-person contacts, support grip and recovery"]
     },
     "drop_key_standard": {
       "mode": "isolated-render",
@@ -257,6 +271,12 @@
       "outcome": "Hold tilde, release on Fly, climb, cancel and land without changing inventory or belt. Preserve flight across Survivor and Original switches.",
       "areas": ["core", "input", "view"],
       "probes": ["player_action_hover"]
+    },
+    "player.survivor_actions": {
+      "priority": "P0",
+      "outcome": "Last World uses the reviewed Survivor first-person grips and strikes with one contact per action, no stale support hand and no change to explicit Original selection.",
+      "areas": ["view", "startup", "survivor_actions"],
+      "probes": ["player_view_selection"]
     },
     "player.selection": {
       "priority": "P0",

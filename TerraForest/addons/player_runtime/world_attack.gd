@@ -124,6 +124,11 @@ func attack(repairing:bool=false,pressed:bool=false) -> bool:
 	if repairing and game.equipped_tool!=3:return false
 	var now:=Time.get_ticks_msec()
 	if now<next_attack:return false
+	# A preview chooses the shovel approach only. Steering can still change
+	# the real target before the contact mark.
+	var presenter=game.tool_view.presenter
+	if game.equipped_tool==5 and presenter and presenter.has_method("preview_dig") and presenter.first_person():
+		presenter.preview_dig(target().get("kind","")=="terrain")
 	var profile:Dictionary=game.tool_view.attack_profile()
 	if profile.is_empty():return false
 	sequence+=1;last_hit=false
@@ -161,6 +166,9 @@ func resolve_contact(identity:int)->void:
 		if probe!=null and probe.has_method("prime_material"):probe.prime_material(selected.get("position",game.camera.global_position))
 	last_hit=not selected.is_empty() and (repair_target(selected) if pending.repairing else apply_target(selected))
 	if last_hit:
+		var presenter=game.tool_view.presenter
+		if presenter and presenter.has_method("impact"):
+			presenter.impact(identity,selected.get("kind",""),selected.get("material",""))
 		selected.repairing=pending.repairing
 		contact_noise(selected.get("position",game.camera.global_position),pending.item)
 		contact_effect.emit(selected)

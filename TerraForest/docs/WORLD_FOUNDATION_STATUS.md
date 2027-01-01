@@ -11,9 +11,9 @@ visual approval. The normal performance rules still apply to later work.
   Repeat the crowd, allocation and GPU comparisons on a quiet machine,
   then verify the host and guest in a live two-client session. Review
   weapon contacts and wrist bends before accepting the individual poses.
-- **Yard.** The [tool studies](../issues/h01-world-controls/README.md#wide-grip-pickaxe)
-  stay in the lab. The extra combat reach remains off by default. Check
-  steering during a dig, sustained inputs and the cost of each grip.
+- **Yard.** The [Wide Grip and Diagonal candidates](../issues/h01-world-controls/README.md#wide-grip-pickaxe)
+  stay in the lab. Extra combat reach remains off by default. See the
+  [current Survivor status](#survivor) for promoted first-person actions.
 - **Buildings.** Keep the [atrium](../issues/city-buildings/README.md)
   outside the playable catalogue pending review. The [block capacity
   overlay](../tools/block_capacity/README.md) predates the 39-shape
@@ -53,6 +53,19 @@ linked checks and the remaining work on world performance, cut surfaces
 and multiplayer presentation.
 
 ## Survivor
+
+[First-person gameplay and Last World](../issues/h01-world-controls/README.md#first-person-survivor-in-gameplay)
+now use the reviewed motions on the mounted Survivor. The sliding pick,
+working axe, shovel, Grounded punch and aligned one-handed tools share
+their performance curves with the yard. The short hatchet and palm are
+saved Player options. The P0 selection check exercises contacts and the
+two-arm solver on Last World. Original and H01 remain explicit choices.
+
+This supersedes earlier lab-only placement notes below for these
+first-person actions. Earlier timings and review decisions remain evidence
+for their individual takes. Wide Grip, Diagonal, extra reach, new sounds
+and third-person experiments remain outside this promotion. See the
+linked issue for evidence, unverified paths and return conditions.
 
 The [playable survivor](PLAYER_VIEWS.md) uses a single
 [GLB source](../authoring/lab_survivor/survivor.glb). The

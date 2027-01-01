@@ -156,7 +156,11 @@ func check_defaults(c:Node)->void:
 	var right:PackedVector3Array=c.study_hands.current.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	check(left.size()>0 and left==Transform3D.FLIP_X*right,"paired 05B hands")
 	check(c.study_hands.HandStandard.fitted,"fitted carries")
-	check(c.body._view_sleeve and c.body._study_cloth!=null and c.action_presenter()!=null,"runtime shaders and gestures")
+	# Production embeds the lower-body shader. Only historical study
+	# meshes use the live material override.
+	var cloth:ShaderMaterial=c.body.parts.Pelvis.get_active_material(0)
+	check(c.body._view_sleeve and cloth!=null and cloth.shader!=null and "left_calf" in cloth.shader.code
+		and c.action_presenter()!=null,"runtime shaders and gestures")
 
 func mount(id:String)->bool:
 	if not check(game.player_view.switch_view(id,false)==OK,"mount "+id):return false
@@ -203,6 +207,9 @@ func test_tree(id:String)->void:
 	var lab:=id=="lab"
 	var reject:=lab and blocked
 	var attack=game.world_attack
+	var two_handed:bool=lab and not reject and game.character_driver.two_handed_axe
+	var impact:=40 if two_handed else (27 if lab and not reject else 34)
+	var length:=90 if two_handed else (72 if lab and not reject else 70)
 	var tree:=live_tree()
 	if not check(not tree.is_empty(),"resident natural trunk on the eye ray "+id):
 		print("WORLD roots=",game.vegetation.renderer.roots.size()," position=",game.player.position)
@@ -235,22 +242,22 @@ func test_tree(id:String)->void:
 		var serial:int=attack.sequence
 		var pre:=amount(102)
 		check(not game.player_view.is_processing(),"manual presentation clock")
-		for frame in range(1,71):
+		for frame in range(1,length+1):
 			game.app_focused=true
 			cost.begin_tick()
 			tick()
 			cost.end_tick()
 			if lab:motion=maxf(motion,before.distance_to(game.character_driver.body.parts.HandR.position))
-			if frame==33:check(amount(102)==pre and contacts==hits+swing*int(not reject),"no early wood or contact")
-			if frame==34:
+			if frame==impact-1:check(amount(102)==pre and contacts==hits+swing*int(not reject),"no early wood or contact")
+			if frame==impact:
 				check(contacts==hits+(swing+1)*int(not reject),"contact timed to the hatchet")
 				var earned:=amount(102)
 				attack.resolve_contact(serial)
 				check(amount(102)==earned,"no duplicate reward")
 			await RenderingServer.frame_post_draw
 			cost.sample_draw()
-			if lab and not folder.is_empty() and "--tree-only" in args and (swing*70+frame)%3==1:film()
-			if frame==34 and swing==0:shot(id+"-hit")
+			if lab and not folder.is_empty() and "--tree-only" in args and (swing*length+frame)%3==1:film()
+			if frame==impact and swing==0:shot(id+"-hit")
 			if frame==16 and swing==0:shot(id+"-windup")
 		check(attack.pending.is_empty(),"recovered")
 		check(amount(102)-start==(0 if reject else [1,2,8][swing]),"wood payout "+id+" "+str(swing))
@@ -263,7 +270,7 @@ func test_tree(id:String)->void:
 	print("WORLD_TREE ",id," id=",tree.id," presses=",click_count," contacts=",contacts-hits," hits=",results-impacts,
 		" wood=",amount(102)-start," wear=",wear()-used," felled=",game.ecosystem.harvest_state.contains(tree.id)," motion=",motion)
 	shot(id+"-felled")
-	if lab and not folder.is_empty() and "--tree-only" in args:save_clip("harvest",70)
+	if lab and not folder.is_empty() and "--tree-only" in args:save_clip("harvest",length)
 
 func hold_button(down:bool)->void:
 	var button:=InputEventMouseButton.new()
@@ -304,7 +311,8 @@ func sustained_use(item:int, count:int, origin:Vector3)->void:
 	var ticks:=0
 	var last_draw:=Engine.get_frames_drawn()
 	cost.start_cost()
-	for frame in (count+1)*90:
+	var window:=120 if item==5 else 90
+	for frame in (count+1)*window:
 		# The world package clock rejects calls outside a physics frame.
 		await physics_frame
 		game.app_focused=true
@@ -318,13 +326,13 @@ func sustained_use(item:int, count:int, origin:Vector3)->void:
 		tick()
 		cost.end_tick()
 		ticks+=int(game.physics_cpu_ms>=0.)
-		if not released and (attack.sequence>=first+count or frame==count*90):
+		if not released and (attack.sequence>=first+count or frame==count*window):
 			hold_button(false)
 			released=true
 		if Engine.get_frames_drawn()!=last_draw:
 			last_draw=Engine.get_frames_drawn()
 			cost.sample_draw()
-	check(ticks==(count+1)*90,"world processed every held input tick")
+	check(ticks==(count+1)*window,"world processed every held input tick")
 	cost.log_cost("WORLD_HELD_COST "+str(item))
 	print("WORLD_HELD tool=",item," ticks=",ticks," starts=",attack.sequence-first," contacts=",contacts-events,
 		" hits=",results-hits," wear=",wear()-used," wood=",amount(102)-reward," edits=",game.terrain.native_revision-rev)
@@ -343,10 +351,10 @@ func settle(count:=40)->void:
 func act(label:String,button:=MOUSE_BUTTON_LEFT,expected:=true)->void:
 	var attack=game.world_attack
 	attack.next_attack=0
-	var profile:Dictionary=game.tool_view.attack_profile()
 	var count:=contacts
 	var before:=results
 	click(button)
+	var profile:Dictionary=game.tool_view.attack_profile()
 	if not check(not attack.pending.is_empty() and not profile.is_empty(),label+" starts"):return
 	var serial:int=attack.sequence
 	var limit:=ceili(profile.contact*60.-.00001)
@@ -374,7 +382,7 @@ func controls(target:Vector3)->void:
 	tick(.12)
 	game.pitch=.85
 	game.camera.rotation.x=.85
-	tick(1.33)
+	tick(1.5)
 	check(attack.pending.is_empty() and results==hits and wear()==before,"long frame aimed away misses")
 	orient(target+Vector3.BACK*2.,target)
 	settle()
@@ -528,13 +536,16 @@ func test_clearance(origin:Vector3)->void:
 				game.world_attack.next_attack=0
 				click()
 				cost.start_cost()
-			else:actions.strike(0,item)
+			else:actions.strike(-1,item)
 			if not check(actions.active and c.body.reach>.999,"fully raised swing at "+str(distance)):return
 			while (actions.active or recovery<14) and steps<ceili(profile.duration*60.)+20:
 				if not actions.active:recovery+=1
 				if live:cost.begin_tick()
 				tick()
 				if live:cost.end_tick()
+				# Compare stone against stone. A miss has a different recovery.
+				elif item==2 and steps+1==roundi(profile.contact*60.):
+					actions.impact(-1,"block","stone")
 				var relative:Transform3D=c.view.transform.affine_inverse()*c.body.transform
 				var index:=steps*4
 				for part:String in ["UpperArmR","ForearmR","HandR"]:
@@ -542,7 +553,7 @@ func test_clearance(origin:Vector3)->void:
 					if distance==.365:reference.append(pose)
 					elif index>=reference.size() or not pose.is_equal_approx(reference[index]):differences+=1
 					index+=1
-				var held_pose:Transform3D=relative*c.body.parts.HandR.transform*socket
+				var held_pose:Transform3D=relative*c.body.parts.HandR.transform*tool.transform
 				if distance==.365:reference.append(held_pose)
 				elif index>=reference.size() or not held_pose.is_equal_approx(reference[index]):differences+=1
 				steps+=1
@@ -554,14 +565,15 @@ func test_clearance(origin:Vector3)->void:
 					if steps==45:
 						for p in points:worst=maxf(worst,-(held_pose*p).z-distance)
 						shot("wall-contact" if distance<1. else "air-contact")
-					if distance<1. and steps==34:shot("wall-hit")
-				changed=changed or not socket.is_equal_approx(tool.transform) or not c.view.global_transform.is_equal_approx(origin_eye)
+					if distance<1. and steps==roundi(profile.contact*60.):shot("wall-hit")
+				var sliding:bool=actions.pair!=null
+				changed=changed or (not sliding and not socket.is_equal_approx(tool.transform)) or not c.view.global_transform.is_equal_approx(origin_eye)
 			if live:
 				cost.log_cost("WORLD_CLEARANCE_COST "+str(distance))
 				check(contacts==total+1 and wear()==before+1,"one live contact with exact wear")
 				touched+=contacts-total
 			else:held+=1
-			check(not actions.active and not changed,"camera and socket fixed for "+str(item))
+			check(not actions.active and not changed,"fixed aim and rigid attachments for "+str(item))
 			check(reference.size()==steps*4,"identical swing duration "+str(item))
 			if distance!=.365:compared+=steps
 		check(differences==0,"camera-local path differs for tool "+str(item)+" on "+str(differences)+" samples")
@@ -619,7 +631,7 @@ func test_visibility(target:Vector3)->void:
 	var mask:int=c.view.cull_mask
 	var pose=game.tool_view.presenter
 	if not check(pose.strike(0,2),"dry visibility stroke"):return
-	settle(45)
+	settle(roundi(pose.profile(2).contact*60.))
 	var fixed:=tool.global_transform
 	var options=game.session_menu
 	check(options.first_person_toggle.visible and options.first_person_shadows_toggle.visible and not options.overview_toggle.visible,"study has only the shared view controls")
@@ -652,6 +664,7 @@ func test_visibility(target:Vector3)->void:
 	tool.show()
 	var detailed:=visible_pixels(hidden_detail,await blade_region())
 	shot("depth-detailed")
+	print("WORLD_BLADE unprotected=",plain," normal=",visible," detailed=",detailed)
 	check(pass_3d.overlay_active and pass_3d.camera.global_transform.is_equal_approx(c.view.global_transform) and pass_3d.camera.fov==c.view.fov,"optional detailed camera follows the mounted eye")
 	check((tool.layers&c.view.cull_mask)==0 and tool.layers==pass_3d.camera.cull_mask and hand.layers==tool.layers,"only the foreground camera draws the equipped hand")
 	check(detailed>plain+300 and fixed==tool.global_transform,"detailed mode also shows the same blade")

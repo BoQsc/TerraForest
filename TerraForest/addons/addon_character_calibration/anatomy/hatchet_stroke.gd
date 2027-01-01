@@ -42,15 +42,18 @@ var _low := Motion.frame(Vector3(.153,-.152,-.303),Vector3(-.285,.78,-.356),Vect
 
 func equip(yard:Node) -> void:
 	if not contact:contact = preload("hatchet_contact.gd").new(yard,yard.character.held_visual)
-	rest = yard.body.carry_pose
-	_look = Vector2(yard.character.look_yaw,yard.character.look_pitch)
+	bind_carry(yard.character)
+
+func bind_carry(actor:Node) -> void:
+	rest = actor.body.carry_pose
+	_look = Vector2(actor.look_yaw,actor.look_pitch)
 	_inertia = Vector2.ZERO
 	_draw = 0.
 	hits = 0
 	misses = 0
 	twist = Transform3D.IDENTITY
-	yard.presentation.gesture = self
-	yard.presentation.invalidate_pose()
+	actor.presentation.gesture = self
+	actor.presentation.invalidate_pose()
 
 func clear(yard:Node) -> void:
 	contact.clear()
@@ -79,12 +82,7 @@ func tick(yard:Node,fx:Control,dt:float) -> void:
 	# at equip has 19 ticks before the first sound.
 	if _draw>0. and fx.sounds.size()<6:
 		fx.add_wave(sound(fx.sounds.size()-3))
-	_draw = minf(1.,_draw+dt*4.)
-	var now := Vector2(yard.character.look_yaw,yard.character.look_pitch)
-	var velocity := Vector2(wrapf(now.x-_look.x,-PI,PI),now.y-_look.y)/dt
-	if yard.body.using_view_arms():velocity.y=0.
-	_look = now
-	_inertia = _inertia.lerp(velocity.limit_length(4.)*.023,1.-exp(-dt*12.))
+	_carry(yard.character,dt)
 	if not active:return
 	elapsed += dt
 	if not _air and elapsed>=CONTACT-.132:
@@ -109,8 +107,19 @@ func tick(yard:Node,fx:Control,dt:float) -> void:
 	if elapsed>=_duration:active = false
 
 # No contact decision is made on a render frame.
-func advance(c:Node,_dt:float) -> void:
+func _carry(c:Node,dt:float)->void:
+	_draw = minf(1.,_draw+dt*4.)
+	var now := Vector2(c.look_yaw,c.look_pitch)
+	var velocity := Vector2(wrapf(now.x-_look.x,-PI,PI),now.y-_look.y)/maxf(.001,dt)
+	if c.body.using_view_arms():velocity.y=0.
+	_look = now
+	_inertia = _inertia.lerp(velocity.limit_length(4.)*.023,1.-exp(-dt*12.))
+
+func advance(c:Node,dt:float) -> void:
 	_display = elapsed
+	if not contact:
+		_carry(c,dt)
+		return
 	if active and c.interpolate_motion:
 		_display -= (1.-Engine.get_physics_interpolation_fraction())/60.
 		if _judged:_display = maxf(_display,CONTACT)

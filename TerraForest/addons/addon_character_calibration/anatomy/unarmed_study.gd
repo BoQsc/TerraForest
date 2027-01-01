@@ -2,16 +2,12 @@
 # F1 yard only. Original first-person motion, sound and poses CC0-1.0.
 extends RefCounted
 
-const Figure = preload("../mannequin.gd")
 const Straight = preload("right_straight.gd")
 const NAMES := ["Original", "A   Responsive", "B   Grounded", "C   Heavy"]
 # Time to contact, successful hold, return, time to load. Units are seconds.
-const PUNCH := [Vector4(.15,.041,.205,.028), Vector4(.225,.056,.31,.078), Vector4(.335,.077,.44,.144)]
-const PUSH := [Vector4(.20,.062,.28,.05), Vector4(.31,.10,.41,.122), Vector4(.397,.145,.54,.174)]
+const PUNCH = Straight.PUNCH
+const PUSH = Straight.PUSH
 const BACKSTEP := [.35,.51,.65]
-const HALF := Figure.S.SPAN*.5
-const FORE := Figure.S.FOREARM
-const UPPER := Figure.S.ARM
 
 var style := 0
 var active := false
@@ -251,76 +247,7 @@ func present(yard:Node) -> void:
 	yard.view.h_offset = -.043*hurt+.011*kick
 	yard.view.v_offset = -.037*hurt+.021*kick
 	if not active and hurt==0.:return
-	var body = yard.body
-	var p = body.parts
-	var eye:Transform3D = yard.view.transform
-	var inverse := eye.affine_inverse()
-	var k := style-1
-	var drive := 0.
-	var load_back := 0.
-	var settle := 0.
-	var turn := 0.
-	var span := 0.
-	var recoil := 0.
-	if active:
-		var t := elapsed
-		var v := clampf((t-marks.w)/(marks.x-marks.w),0.,1.)
-		drive = v*v*(1.9-.9*v)
-		load_back = smoothstep(0.,marks.w,t)*(1.-smoothstep(marks.w,marks.x,t))
-		var after := maxf(0.,t-marks.x)
-		var u := clampf((after-marks.y)/marks.z,0.,1.)
-		settle = sin(PI*u)
-		span = drive*(1.-smoothstep(0.,.94,u))
-		turn = smoothstep(.3*marks.w,marks.x,t)*(1.-smoothstep(.06,.99,u))
-		if contact:
-			recoil = smoothstep(.016,marks.y+.045,after)*(1.-smoothstep(.08,.26,after))
-			if surface:recoil = smoothstep(0.,.042,after)*(1.-smoothstep(.048,.22,after))*1.28
-		else:
-			span += .14*smoothstep(0.,.07,after)*(1.-smoothstep(.07,.19,after))
-		yard.view.v_offset += .006*turn-.009*load_back
-		yard.view.h_offset -= .008*turn
-		if not pushing:
-			p.HandR.set_blend_shape_value(0,smoothstep(0.,marks.x*.61,t)*(1.-smoothstep(.23,.89,u)))
-	var shoulder:Vector3 = p.Neck.position
-	var yaw := Basis(Vector3.UP,(.255+.041*k)*turn-(.04+.033*k)*load_back-.092*hurt)
-	var pivot := shoulder-Vector3.RIGHT*HALF*.68
-	var twist := Transform3D(yaw,pivot-yaw*pivot)
-	p.Torso.transform = twist*p.Torso.transform
-	for i in 2:
-		var side := 1. if i else -1.
-		var hand:MeshInstance3D = p.HandR if i else p.HandL
-		var rest:Transform3D = inverse*hand.transform
-		var seam := twist*(shoulder+Vector3.RIGHT*HALF*side)
-		var root:Vector3 = body.arm_reference(eye)+seam-shoulder
-		var goal := rest.origin
-		var basis := rest.basis
-		var pole:Vector3 = _rest.elbow(side)
-		if i and active:
-			goal += Vector3(.012+.011*k,.019-.007*k,.018+.009*k)*load_back
-			var target := Vector3(.014,-.119,-.365) if pushing else Vector3(.031,-.003,-.389)
-			goal = goal.lerp(target,span)
-			if not pushing:
-				goal += Vector3(.009+.026*k,.025,0.)*sin(PI*drive)
-			goal += Vector3(.041,-.052,.018)*settle+Vector3(.013,-.012,.076)*recoil
-			var axis := Vector3(-.12,.93,-.33).normalized() if pushing else Vector3(-.36,.133,-.92).normalized()
-			var x := Vector3(1.,-.12,0.).slide(axis).normalized()
-			var pose := Basis(x,axis,x.cross(axis))*Basis(Vector3.UP,-.14 if pushing else -.54)
-			basis = basis.slerp(pose,clampf(span*1.35+.24*load_back,0.,1.))
-			pole.y -= .17*load_back+.24*settle
-		elif not i:
-			goal += Vector3(-.008,-.012,.018)*turn
-		goal += (Vector3(-.042,-.067,.038) if i else Vector3(-.024,.027,.02))*hurt
-		var wrist := root+(goal-root).limit_length(UPPER+FORE-.002)
-		var bend := Figure.hinge(root,wrist,pole,UPPER,FORE)
-		if i and active and not pushing:
-			var align := Quaternion(basis.y,(wrist-bend).normalized())
-			basis = Basis(Quaternion.IDENTITY.slerp(align,.97*clampf(span*1.45,0.,1.)))*basis
-		var elbow := eye*bend
-		var top:Vector3 = eye*root if body.using_view_arms() else Figure.sleeve_anchor(seam,elbow)
-		body.bone("UpperArmR" if i else "UpperArmL",top,elbow)
-		body.bone("ForearmR" if i else "ForearmL",elbow,eye*wrist)
-		hand.transform = eye*Transform3D(basis,wrist)
-	body.fit_skin(twist)
+	Straight.pose_handling(yard.character,_rest,style,marks,elapsed,active,pushing,contact,surface,hurt)
 	yard.presentation.invalidate_pose()
 
 # Small contact tick around the sight. Damage uses a different, peripheral

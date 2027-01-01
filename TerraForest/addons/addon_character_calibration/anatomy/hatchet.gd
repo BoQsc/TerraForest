@@ -119,6 +119,10 @@ func advance(dt:float,speed:float,step:float,grounded:=true)->void:
 	# Let the head trail the hand, then carry briefly past it at a stop.
 	# All blends are in seconds. Only the player's gait drives the swing.
 	breath=fmod(breath+1.65*dt,TAU)
+	# A fully settled carry only breathes. Keep all decays and any
+	# unfinished equip, jump and landing on the normal clock.
+	if grounded and speed==0. and step==0. and draw_time==0. and air_time==0. and _settle==0. \
+			and moving==0. and run==0. and lag==0. and momentum==0. and brake==0.:return
 	var pace:=clampf(speed/9.9,0.,1.)
 	var prior:=moving
 	moving=lerpf(moving,pace,1.-exp(-dt*13.))

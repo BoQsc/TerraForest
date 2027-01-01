@@ -1,5 +1,200 @@
 # H01 controls, movement and reference poses
 
+## First-person Survivor in gameplay
+
+**31 December 2026 · Gameplay integration.** Select Survivor,
+enter a world in first person, equip a pickaxe and swing. Repeat through
+Last World and after switching to Original and back. On the old path
+the left hand hung still and contact arrived on tick 50. The yard mounted
+its own gestures while the world still selected the generic one-handed
+table. Publishing the hand meshes did not change that selection.
+
+The [world presenter](../../addons/addon_character_calibration/anatomy/world_actions.gd)
+binds the shared strokes to the equipped model. The game still owns hit
+testing, reach, wear, inventory and terrain changes. The [independent
+checkpoints](../../docs/PLAYER_VIEWS.md#first-person-action-checks) cover both
+hands, action cancellation and one contact through the host equipment API.
+
+Earlier captures and logs that have rotated to cold storage link to their
+archive manifests. Use the [recovery guide](../../docs/DEVELOPMENT_RETENTION.md#cleanup-and-recovery)
+for local inspection.
+
+The [first](../../reports/checks/20261231T083608633795Z/homestead.archive.json) and
+[second](../../reports/checks/20261231T084329035046Z/homestead.archive.json) read-only
+Island replays had zero left-wrist travel on the pick, axe and shovel.
+The [first comparison](../../reports/checks/20261231T085022823918Z/console.log)
+caught the prediction path reading an absent motor, a stale profile
+comparison and increased two-hand CPU time. The [first live replay](../../reports/checks/20261231T085224666050Z/console.log)
+also checked for an authoring-only material override on the packaged rig.
+
+[Initial rendered comparison](../../reports/checks/20261231T085022823918Z/player.jpg)
+shows punch, pick, axe, shovel, hammer, assembly and torch from top to
+bottom. Columns show the first frame, windup, contact and follow-through.
+Captured in the game by [player_view_compare](../../tests/player_view_compare.gd)
+on an isolated desktop. This is engineering evidence for the integration.
+The previous visual decisions for the individual takes remain below.
+
+[Archived debug gameplay frames](../../reports/checks/20261231T092120199914Z/homestead.archive.json)
+use the same row and column order. The [saved-world replay](../../reports/checks/20261231T092120199914Z/homestead.archive.json)
+loaded Island_1703_720fdf74 read-only, used the default presenter, switched
+to Original and back and verified that the pose, inventory and save stayed
+intact. The rendered hand paths and grips are visible in this capture.
+Warmup and image readback can affect GPU timing and process peak in the
+capture run. Use the separate timing passes below for comparisons.
+
+With all test-only enablement removed, the registered [Last World
+replay](../../reports/checks/20261231T092542947829Z/homestead.archive.json) passed for
+fresh and saved selection. The [live target rerun](../../reports/checks/20261231T092117008906Z/console.log)
+again passed 192 checks, including raised and lowered hands, held inputs,
+wear and terrain edits. Both Windows player runtime targets were rebuilt.
+The earlier captures above use the debug template.
+
+### Windows release and Last World
+
+The [export check](../../tools/check_survivor_export.py) used the Windows
+Desktop preset, the matching Godot 4.7.2 release executable and the staged
+native libraries. The [build receipt](../../reports/checks/20261231T104246245092Z/export.json)
+identifies the 666,975,908-byte pack shared by all three processes. The
+qualification entry loads the two test drivers from the pack. No driver
+enables Survivor or its motions. The installed distribution was untouched.
+The temporary package and input mount were released after the checks.
+
+The [selection replay](../../reports/checks/20261231T104549506020Z/console.log)
+passed on fresh and saved choices. Compare the [gameplay capture](../../reports/checks/20261231T104625101196Z/player.jpg)
+with the [Last World capture](../../reports/checks/20261231T104736600515Z/player.jpg).
+Rows show punch, pick, axe, shovel, hammer, assembly and torch. Columns show
+the first frame, windup, contact and follow-through. The [direct load](../../reports/checks/20261231T104625101196Z/console.log)
+and [Last World](../../reports/checks/20261231T104736600515Z/console.log)
+both reached the playable Island snapshot. Last World used the browser and
+WorldSession with a private catalog pointing to the existing read-only
+save. Both runs recorded contacts at ticks 14, 38, 40, 36, 28, 6 and 26.
+The pick, axe and shovel moved the support wrist 224, 253 and 166 mm
+respectively. Both restored Survivor after a live switch to Original and
+verified inventory, pose and save integrity within each run.
+
+Earlier exports stopped on [rewritten metadata](../../reports/checks/20261231T095443172877Z/export.json)
+and [added import defaults](../../reports/checks/20261231T101103010102Z/export.json).
+The executable rejected [a path override](../../reports/checks/20261231T103401115612Z/console.log)
+and [a newer pack format](../../reports/checks/20261231T103820353310Z/console.log).
+The launcher uses the project editor, compares the original sidecars and
+lets the executable discover its adjacent pack. Keep the editor and release
+template versions matched on upgrades.
+
+### Verifying a partial commit
+
+The first staged run correctly rejected an unrelated Structures debug
+library from the working directory. With `--run --staged --isolated-index`,
+the [checker](../../tools/check_experience.py) mounts the Git index's
+runtime scripts, resources, tests and native libraries for the protected
+runner. Existing assets use file links. Differing files come from the
+index. The test stops on a changed index or mounted input. A
+[concurrent reservation](../../reports/checks/20261231T094730095980Z/run.json)
+hit the shared storage ceiling. The mount now waits for the runtime
+lease before reserving space. The storage limits are unchanged.
+
+After the multiplayer camera changes in 14dbd4f6, the [default session](../../reports/checks/20261231T102049931600Z/console.log)
+and [Original session](../../reports/checks/20261231T102421337911Z/console.log)
+each passed 257 assertions with the pinned fixture unchanged. The staged
+[selection](../../reports/checks/20261231T102353198981Z/console.log),
+[flight](../../reports/checks/20261231T102231430036Z/console.log) and
+[belt](../../reports/checks/20261231T102542656785Z/console.log) checks
+also passed. These checks cover all changed gameplay paths required by
+the commit gate. The wider combat, movement and create/save/quit reviews
+remain separate release requirements in the
+[experience registry](../../docs/experience_registry.json).
+
+### Reproduction and measurements
+
+Run these from TerraForest. The comparison uses a read-only local
+snapshot. The world-hands check runs in a disposable session. Neither
+writes an existing world or changes player preferences.
+
+```powershell
+py -3 -B tools/check_experience.py --run --id player.survivor_actions
+py -3 -B tools/check_experience.py --run --staged --isolated-index
+py -3 -B tools/check_survivor_export.py Island_1703_720fdf74
+py -3 -B tools/run_godot_check.py player_view_compare --isolated-render --timeout 290 --require "VIEW_COMPARE failures=0" -- --compare-slot=Island_1703_720fdf74 --player-world --lab-exclusive-runtime --motion-cost --view-review
+py -3 -B tools/run_godot_check.py player_view_compare --isolated-render --timeout 290 --require "VIEW_COMPARE failures=0" -- --compare-slot=Island_1703_720fdf74 --player-world --lab-exclusive-runtime --motion-cost --paired-draws
+py -3 -B tools/run_godot_check.py world_player_actions --isolated-render --timeout 285 --require "failures=0" -- --world-hands --addon-defaults
+py -3 -B tools/run_godot_check.py world_player_actions --isolated-render --timeout 285 --require "failures=0" -- --world-hands --addon-defaults --clearance-only
+```
+
+The [live replay](../../reports/checks/20261231T085833518561Z/console.log)
+passed 192 checks. The held axe recorded three hits and three wear events
+over 360 ticks. The shovel recorded two hits, two wear events and two
+edits in 360 ticks. The [first clearance run](../../reports/checks/20261231T091137094147Z/console.log)
+matched 2,605 camera-relative frames, but both visibility checks still
+sampled the previous tool's follow-through. Measure at the actual contact.
+
+The [script-only replay](../../reports/checks/20261231T090641447067Z/homestead.archive.json)
+showed 56.8, 56.3 and 55.5 microseconds per tick for the pick, axe and
+shovel against 47.6, 45.3 and 46.1. The [first native fit](../../reports/checks/20261231T091112832912Z/homestead.archive.json)
+reduced these to 51.8, 54.9 and 52.2 against 48.1, 49.9 and 51.4.
+The [linkage check](../../reports/checks/20261231T091535256638Z/homestead.archive.json)
+compares the new two-arm solver with the general yard solver at pickup,
+lift, contact and recovery. Each solver uses the same authored trajectory.
+The [world and prediction replay](../../reports/checks/20261231T085721760866Z/homestead.archive.json)
+passed after guarding the missing motor. The [earlier test compile failure](../../reports/checks/20261231T085625273617Z/console.log)
+was corrected before the [equipment replay](../../reports/checks/20261231T090835173049Z/homestead.archive.json).
+
+The [balanced rendered comparison](../../reports/checks/20261231T091527210132Z/homestead.archive.json)
+alternated old → new → new → old on a frozen copy of the loaded scene.
+Each pass timed 126 displayed frames per action. Mean full-viewport GPU
+time was 6.61 and 6.69 ms for the old path, 6.48 and 6.60 ms for the new
+path. The difference between the two controls was 0.08 ms. Each new
+882-frame pass submitted 3,121,769 draws, up 23 from 3,121,746. Godot
+static peak rose from 994,789,557 to 995,950,216 bytes when the additional
+tool geometry was first fitted. Repeating the pass did not increase it.
+
+The [eight alternating CPU pairs](../../reports/checks/20261231T091851310732Z/homestead.archive.json)
+used the same 126 simulation and presentation steps per action, with six
+timed repeats per condition and pair after warmup. Median thread cycles
+per tick across the seven-action sequence fell from 149,300 to 126,500.
+Per-action medians in thousands of cycles follow the supplied order.
+
+| Action | Previous | Shared |
+|---|---:|---:|
+| Punch | 80.3 | 69.3 |
+| Pick | 161.9 | 145.7 |
+| Axe | 159.4 | 145.5 |
+| Shovel | 159.3 | 158.0 |
+| Hammer | 146.3 | 120.7 |
+| Assembly | 135.5 | 102.2 |
+| Torch | 147.4 | 123.7 |
+
+Shovel time was effectively level at 63.9 and 64.0 microseconds. The
+median absolute deviation was 5.0 and 4.2 microseconds respectively.
+An overlapping job was present at launch. These measurements do not
+resolve smaller differences on this machine. Both CPU paths peaked at
+1,587,747,851 bytes. The counter reports live objects and retained bytes,
+so transient allocation counts remain unknown. Repeat against current
+hardware and content after changes to the pose curves or arm solver.
+
+The [clearance replay](../../reports/checks/20261231T091530216317Z/console.log)
+passed 195 checks including two live and 34 dry swings. At the axe
+contact the block concealed the unprotected blade. Normal clipping
+protection restored 592 changed blade-region pixels and detailed
+shadows restored 794. The test kept the same threshold for both modes.
+
+The [final GPU replay](../../reports/checks/20261231T093235849521Z/console.log)
+interleaved both paths over 42 matched windows of 21 displayed frames
+each, twice per path. Mean GPU frame time was 6.588 ms before and 6.629 ms
+after. The mean paired difference of 0.041 ms was smaller than the median
+absolute difference between controls (0.078 ms). The approximate 95%
+interval for the mean difference was −0.010 to +0.092 ms. This test
+cannot resolve a GPU change that small. Draw counts totaled 6,328,164
+and 6,328,182. Both paths peaked at 1,013,220,899 Godot static bytes.
+
+The [registered replay](../../reports/checks/20261231T093243406838Z/console.log)
+passed after adding the timing mode. The same workspace also passed the
+[session](../../reports/checks/20261231T092546871245Z/console.log),
+[flight](../../reports/checks/20261231T092720402318Z/homestead.archive.json),
+[multiplayer](../../reports/checks/20261231T093054045930Z/console.log)
+and [toolbelt](../../reports/checks/20261231T093257785716Z/console.log)
+checks.
+
+## Previous checkpoints
+
 The [31 December checkpoint](../../docs/WORLD_FOUNDATION_STATUS.md#development-checkpoint-31-december-2026)
 preserves these studies and their earlier review decisions. The current
 Survivor source is in Git LFS. A fresh [asset audit](../../reports/survivor_player/20261230T235811731847Z/console.log)

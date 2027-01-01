@@ -1823,7 +1823,7 @@ def blackridge_identity(slot):
         guard.PROTECTED_SLOT = prior
 
 
-def main(argv=None):
+def main(argv=None, *, runtime=None, distribution=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("test", help="tests/<name>.gd")
     parser.add_argument("--godot")
@@ -1849,11 +1849,21 @@ def main(argv=None):
         parser.error("Use a positive timeout up to 600 seconds and nonempty completion text")
     config, _ = parse_args(["--godot", args.godot] if args.godot else [])
     packaged = args.pack or args.executable
+    project = ROOT if runtime is None else runtime.path
+    dist = ROOT / "dist" if distribution is None else distribution.path
+    if distribution is not None:
+        if not args.executable or args.visible_render or args.persistent:
+            parser.error("Use temporary protected executable checks on isolated builds")
+        distribution.verify()
+    if runtime is not None:
+        runtime.verify()
+        if args.visible_render or args.persistent or packaged:
+            parser.error("Use temporary protected source checks on the mounted index")
     args.headless = not (args.isolated_render or args.visible_render)
     if args.gpu_profile and args.headless:
         parser.error("GPU pass timing requires a rendered run")
-    engine = (ROOT / "TerraForest.exe") if args.executable else Path(config.godot).resolve()
-    native_hashes = verify_pack_native() if packaged else None
+    engine = ((ROOT if distribution is None else dist) / "TerraForest.exe") if args.executable else Path(config.godot).resolve()
+    native_hashes = (distribution.native() if distribution else verify_pack_native()) if packaged else None
     if not engine.is_file():
         parser.error("Godot executable does not exist")
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
@@ -1900,10 +1910,20 @@ def main(argv=None):
         command.insert(1, "--gpu-profile")
     if args.render_thread:
         command[1:1] = ["--render-thread", args.render_thread]
+    if runtime is not None:
+        command[command.index("--path")+1] = str(project)
     if packaged:
-        command[command.index("--path")+1] = str(ROOT / "dist")
-        command[command.index("--script")+1] = str(ROOT / "tests" / (args.test+".gd"))
-        command[1:1] = ["--main-pack", str(ROOT / "dist/TerraForest.pck")]
+        command[command.index("--path")+1] = str(dist)
+        if distribution is None:
+            command[command.index("--script")+1] = str(ROOT / "tests" / (args.test+".gd"))
+            command[1:1] = ["--main-pack", str(dist / "TerraForest.pck")]
+        else:
+            # Windows templates use the neighboring PCK and its embedded
+            # qualification entry. Never reach out to a source driver.
+            for option in ("--path", "--script"):
+                i = command.index(option)
+                del command[i:i+2]
+            command.extend(["--performance-qualification", distribution.drivers[args.test]])
     if args.isolated_render:
         command[command.index("--fullscreen")] = "--windowed"
         command.append("--isolated-render")
@@ -1912,12 +1932,17 @@ def main(argv=None):
                    scope="Fresh derived-cache argument; test code must honor it. Not save isolation or a sandbox.",
                    cache_retained=None, **revision_metadata())
     if packaged:
-        details["pack_sha256"] = hashlib.sha256((ROOT / "dist/TerraForest.pck").read_bytes()).hexdigest()
+        details["pack_sha256"] = hashlib.sha256((dist / "TerraForest.pck").read_bytes()).hexdigest()
         details["matched_pack_native_sha256"] = native_hashes
     details["engine_sha256"] = hashlib.sha256(engine.read_bytes()).hexdigest()
-    details["test_sha256"] = hashlib.sha256((ROOT / "tests" / (args.test+".gd")).read_bytes()).hexdigest()
-    details["native_sha256"] = {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
-                               for p in sorted((ROOT / "addons").glob("*/bin/*.dll"))}
+    details["test_sha256"] = hashlib.sha256((project / "tests" / (args.test+".gd")).read_bytes()).hexdigest()
+    details["native_sha256"] = {str(p.relative_to(project)): hashlib.sha256(p.read_bytes()).hexdigest()
+                               for p in sorted((project / "addons").glob("*/bin/*.dll"))}
+    if runtime is not None:
+        details["index_tree"] = runtime.tree
+    if distribution is not None:
+        details["index_tree"] = distribution.tree
+        details["native_sha256"] = native_hashes
     if args.dry_run:
         print(json.dumps(details, indent=2))
         return 0
@@ -1956,6 +1981,10 @@ def main(argv=None):
         options["process_observer"] = ClockSamples
     isolation = None if args.headless else args.isolated_render
     details["result"] = execute(command, folder, args.timeout, args.require, isolated_render=isolation, **options)
+    if runtime is not None:
+        runtime.verify()
+    if distribution is not None:
+        distribution.verify()
     if args.test == "game_session_controls" or island_crowd:
         if args.blackridge_readonly is not None:
             unchanged = blackridge_identity(fixture["slot"]) == expected

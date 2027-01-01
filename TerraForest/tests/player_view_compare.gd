@@ -9,6 +9,42 @@ var game: Node
 var failures := 0
 var review_folder := ""
 
+# Use the browser's real catalog, Continue command and WorldSession transition.
+# Only the catalog is private. The selected world itself opens read-only.
+class ResumeBrowser extends "res://demo/worlds.gd":
+	var catalog: String
+	var expected: String
+	func refresh() -> void:
+		library.directory = catalog
+		super.refresh()
+	func _open_game(args: PackedStringArray, update: Dictionary={}) -> void:
+		if not update.is_empty() or not ("--world-slot="+expected) in args or not session.continue_consumed:
+			printerr("FAIL unexpected Last World dispatch")
+			get_tree().quit(1)
+			return
+		args.append_array(PackedStringArray(["--snapshot-readonly", "--temporary", "--no-derived-cache"]))
+		super._open_game(args, update)
+
+func resume_saved_world(folder:String, slot:String) -> Node:
+	if folder.is_empty():return null
+	var browser:=ResumeBrowser.new()
+	browser.expected=slot
+	browser.catalog=folder.path_join("resume")
+	if DirAccess.make_dir_absolute(browser.catalog)!=OK:return null
+	var marker:=FileAccess.open(browser.catalog.path_join(slot+".trw"),FileAccess.WRITE)
+	if not marker:return null
+	marker.close()
+	root.add_child(browser)
+	current_scene=browser
+	var deadline:=Time.get_ticks_msec()+120000
+	while Time.get_ticks_msec()<deadline:
+		await process_frame
+		if is_instance_valid(current_scene) and current_scene.scene_file_path=="res://demo/world.tscn" and current_scene.startup_complete:
+			if current_scene.terrain.save_slot!=slot or not current_scene.terrain.backend.readonly_snapshot:return null
+			print("PASS Last World opened playable snapshot ",slot)
+			return current_scene
+	return null
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -104,6 +140,124 @@ func capture(name: String) -> void:
 	var file := FileAccess.open(review_folder.path_join(name + ".jpg"), FileAccess.WRITE)
 	check(file != null and file.store_buffer(jpg), "save " + name)
 
+# Run the installed presenter on the frozen world. Leave mutation to
+# world_player_actions, which drives the live inventory and target query.
+func replay_first_person(cost:bool,control:=false,round_id:=0,only:=-1,first:=0) -> void:
+	var c=game.character_driver
+	if c==null or not c.body.human or c.third or not c.hands:return
+	var prior:bool=c.shared_motion
+	if control:
+		c.shared_motion=false
+		c.body.stable_view_arms=false
+	var tool=game.tool_view
+	var allowed:Callable=tool.attack_allowed
+	var previous:int=tool.current
+	var view:=root.get_viewport_rid()
+	var render:=cost and DisplayServer.get_name()!="headless"
+	var sheet:Image
+	if DisplayServer.get_name()!="headless" and only<0 and not control and not review_folder.is_empty():
+		sheet=Image.create_empty(4*320,7*180,false,Image.FORMAT_RGB8)
+	var row:=0
+	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
+	var hits:=[0,0,0]
+	var mark:=func(_identity:int):hits[0]+=1;hits[1]=hits[2]
+	tool.attack_contact.connect(mark)
+	tool.attack_allowed=Callable()
+	if render:RenderingServer.viewport_set_measure_render_time(view,true)
+	c.player.last_motion=Vector3.ZERO
+	for item:int in [0,1,2,5,3,4,6]:
+		if only>=0 and item!=only:continue
+		tool.equip(item)
+		for i in 48:
+			c.sample(DT)
+			c.present(1.,DT)
+		check(c.held_item==item and c.body.local_view,"first-person equip "+str(item))
+		var profile:Dictionary=tool.attack_profile()
+		check(not profile.is_empty(),"profile "+str(item))
+		if profile.is_empty():break
+		var samples:=126
+		var runs:=8 if cost and only<0 else 1
+		var window:=21 if only>=0 else samples
+		if only>=0:
+			# Retire material changes and the previous GPU timestamps.
+			for warm in 4:
+				game.first_person_view.update()
+				await RenderingServer.frame_post_draw
+		for cycle in runs:
+			hits[0]=0
+			hits[1]=0
+			var bytes:=OS.get_static_memory_usage()
+			var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)
+			var cpu:PackedInt64Array=meter.thread_work()
+			var start:=Time.get_ticks_usec()
+			var gpu:=0.
+			var draws:=0
+			var left:MeshInstance3D=c.body.parts.HandL
+			var right:MeshInstance3D=c.body.parts.HandR
+			var rest:=left.position
+			var lead:=right.position
+			var travel:=0.
+			var reach:=0.
+			var drawing:=render and (cycle==1 or only>=0)
+			check(tool.begin_attack(100+item),"begin "+str(item))
+			for i in samples:
+				hits[2]=i+1
+				c.sample(DT)
+				c.present(1.,DT)
+				travel=maxf(travel,left.position.distance_to(rest))
+				reach=maxf(reach,right.position.distance_to(lead))
+				if drawing and i>=first and i<first+window:
+					game.first_person_view.update()
+					await RenderingServer.frame_post_draw
+					gpu+=RenderingServer.viewport_get_measured_render_time_gpu(view)
+					draws+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+			var elapsed:=Time.get_ticks_usec()-start
+			var end:PackedInt64Array=meter.thread_work()
+			var retained:=OS.get_static_memory_usage()-bytes
+			var growth:=Performance.get_monitor(Performance.OBJECT_COUNT)-objects
+			check(hits[0]==1 and tool.attack_identity==0,"one contact and recovery "+str(item))
+			print("SURVIVOR_ACTION item=",item," pass=",cycle," contact=",hits[1]," frames=",samples,
+				" left=",snappedf(travel,.001)," right=",snappedf(reach,.001)," slot=",left.mesh.get_meta("survivor_slot","-"),
+				" us=",elapsed," cycles=",end[0]-cpu[0]," cpu_us=",end[1]-cpu[1]," bytes=",retained,
+				" objects=",growth," peak=",OS.get_static_memory_peak_usage()," gpu_ms=",gpu," draws=",draws," control=",control," native_fit=",not control and c.body.arm_linkage!=null," round=",round_id,
+				" first=",first," draws_timed=",window if drawing else 0)
+			if drawing:check(gpu>0 and draws>0,"timed world draws")
+			if control:continue
+			var expected:int=[19 if c.open_palm_strike else 14,38,40 if c.two_handed_axe else 27,28,6,36,26][item]
+			check(hits[1]==expected,"reviewed contact "+str(item))
+			if item==1 or item==5 or (item==2 and c.two_handed_axe):
+				check(travel>.06 and left.mesh.get_meta("survivor_slot","")=="SlideL","working support hand "+str(item))
+			check(reach>.035,"working hand "+str(item))
+		if sheet:
+			check(tool.begin_attack(200+item),"repeat for review")
+			var contact_tick:=roundi(profile.contact*60.)
+			var marks:=[1,roundi(contact_tick*.6),contact_tick,contact_tick+6]
+			for tick in range(1,samples+1):
+				c.sample(DT)
+				c.present(1.,DT)
+				if tick in marks:
+					game.first_person_view.update()
+					await RenderingServer.frame_post_draw
+					var frame:=root.get_texture().get_image()
+					frame.convert(Image.FORMAT_RGB8)
+					frame.resize(320,180,Image.INTERPOLATE_LANCZOS)
+					sheet.blit_rect(frame,Rect2i(0,0,320,180),Vector2i(marks.find(tick)*320,row*180))
+		row+=1
+	if sheet:
+		var jpg:=sheet.save_jpg_to_buffer(.84)
+		if jpg.size()>300*1024:jpg=sheet.save_jpg_to_buffer(.64)
+		if jpg.is_empty() or jpg.size()>300*1024:check(false,"bounded first-person review")
+		else:
+			var file:=FileAccess.open(review_folder.path_join("player.jpg"),FileAccess.WRITE)
+			check(file!=null and file.store_buffer(jpg),"first-person review")
+		review_folder=""
+	if only<0 and not control and failures==0:print("PASS Gameplay Survivor first-person actions and contacts")
+	if control:c.shared_motion=prior
+	tool.equip(previous)
+	tool.attack_contact.disconnect(mark)
+	tool.attack_allowed=allowed
+	if render:RenderingServer.viewport_set_measure_render_time(view,false)
+
 func verify_lab() -> void:
 	var avatar=game.character_driver
 	if avatar==null:
@@ -139,7 +293,7 @@ func verify_lab() -> void:
 		if survivor:
 			var forearm:Node3D=avatar.body.parts["Forearm"+tag]
 			check(absf(forearm.position.distance_to(hand.position)-.26)<.002,"fitted forearm length "+tag)
-			check(hand.mesh.get_meta("survivor_slot","")==("RelaxedL" if side<0 else "PowerGripR"),"packaged pickaxe "+tag)
+			check(hand.mesh.get_meta("survivor_slot","")==("SlideL" if side<0 else "SlideR"),"packaged two-handed pickaxe "+tag)
 		else:
 			var expected:Vector3=avatar.view.transform*Vector3(.18*side,-.226,-.268)
 			check(hand.position.distance_to(expected)<.002,"lab wrist target")
@@ -471,26 +625,31 @@ func compare_fov() -> void:
 
 func run() -> void:
 	var slot := ""
+	var folder := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--compare-slot="): slot = arg.trim_prefix("--compare-slot=")
-		if arg.begins_with("--check-evidence-dir=") and "--view-review" in OS.get_cmdline_user_args():
-			review_folder = arg.trim_prefix("--check-evidence-dir=")
+		if arg.begins_with("--check-evidence-dir="):folder=arg.trim_prefix("--check-evidence-dir=")
+	if "--view-review" in OS.get_cmdline_user_args():review_folder=folder
 	var source := "user://worlds/" + slot + ".trw"
 	if not slot.is_valid_identifier() or not FileAccess.file_exists(source):
 		printerr("Provide an existing --compare-slot=<name> for read-only inspection")
 		quit(1)
 		return
 	var identity := FileAccess.get_sha256(source)
-	Options.set_arguments(PackedStringArray(["--world-slot=" + slot, "--snapshot-readonly", "--temporary",
-		"--no-derived-cache", "--ground-cover", "--gameplay-construction", "--actors", "--vehicle-fleet"]), true)
-	game = load("res://demo/world.tscn").instantiate()
+	if "--continue-last" in OS.get_cmdline_user_args():
+		game=await resume_saved_world(folder,slot)
+	else:
+		Options.set_arguments(PackedStringArray(["--world-slot=" + slot, "--snapshot-readonly", "--temporary",
+			"--no-derived-cache", "--ground-cover", "--gameplay-construction", "--actors", "--vehicle-fleet"]), true)
+		game = load("res://demo/world.tscn").instantiate()
 	if game == null or game.get("player_view") == null:
 		printerr("World view did not initialize")
 		quit(1)
 		return
-	game.temporary_world = true
+	if not game.is_inside_tree():
+		game.temporary_world = true
+		root.add_child(game)
 	game.background_fps = 60
-	root.add_child(game)
 	var deadline := Time.get_ticks_msec() + 100000
 	while (game.loading_active or game.needs_floor_spawn) and game.terrain.latest_error.is_empty() and Time.get_ticks_msec() < deadline:
 		await process_frame
@@ -515,9 +674,26 @@ func run() -> void:
 			check(game.player_view.selection.active=="lab" and game.character_driver!=null and game.character_driver.body.human,"fresh world survivor")
 		if game.character_driver!=null and "--survivor" in OS.get_cmdline_user_args():
 			check(game.character_driver.change_model(true),"survivor before replay")
-		if "--compare-fov" in OS.get_cmdline_user_args():
+		if "--motion-cost" in OS.get_cmdline_user_args():
+			# Reverse the order on the same frozen scene to expose warmup
+			# and changes in GPU clocks across a long series of draws.
+			var rounds:=8 if DisplayServer.get_name()=="headless" else 2
+			if "--paired-draws" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless":
+				# Compare adjacent groups of the same frames. Each variant
+				# runs a whole stroke so every sample follows the real clock.
+				for item:int in [0,1,2,5,3,4,6]:
+					for start in range(0,126,21):
+						for k in rounds:
+							await replay_first_person(true,k==0,k,item,start)
+							await replay_first_person(true,k==1,k,item,start)
+			else:
+				for k in rounds:
+					await replay_first_person(true,k%2==0,k)
+					await replay_first_person(true,k%2==1,k)
+		elif "--compare-fov" in OS.get_cmdline_user_args():
 			await compare_fov()
 		else:
+			await replay_first_person(false)
 			measure(game.player_view)
 			if DisplayServer.get_name() != "headless": await render_samples(game.player_view)
 		await compare_in_place()

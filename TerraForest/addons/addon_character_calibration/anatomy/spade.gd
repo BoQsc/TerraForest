@@ -129,18 +129,28 @@ func body_shaft(centre:Vector3,pitch:float,low_stance:float,p:float,u:float,goal
 	spill.basis *= Basis(Vector3.UP,1.52)
 	return _scoop(rest,stop,lift,spill,u,BODY_SIZE)
 
+# Rigid landmarks are identical on every draw. Only the approach,
+# response and the live carry target change during a stroke.
+var _draw := Stroke.shaft(Vector3(.257,-.167,.052),Vector3(-.185,.145,-1.),Vector3.UP)
+var _dig_draw := Stroke.shaft(Vector3(.169,-.064,-.018),Vector3(-.256,.231,-1.),Vector3.UP)
+var _thrust := _stop_pose(.098)
+var _dig := _stop_pose(.113)
+var _lift := Stroke.shaft(Vector3(.111,-.164,-.145),Vector3(-.147,.378,-1.),Vector3.UP)
+var _spill := Stroke.shaft(Vector3(.142,-.164,-.10),Vector3(.232,.418,-1.),Vector3.UP)
+
+static func _stop_pose(tilt:float)->Transform3D:
+	var stop := Stroke.shaft(Vector3.ZERO,Vector3(-.083,tilt,-1.),Vector3.UP)
+	stop.origin = Vector3(0,0,-1.067)-stop.basis*((LIP-BAR)*VIEW_SIZE)
+	return stop
+
 func _optical(rest:Transform3D,p:float,u:float,response:int) -> Transform3D:
 	if p<=0.:return rest
-	var draw := Stroke.shaft(Vector3(.257,-.167,.052),Vector3(-.185,.145,-1.),Vector3.UP)
-	if digging:draw = Stroke.shaft(Vector3(.169,-.064,-.018),Vector3(-.256,.231,-1.),Vector3.UP)
-	var stop := Stroke.shaft(Vector3.ZERO,Vector3(-.083,.113 if digging else .098,-1.),Vector3.UP)
-	stop.origin = Vector3(0,0,-1.067)-stop.basis*((LIP-BAR)*VIEW_SIZE)
-	if p<1.:return _approach(rest,draw,stop,p)
+	var stop := _dig if digging else _thrust
+	if p<1.:return _approach(rest,_dig_draw if digging else _draw,stop,p)
 	if response!=Contact.SOIL:return _release(rest,stop,u,response)
-	var lift := Stroke.shaft(Vector3(.111,-.164,-.145),Vector3(-.147,.378,-1.),Vector3.UP)
-	var spill := Stroke.shaft(Vector3(.142,-.164,-.10),Vector3(.232,.418,-1.),Vector3.UP)
+	var spill := _spill
 	spill.basis *= Basis(Vector3.UP,1.52)
-	return _scoop(rest,stop,lift,spill,u,VIEW_SIZE)
+	return _scoop(rest,stop,_lift,spill,u,VIEW_SIZE)
 
 func sample(hold:Transform3D,t:float,mark:float,end:float,response:int,support:RefCounted,body_pose:=Transform3D.IDENTITY) -> Transform3D:
 	var p := minf(1.,t/mark)

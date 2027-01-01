@@ -3,13 +3,34 @@
 # damage queries, input bindings or knowledge of the yard in this class.
 extends RefCounted
 
+const Actor=preload("../player_view.gd")
 const Motion=preload("tool_motion.gd")
 const Straight=preload("right_straight.gd")
+const Pick=preload("pickaxe.gd")
+const Haft=preload("haft.gd")
+const Spade=preload("spade.gd")
+const Arc=preload("swing_arc.gd")
+const Chop=preload("hatchet_stroke.gd")
+const Grounded=Straight.PUNCH[Straight.GROUNDED-1]
+const Push=Straight.PUSH[Straight.GROUNDED-1]
+var pair:Pick
+var _pick:Pick
+var _axe:Pick
+var _shovel:Pick
+var _arc:Arc
+var _hatchet:Chop
+var _pushing:=false
+var _soil:=true
+var _response:=Motion.Contact.AIR
+var _offset:=false
+var _first:=false
+var _armed_item:=0
+
 signal contact(identity:int)
 signal finished(identity:int,cancelled:bool)
 signal item_use_finished(identity:int,cancelled:bool)
 var permitted:Callable
-var actor:Node3D
+var actor:Actor
 var motion:=Motion.new()
 var punch:=Straight.new()
 var supplies:=preload("item_gesture.gd").new()
@@ -20,13 +41,109 @@ var contacted:=false
 var active:bool:
 	get:return motion.active or punch.active or supplies.active
 
-func _init(character:Node3D)->void:
+func _init(character:Actor)->void:
 	actor=character
 
 func prepare()->void:
 	actor.presentation.reuse_stationary_legs=true
 	motion.prepare(actor)
 	supplies.prepare(actor)
+
+func first_person()->bool:
+	return actor.shared_motion and actor._world_player and actor.survivor and not actor.third and actor.body.local_view
+
+func _paired(item:int)->bool:
+	return item==1 or item==5 or (item==2 and actor.two_handed_axe)
+
+func release_tool()->void:
+	_armed_item=0
+	if pair:
+		pair.release(actor)
+		pair=null
+	if _hatchet and actor.presentation.gesture==_hatchet:
+		actor.presentation.gesture=null
+		actor.presentation.invalidate_pose()
+	_clear_offset()
+
+func _clear_offset()->void:
+	if _offset:
+		actor.view.h_offset=0.
+		actor.view.v_offset=0.
+		_offset=false
+
+func _make_pair(item:int)->Pick:
+	var grip:=Pick.new()
+	grip.presentation_clock=true
+	grip.shovel=item==5
+	grip.haft=Spade.new() if grip.shovel else Haft.new()
+	grip.haft.configure(item==2,grip.shovel)
+	return grip
+
+func _heave()->Arc:
+	if not _arc:
+		_arc=Arc.new()
+		_arc.align_tools=true
+		_arc.select(Arc.HEAVE)
+	return _arc
+
+# Mount only on the local world camera. The yard and remote bodies own
+# their gestures. Never overwrite an item-use or reach animation.
+func sync_tool(striking:=false)->void:
+	var item:int=actor.held_item
+	if not actor._world_player:return
+	var optical:bool=first_person() and item>=0 and item<=6 and not actor.presentation.firearm
+	if actor.body.stable_view_arms!=optical:actor.body.stable_view_arms=optical
+	if _armed_item==0 and item!=1 and item!=2 and item!=5:return
+	var ready:bool=optical and actor.body.gripping and actor.body.carry_pose!=null \
+		and not actor.body.climbing and not actor.body.swimming
+	if not ready or (not striking and not active and (not actor.hands or actor.body.reach<.999)):
+		if pair or (_hatchet and actor.presentation.gesture==_hatchet):release_tool()
+		return
+	if active:return
+	if _armed_item and (_armed_item!=item or (item==2 and (pair!=null)!=actor.two_handed_axe)):
+		release_tool()
+	_armed_item=item
+	if _paired(item):
+		if pair:return
+		if not actor.body.arm_linkage and ClassDB.class_exists("NativeSurvivorArms"):
+			actor.body.arm_linkage=ClassDB.instantiate("NativeSurvivorArms")
+		match item:
+			1:
+				if not _pick:_pick=_make_pair(item)
+				pair=_pick
+			2:
+				if not _axe:_axe=_make_pair(item)
+				pair=_axe
+			5:
+				if not _shovel:_shovel=_make_pair(item)
+				pair=_shovel
+		pair.mount(actor,motion,item==2)
+	elif item==2 and (not _hatchet or actor.presentation.gesture!=_hatchet):
+		if not _hatchet:
+			_hatchet=Chop.new()
+			_hatchet.arc=_heave()
+		_hatchet.bind_carry(actor)
+
+func preview_dig(soil:bool)->void:
+	_soil=soil
+
+# The authority has already resolved the live ray. A preview never
+# decides the result or grants another damage, wear or harvest event.
+func impact(serial:int,kind:String,material:String)->void:
+	if not _first or not contacted or serial!=identity:return
+	if kind=="actor" or kind=="zombie":_response=Motion.Contact.FLESH
+	elif kind=="terrain" and motion.active and motion.item==5:_response=Motion.Contact.SOIL
+	elif material=="wood":_response=Motion.Contact.WOOD
+	else:_response=Motion.Contact.STONE
+	motion.resisted=true
+	motion.hard_stop=_response==Motion.Contact.STONE
+	if pair:
+		pair.response=_response
+		if _response==Motion.Contact.SOIL:motion.duration=motion.contact+Spade.SCOOP_RECOVERY
+	elif motion.item==2 and _hatchet and motion.active:
+		_hatchet.caught=true
+		_hatchet.stone=motion.hard_stop
+		if not motion.hard_stop:motion.duration=1.17
 
 func show_fill(amount:float)->void:
 	motion.bucket.fill(actor,amount if actor.held_item==401 and actor.survivor else -1.)
@@ -58,6 +175,7 @@ func begin_use(serial:int,item:int)->bool:
 
 func reach_for(pickup:bool)->void:
 	if active or not available():return
+	release_tool()
 	_third=actor.third
 	supplies.begin(actor,"pickup" if pickup else "interact")
 
@@ -79,18 +197,49 @@ func unavailable_hint()->String:
 
 func profile(item:int)->Dictionary:
 	if not available() or item!=actor.held_item:return {}
+	if item and (not Motion.SWING.has(item) or not actor.body.carry_pose):return {}
+	if first_person():
+		match item:
+			0:
+				var timing:Vector4=Push if actor.open_palm_strike else Grounded
+				return {"clip":"right_straight","contact":timing.x,"duration":timing.x+timing.y+timing.z}
+			1:return _timing(item,Pick.QUICK)
+			2:
+				if actor.two_handed_axe:return _timing(item,Pick.CHOP)
+				return {"clip":"tool_2","contact":Chop.CONTACT,"duration":1.04}
+			5:return _timing(item,Pick.DIG if _soil else Pick.THRUST)
 	if item==0:return {"clip":"right_straight","contact":Straight.CONTACT,"duration":Straight.DURATION}
-	if not Motion.SWING.has(item) or not actor.body.carry_pose:return {}
-	var marks:Vector2=Motion.SWING[item]
+	return _timing(item,Motion.SWING[item])
+
+func _timing(item:int,marks:Vector2)->Dictionary:
 	return {"clip":"tool_"+str(item),"contact":marks.x/60.,"duration":marks.y/60.}
 
 func strike(serial:int,item:int)->bool:
 	if active or not available() or actor.held_item!=item:return false
 	_third=actor.third
+	_first=first_person() and (item==0 or Motion.SWING.has(item))
+	_response=Motion.Contact.AIR
+	motion.arc=null
+	if _first:
+		sync_tool(true)
+		if _paired(item) and not pair:return false
+		_pushing=item==0 and actor.open_palm_strike
+		if item==3 or item==4 or item==6:motion.arc=_heave()
 	if item==0 and not actor.third:
-		punch.start(actor.body)
+		if _pushing:
+			punch.elapsed=0.
+			punch.active=true
+		else:punch.start(actor.body)
 	else:
 		motion.start(actor,false)
+		if _first and pair:
+			if pair.shovel:pair.haft.digging=_soil
+			pair.begin(actor)
+		elif _first and item==2 and _hatchet:
+			_hatchet.start()
+			motion.contact=Chop.CONTACT
+			motion.duration=_hatchet._duration
+			actor.presentation.gesture=_hatchet
 	if not active:return false
 	identity=serial
 	contacted=false
@@ -98,11 +247,13 @@ func strike(serial:int,item:int)->bool:
 
 func place()->bool:
 	if not available() or active:return false
+	release_tool()
 	_third=actor.third
 	motion.start(actor,true)
 	return motion.active
 
 func cancel()->void:
+	release_tool()
 	if not active and not identity and not use_identity:return
 	supplies.cancel(actor)
 	motion.cancel(actor)
@@ -111,6 +262,11 @@ func cancel()->void:
 	_finish(true)
 
 func _finish(cancelled:bool)->void:
+	_clear_offset()
+	_first=false
+	_pushing=false
+	if _hatchet:_hatchet.active=false
+	_soil=true
 	var previous:=identity
 	identity=0
 	contacted=false
@@ -120,10 +276,38 @@ func _finish(cancelled:bool)->void:
 	if use:item_use_finished.emit(use,cancelled)
 
 func _draw(alpha:float,dt:float)->void:
+	if _first:
+		if _offset:
+			actor.view.h_offset=0.
+			actor.view.v_offset=0.
+		_offset=true
+		if _hatchet and actor.presentation.gesture==_hatchet:
+			motion.advance(actor,dt)
+			_hatchet.active=motion.active
+			_hatchet.elapsed=motion.elapsed
+			_hatchet._duration=motion.duration
+	# The punch finishes both sleeves after applying its wrist targets.
+	# Do not upload the intermediate relaxed pose to the same skin first.
+	if punch.active and _first:
+		punch.elapsed+=dt
+		var marks:Vector4=Push if _pushing else Grounded
+		if punch.elapsed>=marks.x+marks.y+marks.z:
+			punch.cancel(actor.body)
+			actor.draw_pose(alpha,dt)
+		else:
+			actor.draw_pose(alpha,dt,false,false)
+			Straight.pose_handling(actor,actor.body.empty_pose,Straight.GROUNDED,marks,punch.elapsed,
+				true,_pushing,_response!=Motion.Contact.AIR,_response!=Motion.Contact.FLESH,0.,actor.presentation.settled_legs())
+		actor.presentation.invalidate_pose()
+		return
 	actor.draw_pose(alpha,dt)
 	if punch.active:
 		punch.sample(actor.body,actor.view.transform,dt)
 		actor.presentation.invalidate_pose()
+	elif _first and motion.active:
+		if pair:pair.haft.transfer(actor.view,motion)
+		elif motion.arc:motion.arc.transfer(actor.view,motion.elapsed,motion.contact,motion.duration,motion.resisted,motion.item)
+		elif _hatchet and motion.item==2:_hatchet.feedback(actor.view,0.)
 
 func present(alpha:float,dt:float)->void:
 	if not available() or _third!=actor.third \
@@ -138,7 +322,8 @@ func present(alpha:float,dt:float)->void:
 	# Split a long render interval at the actual pose. The host can replace
 	# the equipped stack or unbind the action synchronously in the callback.
 	if identity and not contacted:
-		var remaining:=Straight.CONTACT-punch.elapsed if punch.active else motion.contact-motion.elapsed
+		var remaining:=motion.contact-motion.elapsed
+		if punch.active:remaining=((Push.x if _pushing else Grounded.x) if _first else Straight.CONTACT)-punch.elapsed
 		if dt+.000001>=remaining:
 			var serial:=identity
 			_draw(alpha,maxf(remaining,0.))
@@ -153,3 +338,4 @@ func present(alpha:float,dt:float)->void:
 	_draw(alpha,dt)
 	if use_identity and not supplies.active:_finish(false)
 	elif identity and not active:_finish(not contacted)
+	elif _first and not active:_finish(false)

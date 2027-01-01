@@ -18,6 +18,7 @@
 #include <godot_cpp/godot.hpp>
 #include <godot_cpp/core/class_db.hpp>
 using namespace godot;
+namespace terraforest { void register_survivor_arms(); }
 static void initialize(ModuleInitializationLevel level) {
     if(level==MODULE_INITIALIZATION_LEVEL_SCENE){
         GDREGISTER_CLASS(terraforest::NativePlayerInventory);
@@ -29,6 +30,7 @@ static void initialize(ModuleInitializationLevel level) {
         GDREGISTER_CLASS(terraforest::NativePlayerMovement);
         GDREGISTER_CLASS(terraforest::NativePlayerReplica);
         GDREGISTER_CLASS(terraforest::NativePlayerPose);
+        terraforest::register_survivor_arms();
         GDREGISTER_CLASS(terraforest::NativePlayerLife);
         GDREGISTER_CLASS(terraforest::NativeWorldDurability);
         GDREGISTER_CLASS(terraforest::NativePlayerProgression);

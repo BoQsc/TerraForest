@@ -58,6 +58,42 @@ validates each action. H01 is a measurement mannequin with basic attachment.
 | E | Reach to pick up a loose item or operate a door |
 | Tab, wheel, F | World inventory, toolbelt and headlamp |
 
+#### First-person action checks
+
+Survivor uses the same [presenter](../addons/addon_character_calibration/anatomy/world_actions.gd)
+when starting a world, resuming Last World or switching back from Original.
+Check the mounted player after equipping each tool. A successful asset
+audit or a working yard station alone cannot prove that the action runs.
+
+| Selected action | Contact tick at 60 Hz | Return tick |
+|---|---:|---:|
+| Grounded punch | 14 | 36 |
+| Open palm | 19 | 50 |
+| Sliding pickaxe | 38 | 84 |
+| Two-handed axe | 40 | 90 |
+| Short hatchet | 27 | 63, or 71 after binding |
+| Hammer | 28 | 60 |
+| Assembly tool | 6 | 17 |
+| Dig | 36 | 120 |
+| Shovel thrust | 23 | 66 |
+| Torch | 26 | 66 |
+
+The shovel previews the surface to choose a stroke. Only the live contact
+can excavate, debit wear or trigger the loaded return. A thrust steered
+onto soil returns on tick 107. Under **Esc → Player**, clear **Two-handed
+axe in first person** to use the short hatchet or select **Open palm
+instead of fist**. Both settings persist and use the same action button.
+The palm uses the existing unarmed world
+interaction. It grants no extra reach or knockback.
+
+Run `py -3 -B tools/check_experience.py --run --id player.survivor_actions`
+from TerraForest. The [selection check](../tests/player_view_selection.gd)
+replays equipment, grip, contact and recovery through the ordinary Last
+World route using temporary preferences. When promoting another lab take,
+record independent expected ticks and hand movement there. Verify the
+[rendered replay and live targets](../issues/h01-world-controls/README.md#first-person-survivor-in-gameplay)
+as well. The yard's Wide Grip and Diagonal pick studies remain candidates.
+
 The blue water bottle is a single serving of sweetened lemon water.
 Fresh merchants start with ten bottles at three coins
 each. Existing merchant stock stays as saved. The bottle uses the food

@@ -136,7 +136,10 @@ func invalidate_body_pose() -> void:
     _legs_settled=false
     _applied=false
 
-func show_frame(alpha:float,yaw:float,pitch:float,cam:Camera3D) -> void:
+func settled_legs()->bool:
+    return reuse_stationary_legs and _legs_settled and _three_equal
+
+func show_frame(alpha:float,yaw:float,pitch:float,cam:Camera3D,finish_skin:=true) -> void:
     if not valid: return
     var earlier:=alpha<0.0 and is_local
     if _held and _applied and yaw==_yaw and pitch==_pitch and not earlier: return
@@ -173,7 +176,7 @@ func show_frame(alpha:float,yaw:float,pitch:float,cam:Camera3D) -> void:
             for i in _lower:
                 shells[i].transform=a[i].interpolate_with(b[i],weight)
             _legs_settled=reuse_stationary_legs and _still and _three_equal
-        _figure.solve_hands(arm,local,_figure.parts.Pelvis.position,_figure.parts.Head.position,false,gesture)
+        _figure.solve_hands(arm,local,_figure.parts.Pelvis.position,_figure.parts.Head.position,false,gesture,not finish_skin)
     elif update:
         # A study action can change every draw even when the character
         # has stopped. Restore the nine moving parts without resampling
@@ -187,7 +190,7 @@ func show_frame(alpha:float,yaw:float,pitch:float,cam:Camera3D) -> void:
         _legs_settled=not is_local and _still and _figure and _figure.crouch_pose!=null
         if gesture and not is_local:gesture.pose_third(_figure,pitch)
     if firearm:firearm.solve(_figure,pitch,local)
-    if _figure and _figure.human:
+    if finish_skin and _figure and _figure.human:
         if gesture and arm.w>=.999:_figure.fit_skin(gesture.twist,upper_only)
         else:_figure.fit_skin(Transform3D.IDENTITY,upper_only)
     _applied=_still and not prior_pair

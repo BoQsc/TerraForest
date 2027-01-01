@@ -273,9 +273,12 @@
         "TerraForest/addons/characters/runtime/assets/Human.r11.glb"
       ],
       "successors": [
-        "TerraForest/addons/addon_character_calibration/anatomy/presentation.res"
+        "TerraForest/addons/addon_character_calibration/anatomy/presentation.res",
+        "TerraForest/addons/addon_character_calibration/anatomy/world_actions.gd"
       ],
       "evidence": [
+        "TerraForest/tests/player_view_selection.gd",
+        "TerraForest/tests/player_view_compare.gd",
         "TerraForest/docs/PLAYER_VIEWS.md",
         "TerraForest/addons/player_runtime/session_menu.gd"
       ]

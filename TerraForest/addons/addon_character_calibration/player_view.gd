@@ -12,6 +12,10 @@ signal pose_updated(sample:Dictionary)
 @export var interpolate_motion := true
 @export var soften_double_ticks := false
 @export var hands := true
+# The old stroke is retained only for an in-process cost comparison.
+var shared_motion:=true
+var two_handed_axe:=true
+var open_palm_strike:=false
 @export var third := false
 @export_range(1.48,1.73,.01) var eye_target := S.EYE
 @export_range(55,95,1) var vertical_fov := S.FOV
@@ -105,6 +109,7 @@ func first_person_parts_visible() -> bool:
 
 # The host supplies an existing item mesh. Only the hand attachment is local.
 func hold_item(id:int,model:Mesh=null,span_in_hand:=0.,verb:="") -> void:
+    if _world_actions:_world_actions.release_tool()
     # Keep the host mesh itself across grips, actions and character switches.
     _held_source=model
     _supply_span=span_in_hand
@@ -182,6 +187,9 @@ func player_options() -> Array[Dictionary]:
             "range": Vector3(55,95,1), "disabled": _fov_override!=0},
     ]
     if not custom and ResourceLoader.exists(body.survivor_library):
+        if _world_player and shared_motion:
+            options.append({"key": &"two_handed_axe", "label": "Two-handed axe in first person"})
+            options.append({"key": &"open_palm_strike", "label": "Open palm instead of fist"})
         options.push_front({"key": &"survivor", "label": "Human survivor (off for H01)"})
     return options
 
@@ -190,6 +198,7 @@ func set_player_option(value:Variant, key:StringName) -> void:
     if typeof(value)!=typeof(get(key)): return
     if value is float and not is_finite(value): return
     if key==&"survivor" and not change_model(value):return
+    if key==&"two_handed_axe" and _world_actions and not _world_actions.active:_world_actions.release_tool()
     set(key,value)
     _clamp_options()
     if key==&"vertical_fov": view.fov=vertical_fov
@@ -347,7 +356,7 @@ func unmount() -> void:
     player.set_script(null)
     player=null
 
-const OPTIONS := [&"hands",&"third",&"interpolate_motion",&"soften_double_ticks",&"eye_target",&"vertical_fov",&"sensitivity",&"allow_ledge_jump",&"survivor"]
+const OPTIONS := [&"hands",&"third",&"interpolate_motion",&"soften_double_ticks",&"eye_target",&"vertical_fov",&"sensitivity",&"allow_ledge_jump",&"survivor",&"two_handed_axe",&"open_palm_strike"]
 func load_settings(path:String) -> void:
     var config:=ConfigFile.new()
     if config.load(path)!=OK: return
@@ -575,9 +584,10 @@ func present(alpha:float,carry_delta:float=-1.) -> void:
     if _world_actions and _world_actions.active:
         _world_actions.present(alpha,get_process_delta_time() if carry_delta<0. else carry_delta)
         return
+    if shared_motion and _world_player and _world_actions:_world_actions.sync_tool()
     draw_pose(alpha,carry_delta)
 
-func draw_pose(alpha:float,carry_delta:float,lifting:=false) -> void:
+func draw_pose(alpha:float,carry_delta:float,lifting:=false,finish_skin:=true) -> void:
     if player and body.carry_pose and body.gripping and not third and body.reach>0.:
         var dt:=get_process_delta_time() if carry_delta<0. else carry_delta
         body.carry_pose.advance(dt,player.stride_speed*_gait_scale,body.arm_state.y,player.supported or not study_hands.shared_carry)
@@ -586,6 +596,6 @@ func draw_pose(alpha:float,carry_delta:float,lifting:=false) -> void:
         presentation.gesture.advance(self,get_process_delta_time() if carry_delta<0. else carry_delta)
     var weight:=presentation.phase(alpha,_ticks,soften_double_ticks) if interpolate_motion else 1.0
     _ticks=0
-    presentation.show_frame(weight,look_yaw,look_pitch,view if player else null)
+    presentation.show_frame(weight,look_yaw,look_pitch,view if player else null,finish_skin)
     if rig_enabled:present_humanoid()
     if wardrobe:wardrobe.sync_pose()

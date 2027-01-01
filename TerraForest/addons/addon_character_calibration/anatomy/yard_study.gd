@@ -399,12 +399,7 @@ func _fit_pick() -> void:
 		_mount_samples()
 		if not pick.mounted:
 			if pick.haft:
-				pick.haft.drive_pick = not (long_axe or archive_swings or prior_drive)
-				pick.haft.quick = pick.haft.drive_pick and not spade
-				pick.haft.chop = axe_study and long_axe
-				pick.haft.wrist_study = axe_study and wrist_study
-				pick.haft.diagonal = diagonal_pick and pick.haft.quick
-				pick.haft.loaded_pick = loaded_pick and pick.haft.diagonal
+				pick.haft.configure(long_axe,spade,prior_drive,axe_study,wrist_study,diagonal_pick,loaded_pick)
 			pick.mount(character,_motion,long_axe)
 			if spade:quarry.soil.bind(character.held_visual)
 		elif character.presentation.gesture!=pick:character.presentation.gesture = pick

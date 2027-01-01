@@ -9,7 +9,8 @@ const TIP := Vector3(.123811,.124069,.000624)
 const SCALE := .665/.35
 const MIRROR := Basis.FLIP_X
 const LEFT_SOCKET := MIRROR*Hatchet.SOCKET
-const Contact = preload("tool_motion.gd").Contact
+const Motion = preload("tool_motion.gd")
+const Contact = Motion.Contact
 const AIR := Contact.AIR
 const STONE := Contact.STONE
 const FLESH := Contact.FLESH
@@ -82,14 +83,14 @@ class ButtGrip extends RefCounted:
 
 var support := ButtGrip.new()
 var rest := support
-var carry:RefCounted
+var carry:Hatchet
 var grip := false
 var twist := Transform3D.IDENTITY
 var mounted := false
 var full_body := false
 var strike_goal := Vector3.ZERO
 var response := AIR
-var motion:RefCounted
+var motion:Motion
 var arc:RefCounted
 var haft:RefCounted
 var axe := false
@@ -108,6 +109,14 @@ var _past:Transform3D
 var _out:Transform3D
 var _clock := 0.
 var _step := 0.
+# WorldActions already splits the displayed interval exactly at impact.
+# The yard instead drives its own physics clock and interpolates for display.
+var presentation_clock := false
+# Neither breathing nor a change in gait alters the rigid grip at rest.
+# Save both palm seats before fit_pair rolls the lower hand for reach.
+var _idle := false
+var _ready_wrist:Transform3D
+var _ready_offset:Transform3D
 var _swing := false
 var _sway := Vector2.ZERO
 var _look := Vector2.ZERO
@@ -133,8 +142,9 @@ func _init() -> void:
 	_past = pose(Vector3(-.196,-.270,-.243),Vector3(.67,-.03,-.68),Vector3(-.76,-.66,-.75))
 	_out = pose(Vector3(-.125,-.223,-.220),Vector3(.86,.18,-.34),Vector3(-.09,-.30,-1.))
 
-func mount(c:Node,clock:RefCounted,long_axe:=false) -> void:
+func mount(c:Node,clock:Motion,long_axe:=false) -> void:
 	if mounted:return
+	if presentation_clock:c.body.shaft_motion=self
 	full_body = c.third
 	strike_goal = Vector3.ZERO
 	motion = clock
@@ -164,12 +174,14 @@ func mount(c:Node,clock:RefCounted,long_axe:=false) -> void:
 	_sway = Vector2.ZERO
 	_swing = false
 	response = AIR
+	_idle = false
 	mounted = true
 	c.presentation.gesture = self
 	c.presentation.invalidate_pose()
 
 func release(c:Node) -> void:
 	if not mounted:return
+	if c.body.shaft_motion==self:c.body.shaft_motion=null
 	if full_body:c.presentation.invalidate_body_pose()
 	full_body = false
 	if haft:haft.release()
@@ -185,22 +197,22 @@ func release(c:Node) -> void:
 	_swing = false
 	twist = Transform3D.IDENTITY
 
+const QUICK := Vector2(38,84)
+const CHOP := Vector2(40,90)
+const THRUST := Vector2(23,66)
+const DIG := Vector2(36,120)
+
 func begin(c:Node) -> void:
 	if not mounted:return
-	if shovel:
-		motion.contact = (36. if haft.digging else 23.)/60.
-		motion.duration = motion.contact+haft.SCOOP_RECOVERY if haft.digging else 66./60.
-	elif axe and haft and haft.chop:
-		motion.contact = 40./60.
-		motion.duration = 90./60.
-	elif axe:
-		motion.contact = 44./60.
-		motion.duration = 94./60.
-	elif haft and haft.quick:
-		motion.contact = 38./60.
-		motion.duration = 84./60.
+	var marks:Vector2 = Vector2(motion.contact,motion.duration)*60.
+	if shovel:marks = DIG if haft.digging else THRUST
+	elif axe:marks = CHOP if haft and haft.chop else Vector2(44,94)
+	elif haft and haft.quick:marks = QUICK
+	motion.contact = marks.x/60.
+	motion.duration = marks.y/60.
 	response = AIR
 	_clock = 0.
+	_idle = false
 	_swing = true
 	c.presentation.gesture = self
 
@@ -228,7 +240,7 @@ func advance(c:Node,dt:float) -> void:
 	if haft:
 		haft.lap_clearance = 0. if c.body.using_view_arms() else c.body._stance_weight*smoothstep(.86,1.43,-c.look_pitch)
 	if motion.active:
-		if _swing and haft and haft.physics_drive():
+		if not presentation_clock and _swing and haft and haft.physics_drive():
 			_clock = motion.elapsed
 			if c.interpolate_motion and _clock>0.:
 				_clock += _step*Engine.get_physics_interpolation_fraction()
@@ -535,12 +547,19 @@ func wrist(_base:Transform3D,beat:float,centre:Vector3,offset:Vector3) -> Transf
 	# withdrawal from wood cannot trigger a flesh cue or blood.
 	var resistance := (FLESH if axe else STONE) if response==WOOD else response
 	if haft:
+		if _idle:
+			support.offset = _ready_offset
+			return Transform3D(_ready_wrist.basis,_ready_wrist.origin+target.origin)
 		if haft.chop or shovel:resistance = response
 		var hand:Transform3D = haft.sample(target,_clock if _swing else 0.,motion.contact if _swing else CONTACT,
 				motion.duration if _swing else FINISH,resistance,support)
 		var spin := Basis(Vector3.UP,haft.yaw)
 		var root := centre-offset*.5
 		twist = Transform3D(spin,root-spin*root)
+		if presentation_clock and not _swing:
+			_idle = true
+			_ready_wrist = Transform3D(hand.basis,hand.origin-target.origin)
+			_ready_offset = support.offset
 		return hand
 	elif revised and _swing:
 		target = arc.heavy(target,_bite,_clock,motion.contact,motion.duration,resistance)

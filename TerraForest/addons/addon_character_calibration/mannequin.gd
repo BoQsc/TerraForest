@@ -371,8 +371,11 @@ func fit_skin(lead:=Transform3D.IDENTITY,upper_only:=false) -> void:
         pivot=inverse*pivot
         up=inverse*up
     parts.Head.set_instance_shader_parameter(&"collar_pose",Vector4(pivot.y,pivot.z,up.y,up.z))
-    _fit_arm(parts.UpperArmL,parts.ForearmL,parts.HandL,Vector3.LEFT,torso.basis)
-    _fit_arm(parts.UpperArmR,parts.ForearmR,parts.HandR,Vector3.RIGHT,torso.basis)
+    if not _fitted_pair:
+        if not _skip_left:_fit_arm(parts.UpperArmL,parts.ForearmL,parts.HandL,Vector3.LEFT,torso.basis)
+        _fit_arm(parts.UpperArmR,parts.ForearmR,parts.HandR,Vector3.RIGHT,torso.basis)
+    _skip_left=false
+    _fitted_pair=false
     if local_view and _view_sleeve and not using_view_arms():
         var centre:Vector3=lead*parts.Neck.position
         var half:=lead.basis.x*(S.SPAN*.5)
@@ -452,6 +455,22 @@ func _grip_mesh()->Mesh:
 # hands immediately so the old open mesh never flashes during a swap.
 # A two-handed action owns both mesh slots until it releases them.
 var paired_grip:=false
+# Both wrists come from the shaft when this gesture owns the hands.
+const Carry=preload("anatomy/hatchet.gd")
+var shaft_motion:RefCounted
+var arm_linkage:RefCounted
+var _fitted_pair:=false
+var _fixed_chest:Transform3D
+var _fixed_shoulder:Vector3
+var _fixed_eye:Transform3D
+var _fixed_hip:Vector3
+var _fixed_eyes:Vector3
+var _fixed_duck:float
+var _fixed_stance:float
+var _fixed_pose:RefCounted
+var _resting_left:=false
+var _skip_left:=false
+
 func _sync_open_hands() -> void:
     if paired_grip:return
     var active:=empty_pose!=null and local_view and not climbing and not swimming and reach>0.
@@ -980,10 +999,44 @@ func arm_reference(eye:Transform3D) -> Vector3:
 static func sleeve_anchor(socket:Vector3,elbow:Vector3) -> Vector3:
     return elbow+(socket-elbow).normalized()*S.ARM
 
+# In optical space a rigid tool owns both wrists. There is no separate
+# relaxed pose to evaluate and discard on either side. Keep the physics
+# packet, hand lowering, other gestures and third-person solves unchanged.
+func _shaft_arms(eye:Transform3D,stroke:RefCounted,beat:float,shoulder:Vector3)->void:
+    const HALF:=Vector3(S.SPAN*.5,0.,0.)
+    const LEFT:=VIEW_SHOULDER-HALF
+    _arm_lens=eye.basis
+    var grip:Transform3D=stroke.wrist(Transform3D.IDENTITY,beat,shoulder,HALF)
+    var twist:Transform3D=stroke.twist
+    var right:=VIEW_SHOULDER+twist*(shoulder+HALF)-shoulder
+    parts.Torso.transform=twist*_fixed_chest
+    var butt:RefCounted=stroke.support
+    if arm_linkage and _tailored_arms and butt.rolling and not butt.diagonal and arm_linkage.has_method(&"slide"):
+        arm_linkage.slide(eye,right,LEFT,grip,butt.offset,grip.basis*butt.along,stroke.LEFT_SOCKET,
+            Vector4(S.ARM,S.FOREARM,butt.spread,butt.roll),parts)
+        _fitted_pair=true
+        return
+    grip=butt.fit_pair(grip,right,LEFT,S.ARM+S.FOREARM-.003)
+    if arm_linkage and _tailored_arms:
+        arm_linkage.fit(eye,right,grip,butt.right,Vector3(S.ARM,S.FOREARM,1.),parts.UpperArmR,parts.ForearmR,parts.HandR)
+        arm_linkage.fit(eye,LEFT,grip*butt.offset,butt.pole,Vector3(S.ARM,S.FOREARM,-1.),parts.UpperArmL,parts.ForearmL,parts.HandL)
+        _fitted_pair=true
+        return
+    _shaft_arm(eye,right,grip,butt.right,parts.UpperArmR,parts.ForearmR,parts.HandR)
+    _shaft_arm(eye,LEFT,grip*butt.offset,butt.pole,parts.UpperArmL,parts.ForearmL,parts.HandL)
+
+static func _shaft_arm(eye:Transform3D,top:Vector3,hand:Transform3D,pole:Vector3,
+        upper:Node3D,fore:Node3D,palm:Node3D)->void:
+    hand.origin=top+(hand.origin-top).limit_length(S.ARM+S.FOREARM-.001)
+    var bend:=hinge(top,hand.origin,pole,S.ARM,S.FOREARM)
+    upper.transform=eye*Transform3D(frame(bend-top),top)
+    fore.transform=eye*Transform3D(frame(hand.origin-bend),bend)
+    palm.transform=eye*hand
+
 # Solve once for the physics packet and again at the existing render time
 # from the interpolated controls and latest look. The second solve updates
 # only the visible upper body. It cannot change physics samples or anchors.
-func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=false,gesture:RefCounted=null) -> void:
+func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=false,gesture:RefCounted=null,wrist_targets_only:=false) -> void:
     var duck:=state.x
     var amount:=state.w
     var profile:RefCounted=carry_pose if gripping else empty_pose
@@ -992,17 +1045,55 @@ func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=
     if gesture and not profile:profile=gesture.rest
     # Keep gait in the actual pelvis and legs. The virtual upright hip
     # supplies a stable shoulder arc while the raised arms are in view.
-    var upright:=Vector3(0,S.HIP-.62*duck,hip.z)
     var rest:=level_shoulder(duck)
     var centre:=eye*WRIST_CENTRE
-    var shoulder:=(rest+hip-upright).lerp(_shoulders(upright,rest,centre),amount)
-    if _stance_weight>0.:
-        shoulder=shoulder.lerp(crouch_pose.COLLARS[crouch_pose.choice],_stance_weight)
-    var base:=shoulder+(hip-shoulder).limit_length(.489)
-    bone("Torso",base,shoulder)
-    # Keep this marker ready for H01. The survivor bends its continuous
-    # skin from the vest to the eyes during fit_skin().
-    bone("Neck",shoulder,eyes)
+    var shoulder:Vector3
+    var optical_arms:=using_view_arms()
+    var striking:=wrist_targets_only and amount==1. and optical_arms and profile!=null and not gripping
+    var shaft:=gesture!=null and gesture==shaft_motion and amount==1. and optical_arms
+    var single:bool=not record and optical_arms and gripping and amount==1. and state.y==0. and not shaft \
+            and profile is Carry and (not gesture or not gesture.support)
+    var fixed:=profile if single or striking else (gesture if shaft else null)
+    _skip_left=false
+    if fixed and _fixed_pose==fixed and _fixed_eye==eye and _fixed_duck==duck and _fixed_hip==hip \
+            and _fixed_eyes==eyes and _fixed_stance==_stance_weight and _stance_weight==0.:
+        shoulder=_fixed_shoulder
+        _skip_left=single and _resting_left
+    else:
+        var upright:=Vector3(0,S.HIP-.62*duck,hip.z)
+        shoulder=(rest+hip-upright).lerp(_shoulders(upright,rest,centre),amount)
+        if _stance_weight>0.:
+            shoulder=shoulder.lerp(crouch_pose.COLLARS[crouch_pose.choice],_stance_weight)
+        var base:=shoulder+(hip-shoulder).limit_length(.489)
+        _fixed_pose=null
+        if fixed:
+            _fixed_pose=fixed
+            _fixed_shoulder=shoulder
+            _fixed_eye=eye
+            _fixed_hip=hip
+            _fixed_eyes=eyes
+            _fixed_duck=duck
+            _fixed_stance=_stance_weight
+            _fixed_chest=Transform3D(frame(shoulder-base),base)
+        else:bone("Torso",base,shoulder)
+        bone("Neck",shoulder,eyes)
+    _resting_left=single
+    if single or striking:parts.Torso.transform=_fixed_chest
+    if striking:
+        # The unarmed gesture reads the two relaxed wrist targets, then
+        # solves its own elbows. Never draw the intermediate arm chains.
+        _arm_lens=eye.basis
+        const HALF:=Vector3(S.SPAN*.5,0.,0.)
+        var r:Transform3D=profile.wrist(1.,state.y)
+        var l:Transform3D=profile.wrist(-1.,-state.y)
+        r.origin=VIEW_SHOULDER+HALF+(r.origin-(VIEW_SHOULDER+HALF)).limit_length(S.ARM+S.FOREARM-.001)
+        l.origin=VIEW_SHOULDER-HALF+(l.origin-(VIEW_SHOULDER-HALF)).limit_length(S.ARM+S.FOREARM-.001)
+        parts.HandR.transform=eye*r
+        parts.HandL.transform=eye*l
+        return
+    if shaft:
+        _shaft_arms(eye,gesture,state.y,shoulder)
+        return
     # A raised first-person pose is authored looking level. Rotate its
     # entire reach frame with the lens, including the elbow guide. A
     # body-space shoulder here would push the grip sideways on pitch.
@@ -1010,7 +1101,6 @@ func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=
     # Keep one standing, level reference for every item and for empty hands.
     # Solve both wrists, grip limits, elbow planes and sleeves there before
     # applying the actual lens transform once. Never move the torso or ray.
-    var optical_arms:=using_view_arms()
     var lens:=eye
     if optical_arms:
         _arm_lens=lens.basis
@@ -1027,6 +1117,9 @@ func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=
     var supported:bool=gesture!=null and gesture.support!=null
     for side:int in (PRIMARY_FIRST if supported else SIDES):
         var right:=side>0
+        # The free hand in a standing one-handed carry depends only on
+        # the beat and lens. A view change invalidates both cached poses.
+        if not right and _skip_left:continue
         var beat:float=state.y*side
         var offset:=Vector3(side*S.SPAN*.5,0,0)
         var top:=arm_base+offset

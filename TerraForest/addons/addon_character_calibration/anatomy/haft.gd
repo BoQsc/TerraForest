@@ -40,6 +40,17 @@ var low := 0.
 var high := 0.
 var home := 0.
 
+# The playable set is the default. The yard can still replay earlier
+# takes or opt into unapproved candidates without changing world selection.
+func configure(cutting:bool,spade:bool,old_drive:=false,working_axe:=true,
+		roll_wrists:=true,diagonal_pick:=false,loaded:=false)->void:
+	drive_pick = not (cutting or previous or old_drive)
+	quick = drive_pick and not spade
+	chop = working_axe and cutting
+	wrist_study = working_axe and roll_wrists
+	diagonal = diagonal_pick and quick
+	loaded_pick = loaded and diagonal
+
 func mount(c:Node,cut:bool,tip:Vector3) -> void:
 	axe = cut
 	tool = c.held_visual

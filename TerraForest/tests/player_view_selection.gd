@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 extends SceneTree
+const Supplies=preload("res://addons/player_runtime/held_supplies.gd")
 const Selection = preload("res://addons/player_runtime/view_selection.gd")
 var failures := 0
 
@@ -45,11 +46,145 @@ func check_continuation(id:String, path:String) -> void:
 		lab.reset_pose()
 		check(lab.body.human and lab.study_hands!=null and lab.action_presenter()!=null,"human with 05B and gestures on first mount")
 		check(lab.body.survivor_library==lab.body.CURRENT,"packaged survivor without authoring output")
+		check_first_person(lab)
 		check(lab.change_model(false) and not lab.body.human and not lab.action_presenter().available(),"switch to H01")
 		check(lab.change_model(true) and lab.action_presenter().available(),"restore survivor actions")
 		lab.unmount()
 		player.free()
 	host.free()
+
+# Authored checkpoints in sixtieths of a second. Neither the reported
+# profile nor the presenter's own tables supply the expected values.
+func check_first_person(lab:Node)->void:
+	const DT:=1./60.
+	var actions=lab.action_presenter()
+	var tool=load("res://addons/player_runtime/tool_view.gd").new()
+	root.add_child(tool)
+	tool.process_mode=Node.PROCESS_MODE_DISABLED
+	tool.bind_presenter(actions)
+	tool.equipped.connect(func(item:int):Supplies.carry(lab,actions,item,null))
+	var before:=failures
+	var contacts:=[0,0,0]
+	var mark:=func(serial:int):
+		check(tool.contact_ready(serial),"contact at the rendered pose")
+		contacts[0]+=1
+		contacts[1]=contacts[2]
+		if serial==5:actions.impact(serial,"terrain","stone")
+		elif serial==1:actions.impact(serial,"block","stone")
+		elif serial==2:actions.impact(serial,"tree","wood")
+	tool.attack_contact.connect(mark)
+	var original_near:float=lab.view.near
+	for spec:Vector3i in [Vector3i(1,38,84),Vector3i(2,40,90),Vector3i(5,36,120),
+			Vector3i(0,14,36),Vector3i(3,28,60),Vector3i(4,6,17),Vector3i(6,26,66)]:
+		var item:=spec.x
+		var label:="Last World item "+str(item)
+		tool.equip(item)
+		for i in 48:
+			lab.sample(DT)
+			lab.present(1.,DT)
+		var l:MeshInstance3D=lab.body.parts.HandL
+		var r:MeshInstance3D=lab.body.parts.HandR
+		var paired:=item in [1,2,5]
+		if paired:
+			check(l.mesh.get_meta("survivor_slot","")=="SlideL" and r.mesh.get_meta("survivor_slot","")=="SlideR",label+" both gripping")
+		else:
+			check(l.mesh.get_meta("survivor_slot","")=="RelaxedL" and lab.view.near==original_near,label+" restores support and lens")
+		var rest:=l.position
+		var lead:=r.position
+		var travel:=0.
+		var swing:=0.
+		var release:=0
+		var feed:=0.
+		contacts.fill(0)
+		check(tool.begin_attack(item if item else 10),label+" starts")
+		for i in range(1,spec.z+2):
+			contacts[2]=i
+			lab.sample(DT)
+			lab.present(1.,DT)
+			if not actions.active and not release:release=i
+			travel=maxf(travel,l.position.distance_to(rest))
+			swing=maxf(swing,r.position.distance_to(lead))
+			if paired and l.mesh.get_blend_shape_count():feed=maxf(feed,l.get_blend_shape_value(0))
+			if paired and i in [1,spec.y/2,spec.y,spec.y+6]:check_arm_fit(lab,label)
+		check(contacts[0]==1 and contacts[1]==spec.y,label+" one contact at "+str(spec.y))
+		check(release==spec.z and not actions.active and not tool.attack_identity,label+" recovery at "+str(spec.z))
+		# The generic one-handed swing has the same contact time for
+		# hammer, assembly and torch, but a much shorter wrist path.
+		var minimum:float=[.20,.32,.30,.18,.10,.14,.165][item]
+		check(swing>minimum,label+" working hand moves "+str(swing))
+		if paired:check(travel>.06 and feed>.25,label+" sliding support moves and flexes")
+		check(lab.view.h_offset==0. and lab.view.v_offset==0.,label+" optical recovery")
+		actions.cancel()
+	# A held action can cross the contact boundary between two draws.
+	# The current surface, not the pre-swing aim, owns the follow-through.
+	for option:Vector3i in [Vector3i(2,27,0),Vector3i(5,23,1),Vector3i(0,19,0)]:
+		var item:=option.x
+		lab.two_handed_axe=false
+		lab.open_palm_strike=true
+		tool.equip(item)
+		for i in 45:
+			lab.sample(DT)
+			lab.present(1.,DT)
+		if item==5:actions.preview_dig(false)
+		var timing:Dictionary=tool.attack_profile()
+		check(ceili(timing.contact*60.-.00001)==option.y,"alternate approach "+str(item))
+		contacts.fill(0)
+		check(tool.begin_attack(item if item else 10),"alternate strike "+str(item))
+		lab.present(1.,timing.contact-.002)
+		check(not contacts[0],"no early contact")
+		lab.present(1.,.017)
+		check(contacts[0]==1 and actions.active,"one split-frame contact")
+		if option.z:
+			check(actions.pair.response==actions.Motion.Contact.SOIL and is_equal_approx(actions.motion.duration,107./60.),"thrust picks up soil without another strike")
+		lab.present(1.,2.)
+		check(not actions.active and contacts[0]==1,"finish after one contact")
+		actions.cancel()
+	lab.two_handed_axe=true
+	lab.open_palm_strike=false
+	tool.equip(1)
+	for i in 24:
+		lab.sample(DT)
+		lab.present(1.,DT)
+	contacts.fill(0)
+	check(tool.begin_attack(1),"pickaxe before cancellation")
+	lab.present(1.,.42)
+	tool.cancel_attack()
+	check(not tool.attack_identity and not actions.active and actions.pair==null and not contacts[0] and lab.view.near==original_near,"cancel frees both wrists before contact")
+	tool.attack_contact.disconnect(mark)
+	tool.equip(0)
+	tool.bind_presenter(null,false)
+	tool.free()
+	if failures==before:print("PASS Last World Survivor first-person contacts, support grip and recovery")
+
+# Fit the same sample again with the yard's general linkage. This checks
+# the accelerated solver, including both sleeve and wrist shader rotations.
+func check_arm_fit(lab:Node,label:String)->void:
+	var body=lab.body
+	var stroke=body.shaft_motion
+	if not stroke:
+		check(false,label+" missing shaft motion")
+		return
+	var poses:={}
+	var joints:={}
+	for part in ["UpperArmL","UpperArmR","ForearmL","ForearmR","HandL","HandR"]:
+		var node:MeshInstance3D=body.parts[part]
+		poses[node]=node.transform
+		if node.mesh:
+			joints[node]=[node.get_instance_shader_parameter(&"joint_turn"),node.get_instance_shader_parameter(&"joint_end")]
+	body.shaft_motion=null
+	body.solve_hands(body.arm_state,lab.view.transform,body.parts.Pelvis.position,body.parts.Head.position,false,stroke)
+	body.fit_skin(stroke.twist)
+	body.shaft_motion=stroke
+	for node in poses:
+		var expected:Transform3D=poses[node]
+		check(expected.origin.distance_to(node.position)<.0001 and expected.basis.get_rotation_quaternion().angle_to(
+			node.basis.get_rotation_quaternion())<.002,label+" arm fit "+node.name)
+		if not joints.has(node):continue
+		for k in 2:
+			var current=node.get_instance_shader_parameter(&"joint_turn" if k==0 else &"joint_end")
+			var shown=joints[node][k]
+			if current is Vector4 and shown is Vector4:
+				check(absf(current.dot(shown))>.9999,label+" skin fit "+node.name)
 
 func solid(at:Vector3, size:Vector3)->StaticBody3D:
 	var body:=StaticBody3D.new()
@@ -218,7 +353,7 @@ func run() -> void:
 		if selection.installed.size() == 2:
 			check(selection.active == "lab" and provider.character_scene!=null, "survivor default")
 			check(not ResourceLoader.has_cached(Selection.PATHS.original), "unselected adapter stays unloaded")
-			check_continuation("lab",path)
+		check_continuation("lab",path)
 		var config := ConfigFile.new()
 		config.set_value("camera", "third_person", true)
 		config.set_value("camera", "player_view", "retired")
@@ -265,6 +400,8 @@ func run() -> void:
 		var lab=scene.instantiate()
 		lab.settings_path=path
 		lab.survivor=true
+		lab.two_handed_axe=false
+		lab.open_palm_strike=true
 		lab.command(KEY_F)
 		lab.command(KEY_E)
 		lab.command(KEY_I)
@@ -276,6 +413,7 @@ func run() -> void:
 		var restored=scene.instantiate()
 		restored.load_settings(path)
 		check(restored.survivor,"survivor choice persists with the lab preferences")
+		check(not restored.two_handed_axe and restored.open_palm_strike,"explicit first-person styles persist")
 		check(not restored.hands and not restored.interpolate_motion and restored.third and not restored.allow_ledge_jump, "lab toggles persist")
 		check(is_equal_approx(restored.eye_target,1.65) and is_equal_approx(restored.sensitivity,.11) and restored.vertical_fov==71,"shared lab camera settings")
 		restored.free()

@@ -320,7 +320,7 @@ def verdict(data, name, spec, source, now, native, log):
     return "passed"
 
 
-def run_probe(name, spec, source):
+def run_probe(name, spec, source, runtime=None):
     """Delegate all isolation, reservations, fixture checks and retention to the existing runner."""
     import run_godot_check as runner
     args = [script(name), "--" + spec["mode"], "--timeout", "240", "--require", spec["marker"],
@@ -328,7 +328,7 @@ def run_probe(name, spec, source):
     print(f"Running {name} ({spec['mode']})", flush=True)
     stream = io.StringIO()
     with contextlib.redirect_stdout(stream):
-        result = runner.main(args)
+        result = runner.main(args, runtime=runtime)
     output = stream.getvalue().strip().splitlines()
     print(output[-1], flush=True)
     folder = Path(output[-1].split(" ", 1)[1])
@@ -342,8 +342,8 @@ def run_probe(name, spec, source):
         raise ValueError(f"{name}: mismatched runner receipt")
     log = (folder / "console.log").read_text(encoding="utf-8", errors="replace")
     checked = inspect_log(spec, log)
-    live = read_registry(None)
-    files, _ = snapshot(False)
+    live = read_registry("" if runtime else None)
+    files, _ = snapshot(runtime is not None)
     after = signature(live, validate(live, files), files, name)
     if after != source:
         raise ValueError(f"{name}: relevant files changed during the run")
@@ -437,6 +437,8 @@ def main(argv=None):
     mode.add_argument("--release", action="store_true", help="require all scopes including open reviews")
     mode.add_argument("--run", action="store_true", help="run selected protected probes serially")
     parser.add_argument("--staged", action="store_true", help="use only the index, enforce affected P0/P1 by default")
+    parser.add_argument("--isolated-index", action="store_true",
+                        help="mount staged runtime inputs for --run --staged without modifying unrelated edits")
     parser.add_argument("--all", action="store_true", help="select all workflows")
     parser.add_argument("--id", action="append", default=[], help="select a stable ID, repeatable")
     parser.add_argument("--base", default="HEAD", help="compare against a pre-replacement Git revision")
@@ -487,16 +489,23 @@ def main(argv=None):
         return 0
     wanted = {p: signature(reg, paths, files, p) for p in probes}
     unsuccessful = bool(unregistered and (args.staged or args.release))
+    if args.isolated_index and not (args.run and args.staged):
+        parser.error("--isolated-index requires --run --staged")
     if args.run:
-        if args.staged and wanted and native_hashes(True) != native_hashes():
-            raise ValueError("working native libraries differ from the staged candidate")
-        for name, source in wanted.items():
-            live = read_registry(None)
-            work, _ = snapshot(False)
-            if signature(live, validate(live, work), work, name) != source:
-                raise ValueError(f"{name}: inputs changed or differ from the index")
-            if not run_probe(name, reg["probes"][name], source):
-                unsuccessful = True
+        with contextlib.ExitStack() as stack:
+            runtime = None
+            if args.isolated_index and wanted:
+                from staged_runtime import staged_runtime
+                runtime = stack.enter_context(staged_runtime())
+            if args.staged and wanted and native_hashes(True) != (runtime.native() if runtime else native_hashes()):
+                raise ValueError("working native libraries differ from the staged candidate")
+            for name, source in wanted.items():
+                live = read_registry("" if runtime else None)
+                work, _ = snapshot(runtime is not None)
+                if signature(live, validate(live, work), work, name) != source:
+                    raise ValueError(f"{name}: inputs changed or differ from the index")
+                if not run_probe(name, reg["probes"][name], source, runtime):
+                    unsuccessful = True
         # A long run can outlive a parallel edit to an already tested file.
         current = read_registry("" if args.staged else None)
         refreshed, _ = snapshot(args.staged)
