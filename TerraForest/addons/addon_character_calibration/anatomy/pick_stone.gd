@@ -20,6 +20,7 @@ const BANK := "res://addons/stillwood/"
 const TIMBER_BREAK := "res://addons/addon_character_calibration/anatomy/foley/timber_break.wav"
 const TIMBER_PITCH := [.94,1.10,1.04,.93,1.21,.97,1.13]
 const VARIATION := [1.,.976,1.028,.989]
+const RUSH_PITCH := .82
 signal cue(wave:AudioStreamWAV,pitch:float)
 
 var remaining := HEALTH
@@ -302,12 +303,12 @@ func advance(pick:RefCounted,dt:float) -> void:
 		if fragments.visible_instance_count or (sparks and sparks.visible_instance_count):_scatter()
 	# Held strokes can start on the same tick that recovery ends. Rearm
 	# both sounds during the lift even if there was no idle tick.
-	if not pick or not pick.mounted or not pick.motion.active or pick.motion.elapsed-pick.motion.contact<-.135:
+	if not pick or not pick.mounted or not pick.motion.active or pick.motion.elapsed-pick.motion.contact < -pick.RUSH_LEAD:
 		rush = false
 		tug = false
 		return
 	if not rush:
-		_sound(0,.82)
+		_sound(0,RUSH_PITCH)
 		rush = true
 	if not tug and pick.response==pick.FLESH and pick.motion.elapsed-pick.motion.contact>=.19:
 		_sound(2,.76)

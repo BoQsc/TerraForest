@@ -38,13 +38,18 @@ func check_remote(game: Node, adapter: Node, verify: Callable) -> void:
 	avatar.bind_world_feedback(game)
 	avatar.global_position = point
 	avatar.present_carried(9,0,0)
-	avatar.human.handgun_event.emit("magazine_out",{})
+	var weapon:Node3D=avatar._weapon_view()
+	verify.call(weapon!=null and weapon.has_signal("handgun_event"),"remote handgun equipped")
+	if not weapon:
+		avatar.free()
+		return
+	weapon.handgun_event.emit("magazine_out",{})
 	verify.call(adapter.audio.played==start+5 and Capture.spatial_handle(adapter,"gun/release",avatar.view.global_position)>0,"remote magazine release uses the moving rig")
 	avatar.global_position += Vector3.RIGHT
-	avatar.human.handgun_event.emit("magazine_seated",{})
+	weapon.handgun_event.emit("magazine_seated",{})
 	verify.call(adapter.audio.played==start+6 and Capture.spatial_handle(adapter,"gun/seat",avatar.view.global_position)>0,"one seat sound at the new location")
 	avatar.hide()
-	avatar.human.handgun_event.emit("magazine_out",{})
+	weapon.handgun_event.emit("magazine_out",{})
 	verify.call(adapter.audio.played==start+6,"hidden rigs emit no reload cues")
 	avatar.free()
 

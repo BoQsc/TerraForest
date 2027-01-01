@@ -4,7 +4,7 @@
   "tool": "OpenAI Sound, text only",
   "terms": "https://openai.com/policies/terms-of-use/",
   "converter": "ffmpeg version 9.0.2-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
-  "scope": "Input masters in authoring/stillwood/source only. Rendered assets listed in addons/stillwood/cues.module.json. Only rendered media and notices needed at runtime.",
+  "scope": "Recorded masters in authoring/stillwood/source and the Survivor procedural pick cues. Rendered assets listed in addons/stillwood/cues.module.json. Only rendered media and notices needed at runtime.",
   "inputs": {
     "duff": {
       "source": "source/duff.flac",
@@ -285,16 +285,15 @@
       },
       "flac_sha256": "3816f40c7fb03e266ab00db80cd1a694bee3c688f4f30ff3a0729b9b33af7bb0"
     },
-    "pick": {
-      "source": "source/pick.flac",
-      "original_sha256": "baa39d2fa6b6f60f378db38ec1b6a263d813b8a57509dbcdaa0808ba70733f35",
-      "request": {
-        "seconds": 5.3,
-        "caption": {
-          "description": "Three separated strikes of a heavy steel pickaxe into dense granite. Sharp metallic bite, solid cracking rock with small stone fragments trickling down, short damped steel vibration. Isolated foley sound effects for a serious first person survival game. Close foreground perspective, dry full frequency impact and tactile body, no room reverb, no other sounds, voices or music."
-        }
-      },
-      "flac_sha256": "15220dc757268b0121e901b386e677c12a68fcc506aa7aeee9a4171a792b701e"
+    "survivor_pick": {
+      "source": "res://addons/addon_character_calibration/anatomy/pick_stone.gd",
+      "rush": "res://addons/addon_character_calibration/anatomy/hatchet_stroke.gd",
+      "recipe": "tools/bake_stillwood.gd --render-pick",
+      "approval": "Survivor yard F8 pickaxe, first granite contact, 2027-01-01. Original CC0-1.0 procedural effects.",
+      "rendered": {
+        "audio/work/granite.wav": "ee9384d4cffd90ace37d9518e25546d14b6716766be1aecaef1748e8d91b5626",
+        "audio/work/pick-air.wav": "6ca7feef530c54066ff5474ec5d2a8f64f06266f65b49bde5c415005143164bb"
+      }
     },
     "dig": {
       "source": "source/dig.flac",

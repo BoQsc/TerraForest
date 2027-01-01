@@ -13,6 +13,7 @@ const Motion = preload("tool_motion.gd")
 const Contact = Motion.Contact
 const AIR := Contact.AIR
 const STONE := Contact.STONE
+const RUSH_LEAD := .135
 const FLESH := Contact.FLESH
 const WOOD := Contact.WOOD
 const CONTACT := 50./60.

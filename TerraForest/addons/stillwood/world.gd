@@ -28,6 +28,7 @@ var _rest_ticks := 0
 var _fall_speed := 0.0
 var _chest_open := false
 var _torch := false
+var _rushed_pick := 0
 
 func _audio_label() -> String:
 	return "Stillwood sound effects and ambience"
@@ -65,6 +66,7 @@ func initialize() -> void:
 	_attach_world()
 	game.ecosystem.tree_toppled.connect(_tree_toppled)
 	game.world_attack.impact_resolved.connect(_swing)
+	game.tool_view.pick_rush.connect(_pick_rush)
 	game.world_attack.contact_effect.connect(_confirmed_contact)
 	game.doors.swing_started.connect(_door)
 	game.player_life.wounded.connect(_wounded)
@@ -119,8 +121,15 @@ func _last(actor: Node3D) -> void:
 	if generation==_generation and _audible() and is_instance_valid(actor) and actor.is_inside_tree() and not actor.alive:
 		_play("body/fall",actor.global_position,false)
 
+func _pick_rush(identity: int) -> void:
+	var pending: Dictionary = game.world_attack.pending
+	if identity<=0 or identity==_rushed_pick or pending.get("identity")!=identity or pending.get("item")!=1: return
+	_rushed_pick = identity
+	_play("work/pick-air",audio.listener,true)
+
 func _swing(identity: int, hit: bool) -> void:
-	if hit: return
+	# A missed Survivor pick already made its air sound on the downswing.
+	if hit or identity==_rushed_pick: return
 	var pending: Dictionary = game.world_attack.pending
 	if pending.get("identity") == identity and pending.get("item") in [1,2,3,4,5,6]:
 		_play("work/miss",audio.listener,true)
@@ -222,6 +231,7 @@ func _consumed(item: int) -> void:
 
 func reset_world() -> void:
 	_generation += 1
+	_rushed_pick = 0
 	_driving = game.world_vehicle.driving
 	_tab = ""
 	_idle_key = ""

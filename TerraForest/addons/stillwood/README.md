@@ -29,11 +29,11 @@ topple. Quiet between actions is intentional.
 
 ## What is available
 
-There are 196 distinct edits across 86 actions. Files in [audio](audio)
+There are 196 distinct edits across 87 actions. Files in [audio](audio)
 are ordinary WAV one-shots and looping Ogg Vorbis beds. Each action's gain,
 range, priority, bus, source and variants are in [cues.module.json](cues.module.json).
-Counts include alternative performances. All 86 actions have playback
-routes. **84 actions with 194 clips** use gameplay or environmental inputs.
+Counts include alternative performances. All 87 actions have playback
+routes. **85 actions with 194 clips** use gameplay or environmental inputs.
 The two additional loops are manual outdoor previews. In the Audio menu,
 turn on **Night** or **Rain** under **Ambience preview** and resume play.
 Both controls start off. They change sound for this session only. No
@@ -43,7 +43,7 @@ weather, time, world state or save data changes.
 | --- | ---: | ---: | --- |
 | sole | 17 | 41 | Separate local and remote walk and run sounds on eight surfaces. A local landing after a descent of at least 4.5 m/s plays one impact or a water splash. |
 | carry | 3 | 10 | Equipment and brush contact. Every third local step can move the straps when six or more backpack slots beyond the belt are occupied. |
-| work | 15 | 37 | Axe, felling, missed swings, shovel, stone, metal, repairs, demolition, crafting a tool or masonry and collecting twigs. |
+| work | 16 | 37 | Axe, felling, missed swings, shovel, stone, metal, repairs, demolition, crafting a tool or masonry and collecting twigs. |
 | infected | 8 | 29 | Actor idle, breath, cough, rush, injury, death, transition to crawling and attack contact against an obstacle. |
 | gun | 9 | 13 | Three firearm reports, distant fire, magazine, slide, brass and dry trigger. |
 | strike | 3 | 5 | Metal, wood and hard surface bullet impacts. |
@@ -121,6 +121,12 @@ half a second after the topple signal. A reset cancels any pending fall.
 
 ## Rebuild and verify
 
+The Survivor pick uses the yard's air rush and granite impact. To regenerate
+those WAVs from their original procedural sources, use the protected bake
+below with `--render-pick` in place of `--bake` first. The `rendered` rows
+in the edit sheet keep their native 24 kHz samples. Review changes against
+the listening reference before updating the source and playback hashes.
+
 Run from the TerraForest directory. The [lossless sources and cut sheet](../../authoring/stillwood)
 record provenance and edit points in hundredths of a second. A `+` joins
 two equal-length regions of the same take into one pre-mixed step. Grass,
@@ -153,7 +159,7 @@ print(result.stdout.decode("utf-8", "replace"))
 '@ | py -3 -B -
 ```
 
-The bake verifies source file hashes. It stores both chopping and felling
+The bake verifies source file hashes. It stores chopping, felling and both Survivor pick cues
 losslessly, the other one-shots in QOA, and loops in Vorbis. Keep
 `library.res` and `cues.module.json` together. The runtime verifies the
 index hash before preparing the players.

@@ -1,12 +1,41 @@
 # Audio direction and status
 
-## Stillwood, 30 December 2026
+## Stillwood, 1 January 2027
 
 [Stillwood](../addons/stillwood/README.md) is the only gameplay audio system.
-Its library holds 196 edits for 86 actions, including 189 one-shots and
+Its library holds 196 edits for 87 actions, including 189 one-shots and
 seven loops. The axe cuts are provisionally accepted and the tree fall is
-approved. The rest of the library still needs listening feedback. Night and
+approved. The Survivor pickaxe on granite is approved. Other sounds still need review. Night and
 rain are manual audio previews until the world supplies those conditions.
+
+### Survivor pickaxe on granite
+
+The first granite strike in the 1 January listening comparison is the
+reference. The [yard](../addons/addon_character_calibration/anatomy/pick_stone.gd)
+plays an air rush at 0.82 speed and a granite strike at normal pitch.
+The [Stillwood bake](../tools/bake_stillwood.gd) uses the same procedural
+sources. The old recording and its two edits are retired.
+
+The first-person pick starts the rush eight ticks before the tick 38
+contact at 60 Hz. A cancelled wind-up stays silent. A miss after the rush
+has no second swing or impact. Only a confirmed stone contact plays
+`work/pick`. Other materials retain their own responses. Remote listeners
+receive the spatial impact once. Original keeps its existing swing timing.
+The [playback test](../tests/stillwood.gd) checks the decoded PCM, local
+and remote channels, mute and misses. The [action test](../tests/player_view_selection.gd)
+checks the timing independently of the audio device.
+
+On 1 January 2027 the protected [comparison](../reports/checks/20270101T050134157699Z/run.json)
+alternated the old and new cues on one prepared mixer, seed 44017. For
+200 strikes the old pair of alternatives dispatched 200 voices and mixed
+11,157,100 frames in 343–594 million thread cycles. The approved rush
+and impact dispatched 400 voices and mixed 6,988,800 frames in 109–206
+million cycles, with zero drops or retained objects. The two initial
+controls measured 363 and 451 million cycles. The process heap peaked at
+74,291,178 bytes with both banks loaded. Lossless playback adds 5,262
+bytes on disk and 6,688 bytes at mixer preparation, with the same 334
+objects. The [decode check](../reports/checks/20270101T045810590277Z/run.json)
+found no change to the other 194 clips. Neither test draws frames.
 
 ### Walking and running
 

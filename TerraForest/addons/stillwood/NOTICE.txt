@@ -7,7 +7,9 @@ and the derived audio and cue sheet under addons/stillwood to the public
 domain under CC0 1.0 Universal.
 https://creativecommons.org/publicdomain/zero/1.0/legalcode
 
-Created with OpenAI Sound from original text prompts for this project.
+The Survivor pickaxe rush and granite impact are original CC0 procedural
+effects from the TerraForest calibration yard. The remaining recordings
+were created with OpenAI Sound from original text prompts for this project.
 The approved falling tree and provisional axe use the contributors'
 Dry Timber listening study. No game recordings, third-party sound library,
 reference voices or music were provided as inputs. This dedication only

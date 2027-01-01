@@ -49,6 +49,19 @@
       "tools/bake_vehicle_prototype.gd",
       "tests/bake_parked_suv.gd"
     ],
+    "pick_audio": [
+      "addons/stillwood/*",
+      "authoring/stillwood/edits.txt",
+      "authoring/stillwood/sources.json",
+      "tools/bake_stillwood.gd",
+      "tools/build_stillwood.py",
+      "addons/addon_character_calibration/anatomy/pick_stone.gd",
+      "addons/addon_character_calibration/anatomy/hatchet_stroke.gd",
+      "addons/addon_character_calibration/anatomy/world_actions.gd",
+      "addons/player_runtime/tool_view.gd",
+      "addons/player_runtime/world_attack.gd",
+      "tests/stillwood_owners.gd"
+    ],
     "survivor_actions": [
       "addons/addon_character_calibration/anatomy/*.gd",
       "addons/player_runtime/native/survivor_arms.cpp",
@@ -344,6 +357,16 @@
         "PASS restored flight keeps the Survivor camera"
       ]
     },
+    "stillwood": {
+      "mode": "headless",
+      "marker": "STILLWOOD failures=0",
+      "expect": ["PASS approved granite and pick swing on local and spatial channels"]
+    },
+    "terrain_hit_sound": {
+      "mode": "headless",
+      "marker": "SHORE_SOUND checks=13 failures=0",
+      "expect": ["PASS native sampled material remains work/pick", "PASS stale ground sample cannot use selected metal brush"]
+    },
     "player_view_selection": {
       "mode": "headless",
       "marker": "VIEW_SELECTION failures=0",
@@ -537,6 +560,12 @@
       "outcome": "Hold tilde, release on Fly, climb, cancel and land without changing inventory or belt. Preserve flight across Survivor and Original switches.",
       "areas": ["core", "input", "view"],
       "probes": ["player_action_hover"]
+    },
+    "player.pick_audio": {
+      "priority": "P1",
+      "outcome": "Use the approved Survivor pick rush and granite impact. Respect material, misses, mute, cancellation and spatial ownership without duplicate playback.",
+      "areas": ["pick_audio"],
+      "probes": ["stillwood", "terrain_hit_sound"]
     },
     "player.survivor_actions": {
       "priority": "P0",

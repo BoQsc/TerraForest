@@ -2,6 +2,29 @@
   "schema": 1,
   "entries": [
     {
+      "id": "stillwood-pick-recording",
+      "status": "retired",
+      "since": "2027-01-01",
+      "title": "Stillwood recorded pickaxe strikes",
+      "reason": "The player rejected both recorded variations and chose the first lab granite strike in the listening comparison.",
+      "replacement": "Use the Survivor lab granite impact for work/pick. The first-person pick plays the lab rush separately before contact.",
+      "remaining": "Preserve the work/pick key, spatial range and Effects controls. Reject other waveforms and extra variants in the playback test.",
+      "paths": [
+        "TerraForest/authoring/stillwood/source/pick.flac",
+        "TerraForest/addons/stillwood/audio/work/pick-01.wav",
+        "TerraForest/addons/stillwood/audio/work/pick-02.wav"
+      ],
+      "successors": [
+        "TerraForest/addons/stillwood/audio/work/granite.wav",
+        "TerraForest/addons/stillwood/audio/work/pick-air.wav"
+      ],
+      "evidence": [
+        "TerraForest/docs/AUDIO_STATUS.md",
+        "TerraForest/authoring/stillwood/sources.json",
+        "TerraForest/tests/stillwood.gd"
+      ]
+    },
+    {
       "id": "px9",
       "status": "deprecated",
       "since": "2026-12-31",

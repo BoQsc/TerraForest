@@ -4,6 +4,10 @@ const Options = preload("res://addons/world_runtime/session_options.gd")
 const Mixer = preload("res://addons/stillwood/mixer.gd")
 const World = preload("res://addons/stillwood/world.gd")
 const INDEX := "res://addons/stillwood/cues.module.json"
+const PICK_PCM := {
+	"work/pick":"ddadae74297f2224582c2e489805b60bd21eed0384bff9502a2503b5c8b0c7b9",
+	"work/pick-air":"62558b7b0fbe92b8ea258e963d284b0b64f8704c6a11a794555f92779d1b5844"
+}
 var failures := 0
 var checks := 0
 
@@ -57,6 +61,7 @@ class Hooks extends Node:
 		return probe_depth
 
 class Hands extends Hooks:
+	signal pick_rush(identity:int)
 	var human: Hooks = self
 
 class Menu extends CanvasLayer:
@@ -135,6 +140,7 @@ func check_session() -> void:
 	owners.check_remote(game,adapter,verify)
 	adapter.reset_world()
 	owners.check_bell(game,adapter,verify)
+	check_pick_audio(game,adapter,playback)
 	adapter.reset_world()
 	var actor := Rig.new()
 	game.zombies.add_child(actor)
@@ -387,6 +393,44 @@ func check_selection() -> void:
 	verify(Options.audio_path().is_empty(),"explicit silence takes priority")
 	for key in saved:
 		ProjectSettings.set_setting(key,saved[key])
+
+func check_pick_audio(game:Fixture,adapter:World,m:Mixer) -> void:
+	var before := failures
+	adapter.reset_world()
+	var start := m.played
+	game.world_attack.pending={"identity":71,"item":1}
+	for serial in [70,71,71]:game.tool_view.pick_rush.emit(serial)
+	game.world_attack.impact_resolved.emit(71,false)
+	verify(m.played==start+1 and m._channels[0].key=="work/pick-air","one downswing on miss, no stone or duplicate air")
+	adapter.reset_world()
+	game.world_attack.pending={"identity":72,"item":1}
+	game.tool_view.pick_rush.emit(72)
+	var point:=Vector3(1,0,-1)
+	var rock:={"kind":"cover","material":"stone","position":point}
+	adapter.tool_contact(rock,point,true)
+	game.world_attack.impact_resolved.emit(72,true)
+	game.world_attack.contact_effect.emit(rock)
+	adapter.tool_contact(rock,point,false)
+	var local:=m._channels[1]
+	var remote:=m._channels[Mixer.CLOSE]
+	verify(m.played==start+4 and local.key=="work/pick" and remote.key==local.key and remote.node.global_position==point,"one stone impact per local and spatial request")
+	verify(remote.node.stream==local.node.stream,"all listeners use the same granite")
+	for key:String in PICK_PCM:
+		var cue:Dictionary=m._cues[key]
+		verify(cue.choices.size()==1 and cue.bus==&"TerraForestEffects",key+" has only one choice on Effects")
+		var stream:AudioStreamWAV=cue.choices[0]
+		var digest:=HashingContext.new()
+		digest.start(HashingContext.HASH_SHA256)
+		digest.update(stream.data)
+		verify(stream.format==AudioStreamWAV.FORMAT_16_BITS and stream.mix_rate==24000 and not stream.stereo and digest.finish().hex_encode()==PICK_PCM[key],key+" approved lossless playback data")
+	m.set_enabled(false)
+	game.world_attack.pending={"identity":73,"item":1}
+	game.tool_view.pick_rush.emit(73)
+	adapter.tool_contact(rock,point,true)
+	verify(m.played==start+4,"muted pick stays silent")
+	m.set_enabled(true)
+	game.world_attack.pending={}
+	if failures==before:print("PASS approved granite and pick swing on local and spatial channels")
 
 func check_footsteps(m: Mixer) -> void:
 	var surfaces := {"grass":"needles","leaves":"needles","soil":"track","unknown":"track",

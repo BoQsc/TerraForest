@@ -21,7 +21,8 @@ carry/brush brush -7 19 .96 36-144 251-343 347-438
 carry/straps pack -13 12 1.03 10-98 171-264 314-421
 carry/sleeve coat -12 9 .91 34-88 131-192 284-333 386-444
 work/miss axe_air -6 11 .91 24-74 192-259
-work/pick pick -2 69 .83 26-121 260-375
+work/pick survivor_pick -1 69 rendered audio/work/granite.wav
+work/pick-air survivor_pick -1 11 rendered audio/work/pick-air.wav
 work/dig dig -4 31 .93 127-218 464-559
 work/scoop dig -8 18 1.02 37-118 305-406
 work/hammer nail -4 54 .96 34-90 131-193 244-300 347-405

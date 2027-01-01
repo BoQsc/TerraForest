@@ -4,6 +4,7 @@ extends Node3D
 # supplies its own visible action clock and the R11 rig is suspended.
 signal equipped(item:int)
 signal attack_contact(identity:int)
+signal pick_rush(identity:int)
 signal attack_finished(identity:int,cancelled:bool)
 signal item_use_finished(identity:int,cancelled:bool)
 var attack_allowed:Callable
@@ -73,6 +74,7 @@ func bind_presenter(source:RefCounted,restore_tool:=true)->void:
 	if presenter:
 		presenter.cancel()
 		presenter.contact.disconnect(_contact)
+		presenter.pick_rush.disconnect(pick_rush.emit)
 		presenter.finished.disconnect(_finished)
 		presenter.item_use_finished.disconnect(item_use_finished.emit)
 		presenter.permitted=Callable()
@@ -83,6 +85,7 @@ func bind_presenter(source:RefCounted,restore_tool:=true)->void:
 	presenter=source
 	if presenter:
 		presenter.contact.connect(_contact)
+		presenter.pick_rush.connect(pick_rush.emit)
 		presenter.finished.connect(_finished)
 		presenter.item_use_finished.connect(item_use_finished.emit)
 		presenter.permitted=_permitted

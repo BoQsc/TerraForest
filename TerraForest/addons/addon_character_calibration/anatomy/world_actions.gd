@@ -27,6 +27,7 @@ var _first:=false
 var _armed_item:=0
 
 signal contact(identity:int)
+signal pick_rush(identity:int)
 signal finished(identity:int,cancelled:bool)
 signal item_use_finished(identity:int,cancelled:bool)
 var permitted:Callable
@@ -323,6 +324,10 @@ func present(alpha:float,dt:float)->void:
 	# the equipped stack or unbind the action synchronously in the callback.
 	if identity and not contacted:
 		var remaining:=motion.contact-motion.elapsed
+		# The lab plays the pick through the air eight ticks before contact.
+		# Cross this mark once on the same clock, including after a hands-up delay.
+		if _first and pair and motion.item==1 and remaining>Pick.RUSH_LEAD and remaining-dt<=Pick.RUSH_LEAD:
+			pick_rush.emit(identity)
 		if punch.active:remaining=((Push.x if _pushing else Grounded.x) if _first else Straight.CONTACT)-punch.elapsed
 		if dt+.000001>=remaining:
 			var serial:=identity

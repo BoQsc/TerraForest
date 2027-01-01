@@ -121,7 +121,7 @@ def build(check):
     cues = {}
     files = {}
 
-    def add(key, origin, gain, radius, loop, variants):
+    def add(key, origin, gain, radius, loop, variants, rendered=None):
         assert key not in cues and variants
         folder = key.split("/")[0]
         bus = {"gun":"Weapons","air":"Ambience","infected":"Voices","body":"Voices","kit":"UI"}.get(folder,"Effects")
@@ -131,7 +131,7 @@ def build(check):
         names = []
         for i,blob in enumerate(variants,1):
             suffix = "ogg" if loop else "wav"
-            name = f"audio/{key}-{i:02}.{suffix}"
+            name = rendered or f"audio/{key}-{i:02}.{suffix}"
             write(BANK/name,blob)
             names.append(name)
             files[name] = digest(blob)
@@ -142,6 +142,15 @@ def build(check):
         if not line.strip() or line.startswith("#"):
             continue
         key,name,gain,radius,speed,*cuts = line.split()
+        if speed == "rendered":
+            # The lab generates these two lossless cues at their final pitch.
+            # Never time-stretch or normalize an approved waveform again.
+            path, = cuts
+            blob = (BANK/path).read_bytes()
+            if digest(blob) != sources[name]["rendered"][path]:
+                raise ValueError(f"Unapproved {path}. Check the Survivor bake and listening reference.")
+            add(key,name,int(gain),int(radius),False,[blob],rendered=path)
+            continue
         loop = cuts[0].startswith("loop:")
         assert not loop or len(cuts)==1
         variants = [selection(decode(name),cut,float(speed),int(radius)==0) for cut in cuts]

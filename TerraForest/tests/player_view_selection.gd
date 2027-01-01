@@ -65,6 +65,8 @@ func check_first_person(lab:Node)->void:
 	tool.equipped.connect(func(item:int):Supplies.carry(lab,actions,item,null))
 	var before:=failures
 	var contacts:=[0,0,0]
+	var rushes:Array[Vector2i]=[]
+	tool.pick_rush.connect(func(serial:int):rushes.append(Vector2i(serial,contacts[2])))
 	var mark:=func(serial:int):
 		check(tool.contact_ready(serial),"contact at the rendered pose")
 		contacts[0]+=1
@@ -149,6 +151,7 @@ func check_first_person(lab:Node)->void:
 	check(tool.begin_attack(1),"pickaxe before cancellation")
 	lab.present(1.,.42)
 	tool.cancel_attack()
+	check(rushes==[Vector2i(1,30)],"one pick rush eight ticks before contact, none on other tools or early cancellation")
 	check(not tool.attack_identity and not actions.active and actions.pair==null and not contacts[0] and lab.view.near==original_near,"cancel frees both wrists before contact")
 	tool.attack_contact.disconnect(mark)
 	tool.equip(0)

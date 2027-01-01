@@ -267,15 +267,25 @@
       ]
     },
     "work/pick": {
-      "source": "pick",
+      "source": "survivor_pick",
       "bus": "Effects",
-      "db": -2,
+      "db": -1,
       "reach": 69,
       "loop": false,
       "priority": 55,
       "files": [
-        "audio/work/pick-01.wav",
-        "audio/work/pick-02.wav"
+        "audio/work/granite.wav"
+      ]
+    },
+    "work/pick-air": {
+      "source": "survivor_pick",
+      "bus": "Effects",
+      "db": -1,
+      "reach": 11,
+      "loop": false,
+      "priority": 55,
+      "files": [
+        "audio/work/pick-air.wav"
       ]
     },
     "work/dig": {
@@ -1114,8 +1124,8 @@
     "audio/carry/sleeve-04.wav": "8ac2710962466310213d049d9c7cfb360e1ae65597df8e8068807534c6289875",
     "audio/work/miss-01.wav": "a25e47753a0e6c8c9928039788a1c1694a571c8cb327e2ad54a92db2398b5834",
     "audio/work/miss-02.wav": "8a0244f9a75e18fcf345f290215a810ea5e56e30af451846b27ac2d4df020fba",
-    "audio/work/pick-01.wav": "330e81d0abdcdbaa214f6397817b7dde943a68c4708fbc0a4df98ca49576b364",
-    "audio/work/pick-02.wav": "acc5566e18339d632d057c3ae32b505c028fdceb1f941ba70e24525864afbb13",
+    "audio/work/granite.wav": "ee9384d4cffd90ace37d9518e25546d14b6716766be1aecaef1748e8d91b5626",
+    "audio/work/pick-air.wav": "6ca7feef530c54066ff5474ec5d2a8f64f06266f65b49bde5c415005143164bb",
     "audio/work/dig-01.wav": "c8d43bc8674232802b9886fa7f28059f4169ca4e15a0dd62c20ff8ff053c266a",
     "audio/work/dig-02.wav": "cf6b3f5c817cde052e8d77c117a1c8ac145da7931ba6f7a70b37757d8ada7cd5",
     "audio/work/scoop-01.wav": "8b669b79b28738907d1aba17a7c97c4cd162d92c89a1dfb85eebb9363bc91f2e",
