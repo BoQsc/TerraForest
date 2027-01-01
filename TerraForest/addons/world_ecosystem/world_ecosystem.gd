@@ -43,6 +43,13 @@ var harvest_state: RefCounted
 var _harvesting:=false
 var _native_scatter: RefCounted
 var _terrain_support:RefCounted
+# Optional Place rows share the native owner, surface query, exclusion,
+# collision, rendering and harvest channels with the ordinary wild grid.
+var place_stands:Callable
+var _stand_cells:Dictionary={}
+var _stand_owners:Dictionary={}
+var _stands_ready:=false
+const WILD_LIMIT:=32*32*GRID*GRID
 var additional_surface_candidates:Callable
 var additional_surface_ready:Callable
 # Host may defer distant startup work; normal streaming retains all owners.
@@ -62,16 +69,19 @@ func local_coverage_status(point:Vector3,radius:float=640.0)->Dictionary:
 func surface_owner_ready(key:Vector2i)->bool:
 	return resident.has(key) and not _pending_cells.has(key) and not _resample.has(key) and not _reconcile.has(key)
 
+func _tree_owner(id:int)->Vector2i:
+	if id>0 and id<=WILD_LIMIT:
+		var index:int=(id-1)/(GRID*GRID)
+		return Vector2i(index%32,index/32)
+	return _stand_owners.get(id,Vector2i(-1,-1))
+
 func harvest_root(id: int, inventory: RefCounted,fall_direction:Vector3=Vector3.FORWARD) -> Dictionary:
 	if terrain!=null and (not terrain.world_ready or terrain.pending_edit or terrain.closing or terrain.stopping):
 		return {"ok":false,"reason":"World updating; try again"}
 	if _harvesting or harvest_state==null or vegetation==null or not vegetation.has_root(id) or harvest_state.contains(id):
 		return {"ok":false,"reason":"Tree unavailable"}
-	# Current generator has exactly 36 stable IDs per owner. Never accept an
-	# unrelated authored vegetation ID into this generator's harvest state.
-	if id<1 or id>32*32*GRID*GRID: return {"ok":false,"reason":"Tree unavailable"}
-	var owner_index: int=(id-1)/(GRID*GRID)
-	var key:=Vector2i(owner_index%32,owner_index/32)
+	var key:=_tree_owner(id)
+	if key.x<0:return {"ok":false,"reason":"Tree unavailable"}
 	if not _samples.has(key) or not _samples[key].active.has(id): return {"ok":false,"reason":"Tree unavailable"}
 	if _resample.has(key) or _pending_cells.has(key) or _reconcile.has(key):
 		return {"ok":false,"reason":"Vegetation updating; try again"}
@@ -143,13 +153,12 @@ func apply_harvest_replay(data:PackedByteArray,fall:Vector3=Vector3.ZERO)->Dicti
 	var topple:=false
 	var render_keys:Dictionary={};var bounds:=AABB()
 	for identity:int in result.ids:
-		if identity<1 or identity>32*32*GRID*GRID:continue
+		var key:=_tree_owner(identity)
+		if key.x<0:continue
 		if not vegetation.collision_only and vegetation.renderer.roots.has(identity):render_keys[vegetation.renderer.roots[identity].key]=true
 		if vegetation.trunk_collision!=null:
 			var area:AABB=vegetation.trunk_collision.instance_obstacle_bounds(identity)
 			if area.size!=Vector3.ZERO:bounds=area if bounds.size==Vector3.ZERO else bounds.merge(area)
-		var index:int=(identity-1)/(GRID*GRID)
-		var key:=Vector2i(index%32,index/32)
 		owners[key]=true
 		if fall!=Vector3.ZERO and result.ids.size()==1 and harvest_state.contains(identity) and _samples.has(key):
 			var slot:int=_samples[key].active.find(identity)
@@ -165,8 +174,8 @@ func apply_harvest_replay(data:PackedByteArray,fall:Vector3=Vector3.ZERO)->Dicti
 	return result
 func harvest_replay_ready(receipt:Dictionary)->bool:
 	for identity:int in receipt.ids:
-		if identity<1 or identity>32*32*GRID*GRID:continue
-		var index:int=(identity-1)/(GRID*GRID);var key:=Vector2i(index%32,index/32)
+		var key:=_tree_owner(identity)
+		if key.x<0:continue
 		if _reconcile.has(key) or _resample.has(key) or _pending_cells.has(key):return false
 		if harvest_state.contains(identity) and vegetation.trunk_collision!=null and not vegetation.trunk_collision.get_instance(identity).is_empty():return false
 	if not vegetation.collision_only:
@@ -199,6 +208,9 @@ func _owner(key: Vector2i) -> String:
 	return "natural/%d/%d" % [key.x, key.y]
 
 func reset() -> void:
+	_stands_ready=false
+	_stand_owners.clear()
+	_stand_cells.clear()
 	var reset_begin:=Time.get_ticks_usec()
 	for key in resident:
 		vegetation.remove_chunk(_owner(key))
@@ -296,7 +308,35 @@ func _refresh(center: Vector2i) -> void:
 
 var biome_profile:=0
 func _candidates(key: Vector2i) -> Dictionary:
-	return _scatter().candidates(key,seed,density,terrain!=null and terrain.backend.world_generator>=14,biome_profile)
+	var scattered:Dictionary=_scatter().candidates(key,seed,density,terrain!=null and terrain.backend.world_generator>=14,biome_profile)
+	if not _stands_ready:
+		_stands_ready=true
+		if place_stands.is_valid() and road_regions!=null:
+			_stand_cells=place_stands.call(road_regions,_scatter().capture_storage_snapshot(),density)
+			for cell:Vector2i in _stand_cells:
+				for stem:Array in _stand_cells[cell]:_stand_owners[stem[0]]=cell
+	if _stand_cells.has(key):
+		var points:PackedVector3Array=scattered.points
+		var wild_count:=points.size()
+		# Terrain accepts 64 probes per owner page. Prioritise all native
+		# candidates, then the authored stems in their declared order.
+		# Boulder overflow already has a separate surface request.
+		for stem:Array in _stand_cells[key]:
+			if points.size()>=64:break
+			# Native jitter keeps wild centres at least 2.13 m inside each
+			# owner. A 2 m overlap can therefore only occur in this cell.
+			var occupied:=false
+			for i in wild_count:
+				if points[i].distance_squared_to(stem[1])<4.:
+					occupied=true
+					break
+			if occupied:continue
+			points.append(stem[1])
+			scattered.ids.append(stem[0])
+			scattered.rotations.append(stem[2])
+			scattered.scales.append(stem[3])
+		scattered.points=points
+	return scattered
 
 func _scatter() -> RefCounted:
 	if _native_scatter==null:
@@ -439,12 +479,34 @@ func _sample_keys(bounds:AABB)->Array[Vector2i]:
 			if _samples.has(key):keys.append(key)
 	return keys
 
+func _destroy_roots(destroyed:PackedInt64Array)->bool:
+	# The native bulk API accepts only wild IDs. Individual marks use
+	# the same persistent set as chopping. Validate the entire selection
+	# and roll back just this edit if capacity or the wild batch fails.
+	if _stand_owners.is_empty() or destroyed.is_empty():return harvest_state.remove_roots(destroyed)
+	var wild:=PackedInt64Array()
+	var extra:=PackedInt64Array()
+	for id in destroyed:
+		if id>0 and id<=WILD_LIMIT:wild.append(id)
+		elif _stand_owners.has(id):extra.append(id)
+		else:return false
+	var added:=PackedInt64Array()
+	for id in extra:
+		if harvest_state.contains(id):continue
+		if not harvest_state.mark(id):
+			for prior in added:harvest_state.unmark(prior)
+			return false
+		added.append(id)
+	if harvest_state.remove_roots(wild):return true
+	for prior in added:harvest_state.unmark(prior)
+	return false
+
 func _apply_terrain_support(snapshot:Dictionary,result:Dictionary)->bool:
 	var verdict:Dictionary=result.verdict if result.has("verdict") else _terrain_support.lost_roots(snapshot,result.before,result.after)
 	if not verdict.ok:return false
 	var ids:PackedInt64Array=verdict.ids
 	if ids.is_empty():return true
-	if harvest_state==null or not harvest_state.remove_roots(verdict.destroyed):return false
+	if harvest_state==null or not _destroy_roots(verdict.destroyed):return false
 	var key:Vector2i=snapshot.key
 	if not _samples.has(key):
 		if not verdict.destroyed.is_empty():roots_changed.emit(verdict.destroyed)

@@ -143,6 +143,60 @@ static func grove_regions(plan:Dictionary,entries:Array=Index.ENTRIES) -> Packed
 			regions.append(Vector3(point.x,circle[2],point.z))
 	return regions
 
+# Resolve an exact local frame from the saved gate and grove centres. This
+# also works on the simulation host where no landscape nodes are created.
+# Never infer orientation from camera, nearest road or visit order.
+static func stand_frame(gate:Vector3,gate_z:float,circles:Array,saved:Dictionary)->Transform3D:
+	var match_count:=0
+	var result:=Transform3D.IDENTITY
+	for turn in 4:
+		var basis:=Basis(Vector3.UP,-turn*PI*.5)
+		var frame:=Transform3D(basis,gate-basis*Vector3(0,0,gate_z))
+		var hits:=0
+		for circle:Array in circles:
+			var point:Vector3=(frame*Vector3(circle[0],0,circle[1])).round()
+			if point.x<2 or point.x>1998 or point.z<2 or point.z>1998:continue
+			if not saved.has(Vector3i(int(point.x),int(circle[2]),int(point.z))):
+				hits=0
+				break
+			hits+=1
+		if hits>=2:
+			result=frame
+			match_count+=1
+	return result if match_count==1 else Transform3D(Basis.IDENTITY,Vector3.INF)
+
+static func stand_cells(region:RefCounted,packet:PackedByteArray,density:float,entries:Array=Index.ENTRIES)->Dictionary:
+	# The native scatterer has already validated this snapshot. Only the
+	# bounded grove prefix is needed, never the trailing shoreline program.
+	var cells:={}
+	if region==null or packet.size()<8 or density<=0.:return cells
+	var count:=packet.decode_u32(4)
+	if count<2 or count>32 or packet.size()<8+count*12:return cells
+	var saved:={}
+	for i in count:
+		var at:=8+i*12
+		saved[Vector3i(packet.decode_u32(at),packet.decode_u32(at+4),packet.decode_u32(at+8))]=true
+	for row:Dictionary in entries:
+		if not row.site.ENABLED or not row.landscape:continue
+		var land:Dictionary=row.site.DATA.landscape
+		if not land.has("trees"):continue
+		var gate:Vector3=region.get_place_position(row.marker)
+		if not gate.is_finite():continue
+		var frame:=stand_frame(gate,row.site.PROFILE[7],land.groves,saved)
+		if not frame.origin.is_finite():continue
+		for stem:Array in land.trees:
+			# Each Place owns 256 durable slots above the 36,864 wild IDs.
+			# Identity stays independent of ordering, tree count and paging.
+			var id:=int(row.marker)*256+int(stem[0])
+			if float((id*48271)%65521)/65521.>=density:continue
+			var point:=frame*Vector3(stem[1],0,stem[2])
+			if point.x<2 or point.x>1998 or point.z<2 or point.z>1998:continue
+			point.y=0.
+			var key:=Vector2i(floori(point.x/64.),floori(point.z/64.))
+			if not cells.has(key):cells[key]=[]
+			cells[key].append([id,point,float((id*137)%360)*PI/180.,stem[3]])
+	return cells
+
 static func register_models(structures:Node3D) -> bool:
 	for row:Dictionary in Index.ENTRIES:
 		if not row.site.ENABLED or not row.props:continue

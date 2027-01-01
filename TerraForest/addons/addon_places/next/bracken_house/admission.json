@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "id": "place.next.bracken_house",
-  "revision": 1,
-  "sha256": "11a1045b89f841b424669d08fd9a4a2b1e64a5941ced4f38ca41d97b226a7d3e",
+  "revision": 2,
+  "sha256": "481d877eb9dfbd1559d170305e08a511059d943b8a665f5ab477fa5707b27643",
   "world_generation_enabled": true,
   "evidence": {
     "world_quality": "issues/places-library/BRACKEN_HOUSE_DEVELOPMENT.md",

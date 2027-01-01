@@ -156,3 +156,69 @@ Bracken island. The historical start scenarios were exercised through
 form submission, real planning, placement or resolver checks as applicable.
 Broader specialist reviews for movement, world browsing, continuation and
 multiplayer first entry stay open before release.
+
+## Woodland revision 2, 2027-01-02
+
+The maintainer approved scoped development admission for this landscape.
+The installed game loaded the same private seed 1703 island through Continue
+in both captures. No replacement world or player save was used. Older
+Bracken sites with the matching gate and saved groves gain the trees when
+loaded. Other starts and Places have no additional tree rows.
+
+Under `reports/places_integration/`, compare `20270101T231631837837Z`
+(before) and `20270101T233633655375Z` (installed) at the same cameras.
+`verge.jpg` looks out from the porch toward the small remaining glimpse of
+road, `porch.jpg` faces the house and `overhead.jpg` shows the clearing.
+The earlier control is `20270101T220454241166Z`. The landscape preview
+`20270101T233204749596Z` and installed capture have the same 170 tree IDs
+and positions inside the 128 m square. The preview used a temporary overlay.
+
+- The 72 m square went from 27 to 111 trees. All sampled wild IDs and
+  positions, the 14 grove circles, grove snapshot, placement, navigation,
+  structure counts, shelter and roads match. Continue did not replay the
+  wake sequence. Saved horizontal position matched, with 22 mm variation
+  in settling height.
+- No trunk centre within 1.85 m of the path axis from local z 6 to 39.
+  The planting plan reserves a 3 m lane plus plant clearance. The three
+  measured road edges remained at 39, 38.5 and 38.5 m, bound and connected.
+- Of 1,875 ground candidates, 1,842 passed native checks. These include
+  358 ferns, 694 grass, 42 shrubs, 71 dry plants and 677 hazel.
+- Reported peak static memory rose from 1,007,225,870 to 1,008,995,501
+  bytes (1.69 MiB). Ground planting went from zero to 54 batches. Setup,
+  requests, surface work, workers and publication took 427, 2,394, 10,723,
+  6,102 and 1,041 microseconds respectively. Peak callback was 879 us,
+  peak view update 190 us. Road survey went from 1 call (356 us) to 6
+  (1,931 us). These are load observations, without matched GPU or allocation
+  evidence. Performance and release qualification remain open.
+
+Protected checks in `reports/checks/` include planting publication
+`20270101T231102231617Z`, shared asset publication `20270101T233522645888Z`
+and headless verification `20270101T233555229142Z`. Harvest went from
+35 checks (`20270101T232248508095Z`) to 44 (`20270101T233502194720Z`)
+including collision, felling, snapshot restore, owner replay, mixed terrain
+removal, unknown ID rejection and the 64 position page limit. These were
+in-memory persistence tests. Start checks `20270101T233732645936Z` passed
+64 assertions including four rotations, older starts and road survey rules.
+
+Earlier attempts `20270101T224400361613Z` and `20270101T225455687115Z`
+hit the original road survey timeout while a structure read was pending.
+Allow bounded slower retries for pending reads only. The optional browser
+map preview exited with code 3221225477 in `20270101T231147863881Z`
+before the woodland change. Its cause is unresolved. Both matched views
+used ordinary Continue without that preview. The undergrowth-only trial
+`20270101T231806613937Z` still had 27 trees. The first dense trial
+`20270101T232513079415Z` stalled and was stopped. Limiting each surface
+page to 64 candidates let the subsequent trial finish.
+
+The installed map preview and subsequent Continue passed on retry
+`20270101T235124308739Z` with the same 170 tree identities and positions,
+1,842 low plants, road edges and saved player position. No repeat wake or
+wild roots in the tread. This run includes map generation, so its memory
+and timings are outside the matched pair.
+
+All 12 automated experience checks passed on the isolated index, including
+`20270101T234535715168Z` for harvest and `20270101T234703697180Z` for starts.
+Full specialist reviews for first entry and woodland remain open, including
+multiplayer on separate machines and permission boundaries. The shared
+publisher refreshed the existing 14 resources with the catalog. Only
+Bracken House requests the new woodland role.

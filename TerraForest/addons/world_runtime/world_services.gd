@@ -100,6 +100,7 @@ static func bind_landscape(terrain:Node3D,structures:Node3D,vegetation:Node3D,ec
 	cover.road_regions=region;cover.seed_source=func():return terrain.backend.world_seed
 	cover.world_boulders=true;cover.shelter_source=ecosystem.ground_shelter
 	const Places=preload("res://addons/addon_places/runtime/registry.gd")
+	if Places.ENABLED:ecosystem.place_stands=Places.stand_cells
 	if camera!=null and Places.ENABLED:Places.add_landscapes(cover)
 	if camera==null:ecosystem.focus_source=focus;cover.focus_source=focus
 

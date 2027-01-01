@@ -31,6 +31,8 @@ var source:Shader
 var finish:Shader
 var road_access:=false
 const DRIVE_SAMPLES:=45
+const FAST_SURVEYS:=12
+const MAX_SURVEY_RETRIES:=32
 var road_edge:=Vector3.ZERO
 var road_problem:=""
 var survey_usec:=0
@@ -193,6 +195,12 @@ static func driveway_edge(road:PackedByteArray,wet:PackedByteArray,clearance:Pac
 		edge[lane]=end+float(first-start)*.5
 	return {"edge":edge}
 
+# Continue can leave the shared reader busy after the first three seconds.
+# Slow down only for pending reads. Never accept an unanswered corridor.
+static func driveway_retry_delay(state:String,attempt:int)->float:
+	if state!="pending" or attempt>=MAX_SURVEY_RETRIES:return 0.
+	return .25 if attempt<FAST_SURVEYS else 1.
+
 func _retry_driveway(serial:int)->void:
 	if serial!=survey_serial or finish==null or terrain.stopping:return
 	_set_access(_survey_driveway())
@@ -206,12 +214,11 @@ func _survey_driveway()->bool:
 	var half:float=profile[10]
 	var footprint:Array[Transform3D]=[frame.translated_local(Vector3(0,0,exit_z+11))]
 	var clearance:PackedByteArray=cover.structures.overlap_mask(footprint,AABB(Vector3(-half,-3.6,-11),Vector3(2*half,7.2,22)))
-	# An unloaded structure page queues a native read. Do not mark the site
-	# missing or accept a clear corridor before the query has a result.
-	if clearance.is_empty() and retries<12 and cover.structures.exclusion_stats().state=="pending":
+	var delay:=driveway_retry_delay(cover.structures.exclusion_stats().state,retries) if clearance.is_empty() else 0.
+	if delay>0.:
 		road_pending=true
 		retries+=1
-		get_tree().create_timer(.25).timeout.connect(_retry_driveway.bind(survey_serial))
+		get_tree().create_timer(delay).timeout.connect(_retry_driveway.bind(survey_serial))
 		survey_usec+=Time.get_ticks_usec()-start
 		return false
 	retries=0
@@ -246,7 +253,9 @@ func _bind_road()->void:
 		terrain.material.set_shader_parameter(layer_prefix+"drive",Vector2(profile[7],profile[10]))
 
 func _road_access()->bool:
-	if spec.landscape.get("driveway",false):return _survey_driveway()
+	if spec.landscape.get("driveway",false):
+		retries=0
+		return _survey_driveway()
 	if not spec.landscape.trail:return false
 	# Query the actual registered corridor and clearance once per refresh.
 	var crossing:=frame.translated_local(Vector3(0,0,exit_z+22))

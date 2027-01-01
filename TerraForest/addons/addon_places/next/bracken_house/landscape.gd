@@ -3,4 +3,4 @@
 extends "../../runtime/landscape.gd"
 
 func _init() -> void:
-	configure(preload("site.gd"),null)
+	configure(preload("site.gd"),preload("planting.res"))

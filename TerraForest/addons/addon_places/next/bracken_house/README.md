@@ -45,6 +45,37 @@ deliberately leave the interior peaceful. The bedroom doubles as the
 initial shelter. Food provisioning, a guaranteed cellar weapon and the
 first fire remain separate gameplay work.
 
+## Woodland and the walk to the road
+
+A private **Resume** of the same island can compare both the added trees and the understory.
+Leave the grove coordinates and the house marker unchanged. The saved
+tree owners still decide which mature trees stand or have been felled.
+Use a matched new island only when changing the grove table.
+
+- [Woodland layout](landscaping.json) records the stable tree slots within
+  fourteen saved groves. Stems pass through the normal native surface,
+  collision and harvest system. Preserve the slot numbers during revisions.
+  Keep the approved `landscape` section of `world.json` in sync.
+- The [planting plan](planting.gd) uses the shared [woodland kit](../../kits/woodland.gd).
+  Tall hazel clusters screen the shoulders. The shorter drifts beside
+  the steps keep the front door visible. Preserve both landings and the
+  full 3 m corridor to the road.
+- The [ground finish](ground.gdshaderinc) blends the existing grass and
+  aggregate into the old gravel apron. The live road survey controls
+  whether the footpath joins the pavement.
+- After editing the planting plan, run the following from TerraForest.
+  Verify the published planting role, the source digest and the Places
+  admission against the reviewed sheet before enabling it.
+
+```powershell
+py -3 -B tools/run_godot_check.py bracken_house --headless --timeout 100 --require "BRACKEN PLANTING PASS" -- --planting
+```
+
+Check the **verge** camera from the top of the steps, **path** looking
+back, **porch** facing the house and **overhead**. Verify the survey
+reports a connected road on reload. A hidden road still needs an open
+walking route.
+
 ## Woodcraft exterior
 
 Bracken House is the first example of the [Woodcraft kit](../../kits/README.md#woodcraft-expansion).

@@ -286,7 +286,7 @@ def landscape_preview(home):
     surface = home/"ground.preview.txt"
     if surface.exists():
         ordinary_ancestors(surface)
-    recipes.validate(spec["id"], row, spec, home, preview=surface if surface.exists() else None)
+    recipes.validate_landscape_preview(home, row, spec, surface if surface.exists() else None)
     recipes.grove_budget(items)
     outputs = recipes.outputs(items)
     site = home/"site.gd"

@@ -138,6 +138,15 @@ def connection_notice(spec):
     return f"REQUIRED {kind}. Verify the live road edge and inspect the surface in game."
 
 
+def validate_landscape_preview(folder, row, spec, surface=None):
+    """inputs() merges starts.json after validating the world.json schema."""
+    world = spec.copy()
+    start = world.pop("start", None)
+    validate(spec["id"], row, world, folder, preview=surface)
+    if start is not None:
+        validate_start(start, row["key"], (folder / "building.tres").read_bytes())
+
+
 def preview_connection(folder, row, spec):
     """Inspect candidate sources without publishing bindings or launching the game."""
     layout, finish = folder / "landscaping.preview.json", folder / "ground.preview.txt"
@@ -148,7 +157,7 @@ def preview_connection(folder, row, spec):
     candidate = spec.copy()
     if layout.exists():
         candidate["landscape"] = json.loads(layout.read_bytes())
-    validate(spec["id"], row, candidate, folder, preview=finish if finish.exists() else None)
+    validate_landscape_preview(folder, row, candidate, finish if finish.exists() else None)
     return connection_notice(candidate)
 
 
@@ -165,6 +174,25 @@ def validate_groves(groves, *, terrain):
         unique.add((x, z))
         distance = math.hypot(max(0, abs(x)-half), max(0, start-z, z-end-22))
         require(distance >= radius, "Keep groves out of the surveyed approach")
+
+
+def validate_trees(land, terrain):
+    """Stable local slots for extra harvestable stems within saved grove regions."""
+    stems = land["trees"]
+    circles = land.get("groves", [])
+    require(isinstance(stems, list) and 1 <= len(stems) <= 256 and len(circles) >= 2,
+            "A tree stand needs 1..256 slots and at least two grove centres")
+    gate, end, _, half, *_ = terrain["approach"]
+    unique = set()
+    for stem in stems:
+        require(isinstance(stem, list) and len(stem) == 4 and integer(stem[0], 0, 255)
+                and stem[0] not in unique, "Expected a unique local tree slot in 0..255")
+        unique.add(stem[0])
+        x, z, scale = vector(stem[1:], 3)
+        require(.4 <= scale <= 1.18 and max(abs(x), abs(z)) <= 64, "Tree outside stand limits")
+        require(any(math.hypot(x-cx, z-cz) <= r for cx, cz, r in circles), "Tree outside its groves")
+        require(math.hypot(max(0, abs(x)-half), max(0, gate-z, z-end-22)) >= 1.2,
+                "Keep tree trunks off the approach")
 
 
 def validate(identity, row, spec, folder, *, preview=None):
@@ -218,9 +246,11 @@ def validate(identity, row, spec, folder, *, preview=None):
     surface = None
     if "landscape" in spec:
         land = spec["landscape"]
-        fields(land, ["anchors", "min_distance", "bounds", "trail", "finish"], ["groves", "driveway", "native_only"])
+        fields(land, ["anchors", "min_distance", "bounds", "trail", "finish"], ["groves", "driveway", "native_only", "trees"])
         if "groves" in land:
             validate_groves(land["groves"], terrain=spec["terrain"])
+        if "trees" in land:
+            validate_trees(land, spec["terrain"])
         require(type(land["trail"]) is bool and type(land["finish"]) is bool, "Invalid landscape switches")
         native_only = land.get("native_only", False)
         require(type(native_only) is bool and (not native_only or land["finish"]), "Native-only landscape requires a finish")

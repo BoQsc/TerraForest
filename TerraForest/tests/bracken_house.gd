@@ -13,6 +13,17 @@ func run()->void:
 	for arg in args:
 		if arg.begins_with("--check-evidence-dir="):output=arg.get_slice("=",1)
 	if output.is_empty():fail("No receipt");return
+	if "--planting" in args:
+		var home:=Draft.PATH.get_base_dir()+"/"
+		var uid:=home+"planting.gd.uid"
+		if not FileAccess.file_exists(uid):
+			FileAccess.open(uid,FileAccess.WRITE).store_line(ResourceUID.id_to_text(ResourceUID.create_id()))
+		if not ClassDB.class_exists("NativePlaceGrounds"):
+			if GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")!=OK:fail("Grounds");return
+		if not preload("res://addons/addon_places/tools/bake_planting.gd").compile_sheet(home):fail("Planting");return
+		print("BRACKEN PLANTING PASS")
+		quit()
+		return
 	if not ClassDB.class_exists("NativePlayerMovement"):
 		if GDExtensionManager.load_extension("res://addons/player_runtime/player_runtime.gdextension")!=OK:fail("Player");return
 	world=preload("res://addons/structures/structures_world.gd").new()

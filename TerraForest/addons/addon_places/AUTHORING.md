@@ -366,6 +366,29 @@ the evidence and fingerprint, and verify an ordinary installed reload.
 
 ### Woodland around a Place
 
+#### Taller trees along a path
+
+Use [Bracken House](next/bracken_house/README.md#woodland-and-the-walk-to-the-road)
+for a walkable forest opening. The optional `landscape.trees` list supplies
+extra **harvestable** stems within existing groves. Each row is
+`[slot, local_x, local_z, uniform_scale]`. Use permanent slots 0–255 per
+map marker. Keep retired slots vacant. Order rows by importance, putting
+the trees that screen a road first. The survey accepts scales 0.4–1.18
+and local coordinates within 64 m. Reserve at least 1.2 m outside each
+shoulder for trunks. Leave enough room for eaves and other entrances.
+
+The host and player recover the same rotation from the gate and saved
+grove centres. Keep at least two unambiguous centres on the map. Missing
+or ambiguous markers leave the wild grid alone. A change to the added
+stems can affect an existing Place on reload. Changing the saved circles
+still needs a matched new world. Each terrain page accepts 64 tree
+samples, including all its native candidates. Low planting uses a
+separate contact budget. Road, structure, slope, water, density, proximity
+and harvest filters may remove individual trees. Count live trunks and
+review both a view down the path and one overhead.
+
+#### Groves and understory
+
 Start with [Alder Run](next/alder_run/README.md#woodland) for a working yard with a clear approach. Use two layers. Low plants and a ground finish follow the saved marker when the Place loads. A mature grove influences the world's native trees when the site is first placed. Those trees use the ordinary scatter, visibility, felling and persistence systems.
 
 1. In the Place folder, put the `landscape` object in [landscaping.json](next/alder_run/landscaping.json). Choose unambiguous anchors and allow enough vertical clearance in `bounds` for uneven ground. Extend [kits/woodland.gd](kits/woodland.gd) in `planting.gd`. Seed the generator and clear both exclusion lists at the start of `_plan()`. Call `keep_open` on doors, paving, the vehicle bay and the full approach before placing any `copse` clusters or `seam` strips. A shrubs-only exclusion still allows grass and ferns. These rectangles govern low planting only.

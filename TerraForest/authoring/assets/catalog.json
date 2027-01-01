@@ -201,6 +201,20 @@
         "gameplay": "36e3ddcb6fa985883313d2182ae78d56b7dde16a9fd4463b7155b297058a14c5"
       }
     },
+    "place.next.bracken_house.woodland": {
+      "title": "Bracken House woodland",
+      "source": "res://addons/addon_places/next/bracken_house/planting.gd",
+      "notice": "res://addons/addon_places/next/bracken_house/NOTICE.md",
+      "license": "CC0-1.0",
+      "builder": "published",
+      "roles": {
+        "planting": "res://addons/addon_places/next/bracken_house/planting.res"
+      },
+      "approved": {
+        "source": "a44f0f3be1207dfafd7238deb45c1e117a1a04c268c37b93d56793da5d679454",
+        "planting": "329a9e788a76b0744f69cd764c3357eab9c01dcb1efb13bc173d8c9c6e2c0299"
+      }
+    },
     "place.next.bracken_house": {
       "title": "Bracken House",
       "source": "res://addons/addon_places/next/bracken_house/author.gd",

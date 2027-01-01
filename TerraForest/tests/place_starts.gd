@@ -20,8 +20,66 @@ func choose(form:Control,id:String)->void:
 			return
 	check(false,"missing choice "+id)
 
+func check_stands()->void:
+	var gate_z:float=House.PROFILE[7]
+	var land:Dictionary=House.DATA.landscape
+	for turn in 4:
+		var placement:={"origin":Vector3i(100,50,100),"rotation":turn}
+		var pivot:=Vector3(.5,0,.5)
+		var rot:=Basis(Vector3.UP,-turn*PI*.5)
+		var origin:=Vector3(placement.origin)+pivot-rot*pivot
+		var gate:=origin+rot*Vector3(0,0,gate_z)
+		var centres:=Spawn.Places.grove_regions({"placed_sites":{House.DATA.id:placement}})
+		var saved:={}
+		for c in centres:saved[Vector3i(c)]=true
+		var frame:=Spawn.Places.stand_frame(gate,gate_z,land.groves,saved)
+		check(frame.is_equal_approx(Transform3D(rot,origin)),"tree stand follows saved rotation "+str(turn))
+		check(not Spawn.Places.stand_frame(gate,gate_z,land.groves,{}).origin.is_finite(),"missing groves never plant trees")
+
+func check_woodland()->void:
+	check_stands()
+	var path:=preload("res://addons/tf_content/asset_library.gd").role("place.next.bracken_house.woodland","planting")
+	var garden:=preload("res://addons/addon_places/next/bracken_house/landscape.gd").new()
+	if check(garden.sheet!=null and garden.sheet.resource_path==path,"published woodland feeds the installed house"):
+		var points:PackedVector3Array=garden.sheet.get_meta("positions")
+		var species:PackedInt32Array=garden.sheet.get_meta("species")
+		var height:PackedFloat32Array=garden.sheet.get_meta("size")
+		var clear_lane:=true
+		var shoulders:=Vector2i.ZERO
+		for i in points.size():
+			var pt:=points[i]
+			if pt.z>=4. and pt.z<=8.4 and absf(pt.x-.5)<2.55:clear_lane=false
+			if pt.z>=8. and pt.z<=40.:
+				var spread:=.34*height[i] if species[i] in [6,8] else 0.
+				if absf(pt.x)<House.PROFILE[10]+spread:clear_lane=false
+				if pt.z>15. and absf(pt.x)<10. and species[i]==8 and height[i]>2.5:
+					shoulders[0 if pt.x<0 else 1]+=1
+		check(clear_lane,"stairs and road approach clear of planting")
+		check(shoulders.x>0 and shoulders.y>0,"tall hazel on both sides of the trail")
+	garden.free()
+
+func check_road_survey()->void:
+	const Ground=preload("res://addons/addon_places/runtime/landscape.gd")
+	check(Ground.driveway_retry_delay("pending",12)>0. and
+			Ground.driveway_retry_delay("pending",Ground.MAX_SURVEY_RETRIES)==0. and
+			Ground.driveway_retry_delay("unavailable",0)==0.,"bounded retry for slow structure reads only")
+	var road:=PackedByteArray()
+	var wet:=PackedByteArray()
+	road.resize(3*Ground.DRIVE_SAMPLES)
+	wet.resize(road.size())
+	for lane in 3:
+		for i in range(41,Ground.DRIVE_SAMPLES):road[lane*Ground.DRIVE_SAMPLES+i]=1
+	var free_lane:=PackedByteArray([0])
+	check(Ground.driveway_edge(road,wet,free_lane,18.).get("edge")==Vector3.ONE*38.5 and
+			Ground.driveway_edge(road,wet,PackedByteArray(),18.).has("reason") and
+			Ground.driveway_edge(road,wet,PackedByteArray([1]),18.).has("reason"),"require a complete clear approach")
+	wet[15]=1
+	check(Ground.driveway_edge(road,wet,free_lane,18.).has("reason"),"water still blocks access")
+
 func run()->void:
 	if not "--temporary" in OS.get_cmdline_user_args():quit(1);return
+	check_road_survey()
+	check_woodland()
 	var form:=Browser.new()
 	root.add_child(form)
 	form.name_field.text="StartReview_"+str(OS.get_process_id())

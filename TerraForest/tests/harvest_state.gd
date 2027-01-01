@@ -3,6 +3,7 @@ extends SceneTree
 var checks:=0
 var failures:=0
 class TerrainGate extends Node3D:
+	var backend:={"world_generator":38}
 	var world_ready:=true
 	var pending_edit:=false
 	var closing:=false
@@ -110,6 +111,46 @@ func run() -> void:
 	check(inventory.can_afford(PackedInt64Array([102,32*999]),inventory.snapshot().revision).ok,"harvest grants exactly four wood")
 	var after: PackedByteArray=inventory.capture_storage_snapshot()
 	check(not ecosystem.harvest_root(2,inventory).ok and inventory.capture_storage_snapshot()==after,"repeated harvesting cannot duplicate wood")
+	inventory.consume_items(PackedInt64Array([102,4]),inventory.snapshot().revision)
+	ecosystem.terrain=TerrainGate.new()
+	check_stand(ecosystem,vegetation,inventory)
+	ecosystem.terrain.free()
 	ecosystem.free();vegetation.free()
 	print("HARVEST_STATE ",JSON.stringify({"checks":checks,"failures":failures}))
 	quit(1 if failures else 0)
+
+func check_stand(ecosystem:Node,vegetation:Node3D,inventory:RefCounted)->void:
+	# Two extra roots beside an ordinary wild neighbour, same collision and
+	# persistence providers. An arbitrary out-of-range ID must still fail.
+	var key:=Vector2i.ZERO
+	var stem:=7202*256
+	var ids:=PackedInt64Array([3,stem,stem+1])
+	var poses:Array[Transform3D]=[]
+	for i in 3:poses.append(Transform3D(Basis.IDENTITY,Vector3(10*i,0,10)))
+	ecosystem.reset()
+	ecosystem._stand_owners={stem:key,stem+1:key}
+	ecosystem._replace_samples(key,ids,poses)
+	check(vegetation.has_root(stem) and vegetation.trunk_collision.get_ids().has(stem),"Place trunk published with collision")
+	check(not ecosystem.harvest_root(stem+2,inventory).ok,"unknown Place root denied")
+	var storage:RefCounted=ecosystem.harvest_state
+	var state:Dictionary=storage.harvest_patch_state()
+	var patch:PackedByteArray=storage.capture_harvest_patch(PackedInt64Array([stem]),state.revision,state.owner)
+	check(ecosystem.harvest_root(stem,inventory).ok and not vegetation.has_root(stem),"Place tree can be felled")
+	var after:PackedByteArray=storage.capture_storage_snapshot()
+	ecosystem.reset()
+	check(storage.restore_storage_snapshot(after),"restore Place harvest snapshot")
+	ecosystem._stand_owners={stem:key,stem+1:key}
+	ecosystem._replace_samples(key,ids,poses)
+	check(not vegetation.has_root(stem) and not vegetation.trunk_collision.get_ids().has(stem) and vegetation.has_root(3) and not ecosystem.harvest_root(stem,inventory).ok,"Place harvest persists beside wild neighbour")
+	check(ecosystem.apply_harvest_replay(patch).ok and vegetation.has_root(stem),"Place replay restores the correct owner")
+	check(not ecosystem._destroy_roots(PackedInt64Array([stem,stem+2])) and not storage.contains(stem),"reject an invalid mixed root batch")
+	check(ecosystem._destroy_roots(PackedInt64Array([stem,3])) and storage.contains(stem) and storage.contains(3) and not storage.contains(stem+1),"mixed terrain removal persists")
+	# A densely planted cell must never starve requests for the rest
+	# of the world. The terrain worker rejects a page above 64 samples.
+	ecosystem.density=0.
+	ecosystem._stands_ready=true
+	ecosystem._stand_cells[key]=[]
+	for i in 100:
+		ecosystem._stand_cells[key].append([stem+i,Vector3(3+i%10*5,0,3+i/10*5),0.,.75])
+	var page:Dictionary=ecosystem._candidates(key)
+	check(page.points.size()==64 and page.ids.size()==64 and page.scales.size()==64 and page.rotations.size()==64,"dense Place respects native surface page capacity")

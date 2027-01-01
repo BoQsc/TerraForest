@@ -1,6 +1,9 @@
 {
   "version": 1,
   "areas": {
+    "place_woodland": ["addons/world_ecosystem/world_ecosystem.gd", "addons/world_runtime/world_services.gd",
+      "addons/addon_places/runtime/registry.gd", "addons/addon_places/next/bracken_house/*",
+      "tests/harvest_state.gd", "tests/bracken_house.gd"],
     "place_starts": ["addons/addon_places/*/*/starts.json", "addons/addon_places/runtime/registry.gd",
       "addons/addon_places/next/bracken_house/*", "addons/addon_places/runtime/recipe.gd",
       "addons/addon_places/runtime/landscape.gd", "addons/addon_places/runtime/world_index.gd",
@@ -351,6 +354,13 @@
     ]
   },
   "probes": {
+    "harvest_state": {
+      "mode": "headless", "marker": "HARVEST_STATE ",
+      "expect": ["PASS harvesting grants wood and removes the active tree", "PASS repeated harvesting cannot duplicate wood",
+        "PASS Place trunk published with collision", "PASS Place harvest persists beside wild neighbour",
+        "PASS Place replay restores the correct owner", "PASS mixed terrain removal persists",
+        "PASS dense Place respects native surface page capacity"]
+    },
     "wakeup_runtime": {
       "mode": "headless",
       "marker": "WAKEUP_RUNTIME checks=",
@@ -894,6 +904,17 @@
     }
   },
   "contracts": {
+    "player.place_woodland": {
+      "priority": "P1",
+      "outcome": "A planted woodland keeps a walkable approach. Native tree collision, chopping and persistent removal work alongside wild trees. Missing sites leave the wild grid untouched.",
+      "areas": ["place_woodland"],
+      "probes": ["harvest_state", "place_starts"],
+      "review": {
+        "drivers": ["places_integration", "harvest_persistence"],
+        "reason": "Verify the same road, roots and start on Continue. Check host and client harvest replay, terrain edits, full inventory and no admin or developer bypass.",
+        "reference": "addons/addon_places/AUTHORING.md"
+      }
+    },
     "player.place_starts": {
       "priority": "P0",
       "outcome": "Choose a prepared start before first play. Preserve classic rooms, roads and the trader setting. Refuse missing starts. Continue restores the saved body without replaying the first wake.",

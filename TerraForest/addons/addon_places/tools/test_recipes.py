@@ -43,6 +43,27 @@ class TestPlaces(unittest.TestCase):
         cls.items = recipes.inputs(cls.rows)
         cls.spec, cls.row, cls.folder = next(item for item in cls.items if item[0]["id"] == "place.next.hollow_yew")
 
+    def test_planted_tree_limits_and_identity(self):
+        terrain = {"approach": [8, 18, 0, 1.5, 6, 5]}
+        land = {"groves": [[-14, 16, 12], [15, 16, 13]], "trees": [[0, -5, 16, .6], [255, 7, 18, 1.1]]}
+        recipes.validate_trees(land, terrain)
+        for bad in ([], [[256, -5, 16, .6]], [land["trees"][0]] * 2, [[1, -3, 18, 3]],
+                    [[1, 2, 16, .7]], [[1, 37, 5, .8]]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                recipes.validate_trees(dict(land, trees=bad), terrain)
+
+    def test_landscape_preview_retains_separately_validated_start(self):
+        spec, row, folder = next(item for item in self.items if "start" in item[0])
+        home = recipes.LIB / folder
+        preview = copy.deepcopy(spec)
+        recipes.validate_landscape_preview(home, row, preview)
+        self.assertEqual(preview, spec)
+        with self.assertRaisesRegex(ValueError, "unknown"):
+            recipes.validate(spec["id"], row, spec, home)
+        preview["start"]["id"] = "alien.bedroom"
+        with self.assertRaises(ValueError):
+            recipes.validate_landscape_preview(home, row, preview)
+
     def test_start_requires_floor_facing_and_owned_id(self):
         spec, row, folder = next(item for item in self.items if item[1]["key"] == "bracken_house")
         data = (recipes.LIB / folder / "building.tres").read_bytes()
