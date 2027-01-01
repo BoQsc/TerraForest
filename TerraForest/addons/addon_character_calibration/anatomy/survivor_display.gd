@@ -10,6 +10,7 @@ var body_mesh:MeshInstance3D
 var torch_effects:Torch
 var motion_velocity:=Vector3.ZERO
 var motion_grounded:=true
+var unarmed_only:=false
 var crouched:=false
 var current:=0
 # Match the remote equipment interface without a second weapon or timer.
@@ -33,6 +34,26 @@ func _ready()->void:
 	hands=false
 	interpolate_motion=false
 	body=Figure.new()
+	if unarmed_only:
+		# No equipment actions, interpolation history or alternate H01 meshes
+		# for a passenger or a civilian. Use the same joints, skin and pose solve.
+		add_child(body)
+		body.study_gait=true
+		for label:String in Figure.UPPER_SHELLS+["Head","Pelvis","ThighL","ThighR","ShinL","ShinR","BootL","BootR"]:
+			var part:=MeshInstance3D.new()
+			part.name=label
+			body.add_child(part)
+			body.parts[label]=part
+		body.pose(0.,0.,Vector3.ZERO,true,false,0.,0.)
+		if not body.use_survivor(true):
+			push_error("Missing Survivor world surfaces")
+			return
+		body.enable_neck_motion()
+		body.pose(0.,0.,Vector3.ZERO,true,false,0.,0.)
+		body.fit_skin()
+		body_mesh=body.parts.Torso
+		set_process(false)
+		return
 	presentation=Presentation.new()
 	_build_body(null,true)
 	body.first_person(false)

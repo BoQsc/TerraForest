@@ -15,6 +15,9 @@ OUT = "addons/tf_content/published/"
 RECIPE = {CATALOG, "tools/asset_pipeline.gd", "tests/bake_assets.gd", "addons/tf_content/asset_library.gd"}
 
 
+SEAT_INPUTS = {"addons/addon_character_calibration/anatomy/survivor_package.gd"}
+
+
 def unique(pairs):
     result = {}
     for key, value in pairs:
@@ -75,6 +78,11 @@ def verify(read):
         if row["builder"] == "supply" or ("item" in row and (row.get("drop") or "drop" in roles)):
             inputs.add("tools/pickup_meshes.gd")
             outputs.add(OUT+"shared_pickups.res")
+        if row.get("seated"):
+            if key != "character.survivor" or row["builder"] != "published" or "body" not in roles or "seated" in roles:
+                raise ValueError("seated meshes require the published Survivor body")
+            inputs.update(SEAT_INPUTS)
+            outputs.add(OUT+key+".seated.res")
         if row["builder"] == "published" and (not roles or not paths.keys() <= approved.keys()):
             raise ValueError(f"unverified specialized output for {key}")
         if "first_person" in roles and not {"source", "first_person"} <= approved.keys():
@@ -100,6 +108,21 @@ def verify(read):
     return len(catalog["assets"]), len(outputs)
 
 
+def indexed_asset(name, git):
+    """Compare publisher bytes with the object named by the staged LFS pointer."""
+    spec = ":TerraForest/" + name
+    data = git("show", spec)
+    if not data.startswith(b"version https://git-lfs.github.com/spec/v1\n"):
+        return data
+    pointer = re.fullmatch(rb"[^\n]+\noid sha256:([a-f0-9]{64})\nsize (\d+)\n", data)
+    if not pointer:
+        raise ValueError(f"invalid LFS pointer for {name}")
+    content = git("cat-file", "--filters", spec)
+    if len(content) != int(pointer[2]) or hashlib.sha256(content).hexdigest() != pointer[1].decode():
+        raise ValueError(f"unresolved or mismatched staged LFS asset {name}")
+    return content
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--staged", action="store_true")
@@ -107,7 +130,7 @@ def main():
 
     def read(name):
         if args.staged:
-            return subprocess.check_output(["git", "show", ":TerraForest/"+name], cwd=ROOT)
+            return indexed_asset(name, lambda *args: subprocess.check_output(["git", *args], cwd=ROOT))
         return (ROOT / name).read_bytes()
 
     try:

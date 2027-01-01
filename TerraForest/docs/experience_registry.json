@@ -142,6 +142,37 @@
     ],
     "packages": ["addons/player_runtime/package_panel.gd", "addons/tf_runtime/engine/package_host.gd"],
     "reset": ["addons/world_runtime/location_reset_*.gd"],
+    "human_displays": [
+      "addons/player_runtime/human_display.gd",
+      "addons/tf_content/published/character.survivor.seated.res",
+      "addons/tf_content/published/catalog.res",
+      "authoring/assets/catalog.json",
+      "authoring/lab_survivor/survivor.glb",
+      "addons/player_runtime/trader_world.gd",
+      "addons/player_runtime/trader_seat.gd",
+      "addons/player_runtime/trader_ride.gd",
+      "addons/player_runtime/view_selection.gd",
+      "addons/player_runtime/character_portrait.gd",
+      "addons/characters/runtime/remote_avatar.gd",
+      "addons/characters/wearables/clothing.gd",
+      "addons/addon_character_calibration/anatomy/garment_anchors.gd",
+      "addons/addon_character_calibration/anatomy/survivor_display.gd",
+      "addons/addon_character_calibration/anatomy/survivor_package.gd",
+      "addons/addon_character_calibration/anatomy/presentation.res",
+      "addons/addon_game_session/world_activity.gd",
+      "reviews/civic_buildings/viewer.gd",
+      "reviews/civic_buildings/recipes.gd",
+      "reviews/civic_buildings/baked/trader_t1.tres",
+      "reviews/civic_buildings/baked/town_hall_t1.tres",
+      "reviews/city_buildings/recipes.gd",
+      "reviews/modular_buildings/large_house_recipe.gd",
+      "tools/staged_runtime.py",
+      "tests/trader_clothes.gd",
+      "tests/trader_seat_visual.gd",
+      "tests/trader_ride_world.gd",
+      "tests/boats_proof.gd",
+      "tests/water_player_world.gd"
+    ],
     "transport": ["addons/vehicle_runtime/*.gd", "addons/player_runtime/trader_seat.gd"],
     "core": ["project.godot", "demo/world.gd", "demo/world.tscn", "addons/world_runtime/world_session.gd"],
     "input": [
@@ -542,6 +573,43 @@
       "marker": "PASS actual new-view input acknowledgement",
       "expect": ["PASS local prediction alone cannot claim the authority has resumed its player input"]
     },
+    "human_presentations": {
+      "mode": "isolated-render",
+      "marker": "HUMAN_PRESENTATIONS failures=0",
+      "expect": [
+        "PASS trader shares the published player torso",
+        "PASS both seats share the published player torso",
+        "PASS seats preserve distinct outfits",
+        "PASS retirement parks the same dormant visual"
+      ]
+    },
+    "trader_interaction": {
+      "mode": "headless",
+      "marker": "TRADER_INTERACTION checks=",
+      "expect": [
+        "PASS E interaction opens buy/sell panel with clear sight",
+        "PASS moving out of sight closes trade without mutation",
+        "PASS return creates one visual and preserves merchant stock"
+      ]
+    },
+    "boats_proof": {
+      "mode": "headless",
+      "marker": "BOATS_PROOF checks=",
+      "expect": [
+        "PASS two different outfits follow the actual rowboat benches",
+        "PASS departing crew leave no fittings in a pooled boat"
+      ]
+    },
+    "trader_ride_state": {
+      "mode": "headless",
+      "marker": "TRADER_RIDE_STATE checks=",
+      "expect": ["PASS expedition cannot accidentally charge a fare"]
+    },
+    "trader_ride_payment": {
+      "mode": "headless",
+      "marker": "TRADER_RIDE_PAYMENT checks=",
+      "expect": ["PASS paid merchant purse persists with the ordinary inventory codec"]
+    },
     "game_session_controls": {
       "mode": "isolated-render",
       "min_assertions": 257,
@@ -909,6 +977,12 @@
         "reason": "A trade catalog pass does not cover the complete progression loop.",
         "reference": "docs/REGRESSION_STATUS.md"
       }
+    },
+    "player.human_displays": {
+      "priority": "P1",
+      "outcome": "Use the shared Survivor body at the shop, on foot and in vehicles, preserving rider clothing, explicit Original and pooled actor ownership.",
+      "areas": ["human_displays"],
+      "probes": ["human_presentations", "trader_interaction", "boats_proof", "trader_ride_state", "trader_ride_payment"]
     },
     "player.transport": {
       "priority": "P1",

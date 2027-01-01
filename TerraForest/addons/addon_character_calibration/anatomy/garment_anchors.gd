@@ -6,7 +6,7 @@ extends Skeleton3D
 var actor:Node3D
 var clothes:Node
 var rest:Dictionary
-var cap:StandardMaterial3D
+var cap:Material
 var equipped:=false
 
 func bind(source:Node3D,wardrobe:Node,names:Array)->void:
@@ -24,9 +24,17 @@ func bind(source:Node3D,wardrobe:Node,names:Array)->void:
 		var id:=add_bone(label)
 		rest[label]=id
 		set_bone_rest(id,Transform3D(Basis.IDENTITY,rest_frames[label]))
-	cap=StandardMaterial3D.new()
-	cap.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-	cap.albedo_color=Color.TRANSPARENT
+	if source.get("unarmed_only"):
+		# Suppress the covered cap with the existing invisible surface. Avoid
+		# building a transparent material variant on first resident admission.
+		var mask:=ShaderMaterial.new()
+		mask.shader=preload("res://addons/characters/runtime/hidden_surface.gdshader")
+		cap=mask
+	else:
+		var transparent:=StandardMaterial3D.new()
+		transparent.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		transparent.albedo_color=Color.TRANSPARENT
+		cap=transparent
 
 func sync()->void:
 	var body:Node3D=actor.body

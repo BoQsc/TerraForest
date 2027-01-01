@@ -1,11 +1,54 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
-## Original procedural seated pose on the existing licensed human/garment rig.
-static func create(parent:Node3D,slots:Array,driver:bool,boat:bool=false)->Node3D:
-	var human:=preload("res://addons/characters/runtime/human_view.gd").new()
-	parent.add_child(human);human.set_process(false);human.set_third_person(true)
-	human.clothing.set_slots(slots)
-	human.position=Vector3(.43 if driver else -.43,-.5,.15);human.rotation=Vector3.ZERO;human.scale=Vector3.ONE*.9
+const Display=preload("human_display.gd")
+const Scale=preload("res://addons/addon_character_calibration/scale.gd")
+
+static func create(parent:Node3D,slots:Array,driver:bool,boat:bool=false,selection:RefCounted=null)->Node3D:
+	var human:=Display.create(parent,slots,selection,_pose.bind(driver))
+	human.scale=Vector3.ONE*.9
+	if boat:
+		human.position=Vector3(0,-.55,.75 if driver else -.75)
+	else:
+		human.position=Vector3(.43 if driver else -.43,-.5,.15)
+		_seat_fittings(human,driver)
+		_show_cabin(parent,human)
+	return human
+
+static func _pose(rig:Node3D,original:bool,driver:bool)->void:
+	if original:
+		_pose_original(rig,driver)
+		return
+	# Seat-relative pose in the lab's -Z frame. Keep the standing hip origin
+	# and the authored link lengths, then refit the continuous skin and outfit.
+	var body:Node3D=rig.body
+	# Distance levels share the source joints and materials. The same
+	# instance parameters still drive the seat bends and covered scalp.
+	var levels:Dictionary=preload("res://addons/addon_character_calibration/anatomy/survivor_package.gd").seated_meshes()
+	for part:String in levels:
+		var node:MeshInstance3D=body.parts[part] if body.parts.has(part) else body.parts.Head.get_node(part)
+		node.mesh=levels[part]
+		# Preserve the brim, eyelids and sleeve contours in wide cabin views.
+		node.lod_bias=.18 if part in ["Head","EyeL","EyeR","UpperArmL","UpperArmR"] else .1
+	var hip:Vector3=body.parts.Pelvis.position
+	for side:float in [-1.,1.]:
+		var tag:="L" if side<0 else "R"
+		var thigh:=hip+Vector3(.098*side,0,0)
+		var knee:=thigh+Vector3(.042*side,-.04,-.446).normalized()*.45
+		var ankle:=knee+Vector3(0,-.443,-.079).normalized()*.45
+		body.bone("Thigh"+tag,thigh,knee)
+		body.bone("Shin"+tag,knee,ankle)
+		body.parts["Boot"+tag].position=ankle
+		var shoulder:Vector3=body.parts["UpperArm"+tag].position
+		var wrist:=hip+Vector3(side*.16,.253 if driver else .118,-.235 if driver else -.22)
+		var elbow:Vector3=body.hinge(shoulder,wrist,Vector3(side,-1.,.55),Scale.ARM,Scale.FOREARM)
+		body.bone("UpperArm"+tag,shoulder,elbow)
+		body.bone("Forearm"+tag,elbow,wrist)
+		var palm:Basis=body.frame(Vector3(-.18*side,-.14,-1.))*Basis(Vector3.UP,-side*.87)
+		body.parts["Hand"+tag].transform=Transform3D(palm,wrist)
+	body.fit_skin()
+	if rig.wardrobe:rig.wardrobe.sync_pose()
+
+static func _pose_original(human:Node3D,driver:bool)->void:
 	human.animation_player.play(human.clips["Idle"]);human.animation_player.advance(0);human.animation_player.pause()
 	var skeleton:Skeleton3D=human.model.find_children("*","Skeleton3D",true,false)[0]
 	for bone:String in ["LeftUpLeg","RightUpLeg"]:_bend(skeleton,bone,Vector3.RIGHT,-PI*.48)
@@ -16,16 +59,6 @@ static func create(parent:Node3D,slots:Array,driver:bool,boat:bool=false)->Node3
 		var sign_value:float=1 if side=="Left" else -1
 		var hand:Vector3=hips+Vector3(sign_value*.16,.18 if driver else .19,.33 if driver else .28)
 		_arm(skeleton,side,hand,Vector3(sign_value,-.3,-.2))
-	if boat:
-		human.position=Vector3(0,-.55,.75 if driver else -.75)
-	else:
-		_seat_fittings(human,driver)
-		_show_cabin(parent,human)
-	# Vehicle occupants belong to the world, even in a first-person observer's
-	# view where layer 20 is culled to hide the observer's own head.
-	for part:GeometryInstance3D in human.find_children("*","GeometryInstance3D",true,false):
-		part.layers=(part.layers&~(1<<19))|1
-	return human
 
 # SUV 06 has dedicated glazing. Preserve every body and door material.
 # Reduce its tint only during occupancy, across both seats.

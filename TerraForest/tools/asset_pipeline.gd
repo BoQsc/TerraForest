@@ -8,6 +8,7 @@ const CATALOG = "res://authoring/assets/catalog.json"
 const DIR = "res://addons/tf_content/published/"
 const RECEIPT = "res://authoring/assets/publication.json"
 const RECIPE = [CATALOG,"res://tools/asset_pipeline.gd","res://tests/bake_assets.gd","res://addons/tf_content/asset_library.gd"]
+const SEAT_INPUTS := ["res://addons/addon_character_calibration/anatomy/survivor_package.gd"]
 var error := ""
 var tree:SceneTree
 var staged := {}
@@ -69,6 +70,11 @@ func snapshot() -> Dictionary:
 			if row.source!="res://tools/pickup_meshes.gd" or row.roles.has("hand") or (not row.has("item") and key!="supply.pouch") or int(row.get("item",0)) not in [0,220,224,225,229,230,601]:
 				return reject("Invalid supply recipe "+key)
 			outputs.append(DIR+key+".res")
+		if row.get("seated",false):
+			if key!="character.survivor" or row.builder!="published" or not row.roles.has("body") or row.roles.has("seated"):
+				return reject("Seated meshes require the published Survivor body")
+			files.append_array(SEAT_INPUTS)
+			outputs.append(DIR+key+".seated.res")
 		if row.builder=="published":
 			if row.roles.is_empty():return reject("Missing published roles: "+key)
 			for role in paths:
@@ -135,6 +141,10 @@ func generate(state:Dictionary) -> bool:
 		for prop in ["item","profile","title","sockets"]:
 			if row.has(prop):entry[prop]=row[prop]
 		entries[key]=entry
+		if row.get("seated",false):
+			var poses:=seat_detail(entry)
+			entry.roles.seated=DIR+key+".seated.res"
+			if not poses or not save(poses,entry.roles.seated):return false
 		if row.builder=="rigid":
 			if not await rigid(key,row,entry):return false
 		elif row.builder=="supply":
@@ -179,6 +189,27 @@ func generate(state:Dictionary) -> bool:
 			error="Cannot install "+path
 			return false
 	return current(state)
+
+# Generate distance indices from the actual current skin, including the
+# relaxed hands. Materials are bound once from the same package at runtime.
+func seat_detail(entry:Dictionary) -> Resource:
+	const Package=preload("res://addons/addon_character_calibration/anatomy/survivor_package.gd")
+	if not Package.load_verified(entry.roles.body,entry.source_hash):return null
+	var sources:=Package.seated_sources()
+	var meshes:={}
+	for part:String in sources:
+		var source:=sources[part] as ArrayMesh
+		if not source:return null
+		var imported:=ImporterMesh.from_mesh(source)
+		imported.generate_lods(60,0,[])
+		var mesh:=imported.get_mesh()
+		for i in mesh.get_surface_count():
+			mesh.surface_set_material(i,null)
+		meshes[part]=mesh
+	var result:=Resource.new()
+	result.set_meta("source_sha256",entry.source_hash)
+	result.set_meta("meshes",meshes)
+	return result
 
 func rigid(key:String,row:Dictionary,entry:Dictionary) -> bool:
 	var doc:=GLTFDocument.new()

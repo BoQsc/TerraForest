@@ -10,11 +10,26 @@ const PATHS := {
 const LABELS := {"original": "Original (legacy)", "lab": "Survivor"}
 const DEFAULT := "lab"
 const DISPLAY := "res://addons/addon_character_calibration/anatomy/survivor_display.gd"
+signal changed(provider:String)
 
 static func display_script(id:=DEFAULT) -> Script:
 	if id!="lab" or not ResourceLoader.exists(DISPLAY): return null
 	var script:=load(DISPLAY) as Script
 	return script if script and script.can_instantiate() and script.available() else null
+
+static func world_display(id:=DEFAULT) -> Node3D:
+	if id=="original":
+		var legacy:Node3D=load("res://addons/characters/runtime/human_view.gd").new()
+		legacy.prewarm_handgun=false
+		return legacy
+	var display:=display_script(id)
+	return display.new() if display else null
+
+static func world_layers(node:Node) -> void:
+	# Other people remain visible through the observer's first-person mask.
+	if node is GeometryInstance3D:node.layers=(node.layers&~(1<<19))|1
+	for child:Node in node.get_children():world_layers(child)
+
 const FLAG := "--player-view="
 const DEFAULT_FIXED_FOV := 61
 const MIN_FOV := 55
@@ -22,7 +37,11 @@ const MAX_FOV := 95
 var fov_locked := false
 var fixed_fov := DEFAULT_FIXED_FOV
 var installed: Array[String] = []
-var active := ""
+var active := "":
+	set(value):
+		if value==active:return
+		active=value
+		if not active.is_empty():changed.emit(active)
 var message := ""
 var settings_path := ""
 

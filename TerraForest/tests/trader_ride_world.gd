@@ -414,6 +414,20 @@ static func island_trip(test:SceneTree,world:Node)->void:
 	world.app_focused=true;world.player_view.entry.finish()
 	test.check(not world.loading_active and is_instance_valid(world.trader.actor) and world.world_vehicle.scene_ready(),"shop and service car loaded")
 	if not is_instance_valid(world.trader.actor):return
+	var shopper:Node3D=world.trader.human
+	var shared:bool=world.player_view.selection.active=="lab"
+	if shared:
+		test.check(shopper.animating() and shopper.clothing.worn==PackedInt32Array([301,302,303]) and shopper.rig.body.parts.Torso.mesh==world.character_driver.body.parts.Torso.mesh,"live player and trader share the Survivor torso with separate clothing")
+		var before:Node3D=shopper.rig
+		test.check(world.player_view.switch_view("missing",false)==ERR_UNAVAILABLE and shopper.rig==before,"denied provider change leaves the shopkeeper intact")
+		if world.player_view.switch_view("original",false)!=OK:
+			test.check(false,"Original available at the shop")
+			return
+		test.check(shopper==world.trader.human and shopper.rig.clips.has("Walk") and shopper.animating() and shopper.clothing.worn[1]==302,"explicit Original keeps the same clothed resident")
+		if world.player_view.switch_view("lab",false)!=OK:
+			test.check(false,"Survivor available at the shop")
+			return
+		test.check(shopper.get_parent()==world.trader.actor and shopper.rig.body.parts.Torso.mesh==world.character_driver.body.parts.Torso.mesh,"live switch back restores the shared Survivor without respawning the trader")
 	world.set_physics_process(false)
 	world.player.global_position=anchor+Vector3(0,0,1.6)
 	world.world_vehicle.interaction_available=func():return not world.loading_active and not world.shutdown_requested and world.terrain.world_ready and not world.terrain.pending_edit
@@ -450,6 +464,29 @@ static func island_trip(test:SceneTree,world:Node)->void:
 			log_at=Time.get_ticks_msec()+4500
 	test.check(service.state.seated,"trader walked through the entrance and boarded")
 	if not service.state.seated:return
+	if shared:
+		var driver:Node3D=service.driver_view
+		test.check(not shopper.is_visible_in_tree() and driver.is_visible_in_tree() and not driver.animating() and driver.rig.body.parts.Torso.mesh==shopper.rig.body.parts.Torso.mesh and driver.clothing.worn==shopper.clothing.worn,"boarding transfers the visible outfit to one seated Survivor")
+		# Exercise the saved state re-admission path without writing to the island.
+		var identity:int=service.identity()
+		var pose:Transform3D=driver.transform
+		service._unbind_visuals()
+		service._admit_car()
+		await test.process_frame
+		await test.process_frame
+		var restored:Node3D=service.driver_view
+		test.check(not is_instance_valid(driver) and service.identity()==identity and is_instance_valid(restored) and restored.transform==pose and restored.rig.body.parts.Torso.mesh==shopper.rig.body.parts.Torso.mesh and restored.clothing.worn==shopper.clothing.worn,"re-admission rebuilds exactly one seated driver with the same body and outfit")
+		if "--passenger-check" in OS.get_cmdline_user_args() and not "--island-full-trip" in OS.get_cmdline_user_args():
+			var nearby:Vector3=world.world_vehicle.safe_exit_for(world,service.car,world.player.get_rid())
+			test.check(nearby.is_finite(),"clear boarding position")
+			if not nearby.is_finite():return
+			world.player.global_position=nearby
+			for tick in 6:await test.physics_frame
+			var boarded:bool=service.board()
+			test.check(boarded,"player boards the same service after re-admission")
+			if not boarded:return
+			var passenger:Node3D=service.passenger_view
+			test.check(passenger.get_parent()==service.car and not passenger.animating() and passenger.rig.body.parts.Torso.mesh==world.character_driver.body.parts.Torso.mesh and passenger.transform!=restored.transform,"player and seated driver have distinct sockets and the shared body")
 	if "--island-full-trip" in OS.get_cmdline_user_args():
 		# Only the passenger starts beside the car. All walking by the trader
 		# and all vehicle motion use the live controllers and ordinary collision.

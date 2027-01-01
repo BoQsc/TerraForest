@@ -12,6 +12,19 @@ def data(value):
 
 
 class AssetChecks(unittest.TestCase):
+    def test_indexed_lfs_uses_exact_staged_asset(self):
+        blob = b"reviewed model"
+        pointer = (f"version https://git-lfs.github.com/spec/v1\noid sha256:{hashlib.sha256(blob).hexdigest()}\n"
+                   f"size {len(blob)}\n").encode()
+        def git(*args):
+            self.assertEqual(args[-1], ":TerraForest/actor.glb")
+            return pointer if args[0] == "show" else resolved
+        resolved = blob
+        self.assertEqual(c.indexed_asset("actor.glb", git), blob)
+        for resolved in (pointer, blob[:-1], b"x" * len(blob)):
+            with self.assertRaisesRegex(ValueError, "mismatched"):
+                c.indexed_asset("actor.glb", git)
+
     def setUp(self):
         self.row = dict(source="res://authoring/oak.glb", builder="rigid", item=1,
                         roles={}, license="CC0-1.0", notice="res://authoring/NOTICE.md")
@@ -52,6 +65,26 @@ class AssetChecks(unittest.TestCase):
                                     placed=hashlib.sha256(b"tree").hexdigest())
         self.publish()
         self.assertEqual(self.verify(), (1, 1))
+
+    def test_seated_output_covers_body_and_lod_recipe(self):
+        self.assets = {"character.survivor": self.row}
+        del self.files[c.OUT + "oak.res"]
+        self.row.update(builder="published", seated=True, roles={"body": "res://addons/body.res"},
+                        approved={key: hashlib.sha256(b"content").hexdigest() for key in ("body", "source")})
+        self.files.update({name: b"content" for name in c.SEAT_INPUTS | {"addons/body.res"}})
+        self.files[c.OUT+"character.survivor.seated.res"] = b"seated"
+        self.publish()
+        self.assertEqual(self.verify(), (1, 2))
+        for name in [*c.SEAT_INPUTS, c.OUT+"character.survivor.seated.res"]:
+            previous = self.files[name]
+            self.files[name] = b"changed"
+            with self.assertRaisesRegex(ValueError, "stale"):
+                self.verify()
+            self.files[name] = previous
+        self.row["roles"]["seated"] = "res://addons/body.res"
+        self.publish()
+        with self.assertRaisesRegex(ValueError, "seated meshes"):
+            self.verify()
 
     def test_duplicate_identity(self):
         self.assets["another"] = copy.deepcopy(self.row)

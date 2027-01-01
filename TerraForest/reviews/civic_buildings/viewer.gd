@@ -109,12 +109,8 @@ func select_building(index: int) -> void:
 		var capsule := CapsuleShape3D.new(); capsule.radius = .34; capsule.height = 1.8
 		var collider := CollisionShape3D.new(); collider.shape = capsule; collider.position.y = .9; actor.add_child(collider)
 		add_child(actor); actor.transform = asset.get_meta("trader_anchor")
-		var human := preload("res://addons/characters/runtime/human_view.gd").new(); actor.add_child(human)
-		human.position = Vector3.ZERO; human.rotation = Vector3.ZERO; human.set_third_person(true)
-		human.set_process(false)
-		human.animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
-		human.animation_player.play(human.clips.get("Idle", human.clips["FP_Unarmed_Idle"]))
-		# Same retained full player model, unarmed idle, with a single fixed body.
+		const Display = preload("res://addons/player_runtime/human_display.gd")
+		Display.create(actor,Display.WOVEN)
 	ready_ok = true; select_view(0)
 
 func ground(rect: Rect2) -> void:

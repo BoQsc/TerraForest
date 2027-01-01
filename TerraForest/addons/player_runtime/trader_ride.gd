@@ -644,7 +644,7 @@ func _admit_car()->void:
 	car=session.activation.residents.get(identity())
 	if not is_instance_valid(car):return
 	car.autonomous_controls=_controls;car.set_controls_enabled(false)
-	if state.seated and not is_instance_valid(driver_view):driver_view=Seat.create(car,[{"item":301,"count":1},{"item":302,"count":1},{"item":303,"count":1}],true)
+	if state.seated and not is_instance_valid(driver_view):_make_driver_view()
 	car.streaming.owns_focus=session.passenger==self
 
 func _walk(delta:float)->void:
@@ -695,7 +695,7 @@ func _walk(delta:float)->void:
 			game.world_vehicle.sync_body(identity(),car);_interest(PackedVector3Array());host.animate_walk(false)
 		else:
 			state.seated=true;actor.collision_layer=0;actor.collision_mask=0;actor.hide()
-			driver_view=Seat.create(car,[{"item":301,"count":1},{"item":302,"count":1},{"item":303,"count":1}],true)
+			_make_driver_view()
 		changed()
 
 func _open_route_door(actor:CharacterBody3D,target:Vector3)->void:
@@ -760,8 +760,10 @@ func actor_created()->void:
 	if seated():host.actor.collision_layer=0;host.actor.collision_mask=0;host.actor.hide()
 func _update_seated_actor()->void:
 	if seated() and is_instance_valid(host.actor):host.actor.global_position=car.global_position;state.driver_position=car.global_position
+func _make_driver_view()->void:
+	driver_view=Seat.create(car,Seat.Display.WOVEN,true,false,game.player_view.selection)
 func _make_passenger_view()->void:
-	if not is_instance_valid(passenger_view):passenger_view=Seat.create(car,game.player_hud.equipment.snapshot(1).slots,false)
+	if not is_instance_valid(passenger_view):passenger_view=Seat.create(car,game.player_hud.equipment.snapshot(1).slots,false,false,game.player_view.selection)
 func _remove_passenger_view()->void:
 	if is_instance_valid(passenger_view):passenger_view.queue_free();passenger_view=null
 func _unbind_visuals()->void:

@@ -1,3 +1,5 @@
+[Trader and vehicle occupants](trader-presentation/README.md) documents the shared Survivor rollout, camera visibility, measured seat fix and remaining playtest reviews.
+
 [First-person Survivor in gameplay](h01-world-controls/README.md#first-person-survivor-in-gameplay) tracks world and Last World action selection, real contact timing and regression coverage.
 
 [Survivor publication](h01-world-controls/README.md#playable-survivor-publication) covers the shared GLB, single generated body and hand library, selection of Original, and the protected world and replica checks. The [multiplayer PX9 sight check](h01-world-controls/README.md#multiplayer-px9-sightline) covers loaded and empty first-person aim.

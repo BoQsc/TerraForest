@@ -304,8 +304,8 @@
       "since": "2026-12-31",
       "title": "Original R11 player view",
       "reason": "Listed in Planned deprecations.",
-      "replacement": "Survivor",
-      "remaining": "Keep Use Original and explicit profiles. Check shared rigs, equipment, player controls and multiplayer before removing this view.",
+      "replacement": "Survivor. The character.survivor body role binds the lab GLB to the shared player, portrait, remote avatar, shopkeeper and vehicle passenger presentation.",
+      "remaining": "Keep Use Original and explicit profiles. The trader and occupants follow the shared selection in normal play. The seated role derives distance levels from the verified body. Keep checking both providers through restored rides and peer sessions. The player tool interface and legacy action sources still rely on R11.",
       "keys": [
         "original"
       ],
@@ -319,6 +319,8 @@
       "evidence": [
         "TerraForest/tests/player_view_selection.gd",
         "TerraForest/tests/player_view_compare.gd",
+        "TerraForest/tests/human_presentations.gd",
+        "TerraForest/issues/trader-presentation/README.md",
         "TerraForest/docs/PLAYER_VIEWS.md",
         "TerraForest/addons/player_runtime/session_menu.gd"
       ]

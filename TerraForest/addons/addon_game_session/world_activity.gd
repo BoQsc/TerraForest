@@ -3,6 +3,7 @@ extends RefCounted
 ## Reliable seat changes bracket disposable vehicle snapshots. No client sends
 ## a transform, a player identity, or a request to simulate world objects.
 const Wire=preload("res://addons/addon_network_peer/wire.gd")
+const Seat=preload("res://addons/player_runtime/trader_seat.gd")
 const VEHICLES:=65535
 const CREATURES:=65534
 const EFFECTS:=65533
@@ -383,7 +384,8 @@ func _show_rider(row:Dictionary)->void:
 	_hide_rider(row)
 	var outfit:Array=[]
 	for id:int in row.get("look",[0,0,0]):outfit.append({"item":id,"count":int(id!=0)})
-	row.visual=preload("res://addons/player_runtime/trader_seat.gd").create(row.car,outfit,row.seat==0,row.car.has_method("set_drive"))
+	var selection:RefCounted=game.player_view.selection if game and game.get("player_view") else null
+	row.visual=Seat.create(row.car,outfit,row.seat==0,row.car.has_method("set_drive"),selection)
 
 func _hide_rider(row:Dictionary)->void:
 	if is_instance_valid(row.get("visual")):
@@ -545,7 +547,7 @@ func _receive_service(entry:Array,tick:int)->void:
 	if not entry[3] is String or not vehicles.packs.vehicles.has(entry[3]) or not entry[4] is bool or not entry[5] is Vector3 or not entry[5].is_finite() or not entry[6] is float or not is_finite(entry[6]) or not entry[7] is int or not entry[8] is String:return
 	if _shuttle.get("id",0)!=entry[0]:
 		_hide_rider(_shuttle)
-		_shuttle={"id":entry[0],"seat":0,"car":null,"look":[301,302,303]}
+		_shuttle={"id":entry[0],"seat":0,"car":null,"look":clothing_ids(Seat.Display.WOVEN)}
 	var service:Node=game.trader.ride
 	_shuttle.merge({"tick":tick,"seated":entry[4],"pose":entry[2],"customer":entry[7],"status":entry[8]},true)
 	service.remote_trip={"at":entry[5],"seated":entry[4]}

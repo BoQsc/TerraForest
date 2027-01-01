@@ -114,6 +114,34 @@ func resource_for(key: String, role: String) -> Resource:
     return load(path) if not path.is_empty() else null
 ```
 
+## Human models
+
+`character.survivor` records the [lab GLB](../authoring/lab_survivor/survivor.glb)
+and the specialized `body` output. Rebuild the
+[playable package](../authoring/survivor_controls/README.md#publish-the-playable-survivor)
+before refreshing the catalog hashes. The runtime checks that the fitted
+hands carry the registered GLB hash and belong to that body. The publisher
+verifies both files. Staged verification resolves the Git LFS object and
+checks its byte count and hash against the indexed pointer.
+
+The catalog's `seated` recipe derives the `seated` role from that same
+body, including the two relaxed hand slots. The publisher builds Godot
+distance levels for the dense surfaces and strips the material references.
+The runtime [package](../addons/addon_character_calibration/anatomy/survivor_package.gd)
+verifies the GLB hash and reuses the player's surface materials. The
+[seat adapter](../addons/player_runtime/trader_seat.gd) applies the levels to
+occupants only. The torso, rig, eyes' tracking data, joint shaders, clothing
+and inventory choices keep their existing sources. Check the cap with an
+unequipped passenger as well as both outfits. Rebuild through the shared
+publisher after changing any recipe input.
+
+When changing the body, compare the local first- and third-person views,
+portrait, remote avatar, walking trader, seated driver, passenger and boat
+crew. Check the [migration status](../issues/trader-presentation/README.md)
+before assuming every consumer is active. Clothing remains a separate set
+of inventory IDs, with one skeleton per wearer. Preserve the explicit
+Original setting and the player's local H01 override.
+
 ## Weapons
 
 Items 8 and 9 retain their original inventory, network and ammunition

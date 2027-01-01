@@ -18,6 +18,22 @@ with its materials. A normal launch needs no authoring files, flags or
 local build. The yard, world, remote survivor and inventory portrait share
 the same meshes. Each player owns the pose, attachments and blend weights.
 
+The [asset catalog](../authoring/assets/catalog.json) records this package
+as `character.survivor`, role `body`. Use
+[`Selection.world_display`](../addons/player_runtime/view_selection.gd)
+for replicated people and
+[`Display.create`](../addons/player_runtime/human_display.gd) for passive
+residents and occupants. Supply the local selection, role clothing and
+an optional seated pose. A rider's equipment comes from the existing
+inventory snapshot or validated seat roster. The shopkeeper keeps the
+same woven outfit on foot and in transit. Collision, inventory, trade,
+vehicle authority and camera control stay with their existing owners.
+See the [trader migration](../issues/trader-presentation/README.md)
+for comparisons, including a wide-angle cabin check. The `seated` role
+supplies distance levels for dense body surfaces. Both seats keep the
+player's torso and materials, and both use the same anchored clothing as
+the standing visual. Only the local first-person hands honor H01.
+
 The survivor is the first-visit lab default. An explicit H01 choice, lowered
 hands, third person and other saved lab settings still win. Use **Esc → Player
 → Human survivor (off for H01)** or **P** in the standalone yard. Disable

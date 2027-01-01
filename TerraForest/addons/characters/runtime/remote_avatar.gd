@@ -109,18 +109,15 @@ func _init(provider:=Selection.DEFAULT)->void:
 	# Carriers keep the same node ID through every equipment transition.
 	add_child(_visual)
 	set_meta("_tf_player_visual",_visual.get_instance_id())
+	human=Selection.world_display(provider)
+	if not human:
+		push_error("Missing human presentation for "+provider)
+		return
 	if provider=="original":
-		human=load("res://addons/characters/runtime/human_view.gd").new()
 		human.motion_override=true
-		human.prewarm_handgun=false
 		set_meta("_tf_player_visual",human.get_instance_id())
 	else:
-		var display:=Selection.display_script()
-		if not display:
-			push_error("Missing Survivor presentation package")
-			return
-		_survivor=display.new()
-		human=_survivor
+		_survivor=human
 	_visual.add_child(human)
 
 func _ready()->void:
@@ -129,7 +126,7 @@ func _ready()->void:
 		_survivor.item_catalog=item_catalog
 		_survivor.firearm_ready.connect(_bind_firearm)
 	else:_configure_original()
-	_world_layers(human)
+	Selection.world_layers(human)
 
 func _bind_firearm(target:Node3D)->void:
 	target.handgun_event.connect(_handgun_event)
@@ -145,11 +142,6 @@ func _configure_original()->void:
 
 func _supported(item:int)->bool:
 	return item in [0,1,2,3,5,6,7,8,9] or (item>=401 and item<=411) or Supplies.uses_item_rig(item)
-func _world_layers(node:Node)->void:
-	# The local first-person/near-wall body mask must not hide another player.
-	# Run only on spawn/equipment changes, including lazily created weapon art.
-	if node is GeometryInstance3D:node.layers=(node.layers&~(1<<19))|1
-	for child:Node in node.get_children():_world_layers(child)
 func present_motion(velocity:Vector3,grounded:bool,crouched:bool,pitch:float)->void:
 	if not human:return
 	human.motion_velocity=velocity;human.motion_grounded=grounded;human.crouched=crouched
@@ -162,7 +154,7 @@ func present_carried(item:int,action:int,elapsed_ticks:float)->bool:
 	if item!=_item:
 		_item=item
 		human.equip(item if supported else 0)
-		_world_layers(human)
+		Selection.world_layers(human)
 	_play_weapon_cue()
 	if action==_action:return supported
 	if action==0:_action=0;return supported

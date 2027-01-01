@@ -1011,7 +1011,7 @@ func measure_grounded_route(filename:String="grounded_pacing.json")->void:
      if last_trader_id!=id:
       if id:
        trader_arrivals+=1
-       trader_outfit_ok=trader_outfit_ok and game.trader.human.is_visible_in_tree() and game.trader.human.clothing.worn==PackedInt32Array([301,302,303]) and game.trader.human.animation_player.is_playing()
+       trader_outfit_ok=trader_outfit_ok and game.trader.human.is_visible_in_tree() and game.trader.human.clothing.worn==PackedInt32Array([301,302,303]) and game.trader.human.animating()
       else:trader_retirements+=1
       last_trader_id=id
     if exploration:exploration_terrain_stages.clear()

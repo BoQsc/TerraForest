@@ -1,0 +1,108 @@
+{
+  "date": "2027-01-01",
+  "context": "Protected Godot fixed scenes on an isolated Windows desktop. No save or seed. See each referenced run.json for the checkout and renderer. JPEGs 960 x 540, PNGs 1920 x 1080 except the 970 x 360 cabin-detail crop.",
+  "images": [
+    {
+      "sha256": "52a1835e911d45195df3d3a20fab5a684f71ab60726eca439086b95dc45db280",
+      "caption": "R11 resident, all layers.",
+      "source": "reports/checks/20270101T102723771267Z/idle.jpg",
+      "file": "before-idle.jpg"
+    },
+    {
+      "sha256": "449ebd328bd59eeb9aafcbd143a431f35c49ed9d0997d176a29671163429785c",
+      "caption": "R11 occupants without vehicle shell.",
+      "source": "reports/checks/20270101T102723771267Z/seated.jpg",
+      "file": "before-seated.jpg"
+    },
+    {
+      "sha256": "daa1c98fe2e87abc4df684349ea55fecb1179d8aa11d99cd7e889433a8e11cad",
+      "caption": "Survivor shopkeeper in the same woven outfit.",
+      "source": "reports/checks/20270101T104341508912Z/idle.jpg",
+      "file": "after-idle.jpg"
+    },
+    {
+      "sha256": "4aaec30d5c09651fae15d2e72eae02cefd293a927b0e8348e2a04ff7e38a554c",
+      "caption": "Survivor moving through the walk cycle.",
+      "source": "reports/checks/20270101T104341508912Z/walk.jpg",
+      "file": "after-walk.jpg"
+    },
+    {
+      "sha256": "e1863a7500eff46509e5a08655edc04a16942063963fd5e44c00a7993f0f76ce",
+      "caption": "First seating fit. Driver wrists too low.",
+      "source": "reports/checks/20270101T104121932957Z/seated.jpg",
+      "file": "early-seated.jpg"
+    },
+    {
+      "sha256": "2902beae8cdf99af7adbe6b6ef9a1ba921a79923ad217d58ecbf57ab08299220",
+      "caption": "Revised fitting. Driver reaches the wheel. Passenger wears trail clothing.",
+      "source": "reports/checks/20270101T104341508912Z/seated.jpg",
+      "file": "after-seated.jpg"
+    },
+    {
+      "sha256": "43f82ad73281c2792767a9be79ad4b855e066369edfdf3ffaffa43b9e1289c90",
+      "caption": "Survivor shopkeeper and passenger inside SUV 06. 1920 \u00d7 1080, 110\u00b0 cabin view, unmodified capture.",
+      "source": "reports/checks/20270101T104542125522Z/interior.png",
+      "file": "interior.png"
+    },
+    {
+      "sha256": "cc05f74d0ebd4a64887cb566866d230c9db32c16c7766361fbf4b10e872f9b15",
+      "caption": "Seated pair through the glazing. 1920 \u00d7 1080, 55\u00b0 exterior camera, unmodified capture.",
+      "source": "reports/checks/20270101T104542125522Z/exterior.png",
+      "file": "exterior.png"
+    },
+    {
+      "sha256": "22cd6c059368217a2318490fdb2d25a2d262cea9ec796d4fe8f2b35a1b932697",
+      "caption": "Full Survivor mesh in the close seat fixture.",
+      "source": "reports/checks/20270101T112552391314Z/closebase.jpg",
+      "file": "face-full.jpg"
+    },
+    {
+      "sha256": "c91fa53042676146545dcaed07888a08217bc78b45a210aedf4109da36cdff95",
+      "caption": "Same driver with body distance levels, leaving clothing at full detail.",
+      "source": "reports/checks/20270101T112552391314Z/close.jpg",
+      "file": "face-detail.jpg"
+    },
+    {
+      "sha256": "fefe8bcb52c08da0b5116b5ae20f15355d52da0375fd276ca24e0618cdc6c2e1",
+      "caption": "Original full-detail palms on the steering rim.",
+      "source": "reports/checks/20270101T112552391314Z/handsbase.jpg",
+      "file": "wheel-full.jpg"
+    },
+    {
+      "sha256": "3af75a410542276cd4bb077110dcf25f5ecd801f56764ab57d023a13c88da24b",
+      "caption": "Same hand pose with distance detail. The fingers remain relaxed.",
+      "source": "reports/checks/20270101T112552391314Z/hands.jpg",
+      "file": "wheel-detail.jpg"
+    },
+    {
+      "sha256": "be3d21e9971af30c2abdb51355c60346056a62183b71ab6e09f881d6b98527ea",
+      "caption": "Rejected uniform distance setting at 110 degrees. The bare cap brim loses its smooth contour.",
+      "source": "reports/checks/20270101T113407036129Z/interior.png",
+      "file": "early-cabin.png"
+    },
+    {
+      "sha256": "5bc39d76530248431b0ce7fc9b3ea512688e9d1e48f239075e7498de89527982",
+      "caption": "The same camera with face, eyes and upper sleeve detail restored, cropped by the isolated renderer.",
+      "source": "reports/checks/20270101T113639059294Z/level18.png",
+      "file": "cabin-detail.png"
+    },
+    {
+      "sha256": "f0297bf2b1aee1e2b68b1b3a47063d67e3fe6fedf96dcb83050194f94b6027f1",
+      "caption": "Final seated meshes under the 110 degree cabin camera, with uncovered cap and woven hood.",
+      "source": "reports/checks/20270101T115203585347Z/interior.png",
+      "file": "shared-interior.png"
+    },
+    {
+      "sha256": "87e116774d5d18b6019f5d017978cacb9b9540543f21b5495a31d24f51d7bef2",
+      "caption": "Final 55 degree exterior, passenger and driver visible behind occupied glazing.",
+      "source": "reports/checks/20270101T115203585347Z/exterior.png",
+      "file": "shared-exterior.png"
+    },
+    {
+      "sha256": "f526a5d0de56b4d79738dcdb3763a8c70894db21fa488cb1e30da07dd6e49222",
+      "caption": "Normal activation, both seats after the cabin correction. 36,396 primitives at 1920 x 1080.",
+      "source": "reports/checks/20270101T115229219705Z/seated.jpg",
+      "file": "shared-seated.jpg"
+    }
+  ]
+}

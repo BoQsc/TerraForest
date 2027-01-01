@@ -8,8 +8,7 @@ func _initialize()->void:
 	super._initialize()
 
 func appearance(game:Node)->Node:
-	for child in game.trader.actor.get_children():
-		if child.get_script()==preload("res://addons/characters/runtime/human_view.gd"):return child
+	if game.trader.human and game.trader.human.get_parent()==game.trader.actor:return game.trader.human
 	return null
 
 func run()->void:
@@ -29,7 +28,7 @@ func run()->void:
 	var human:=appearance(game)
 	check(human!=null and human.clothing.worn==PackedInt32Array([301,302,303]),"resident trader wears the approved full woven outfit")
 	for id in [301,302,303]:check(human.clothing.garments[id].is_visible_in_tree(),"trader displays garment %d"%id)
-	check(human.animation_player.is_playing(),"trader retains authored idle animation")
+	check(human.animating(),"trader retains live idle animation")
 	var reachable:=false
 	for offset in [Vector3(0,0,1.6),Vector3(0,0,-1.6),Vector3(1.6,0,0),Vector3(-1.6,0,0)]:
 		game.player.global_position=point+offset;game.camera.position=Vector3(0,1.65,0);game.camera.look_at(point+Vector3.UP*1.45)

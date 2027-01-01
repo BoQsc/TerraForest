@@ -2,6 +2,7 @@
 extends Node3D
 ## One shopkeeper; the ride service owns motion while away from the counter.
 const Trade=preload("res://addons/player_runtime/trader_inventory.gd")
+const Display=preload("human_display.gd")
 const Mouse=preload("res://addons/world_runtime/mouse_ownership.gd")
 const PLACE=preload("res://addons/structures/civic_catalog.gd").MERCHANT_PLACE
 var game:Node
@@ -33,11 +34,8 @@ func _ready()->void:
 func _prepare_appearance()->void:
 	# One shopkeeper per world. Prepare its skin during loading and keep the
 	# dormant visual owned by the world whenever the shop has no collision body.
-	prepared_human=preload("res://addons/characters/runtime/human_view.gd").new();add_child(prepared_human)
-	prepared_human.position=Vector3.ZERO;prepared_human.rotation=Vector3.ZERO;prepared_human.set_third_person(true);prepared_human.set_process(false)
-	# Role appearance only: no goods are transferred from the finite stock.
-	prepared_human.clothing.set_slots([{"item":301,"count":1},{"item":302,"count":1},{"item":303,"count":1}])
-	prepared_human.animation_player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+	# Role appearance only. No goods are transferred from finite stock.
+	prepared_human=Display.create(self,Display.WOVEN,game.player_view.selection)
 	prepared_human.hide()
 	prepared_human.process_mode=Node.PROCESS_MODE_DISABLED
 
@@ -122,7 +120,7 @@ func _process(delta:float)->void:
 		human.reparent(actor,false)
 		human.process_mode=Node.PROCESS_MODE_INHERIT
 		human.show()
-		human.animation_player.play(human.clips.get("Idle",human.clips["FP_Unarmed_Idle"]))
+		human.walk(false)
 		ride.actor_created()
 	if ui.opened and not reachable():ui.close()
 	if ui.opened and ui.session_request.is_valid() and ui.stock_revision!=ui.trader.stock.get_revision():ui.refresh(true)
@@ -136,6 +134,4 @@ func retire_actor()->void:
 
 func animate_walk(moving:bool)->void:
 	if not is_instance_valid(human):return
-	var clip:String=human.clips["Walk" if moving else "Idle"]
-	if human.animation_player.current_animation!=clip:human.animation_player.play(clip,.15)
-
+	human.walk(moving)

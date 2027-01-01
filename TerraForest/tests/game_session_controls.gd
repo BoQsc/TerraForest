@@ -591,7 +591,13 @@ func visible_seats(activity:RefCounted,car:RigidBody3D)->bool:
 		var base:=glass.mesh.surface_get_material(0) as BaseMaterial3D
 		var tint:=glass.material_override as BaseMaterial3D
 		if not base or tint==base or tint.transparency==BaseMaterial3D.TRANSPARENCY_DISABLED or tint.albedo_color.a>=base.albedo_color.a:return false
-	return is_instance_valid(first) and is_instance_valid(second) and first.get_parent()==car and second.get_parent()==car and first.is_visible_in_tree() and second.is_visible_in_tree() and first.position.distance_to(second.position)>.6 and not first.animation_player.is_playing() and not second.animation_player.is_playing()
+	for rider in [first,second]:
+		if not is_instance_valid(rider) or rider.get_parent()!=car or not rider.is_visible_in_tree():return false
+		if rider.animating():return false
+		if game.player_view.selection.active=="original":
+			if not "animation_player" in rider.rig or rider.rig.animation_player.is_playing():return false
+		elif rider.rig.get_script()!=game.player_view.selection.display_script() or rider.rig.is_processing():return false
+	return first.position.distance_to(second.position)>.6
 
 func shared_driving(session:RefCounted)->void:
 	var activity:RefCounted=session.activity

@@ -5,6 +5,7 @@ func _initialize()->void:
 func run()->void:
 	var folder:="res://reports/trader_seats"
 	for value in OS.get_cmdline_user_args():
+		if value.begins_with("--check-evidence-dir="):folder=value.trim_prefix("--check-evidence-dir=")
 		if value.begins_with("--output="):folder=value.trim_prefix("--output=")
 	DirAccess.make_dir_recursive_absolute(folder)
 	var world:=Node3D.new();root.add_child(world)

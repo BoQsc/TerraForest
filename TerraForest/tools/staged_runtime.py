@@ -13,6 +13,14 @@ from storage_operations import reserve
 
 ROOT = Path(__file__).resolve().parents[1]
 MIB = 2**20
+# trader_interaction loads the review scene directly. Only these indexed
+# runtime dependencies belong in checks. Keep review sources out of exports.
+TRADER_FIXTURE = (
+    "reviews/civic_buildings/viewer.gd", "reviews/civic_buildings/recipes.gd",
+    "reviews/city_buildings/recipes.gd", "reviews/modular_buildings/large_house_recipe.gd",
+    "reviews/civic_buildings/baked/trader_t1.tres", "reviews/civic_buildings/baked/town_hall_t1.tres",
+)
+TRADER_FIXTURE += tuple(name + ".uid" for name in TRADER_FIXTURE if name.endswith(".gd"))
 
 
 def git(*args):
@@ -46,8 +54,11 @@ class Runtime:
     def prepare(self, export):
         dirty = set(git("diff", "--relative", "--name-only", "-z", "--no-renames",
                         "--", "addons", "tests", "demo", "assets", "vehicle_demo", "mods",
-                        "project.godot", "export_presets.cfg", "tools", ":(top)TerraForest/*.png").decode().split("\0"))
+                        "project.godot", "export_presets.cfg", "tools", *TRADER_FIXTURE,
+                        ":(top)TerraForest/*.png").decode().split("\0"))
         names = inputs()
+        if not export and "tests/trader_interaction.gd" in names:
+            names.extend(TRADER_FIXTURE)
         if not export and "addons/tf_ranger/assets/SUV.scn" in names:
             # The parked mesh check verifies every recipe input in a source
             # project. Mount the indexed builder and both native source hashes.

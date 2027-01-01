@@ -170,6 +170,23 @@
       "roles": {},
       "item": 601
     },
+    "character.survivor": {
+      "title": "Lab Survivor",
+      "source": "res://authoring/lab_survivor/survivor.glb",
+      "notice": "res://authoring/lab_survivor/README.md",
+      "license": "CC0-1.0",
+      "builder": "published",
+      "roles": {
+        "body": "res://addons/addon_character_calibration/anatomy/presentation.res"
+      },
+      "seated": true,
+      "consumers": ["first_person", "third_person", "portrait", "remote", "trader", "occupant"],
+      "fallback": "Original only by explicit provider selection. Preserve the local H01 setting.",
+      "approved": {
+        "source": "aa1b99408b9987e8efe1ff7dc8c86a004b2f7bb024ad51be5ec76d4cbba87b2f",
+        "body": "eaa972705049613b9abf69e43cf0a1160e793057f8b7d98541affdb27fcf0af5"
+      }
+    },
     "audio.survivor_pick": {
       "title": "Survivor pickaxe on granite",
       "source": "res://authoring/stillwood/sources.json",

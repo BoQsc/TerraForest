@@ -1,5 +1,11 @@
 ## Unified asset publication, 1 January 2027
 
+[Trader and vehicle occupants](../issues/trader-presentation/README.md) follow
+the player's saved display selection in normal play. The seat meshes derive
+their distance levels from the same verified Survivor package. Original
+remains selectable. See the issue for timings and the scope of the local
+session and island checks.
+
 [Publication and weapon verification](ASSET_PIPELINE.md) tracks KORVEN and
 VORAN from their approved sources to the Survivor rigs, inventory and dropped
 items. Keep item 7 independent. Review close-up grips, camera transitions
