@@ -75,6 +75,15 @@ func run()->void:
 	host.clear()
 	await physics_frame
 	await physics_frame
+	player.position=Vector3(0,0,.78)
+	actor=host.spawn_at(Vector3.ZERO)
+	if actor==null:stage.free();quit(1);return
+	actor.set_physics_process(false)
+	_test_directions(actor)
+	_test_moving_contact(host,actor,target)
+	host.clear()
+	await physics_frame
+	await physics_frame
 	# A small retreat and a real escape start from the same wind-up.
 	for retreat:float in [.36,.55]:
 		player.position=Vector3(0,0,1.14)
@@ -156,3 +165,67 @@ func run()->void:
 	FileAccess.open(folder.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"recovery_travel":recovery_travel,"recovery_extent":recovery_extent,"retaliation_damage":retaliation,"zombie_health":health},"  "))
 	host.clear();stage.free();await process_frame
 	print("ZOMBIE_COMMITMENT checks=",checks," failures=",failures);quit(1 if failures else 0)
+
+# Evaluate the same frame of the real walking clip for each direction.
+# These measure the resulting skeleton, including a turned resident.
+func _sample_hit(actor:CharacterBody3D,bone:int,offset:Vector3,push:Vector3)->void:
+	var rig:Skeleton3D=actor.skeleton
+	actor.animation_player.seek(.37,true)
+	actor.reaction.reset()
+	var hit:=rig.get_bone_global_pose(bone).origin+offset
+	actor.reaction.begin(actor,bone,rig.global_transform*hit,rig.global_basis*push*14.)
+	actor.reaction.apply(actor.gait,.1)
+
+func _test_directions(actor:CharacterBody3D)->void:
+	var rig:Skeleton3D=actor.skeleton
+	var j:Dictionary=actor.gait.joints
+	actor.rotation.y=1.13
+	actor._play_animation("Zombie_Alert_Walk",true)
+	actor.animation_player.seek(.37,true)
+	var chest:=rig.get_bone_global_pose(j.Chest)
+	var head:=rig.get_bone_global_pose(j.Head)
+	var left:=rig.get_bone_pose_rotation(j.Forearm_L)
+	var right:=rig.get_bone_pose_rotation(j.Forearm_R)
+	var knee:=rig.get_bone_global_pose(j.Shin_L)
+	var boot:=rig.get_bone_global_pose(j.Foot_L)
+	var other:=rig.get_bone_global_pose(j.Shin_R)
+	_sample_hit(actor,j.Chest,Vector3.LEFT*.15,Vector3.BACK)
+	var first:Basis=rig.get_bone_global_pose(j.Chest).basis*chest.basis.transposed()
+	_sample_hit(actor,j.Chest,Vector3.RIGHT*.15,Vector3.BACK)
+	var second:Basis=rig.get_bone_global_pose(j.Chest).basis*chest.basis.transposed()
+	check(first.get_euler().y>.07 and second.get_euler().y<-.07,"opposite ribs twist the walking chest in opposite directions")
+	_sample_hit(actor,j.Chest,Vector3.RIGHT*.15,Vector3.FORWARD)
+	var reverse:Basis=rig.get_bone_global_pose(j.Chest).basis*chest.basis.transposed()
+	check(second.get_euler().x>.09 and reverse.get_euler().x<-.09,"reversing the incoming angle reverses recoil on a rotated resident")
+	_sample_hit(actor,j.Head,Vector3.ZERO,Vector3.RIGHT)
+	var jaw:Basis=rig.get_bone_global_pose(j.Head).basis*head.basis.transposed()
+	var ribs:Basis=rig.get_bone_global_pose(j.Chest).basis*chest.basis.transposed()
+	check(jaw.get_euler().z<-.20 and absf(ribs.get_euler().z)<.12,"a side hit to the head whips the neck more than the ribs")
+	_sample_hit(actor,j.Forearm_L,Vector3.ZERO,Vector3.BACK)
+	check(left.angle_to(rig.get_bone_pose_rotation(j.Forearm_L))>.025 and right.angle_to(rig.get_bone_pose_rotation(j.Forearm_R))<.001,"a direct elbow hit deflects the struck arm independently")
+	_sample_hit(actor,j.Shin_L,Vector3.ZERO,Vector3.RIGHT)
+	check(rig.get_bone_global_pose(j.Shin_L).origin.distance_to(knee.origin)>.012 and rig.get_bone_global_pose(j.Foot_L).is_equal_approx(boot) and rig.get_bone_global_pose(j.Shin_R).is_equal_approx(other),"a struck knee gives without sliding the boot or moving the opposite leg")
+	for frame in 30:
+		actor.animation_player.seek(.37,true)
+		actor.reaction.apply(actor.gait,1./60.)
+	check(rig.get_bone_global_pose(j.Shin_L).is_equal_approx(knee) and rig.get_bone_global_pose(j.Head).is_equal_approx(head),"recovery returns to the sampled gait without joint drift")
+	actor.rotation.y=0.
+
+func _test_moving_contact(host:Node3D,actor:CharacterBody3D,target:Node3D)->void:
+	actor.target=target
+	actor.navigation_attack_clear=true
+	actor.behavior_enabled=false
+	target.damage_received=0.
+	if not actor.request_attack("right"):
+		check(false,"right hook setup")
+		return
+	for tick in 43:actor._physics_tick(1./60.)
+	var point:Vector3=actor.anatomy.sample_bounds("forearm_r",actor.global_transform).get_center()
+	var accepted:bool=host.apply_hit({"zombie":actor,"part":"forearm_r","position":point},1.,Vector3.LEFT,"unarmed")
+	for tick in 6:actor._physics_tick(1./60.)
+	check(accepted and actor._active_action=="right" and is_equal_approx(actor.reaction.elapsed,.1) and not actor._attack_sent,"a forearm hit blends exactly once per tick through the windup")
+	actor._physics_tick(1./60.)
+	check(actor._attack_sent and target.damage_received>0. and actor._current_clip=="Zombie_Attack_Right","a light hit preserves the hook marker on the blended hand")
+	var landed:float=target.damage_received
+	for tick in 70:actor._physics_tick(1./60.)
+	check(target.damage_received==landed and actor._active_action.is_empty(),"the blended follow-through cannot repeat contact")

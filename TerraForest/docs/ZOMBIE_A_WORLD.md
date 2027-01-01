@@ -1,5 +1,38 @@
 # Zombie A in the world
 
+## Directional hit reactions, 1 January 2027
+
+One impact driver reads the real contact point and the incoming direction
+in the current skeleton's coordinates. The spine sets the height and
+centerline for a blow, even when the resident is leaning. A chest hit
+turns the ribs toward the impulse. A low hit folds the waist. The head
+responds quickly to a direct blow and follows a body hit with a delay.
+An arm hit deflects the struck segments. The knee turns about the current
+hip-to-ankle line with a matching correction at the ankle to preserve
+the boot position and orientation.
+
+The layer settles over 0.46 s and carries any remaining deflection into
+the next blow for 0.16 s. During a strike the shoulders resist some of
+the force near contact. Evaluate the layer once after sampling the clip
+and before testing the hand or mouth. Damage still comes from the
+existing hit test. Staggers, disabled limbs, collapse, ragdolls and
+explicit reaction suppression keep their existing rules. The host owns
+the additive pose. Remote clients still receive the ordinary clip and
+action time without the per-joint offsets.
+
+The commitment fixture tests mirrored hits, a turned resident, limb
+isolation, unchanged boot transforms, return to gait and a forearm hit
+six ticks before contact. The rendered check uses the standard resident.
+In the local 60 Hz replay on Godot 4.7.2, 13 contacts on each of the
+alert walk and right hook were repeated 24 times per pass. Four passes
+per implementation alternated the previous driver from `f45e7edf` and
+the current one on the same rig. Both ran 2,496 hits and 114,816 sampled
+frames. The mean time spent starting and applying each reaction went
+from 194 to 177 microseconds. The shorter tail ends in 28 ticks instead
+of 44. Both had zero net live object growth and shared a 164 MiB peak.
+The full sampling loop averaged 1.16 and 1.13 ms per hit respectively.
+Timings include variation between runs and exclude rendering.
+
 ## Standard pursuit and hit response, 1 January 2027
 
 Worlds, Dev Spawner, population streaming and practice use the same

@@ -24,6 +24,7 @@ var movement_seed:=417
 var _left_next:=false
 var _step_heading:=Vector3.ZERO
 var _automatic:=false
+var _strike_pose_applied:=false
 var _missed:=false
 var seen_goal:=Vector3.INF
 var strike_pause:=0.
@@ -192,6 +193,7 @@ func _standing_walk_clip()->String:
 
 func _physics_tick(delta:float)->void:
 	var start:=position
+	_strike_pose_applied=false
 	super._physics_tick(delta)
 	if not initialized or not alive or sleeper_active():return
 	age+=delta
@@ -199,8 +201,9 @@ func _physics_tick(delta:float)->void:
 	if state=="shamble":
 		travelled+=Vector2(position.x-start.x,position.z-start.z).length()
 	elif state!="crawl":pressure.stop()
-	if injury.arms and not _crawling:injury.arms_pose(gait,age,state=="attack")
-	if reaction.elapsed<.72:reaction.apply(gait,delta)
+	if not _strike_pose_applied:
+		if injury.arms and not _crawling:injury.arms_pose(gait,age,state=="attack")
+		if reaction.elapsed<Impact.DURATION:reaction.apply(gait,delta)
 
 func _can_step()->bool:
 	return not _crawling and gait.bad_leg==0. and navigation_attack_clear and is_instance_valid(navigator) and is_instance_valid(target) and not target.has_method("accepts_zombie_attack_surface")
@@ -261,6 +264,14 @@ func _tick_attack(delta:float)->void:
 	var previous:=_action_time
 	var sent:=_attack_sent
 	var step:=delta*animation_player.speed_scale
+	# The animation has advanced. Blend once before testing the hand or
+	# mouth so the actual bent pose and the visible strike agree.
+	if reaction.elapsed<Impact.DURATION:
+		var mark:=float(attack_specs[key].contact_time_seconds)
+		var commitment:=1.-smoothstep(.045,.26,absf(_action_time+step-mark))
+		if injury.arms and not _crawling:injury.arms_pose(gait,age+delta,true)
+		reaction.apply(gait,delta,commitment)
+		_strike_pose_applied=true
 	if key=="both" and _action_time+step>=Pressure.CLUTCH_MARK and not _attack_sent:
 		if _action_time<Pressure.CLUTCH_MARK:pressure.caught=true
 		pressure.caught=held and is_instance_valid(target)
