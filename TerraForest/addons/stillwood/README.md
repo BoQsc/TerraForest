@@ -121,6 +121,12 @@ half a second after the topple signal. A reset cancels any pending fall.
 
 ## Rebuild and verify
 
+The [asset catalog](../../authoring/assets/catalog.json) registers the
+Survivor pick as `audio.survivor_pick`. The `lab` and `swing` roles identify
+the granite and rush generators. The `gameplay` and `cues` roles point to
+the bank and cue sheet Stillwood loads. The [publication check](../../docs/ASSET_PIPELINE.md)
+pins those four files and the authoring manifest to their reviewed hashes.
+
 The Survivor pick uses the yard's air rush and granite impact. To regenerate
 those WAVs from their original procedural sources, use the protected bake
 below with `--render-pick` in place of `--bake` first. The `rendered` rows

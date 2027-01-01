@@ -7,6 +7,7 @@ class Host extends Node:
 	var combat:Node
 var checks:=0
 var failures:=0
+var streams:Array[WeakRef]=[]
 func check(ok:bool,label:String)->void:
 	checks+=1
 	if not ok:failures+=1
@@ -15,7 +16,10 @@ func cue(attack:RefCounted,target:Dictionary)->String:
 	var mixer:Node=attack.game.get_node("WorldAudio").audio
 	mixer.clear()
 	attack.break_sound(target)
-	return mixer._channels[0].key if mixer._channels[0].handle else ""
+	var channel=mixer._channels[0]
+	if not channel.handle or not channel.node.stream:return ""
+	streams.append(weakref(channel.node.stream))
+	return channel.key
 
 func _initialize()->void:run.call_deferred()
 func run()->void:
@@ -44,5 +48,18 @@ func run()->void:
 	check(cue(attack,target)=="work/dig","stale ground sample cannot use selected metal brush")
 	check(cue(attack,{"kind":"cover","material":"wood"})=="carry/brush","actual plant retains vegetation impact")
 	check(cue(attack,{"kind":"tree","material":"wood"})=="work/chop","tree retains wood impact")
-	audio.audio.clear();host.queue_free();await create_timer(.2).timeout
+	# Stopping a player queues its playback for release on the audio thread.
+	# Check the actual clips so a slow mix cannot race SceneTree shutdown.
+	audio.audio.clear()
+	host.queue_free()
+	await host.tree_exited
+	var deadline:=Time.get_ticks_msec()+3000
+	var held:=func(stream:WeakRef)->bool:return stream.get_ref()!=null
+	while streams.any(held) and Time.get_ticks_msec()<deadline:
+		await process_frame
+	if streams.is_empty() or streams.any(held):
+		failures+=1
+		printerr("FAIL impact streams still held after teardown")
+	else:
+		print("PASS all impact streams released after teardown")
 	print("SHORE_SOUND checks=",checks," failures=",failures);quit(int(failures>0))

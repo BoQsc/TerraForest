@@ -3,6 +3,8 @@ extends SceneTree
 const Options = preload("res://addons/world_runtime/session_options.gd")
 const Mixer = preload("res://addons/stillwood/mixer.gd")
 const World = preload("res://addons/stillwood/world.gd")
+const AssetLibrary = preload("res://addons/tf_content/asset_library.gd")
+const PICK_ASSET := "audio.survivor_pick"
 const INDEX := "res://addons/stillwood/cues.module.json"
 const PICK_PCM := {
 	"work/pick":"ddadae74297f2224582c2e489805b60bd21eed0384bff9502a2503b5c8b0c7b9",
@@ -396,6 +398,13 @@ func check_selection() -> void:
 
 func check_pick_audio(game:Fixture,adapter:World,m:Mixer) -> void:
 	var before := failures
+	# Check the actual published index against the paths used by prepare().
+	# The lab generators stay offline during normal gameplay.
+	verify(AssetLibrary.role(PICK_ASSET,"lab")=="res://addons/addon_character_calibration/anatomy/pick_stone.gd","catalog granite generator")
+	verify(AssetLibrary.role(PICK_ASSET,"swing")=="res://addons/addon_character_calibration/anatomy/hatchet_stroke.gd","catalog rush generator")
+	verify(AssetLibrary.role(PICK_ASSET,"cues")==INDEX,"catalog points to the live cue sheet")
+	verify(AssetLibrary.role(PICK_ASSET,"gameplay")==Mixer.ROOT+"library.res","catalog points to the live Stillwood bank")
+	if failures==before:print("PASS published Survivor pick sources and gameplay bank")
 	adapter.reset_world()
 	var start := m.played
 	game.world_attack.pending={"identity":71,"item":1}

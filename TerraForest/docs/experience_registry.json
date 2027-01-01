@@ -84,6 +84,13 @@
       "tests/bake_parked_suv.gd"
     ],
     "pick_audio": [
+      "authoring/assets/catalog.json",
+      "authoring/assets/publication.json",
+      "addons/tf_content/asset_library.gd",
+      "addons/tf_content/published/catalog.res",
+      "tools/asset_pipeline.gd",
+      "tools/check_assets.py",
+      "tests/bake_assets.gd",
       "addons/stillwood/*",
       "authoring/stillwood/edits.txt",
       "authoring/stillwood/sources.json",
@@ -424,12 +431,19 @@
     "stillwood": {
       "mode": "headless",
       "marker": "STILLWOOD failures=0",
-      "expect": ["PASS approved granite and pick swing on local and spatial channels"]
+      "expect": [
+        "PASS published Survivor pick sources and gameplay bank",
+        "PASS approved granite and pick swing on local and spatial channels"
+      ]
     },
     "terrain_hit_sound": {
       "mode": "headless",
       "marker": "SHORE_SOUND checks=13 failures=0",
-      "expect": ["PASS native sampled material remains work/pick", "PASS stale ground sample cannot use selected metal brush"]
+      "expect": [
+        "PASS native sampled material remains work/pick",
+        "PASS stale ground sample cannot use selected metal brush",
+        "PASS all impact streams released after teardown"
+      ]
     },
     "player_view_selection": {
       "mode": "headless",
