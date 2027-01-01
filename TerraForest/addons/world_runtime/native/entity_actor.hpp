@@ -20,6 +20,9 @@ class NativeEntityActor : public godot::CharacterBody3D {
     godot::Vector3 safe_velocity_;
     uint64_t safe_frame_=0;
     uint64_t bound_frame_=0;
+    godot::Vector3 door_push_;
+    uint64_t push_frame_=0;
+    void request_door_push(const godot::Vector3 &direction);
     bool crowd_active_=false,safe_valid_=false,crowd_moving_=false;
     void avoidance_velocity(const godot::Vector3 &velocity);
     bool step_grounded(const godot::Vector3 &velocity,double delta);

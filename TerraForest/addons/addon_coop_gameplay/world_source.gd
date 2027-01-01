@@ -189,7 +189,7 @@ func _bind_doors(scene:Node)->void:
 	var doors:Variant=scene.get("doors")
 	if not doors is Node or not doors.has_signal("motion_changed"):return
 	_doors=doors
-	_doors.set_shared(true)
+	_doors.set_shared(true,_authority)
 	if _authority:_doors.motion_changed.connect(_motion_published)
 
 func _motion_published(entry:Dictionary,ids:PackedInt64Array)->void:
@@ -221,6 +221,7 @@ func _model_published(bounds:AABB,key:String)->void:
 	var collection:Node3D=_models[key].get_ref()
 	if collection==null:_refuse("Static-model owner removed; prepare a new baseline");return
 	var local: AABB=collection.global_transform.affine_inverse()*bounds
+	if is_instance_valid(_doors):local=_doors.shared_edit_bounds(collection,local)
 	var product:PackedByteArray=collection.capture_changed_placement_patch(local)
 	if product.is_empty():_refuse("Static-model regional capture unavailable; prepare a new baseline");return
 	var first:=_jobs.is_empty() and _model_products.is_empty()

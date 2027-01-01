@@ -5,8 +5,15 @@ var capture_output:="res://reports/door_animation_world/"+str(int(Time.get_unix_
 var captured_clips:Array[Dictionary]=[]
 func run() -> void:
 	game=load("res://demo/world.tscn").instantiate();game.temporary_world=true;game.background_fps=60;root.add_child(game)
-	if not check(await wait_for(func():return not game.loading_active,45),"normal world loads with door component"):await finish();return
+	if not check(await wait_for(func():return not game.loading_active,100),"normal world loads with door component"):await finish();return
+	game.player_view.entry.finish()
 	game.set_physics_process(false);game._clear_motion()
+	game.zombies.population_enabled=false
+	game.zombies.clear()
+	game.zombies.enabled=true
+	game.player.collision_mask|=game.zombies.CHARACTER_LAYER
+	game.session_menu.set_open(false)
+	if game.session_menu.developer:game.session_menu.toggle_developer()
 	var door: Node3D=game.doors.collection
 	var origin: Vector3=game.player.position+Vector3(0,8,-3)
 	var pose:=Transform3D(Basis.IDENTITY,origin)
@@ -81,6 +88,8 @@ func run() -> void:
 		use();await finish_motion()
 		check(not game.doors.state.is_open(id) and not game.player_hud.interaction_hint.text.contains("wooden door"),"solid wall still occludes the door, including from inside the wall")
 	wall.free()
+	await armed_interaction(origin,id)
+	await occupied_swing(origin,id)
 	# Encode only after interaction assertions; preserve a responsive game clock
 	# between use/restore checks. The recorder samples at most 30 rendered FPS.
 	for clip:Dictionary in captured_clips:
@@ -89,6 +98,93 @@ func run() -> void:
 		print("DOOR_CAPTURE ",clip.folder," frames=",clip.frames.size())
 	captured_clips.clear()
 	await finish()
+
+func armed_interaction(origin:Vector3,id:int)->void:
+	var hud:Node=game.player_hud
+	var initial:String=game.player_view.selection.active
+	check(initial=="lab","fresh player starts in Survivor")
+	for view:String in [initial,"original"]:
+		check(game.player_view.switch_view(view,false)==OK,"select "+view+" without changing saved preferences")
+		for item:int in [9,8]:
+			if not hud.equip_item(item):
+				hud.inventory.grant(item,1,hud.inventory.get_revision())
+				hud.equip_item(item)
+			var label:String=view+(" pistol" if item==9 else " rifle")
+			aim(origin+Vector3(.5,0,2),origin+Vector3(.5,1.62,0))
+			for tick in 8:await physics_frame
+			check(game.equipped_tool==item and game.doors.aimed_id(game.world_interaction.hit(game))==id,"aim at door with "+label)
+			var ammo:int=game.combat.state.get_rounds(item)
+			var revision:int=hud.inventory.get_revision()
+			game.fly=true;use();game.fly=false
+			hud.set_open(true);use();hud.set_open(false)
+			aim(origin+Vector3(.5,0,2),origin+Vector3(.5,1.62,0))
+			check(not game.doors.state.is_open(id),"flight and inventory deny E with "+label)
+			if view=="lab":check(not game._model_edit_available(),"firearm still denies model editing")
+			use()
+			if not check(game.doors.state.is_open(id),"E opens with "+label):continue
+			await finish_motion()
+			aim(origin+Vector3(2,0,-.5),origin+Vector3(0,1.62,-.5))
+			use();await finish_motion()
+			check(not game.doors.state.is_open(id) and game.equipped_tool==item and game.combat.state.get_rounds(item)==ammo and hud.inventory.get_revision()==revision,"E closes without firing or unequipping "+label)
+	check(game.player_view.switch_view(initial,false)==OK,"live return to Survivor")
+
+func solid(at:Vector3,size:Vector3)->StaticBody3D:
+	var body:=StaticBody3D.new()
+	var collider:=CollisionShape3D.new()
+	var box:=BoxShape3D.new()
+	box.size=size;collider.shape=box
+	body.add_child(collider);game.add_child(body);body.global_position=at
+	return body
+
+func occupied_swing(origin:Vector3,id:int)->void:
+	var floor_body:=solid(origin-Vector3.UP*.1,Vector3(6,.2,6))
+	var stop:=solid(origin+Vector3(0,1,-.95),Vector3(4,2,.2))
+	var jamb:=solid(origin+Vector3(-.2,1,-.4),Vector3(.2,2,1.2))
+	aim(origin+Vector3(.5,0,2),origin+Vector3(.5,1.62,0))
+	for tick in 6:await physics_frame
+	var point:=origin+Vector3(.46,.06,-.48)
+	var actor:CharacterBody3D=game.zombies.spawn_at(point)
+	if actor==null:print("ADMISSION ",game.zombies.enabled," supported=",game.zombies.supported_point(point)," ready=",game._actor_collision_ready(game.zombies._support_probe_bounds(point,4.0)))
+	if not check(actor!=null,"live zombie stands behind the door"):return
+	actor.set_behavior(false)
+	for tick in 8:await physics_frame
+	var start:=actor.global_position
+	var body:RID=game.doors.collection.collision_body_for(id)
+	var mask:=actor.collision_mask
+	var entry:Dictionary=game.doors.for_collection(game.doors.collection)
+	var state:RefCounted=entry.state
+	game.player_hud.equip(0)
+	check(entry.locks.seed(id,180,1703),"reinforce occupied door")
+	use()
+	for tick in 6:await physics_frame
+	check(not state.is_moving(id) and actor.global_position.distance_to(start)<.02,"locked door never pushes the zombie")
+	entry.locks.forget(id)
+	aim(origin+Vector3(.5,0,2),origin+Vector3(.5,1.62,0))
+	use()
+	var clearance:=INF
+	for tick in 100:
+		await physics_frame
+		clearance=minf(clearance,leaf_distance(entry,id,actor))
+	print("DOOR_PIN ",state.motion_state(id)," offset=",actor.global_position-origin)
+	check(state.is_moving(id) and state.is_blocked(id) and actor.global_position.z>origin.z-.63,"a pinned zombie holds the swing without passing through the wall")
+	stop.free()
+	for tick in 180:
+		await physics_frame
+		clearance=minf(clearance,leaf_distance(entry,id,actor))
+		if not state.is_moving(id):break
+	print("DOOR_PUSH offset=",actor.global_position-origin)
+	check(state.is_open(id) and not state.is_moving(id) and actor.global_position.distance_to(start)>.25,"opening pushes a live zombie clear after the obstruction leaves")
+	print("DOOR_CLEARANCE ",clearance)
+	check(clearance>=actor.capsule.shape.radius-.005,"the leaf never sweeps through the zombie capsule")
+	check(actor.alive and actor.collision_mask==mask and actor.collision_layer==1<<16 and body.is_valid() and body==entry.collection.collision_body_for(id),"zombie and leaf retain collision")
+	jamb.free();floor_body.free()
+
+func leaf_distance(entry:Dictionary,id:int,actor:CharacterBody3D)->float:
+	# Unit-scale fixture. Measure the live capsule axis against the moving box.
+	var pose:Transform3D=entry.collection.global_transform*game.doors._pose(entry.collection.get_instance(id))
+	var center:Vector3=pose.affine_inverse()*actor.capsule.global_position
+	var bounds:AABB=entry.definition.bounds
+	return center.distance_to(center.clamp(bounds.position,bounds.end))
 
 func finish_motion()->void:
 	var capturing:bool="--capture-door-animation" in OS.get_cmdline_user_args() and motion_captures<2 and game.doors.state.moving_count()>0

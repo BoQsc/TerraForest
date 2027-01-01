@@ -1,5 +1,91 @@
 # Authored door opening and closing
 
+## Firearms and occupied swings
+
+1 January 2027. Fixed in source for the reproduced cases, user review pending. This uses the
+current Walnut door. The older installation record below covers the previous rig.
+
+On a temporary world, aim at a closed door within three metres and press E
+with the pistol, then repeat with the rifle. The [first run](../../reports/checks/20270101T034055092289Z/console.log)
+hit the same door and failed twice in Survivor. Original opened and closed
+it with both guns. That run lacked a zombie. The [second run](../../reports/checks/20270101T034557851978Z/console.log)
+also put a live zombie behind the door, then removed a wall behind it.
+The hinge rejected the start and the actor stayed put. The
+[settlement probe](../../reports/checks/20270101T034238189495Z/console.log)
+reproduced the same veto on a second actor family.
+
+The door previously used model editing eligibility. Survivor disables
+that while a gun is equipped. Now the door uses on-foot availability.
+The native hinge checks the next swept interval for movable actors. The
+body controller can yield on its next simulation step. A blocked leaf
+retains its last safe pose and retries. Locks, instant editor operations
+and other players retain their existing protections.
+
+The [first integrated run](../../reports/checks/20270101T041713779542Z/console.log)
+operated the leaf but exposed a script error during a firearm reach.
+The gesture supplies the grip itself. Its resting wrist has no palm orientation
+property. The solver now skips that lookup while the gesture is active.
+The [initial co-op run](../../reports/checks/20270101T041344153045Z/console.log)
+also failed to remove a swinging leaf on the guest. The collision box did
+not cover the whole Walnut model. The removal now includes the moving
+rig's swept bounds. The [repeat](../../reports/checks/20270101T042139680374Z/console.log)
+passed all 149 assertions, including the host-only pause, guest recovery
+and removal during opening.
+
+The Windows [release hinge](../../reports/door_animation_release.json)
+and [actor](../../reports/entity_actor_release.json) checks passed on Godot
+4.8. The protected project runs use Godot 4.7.2. The release checks use
+`tools/test_native_release.py` with `--addon structures --test door_animation`
+and `--addon world_runtime --test entity_actor`.
+
+### Cost of the hinge
+
+The [fixed replay](../../tests/door_component.gd) times four groups of 200
+alternating swings of door 7, with 72 steps at 60 Hz per swing. The first
+group warms the cache. Each group writes 13,800 poses, finishes byte-exactly
+closed and keeps the original collision body. This measures the CPU work
+of an unobstructed hinge. There is no GPU pass in this headless measurement.
+
+| Godot 4.7.2 run | Warm thread cycles, millions | Warm CPU ms per group | Elapsed ms per group | Process static peak, bytes |
+|---|---|---|---|---|
+| [Before 1](../../reports/checks/20270101T033950738009Z/console.log) | 293, 242, 243 | 109, 94, 94 | 120, 97, 98 | 726,903,323 |
+| [Before 2](../../reports/checks/20270101T034343029157Z/console.log) | 585, 576, 610 | 250, 234, 250 | 237, 234, 247 | 726,903,323 |
+| [Hinge change](../../reports/checks/20270101T041626180100Z/console.log) | 97, 123, 107 | 31, 47, 47 | 40, 49, 44 | 726,994,873 |
+| [Final replay](../../reports/checks/20270101T042328679950Z/console.log) | 108, 113, 101 | 31, 47, 47 | 46, 47, 42 | 727,062,724 |
+
+The original allocated a box and a query on each sweep. The hinge owner
+now reuses one pair and caches the full arc for the motion. The initial
+group retained 80 bytes on both versions. Warm groups retained zero
+bytes and zero additional objects. The whole project's static peak was
+159,401 bytes higher in the final run. Baseline timings varied substantially,
+but even the slowest warm replay used fewer cycles than the fastest baseline.
+The final replay took 211–234 µs elapsed per swing. The same timing comparison
+is unavailable for a push because the old hinge rejected that action.
+
+### Verification scope
+
+The [isolated world rerun](../../reports/checks/20270101T042418072202Z/console.log)
+passed with the pistol and assault rifle in Survivor and Original. Both
+opened and closed without ammo, equipment or inventory changes. Flight,
+inventory, distance, occlusion and lock denials held. The live zombie
+remained pinned at 47.6% opening until the stop was removed. Minimum
+distance from its capsule axis to the leaf was 0.243 m. Both collision
+owners survived and the same swing completed. The
+[49 animation checks](../../reports/checks/20270101T042311185855Z/console.log)
+also verified reverse contact on closing, movement in the actor store
+and no guest pushes. The [17 reinforcement checks](../../reports/checks/20270101T042403504733Z/console.log)
+preserved lockpicking and damage behavior. The [Last World check](../../reports/checks/20270101T042534527450Z/console.log)
+verified Survivor hand contacts, support grip, recovery and player selection.
+
+Run `py -3 -B tools/check_experience.py --run --id player.doors --id multiplayer.doors`
+from TerraForest. The [world check](../../tests/door_world.gd) uses an isolated
+desktop. No player save or physical input is required. Check a host and
+guest approaching an occupied door together and compare blocked, resumed
+and final poses before qualifying live multiplayer. No new visual approval
+or installed build is claimed.
+
+## Historical authored animation
+
 - Status: Fixed for reproduced case; installed; source/release/package and actual main executable verified.
 - Updated: 2026-11-01. Fix/build: `4eef399a`, combined with container locks in `2b89c4c9`; installed at `d154890e`.
 - User review: Not reviewed. User explicitly requested the existing GLB animation.

@@ -14,6 +14,7 @@ class Host extends Node3D:
 	var equipped_tool:=2
 	var notice:=""
 	func _model_edit_available()->bool:return true
+	func _on_foot_available()->bool:return true
 	func _show_lake_notice(text:String)->void:notice=text
 
 var checks:=0

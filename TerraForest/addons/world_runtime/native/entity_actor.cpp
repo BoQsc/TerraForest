@@ -12,6 +12,7 @@ void NativeEntityActor::_bind_methods() {
     ClassDB::bind_method(D_METHOD("bind_entity","store","handle"),&NativeEntityActor::bind_entity);
     ClassDB::bind_method(D_METHOD("tick","target","delta","collision_ready"),&NativeEntityActor::tick);
     ClassDB::bind_method(D_METHOD("entity_handle","store"),&NativeEntityActor::entity_handle);
+    ClassDB::bind_method(D_METHOD("request_door_push","direction"),&NativeEntityActor::request_door_push);
     ClassDB::bind_method(D_METHOD("_avoidance_velocity","velocity"),&NativeEntityActor::avoidance_velocity);
 }
 void NativeEntityActor::set_crowd_active(bool active) {
@@ -49,6 +50,7 @@ int64_t NativeEntityActor::entity_handle(const Ref<NativeEntityStore> &store) co
 bool NativeEntityActor::bind_entity(const Ref<NativeEntityStore> &store,int64_t handle) {
     if(!is_inside_tree()||store.is_null()||!store->contains(handle))return false;
     bound_frame_=Engine::get_singleton()->get_physics_frames();
+    door_push_=Vector3();
     stepped_before_=false;safe_valid_=false;store_=store;handle_=handle;set_global_position(store_->get_position(handle));
     set_velocity(Vector3());store_->set_velocity(handle_,Vector3());return true;
 }
@@ -82,6 +84,11 @@ bool NativeEntityActor::step_grounded(const Vector3 &velocity,double delta){
     raised.origin=landing;set_global_transform(raised);set_velocity(Vector3(0,-1,0));move_and_slide();
     set_velocity(Vector3(velocity.x,get_velocity().y,velocity.z));step_frame_=frame;stepped_before_=true;return true;
 }
+void NativeEntityActor::request_door_push(const Vector3 &direction){
+    if(!direction.is_finite() || !is_inside_tree())return;
+    door_push_=Vector3(direction.x,0,direction.z).normalized();
+    push_frame_=Engine::get_singleton()->get_physics_frames();
+}
 bool NativeEntityActor::tick(const Vector3 &target,double delta,bool collision_ready) {
     transform_us=motion_us=store_us=0;
     if(!is_inside_tree()||store_.is_null()||!store_->contains(handle_)||!target.is_finite()||
@@ -91,6 +98,7 @@ bool NativeEntityActor::tick(const Vector3 &target,double delta,bool collision_r
     // queries or integrates against its peers at their previous transforms.
     if(Engine::get_singleton()->get_physics_frames()<=bound_frame_)return false;
     if(!collision_ready){
+        door_push_=Vector3();
         set_velocity(Vector3());safe_valid_=false;
         if(avoidance_){
             avoidance_->set_velocity(Vector3());
@@ -102,6 +110,7 @@ bool NativeEntityActor::tick(const Vector3 &target,double delta,bool collision_r
     const uint64_t correction_begin=profile_tick?Time::get_singleton()->get_ticks_usec():0;
     const Vector3 authoritative=store_->get_position(handle_);
     if(get_global_position()!=authoritative){
+        door_push_=Vector3();
         set_global_position(authoritative);safe_valid_=false;
         if(avoidance_)avoidance_->set_velocity_forced(Vector3());
     }
@@ -130,11 +139,20 @@ bool NativeEntityActor::tick(const Vector3 &target,double delta,bool collision_r
             velocity=Vector3();safe_valid_=false;
         }else velocity=safe_valid_ && frame>=safe_frame_ && frame-safe_frame_<=2 ? safe_velocity_ : Vector3();
     }
+    // Consume contact in the normal collision step and publish once to the store.
+    bool pushed=false;
+    if(!door_push_.is_zero_approx()){
+        if(Engine::get_singleton()->get_physics_frames()<=push_frame_+1){
+            velocity=door_push_*real_t(std::min(2.5,.075/delta));
+            pushed=true;
+        }
+        door_push_=Vector3();
+    }
     velocity.y=is_on_floor()?0:get_velocity().y-real_t(20.0*delta);
     const uint64_t motion_begin=profile_tick?Time::get_singleton()->get_ticks_usec():0;
     set_velocity(velocity);
     const bool approaching_step=target.y-get_global_position().y>.08 || is_on_wall();
-    if(!approaching_step || !step_grounded(velocity,delta))move_and_slide();
+    if(pushed || !approaching_step || !step_grounded(velocity,delta))move_and_slide();
     const uint64_t motion_done=profile_tick?Time::get_singleton()->get_ticks_usec():0;
     if(profile_tick)motion_us=motion_done-motion_begin;
     // The body owns integration while active, preventing a second kinematic store tick.

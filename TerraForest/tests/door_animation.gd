@@ -97,7 +97,58 @@ func run()->void:
 	check(not restored.is_moving(7) and batch.get_instance(7)==moved,"editor relocation cancels stale motion without teleporting")
 	var bad:=saved.duplicate();bad[56]^=1
 	check(not restored.restore_storage_snapshot(bad),"incompatible authored curve packet fails safely")
+	await actor_contact(batch,closed)
 	rig.free();world.free();await process_frame
 	DirAccess.make_dir_recursive_absolute("res://reports")
 	FileAccess.open("res://reports/door_animation.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures}))
 	print("DOOR_ANIMATION checks=",checks," failures=",failures);quit(1 if failures else 0)
+
+func actor_contact(batch:Node3D,closed:PackedFloat32Array)->void:
+	var hinges:=state()
+	var store:RefCounted=ClassDB.instantiate("NativeEntityStore")
+	store.configure(1)
+	var actor:CharacterBody3D=ClassDB.instantiate("NativeEntityActor")
+	var capsule:=CapsuleShape3D.new()
+	capsule.radius=.35;capsule.height=1.8
+	var collider:=CollisionShape3D.new();collider.shape=capsule;actor.add_child(collider)
+	actor.collision_layer=8;actor.collision_mask=15
+	var ground:=StaticBody3D.new()
+	var floor_shape:=CollisionShape3D.new();var box:=BoxShape3D.new()
+	box.size=Vector3(10,.2,10);floor_shape.shape=box
+	ground.position.y=-.1;ground.add_child(floor_shape);root.add_child(ground)
+	root.add_child(actor)
+	var start:=Vector3(.66,.91,-.6)
+	var handle:int=store.spawn(start,Vector3.ZERO)
+	check(actor.bind_entity(store,handle) and batch.upsert_instances(PackedInt64Array([7]),closed),"settlement actor occupies swing")
+	await settle()
+	var peer:=AABB(Vector3(.15,0,-.8),Vector3(.7,1.8,.7))
+	check(not hinges.animate_toggle(batch,7,peer).ok and not hinges.is_moving(7),"a protected peer still vetoes opening")
+	check(not hinges.toggle(batch,7,AABB()).ok,"instant authoring never pushes a body")
+	var started:Dictionary=hinges.animate_toggle(batch,7,AABB())
+	check(started.ok,"animated hinge admits a movable actor")
+	if started.ok:
+		for tick in 50:
+			await physics_frame
+			hinges.advance(batch,1./60.,false)
+			actor.tick(actor.global_position,1./60.,true)
+			if tick==6:check(actor.global_position.distance_to(start)<.03,"lever hold cannot push a distant actor")
+		check(hinges.is_blocked(7) and actor.global_position.distance_to(start)<.03,"replica collision waits without pushing the actor")
+		for tick in 160:
+			await physics_frame
+			hinges.advance(batch,1./60.)
+			actor.tick(actor.global_position,1./60.,true)
+			if not hinges.is_moving(7):break
+		check(hinges.is_open(7) and not hinges.is_moving(7) and actor.global_position.distance_to(start)>.05 and actor.global_position==store.get_position(handle),"the actor controller publishes the pushed position")
+		var closing_start:=Vector3(.6,.91,-.66)
+		store.set_position(handle,closing_start)
+		await physics_frame
+		actor.tick(closing_start,1./60.,true)
+		await settle()
+		check(hinges.animate_toggle(batch,7,AABB()).ok,"closing admits a movable actor")
+		for tick in 160:
+			await physics_frame
+			hinges.advance(batch,1./60.)
+			actor.tick(actor.global_position,1./60.,true)
+			if not hinges.is_moving(7):break
+		check(not hinges.is_moving(7) and batch.get_instance(7)==closed and actor.global_position.z>closing_start.z+.1 and actor.global_position==store.get_position(handle),"closing pushes in the reverse direction and restores the original leaf")
+	actor.free();ground.free()

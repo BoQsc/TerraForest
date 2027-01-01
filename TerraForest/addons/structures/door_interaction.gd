@@ -8,6 +8,7 @@ signal motion_changed(entry:Dictionary,ids:PackedInt64Array)
 signal swing_started(point:Vector3,opening:bool)
 var advancing:Node3D
 var _shared:=false
+var _authority:=true
 # Retain these aliases for existing world-generation clients and saved worlds.
 var state: RefCounted
 var collection: Node3D
@@ -88,16 +89,18 @@ func forget(batch: Node3D, identity: int) -> void:
 		entry.held.erase(identity)
 		if entry.has("locks"):entry.locks.forget(identity)
 
+func _swing_region(entry:Dictionary,leaf:AABB)->AABB:
+	var hinge:=_vector(entry.definition.behavior.pivot)
+	var extent:Vector3=(leaf.position-hinge).abs().max((leaf.end-hinge).abs())
+	var radius:=Vector2(extent.x,extent.z).length()
+	var half:=Vector3(radius,extent.y,radius)
+	return AABB(hinge-half,half*2.0)
+
 ## Session pawns are on their own physics layer. The native hinge accepts
 ## one protected box, so conservatively merge only nearby other players.
 func peer_protection(entry:Dictionary,pose:PackedFloat32Array,operator_body:CharacterBody3D,players:Array)->AABB:
 	var transform:Transform3D=entry.collection.global_transform*_pose(pose)
-	var hinge:=_vector(entry.definition.behavior.pivot)
-	var leaf:AABB=entry.definition.bounds
-	var extent:Vector3=(leaf.position-hinge).abs().max((leaf.end-hinge).abs())
-	var radius:=Vector2(extent.x,extent.z).length()
-	var half:=Vector3(radius,extent.y,radius)
-	var nearby:=transform*AABB(hinge-half,half*2.0)
+	var nearby:=transform*_swing_region(entry,entry.definition.bounds)
 	var operator_box:=AABB(operator_body.global_position+Vector3(-.4,0,-.4),Vector3(.8,1.8,.8))
 	var result:=AABB()
 	for bounds:AABB in players:
@@ -106,7 +109,9 @@ func peer_protection(entry:Dictionary,pose:PackedFloat32Array,operator_body:Char
 	return result
 
 func try_interact(shared_hit: Variant = null) -> bool:
-	if not game._model_edit_available(): return false
+	# E uses the on-foot interaction rules even when the equipped firearm
+	# owns both mouse buttons and excludes model editing.
+	if not game._on_foot_available(): return false
 	var start: Vector3 = game.camera.global_position
 	var hit: Dictionary = game.structures.blocks.raycast_scene(start, start-game.camera.global_basis.z*3, 7, [game.player.get_rid()], true) if shared_hit == null else shared_hit
 	var target := aimed(hit)
@@ -147,11 +152,12 @@ func receive_boards(fields:Array)->void:
 	var locks:RefCounted=types.get(fields[1],{}).get("locks")
 	if locks!=null:locks.receive(fields[2],fields[3],fields[4])
 
-func set_shared(active:bool)->void:
+func set_shared(active:bool,authority:bool=false)->void:
 	if not active:
 		for entry:Dictionary in types.values():
 			if entry.has("locks"):entry.locks.detach()
 	_shared=active
+	_authority=not active or authority
 	set_physics_process(active or game.has_method("_model_edit_available"))
 
 func _physics_process(delta:float)->void:
@@ -172,7 +178,7 @@ func _advance(entry:Dictionary,delta:float)->void:
 	# The native owner emits synchronous obstacle updates for collision and
 	# navigation. Only transitions belong in the shared world journal.
 	advancing=entry.collection
-	var changed:int=entry.state.advance(entry.collection,delta)
+	var changed:int=entry.state.advance(entry.collection,delta,_authority)
 	advancing=null
 	if changed>0:game.terrain.changed_since_save=true
 	if before.is_empty():return
@@ -199,6 +205,21 @@ func sync_shared_motion(entry:Dictionary,ids:PackedInt64Array)->void:
 			entry.held[identity]=true
 			entry.state.forget(identity)
 
+func shared_edit_bounds(batch:Node3D,bounds:AABB)->AABB:
+	# Removal publishes the collider alone. A guest may still have the lever
+	# outside that box or be at another angle. Include the whole moving rig
+	# before the synchronous removal callback retires its last transform.
+	var entry:=for_collection(batch)
+	if entry.is_empty():return bounds
+	for identity:int in entry.visuals:
+		if not batch.get_instance(identity).is_empty():continue
+		var rig:Node3D=entry.visuals[identity]
+		var pose:=rig.transform*_visual_fit(entry.definition.visual).affine_inverse()
+		var full:AABB=entry.definition.bounds.merge(batch.survey_prototype_bounds())
+		var swept:=pose*_swing_region(entry,full)
+		if swept.intersects(bounds):bounds=bounds.merge(swept)
+	return bounds
+
 func retry_shared_edit(batch:Node3D,patch:PackedByteArray,token:Dictionary)->Dictionary:
 	# A rig masks its batched leaf. A host removal can arrive while that
 	# visual mask is still active. Release just the rig masks for this
@@ -217,6 +238,9 @@ func _vector(value:Array)->Vector3:return Vector3(value[0],value[1],value[2])
 func _pose(values:PackedFloat32Array)->Transform3D:
 	return Transform3D(Basis(Vector3(values[0],values[4],values[8]),Vector3(values[1],values[5],values[9]),Vector3(values[2],values[6],values[10])),Vector3(values[3],values[7],values[11]))
 
+func _visual_fit(visual:Dictionary)->Transform3D:
+	return Transform3D(Basis.from_euler(_vector(visual.get("rotation_degrees",[0,0,0]))*PI/180.0).scaled(_vector(visual.get("scale",[1,1,1]))),_vector(visual.get("offset",[0,0,0])))
+
 func _sync_visuals(entry:Dictionary)->void:
 	for identity:int in entry.visuals.keys():
 		if entry.held.has(identity) and entry.collection.get_instance(identity).size()==12:
@@ -234,9 +258,7 @@ func _sync_visuals(entry:Dictionary)->void:
 		if not entry.visuals.has(identity):
 			var rig:Node3D=MOTION.instantiate();entry.collection.add_child(rig);entry.visuals[identity]=rig
 		var rig:Node3D=entry.visuals[identity]
-		var visual:Dictionary=entry.definition.visual
-		var fitted:=Transform3D(Basis.from_euler(_vector(visual.get("rotation_degrees",[0,0,0]))*PI/180.0).scaled(_vector(visual.get("scale",[1,1,1]))),_vector(visual.get("offset",[0,0,0])))
-		rig.transform=_pose(values)*fitted
+		rig.transform=_pose(values)*_visual_fit(entry.definition.visual)
 		var player:AnimationPlayer=rig.get_node("AnimationPlayer")
 		if player.assigned_animation!=motion.clip:player.assigned_animation=motion.clip
 		player.seek(motion.time,true)

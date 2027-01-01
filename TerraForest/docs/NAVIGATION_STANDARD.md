@@ -97,9 +97,12 @@ occupancy must recognize both families and ragdolls. Hit regions are not movemen
 support or traversal geometry.
 
 Player-operated doors ignore the operating player's own swing occupancy so E
-works while touching or blocking the leaf. Other actors, zombies, ragdolls and
-vehicles still block a swing; this does not authorize NPCs to open doors or
-disable the door's physical collision. Inside-leaf interaction picking retains
+works while touching or blocking the leaf. The host can request one horizontal
+step from a mobile zombie or settlement actor at contact. Its own controller
+consumes the request during ordinary collision integration, with at most
+7.5 cm of requested travel per physics step. The door waits for actual
+clearance. Protected peers, vehicles and ragdolls keep their swing veto.
+NPCs cannot initiate opening. Inside-leaf interaction picking retains
 the normal three-metre range and intervening solid occlusion.
 
 Player collision includes ragdolls even when living encounters are disabled.

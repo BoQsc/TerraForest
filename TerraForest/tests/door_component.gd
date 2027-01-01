@@ -49,6 +49,7 @@ func run() -> void:
 	for i in 100:
 		stable=restored.toggle(batch,7,AABB()).ok and restored.toggle(batch,7,AABB()).ok and batch.get_instance(7)==closed and stable
 	check(stable,"100 cycles have no hinge drift or identity loss")
+	measure_motion(batch,state,closed)
 	var corrupt:=hinge_bytes.duplicate();corrupt.resize(corrupt.size()-1)
 	var before: PackedByteArray=restored.capture_storage_snapshot()
 	check(not restored.restore_storage_snapshot(corrupt) and restored.capture_storage_snapshot()==before,"malformed hinge save rejected transactionally")
@@ -60,3 +61,23 @@ func run() -> void:
 	var rotated:=PackedFloat32Array([0,0,1,5,0,1,0,2,-1,0,0,7])
 	check(batch.upsert_instances(PackedInt64Array([8]),rotated) and restored.toggle(batch,8,AABB()).ok and restored.toggle(batch,8,AABB()).ok and batch.get_instance(8)==rotated,"rotated placed door uses its local hinge")
 	world.free();print("DOOR_COMPONENT failures=",failures);quit(1 if failures else 0)
+
+func measure_motion(batch:Node3D,state:RefCounted,closed:PackedFloat32Array)->void:
+	var motion:PackedScene=preload("res://addons/structures/props/world_art.gd").MOTION
+	check(state.configure_animation(motion.get_meta("open_curve"),motion.get_meta("close_curve")),"configure animated cost replay")
+	var meter:RefCounted=ClassDB.instantiate("NativeResourceUsage")
+	var builds:int=batch.collision_stats().body_builds
+	for run_index in 4:
+		var changes:=0
+		var starts:=0
+		var objects:=int(Performance.get_monitor(Performance.OBJECT_COUNT))
+		var memory:=OS.get_static_memory_usage()
+		var before:PackedInt64Array=meter.thread_work()
+		var start:=Time.get_ticks_usec()
+		for swing in 200:
+			starts+=int(state.animate_toggle(batch,7,AABB()).ok)
+			for tick in 72:changes+=state.advance(batch,1./60.)
+		var duration:=Time.get_ticks_usec()-start
+		var after:PackedInt64Array=meter.thread_work()
+		print("DOOR_COST run=",run_index," starts=",starts," writes=",changes," elapsed_us=",duration," cpu_us=",after[1]-before[1]," cycles=",after[0]-before[0]," bytes=",OS.get_static_memory_usage()-memory," objects=",int(Performance.get_monitor(Performance.OBJECT_COUNT))-objects," peak=",OS.get_static_memory_peak_usage())
+		check(starts==200 and changes>=13800 and not state.is_moving(7) and batch.get_instance(7)==closed and builds==batch.collision_stats().body_builds,"fixed swing work retains exact pose and body")

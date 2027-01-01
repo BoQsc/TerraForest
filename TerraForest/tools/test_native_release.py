@@ -47,11 +47,12 @@ with tempfile.TemporaryDirectory(prefix='release_smoke_',dir=build) as temporary
     (project/'project.godot').write_text('config_version=5\n[application]\nconfig/name="TerraForest Native Release Test"\n')
     (project/'tests').mkdir()
     test=args.test or {'volumetric_water':'water_single_runtime','volumetric_terrain':'terrain_planner','structures':'structures'}.get(args.addon,'native_runtime')
-    if test=='frame_trace':
-        if args.addon!='structures':parser.error('frame_trace requires structures')
+    if test in ('frame_trace','door_animation'):
+        if args.addon!='structures':parser.error(test+' requires structures')
         runtime=project/'addons/world_runtime';(runtime/'bin').mkdir(parents=True)
-        for name in ('frame_trace.gd','render_trace.gd'):
-            shutil.copy2(ROOT/'addons/world_runtime'/name,runtime/name)
+        if test=='frame_trace':
+            for name in ('frame_trace.gd','render_trace.gd'):
+                shutil.copy2(ROOT/'addons/world_runtime'/name,runtime/name)
         descriptor=ROOT/'addons/world_runtime/world_runtime.gdextension'
         (runtime/descriptor.name).write_text(descriptor.read_text().replace('template_debug','template_release'))
         shutil.copy2(ROOT/'addons/world_runtime/bin/world_runtime.windows.template_release.x86_64.dll',runtime/'bin/world_runtime.windows.template_release.x86_64.dll')

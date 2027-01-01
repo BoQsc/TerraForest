@@ -82,6 +82,8 @@ var behavior_goal := Vector3.INF
 var awareness_state := "idle"
 var navigation_attack_clear := true
 var navigation_motor: RefCounted
+var _door_push:=Vector3.ZERO
+var _door_push_frame:=0
 var alive := true
 var state := "idle"
 var health := 180.0
@@ -1084,6 +1086,26 @@ func _gravity_step(delta: float) -> void:
 		velocity.y = -0.1
 
 
+func request_door_push(direction:Vector3)->void:
+	if not initialized or not alive or not _simulation_available or sleeper_active() or _crawl_transition:return
+	if _traversal_state.begins_with("ladder") or _active_action=="jump" or not direction.is_finite():return
+	_door_push=Vector3(direction.x,0,direction.z).normalized()
+	_door_push_frame=Engine.get_physics_frames()
+
+# Contact replaces just one horizontal intent. Keep gravity and the existing
+# body solver, and never turn a door shove into continuing walk velocity.
+func _move_from_door(delta:float)->bool:
+	var direction:=_door_push
+	_door_push=Vector3.ZERO
+	if Engine.get_physics_frames()>_door_push_frame+1 or delta<=0:return false
+	var speed:=minf(3.,.075/delta)
+	velocity.x=direction.x*speed
+	velocity.z=direction.z*speed
+	move_and_slide()
+	velocity.x=0.
+	velocity.z=0.
+	return true
+
 func _physics_actions(delta: float) -> void:
 	var measured := Time.get_ticks_usec() if physics_profiling_enabled else 0
 	if sleeper_active():sleeper.tick(delta);return
@@ -1142,10 +1164,11 @@ func _physics_actions(delta: float) -> void:
 		_play_animation("Zombie_Crawl_Idle" if _crawling else "Zombie_Idle")
 	if physics_profiling_enabled: measured = _record_physics_work("intent", measured)
 	var movement_start := global_position
-	if navigation_motor!=null and not _crawling:
-		navigation_motor.move_grounded(self,delta)
-	else:
-		move_and_slide()
+	if _door_push==Vector3.ZERO or not _move_from_door(delta):
+		if navigation_motor!=null and not _crawling:
+			navigation_motor.move_grounded(self,delta)
+		else:
+			move_and_slide()
 	if physics_profiling_enabled: _record_physics_work("movement", measured)
 	if dragging_walk and not _crawling and state == "shamble" and _is_shared_standing_gait(_current_clip):
 		# The next pose advances by the distance the body actually travelled.
@@ -1780,7 +1803,7 @@ func _physics_tick(delta: float) -> void:
 	elif _manual_clip == "" and _hit_timer <= 0.0:
 		state = "idle"
 		_play_animation("Zombie_Idle")
-	move_and_slide()
+	if _door_push==Vector3.ZERO or not _move_from_door(delta):move_and_slide()
 
 
 func _is_shared_standing_gait(clip: String) -> bool:
@@ -1982,6 +2005,7 @@ func set_simulation_available(available:bool)->void:
 	# are siblings of the character; their explicit membership owns suspension.
 	if _simulation_available==available:return
 	_simulation_available=available
+	if not available:_door_push=Vector3.ZERO
 	process_mode=Node.PROCESS_MODE_INHERIT if available else Node.PROCESS_MODE_DISABLED
 	if _ragdoll_started:_set_ragdoll_frozen(not available)
 	for group:RigidBody3D in detached_parts:

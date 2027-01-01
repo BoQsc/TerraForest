@@ -1124,7 +1124,9 @@ func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=
         var offset:=Vector3(side*S.SPAN*.5,0,0)
         var top:=arm_base+offset
         var seam:=shoulder+offset
-        var fitted:bool=gripping and right and profile!=null and not profile.palm_up
+        # A reach with a firearm borrows the resting wrist. The gesture
+        # supplies its own grip below, and rest poses have no palm_up flag.
+        var fitted:bool=gripping and right and gesture==null and profile!=null and not profile.palm_up
         var natural:=amount<1.0 and human and _tailored_arms and not climbing and not swimming and not gripping
         var path:Vector3
         var raised:Basis

@@ -1,6 +1,26 @@
 {
   "version": 1,
   "areas": {
+    "door_use": [
+      "demo/world.gd",
+      "demo/world_interaction.gd",
+      "addons/addon_character_calibration/mannequin.gd",
+      "addons/addon_character_calibration/anatomy/item_gesture.gd",
+      "addons/addon_character_calibration/anatomy/world_actions.gd",
+      "addons/player_runtime/player_driver.gd",
+      "addons/player_runtime/combat_world.gd",
+      "addons/structures/door_interaction.gd",
+      "addons/structures/native/hinged_doors.*",
+      "addons/structures/native/door_patch.cpp",
+      "addons/structures/bin/structures.windows.*.dll",
+      "addons/characters/runtime/zombie.gd",
+      "addons/characters/runtime/zombie_a.gd",
+      "addons/characters/runtime/zombie_world.gd",
+      "addons/world_runtime/native/entity_actor.*",
+      "addons/world_runtime/bin/world_runtime.windows.*.dll",
+      "addons/addon_coop_gameplay/construction_actions.gd",
+      "addons/addon_coop_gameplay/world_source.gd"
+    ],
     "world_furnishings": [
       "addons/structures/props/*",
       "addons/structures/furniture_catalog.gd",
@@ -152,6 +172,46 @@
     ]
   },
   "probes": {
+    "coop_construction": {
+      "mode": "headless",
+      "marker": "COOP_CONSTRUCTION checks=",
+      "expect": [
+        "PASS a second pawn in the swing blocks the door without publication",
+        "PASS guest sees the lever press and latch retract during the opening hold",
+        "PASS a host-only obstacle holds the guest leaf at the same time",
+        "PASS clearing the obstacle resumes the same clip on both sides",
+        "PASS removing a moving door leaves no blocked replay or orphan rig"
+      ]
+    },
+    "door_world": {
+      "mode": "isolated-render",
+      "marker": "COMBINED_RESOURCE_ROUTE failures=0",
+      "expect": [
+        "PASS E opens with lab pistol",
+        "PASS E opens with lab rifle",
+        "PASS E closes without firing or unequipping lab pistol",
+        "PASS E closes without firing or unequipping lab rifle",
+        "PASS E opens with original pistol",
+        "PASS E opens with original rifle",
+        "PASS E closes without firing or unequipping original pistol",
+        "PASS E closes without firing or unequipping original rifle",
+        "PASS locked door never pushes the zombie",
+        "PASS a pinned zombie holds the swing without passing through the wall",
+        "PASS opening pushes a live zombie clear after the obstruction leaves",
+        "PASS the leaf never sweeps through the zombie capsule",
+        "PASS zombie and leaf retain collision"
+      ]
+    },
+    "door_component": {
+      "mode": "headless",
+      "marker": "DOOR_COMPONENT failures=0",
+      "expect": ["PASS fixed swing work retains exact pose and body", "PASS occupied swing rejects closing without mutation"]
+    },
+    "door_reinforcement_gameplay": {
+      "mode": "headless",
+      "marker": "DOOR_REINFORCEMENT_GAMEPLAY checks=",
+      "expect": ["PASS E without a pick leaves real entrance blocked", "PASS successful E lockpick removes boards and opens the same native door"]
+    },
     "world_props": {
       "mode": "isolated-render",
       "marker": "WORLD_PROPS failures=0",
@@ -166,7 +226,11 @@
       "expect": [
         "PASS restore retains authored playback time",
         "PASS an actor entering the swing pauses motion without penetration",
-        "PASS authored Close returns to byte-exact original placement"
+        "PASS authored Close returns to byte-exact original placement",
+        "PASS a protected peer still vetoes opening",
+        "PASS replica collision waits without pushing the actor",
+        "PASS the actor controller publishes the pushed position",
+        "PASS closing pushes in the reverse direction and restores the original leaf"
       ],
       "min_assertions": 38
     },
@@ -404,6 +468,18 @@
     }
   },
   "contracts": {
+    "player.doors": {
+      "priority": "P1",
+      "outcome": "Use E with either firearm in Survivor or Original without firing, editing or bypassing locks, menus, range or occlusion. Moving doors displace mobile actors through collision and wait at an obstruction.",
+      "areas": ["door_use"],
+      "probes": ["door_world", "door_component", "door_reinforcement_gameplay", "door_animation"]
+    },
+    "multiplayer.doors": {
+      "priority": "P1",
+      "outcome": "Keep other players protected, pause blocked motion and resume from the authoritative door state without moving a guest's actors.",
+      "areas": ["door_use"],
+      "probes": ["door_animation", "coop_construction"]
+    },
     "player.world_props": {
       "priority": "P1",
       "outcome": "Open, block and restore a moving door. Keep separate content overrides, furniture openings, accessible storage and a single visible model.",

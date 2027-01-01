@@ -94,10 +94,13 @@ Walnut Door rig moves both levers and the latch. Native hinge timing maps to
 each definition's configured angle (90 degrees for the existing wooden door).
 Saved poses and endpoints stay exact. Only moving built-in doors instantiate
 the compact hardware rig. Idle leaves stay batched. Collision follows the
-moving leaf on the same body. Actors, vehicles and ragdolls entering the swing
-pause it. The operator's overlap policy stays unchanged. Repeated E during
-a clip does not restart it. Motion pauses with the world. Up to 32 doors
-of each type can move at once.
+moving leaf on the same body. E works with the pistol and assault rifle
+equipped. On contact, a moving leaf asks a mobile zombie or settlement
+actor to step aside. It waits until the next part of the arc is clear.
+A pinned actor can hold it partway open. Vehicles, ragdolls and fixed
+blockers retain the full swing check. The operator's overlap policy stays
+unchanged. Repeated E during a clip does not restart it. Motion pauses
+with the world. Up to 32 doors of each type can move at once.
 
 Loose GLB replacements keep their own consolidated visual and receive the same
 hinge timing; arbitrary animation tracks from loose packs are not imported.
@@ -136,7 +139,11 @@ There is no runtime import during walking or door interaction and no node/script
 per idle placed door. Existing native placement, streaming, collision, undo, durability
 and snapshot stores remain authoritative. Hinge occupancy checks use bounded
 native swept-box extrema, including intermediate angles, at interaction time and
-each active motion tick. Unloaded motion pauses until its canonical region returns.
+each active motion tick. The full bounds are cached until the collection moves.
+When the only occupants are movable actors, the next angular interval is
+checked in leaf-aligned coordinates. More than eight hits conservatively
+block the swing. Only the authority requests movement. Unloaded motion
+pauses until its canonical region returns.
 
 Admission limits: 16 door types total, 16 manifests, 64 KiB per JSON manifest,
 16 MiB per GLB, 256 GLB nodes, 32,768 referenced vertices, eight source surfaces,

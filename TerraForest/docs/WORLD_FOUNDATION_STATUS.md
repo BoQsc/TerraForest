@@ -1,3 +1,10 @@
+## Door interaction, 1 January 2027
+
+[Firearms and occupied swings](../issues/door-animation/README.md#firearms-and-occupied-swings)
+records the verified firearm, zombie and settlement actor cases. Host and guest
+replay passed in one process. Compare occupied swings and recovery on two
+machines before qualifying live multiplayer.
+
 ## World props and SUV 06, 31 December 2026
 
 [Migration and verification](WORLD_PROP_MIGRATION.md)

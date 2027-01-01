@@ -5,6 +5,7 @@
 #include <godot_cpp/classes/physics_shape_query_parameters3d.hpp>
 #include <godot_cpp/classes/physics_direct_space_state3d.hpp>
 #include <godot_cpp/classes/world3d.hpp>
+#include <godot_cpp/classes/character_body3d.hpp>
 #include <cmath>
 #include <algorithm>
 namespace terraforest {
@@ -31,11 +32,11 @@ PackedFloat32Array NativeHingedDoors::swing(const PackedFloat32Array &p) const {
     Basis rotation=opening_degrees==90.0?Basis(0,0,1,0,1,0,-1,0,0):opening_degrees==-90.0?Basis(0,0,-1,0,1,0,1,0,0):Basis(Vector3(0,1,0),opening_degrees*3.14159265358979323846/180.0);
     return pack(unpack(p)*Transform3D(rotation,pivot-rotation.xform(pivot)));
 }
-AABB NativeHingedDoors::sweep_bounds(const Transform3D &pose) const {
+AABB NativeHingedDoors::sweep_bounds(const Transform3D &pose,double from,double to) const {
     // Exact axis extrema of each rotating box corner, including intermediate
     // angles. Bounded work shared by instant use and active animated swings.
     constexpr double pi=3.14159265358979323846;
-    const double angle=opening_degrees*pi/180.0,lo=std::min(0.0,angle),hi=std::max(0.0,angle);
+    const double angle=opening_degrees*pi/180.0,lo=std::min(from*angle,to*angle),hi=std::max(from*angle,to*angle);
     Vector3 minimum,maximum;
     for(int corner=0;corner<8;++corner){
         const Vector3 point=leaf.get_endpoint(corner)-pivot;
@@ -61,7 +62,7 @@ void NativeHingedDoors::_bind_methods(){
     ClassDB::bind_method(D_METHOD("configure","bounds","pivot","opening_degrees"),&NativeHingedDoors::configure);
     ClassDB::bind_method(D_METHOD("configure_animation","opening","closing"),&NativeHingedDoors::configure_animation);
     ClassDB::bind_method(D_METHOD("animate_toggle","collection","id","protected_bounds"),&NativeHingedDoors::animate_toggle);
-    ClassDB::bind_method(D_METHOD("advance","collection","delta"),&NativeHingedDoors::advance);
+    ClassDB::bind_method(D_METHOD("advance","collection","delta","authority"),&NativeHingedDoors::advance,DEFVAL(true));
     ClassDB::bind_method(D_METHOD("motion_state","id"),&NativeHingedDoors::motion_state);
     ClassDB::bind_method(D_METHOD("moving_ids"),&NativeHingedDoors::moving_ids);
     ClassDB::bind_method(D_METHOD("moving_count"),&NativeHingedDoors::moving_count);
@@ -103,21 +104,66 @@ PackedFloat32Array NativeHingedDoors::pose_at(const PackedFloat32Array &closed,d
     Basis rotation(Vector3(0,1,0),opening_degrees*3.14159265358979323846/180.0*amount);
     return pack(unpack(closed)*Transform3D(rotation,pivot-rotation.xform(pivot)));
 }
-String NativeHingedDoors::obstruction(NativeStaticBatch *batch,const PackedFloat32Array &closed,const AABB &protection) const {
-    Transform3D global=batch->is_inside_tree()?batch->get_global_transform():batch->get_transform();
-    const AABB sweep=sweep_bounds(global*unpack(closed));
+String NativeHingedDoors::obstruction(NativeStaticBatch *batch,const PackedFloat32Array &closed,const AABB &protection,Motion *motion,double next,bool authority) {
+    const Transform3D global=batch->is_inside_tree()?batch->get_global_transform():batch->get_transform();
+    AABB sweep;
+    if(motion && motion->sweep.has_volume() && motion->frame==global)sweep=motion->sweep;
+    else {
+        sweep=sweep_bounds(global*unpack(closed));
+        if(motion){motion->frame=global;motion->sweep=sweep;}
+    }
     if(protection.has_volume()&&sweep.intersects(protection))return "Step clear of the door swing";
-    if(batch->is_inside_tree()){
-        Ref<World3D> world=batch->get_world_3d();auto *space=world.is_valid()?world->get_direct_space_state():nullptr;
-        if(!space)return "Door collision unavailable";
-        Ref<BoxShape3D> shape;shape.instantiate();shape->set_size(sweep.size);
-        Ref<PhysicsShapeQueryParameters3D> query;query.instantiate();query->set_shape(shape);
-        query->set_transform(Transform3D(Basis(),sweep.get_center()));
-        // Preserve player-operated overlap policy. Actors, vehicles and ragdolls
-        // block the complete swing, including when they enter after it starts.
+    if(!batch->is_inside_tree())return {};
+    Ref<World3D> world=batch->get_world_3d();auto *space=world.is_valid()?world->get_direct_space_state():nullptr;
+    if(!space)return "Door collision unavailable";
+    if(query.is_null()){
+        query_box.instantiate();query.instantiate();query->set_shape(query_box);
         query->set_collision_mask(12|(1<<16)|(1<<18));query->set_margin(0.0);
-        if(!space->intersect_shape(query,1).is_empty())return "An actor or vehicle blocks the door swing";
-    }return String();
+    }
+    if(query_box->get_size()!=sweep.size)query_box->set_size(sweep.size);
+    query->set_transform(Transform3D(Basis(),sweep.get_center()));
+    constexpr int limit=8;
+    constexpr auto blocked="An actor or vehicle blocks the door swing";
+    auto bodies=space->intersect_shape(query,motion?limit+1:1);
+    if(bodies.is_empty())return {};
+    // Instant authoring, unavailable controllers, vehicles, ragdolls and
+    // overflow always keep the full-swing veto. Never push during admission.
+    if(!motion || bodies.size()>limit)return blocked;
+    static const StringName push("request_door_push");
+    auto controller=[&](const Dictionary &hit)->CharacterBody3D *{
+        Object *object=hit.get("collider",Variant());
+        auto *actor=Object::cast_to<CharacterBody3D>(object);
+        if(!actor || !(actor->get_collision_layer()&(8|(1<<16))) || !actor->has_method(push))return nullptr;
+        return actor;
+    };
+    for(int i=0;i<bodies.size();++i)if(!controller(bodies[i]))return blocked;
+    if(next<0)return {};
+    const double current=fraction(*motion);
+    if(next==current)return {};
+    // Bound the *next* angular interval in leaf-aligned axes. An NPC
+    // somewhere in the full arc should not move until the leaf reaches it.
+    const Transform3D frame=global*unpack(closed);
+    const Transform3D axes((global*unpack(motion->last)).basis.orthonormalized(),frame.xform(pivot));
+    const AABB step=sweep_bounds(axes.inverse()*frame,current,next);
+    query_box->set_size(step.size);
+    query->set_transform(axes*Transform3D(Basis(),step.get_center()));
+    auto contacts=space->intersect_shape(query,limit+1);
+    if(contacts.is_empty())return {};
+    if(!authority || contacts.size()>limit)return blocked;
+    // Ask the actor's existing collision motor for one bounded step. Hold
+    // the leaf until physics confirms clearance, even if the actor is pinned.
+    for(int i=0;i<contacts.size();++i){
+        auto *actor=controller(contacts[i]);
+        if(!actor)continue;
+        Vector3 radial=actor->get_global_position()-axes.origin;
+        radial.y=0;
+        const double turn=(next-current)*opening_degrees;
+        const Vector3 tangent=frame.basis.get_column(1).normalized().cross(radial)*(turn>0?1:-1);
+        Vector3 direction=tangent+radial*.35f;
+        direction.y=0;
+        if(!direction.is_zero_approx())actor->call(push,direction.normalized());
+    }
+    return blocked;
 }
 Dictionary NativeHingedDoors::toggle(NativeStaticBatch *batch,int64_t id,const AABB &protection){
     Dictionary result;result["ok"]=false;result["reason"]="Door unavailable";
@@ -144,11 +190,12 @@ Dictionary NativeHingedDoors::animate_toggle(NativeStaticBatch *batch,int64_t id
     auto found=opened.find(id);bool closing=found!=opened.end()&&swing(found->second)==current;
     if(!closing&&opened.size()>=65536&&found==opened.end())return result;
     auto closed=closing?found->second:current;
-    String blocked=obstruction(batch,closed,protection);if(!blocked.is_empty()){result["reason"]=blocked;return result;}
-    Motion motion;motion.target=!closing;motion.last=current;opened[id]=closed;motions.emplace(id,motion);++revision;
+    Motion motion;motion.target=!closing;motion.last=current;
+    String blocked=obstruction(batch,closed,protection,&motion);if(!blocked.is_empty()){result["reason"]=blocked;return result;}
+    opened[id]=closed;motions.emplace(id,motion);++revision;
     result["ok"]=true;result["open"]=!closing;result["reason"]=closing?"Door closing":"Door opening";return result;
 }
-int64_t NativeHingedDoors::advance(NativeStaticBatch *batch,double delta){
+int64_t NativeHingedDoors::advance(NativeStaticBatch *batch,double delta,bool authority){
     if(state_busy||!batch||!std::isfinite(delta)||delta<=0||motions.empty())return 0;
     DoorMutation mutation(state_busy);bool altered=false;
     delta=std::min(delta,0.1);int64_t changed=0;
@@ -156,19 +203,21 @@ int64_t NativeHingedDoors::advance(NativeStaticBatch *batch,double delta){
         const int64_t id=it->first;auto &motion=it->second;auto current=batch->get_instance(id);
         if(current.size()!=12&&batch->unloaded_ids.count(id)){++it;continue;}
         if(current!=motion.last){opened.erase(id);it=motions.erase(it);++changed;continue;}
-        auto &closed=opened.at(id);const bool blocked=!obstruction(batch,closed,AABB()).is_empty();
-        altered|=motion.blocked!=blocked;motion.blocked=blocked;
-        if(motion.blocked){++it;continue;}
+        auto &closed=opened.at(id);
         Motion next=motion;const auto &curve=next.target?opening_curve:closing_curve;
         const double duration=curve[curve.size()-2];next.elapsed=std::min(duration,next.elapsed+delta);
-        const bool finished=next.elapsed>=duration;auto pose=pose_at(closed,finished?(next.target?1.0:0.0):fraction(next));
+        const bool finished=next.elapsed>=duration;
+        const double amount=finished?(next.target?1.0:0.0):fraction(next);
+        const bool blocked=!obstruction(batch,closed,AABB(),&motion,amount,authority).is_empty();
+        altered|=motion.blocked!=blocked;motion.blocked=blocked;
+        if(blocked){++it;continue;}
+        auto pose=pose_at(closed,amount);
         PackedInt64Array ids;ids.push_back(id);
         if(!batch->upsert_instances_impl(ids,pose,true)){altered|=!motion.blocked;motion.blocked=true;++it;continue;}
-        next.last=pose;motion=next;++changed;
+        motion.elapsed=next.elapsed;motion.last=pose;++changed;
         if(finished){
             // Refresh grass/footprint exclusion once at rest, not at 60 Hz.
-            const Transform3D frame=batch->is_inside_tree()?batch->get_global_transform():batch->get_transform();
-            batch->publish_exclusion(sweep_bounds(frame*unpack(closed)));
+            batch->publish_exclusion(motion.sweep);
             if(!motion.target)opened.erase(id);it=motions.erase(it);
         }else ++it;
     }if(changed||altered)++revision;return changed;

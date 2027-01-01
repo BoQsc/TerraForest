@@ -452,11 +452,11 @@ func shared_door(actors:RefCounted,builder:RefCounted,replay:RefCounted,world:No
 	check(not view._failed and view.cursor()==decoded.through and entry.visuals.has(7) and replica.visuals.has(7) and client.is_instance_visual_hidden(7),"both owners replace the batched door with its moving hardware")
 	if not replica.visuals.has(7):view._scene=null;view.end();remote.free();return
 	var rig:Node3D=replica.visuals[7]
-	var handle:Transform3D=rig.get_node("HandleFrontPivot").transform
-	var latch:Transform3D=rig.get_node("LatchPivot").transform
+	var handle:Transform3D=rig.get_node("BothLevers").transform
+	var latch:Transform3D=rig.get_node("Latch").transform
 	var body:RID=client.collision_body_for(7)
 	world.doors._physics_process(.1);remote.doors._physics_process(.1)
-	check(not rig.get_node("HandleFrontPivot").transform.is_equal_approx(handle) and not rig.get_node("LatchPivot").transform.is_equal_approx(latch) and client.get_instance(7)==closed,"guest sees the lever press and latch retract during the opening hold")
+	check(not rig.get_node("BothLevers").transform.is_equal_approx(handle) and not rig.get_node("Latch").transform.is_equal_approx(latch) and client.get_instance(7)==closed,"guest sees the lever press and latch retract during the opening hold")
 	for tick in 4:
 		world.doors._physics_process(.1);remote.doors._physics_process(.1);replay.advance()
 	var mid:PackedFloat32Array=batch.get_instance(7)
