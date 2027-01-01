@@ -101,13 +101,13 @@ unchanged.
 
 ## KORVEN feedback
 
-The stock carries displacement and velocity between accepted rounds.
-Its short backward stroke leads the muzzle rise. The rendered view follows
-a portion of that rise and a smaller lateral movement. Aiming reduces both.
-The game camera transform and FOV stay fixed for targeting, interaction and
-replication. The normal and detailed-shadow foreground passes compensate
-for the view turn once. Releasing the trigger, reloading or putting the gun
-away clears the effect.
+The hands and rifle travel back toward the player together. As the stock
+presses into the shoulder the muzzle rises slightly, reaching its highest
+point after the strongest backward movement. The next round carries the
+remaining motion and velocity. Aiming reduces both the travel and lift.
+Firing leaves the rendered background, aim ray and field of view still in
+both foreground modes. The [fixed-camera replay](../../issues/ranged-hand-rig/README.md#korven-fixed-camera-1-january-2027)
+checks the wrist path and a target in the rendered scene.
 
 [Timber Heavy](../../authoring/ranged_weapons/NOTICE.md#timber-heavy)
 uses three ready-to-play QOA voices through Stillwood. To rebuild after an

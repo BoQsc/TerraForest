@@ -46,10 +46,6 @@ func wanted(covered:=false)->bool:
 	return source.view.current and source.is_visible_in_tree() and (source.first_person_parts_visible() \
 		or (covered and _replacement!=null and _replacement.is_visible_in_tree()))
 
-# The detailed shadow option moves the hands to a separate camera.
-func shares_view(eye:Camera3D)->bool:
-	return _render_layer==0 or (_render_layer & eye.cull_mask)!=0
-
 func arm_meshes()->Array[MeshInstance3D]:
 	return _nodes
 

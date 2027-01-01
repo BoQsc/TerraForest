@@ -9,6 +9,78 @@ through the index finger during pickup. Those rejected views remain below.
 
 ## First-person stride and shot feedback
 
+### KORVEN fixed camera, 1 January 2027
+
+The maintainer rejected the moving background and the way the hand rose
+with the barrel in `27cca710`. They wanted the hand to come toward the
+player with a little lift. The earlier [shoulder and sound](#korven-shoulder-and-sound-1-january-2027)
+version pitched the whole assembly around the butt and tied the rendered
+camera to the same curve. Checking the Camera3D node missed the override.
+
+The [original replay](../../reports/checks/20270101T123039289123Z/run.json)
+and [repeat](../../reports/checks/20270101T123141965491Z/run.json) passed
+the old envelope. They took 45.0 and 40.0 ms per 6,000 KORVEN updates and
+1.98 and 2.63 ms of GPU time per frame. The [new checks on that same rifle](../../reports/checks/20270101T123954468839Z/console.log)
+failed 11 assertions. An unlit world target moved 12.54 pixels at 1080p.
+The old test required 23–45 pixels of hip rise in a 450-pixel view.
+The new requirement is 6–12 pixels with 33–40 mm of rearward travel.
+At 30, 60 and 120 Hz the support wrist must travel at least four times as
+far back as up by 33 ms and be higher but less far back at 67 ms.
+Keep VORAN's limits and the existing bolt, denial, recovery and burst checks.
+
+The fast stroke now loads the stock before the slower shoulder compression
+and muzzle rise peak. The fitted wrist anchors, bolt and trigger keys stay
+in place on the rifle. There is no render-camera callback. In the
+[hip burst](../../reports/ranged_weapons/korven_stock_ac5a3a38054e44e783ede81fabfaa087/console.log)
+the support wrist moved 37.2 mm back and 11.5 mm up at their respective
+peaks. Compare [28.3 and 24.1 mm before](../../reports/ranged_weapons/korven_stock_6d4f45c668474be2a892abaf05b75bbf/console.log).
+The wrist samples use eye space before lens scaling. The screen
+check measures an independent target in both axes while firing from
+the hip and through the sights.
+
+[First six pairs](../../reports/ranged_weapons/korven_stock_a0c24548244b48d0bcee54bc07e621eb/cost.json)
+and [reversed six](../../reports/ranged_weapons/korven_stock_bfa9cc030b994eb99afbcdebe4f009f2/cost.json)
+used the same fixed input as the [previous profile](#korven-shoulder-and-sound-1-january-2027).
+Each rig ran 18,000 updates with 300 shots per pair and rendered another
+300 frames at 1920 × 1080. Each drew 1,698 batches and 10,208,796 primitives.
+KORVEN update time fell in all 12 pairs, averaging 159.01 to 152.10 ms.
+Mean thread cycles fell from 1.418 to 1.389 billion. Both had zero object
+growth, 480 bytes peak heap growth on the first pass and 192 thereafter.
+The two-view process peaked at 217,086,551 bytes in both runs.
+
+GPU time averaged 1.400 vs 1.354 ms per frame. Pairs ranged from 0.407 ms
+faster to 0.172 ms slower. Submission averaged 0.087 vs 0.088 ms. Which
+view drew first dominated submission time, reversing the sign on every swap.
+The balanced runs show no consistent GPU penalty. They cannot resolve small
+differences or qualify whole-game frame stability. The shared frame p95
+ranged from 16.76 to 17.08 ms, p99 from 16.86 to 20.02 ms, the worst was
+25.22 ms and the slowest rolling 60-frame average was 16.71 ms. Between
+137 and 149 of 300 intervals exceeded 16.667 ms.
+
+The [staged replay](../../reports/checks/20270101T124255373994Z/run.json)
+measured 36.82 mm of rearward travel, 9.28 px of rise and zero target drift.
+Compare the [resting grip](../../reports/checks/20270101T124255373994Z/8_143.jpg)
+to the [second firing frame](../../reports/checks/20270101T124255373994Z/8_145.jpg).
+The ten-round sighted burst peaked at 2.33 degrees in the presentation
+transform with no position jump. The sight error was below 0.05 mm by
+350 ms. The revised test on the old and new implementations reported
+215,857,610 and 215,835,796 bytes peak, with identical 4,456-byte heap
+growth during the timing loop. Separate runs ranged from 40.0 to 61.7 ms
+on the old view, with 51.1 ms on the new view. Use the paired run for cost.
+
+The [saved-world replay](../../reports/checks/20270101T124204646612Z/run.json)
+passed 88 checks with a 4.47 GiB RAM warning. Compare the [aimed view](../../reports/checks/20270101T124204646612Z/aim.jpg)
+and [firing view](../../reports/checks/20270101T124204646612Z/fire.jpg)
+from the same saved location. The game used an in-memory inventory and
+skipped saving. [Stillwood](../../reports/checks/20270101T124348460701Z/run.json)
+passed 2,658 checks, including the Timber Heavy variations and live fallback.
+
+Reproduce the [motion and saved-world checks](../../addons/addon_clyoan_weapons/README.md#reproduction).
+In first person with Survivor and Clyoan weapons, aim at a fixed landmark,
+tap once and then hold for ten rounds at the hip and through the sights.
+Check the hand's path and the stationary background. Subjective feel and
+the existing two-machine listening review remain open.
+
 ### KORVEN shoulder and sound, 1 January 2027
 
 The maintainer selected the third range comparison, Timber Heavy and a

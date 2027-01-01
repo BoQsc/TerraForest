@@ -1,4 +1,4 @@
-[KORVEN shoulder and sound](ranged-hand-rig/README.md#korven-shoulder-and-sound-1-january-2027) tracks the abrupt reversal during automatic fire, the Timber Heavy variations and the remaining hands-on and multiplayer review.
+[KORVEN fixed camera](ranged-hand-rig/README.md#korven-fixed-camera-1-january-2027) tracks the rearward grip motion, stable world target and earlier Timber Heavy comparisons. Hands-on and remote listening reviews remain open.
 
 [Trader and vehicle occupants](trader-presentation/README.md) documents the shared Survivor rollout, camera visibility, measured seat fix and remaining playtest reviews.
 

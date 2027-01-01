@@ -152,6 +152,7 @@ func check_rifle(pair:Node3D,rounds:int)->void:
 # frames the player renders per shot. A position-only carry hid abrupt reversals.
 func shoulder_check(pair:Node3D,parts:RefCounted)->void:
 	var eye:=lab.view.transform
+	var grip:Vector3=pair.assembly.get_node("Support").position
 	var reference:=Vector3.ZERO
 	for hz in [30,60,120]:
 		pair.unmount()
@@ -159,13 +160,17 @@ func shoulder_check(pair:Node3D,parts:RefCounted)->void:
 		pair.set_process(false)
 		pair.show()
 		pair._process(.5)
+		var rest:Transform3D=pair.model.transform*pair.assembly.transform
 		pair.rifle_action("HipFire")
 		for i in int(hz/30.):pair._process(1./hz)
 		if hz==30:reference=pair._kick
 		check(pair._kick.distance_to(reference)<.00001,"same stock motion at %d Hz"%hz)
-		var hip:float=pair._shoulder.get_euler().x
-		check(hip>.008 and hip<.019,"small delayed shoulder pulse")
-		pair._process(.1-1./30.-.0002)
+		var drive:Vector3=pair.model.transform*pair.assembly.transform*grip-rest*grip
+		check(drive.z>.026 and drive.z<.034 and drive.y>.003 and drive.y<.009 and drive.z>4.*drive.y,"rearward wrist leads lift")
+		pair._process(1./30.)
+		var lifted:Vector3=pair.model.transform*pair.assembly.transform*grip-rest*grip
+		check(lifted.z<drive.z and lifted.y>drive.y and lifted.y<.011,"wrist rises a little later than the drive")
+		pair._process(.1-2./30.-.0002)
 		var left:Vector3=pair._kick
 		pair._process(.0002)
 		var centre:Vector3=pair._kick
@@ -175,26 +180,73 @@ func shoulder_check(pair:Node3D,parts:RefCounted)->void:
 		var jerk:float=((pair._kick-centre)-(centre-left)).length()/.0002
 		print("KORVEN_SLOPE hz=",hz," change=",jerk)
 		check(jerk<.09,"velocity carries between rounds")
-		pair._present_shoulder()
 		check(lab.view.transform==eye,"presentation leaves aiming and shot origin unchanged")
 		pair.rifle_aiming=true
 		pair._process(.65)
+		var aligned:Transform3D=pair.model.transform*pair.assembly.transform
 		pair.rifle_action("Fire")
 		pair._process(1./30.)
-		check(pair._shoulder.get_euler().x>0. and pair._shoulder.get_euler().x<hip*.75,"steadier aimed pulse")
+		var aimed:Vector3=pair.model.transform*pair.assembly.transform*grip-aligned*grip
+		check(aimed.z>.020 and aimed.z<drive.z*.75 and aimed.y>0. and aimed.y<drive.y*.75,"steadier aimed pulse")
 		pair._process(.6)
-		check(pair._shoulder==Basis.IDENTITY and sight_error(pair)<.0001,"shoulder settles completely")
+		check(pair.assembly.transform.is_equal_approx(pair._sighted) and sight_error(pair)<.0001,"shoulder settles completely")
 		pair.rifle_action("Fire")
 		pair._process(.033)
 		pair.rifle_action("Reload")
-		check(pair._shoulder==Basis.IDENTITY,"reload stops view response")
+		check(pair.reloading and pair._recoil>=1. and lab.view.transform==eye,"reload stops view response")
 		pair.cancel_rifle_reload()
 		pair._process(.5)
 		pair.rifle_action("HipFire")
 		pair._process(.033)
 		pair.unmount()
-		check(pair._shoulder==Basis.IDENTITY and lab.view.transform==eye,"unmount leaves no residual motion")
+		check(not pair.visible and lab.view.transform==eye,"unmount leaves no residual motion")
 	if failures==0:print("PASS continuous KORVEN impulse and shoulder recovery")
+
+# Camera3D transform alone cannot detect an override on its RenderingServer RID.
+# Track an unlit world target above the weapon, including the two peak frames.
+func target_center(at:Vector2i)->Vector2:
+	var img:=root.get_texture().get_image()
+	var radius:=int(img.get_height()*.1)
+	var center:=Vector2(at)
+	for axis in [Vector2i.RIGHT,Vector2i.DOWN]:
+		var count:=0
+		var sum:=0
+		for i in range(-radius,radius):
+			var c:=img.get_pixelv(at+axis*i)
+			if c.r>c.g*2. and c.r>.4:
+				sum+=i
+				count+=1
+		check(count>3,"world target visible")
+		center+=Vector2(axis)*float(sum)/maxi(count,1)
+	return center
+
+func fixed_eye(pair:Node3D)->void:
+	var target:=MeshInstance3D.new()
+	var quad:=QuadMesh.new()
+	quad.size=Vector2(.16,.10)
+	var mat:=StandardMaterial3D.new()
+	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color=Color.RED
+	quad.material=mat
+	target.mesh=quad
+	root.add_child(target)
+	target.global_transform=lab.view.global_transform.translated_local(Vector3(-.85,.56,-2.))
+	var pixel:=Vector2i(lab.view.unproject_position(target.global_position))
+	var drift:=0.
+	for aimed in [false,true]:
+		pair.rifle_aiming=aimed
+		pair._process(1.)
+		for frame in 3:await RenderingServer.frame_post_draw
+		var ref:=target_center(pixel)
+		for frame in 10:
+			if frame%6==0:check(pair.rifle_action("Fire" if aimed else "HipFire"),"fixed eye round")
+			pair._process(DT)
+			await RenderingServer.frame_post_draw
+			if frame in [1,2,3,8]:drift=maxf(drift,target_center(pixel).distance_to(ref))
+	target.free()
+	print("KORVEN_TARGET drift_px=",drift)
+	check(drift<1.,"fixed rendered world at hip and through sights")
+	if failures==0:print("PASS fixed KORVEN world target")
 
 func exercise(id:int)->void:
 	var pair:=Provider.WeaponView.new()
@@ -292,13 +344,17 @@ func exercise(id:int)->void:
 	check(lab.view.transform==initial_camera and lab.view.fov==initial_fov,"camera and lens unchanged")
 	if not measure:
 		check(walk.size.x>.008 and walk.size.y>.006 and run_span.size.x>walk.size.x,"grounded walk and stronger run")
-		check(kick>.020 and kick<.04 and rise_px>(23. if id==8 else 16.) and rise_px<45.,"visible, bounded muzzle rise and setback")
+		if id==8:
+			check(kick>.033 and kick<.04 and rise_px>6. and rise_px<12.,"rearward stroke with slight muzzle lift")
+		else:check(kick>.020 and kick<.04 and rise_px>16. and rise_px<45.,"visible, bounded pistol rise and setback")
 		check(pitch>1. and pitch<13.,"bounded pitch with no cumulative climb")
 		check_controls(pair,parts)
 	if id==8:
 		check_rifle(pair,1)
 		check_rifle(pair,10)
-		if not measure:shoulder_check(pair,parts)
+		if not measure:
+			await fixed_eye(pair)
+			shoulder_check(pair,parts)
 	pair.unmount()
 	pair.free()
 	parts.dispose()
