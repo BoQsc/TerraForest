@@ -162,6 +162,7 @@ func run()->void:
 		check(is_instance_valid(replica) and not replica.has_method("request_attack") and replica.get_meta("session_animation").current_animation==placed._current_clip and host.residents.size()==3,"replicated Zombie A follows host playback without a second combat actor")
 		spawn.clear_shared()
 	await _stumble_trials(stage,host,player)
+	await _knockdown_trials(stage,host,player)
 	DirAccess.make_dir_recursive_absolute(folder)
 	FileAccess.open(folder.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"recovery_travel":recovery_travel,"recovery_extent":recovery_extent,"retaliation_damage":retaliation,"zombie_health":health},"  "))
 	host.clear();stage.free();await process_frame
@@ -224,11 +225,11 @@ func _stumble_trials(stage:Node3D,host:Node3D,player:Node3D)->void:
 		var highest_jump:=0.
 		var last:Vector3=rig.get_bone_global_pose(actor.gait.joints.Pelvis).origin
 		for tick in 96:
-			if tick==8 and trial=="center":
+			if trial=="center" and tick in [8,17,51]:
 				var hp:float=actor.health
 				var left:float=actor._hit_timer
-				actor.receive_hit("torso",2.,point,Vector3.BACK*2.,false,"heavy")
-				check(actor.health<hp and actor._hit_timer==left,"a second heavy hit deals damage without restarting the steps")
+				actor.receive_hit("torso",2.,point,Vector3.BACK*2.,false,"melee" if tick==8 else "heavy",tick!=17)
+				check(actor.health<hp and actor._hit_timer==left and actor._down_time<0.,"light, suppressed and post-stumble hits still hurt without restarting steps at tick %d"%tick)
 			host.update(1./60.,player.position,true)
 			await physics_frame
 			var hip:Vector3=rig.get_bone_global_pose(actor.gait.joints.Pelvis).origin
@@ -256,6 +257,105 @@ func _stumble_trials(stage:Node3D,host:Node3D,player:Node3D)->void:
 			"wall","ledge":
 				check(accepted and count>0 and farthest<(.12 if wall else .26) and actor.is_on_floor(),"native guard stops the stumble at a "+trial)
 		if wall:wall.queue_free()
+
+func _knockdown_trials(stage:Node3D,host:Node3D,player:Node3D)->void:
+	var net:=preload("res://addons/addon_game_session/session_creatures.gd").new()
+	var session:=WorldCheck.Session.new()
+	net.game=stage
+	net._session=weakref(session)
+	for trial in ["recover","blocked","buckle","lethal"]:
+		host.clear()
+		await physics_frame
+		await physics_frame
+		player.position=Vector3(0.,0.,7.)
+		host._spawn_serial=0
+		var actor:CharacterBody3D=host.spawn_at(Vector3.ZERO)
+		if actor==null:
+			check(false,"standing follow-up fixture admitted for "+trial)
+			return
+		host.configure_encounter(actor,{"profile":"shambler"})
+		for tick in 36:
+			host.update(1./60.,player.position,true)
+			await physics_frame
+		var rig:Skeleton3D=actor.skeleton
+		var injured:bool=trial in ["blocked","buckle"]
+		var point:Vector3=actor.position+Vector3.UP*1.35
+		var hit:={"zombie":actor,"part":"torso","position":point}
+		var first:=hit.duplicate()
+		if injured:
+			first.part="shin_l"
+			first.position=rig.global_transform*rig.get_bone_global_pose(actor.gait.legs[0].knee).origin
+		host.apply_hit(first,28. if trial=="recover" else 5.,Vector3.FORWARD,"cutting" if injured else "firearm")
+		if trial=="recover":
+			host.apply_hit(hit,2.,Vector3.FORWARD,"firearm")
+			check(actor._stumble_steps==2 and actor._down_time<0.,"two pellets before the first step make one stumble")
+		var delay:=14 if trial=="recover" else (28 if injured else 8)
+		for tick in delay:
+			host.update(1./60.,player.position,true)
+			await physics_frame
+		var start:=actor.position
+		var tall:Shape3D=actor.capsule.shape
+		var hp:float=actor.health
+		var accepted:bool=host.apply_hit(hit,28. if trial=="recover" else 5.,Vector3.RIGHT,"firearm" if trial=="recover" else "heavy")
+		check(accepted and actor.health<hp and actor.state=="falling" and actor._stumble_steps==0 and not actor.request_attack("bite") and actor._last_rejection=="Another action is recovering","a heavy follow-up takes over the stumble and locks attacks for "+trial)
+		var ceiling:StaticBody3D
+		var stayed:=true
+		var last_y:=0.
+		var jump:=0.
+		var stood_at:=-1
+		for tick in 224:
+			if tick==62:
+				var hip:=rig.get_bone_global_pose(actor.gait.joints.Pelvis).origin
+				var head:=rig.get_bone_global_pose(actor.gait.joints.Head).origin
+				check(actor.state=="down" and hip.y<.24 and head.y<.33 and actor.capsule.shape!=tall and actor.injury_bits()>>6==(1 if injured else 0),"grounded pose keeps the original leg condition for "+trial)
+				if trial=="blocked":
+					ceiling=StaticBody3D.new()
+					var shape:=BoxShape3D.new()
+					shape.size=Vector3(2.,.18,2.)
+					var collider:=CollisionShape3D.new()
+					collider.shape=shape
+					ceiling.add_child(collider)
+					ceiling.position=start+Vector3.UP*1.18
+					stage.add_child(ceiling)
+				elif trial=="buckle":
+					host.apply_hit(first,5.,Vector3.RIGHT,"heavy")
+				elif trial=="lethal":
+					host.apply_hit(hit,500.,Vector3.RIGHT,"heavy")
+					check(not actor.alive,"lethal damage while down goes to the existing death path")
+					break
+			if trial=="recover" and tick==70:
+				var suspended:float=actor._down_time
+				host.update(1./60.,player.position,false)
+				await physics_frame
+				check(actor._down_time==suspended and not host.apply_hit(hit,5.,Vector3.RIGHT,"heavy"),"a suspended resident waits without taking damage or losing the recovery pose")
+			if trial=="recover" and tick in [66,111]:
+				var before:float=actor._down_time
+				hp=actor.health
+				host.apply_hit(hit,3.,Vector3.FORWARD,"heavy")
+				check(actor.health<hp and actor._down_time==before and actor._active_action.is_empty(),"hits during "+actor.state+" damage without extending recovery")
+				net.receive(net.snapshot())
+				net.present(.016)
+				var replica:Node=stage.session_menu.spawner._replicas.get("z%d"%actor.get_meta("world_zombie_id",actor.get_instance_id()))
+				var playback:AnimationPlayer=replica.get_meta("session_animation") if is_instance_valid(replica) else null
+				check(playback!=null and playback.current_animation=="Zombie_To_Crawl" and absf(playback.current_animation_position-actor.animation_player.current_animation_position)<.002,"guest matches the host pose cursor during "+actor.state)
+			if trial=="blocked" and tick==105:
+				check(actor.state=="rise_blocked" and actor.capsule.shape!=tall and not actor.request_attack("bite"),"a low ceiling keeps the resident prone")
+				ceiling.queue_free()
+			if actor._down_time>=0.:
+				stayed=stayed and actor._active_action.is_empty() and actor._hit_timer>0. and actor.position.distance_to(start)<.03
+			elif stood_at<0:stood_at=tick
+			host.update(1./60.,player.position,true)
+			await physics_frame
+			if trial=="buckle" and actor._crawling:break
+			var y:=rig.get_bone_global_pose(actor.gait.joints.Pelvis).origin.y
+			if tick>=88:jump=maxf(jump,absf(y-last_y))
+			last_y=y
+		if trial=="buckle":
+			check(actor._down_time<0. and actor._crawling and actor.injury_bits()>>6==3,"another bad leg hit while prone switches to permanent crawl")
+		elif trial!="lethal":
+			check(stayed and stood_at>155 and stood_at<(201 if injured else 166) and actor.capsule.shape==tall,"one bounded recovery restores the standing body for "+trial)
+			check(actor.state=="shamble" and actor.position.z>start.z+.14 and jump<.09 and actor._current_clip==("Zombie_Limp_L" if injured else "Zombie_Alert_Walk"),"rise blends into pursuit on the original gait for "+trial)
+		stage.session_menu.spawner.clear_shared()
 
 func _test_directions(actor:CharacterBody3D)->void:
 	var rig:Skeleton3D=actor.skeleton

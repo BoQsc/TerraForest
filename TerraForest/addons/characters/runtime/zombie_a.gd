@@ -49,6 +49,15 @@ var _stumble_first:=0
 var _stumble_feet:Array[Transform3D]=[]
 var _stumble_base:Dictionary={}
 var _stumble_home:Array[Transform3D]=[]
+const FLOOR_MARK:=.89
+const RISE_START:=1.38
+const RISE_END:=2.68
+var _down_time:=-1.
+var _rise_retry:=0.
+var _posture_guard:RefCounted
+var _standing_shape:CapsuleShape3D
+var _standing_pose:Transform3D
+var _low_shape:CapsuleShape3D
 
 func _init(saved_pose_admission:=false,saved_missing_mask:=0)->void:
 	super(saved_pose_admission,saved_missing_mask)
@@ -204,7 +213,7 @@ func _physics_tick(delta:float)->void:
 	_strike_pose_applied=false
 	# A catch can slide against a riser, but cannot intentionally climb it.
 	# Keep the shared body integration and normal movement on recovery.
-	if _stumble_steps>0 and _hit_timer>delta:
+	if _down_time>=0. or (_stumble_steps>0 and _hit_timer>delta):
 		var motor:=navigation_motor
 		navigation_motor=null
 		super._physics_tick(delta)
@@ -218,6 +227,9 @@ func _physics_tick(delta:float)->void:
 	if state=="shamble":
 		travelled+=Vector2(position.x-start.x,position.z-start.z).length()
 	elif state!="crawl":pressure.stop()
+	if _down_time>=0.:
+		_knockdown_tick(delta)
+		return
 	if _stumble_steps>0:_stumble_pose(delta)
 	if not _strike_pose_applied:
 		if injury.arms and not _crawling:injury.arms_pose(gait,age,state=="attack")
@@ -257,6 +269,12 @@ func _begin_stumble(part:String,impulse:Vector3)->void:
 # grounded move. Replace the residual chase velocity only during stagger.
 func _gravity_step(delta:float)->void:
 	super._gravity_step(delta)
+	if _down_time>=0.:
+		velocity.x=0.
+		velocity.z=0.
+		_hit_timer=maxf(.1,_hit_timer)
+		_stagger_cooldown=maxf(.8,_stagger_cooldown)
+		return
 	if _stumble_steps==0:return
 	velocity.x=0.
 	velocity.z=0.
@@ -336,6 +354,119 @@ func _stumble_pose(delta:float)->void:
 			var home:=skeleton.get_bone_global_pose(leg.ankle) if _stumble_base.is_empty() else _stumble_home[i]
 			foot=foot.interpolate_with(home,release)
 		pressure._plants_for_leg(gait,i,foot,hip)
+
+# Use the standing resident's own collision, damage and action clock.
+# Only the fall portion of the crawl transition is shared. A temporary
+# knockdown never sets a saved leg injury or enables a crawl attack.
+func _begin_knockdown()->void:
+	_stumble_steps=0
+	_release_stumble()
+	_down_time=0.
+	_rise_retry=0.
+	_hit_timer=RISE_END
+	_stagger_cooldown=RISE_END+.8
+	velocity.x=0.
+	velocity.z=0.
+	_play_animation("Zombie_To_Crawl")
+	state="falling"
+	if _posture_guard==null:
+		_posture_guard=ClassDB.instantiate("NativeZombiePosture")
+		_standing_shape=capsule.shape
+		_standing_pose=capsule.transform
+		_low_shape=CapsuleShape3D.new()
+		_low_shape.radius=_standing_shape.radius
+		_low_shape.height=1.20
+
+func _knockdown_tick(delta:float)->void:
+	var previous:=_down_time
+	_down_time+=delta
+	if _down_time<FLOOR_MARK:
+		state="falling"
+		if reaction.elapsed<Impact.DURATION:reaction.apply(gait,delta)
+		return
+	if previous<FLOOR_MARK:
+		animation_player.pause()
+		animation_player.seek(FLOOR_MARK,true)
+		var flat:=Transform3D(Basis(Vector3.RIGHT,PI*.5),Vector3(0.,_low_shape.radius,-.12))
+		# Do not expand a prone capsule through a wall or another body.
+		if not _posture_guard.restore_capsule(self,capsule,_low_shape,flat):
+			var compact:=CapsuleShape3D.new()
+			compact.radius=_standing_shape.radius
+			compact.height=2.*compact.radius
+			capsule.shape=compact
+			capsule.position=Vector3.UP*compact.radius
+	if _down_time<RISE_START:
+		state="down"
+		return
+	if previous<RISE_START:
+		_rise_retry=maxf(0.,_rise_retry-delta)
+		if _rise_retry>0. or not _posture_guard.restore_capsule(self,capsule,_standing_shape,_standing_pose):
+			if _rise_retry<=0.:_rise_retry=.12
+			_down_time=previous
+			state="rise_blocked"
+			return
+	state="getting_up"
+	var u:=clampf((_down_time-RISE_START)/(RISE_END-RISE_START),0.,1.)
+	# Lift the chest first, take weight on one knee, then drive the hips
+	# up. Sample the shared kneeling poses on a separate recovery clock.
+	var cursor:=FLOOR_MARK-.26*smoothstep(0.,.34,u)-.22*smoothstep(.22,.62,u)-.41*smoothstep(.50,1.,u)
+	animation_player.seek(maxf(cursor,0.),true)
+	_brace_rise(u)
+	if u>=1.:
+		_down_time=-1.
+		_hit_timer=0.
+		_action_cooldown=maxf(_action_cooldown,.23)
+		animation_player.play()
+		_play_animation("Zombie_Idle")
+		state="idle"
+
+func _brace_rise(u:float)->void:
+	var j:=gait.joints
+	var hip:=skeleton.get_bone_pose(j.Pelvis)
+	var weight:=smoothstep(.06,.32,u)*(1.-smoothstep(.64,.97,u))
+	var lead:=_stumble_first if gait.bad_leg==0. else int(gait.bad_leg<0.)
+	var leg:=gait.legs[lead]
+	hip.origin.x+=leg.s*.07*weight
+	hip.origin.z-=.105*weight
+	skeleton.set_bone_pose(j.Pelvis,hip)
+	# Pull the good boot forward before the trailing knee leaves the ground.
+	var plant:=smoothstep(.21,.49,u)*(1.-smoothstep(.72,.98,u))
+	if plant>0.:
+		var foot:=skeleton.get_bone_global_pose(leg.ankle)
+		var goal:=Transform3D(Basis.IDENTITY,Vector3(.17*leg.s,Gait.ANKLE,-.23))
+		foot=foot.interpolate_with(goal,plant)
+		foot.origin.y+=.10*sin(PI*smoothstep(.21,.49,u))
+		pressure._plants_for_leg(gait,lead,foot,hip)
+	var press:=smoothstep(.01,.19,u)*(1.-smoothstep(.36,.64,u))
+	if press<=0.:return
+	var arm:=gait.legs[1-lead if injury.arms==0 else int(injury.arms==1)]
+	if injury.arms==3:return
+	var ids:=[arm.clavicle,arm.upper,arm.cap,arm.elbow,arm.twist,arm.hand]
+	var source:Array[Quaternion]=[]
+	for id in ids:source.append(skeleton.get_bone_pose_rotation(id))
+	injury._arm(gait,arm,skeleton.get_bone_global_pose(j.Chest).basis,Vector3(.32*arm.s,.07,-.49),false)
+	for i in ids.size():
+		skeleton.set_bone_pose_rotation(ids[i],source[i].slerp(skeleton.get_bone_pose_rotation(ids[i]),press))
+
+func _start_crawl()->void:
+	if _down_time<0.:
+		super._start_crawl()
+		return
+	# Loss of a leg during recovery takes the same pose into a permanent
+	# crawl. Do not rewind a grounded victim to standing.
+	var cursor:=animation_player.current_animation_position
+	_down_time=-1.
+	capsule.shape=_standing_shape
+	capsule.transform=_standing_pose
+	super._start_crawl()
+	animation_player.seek(cursor,true)
+	_set_crawl_capsule(smoothstep(0.,Injury.RISE,cursor))
+
+func set_behavior(enabled:bool)->void:
+	if _down_time>=0.:
+		behavior_enabled=enabled
+		return
+	super.set_behavior(enabled)
 
 func _can_step()->bool:
 	return not _crawling and gait.bad_leg==0. and navigation_attack_clear and is_instance_valid(navigator) and is_instance_valid(target) and not target.has_method("accepts_zombie_attack_surface")
@@ -459,15 +590,17 @@ func receive_hit(part:String,damage:float,world_point:=Vector3.ZERO,impulse:=Vec
 		result=injury.limb_result(arm,right,heavy or force_sever,grounded)
 	var interrupt:=held or grounded or result>=Injury.DISABLE
 	var stagger:=injury.record_blow(age,part=="head",heavy,gait.upright_build,age-last_stagger,interrupt)
-	var may_step:=(heavy and stagger and hit_animation and _stagger_cooldown<=0. and not grounded
+	var may_step:=(heavy and hit_animation and _down_time<0. and not grounded
 		and _simulation_available and is_on_floor() and is_instance_valid(navigator)
 		and _traversal_state=="none" and not sleeper_active())
+	var topple:=may_step and _stumble_steps>0 and _stumble_time>0. and _hit_timer>0. and _current_clip=="Zombie_Hit"
+	may_step=may_step and stagger and _stagger_cooldown<=0.
 	super.receive_hit(part,damage,world_point,impulse,force_sever,impact,false,hit_animation and (stagger or interrupt))
 	if not alive or health>=before:return
 	if stagger:last_stagger=age
 	else:last_light=age
 	if held:_cancel_attack()
-	if spring_reaction and not impulse.is_zero_approx():
+	if spring_reaction and _down_time<0. and not impulse.is_zero_approx():
 		var bone:=skeleton.find_bone(PARTS[part].bone)
 		var point:=world_point if world_point!=Vector3.ZERO else skeleton.global_transform*skeleton.get_bone_global_pose(bone).origin
 		# The combat adapter sends a two-unit direction. Convert it to the
@@ -475,7 +608,9 @@ func receive_hit(part:String,damage:float,world_point:=Vector3.ZERO,impulse:=Vec
 		# physical impulse, and normal blows never take over locomotion.
 		var kick:=(impulse*(10. if heavy else 8.)).limit_length(30.)
 		reaction.begin(self,bone,point,kick)
-		if may_step and _hit_timer>0. and _current_clip=="Zombie_Hit" and result!=Injury.BUCKLE:
+		if topple and result!=Injury.BUCKLE and not _crawl_transition and _has_standing_legs():
+			_begin_knockdown()
+		elif may_step and _hit_timer>0. and _current_clip=="Zombie_Hit" and result!=Injury.BUCKLE:
 			_begin_stumble(part,impulse)
 	if result==Injury.BRUISE and missing[part]:
 		result=injury.limb_result(arm,right,true,grounded)

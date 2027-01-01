@@ -1,5 +1,80 @@
 # Zombie A in the world
 
+## Knockdown on a second heavy hit, 1 January 2027
+
+This updates the repeat-hit rule below. A heavy, cutting or firearm hit
+during an active recovery step can put a surviving Zombie A on the
+ground. The step must have advanced at least one physics tick. Multiple
+contacts on that first tick cannot cause an immediate collapse. A light
+hit, suppressed reaction or a hit after the step deals its normal damage
+without knocking the resident down. The cooldown still governs the
+first stagger. Aim for two torso hits with a PX9 to try it in play.
+
+The second impact interrupts the step and adds directional recoil to
+the opening of the existing fall to hands and knees. The resident
+settles low at 0.89 s. At 1.38 s it tries to stand. If the standing
+capsule is blocked, it waits low and checks again about every 0.12 s.
+The rise uses the same poses with a separate clock, an arm brace, a
+weight shift and a leading boot plant. At 2.68 s with clear headroom,
+the normal controller can blend into pursuit or a limp. Attacks stay
+locked for another 0.23 s and stagger for at least 0.8 s.
+
+Further hits still damage the body. They cannot restart the recovery.
+Lethal damage and loss of standing legs take priority. Knockdown alone
+never records a leg injury or enables crawl attacks. Suspending the
+resident pauses the sequence. No new saved fields, assets or variant.
+The host sends the fall or rise cursor in two unused bytes of the
+same 69-byte resident entry. Guests follow that clip and the host
+transform. As with the stumble, the procedural limb and recoil offsets
+run on the combat actor only. Explicit R4 keeps its previous behavior.
+
+### Verification and cost
+
+Run `py -3 -B tools/check_experience.py --run --id player.zombie_combat`
+to exercise the commitment fixture. It covers the step cutoff, repeat
+damage, suspension, guest playback, blocked standing clearance, return
+to both gaits, leg collapse and death. Full physical multiplayer and
+impaired recovery acceptance are separate from this local replay.
+
+For the paired comparison against `98c213a2`, use the flat 60 Hz
+shambler setup below with Godot 4.7.2, seed 417 and 278 ticks. Apply
+5 torso damage at tick 36 and again at tick 44 or 64. Alternate center
+and offset hits at 1.36 and 1.0 m and cycle the four directions below.
+Use light melee at tick 44 for the control. Swap sides and interleave
+the two residents. Drop the warm-up pair from each 25-pair batch.
+
+Two identical baselines differed by -0.31% and +0.06% in mean actor
+time across the two timings (paired median absolute deviation about
+1%). Mean milliseconds for both hit calls and actor ticks 44 through
+235, then the entire 278-tick encounter including host updates, were
+
+| Follow-up | Actor before / after | Whole before / after |
+| --- | ---: | ---: |
+| Heavy at tick 44 | 28.324 / 18.069 | 56.994 / 47.373 |
+| Heavy at tick 64 | 30.517 / 17.587 | 60.822 / 48.832 |
+| Light at tick 44 | 27.885 / 27.924 | 57.647 / 57.855 |
+
+Each side ran 20,016 measured ticks and 144 hits. Downed residents
+spend fewer ticks in pursuit. These are different outcomes, so this
+does not measure a navigation speedup. The control was within noise.
+Process CPU for each complete candidate pair batch including warm-up
+was 4.98, 5.19 and 5.64 s. Godot static memory peaked at 166.15 MiB.
+Net live changes per paired batch were +14,856 B and two objects at
+first use, then +3,200 B and zero objects each. These are retained
+counts, not allocation totals. This was headless CPU work. No new
+render passes, materials or geometry. Check motion separately in an
+isolated render.
+
+For guest playback, alternate 24 pairs of 128 snapshot, receive and
+present calls at 60 Hz per pose after warm-up. Two original drivers
+differed by 3.18%, -4.81% and -5.46% in mean time. Original versus
+candidate means per cycle were 45.39 / 39.28 microseconds prone,
+40.19 / 39.46 rising and 39.09 / 37.83 walking. The same 70-byte
+single-resident packet was used throughout. The three paired batches
+used 0.250, 0.234 and 0.250 s of process CPU, with zero net new live
+objects per batch, 1,180 to 1,252 B retained and a 186.80 MiB peak.
+The guest now holds and reverses the clip at the host's cursor.
+
 ## Directional recovery steps, 1 January 2027
 
 For a surviving, standing Zombie A, the first accepted heavy stagger can
