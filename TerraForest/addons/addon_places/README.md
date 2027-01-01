@@ -22,6 +22,9 @@ the [reusable assembly kit](kits/README.md). A generation-owned prefab can
 set `workshop_preview_only` to true with a short note while its models are
 under review. This locks the workshop copy action. World admission is separate.
 
+For a proposed forest wake-up and first day of survival, see
+[Bracken House](next/bracken_house/CONCEPT.md). This is a design brief only.
+
 ## Put a Place in a test world
 
 Use [the authoring guide](AUTHORING.md) to start with a block prefab, derive
