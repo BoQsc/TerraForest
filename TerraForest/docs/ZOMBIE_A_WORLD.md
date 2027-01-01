@@ -1,5 +1,83 @@
 # Zombie A in the world
 
+## Directional recovery steps, 1 January 2027
+
+For a surviving, standing Zombie A, the first accepted heavy stagger can
+take a step. Keep the existing heavy, cutting and firearm categories,
+the animation and reaction switches, and the 1.8 s stagger cooldown.
+A second blow can still twist the pose and deal damage. It cannot reset
+the footfalls. A lethal hit, leg collapse, sleeper or traversal keeps
+its own transition. A nearly vertical impulse has no horizontal step.
+
+Project the contact onto the posed spine and measure its distance
+across the incoming line of force. A high, centered torso or head hit
+on two sound legs can carry through for two steps (24 + 18 cm over a
+0.60 s stagger). Low, limb, steep or glancing hits use the first step
+and settle for the length of the existing 0.56 s hit clip. A lateral shove leads with the outward boot. A
+front or rear blow moves the trailing boot first. A blocked step loses
+its remaining travel. The navigator guards each moving tick and the
+shared body slides once, without voluntary stair assistance. The
+ordinary controller resumes pursuit, limping or attacking as appropriate.
+
+After the short entry blend, the shared impact and leg solvers drive
+the held hit pose. They plant one boot, lift the other and transfer
+weight across the pelvis. A 125 ms blend returns the
+legs to animation control. Stumble travel never winds the walk cycle.
+The host owns the displacement. Remote display rigs still receive the
+host transform and hit/walk clips, without the local procedural foot
+or recoil offsets. No new asset, save field or network message.
+
+### Reproduction and cost
+
+Run `py -3 -B tools/check_experience.py --run --id player.zombie_combat`.
+The commitment fixture covers both lateral directions, centered and
+glancing blows, a wounded leg, a second heavy hit, a suppressed hit,
+a vertical impulse, a wall and a ledge. For a cost replay against
+`df370a92` use Godot 4.7.2 at 60 Hz with seed 417, a single shambler on
+a flat floor and a forced target 9 m ahead. At tick 36 of 150 apply
+5 damage to the torso from -Z, -X, +X and normalized (0.63, 0, -0.77).
+Use relative points (x, 1.36, 0.10) with x alternating 0 and 0.22 m.
+Repeat at y = 1 m for the low hit. Swap execution order after each pair.
+Time hit dispatch, the next 50 actor ticks, and full host and actor work.
+
+The original advanced another 19.6 cm through a frontal hit. Solving
+the feet over continuous travel raised median actor response cost by
+27.5% in four-encounter batches. Holding the underlying hit pose after
+170 ms and disabling stair assistance narrowed that to 10.8%. Both
+versions were rejected. A shorter entry and two bounded transfers
+brought the two-step response back within noise. In 64 warm high-hit
+pairs the original and new responses averaged 7.33 and 7.13 ms. This
+uses 30 guarded ticks versus 23 in the 50-tick window. Dispatch rose
+from 109 to 122 microseconds and animation work fell from 2.20 to
+1.37 ms. Process CPU was 7.86 and 7.84 s over 4.99 and 4.96 s of
+wall time. The shared process peaked at 166.7 MiB with zero net live
+object growth. Median tracked growth was 64 bytes per encounter. One
+candidate encounter grew by 231,520 bytes without a new peak.
+
+A separate single-step run had a long outlier (85.7 ms in the response
+window). To control for timing drift, replay two independent encounters
+6 m either side of the origin in the same process, alternating update
+order every physics tick. Swap positions and first update between
+trials. With the internal profiler disabled, time each resident tick,
+dispatch and world update separately. The 0.45 s version still cost
+5.3% more over 48 paired single-step responses. Skipping only the last few solves
+did not fix this. The final version plants through the hit clip, skips
+the redundant leg solves during the planted interval and releases
+into the next gait. No changes to the light-hit clock or cooldown.
+
+In 24 unchanged pairs per height the median absolute deviation of
+response differences was 1.8 to 1.9 percentage points. For 64 pairs
+per condition on the final controller, mean response times in ms were
+7.41 vs 6.92 for low hits, 7.77 vs 7.62 for high hits and 9.13 vs 9.19
+for light hits. Full host and resident times were 34.75 vs 34.31,
+36.19 vs 36.12 and 37.36 vs 37.44 respectively. The old stagger
+occupied 27 ticks, the new ones 33 and 35. The extra settling time
+reduces the number of pursuit ticks. Light hits occupied zero stagger
+ticks and gave identical endpoints. The interleaved process peaked at
+165.3 MiB. Treat sub-percent differences as noise. This measures
+simulation on a flat fixture. The rendered review uses the same rig
+and draw surfaces. It does not measure GPU cost or qualify an export.
+
 ## Stronger light hits during a swing, 1 January 2027
 
 Zombie A scales light hits to 8 units per unit impulse, up from 7.

@@ -161,6 +161,7 @@ func run()->void:
 		var replica:Node=spawn._replicas.get("z%d"%placed.get_meta("world_zombie_id"))
 		check(is_instance_valid(replica) and not replica.has_method("request_attack") and replica.get_meta("session_animation").current_animation==placed._current_clip and host.residents.size()==3,"replicated Zombie A follows host playback without a second combat actor")
 		spawn.clear_shared()
+	await _stumble_trials(stage,host,player)
 	DirAccess.make_dir_recursive_absolute(folder)
 	FileAccess.open(folder.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"recovery_travel":recovery_travel,"recovery_extent":recovery_extent,"retaliation_damage":retaliation,"zombie_health":health},"  "))
 	host.clear();stage.free();await process_frame
@@ -175,6 +176,86 @@ func _sample_hit(actor:CharacterBody3D,bone:int,offset:Vector3,push:Vector3)->vo
 	var hit:=rig.get_bone_global_pose(bone).origin+offset
 	actor.reaction.begin(actor,bone,rig.global_transform*hit,rig.global_basis*push*14.)
 	actor.reaction.apply(actor.gait,.1)
+
+func _stumble_trials(stage:Node3D,host:Node3D,player:Node3D)->void:
+	host.force_pursuit=true
+	for trial in ["center","edge","left","right","low","vertical","suppressed","wall","ledge"]:
+		host.clear()
+		await physics_frame
+		await physics_frame
+		var x:=19.75 if trial=="ledge" else 0.
+		var wall:StaticBody3D
+		if trial=="wall":
+			wall=StaticBody3D.new()
+			var shape:=BoxShape3D.new()
+			shape.size=Vector3(.1,2.,5.)
+			var collider:=CollisionShape3D.new()
+			collider.shape=shape
+			wall.add_child(collider)
+			wall.position=Vector3(.39,1.,0.)
+			stage.add_child(wall)
+			await physics_frame
+		player.position=Vector3(x,0.,7.)
+		host._spawn_serial=0
+		var actor:CharacterBody3D=host.spawn_at(Vector3(x,0.,0.))
+		if actor==null:
+			check(false,"standing stumble fixture admitted for "+trial)
+			return
+		host.configure_encounter(actor,{"profile":"shambler"})
+		for tick in 36:
+			host.update(1./60.,player.position,true)
+			await physics_frame
+		var start:=actor.global_position
+		var rig:Skeleton3D=actor.skeleton
+		var point:Vector3=rig.global_transform*rig.get_bone_global_pose(actor.gait.joints.Chest).origin
+		if trial=="edge":point.x+=.22
+		if trial=="low":point=rig.global_transform*rig.get_bone_global_pose(actor.gait.legs[0].knee).origin
+		var push:=Vector3.FORWARD
+		if trial=="left":push=Vector3.LEFT
+		if trial in ["right","wall","ledge"]:push=Vector3.RIGHT
+		if trial=="vertical":push=Vector3.DOWN
+		var hit:={"zombie":actor,"part":"shin_l" if trial=="low" else "torso","position":point}
+		var accepted:bool=host.apply_hit(hit,5.,push,"cutting" if trial=="low" else "firearm",{"reaction":trial!="suppressed"})
+		var count:int=actor._stumble_steps
+		var reach:=Vector3.ZERO
+		var peak:=[0.,0.]
+		var peak_tick:=[0,0]
+		var farthest:=0.
+		var highest_jump:=0.
+		var last:Vector3=rig.get_bone_global_pose(actor.gait.joints.Pelvis).origin
+		for tick in 96:
+			if tick==8 and trial=="center":
+				var hp:float=actor.health
+				var left:float=actor._hit_timer
+				actor.receive_hit("torso",2.,point,Vector3.BACK*2.,false,"heavy")
+				check(actor.health<hp and actor._hit_timer==left,"a second heavy hit deals damage without restarting the steps")
+			host.update(1./60.,player.position,true)
+			await physics_frame
+			var hip:Vector3=rig.get_bone_global_pose(actor.gait.joints.Pelvis).origin
+			highest_jump=maxf(highest_jump,hip.distance_to(last))
+			last=hip
+			if actor.state!="stagger":continue
+			reach=actor.global_position-start
+			farthest=maxf(farthest,reach.x)
+			for i in 2:
+				var y:=rig.get_bone_global_pose(actor.gait.legs[i].ankle).origin.y
+				if y>peak[i]:peak[i]=y;peak_tick[i]=tick
+		match trial:
+			"center":
+				check(accepted and count==2 and reach.z<-.38 and reach.z>-.46 and absf(reach.x)<.04,"a direct chest hit reverses an advancing zombie for two bounded steps")
+				check(minf(peak[0],peak[1])>.16 and absi(peak_tick[0]-peak_tick[1])>9,"the two boots lift on separate beats")
+				check(actor.state=="shamble" and actor._stumble_steps==0 and actor.position.z>start.z+reach.z+.16 and highest_jump<.08,"weight settles back into the moving gait without a hip snap")
+			"edge":
+				check(accepted and count==1 and reach.z<-.18 and reach.z>-.26 and reach.x>.035,"a glancing rib hit makes a single shorter diagonal catch")
+			"left","right":
+				check(accepted and count==2 and reach.dot(push)>.38 and peak_tick[int(push.x>0.)]>peak_tick[int(push.x<0.)],"a "+trial+" shove lifts the outward foot first")
+			"low":
+				check(accepted and count==1 and reach.z<-.18 and actor._current_clip=="Zombie_Limp_L","a low cutting hit takes one step and returns to the injured gait")
+			"vertical","suppressed":
+				check(accepted and count==0,trial+" hit creates no horizontal step")
+			"wall","ledge":
+				check(accepted and count>0 and farthest<(.12 if wall else .26) and actor.is_on_floor(),"native guard stops the stumble at a "+trial)
+		if wall:wall.queue_free()
 
 func _test_directions(actor:CharacterBody3D)->void:
 	var rig:Skeleton3D=actor.skeleton
