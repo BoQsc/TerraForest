@@ -955,6 +955,10 @@ func _choose_attack() -> String:
 	return ""
 
 
+func _attack_start_range(action: String) -> float:
+	return float(attack_specs[action].reach)
+
+
 func request_attack(action: String = "") -> bool:
 	if not actions_enabled or not initialized or not alive:
 		_last_rejection = "Action assets are required"
@@ -962,11 +966,13 @@ func request_attack(action: String = "") -> bool:
 	if not _active_action.is_empty() or _hit_timer > 0.0 or _action_cooldown > 0.0:
 		_last_rejection = "Another action is recovering"
 		return false
-	action = _choose_attack() if action.is_empty() else _normalize_attack(action)
+	var automatic := action.is_empty()
+	action = _choose_attack() if automatic else _normalize_attack(action)
 	if not _attack_is_eligible(action):
 		_last_rejection = "Attack requires an available head and its specified limb chain"
 		return false
-	if not is_instance_valid(target) or _target_distance() > float(attack_specs[action].reach):
+	var start_range := _attack_start_range(action) if automatic else float(attack_specs[action].reach)
+	if not is_instance_valid(target) or _target_distance() > start_range:
 		_last_rejection = "Target is outside this attack's reach"
 		return false
 	_manual_clip = ""
@@ -1192,9 +1198,13 @@ func _face_direction(offset: Vector3, delta: float, factor: float = 1.0) -> void
 		rotation.y = lerp_angle(rotation.y, atan2(offset.x, offset.z), minf(turn_speed * factor * delta, 1.0))
 
 
+func _standing_approach_range() -> float:
+	return 0.96
+
+
 func _tick_pursuit(delta: float) -> void:
 	var distance := _target_distance()
-	var preferred_reach := 0.76 if _crawling else 0.62 if not _has_full_arm("l") and not _has_full_arm("r") else 0.96
+	var preferred_reach := 0.76 if _crawling else 0.62 if not _has_full_arm("l") and not _has_full_arm("r") else _standing_approach_range()
 	preferred_reach = minf(preferred_reach, _contact_standoff)
 	if target.has_method("get_zombie_attack_radius"):
 		# A learned contact distance cannot require interpenetrating the player.

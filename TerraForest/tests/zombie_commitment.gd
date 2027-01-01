@@ -1,5 +1,13 @@
 # SPDX-License-Identifier: 0BSD
 extends SceneTree
+const WorldCheck=preload("res://tests/zombie_a_world.gd")
+
+class Guest extends RefCounted:
+	var mode:="hosting"
+	var social:
+		get:return self
+	func is_admin(_id:int)->bool:return false
+
 var checks:=0
 var failures:=0
 var folder:="res://reports/zombie_commitment"
@@ -9,6 +17,7 @@ func check(ok:bool,label:String)->void:
 	print(("PASS " if ok else "FAIL ")+label)
 func _initialize()->void:
 	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--check-evidence-dir="):folder=arg.trim_prefix("--check-evidence-dir=")
 		if arg.begins_with("--pressure-output="):folder=arg.trim_prefix("--pressure-output=")
 	run.call_deferred()
 func run()->void:
@@ -29,12 +38,14 @@ func run()->void:
 	check(brain.status(1).urgent,"renewed evidence extends the encounter even while paths fail")
 	for frame in 60*22:brain.advance(1,Vector3.ZERO,1./60.,true,"blocked")
 	check(not brain.status(1).urgent,"escaping without fresh evidence still permits eventual disengagement")
-	var stage:=Node3D.new();root.add_child(stage)
+	var stage:=WorldCheck.Sandbox.new();root.add_child(stage)
+	stage.terrain=stage
+	stage.corpse_loot=stage
 	var floor:=StaticBody3D.new();stage.add_child(floor);floor.position.y=-.5
-	var collision:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=Vector3(20,1,20);collision.shape=box;floor.add_child(collision)
-	var player:=CharacterBody3D.new();stage.add_child(player);player.position=Vector3(0,0,.85)
+	var collision:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=Vector3(40,1,40);collision.shape=box;floor.add_child(collision)
+	var player:=stage.player;stage.add_child(player);player.position=Vector3(0,0,.85)
 	var target=preload("res://addons/characters/runtime/zombie_target.gd").new();player.add_child(target)
-	var host=preload("res://addons/characters/runtime/zombie_world.gd").new();stage.add_child(host);host.enabled=true;host.population_enabled=false;host.target=target;host.readiness=func(_bounds:AABB):return true
+	var host=stage.zombies;stage.add_child(host);host.enabled=true;host.population_enabled=false;host.target=target;host.readiness=func(_bounds:AABB):return true
 	await physics_frame;await physics_frame
 	var actor:CharacterBody3D=host.spawn_at(Vector3.ZERO);check(actor!=null,"retaliation fixture admits a real standing body")
 	if actor==null:stage.free();quit(1);return
@@ -59,7 +70,89 @@ func run()->void:
 		host.update(1./60.,player.position,true);await physics_frame
 	check(actor.alive and actor.health<180,"repeated blows continue to damage the real anatomy")
 	check(target.damage_received>0,"light repeated hits cannot permanently cancel zombie retaliation")
+	var retaliation:float=target.damage_received
+	var health:float=actor.health
+	host.clear()
+	await physics_frame
+	await physics_frame
+	# A small retreat and a real escape start from the same wind-up.
+	for retreat:float in [.36,.55]:
+		player.position=Vector3(0,0,1.14)
+		target.damage_received=0.
+		actor=host.spawn_at(Vector3.ZERO)
+		if actor==null:stage.free();quit(1);return
+		host.configure_encounter(actor,{"profile":"shambler"})
+		var start:=-1
+		var distance:=0.
+		for frame in 135:
+			if start>=0 and frame==start+16:player.position.z+=retreat
+			host.update(1./60.,player.position,true)
+			await physics_frame
+			if start<0 and actor.state=="attack":
+				start=frame
+				distance=actor._target_distance()
+			if actor._attack_sent:break
+		check(start>=0 and distance>1.08 and distance<=1.15,"hook starts beyond the stationary hand range")
+		check(actor.position.z>.43 and actor.position.z<=.54,"one guarded committed step advances the body")
+		if retreat<.5:
+			check(target.damage_received==22.,"a small retreat still permits one real hand contact")
+		else:
+			check(actor._attack_sent and target.damage_received==0.,"a deliberate retreat escapes the committed step")
+		if retreat<.5:
+			host.clear()
+			await physics_frame
+			await physics_frame
+	# Take two blows during the release. They should blend with each other
+	# without restarting the action, its hit marker or the locomotion clock.
+	var action:String=actor._active_action
+	var cursor:float=actor._action_time
+	var contact:Vector3=actor.global_position+Vector3.UP*1.38
+	actor.receive_hit("torso",2.,contact,Vector3.RIGHT*2.)
+	for tick in 5:
+		host.update(1./60.,player.position,true)
+		await physics_frame
+	var turn:Vector3=actor.reaction._pose_turn
+	actor.receive_hit("torso",2.,contact,Vector3.LEFT*2.)
+	host.update(1./60.,player.position,true)
+	await physics_frame
+	check(turn.length()>.02 and actor.reaction._pose_turn.dot(turn)>0.,"successive opposing hits blend from the current recoil")
+	check(not action.is_empty() and actor._active_action==action and actor._action_time>cursor and target.damage_received==0.,"light reactions preserve the running strike and never repeat damage")
+	var old_hits:int=actor.reaction.count
+	actor.receive_hit("torso",2.,contact,Vector3.UP,false,"melee",false,false)
+	check(actor.reaction.count==old_hits,"suppressed impact does not add a recoil")
+	actor.receive_hit("torso",2.,contact,Vector3.RIGHT,false,"heavy")
+	check(actor._active_action.is_empty() and actor._current_clip=="Zombie_Hit" and actor._hit_timer>0.,"heavy stagger still interrupts a strike")
+	var pop:=preload("res://addons/characters/runtime/zombie_population.gd").new()
+	host.population=pop
+	var persist:=preload("res://addons/world_runtime/world_persistence.gd").new()
+	check(pop.prepare(stage,host,persist),"population prepared for developer requests")
+	var spawn:=preload("res://addons/player_runtime/developer_spawn.gd").new()
+	spawn.game=stage
+	stage.session_menu={"spawner":spawn}
+	var before:int=pop.store.statistics().slots
+	var denied:=spawn.authority_spawn({"principal":22},"zombie",Guest.new())
+	check(not denied.ok and host.residents.size()==1 and pop.store.statistics().slots==before,"guest cannot create a resident or reserve a population slot")
+	player.position=Vector3(8.,0.,8.)
+	spawn._place_zombie(player,Vector3.RIGHT)
+	var placed:=spawn.last_spawn
+	if is_instance_valid(placed):
+		check(placed.get_meta("encounter_profile","")=="shambler" and placed.global_basis.z.dot(Vector3.LEFT)>.99,"default developer placement faces its nearest recipient with the standard encounter profile")
+	spawn._place_zombie(player,Vector3.LEFT,"zombie_r4")
+	check(is_instance_valid(placed) and placed.get_script()==actor.get_script() and placed.revision_id=="infected_a" and is_instance_valid(spawn.last_spawn) and spawn.last_spawn.revision_id=="r4","developer and ordinary residents share Zombie A and preserve explicit R4")
+	if is_instance_valid(placed):
+		var net:=preload("res://addons/addon_game_session/session_creatures.gd").new()
+		var session:=WorldCheck.Session.new()
+		net.game=stage
+		net._session=weakref(session)
+		placed._play_animation("Zombie_Alert_Walk")
+		placed.animation_player.advance(.22)
+		var packet:=net.snapshot()
+		net.receive(packet)
+		net.present(.016)
+		var replica:Node=spawn._replicas.get("z%d"%placed.get_meta("world_zombie_id"))
+		check(is_instance_valid(replica) and not replica.has_method("request_attack") and replica.get_meta("session_animation").current_animation==placed._current_clip and host.residents.size()==3,"replicated Zombie A follows host playback without a second combat actor")
+		spawn.clear_shared()
 	DirAccess.make_dir_recursive_absolute(folder)
-	FileAccess.open(folder.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"recovery_travel":recovery_travel,"recovery_extent":recovery_extent,"retaliation_damage":target.damage_received,"zombie_health":actor.health},"  "))
+	FileAccess.open(folder.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"recovery_travel":recovery_travel,"recovery_extent":recovery_extent,"retaliation_damage":retaliation,"zombie_health":health},"  "))
 	host.clear();stage.free();await process_frame
 	print("ZOMBIE_COMMITMENT checks=",checks," failures=",failures);quit(1 if failures else 0)

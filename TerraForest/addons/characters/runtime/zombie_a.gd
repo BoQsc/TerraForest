@@ -18,6 +18,22 @@ var gait:Gait
 var reaction:Impact
 var injury:Injury
 var pressure:Pressure
+# The resident owns the motion request. The shared physics loop still
+# integrates it once and resolves contact from the animated surface.
+var movement_seed:=417
+var _left_next:=false
+var _step_heading:=Vector3.ZERO
+var _automatic:=false
+var _missed:=false
+var seen_goal:=Vector3.INF
+var strike_pause:=0.
+var lateral:=Vector3.ZERO
+var walking_at:=Vector3.ZERO
+var turn_side:=0.
+var route_retry:=0.
+var probe_time:=0.
+var probe_dir:=Vector3.ZERO
+var approach_ray:PhysicsRayQueryParameters3D
 var travelled:=0.
 var age:=0.
 var held:bool:
@@ -73,28 +89,104 @@ func _load_behavior_contract()->void:
 	actions_enabled=true
 	attack_specs=ATTACKS
 	attack_damage=1.
-	var drivers:=Driver.new(skeleton,417,false)
+	var drivers:=Driver.new(skeleton,movement_seed,false)
+	_left_next=(movement_seed&1)==0
 	gait=drivers.gait
 	pressure=drivers.pressure
 	reaction=drivers.impact
 	injury=drivers.injury
+
+func _face_direction(offset:Vector3,delta:float,factor:float=1.)->void:
+	if _crawling or not seen_goal.is_finite() or not _active_action.is_empty():
+		super._face_direction(offset,delta,factor)
+		return
+	if offset.length_squared()<.0004:return
+	var aim:=offset.normalized()
+	# Keep the torso biased into the chase during a short passing step.
+	if not walking_at.is_zero_approx():aim=aim.lerp(walking_at,.42)
+	var error:=angle_difference(rotation.y,atan2(aim.x,aim.z))
+	if absf(error)<.026:return
+	# Do not reverse a half-turn every time the target crosses dead astern.
+	if absf(error)>2.81 and turn_side!=0.:error=absf(error)*turn_side
+	turn_side=signf(error)
+	rotation.y+=clampf(error*8.5,-3.65,3.65)*minf(.05,delta)*factor
+
+# An eye ray can see over a fence. Keep the route when either side of
+# the approach is blocked, even if the next individual step is safe.
+func _open_approach(heading:Vector3)->bool:
+	var side:=Vector3(-heading.z,0.,heading.x)*.26
+	var knee:=Vector3.UP*.43
+	var space:=get_world_3d().direct_space_state
+	if approach_ray==null:return false
+	var probe:=approach_ray
+	for shift:Vector3 in [Vector3.ZERO,side,-side]:
+		probe.from=global_position+knee+shift
+		probe.to=seen_goal+knee+shift
+		if not space.intersect_ray(probe).is_empty():return false
+	return true
+
+func _steer_chase(delta:float)->void:
+	if not seen_goal.is_finite() or not navigation_target.is_finite() or _crawling:
+		lateral=Vector3.ZERO
+		probe_time=0.
+		return
+	var toward:Vector3=(seen_goal-global_position).slide(Vector3.UP)
+	var route:Vector3=(navigation_target-global_position).slide(Vector3.UP)
+	var heading:=toward.normalized()
+	route_retry=maxf(0.,route_retry-delta)
+	probe_time=maxf(0.,probe_time-delta)
+	# A valid route to a visible opponent may still begin with a step back.
+	# Where the next straight segment is clear, keep walking at the sighting.
+	# Every actual motion is validated independently by the original mover.
+	if route_retry<=0. and toward.length_squared()>.01 and route.length_squared()>.0004:
+		if heading.dot(route.normalized())<.999:
+			var id:=get_instance_id()
+			if navigation_attack_clear or navigator.state(id)=="following":
+				if probe_time<=0. or probe_dir.dot(heading)<.96:
+					if not _open_approach(heading) or not navigator.guard_motion(id,heading,minf(.48,toward.length())):route_retry=.34
+					probe_dir=heading
+					probe_time=.14
+				if route_retry<=0.:
+					navigation_target=seen_goal
+					route=toward
+	if route.length_squared()>.0004:
+		# Retain a passing lane, but peers cannot reverse a visible chase.
+		var forward:=route.normalized()
+		var limit:=lerpf(.68,.28,smoothstep(1.65,3.,toward.length()))
+		if forward.dot(heading)>.985 and route_retry<=0.:
+			walking_at=heading
+			if navigation_attack_clear and toward.length_squared()<1.1025:limit=0.
+		if crowd_steering==Vector3.ZERO and lateral==Vector3.ZERO:return
+		var side:=crowd_steering.slide(forward).limit_length(limit)
+		lateral=lateral.lerp(side,minf(1.,delta*9.)).slide(forward).limit_length(limit)
+		crowd_steering=lateral+forward*clampf(crowd_steering.dot(forward),-.16,.18)
 
 func _tick_navigation(delta:float,goal:Vector3,stop_distance:float)->void:
 	var speed:=walk_speed
 	var boost:=chase_speed_multiplier
 	var fast:=awareness_state in ["chase","investigate","search","reposition"]
 	if not _crawling:
-		walk_speed=pressure.approach(gait,injury,travelled,global_position.distance_to(goal),delta,fast,age-last_light,age-last_stagger)
+		var pursuing:=awareness_state=="chase" and is_instance_valid(target) and not target.has_method("accepts_zombie_attack_surface")
+		if pursuing and is_instance_valid(navigator):_steer_chase(delta)
+		walk_speed=pressure.pursuit_speed(gait,injury,travelled,global_position.distance_to(goal),delta,fast,age-last_light,age-last_stagger,speed*boost if pursuing else 0.)
 		chase_speed_multiplier=1.
 	super._tick_navigation(delta,goal,stop_distance)
+	walking_at=Vector3.ZERO
 	walk_speed=speed
 	chase_speed_multiplier=boost
+
+func _play_animation(clip_name:String,restart:bool=false)->void:
+	# A fresh standing stagger can use the normal clip crossfade. A replay
+	# of the same clip still needs the explicit rewind, as do attack tells.
+	var blend_hit:=clip_name=="Zombie_Hit" and _current_clip!=clip_name and not _current_clip.is_empty()
+	super._play_animation(clip_name,restart and not blend_hit)
 
 func _is_shared_standing_gait(clip:String)->bool:
 	return super._is_shared_standing_gait(clip) or clip in ["Zombie_Limp_L","Zombie_Limp_R"]
 
 func _standing_walk_clip()->String:
 	if gait.bad_leg!=0.:return "Zombie_Limp_L" if gait.bad_leg<0. else "Zombie_Limp_R"
+	if awareness_state=="chase" and is_instance_valid(target) and not target.has_method("accepts_zombie_attack_surface"):return "Zombie_Alert_Walk"
 	if travelled<Gait.FIRST_CATCH:return "Zombie_Walk_Drag_Right"
 	return super._standing_walk_clip()
 
@@ -103,31 +195,71 @@ func _physics_tick(delta:float)->void:
 	super._physics_tick(delta)
 	if not initialized or not alive or sleeper_active():return
 	age+=delta
+	strike_pause=.55 if state=="attack" else maxf(0.,strike_pause-delta)
 	if state=="shamble":
 		travelled+=Vector2(position.x-start.x,position.z-start.z).length()
 	elif state!="crawl":pressure.stop()
 	if injury.arms and not _crawling:injury.arms_pose(gait,age,state=="attack")
 	if reaction.elapsed<.72:reaction.apply(gait,delta)
 
+func _can_step()->bool:
+	return not _crawling and gait.bad_leg==0. and navigation_attack_clear and is_instance_valid(navigator) and is_instance_valid(target) and not target.has_method("accepts_zombie_attack_surface")
+
+func _standing_approach_range()->float:
+	if _action_cooldown<=0. and _can_step():return Pressure.STEP_RANGE
+	return super._standing_approach_range()
+
+func _attack_start_range(action:String)->float:
+	if (action=="right" or action=="left") and _can_step():return Pressure.STEP_RANGE
+	return super._attack_start_range(action)
+
 func _choose_attack()->String:
 	var distance:=_target_distance()
 	if _crawling:return "crawl_bite" if distance<=Injury.REACH else ""
-	if distance>Pressure.SWIPE_RANGE:return ""
+	if distance>_attack_start_range("right"):return ""
 	var grab:=distance<=Pressure.CLUTCH_RANGE and _attack_is_eligible("both")
 	if pressure.choose(distance,injury.arms,gait.resistant,grab)==Pressure.CLUTCH:return "both"
-	for key:String in ["right","left","bite"]:
-		if _attack_is_eligible(key) and distance<=float(attack_specs[key].reach):return key
-	return ""
+	var first:="left" if _left_next else "right"
+	var other:="right" if _left_next else "left"
+	if _attack_is_eligible(first):return first
+	if _attack_is_eligible(other):return other
+	return "bite" if distance<=Pressure.BITE_RANGE and _attack_is_eligible("bite") else ""
 
 func request_attack(action:String="")->bool:
+	var player_strike:=action.is_empty() and not _crawling and is_instance_valid(target) and not target.has_method("accepts_zombie_attack_surface")
+	if player_strike:
+		var offset:Vector3=(target.global_position-global_position).slide(Vector3.UP)
+		if offset.length_squared()>.0004 and global_basis.z.dot(offset.normalized())<.90:return false
 	if not super.request_attack(action):return false
-	# Explicit previews use canonical time. AI attacks vary the lead-in only.
+	_automatic=player_strike
+	_missed=false
+	_step_heading=Vector3.ZERO
 	if action.is_empty() and _active_action in ["right","left","both"]:
 		animation_player.speed_scale=float(attack_specs[_active_action].windup)/pressure.windup
+		if player_strike and _active_action!="both":
+			_left_next=_active_action=="right"
+			if _can_step():_step_heading=global_basis.z.slide(Vector3.UP).normalized()
 	return true
+
+# Commit to the initial facing. A retreat can still beat the animated hand.
+func _advance_hook(previous:float,delta:float)->void:
+	velocity.x=0.
+	velocity.z=0.
+	if previous>=Pressure.STEP_END or not _can_step() or delta<=0.:
+		_step_heading=Vector3.ZERO
+		return
+	var distance:=Pressure.hook_travel(previous,_action_time,_target_distance())
+	if distance<=0.:return
+	if not navigator.guard_motion(get_instance_id(),_step_heading,distance):
+		_step_heading=Vector3.ZERO
+		return
+	velocity.x=_step_heading.x*distance/delta
+	velocity.z=_step_heading.z*distance/delta
 
 func _tick_attack(delta:float)->void:
 	var key:=_active_action
+	var previous:=_action_time
+	var sent:=_attack_sent
 	var step:=delta*animation_player.speed_scale
 	if key=="both" and _action_time+step>=Pressure.CLUTCH_MARK and not _attack_sent:
 		if _action_time<Pressure.CLUTCH_MARK:pressure.caught=true
@@ -137,14 +269,31 @@ func _tick_attack(delta:float)->void:
 				var p:Vector3=skeleton.global_transform*skeleton.get_bone_global_pose(id).origin
 				if not Pressure.within_reach(p,target.global_position,1.74,_target_distance(),Pressure.HAND_RADIUS):
 					pressure.caught=false
-	if animation_player.speed_scale!=1. and _action_time+step>=float(attack_specs[key].windup):
+	if not _attack_sent and animation_player.speed_scale!=1. and _action_time+step>=float(attack_specs[key].windup):
 		animation_player.speed_scale=1.
 	super._tick_attack(step)
+	if _automatic and not _active_action.is_empty():
+		if not sent and _attack_sent:
+			_missed=not bool(_last_contact.get("landed",false))
+			if _missed:animation_player.speed_scale=Pressure.MISS_RELEASE
+		if not _step_heading.is_zero_approx():_advance_hook(previous,delta)
 	if _active_action.is_empty() and not key.is_empty():
 		pressure.caught=false
 		_action_cooldown=Injury.BITE_RECOVERY if key=="crawl_bite" else pressure.recovery_time(gait)
+		if _missed:_action_cooldown=minf(_action_cooldown,Pressure.MISS_RECOVERY)
+		_reset_strike()
+
+func _reset_strike()->void:
+	if not _step_heading.is_zero_approx():
+		velocity.x=0.
+		velocity.z=0.
+	_step_heading=Vector3.ZERO
+	if _automatic:animation_player.speed_scale=1.
+	_automatic=false
+	_missed=false
 
 func _cancel_attack()->void:
+	_reset_strike()
 	if pressure:pressure.caught=false
 	if animation_player and _active_action in attack_specs:animation_player.speed_scale=1.
 	super._cancel_attack()
@@ -174,7 +323,11 @@ func receive_hit(part:String,damage:float,world_point:=Vector3.ZERO,impulse:=Vec
 	if spring_reaction and not impulse.is_zero_approx():
 		var bone:=skeleton.find_bone(PARTS[part].bone)
 		var point:=world_point if world_point!=Vector3.ZERO else skeleton.global_transform*skeleton.get_bone_global_pose(bone).origin
-		reaction.begin(self,bone,point,impulse)
+		# The combat adapter sends a two-unit direction. Convert it to the
+		# yard's impulse scale for pose only. Anatomy and ragdolls keep the
+		# physical impulse, and normal blows never take over locomotion.
+		var kick:=(impulse*(10. if heavy else 7.)).limit_length(30.)
+		reaction.begin(self,bone,point,kick)
 	if result==Injury.BRUISE and missing[part]:
 		result=injury.limb_result(arm,right,true,grounded)
 	injury.apply_limb(result,gait,arm,right)

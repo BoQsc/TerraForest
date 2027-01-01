@@ -1,5 +1,59 @@
 # Zombie A in the world
 
+## Standard pursuit and hit response, 1 January 2027
+
+Worlds, Dev Spawner, population streaming and practice use the same
+`zombie_a.gd` resident. One world host supplies the recipient, sighting and
+native route. Fresh, awake placements face the nearest recipient with the
+shambler profile. Persistent residents keep the encounter descriptor, yaw,
+injuries and style from their records. Explicit R4 remains available.
+
+- The shared pressure driver applies the encounter speed to an alert
+  standing chase. Only confirmed sightings can shorten a valid route.
+  Clearance across the approach keeps low obstacles relevant. The
+  native step guard and character mover still own actual travel.
+- A healthy standing hook can **start** at 1.15 m. The first 0.46 s of the
+  swing can move the body up to 0.53 m along its initial heading. The
+  **contact** test remains 1.03 m with the original hand, arc, wall and
+  limb checks. The step cannot home in on a dodge. Explicit previews,
+  compromised legs, crawling and door attacks get no extra step.
+- Light hits add a local torso, head or arm reaction over the live pose.
+  Another blow carries the remaining offset for up to 0.16 s. Severe
+  hits still interrupt when the injury rules permit a stagger. The normal
+  animation transition blends into the standing hit clip. New damage,
+  hit timing and movement stay with the host. A replica does not run
+  local attack logic.
+
+Tune approach and step limits in `infected/pressure.gd`, the additive pose
+in `infected/impact.gd`, and world collision and action integration in the
+resident. Keep spawners, playtest controls and display rigs free of alternate
+AI implementations. After tuning, run `py -3 -B tools/check_zombie_a.py sync`
+and `py -3 -B tools/check_experience.py --run --id player.zombie_combat`.
+The commitment fixture checks an early swing, short and long retreats,
+overlapping blows, interrupted strikes, a denied guest spawn and remote
+playback. Confirm the visual feel by crossing a group and applying two
+quick body blows followed by a heavy hit.
+
+### Group replay
+
+On the same Godot 4.7.2 process, compare the resident and host from
+`259ca090` with the standard controller using the same rig, native movers,
+shared base and floor. Seed 417, fixed 60 Hz, six standing shamblers.
+Alternate the order twice in each direction across still, retreat, staggered
+arrival, circle, crossing, burst, chute, line, zigzag and a closed wall.
+Each side completed 80,100 resident ticks. The old controller was in
+attack for 3,068 of those ticks and the new one for 21,841. The closed
+wall allowed no hits. Continuous retreat escaped in both versions.
+
+Host plus actor timing averaged 197.92 and 198.14 microseconds per
+resident tick respectively. The two halves measured 206.56 vs 203.47
+and 189.29 vs 192.80. Whole-process CPU samples summed to 29.47 vs
+29.11 s. Treat that as similar cost within replay variation. The median
+live object change was 460 vs 461 and tracked memory rose by about
+8.6 KiB per group. The shared process peaked at 164.3 MiB. One reusable
+ray query now serves the entire roster. The headless replay measured
+simulation only. Rendering and standalone export costs remain unmeasured.
+
 ## Combined character checkpoint, 31 December 2026
 
 After the Survivor migration, the generator still expected a literal

@@ -8,6 +8,15 @@ const Strike = preload("actions.gd")
 const SWIPE_DAMAGE := 22
 const BITE_DAMAGE := 36
 const SWIPE_RANGE := 1.03
+# A planted hook can begin farther out than its actual contact surface.
+# Only the world movement owner can authorize and integrate the closing step.
+const STEP_RANGE := 1.15
+const STEP_TRAVEL := .53
+const STEP_END := .46
+const STEP_GAP := .68
+const MISS_RELEASE := 1.48
+const MISS_RECOVERY := .30
+const CHASE_STRIDE := 1.88
 const BITE_RANGE := .77
 const CLUTCH_RANGE := .93
 const HAND_RADIUS := .53
@@ -87,7 +96,19 @@ func reset() -> void:
 	planted_ticks = 0
 
 static func approach_pace(distance:float)->float:
-	return smoothstep(1.13,1.88,distance)
+	return smoothstep(1.13,CHASE_STRIDE,distance)
+
+static func hook_travel(previous:float,current:float,gap:float)->float:
+	var phase:=smoothstep(.015,STEP_END,current)-smoothstep(.015,STEP_END,previous)
+	return clampf(phase*STEP_TRAVEL,0.,maxf(0.,gap-STEP_GAP))
+
+func pursuit_speed(motion:Gait,injury:RefCounted,d:float,remaining:float,dt:float,fast:bool,light_age:float,heavy_age:float,profile_speed:float)->float:
+	if profile_speed<=0. or motion.bad_leg!=0.:
+		return approach(motion,injury,d,remaining,dt,fast,light_age,heavy_age)
+	# Start an aware chase on the urgent part of the authored distance cycle.
+	# Preserve its footfalls, close braking and slowdown after a blow.
+	var effort:=approach(motion,injury,d+CHASE_STRIDE,remaining,dt,true,light_age,heavy_age)
+	return minf(3.12,effort*clampf(profile_speed/1.51,1.,1.93))
 
 static func hit_slowdown(light_age:float,heavy_age:float,resistant:bool)->float:
 	if resistant:return 1.-.13*Gait.pulse(light_age,.16,.21,.53)-.57*Gait.pulse(heavy_age,.24,.49,1.27)

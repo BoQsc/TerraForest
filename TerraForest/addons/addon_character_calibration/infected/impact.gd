@@ -17,11 +17,24 @@ var _joint_turn := Vector3.ZERO
 var _aim := Vector3.ZERO
 var _sweep := Vector3.ZERO
 var _close_punch := false
+# Keep the residual local pose, never an old skeleton transform. Repeated
+# blows can overlap without replacing the walk, strike or limb injury pose.
+const HANDOFF := .16
+var _carry_turn:=Vector3.ZERO
+var _carry_snap:=Vector3.ZERO
+var _pose_turn:=Vector3.ZERO
+var _pose_snap:=Vector3.ZERO
+var _arms:Dictionary={}
+var _carry_arms:Dictionary={}
 
 func reset() -> void:
 	on_body = false
 	elapsed = 1.
 	count = 0
+	_arms.clear()
+	_carry_arms.clear()
+	_pose_turn=Vector3.ZERO
+	_pose_snap=Vector3.ZERO
 	bone = -1
 	_aim = Vector3.ZERO
 	_sweep = Vector3.ZERO
@@ -51,6 +64,12 @@ func strike(player:CharacterBody3D,aim:Vector3,axe:bool) -> Vector3:
 func begin(body:CharacterBody3D,id:int,where:Vector3,force:Vector3) -> void:
 	on_body = false
 	_close_punch = false
+	_carry_turn=_pose_turn if elapsed<.72 else Vector3.ZERO
+	_carry_snap=_pose_snap if elapsed<.72 else Vector3.ZERO
+	_carry_arms.clear()
+	if elapsed<.72:
+		for joint in _arms:_carry_arms[joint]=_arms[joint]
+	_arms.clear()
 	bone = id
 	point = where
 	impulse = force
@@ -104,12 +123,21 @@ func apply(motion:Gait,dt:float) -> void:
 		head_wave = Gait.pulse(t,.041,.078,.32) if _close_punch else Gait.pulse(t,.095,.125,.43)
 	var rig:Skeleton3D = motion.rig
 	var j:Dictionary = motion.joints
-	_rotate(rig,j.Lumbar,_turn*(.33*body_wave))
-	_rotate(rig,j.Spine,_turn*(.42*body_wave))
-	_rotate(rig,j.Chest,_turn*(.25*body_wave))
-	_rotate(rig,j.Neck,_snap*(.41*head_wave))
-	_rotate(rig,j.Head,_snap*(.59*head_wave))
-	if _arm>=0: _rotate(rig,_arm,_joint_turn*head_wave)
+	var tail:=1.-smoothstep(0.,HANDOFF,t)
+	_pose_turn=(_carry_turn*tail+_turn*body_wave).limit_length(.68)
+	_pose_snap=(_carry_snap*tail+_snap*head_wave).limit_length(.72)
+	_rotate(rig,j.Lumbar,_pose_turn*.33)
+	_rotate(rig,j.Spine,_pose_turn*.42)
+	_rotate(rig,j.Chest,_pose_turn*.25)
+	_rotate(rig,j.Neck,_pose_snap*.41)
+	_rotate(rig,j.Head,_pose_snap*.59)
+	_arms.clear()
+	if tail>0.:
+		for joint in _carry_arms:_arms[joint]=_carry_arms[joint]*tail
+	if _arm>=0:
+		var residual:Vector3=_arms.get(_arm,Vector3.ZERO)
+		_arms[_arm]=(residual+_joint_turn*head_wave).limit_length(.69)
+	for joint in _arms:_rotate(rig,joint,_arms[joint])
 
 static func _rotate(rig:Skeleton3D,id:int,axis:Vector3) -> void:
 	var angle := axis.length()

@@ -1,6 +1,20 @@
 {
   "version": 1,
   "areas": {
+    "zombie_combat": [
+      "addons/characters/runtime/zombie.gd",
+      "addons/characters/runtime/zombie_a.gd",
+      "addons/characters/runtime/zombie_a_rig.gd",
+      "addons/characters/runtime/assets/ZombieA.res",
+      "addons/characters/runtime/zombie_world.gd",
+      "addons/characters/runtime/zombie_style.gd",
+      "addons/characters/runtime/zombie_population.gd",
+      "addons/addon_character_calibration/infected/pressure.gd",
+      "addons/addon_character_calibration/infected/impact.gd",
+      "addons/player_runtime/developer_spawn.gd",
+      "addons/addon_game_session/session_creatures.gd",
+      "tests/zombie_a_world.gd"
+    ],
     "korven_feedback": [
       "addons/addon_clyoan_weapons/weapon_view.gd",
       "addons/addon_clyoan_weapons/timber_heavy.res",
@@ -276,6 +290,23 @@
     ]
   },
   "probes": {
+    "zombie_commitment": {
+      "mode": "headless",
+      "marker": "ZOMBIE_COMMITMENT checks=",
+      "expect": [
+        "PASS tactical recovery cannot authorize attacks on an unreachable elevated player",
+        "PASS light repeated hits cannot permanently cancel zombie retaliation",
+        "PASS hook starts beyond the stationary hand range",
+        "PASS one guarded committed step advances the body",
+        "PASS a small retreat still permits one real hand contact",
+        "PASS a deliberate retreat escapes the committed step",
+        "PASS successive opposing hits blend from the current recoil",
+        "PASS light reactions preserve the running strike and never repeat damage",
+        "PASS developer and ordinary residents share Zombie A and preserve explicit R4",
+        "PASS guest cannot create a resident or reserve a population slot",
+        "PASS replicated Zombie A follows host playback without a second combat actor"
+      ]
+    },
     "clyoan_motion": {
       "mode": "isolated-render",
       "marker": "CLYOAN_MOTION failures=0",
@@ -670,6 +701,30 @@
     }
   },
   "contracts": {
+    "player.zombie_combat": {
+      "priority": "P0",
+      "outcome": "Chase visible players, preserve collision and require real contact. React to damage without letting repeated light hits prevent retaliation.",
+      "areas": ["zombie_combat"],
+      "probes": ["zombie_commitment"]
+    },
+    "developer.zombie_spawn": {
+      "priority": "P1",
+      "outcome": "Spawn the standard Zombie A using the same controller as population residents and keep explicit R4 choices.",
+      "areas": ["zombie_combat"],
+      "probes": ["zombie_commitment"]
+    },
+    "admin.zombie_authority": {
+      "priority": "P1",
+      "outcome": "Only host-authorized creation can consume a developer resident slot. Reject a guest before placing a body.",
+      "areas": ["zombie_combat"],
+      "probes": ["zombie_commitment"]
+    },
+    "multiplayer.zombie_contacts": {
+      "priority": "P0",
+      "outcome": "Only host combat resolves damage. Remote playback follows host pose and identity without running another attack controller.",
+      "areas": ["zombie_combat"],
+      "probes": ["zombie_commitment"]
+    },
     "player.korven_feedback": {
       "priority": "P1",
       "outcome": "Each accepted KORVEN round drives the grip back toward the player with slight delayed lift, a fixed rendered world and a varied Timber Heavy report. Preserve the aim ray, rifle fallback, VORAN, mute, distance and local versus remote ownership.",
