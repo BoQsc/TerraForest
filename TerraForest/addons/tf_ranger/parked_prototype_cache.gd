@@ -2,11 +2,10 @@
 extends RefCounted
 
 const ModelBake = preload("res://addons/tf_runtime/engine/model_bake.gd")
-const PATH := "res://addons/tf_ranger/assets/Vehicle.parked.res"
-const RECEIPT := "res://addons/tf_ranger/assets/Vehicle.parked.bake.json"
+const PATH := "res://addons/tf_ranger/assets/SUV.parked.res"
+const RECEIPT := "res://addons/tf_ranger/assets/SUV.parked.bake.json"
 const RECIPE := [
 	"res://addons/tf_runtime/engine/model_bake.gd",
-	"res://addons/tf_ranger/assets/Vehicle.glb.import",
 	"res://addons/tf_ranger/car.tscn",
 	"res://addons/tf_ranger/car.gd",
 	"res://addons/tf_ranger/car_native.gd",
@@ -14,7 +13,7 @@ const RECIPE := [
 	"res://addons/tf_vehicles/native/vehicle_prototype.hpp",
 	"res://tools/bake_vehicle_prototype.gd",
 ]
-const MODELS := ["res://addons/tf_ranger/assets/Vehicle.glb"]
+const MODELS := ["res://addons/tf_ranger/assets/SUV.scn","res://addons/tf_ranger/assets/paint.res","res://addons/tf_ranger/assets/glass.res"]
 
 static var mesh: Mesh
 static var checked := false

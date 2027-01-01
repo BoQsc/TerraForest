@@ -273,7 +273,7 @@ func run()->void:
 	var boxes:Array=[]
 	for index in attachments.size():
 		var item:Dictionary=attachments[index];var mesh:Mesh
-		if item.model=="storage/wooden_chest/v1":mesh=load("res://addons/structures/prefabs/storage_chest_model.tres")
+		if item.model=="storage/wooden_chest/v1":mesh=load(preload("res://addons/structures/props/world_art.gd").path("storage_chest"))
 		else:mesh=preload("res://addons/exploration/coal_mine.gd").mesh_for(item.model)
 		var parts:Array=mesh.get_meta("collision_parts",[mesh.get_aabb()])
 		for bounds:AABB in parts:

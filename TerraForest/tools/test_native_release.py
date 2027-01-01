@@ -176,12 +176,12 @@ with tempfile.TemporaryDirectory(prefix='release_smoke_',dir=build) as temporary
         shutil.copy2(source/'prefab_library.gd',addon/'prefab_library.gd')
     if args.addon=='structures':
         shutil.copytree(source/'prefabs',addon/'prefabs')
+        shutil.copytree(source/'props',addon/'props')
         shutil.copytree(source/'textures',addon/'textures')
         if test in ('door_content','door_animation'):
             for path in source.glob('*.gd'):
                 shutil.copy2(path,addon/path.name)
             shutil.copytree(source/'objects',addon/'objects')
-            shutil.copytree(source/'door_animation',addon/'door_animation')
             for relative in ['addons/world_runtime/world_persistence.gd','addons/world_runtime/location_capture.gd','addons/volumetric_terrain/mesh_codec.gd','addons/exploration/coal_resource.gd','addons/player_runtime/durability_catalog.gd','addons/presentation/fullscreen_policy.gd']:
                 destination=project/relative;destination.parent.mkdir(parents=True,exist_ok=True)
                 shutil.copy2(ROOT/relative,destination)

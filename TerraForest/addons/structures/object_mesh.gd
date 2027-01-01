@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
 ## Startup-only visual import. One shared Mesh per definition, never per placement.
-const BUILTIN_DOOR := "res://addons/structures/prefabs/door_model.tres"
+static var BUILTIN_DOOR := preload("res://addons/structures/props/world_art.gd").path("door")
 const MAX_FILE_BYTES := 16 * 1024 * 1024
 const MAX_VERTICES := 32768
 const MAX_SURFACES := 8

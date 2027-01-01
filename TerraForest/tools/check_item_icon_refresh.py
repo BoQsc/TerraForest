@@ -22,7 +22,6 @@ def main():
     atlas = ROOT / "addons/player_runtime/art/item_icons.trtex"
     receipt = atlas.with_name("item_icons.bake.json")
     scene = ROOT / "addons/tf_ranger/car.tscn"
-    material_import = ROOT / "addons/tf_ranger/assets/Vehicle_Rebuilt_BaseColor.png.import"
     hashes = lambda: (hashlib.sha256(atlas.read_bytes()).hexdigest(),
                       hashlib.sha256(receipt.read_bytes()).hexdigest())
     runs = []
@@ -62,21 +61,29 @@ def main():
         finally:
             os.utime(scene, ns=(scene_times.st_atime_ns, scene_times.st_mtime_ns))
 
-        original_import = material_import.read_bytes()
-        changed_import = original_import.replace(b"mipmaps/generate=true", b"mipmaps/generate=false")
-        assert changed_import != original_import
-        material_import.write_bytes(changed_import)
+        # Change only a recorded digest. Never edit the binary material.
+        saved = receipt.read_bytes()
+        changed = json.loads(saved)
+        sources = changed["sources"]["vehicle"]["files"]
+        paint = "res://addons/tf_ranger/assets/paint.res"
+        assert sources[paint] == hashlib.sha256((ROOT / paint[6:]).read_bytes()).hexdigest()
+        sources[paint] = "0"*64
+        stale = json.dumps(changed).encode()
+        receipt.write_bytes(stale)
         try:
             assert '["501"]' in run("external_texture_settings", True, 2)
-            passed("transitive texture import settings invalidate only the vehicle")
+            passed("transitive SUV paint changes invalidate only the vehicle")
         finally:
-            assert material_import.read_bytes() == changed_import, "Input edited concurrently"
-            material_import.write_bytes(original_import)
+            assert receipt.read_bytes() == stale, "Receipt edited concurrently"
+            receipt.write_bytes(saved)
 
         original_receipt = receipt.read_bytes()
         receipt.unlink()
         try:
-            assert '["1", "2", "3", "5", "501"]' in run("missing_receipt", True, 2)
+            line = next(row for row in run("missing_receipt", True, 2).splitlines() if row.startswith("ITEM_ICONS stale "))
+            missing = json.loads(line.split("stale ", 1)[1].split(" SHAPE_ICONS", 1)[0])
+            assert {"1", "2", "3", "5", "6", "501", "Wooden table", "Wooden chair", "Wooden shelf",
+                    "Wooden storage chest (E open)", "Wooden door (E open / close)"} <= set(missing)
             passed("missing dependency receipt requests a refresh")
         finally:
             assert not receipt.exists(), "Receipt changed concurrently"

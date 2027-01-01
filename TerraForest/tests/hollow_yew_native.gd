@@ -355,8 +355,9 @@ func inspect_site(game:Host,p:Vector3,rotation:int=0) -> void:
 	verify(game.structures.is_collision_region_ready(bounds),"local collision restores")
 
 func region_check(action:String) -> void:
+	var art:Script=load("res://addons/structures/props/world_art.gd")
 	for id in ["table","storage_chest","shelf"]:
-		if not verify(load("res://addons/structures/prefabs/"+id+"_model.tres") is Mesh,"furnishing mesh "+id):
+		if not verify(load(art.path(id)) is Mesh,"furnishing mesh "+id):
 			return
 	for index in range(1,11):
 		var folder:="res://addons/structures/packs/homestead_%02d/"%index
@@ -471,7 +472,8 @@ func run() -> void:
 		quit(int(not report.failures.is_empty()))
 		return
 	palette()
-	for k in recipe.KEYS:
+	# The two right hinges are aliases. Only bake the 16 authored meshes.
+	for k in recipe.DATA.models:
 		meshes[k]=asset(k)
 	if create and not verify(bake_models(),"standalone mesh catalog"):
 		quit(1)

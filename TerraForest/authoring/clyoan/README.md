@@ -35,7 +35,7 @@ shows the original five in their fitted sizes.
 
 The [source log](../../reports/checks/20261231T081452999738Z/console.log)
 gives the following closed bounds in metres, ordered width × height × depth.
-Use the [existing fit contract](../../docs/BG5_RUNTIME_ASSETS.md) and
+Use the [published mesh checks](../../docs/WORLD_PROP_MIGRATION.md) and
 saved keys for placement tests.
 
 | Model | Source bounds | Integration work |
@@ -45,15 +45,15 @@ saved keys for placement tests.
 | Library Bookcase 04 | 1.456 × 2.250 × 0.486 | Fit the existing 1.2 × 1.8 × 0.4 bay and check each shelf. |
 | Walnut Table 05 | 1.860 × 0.750 × 0.960 | Match the current 0.8 m top and check leg contacts. |
 | Walnut Chair 01B | 0.474 × 0.944 × 0.510 | Verify the front and back at the 0.48 m footprint. |
-| IRONVAULT M-420 | 0.560 × 0.708 × 0.528 | The wooden chest is 1.215 m wide. Resolve separate safe storage versus a compatible chest replacement before migrating contents. |
+| IRONVAULT M-420 | 0.560 × 0.708 × 0.528 | The wooden chest is 1.22 m wide. Keep the safe separate. The [cedar chest](../../addons/structures/props/PROVENANCE.md) retains the wood recipe and storage key. |
 | SUV 06 | 4.677 × 1.879 × 2.112 | The long axis is X. Bind each wheel assembly and the front left door before rebuilding the parked prototype. |
 
 The [Ranger controller](../../addons/tf_ranger/car.gd) looks for individual
 meshes such as `Wheel_Front_Left` and `Door_Front_Left`. SUV 06 animates
 `Roll | Front L` under a steering knuckle and `Door | Front L` as a group.
-Simply renaming a mesh would leave other moving parts in the static body.
-Check the handwheel, entrance, suspension, damage and parked handoff with
-the vehicle adapter before any game switch.
+The offline builder combines the wheel groups and places the driver door,
+its mirror and glazing on the gameplay hinge. The other doors and handwheel
+stay at rest. The game controls steering, suspension, access and damage.
 
 ## Intake
 
@@ -73,7 +73,7 @@ Third-party rights, software, marks and names remain outside the grant.
 The records describe generated design references, AI-assisted authoring
 and procedural materials. No concept images, previews, tools, verifier
 code or third-party software are included. Python and curl were external
-intake tools. No change to existing asset licenses or game credits.
+intake tools. Original licenses remain in force. The credits identify the adapted art.
 
 For an update, verify the release digest and category checksums against
 the upstream tag. Check every model's manifest row and notice before

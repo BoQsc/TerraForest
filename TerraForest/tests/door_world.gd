@@ -11,9 +11,14 @@ func run() -> void:
 	var origin: Vector3=game.player.position+Vector3(0,8,-3)
 	var pose:=Transform3D(Basis.IDENTITY,origin)
 	if "--capture-door-animation" in OS.get_cmdline_user_args():
-		var frame:=MeshInstance3D.new()
-		frame.mesh=preload("res://addons/structures/object_mesh.gd").new().load_visual({"source":"door_frame.glb"},"res://mods/bg5_runtime")
-		game.add_child(frame);frame.transform=pose
+		# Reference jamb stays fixed, exactly as the surrounding wall does.
+		for center: Vector3 in [Vector3(-.055,1.1,0),Vector3(1.055,1.1,0),Vector3(.5,2.25,0)]:
+			var frame := MeshInstance3D.new()
+			var member := BoxMesh.new()
+			member.size = Vector3(1.21,.1,.18) if center.y>2.2 else Vector3(.1,2.2,.18)
+			frame.mesh = member
+			game.add_child(frame)
+			frame.transform = pose.translated_local(center)
 	var id: int=door.insert_instance(game.model_tool.records(pose,door),AABB())
 	check(id>0,"door inserted in normal model collection")
 	door.set_collision_focus(origin)

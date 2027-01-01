@@ -1,5 +1,9 @@
 # Vehicle source and license
 
+This historical record covers the retired vehicle model. The live demo
+uses [SUV 06](../addons/tf_ranger/PROVENANCE.md). The original license
+and bake receipt remain available.
+
 The user supplied and authored the code and Vehicle.glb in
 Godot_Vehicle_Driving_Test_FRESH_HEADLESS_REIMPORT_FIXED.zip, and explicitly
 declared both their own 0BSD work in this chat on 2026-10-03.
@@ -7,7 +11,7 @@ Archive SHA-256: f38fc00ecd7a95ecd43c6beaf70f744f797dd862d656cb0d69822cf682cc82a
 LICENSE.txt records the 0BSD terms. godot-cpp retains its separate MIT notice
 inside the native addon, as with the other TerraForest native dependencies.
 
-`assets/Vehicle.parked.res` is an offline derived version of that same model,
+`assets/Vehicle.parked.res` was an offline derived version of that same model,
 using the existing runtime transforms/materials. It retains **0BSD**, not the
 prospective CC0 default. `assets/Vehicle.parked.bake.json` records source/output
 hashes and the engine version. Original 0BSD code in

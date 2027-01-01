@@ -1,4 +1,10 @@
-# BG5 runtime assets
+# Historical BG5 runtime assets
+
+**Retired on 31 December 2026.** This record describes an earlier revision.
+The art and its conversion tools have been removed. For current instructions
+and verification see [World props and SUV 06](WORLD_PROP_MIGRATION.md).
+
+## Previous implementation
 
 The user-supplied door, chest, chair, table and bookshelf replace the five
 built-in visual meshes at their existing resource paths. Model IDs, recipes,

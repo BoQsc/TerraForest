@@ -48,6 +48,12 @@ class Runtime:
                         "--", "addons", "tests", "demo", "assets", "vehicle_demo", "mods",
                         "project.godot", "export_presets.cfg", "tools", ":(top)TerraForest/*.png").decode().split("\0"))
         names = inputs()
+        if not export and "addons/tf_ranger/assets/SUV.scn" in names:
+            # The parked mesh check verifies every recipe input in a source
+            # project. Mount the indexed builder and both native source hashes.
+            names.extend(["tools/bake_vehicle_prototype.gd", "tools/bake_vehicle_prototype.gd.uid",
+                          "addons/tf_vehicles/native/vehicle_prototype.cpp",
+                          "addons/tf_vehicles/native/vehicle_prototype.hpp"])
         if export:
             for tool in ("ensure_render_bake", "compile_render_bake", "water_release_export", "performance_release_entry"):
                 names.extend([f"tools/{tool}.gd", f"tools/{tool}.gd.uid"])

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: 0BSD
 extends SceneTree
-const MOTION=preload("res://addons/structures/door_animation/bg5_motion.scn")
+const Art = preload("res://addons/structures/props/world_art.gd")
+const MOTION := Art.MOTION
 var checks:=0
 var failures:=0
 var obstacle_regions:Array[AABB]=[]
@@ -35,14 +36,20 @@ func run()->void:
 	check(shared_shape==PhysicsServer3D.body_get_shape(body,0),"closed repeated doors initially share immutable collision geometry")
 	var rig:Node3D=MOTION.instantiate();root.add_child(rig);var player:AnimationPlayer=rig.get_node("AnimationPlayer")
 	check(player.has_animation("Open") and player.has_animation("Close"),"runtime retains authored Open and Close")
-	check(player.get_animation("Open").get_track_count()==3 and player.get_animation("Close").get_track_count()==3,"both authored handle channels and latch are retained in both clips")
-	player.assigned_animation="Open";player.seek(0,true)
-	var front:Transform3D=rig.get_node("HandleFrontPivot").transform
-	var back:Transform3D=rig.get_node("HandleBackPivot").transform
-	var latch:Transform3D=rig.get_node("LatchPivot").transform
-	player.seek(.1,true)
-	check(not rig.get_node("HandleFrontPivot").transform.is_equal_approx(front) and not rig.get_node("HandleBackPivot").transform.is_equal_approx(back),"authored early handle press moves both levers")
-	check(not rig.get_node("LatchPivot").transform.is_equal_approx(latch),"authored latch retracts")
+	var pivots := ["BothLevers","Latch"]
+	for clip: String in ["Open","Close"]:
+		check(player.get_animation(clip).get_track_count()==pivots.size(),"lever and latch tracks in "+clip)
+		player.assigned_animation=clip
+		player.seek(0,true)
+		var start := {}
+		for key in pivots:start[key]=rig.get_node(key).transform
+		var changed := {}
+		for sample in 60:
+			player.seek((sample+1)*player.get_animation(clip).length/60,true)
+			for key in pivots:
+				if not rig.get_node(key).transform.is_equal_approx(start[key]):changed[key]=true
+		check(changed.size()==pivots.size(),"all hardware moves in "+clip)
+		for key in pivots:check(rig.get_node(key).transform.is_equal_approx(start[key]),"hardware returns to rest "+key)
 	check(hinges.animate_toggle(batch,7,AABB()).ok and hinges.is_open(7) and hinges.is_moving(7),"ordinary animation starts without snapping")
 	check(batch.get_instance(7)==closed,"leaf initially retains authored closed hold")
 	hinges.advance(batch,.1)

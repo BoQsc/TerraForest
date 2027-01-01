@@ -3,6 +3,6 @@
   "id": "bg5.door_visual",
   "objects": [],
   "replacements": [
-    {"id":"architecture/wooden_door/v1","visual":{"source":"door_leaf.glb"}}
+    {"id":"architecture/wooden_door/v1","visual":{"source":"builtin:wooden_door"}}
   ]
 }

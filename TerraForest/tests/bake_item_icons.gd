@@ -30,6 +30,9 @@ func run() -> void:
 	for argument:String in OS.get_cmdline_user_args():
 		if argument.begins_with("--icon-items="):selected=Array(argument.trim_prefix("--icon-items=").split(",",false));current_models=true
 	var input_state:=Cache.snapshot();var baked:Array=[]
+	if "--refresh-current" in OS.get_cmdline_user_args():
+		selected=Cache.plan(input_state).ids
+		current_models=true
 	var viewport:=SubViewport.new();viewport.size=Vector2i(512,512);viewport.transparent_bg=true;viewport.own_world_3d=true;viewport.msaa_3d=Viewport.MSAA_4X;root.add_child(viewport)
 	var environment:=WorldEnvironment.new();environment.environment=Environment.new();environment.environment.background_mode=Environment.BG_COLOR;environment.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;environment.environment.ambient_light_color=Color.WHITE;environment.environment.ambient_light_energy=0.7;viewport.add_child(environment)
 	var sun:=DirectionalLight3D.new();sun.rotation_degrees=Vector3(-35,-35,0);sun.light_energy=1.6;viewport.add_child(sun)
@@ -79,9 +82,12 @@ func run() -> void:
 			tool.part(model,Vector3(4,0.2,0.2) if key=="Metal beam" else Vector3(4,0.25,4),Vector3.ZERO,Color("3b5359"))
 		else:
 			var file: String={"Wood framed window":"window","Wooden door (E open / close)":"door","Metal guardrail":"guardrail","Wooden fence":"fence","Doorway":"doorway","Wooden table":"table","Wooden chair":"chair","Wooden shelf":"shelf","Wooden ladder":"ladder","Wooden storage chest (E open)":"storage_chest"}[key]
-			model.add_child(instance(load("res://addons/structures/prefabs/"+file+"_model.tres")))
+			var mesh_path := "res://addons/structures/prefabs/"+file+"_model.tres"
+			if key in Cache.GROUPS.furnishings:
+				mesh_path = preload("res://addons/structures/props/world_art.gd").path(file)
+			model.add_child(instance(load(mesh_path)))
 		if id>0 and id not in [3,5,6,301,302,303,304,305,306,501] and not current_models and not "--icons-only" in OS.get_cmdline_user_args() and (not "--woody-bush-only" in OS.get_cmdline_user_args() or id==212):bake_drop(model,id)
-		if id in [3,5,6,301,302,303,304,305,306] and (not current_models or key in selected):bake_drop(model,id)
+		if id in [3,5,6,301,302,303,304,305,306] and (not current_models or key in selected) and "--icons-only" not in OS.get_cmdline_user_args():bake_drop(model,id)
 		var box:=bounds(model);var center:=box.get_center();var radius:=box.size.length()*0.5
 		if box.size.length_squared()<.000001:push_error("No current icon geometry for "+key);model.free();viewport.free();quit(1);return
 		camera.position=center+Vector3(1.3,0.9,2).normalized()*maxf(4,radius*3);camera.look_at(center);camera.size=maxf(0.1,radius*2.2)

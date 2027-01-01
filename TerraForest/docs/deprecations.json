@@ -62,12 +62,12 @@
     },
     {
       "id": "bg5-door",
-      "status": "deprecated",
+      "status": "retired",
       "since": "2026-12-31",
       "title": "BG5 Wooden door leaf, frame and motion",
       "reason": "Maintainer confirmed this five-master set for replacement. Earlier reference generator unverified.",
-      "replacement": "Clyoan Weathered Door 02 and Walnut Door 03",
-      "remaining": "Keep the frame stationary. Verify the hinge, clearance, hardware, mid-swing saves, overrides and collision before switching.",
+      "replacement": "Clyoan Walnut Door 03 with working levers and latch. Weathered Door 02 remains an authoring option.",
+      "remaining": "No art migration remains. Preserve saved keys and the compatibility checks in WORLD_PROP_MIGRATION.md.",
       "keys": [
         "architecture/wooden_door/v1"
       ],
@@ -86,6 +86,7 @@
         "TerraForest/addons/structures/door_animation/bg5_motion.scn"
       ],
       "evidence": [
+        "TerraForest/docs/WORLD_PROP_MIGRATION.md",
         "TerraForest/authoring/bg5/provenance.json",
         "TerraForest/authoring/bg5/runtime_recipe.json",
         "TerraForest/mods/bg5_runtime/bake.json",
@@ -98,17 +99,19 @@
         "TerraForest/authoring/clyoan/props/Assets/Walnut-Door-03/Walnut-Door-03-Animated.glb",
         "TerraForest/authoring/clyoan/props/Assets/Walnut-Door-03/Walnut-Door-03.glb",
         "TerraForest/authoring/clyoan/props/Assets/Weathered-Door-02/Weathered-Door-02-Animated.glb",
-        "TerraForest/authoring/clyoan/props/Assets/Weathered-Door-02/Weathered-Door-02.glb"
+        "TerraForest/authoring/clyoan/props/Assets/Weathered-Door-02/Weathered-Door-02.glb",
+        "TerraForest/addons/structures/props/door.res",
+        "TerraForest/addons/structures/props/door_motion.scn"
       ]
     },
     {
       "id": "bg5-chest",
-      "status": "deprecated",
+      "status": "retired",
       "since": "2026-12-31",
       "title": "BG5 Wooden storage chest",
       "reason": "Maintainer confirmed this five-master set for replacement. Earlier reference generator unverified.",
-      "replacement": "Clyoan IRONVAULT M-420 safe (storage candidate)",
-      "remaining": "Preserve contents, recipes, material, drops and save identity. Resolve the safe versus wooden chest appearance and footprint before switching.",
+      "replacement": "TerraForest cedar chest (original CC0-1.0)",
+      "remaining": "No art migration remains. Preserve saved keys and the compatibility checks in WORLD_PROP_MIGRATION.md.",
       "keys": [
         "storage/wooden_chest/v1"
       ],
@@ -120,6 +123,7 @@
         "TerraForest/addons/structures/textures/bg5/ff7e65f7def186974ca990ba.png"
       ],
       "evidence": [
+        "TerraForest/docs/WORLD_PROP_MIGRATION.md",
         "TerraForest/authoring/bg5/provenance.json",
         "TerraForest/authoring/bg5/runtime_recipe.json",
         "TerraForest/mods/bg5_runtime/bake.json",
@@ -128,18 +132,18 @@
         "TerraForest/authoring/clyoan/catalog.json"
       ],
       "successors": [
-        "TerraForest/authoring/clyoan/props/Assets/IRONVAULT-M420/IRONVAULT-M420-Animated.glb",
-        "TerraForest/authoring/clyoan/props/Assets/IRONVAULT-M420/IRONVAULT-M420.glb"
+        "TerraForest/addons/structures/props/chest.res",
+        "TerraForest/addons/structures/props/chest_motion.scn"
       ]
     },
     {
       "id": "bg5-shelf",
-      "status": "deprecated",
+      "status": "retired",
       "since": "2026-12-31",
       "title": "BG5 Wooden bookshelf",
       "reason": "Maintainer confirmed this five-master set for replacement. Earlier reference generator unverified.",
       "replacement": "Clyoan Library Bookcase 04",
-      "remaining": "Check front orientation, seven collision boxes, attachment clearances and saved placements.",
+      "remaining": "No art migration remains. Preserve saved keys and the compatibility checks in WORLD_PROP_MIGRATION.md.",
       "keys": [
         "furniture/shelf/v1"
       ],
@@ -152,6 +156,7 @@
         "TerraForest/addons/structures/textures/bg5/eb3ad9b88d72457539907d46.png"
       ],
       "evidence": [
+        "TerraForest/docs/WORLD_PROP_MIGRATION.md",
         "TerraForest/authoring/bg5/provenance.json",
         "TerraForest/authoring/bg5/runtime_recipe.json",
         "TerraForest/mods/bg5_runtime/bake.json",
@@ -160,17 +165,18 @@
         "TerraForest/authoring/clyoan/catalog.json"
       ],
       "successors": [
-        "TerraForest/authoring/clyoan/props/Assets/Library-Bookcase-04/Library-Bookcase-04.glb"
+        "TerraForest/authoring/clyoan/props/Assets/Library-Bookcase-04/Library-Bookcase-04.glb",
+        "TerraForest/addons/structures/props/shelf.res"
       ]
     },
     {
       "id": "bg5-chair",
-      "status": "deprecated",
+      "status": "retired",
       "since": "2026-12-31",
       "title": "BG5 Wooden chair",
       "reason": "Maintainer confirmed this five-master set for replacement. Earlier reference generator unverified.",
       "replacement": "Clyoan Walnut Chair 01B",
-      "remaining": "Check seat and facing, six collision boxes, attachment clearances and saved placements.",
+      "remaining": "No art migration remains. Preserve saved keys and the compatibility checks in WORLD_PROP_MIGRATION.md.",
       "keys": [
         "furniture/chair/v1"
       ],
@@ -182,6 +188,7 @@
         "TerraForest/addons/structures/textures/bg5/eb8806926b83d2cb83f0f3e5.png"
       ],
       "evidence": [
+        "TerraForest/docs/WORLD_PROP_MIGRATION.md",
         "TerraForest/authoring/bg5/provenance.json",
         "TerraForest/authoring/bg5/runtime_recipe.json",
         "TerraForest/mods/bg5_runtime/bake.json",
@@ -190,17 +197,18 @@
         "TerraForest/authoring/clyoan/catalog.json"
       ],
       "successors": [
-        "TerraForest/authoring/clyoan/props/Assets/Walnut-Chair-01B/Walnut-Chair-01B.glb"
+        "TerraForest/authoring/clyoan/props/Assets/Walnut-Chair-01B/Walnut-Chair-01B.glb",
+        "TerraForest/addons/structures/props/chair.res"
       ]
     },
     {
       "id": "bg5-table",
-      "status": "deprecated",
+      "status": "retired",
       "since": "2026-12-31",
       "title": "BG5 Wooden table",
       "reason": "Maintainer confirmed this five-master set for replacement. Earlier reference generator unverified.",
       "replacement": "Clyoan Walnut Table 05",
-      "remaining": "Check tabletop height, five collision boxes, attachment clearances and saved placements.",
+      "remaining": "No art migration remains. Preserve saved keys and the compatibility checks in WORLD_PROP_MIGRATION.md.",
       "keys": [
         "furniture/table/v1"
       ],
@@ -216,6 +224,7 @@
         "TerraForest/addons/structures/textures/bg5/a0081c478539155001a76288_normal.png"
       ],
       "evidence": [
+        "TerraForest/docs/WORLD_PROP_MIGRATION.md",
         "TerraForest/authoring/bg5/provenance.json",
         "TerraForest/authoring/bg5/runtime_recipe.json",
         "TerraForest/mods/bg5_runtime/bake.json",
@@ -224,17 +233,18 @@
         "TerraForest/authoring/clyoan/catalog.json"
       ],
       "successors": [
-        "TerraForest/authoring/clyoan/props/Assets/Walnut-Table-05/Walnut-Table-05.glb"
+        "TerraForest/authoring/clyoan/props/Assets/Walnut-Table-05/Walnut-Table-05.glb",
+        "TerraForest/addons/structures/props/table.res"
       ]
     },
     {
       "id": "ranger-vehicle",
-      "status": "deprecated",
+      "status": "retired",
       "since": "2026-12-31",
       "title": "Ranger vehicle art (driven and parked)",
       "reason": "Maintainer confirmed the supplied expedition vehicle for replacement. Earlier reference generator unverified.",
       "replacement": "Clyoan SUV 06 (static and animated)",
-      "remaining": "Keep the vehicle provider and saves. Bind wheels and doors, align seats, damage and collisions, then verify driving, exit, parked bake and handoff.",
+      "remaining": "No art migration remains. Preserve saved keys and the compatibility checks in WORLD_PROP_MIGRATION.md.",
       "keys": [
         "terraforest.ranger.v1"
       ],
@@ -246,6 +256,7 @@
         "TerraForest/addons/tf_ranger/assets/Vehicle_Rebuilt_Normal.png"
       ],
       "evidence": [
+        "TerraForest/docs/WORLD_PROP_MIGRATION.md",
         "TerraForest/addons/tf_ranger/PROVENANCE.md",
         "TerraForest/addons/tf_ranger/assets/Vehicle.parked.bake.json",
         "TerraForest/addons/tf_ranger/car.gd",
@@ -255,7 +266,9 @@
       ],
       "successors": [
         "TerraForest/authoring/clyoan/vehicles/Vehicles/SUV-06/SUV-06-Animated.glb",
-        "TerraForest/authoring/clyoan/vehicles/Vehicles/SUV-06/SUV-06-Static.glb"
+        "TerraForest/authoring/clyoan/vehicles/Vehicles/SUV-06/SUV-06-Static.glb",
+        "TerraForest/addons/tf_ranger/assets/SUV.scn",
+        "TerraForest/addons/tf_ranger/assets/SUV.parked.res"
       ]
     },
     {

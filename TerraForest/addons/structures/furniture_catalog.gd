@@ -4,7 +4,7 @@ extends RefCounted
 static func register(world: Node3D) -> Array[Dictionary]:
 	var entries: Array[Dictionary]=[]
 	for name in ["table","chair","shelf"]:
-		var mesh: Mesh=load("res://addons/structures/prefabs/"+name+"_model.tres")
+		var mesh: Mesh=load(preload("res://addons/structures/props/world_art.gd").path(name))
 		var collection: Node3D=world.register_model("furniture/"+name+"/v1",mesh)
 		if collection==null: return []
 		if not collection.configure_compound_collision(mesh.get_meta("collision_boxes"),64,256,8,1792,56): return []

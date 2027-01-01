@@ -19,6 +19,8 @@ TERRAIN_CHECKS = {
 }
 
 FAMILIES = {
+    "vehicle_prototype": ("console.log", "engine.log", "result.json", "original_8.png", "compact_8.png", "original_40.png", "compact_40.png", "original_180.png", "compact_180.png"),
+    "world_props": ("console.log", "engine.log", "cost.json", "parked.jpg", "closed.jpg", "moving.jpg", "open.jpg", "lid.jpg"),
     "clyoan_sources": ("console.log", "engine.log", "clyoan.jpg"),
     "zombie_alert": ("console.log", "engine.log"),
     **TERRAIN_CHECKS,
@@ -295,7 +297,7 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None, *, 
         family = Path(script).stem
         if family not in families or script != "res://tests/" + family + ".gd":
             continue
-        if family == "clyoan_sources" and not single_check(command, run["result"], script):
+        if family in {"world_props", "vehicle_prototype", "clyoan_sources"} and not single_check(command, run["result"], script):
             continue
         if family == "zombie_alert" and not (gait_frame_check(command) and single_check(command, run["result"], script)):
             continue

@@ -34,8 +34,8 @@ func _initialize()->void:
     if box.has_point(point):print("COMMON_BUILDING_OVERLAP ",lot.label);failures+=1;break
   # Full support under each prop's mesh footprint, including each chair and chest.
   for item:Dictionary in common.asset.get_model_attachments():
-   var mesh_path:String={"furniture/table/v1":"table_model","furniture/chair/v1":"chair_model","storage/wooden_chest/v1":"storage_chest_model"}.get(item.model,"")
-   var file:String="res://addons/structures/prefabs/"+mesh_path+".tres"
+   var mesh_path:String={"furniture/table/v1":"table","furniture/chair/v1":"chair","storage/wooden_chest/v1":"storage_chest"}.get(item.model,"")
+   var file:String=preload("res://addons/structures/props/world_art.gd").path(mesh_path)
    if not ResourceLoader.exists(file):print("COMMON_MESH_MISSING ",file);failures+=1;continue
    var bounds:AABB=item.transform*(load(file) as Mesh).get_aabb()
    for x in [bounds.position.x,bounds.end.x]:

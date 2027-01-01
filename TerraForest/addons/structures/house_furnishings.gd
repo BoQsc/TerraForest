@@ -44,7 +44,7 @@ func prepare(source:Resource,kind:String)->void:
 			reserved.append(pose*AABB(Vector3(-.3,0,-1.15),Vector3(1.6,2.2,2.3)))
 		elif row.model.begins_with("furniture/") or row.model=="storage/wooden_chest/v1":
 			var name:String=row.model.split("/")[1]
-			var path:="res://addons/structures/prefabs/"+("storage_chest" if name=="wooden_chest" else name)+"_model.tres"
+			var path:=preload("res://addons/structures/props/world_art.gd").path("storage_chest" if name=="wooden_chest" else name)
 			var mesh:Mesh=load(path)
 			for box:AABB in mesh.get_meta("collision_boxes",[mesh.get_aabb()]):occupied.append(pose*box)
 	# Existing stair and spawn corridors are never furnishing sites.

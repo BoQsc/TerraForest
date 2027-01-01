@@ -7,7 +7,7 @@ code. This is the first object capability, not a general scripted-object engine.
 Start with [the built-in definition](../addons/structures/objects/wooden_door.object.json)
 and [the example pack](../mods/example_doors/example.objects.json). The example
 reuses the current built-in mesh at 0.8 width, with a right hinge and a different
-recipe. The built-in visual now uses the supplied [BG5 runtime art](BG5_RUNTIME_ASSETS.md).
+recipe. The built-in visual now uses the [Walnut Door 03](WORLD_PROP_MIGRATION.md).
 
 ## Enable the example
 
@@ -89,16 +89,15 @@ a unique stable ID such as `my_pack/doors/front/v1`. Its definition contains:
 | `recipe`, `salvage` | Integer quantities keyed by brick, wood, concrete or metal. Salvage cannot exceed construction inputs. |
 | `durability.health`, `durability.material` | Maximum health and damage class: wood, stone or other. |
 
-Normal E interaction plays the supplied BG5 master's 1.15-second Open/Close
-timing. The built-in visual also plays its authored front handle, back handle
-and latch channels. The original 105-degree leaf timing is retargeted to each
-definition's configured angle (90 degrees for the existing wooden door), keeping
-the exact established open and closed placements. Idle doors remain batched;
-only moving built-in doors instantiate the compact hardware rig. Collision
-follows the moving leaf without rebuilding its body. Actors, vehicles and
-ragdolls entering the swing pause it; the operating player's overlap policy is
-unchanged. Repeated E during a clip does not restart it. Motion pauses with the
-world and is limited to 32 active doors per type.
+Normal E interaction retains the 1.15-second Open and Close curves. The
+Walnut Door rig moves both levers and the latch. Native hinge timing maps to
+each definition's configured angle (90 degrees for the existing wooden door).
+Saved poses and endpoints stay exact. Only moving built-in doors instantiate
+the compact hardware rig. Idle leaves stay batched. Collision follows the
+moving leaf on the same body. Actors, vehicles and ragdolls entering the swing
+pause it. The operator's overlap policy stays unchanged. Repeated E during
+a clip does not restart it. Motion pauses with the world. Up to 32 doors
+of each type can move at once.
 
 Loose GLB replacements keep their own consolidated visual and receive the same
 hinge timing; arbitrary animation tracks from loose packs are not imported.
@@ -151,12 +150,12 @@ not a claim that every maximum-sized pack meets world performance targets.
 Texture decoding precedes the decoded-size check; this is not an asset sandbox.
 
 The second-door example shares the current built-in visual. The separate
-`mods/bg5_runtime/door.objects.json` demonstrates the supplied runtime leaf as a
-loose GLB replacement. Tests also retain the disposable box importer fixture.
+`mods/bg5_runtime/door.objects.json` preserves the former manifest ID
+and resolves the built-in leaf. Tests also retain the disposable box importer fixture.
 Future supplied replacements still need provenance intake and alignment review.
 See [CONTRIBUTING](../CONTRIBUTING.md), the definition
 [provenance](../addons/structures/objects/PROVENANCE.md), and
-[BG5 provenance](../authoring/bg5/provenance.json).
+[world art provenance](../addons/structures/props/PROVENANCE.md).
 
 ## Verification
 

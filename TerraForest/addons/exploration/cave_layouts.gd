@@ -95,7 +95,7 @@ static func prefab(layout:Dictionary)->Resource:
 	if layout.id=="coal_mine":attachments.append_array(preload("res://addons/exploration/coal_mine.gd").attachments())
 	if not asset.configure_model_attachments(attachments):return null
 	var envelope:=AABB();var has_envelope:=false
-	var crate_mesh:Mesh=load("res://addons/structures/prefabs/storage_chest_model.tres")
+	var crate_mesh:Mesh=load(preload("res://addons/structures/props/world_art.gd").path("storage_chest"))
 	for attachment:Dictionary in attachments:
 		var mesh:Mesh=crate_mesh if attachment.model=="storage/wooden_chest/v1" else preload("res://addons/exploration/coal_mine.gd").mesh_for(attachment.model)
 		if mesh==null:return null

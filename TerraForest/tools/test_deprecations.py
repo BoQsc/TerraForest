@@ -87,13 +87,26 @@ class RegisterTests(unittest.TestCase):
                 expected.add(motion["output"].replace("res://", "TerraForest/"))
             self.assertFalse(expected.difference(entry["paths"]))
 
+    def test_retired_world_art_is_absent(self):
+        for name in ("bg5-door", "bg5-table", "bg5-chair", "bg5-shelf", "bg5-chest", "ranger-vehicle"):
+            entry = self.by_id[name]
+            self.assertEqual(entry["status"], "retired")
+            for path in entry["paths"]:
+                for suffix in ("", ".import"):
+                    self.assertFalse((registry.ROOT / (path + suffix)).exists(), path + suffix)
+        self.assertEqual(read("mods/bg5_runtime/door.objects.json")["replacements"][0]["visual"],
+                         {"source": "builtin:wooden_door"})
+
     def test_clyoan_migrations(self):
         catalog = read("authoring/clyoan/catalog.json")
         sources = {"TerraForest/" + m["path"] for p in catalog["packages"]
                    if p["folder"] in ("vehicles", "props") for m in p["models"]}
         linked = {path for e in self.entries if e["id"].startswith("bg5-") or e["id"] == "ranger-vehicle"
                   for path in e["successors"]}
-        self.assertEqual(sources, linked)
+        separate = {path for path in sources if "/IRONVAULT-M420/" in path}
+        self.assertEqual(len(separate), 2)
+        self.assertEqual(sources - separate, {p for p in linked if "/authoring/clyoan/" in p})
+        self.assertIn("TerraForest/addons/structures/props/chest.res", self.by_id["bg5-chest"]["successors"])
 
 
 if __name__ == "__main__":

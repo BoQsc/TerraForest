@@ -53,11 +53,15 @@ func run()->void:
 	inventory=Catalog.create_inventory()
 	inventory.register_item(9001,19)
 	check(pickups.prepare(preload("res://addons/world_runtime/world_persistence.gd").new(),inventory),"native pickup batches")
+	# Run the independent support and pickup checks even when a held-item
+	# calibration is stale. Keep both sets of failures in the final count.
+	if output.is_empty() and not failures:
+		await tabletops(null)
+		print("TABLETOPS failures=",failures)
 	audit()
 	if not output.is_empty() and not failures:
 		await sheet(true)
 		await sheet(false)
-	elif not failures:await tabletops(null)
 	viewport.free()
 	await process_frame
 	print("ITEM_PRESENTATION failures=",failures)
@@ -210,7 +214,7 @@ func tabletops(sheet_image:Image)->void:
 		renderer.show()
 	var meshes:=[load("res://addons/structures/packs/homestead_01/models/counter.tres"),
 		load("res://addons/structures/packs/homestead_06/models/writing_desk.tres"),
-		load("res://addons/structures/prefabs/table_model.tres")]
+		load(preload("res://addons/structures/props/world_art.gd").path("table"))]
 	var keys:=["packs/homestead_01/counter/v1","packs/homestead_06/writing_desk/v1","furniture/table/v1"]
 	var ledge:=PackedFloat32Array([.9,.8025,.8])
 	for k in 3:

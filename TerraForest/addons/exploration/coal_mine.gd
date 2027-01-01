@@ -65,7 +65,7 @@ static func add_rail(result:Array,part:String,position:Vector3,yaw:float)->void:
 	result.append({"model":Rails.key(part),"transform":Transform3D(Basis(Vector3.UP,yaw),position)})
 static func mesh_for(key:String)->Mesh:
 	if key==preload("res://addons/exploration/coal_resource.gd").KEY:return preload("res://addons/exploration/coal_resource.gd").mesh()
-	if key=="architecture/wooden_door/v1":return load("res://addons/structures/prefabs/door_model.tres")
+	if key=="architecture/wooden_door/v1":return load(preload("res://addons/structures/props/world_art.gd").path("door"))
 	for part:String in Rails.PARTS:
 		if key==Rails.key(part):return Rails.mesh(part)
 	return null

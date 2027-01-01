@@ -56,26 +56,23 @@ and remain valid for saves and gameplay.
 
 The maintainer confirmed the five [BG5 masters](../authoring/bg5/provenance.json)
 and [Ranger vehicle art](../addons/tf_ranger/PROVENANCE.md) as the set to
-replace. Their current derivatives remain in use. The [Clyoan source library](../authoring/clyoan/README.md)
-provides candidates. The earlier reference generator remains unverified.
+replace. The [in-game migration](WORLD_PROP_MIGRATION.md) uses the
+[pinned Clyoan source library](../authoring/clyoan/README.md) and an
+original cedar chest. The earlier reference generator remains unverified.
 
-| Current art | Evidence in the source GLB | Clyoan candidate |
+| Retired art | Evidence in the source GLB | Shipping replacement |
 | --- | --- | --- |
-| BG5 door | Analytic reconstruction of `Door-To-Remake-V3.glb`, including a projected wood patch | Weathered Door 02 and Walnut Door 03 |
-| Chest | Measured silhouette and newly constructed parts | IRONVAULT M-420 safe, pending a storage design decision |
+| BG5 door | Analytic reconstruction of `Door-To-Remake-V3.glb`, including a projected wood patch | Walnut Door 03 |
+| Chest | Measured silhouette and newly constructed parts | Original [cedar chest](../addons/structures/props/PROVENANCE.md) with a hinged lid |
 | Bookshelf | Reference hash, new geometry, UVs and images | Library Bookcase 04 |
 | Table | Measured surface fit, new topology and maps | Walnut Table 05 |
 | Chair | `WoodenChair.glb` reference and hand-specified topology | Walnut Chair 01B |
 | Ranger vehicle | Rebuilt geometry referencing `DragonRing_P3D_1024_00024_(1).glb` | SUV 06 |
 
-The BG5 scope includes all five game prefabs, their twenty maps, the
-six portable GLBs and the door motion. The frame is a separate portable
-asset. Keep the existing doorway, hinge behavior and persistent identities.
-Check the [geometry and motion contract](BG5_RUNTIME_ASSETS.md) and
-[vehicle bindings](../addons/tf_ranger/car.gd) before switching. Verify
-static and moving states, collision, saves, overrides, old and new worlds,
-visuals and [matched system cost](FRAME_HEADROOM.md#comparing-system-cost).
-Avoid mapping a wooden recipe, salvage or durability silently to a steel safe.
+The [previous implementation](BG5_RUNTIME_ASSETS.md) is archived as evidence.
+The game uses the same doorway, hinge behavior and persistent identities.
+The door frame is supplied by the wall. Weathered Door 02 remains an
+authoring option. The safe remains an independent authoring asset. Wooden chests keep their original identity, contents, footprint and wood recipes.
 
 The [PX9 notes](../addons/characters/runtime/px9/reference/Weapon_Original_SOURCE_NOTES.txt)
 identify a TRELLIS.2 reference. The [Astra package](../addons/characters/runtime/px9/PROVENANCE.json)

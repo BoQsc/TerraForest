@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: 0BSD
 extends Node
-## Native motion/collision; compact authored BG5 hardware rigs only while moving.
+## Native motion/collision; compact authored door hardware rigs only while moving.
 const LEGACY_KEY := "architecture/wooden_door/v1"
-const MOTION:PackedScene=preload("res://addons/structures/door_animation/bg5_motion.scn")
+const MOTION := preload("res://addons/structures/props/world_art.gd").MOTION
 signal motion_changed(entry:Dictionary,ids:PackedInt64Array)
 # Separate starts from per-frame collision transitions and late-join restore.
 signal swing_started(point:Vector3,opening:bool)
@@ -225,7 +225,7 @@ func _sync_visuals(entry:Dictionary)->void:
 		if not entry.state.is_moving(identity) or entry.collection.get_instance(identity).size()!=12:
 			entry.collection.set_instance_visual_hidden(identity,false)
 			entry.visuals[identity].hide();entry.visuals[identity].queue_free();entry.visuals.erase(identity)
-	# A loose replacement owns its visual. Never substitute BG5 hardware over it.
+	# A loose replacement owns its visual. Never substitute door hardware over it.
 	if entry.definition.visual.source!="builtin:wooden_door":return
 	for identity:int in entry.state.moving_ids():
 		var values:PackedFloat32Array=entry.collection.get_instance(identity)

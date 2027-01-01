@@ -45,7 +45,9 @@ def fixture(key):
                      "volumetric_terrain/runtime_assets.gd","volumetric_terrain/terrain.gdshader",
                      "addon_places/next/hollow_yew/site.tres","addon_places/next/hollow_yew/props.res"):
             dependency("addons/"+name)
-        for spec in ("structures/prefabs/*.tres","structures/mansion/*.tres","structures/grand_buildings/*.tres",
+        dependency("addons/structures/props/world_art.gd")
+        for spec in ("structures/props/*.res","structures/props/*.scn",
+                     "structures/prefabs/*.tres","structures/mansion/*.tres","structures/grand_buildings/*.tres",
                      "structures/packs/*/pack.json","structures/packs/*/models/*.tres",
                      "volumetric_terrain/terrain_textures/*_albedo.trtex"):
             for path in sorted((ROOT/"addons").glob(spec)):

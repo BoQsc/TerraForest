@@ -50,7 +50,7 @@ func prepare_authoring(owner:Node,report:Callable=Callable())->bool:
 	var paths:Array[String]=[]
 	for row:Dictionary in packs.objects.values():paths.append(row.directory+"/models/"+row.id+".tres")
 	for name:String in ["table","chair","shelf","storage_chest"]:
-		paths.append("res://addons/structures/prefabs/"+name+"_model.tres")
+		paths.append(preload("res://addons/structures/props/world_art.gd").path(name))
 	authoring_prepared=await _prepare_ordered(owner,paths,report)
 	if authoring_prepared:authoring_count=paths.size()
 	return authoring_prepared

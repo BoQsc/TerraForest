@@ -28,7 +28,7 @@ generator field and an asset's file hash are not license grants.
 | GAP-002 | Inherited character base and derivatives | CC0 stated for original/derivative work; inherited-source scope retained | Verify the original asset chain rather than treating the derivative notice as universal proof. |
 | GAP-003 | Former Human R11 viewer comparison sample | Removed from current source on 2026-12-12 at the maintainer's request. No grant established. | Historical files F01305, F01306 and F01308 are retired. Check older archives separately before redistribution. |
 | LEG-001 | Original woodland sample assets | Existing 0BSD declaration | Keep 0BSD; any additional CC0 dedication requires the relevant rights and an explicit scoped declaration. |
-| LEG-002 | Supplied vehicle model and offline parked-mesh derivative | Existing 0BSD author declaration | Keep its current grant; derived-model receipt/provenance identify source hashes; code follows the code default. |
+| LEG-002 | Retired vehicle model and offline parked mesh | Existing 0BSD author declaration | Preserve the original license and source hashes. |
 | LEG-003 | Original Zombie Lab source code | Existing CC0 dedication | Preserve CC0 source and file-specific notices; no blanket rewrite to the new code default. |
 | GAP-004 | Optional image-generated grass detail textures | Prompt/tool provenance retained; CC0 scope not established separately | Review output/reference rights and declaration scope before claiming CC0 coverage. |
 | INF-001 | Build/authoring tools and linked runtimes | External software plus unreviewed output/runtime coverage | Audit actual shipped artifacts and their notices; toolchain pins alone do not certify output licensing. |
@@ -104,9 +104,10 @@ referenced local evidence/scopes, documentation links and unchanged credits
 freshness. No dependencies, license grants, assets, binaries or runtime behavior
 are changed by it.
 
-The P05 Ranger path migration keeps LEG-002's original grant and asset bytes.
-Current assets/provenance are under `addons/tf_ranger`; the demo comparison host
-and original provenance remain. Native vehicle notices move with `tf_vehicles`.
+The former Ranger model and its derivatives have been removed. The demo
+comparison host and original provenance remain. Native notices stay with
+`tf_vehicles`. [The replacement SUV and furnishings](../addons/structures/props/PROVENANCE.md)
+use CC0-1.0.
 
 The shared-runtime extraction retains the same pinned MIT bindings and notice.
 Eight native artifact families now include `tf_runtime`; its `engine/` sources

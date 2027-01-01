@@ -30,6 +30,7 @@ func pixels(first:Image,second:Image)->Dictionary:
 	return {"mean_channel_error":total/before.size(),"changed_pixels_over_3":changed,"pixels":before.size()/3}
 func run()->void:
 	for argument:String in OS.get_cmdline_user_args():
+		if argument.begins_with("--check-evidence-dir="):output=argument.trim_prefix("--check-evidence-dir=")
 		if argument.begins_with("--view-output="):output=argument.trim_prefix("--view-output=")
 	DirAccess.make_dir_recursive_absolute(output)
 	GDExtensionManager.load_extension("res://addons/tf_vehicles/vehicle_runtime.gdextension")
@@ -102,9 +103,10 @@ func run()->void:
 	parts=[]
 	for node:MeshInstance3D in body.find_children("*","MeshInstance3D",true,false):
 		if node.mesh!=null and node.is_visible_in_tree():parts.append({"mesh":node.mesh,"transform":body.global_transform.affine_inverse()*node.global_transform,"material":node.material_override})
-	baked=baker.bake(parts);body.free()
+	# The synthetic native-only fixture has no authoring tools.
+	baked=load("res://tools/bake_vehicle_prototype.gd").assemble(parts);body.free()
 	var stats:Dictionary=baked.duplicate();stats.erase("parts");print("ACTUAL_PROTOTYPE ",JSON.stringify(stats))
-	check(baked.ok and baked.parts.size()==1,"actual Ranger consolidates from 32 parts to one shared-material mesh")
+	check(baked.ok and baked.parts.size()==1,"vehicle panels consolidate and glazing remains separate within one parked mesh")
 	if not baked.ok:finish({"bake":stats});return
 	var published:Array=load("res://addons/tf_ranger/parked_prototype_cache.gd").parts(parts)
 	check(published.size()==1,"rendered comparison uses the production cached binary rather than a fresh test bake")

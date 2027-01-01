@@ -14,5 +14,5 @@ func _initialize() -> void:
 	var metal:=StandardMaterial3D.new();metal.albedo_color=Color("565b60");metal.metallic=0.8;metal.roughness=0.4
 	surface.set_material(metal);surface.commit(mesh)
 	mesh.resource_name="Hinged wooden door"
-	var error:=ResourceSaver.save(mesh,"res://addons/structures/prefabs/door_model.tres")
+	var error:=ResourceSaver.save(mesh,"res://authoring/procedural/door.tres")
 	print("DOOR_BAKE result=",error);quit(0 if error==OK else 1)

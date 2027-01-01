@@ -30,7 +30,7 @@ func _initialize() -> void:
 	wood.set_material(timber)
 	var metal:=StandardMaterial3D.new();metal.albedo_color=Color("393d3b");metal.metallic=0.65;metal.roughness=0.7;iron.set_material(metal)
 	var mesh:=wood.commit();iron.commit(mesh);mesh.resource_name="Wooden storage chest"
-	var result:=ResourceSaver.save(mesh,"res://addons/structures/prefabs/storage_chest_model.tres")
+	var result:=ResourceSaver.save(mesh,"res://authoring/procedural/storage_chest.tres")
 	print("BAKED storage chest triangles=",count*12," result=",result)
 	quit(0 if result==OK else 1)
 func box(surface: SurfaceTool,center: Vector3,size: Vector3) -> void:

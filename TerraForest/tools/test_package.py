@@ -63,7 +63,21 @@ class PackageTests(unittest.TestCase):
     def test_vehicle_asset_provenance_included(self):
         files,_=package.addon_entries('vehicle_runtime')
         names={p.relative_to(package.ROOT).as_posix() for p in files}
-        self.assertTrue({'vehicle_demo/LICENSE.txt','vehicle_demo/PROVENANCE.md','addons/tf_ranger/assets/Vehicle.glb'}<=names)
+        self.assertTrue({'vehicle_demo/LICENSE.txt', 'vehicle_demo/PROVENANCE.md',
+                         'addons/tf_ranger/assets/SUV.scn', 'addons/tf_ranger/assets/SUV.parked.res',
+                         'addons/tf_ranger/assets/SUV.parked.bake.json',
+                         'addons/tf_ranger/assets/paint.res', 'addons/tf_ranger/assets/glass.res',
+                         'addons/structures/props/PROVENANCE.md'} <= names)
+
+    def test_world_prop_assets_included(self):
+        files, _ = package.addon_entries('structures')
+        names = {p.relative_to(package.ROOT).as_posix() for p in files}
+        root = 'addons/structures/props/'
+        manifest = json.loads((package.ROOT / root / 'manifest.json').read_bytes())
+        required = {path[6:] for path in manifest['outputs'] if path.startswith('res://' + root)}
+        self.assertEqual(len(required), 9)
+        self.assertFalse(required - names)
+
     def test_character_runtime_bundle_and_player_dependency(self):
         files, metadata=package.addon_entries('player_runtime')
         names={p.relative_to(package.ROOT).as_posix() for p in files}

@@ -1,6 +1,34 @@
 {
   "version": 1,
   "areas": {
+    "world_furnishings": [
+      "addons/structures/props/*",
+      "addons/structures/furniture_catalog.gd",
+      "addons/structures/storage_catalog.gd",
+      "addons/structures/house_furnishings.gd",
+      "addons/structures/object_mesh.gd",
+      "addons/structures/door_interaction.gd",
+      "addons/structures/door_catalog.gd",
+      "addons/exploration/cave_layouts.gd",
+      "addons/exploration/coal_mine.gd",
+      "addons/addon_places/tools/contact_audit.gd",
+      "addons/world_runtime/startup_resources.gd",
+      "tests/bake_world_props.gd",
+      "tests/coal_mine.gd",
+      "tests/neighborhood_common_fit.gd",
+      "tests/item_presentation.gd",
+      "tests/door_world.gd"
+    ],
+    "vehicle_art": [
+      "addons/tf_ranger/car*.gd",
+      "addons/tf_ranger/car.tscn",
+      "addons/tf_ranger/parked_prototype_cache.gd",
+      "addons/tf_ranger/ranger_adapter.gd",
+      "addons/tf_ranger/assets/*",
+      "addons/tf_ranger/module.json",
+      "tools/bake_vehicle_prototype.gd",
+      "tests/bake_parked_suv.gd"
+    ],
     "survivor_actions": [
       "addons/addon_character_calibration/anatomy/*.gd",
       "addons/player_runtime/native/survivor_arms.cpp",
@@ -124,6 +152,116 @@
     ]
   },
   "probes": {
+    "world_props": {
+      "mode": "isolated-render",
+      "marker": "WORLD_PROPS failures=0",
+      "expect": [
+        "COST ",
+        "SETUP "
+      ]
+    },
+    "door_animation": {
+      "mode": "headless",
+      "marker": "DOOR_ANIMATION checks=",
+      "expect": [
+        "PASS restore retains authored playback time",
+        "PASS an actor entering the swing pauses motion without penetration",
+        "PASS authored Close returns to byte-exact original placement"
+      ],
+      "min_assertions": 38
+    },
+    "door_content": {
+      "mode": "headless",
+      "marker": "DOOR_CONTENT checks=",
+      "expect": [
+        "PASS same placement IDs do not alias hinge state",
+        "PASS right hinge rotates around authored pivot"
+      ]
+    },
+    "storage_prefab": {
+      "mode": "headless",
+      "marker": "STORAGE_PREFAB checks=",
+      "expect": [
+        "PASS repeated furnished buildings create empty independent chests without copying contents",
+        "PASS combined block and furniture snapshot round trip",
+        "PASS exhausted collection identity rejects all stores"
+      ],
+      "min_assertions": 32
+    },
+    "backpack_storage": {
+      "mode": "headless",
+      "marker": "BACKPACK_STORAGE checks=",
+      "expect": [
+        "PASS legacy container with high slot reopens",
+        "PASS rejected hidden-cell drop preserves both stores"
+      ]
+    },
+    "container_drag": {
+      "mode": "headless",
+      "marker": "CONTAINER_DRAG ",
+      "expect": [
+        "PASS reorder within chest",
+        "PASS stale container revision rejects drag"
+      ]
+    },
+    "container_lock_gameplay": {
+      "mode": "headless",
+      "marker": "CONTAINER_LOCK_GAMEPLAY ",
+      "expect": [
+        "PASS next E opens newly forced chest",
+        "PASS continued swings cannot destroy a now-unlocked stocked chest"
+      ]
+    },
+    "coop_containers": {
+      "mode": "headless",
+      "marker": "COOP_CONTAINERS assertions=",
+      "expect": [
+        "PASS stale competing viewer is rejected without duplicating inventory",
+        "PASS expired viewer lease closes through the same bounded capability lifecycle"
+      ]
+    },
+    "vehicle_exit_facing": {
+      "mode": "headless",
+      "marker": "VEHICLE_EXIT_FACING checks=",
+      "expect": [
+        "PASS denied exit preserves facing",
+        "PASS on-foot pose codec retains exit heading"
+      ],
+      "min_assertions": 65
+    },
+    "vehicle_disabled_braking": {
+      "mode": "headless",
+      "marker": "VEHICLE_DISABLED_BRAKING checks=",
+      "expect": [
+        "PASS disabled controls ignore throttle/steering/boost/handbrake keys",
+        "PASS enabled throttle drives again after braking"
+      ],
+      "min_assertions": 24
+    },
+    "vehicle_storage": {
+      "mode": "headless",
+      "marker": "PASS compound archive preserves vehicle section",
+      "expect": [
+        "PASS unknown schema rejected",
+        "PASS compound checksum detects changed vehicle bytes"
+      ]
+    },
+    "vehicle_prototype": {
+      "mode": "isolated-render",
+      "marker": "VEHICLE_PROTOTYPE checks=",
+      "expect": [
+        "PASS full-detail rendered pixels retain original appearance",
+        "PASS custom shader semantics are never silently baked"
+      ],
+      "min_assertions": 20
+    },
+    "vehicle_damage": {
+      "mode": "headless",
+      "marker": "DAMAGE_PARITY ",
+      "expect": [
+        "DAMAGE_PARITY { \"passed\": true,"
+      ]
+    },
     "player_action_hover": {
       "mode": "isolated-render",
       "marker": "PLAYER_ACTION_HOVER checks=",
@@ -266,6 +404,54 @@
     }
   },
   "contracts": {
+    "player.world_props": {
+      "priority": "P1",
+      "outcome": "Open, block and restore a moving door. Keep separate content overrides, furniture openings, accessible storage and a single visible model.",
+      "areas": [
+        "world_furnishings"
+      ],
+      "probes": [
+        "door_animation",
+        "door_content",
+        "world_props"
+      ]
+    },
+    "developer.furnishings": {
+      "priority": "P1",
+      "outcome": "Place and rotate furnished buildings with independent chests, reject blocked placements, then restore the combined snapshot.",
+      "areas": [
+        "world_furnishings"
+      ],
+      "probes": [
+        "storage_prefab"
+      ]
+    },
+    "multiplayer.chest": {
+      "priority": "P0",
+      "outcome": "Share chest changes only with authorized viewers. Reject stale actions, lost reach and expired access.",
+      "areas": [
+        "storage",
+        "world_furnishings"
+      ],
+      "probes": [
+        "coop_containers"
+      ]
+    },
+    "player.vehicle_art": {
+      "priority": "P1",
+      "outcome": "Keep the vehicle save ID, steering and braking, damage, parked appearance, driving controls and player heading on safe or denied exits.",
+      "areas": [
+        "vehicle_art"
+      ],
+      "probes": [
+        "vehicle_storage",
+        "vehicle_exit_facing",
+        "vehicle_disabled_braking",
+        "vehicle_damage",
+        "vehicle_prototype",
+        "world_props"
+      ]
+    },
     "player.flight": {
       "priority": "P0",
       "outcome": "Hold tilde, release on Fly, climb, cancel and land without changing inventory or belt. Preserve flight across Survivor and Original switches.",
@@ -454,7 +640,7 @@
       "priority": "P1",
       "outcome": "Open a container, transfer and split stacks exactly once, honor locks and close it without opening another menu.",
       "areas": ["storage"],
-      "probes": [],
+      "probes": ["backpack_storage", "container_drag", "container_lock_gameplay"],
       "review": {
         "drivers": ["backpack_storage", "container_drag", "container_lock_gameplay", "coop_containers"],
         "reason": "Recheck the current gestures, lock rules and shared inventory after reconnect.",

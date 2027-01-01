@@ -1,13 +1,13 @@
 [gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://addons/tf_ranger/car_native.gd" id="1_car"]
-[ext_resource type="PackedScene" path="res://addons/tf_ranger/assets/Vehicle.glb" id="2_model"]
+[ext_resource type="PackedScene" path="res://addons/tf_ranger/assets/SUV.scn" id="2_model"]
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_chassis"]
 friction = 0.78
 bounce = 0.055
 
 [sub_resource type="BoxShape3D" id="BoxShape_chassis"]
-size = Vector3(1.82, 0.95, 3.55)
+size = Vector3(1.91, 1.12, 4.48)
 
 [node name="Car" type="RigidBody3D"]
 physics_material_override = SubResource("PhysicsMaterial_chassis")
@@ -23,7 +23,7 @@ center_of_mass = Vector3(0, -0.22, -0.04)
 script = ExtResource("1_car")
 
 [node name="ChassisCollision" type="CollisionShape3D" parent="."]
-position = Vector3(0, 0.34, -0.02)
+position = Vector3(0, 0.425, -0.035)
 shape = SubResource("BoxShape_chassis")
 
 [node name="VehicleVisual" type="Node3D" parent="."]
@@ -37,10 +37,9 @@ visible = false
 [node name="RuntimeBody" type="Node3D" parent="VehicleVisual"]
 
 [node name="DriverDoorHinge" type="Node3D" parent="VehicleVisual"]
-position = Vector3(0.193269231, 0.024807692, -0.175769231)
+position = Vector3(0.181057, -0.058212, -0.198657)
 
 [node name="DriverDoorVisual" type="MeshInstance3D" parent="VehicleVisual/DriverDoorHinge"]
-position = Vector3(-0.013269231, 0, 0)
 
 [node name="FrontLeft" type="Node3D" parent="."]
 position = Vector3(0.8438, 0.05, 1.4279)

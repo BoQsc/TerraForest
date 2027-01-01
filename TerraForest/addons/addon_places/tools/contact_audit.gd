@@ -87,7 +87,7 @@ func probe(label:String,asset:Resource,origin:Vector3i,rotation:int,loose_models
 	for attachment:Dictionary in asset.model_attachments:
 		var key:String=attachment.model
 		if models.has(key):continue
-		var mesh:Mesh=load("res://addons/structures/prefabs/storage_chest_model.tres") if key=="storage/wooden_chest/v1" else Coal.mesh_for(key)
+		var mesh:Mesh=load(preload("res://addons/structures/props/world_art.gd").path("storage_chest")) if key=="storage/wooden_chest/v1" else Coal.mesh_for(key)
 		var batch:Node3D=ClassDB.instantiate("NativeStaticBatch")
 		if not tree.check(batch.configure_asset(key,mesh),"ground model catalogue "+key):
 			batch.free()

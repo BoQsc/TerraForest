@@ -1,0 +1,29 @@
+{
+  "bake": {
+    "bake_us": 3112,
+    "baked_lods": 25,
+    "glass_surfaces": 2,
+    "ok": true,
+    "payload_bytes": 3834072,
+    "read_us": 848,
+    "source_lods": 26,
+    "source_parts": 15,
+    "upload_us": 737
+  },
+  "engine": "4.7.2-stable (steam)",
+  "output_sha256": "c780681ff2d371cf0f7d266de4ccf7582f15e240543403c2680153c6ac17191b",
+  "provenance": "SUV 06 by Clyoan v2026.12.26 (CC0-1.0). See addons/structures/props/PROVENANCE.md.",
+  "schema": 1,
+  "sources": {
+    "res://addons/tf_ranger/assets/SUV.scn": "05d160b3122185dae28c0399f46cc31e1af2547687012956172b231ce63ce73c",
+    "res://addons/tf_ranger/assets/glass.res": "c09be917e076d13192c990520440d4f38ce273a6a5b3c5912ba184792ca4ab15",
+    "res://addons/tf_ranger/assets/paint.res": "9ce6d98fdaf4fbf7cf14a6435126a61ae20311ce9fbe2eb0e15cd81e3f49dc6d",
+    "res://addons/tf_ranger/car.gd": "2537c83c3d75dbe0515fb7ab90b7137d2ba5bcd5154f088f5c3c1f3bbe51b6ae",
+    "res://addons/tf_ranger/car.tscn": "f57c037adaa41795761f81be290abf8aff88557a6aa3e3d742ed9a871974c17e",
+    "res://addons/tf_ranger/car_native.gd": "648e84a0653007055a28d4c2c7a2402d19192894b9a98ec09ff0f52f999dcb6a",
+    "res://addons/tf_runtime/engine/model_bake.gd": "a65168f22282141f248e68e9e86b5f946e5480e932dc13e8f1e8ba933ad9ed4d",
+    "res://addons/tf_vehicles/native/vehicle_prototype.cpp": "dd4d245dc44a584872d2e113e09a7b202e10e9a3787088317e7992133bad0486",
+    "res://addons/tf_vehicles/native/vehicle_prototype.hpp": "1e8cb2c50a7135b9aae1f71608ce1d2d165695742733c8ec8cafaa23fb6ad013",
+    "res://tools/bake_vehicle_prototype.gd": "0e5cac28421d08a61c22aaf23357ed9e059c2b511812a3890b6d258f1682c314"
+  }
+}

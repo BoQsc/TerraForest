@@ -173,11 +173,13 @@
     "res://addons/characters/wearables/trail/306.res"
   ],
   "res://addons/exploration/cave_layouts.gd": [
-    "res://addons/exploration/coal_mine.gd"
+    "res://addons/exploration/coal_mine.gd",
+    "res://addons/structures/props/world_art.gd"
   ],
   "res://addons/exploration/coal_mine.gd": [
     "res://addons/structures/mine_rail_catalog.gd",
     "res://addons/exploration/coal_resource.gd",
+    "res://addons/structures/props/world_art.gd",
     "res://addons/world_runtime/location_capture.gd"
   ],
   "res://addons/exploration/coal_resource.gd": [],
@@ -464,6 +466,7 @@
     "res://addons/player_runtime/container_rules.gd",
     "res://addons/player_runtime/window_navigation.gd",
     "res://addons/player_runtime/container_data.gd",
+    "res://addons/structures/props/chest_motion.gd",
     "res://addons/player_runtime/inventory_grid.gd"
   ],
   "res://addons/player_runtime/structural_integrity.gd": [
@@ -601,7 +604,7 @@
     "res://addons/structures/object_catalog.gd"
   ],
   "res://addons/structures/door_interaction.gd": [
-    "res://addons/structures/door_animation/bg5_motion.scn",
+    "res://addons/structures/props/world_art.gd",
     "res://addons/structures/door_locks.gd",
     "res://addons/structures/door_reinforcement.gd"
   ],
@@ -623,12 +626,15 @@
   ],
   "res://addons/structures/foundation_geometry.gd": [],
   "res://addons/structures/furniture_catalog.gd": [
+    "res://addons/structures/props/world_art.gd",
     "res://addons/structures/house_furnishings.gd",
     "res://addons/structures/expansion_catalog.gd"
   ],
   "res://addons/structures/grand_buildings/catalog.gd": [],
   "res://addons/structures/guardrail_catalog.gd": [],
-  "res://addons/structures/house_furnishings.gd": [],
+  "res://addons/structures/house_furnishings.gd": [
+    "res://addons/structures/props/world_art.gd"
+  ],
   "res://addons/structures/ladder_catalog.gd": [],
   "res://addons/structures/lake_crossings.gd": [
     "res://addons/structures/northern_lots.gd",
@@ -671,7 +677,9 @@
   "res://addons/structures/object_catalog.gd": [
     "res://addons/structures/object_mesh.gd"
   ],
-  "res://addons/structures/object_mesh.gd": [],
+  "res://addons/structures/object_mesh.gd": [
+    "res://addons/structures/props/world_art.gd"
+  ],
   "res://addons/structures/outdoor_generation.gd": [
     "res://addons/structures/pack_registry.gd",
     "res://addons/volumetric_terrain/surface_tokens.gd"
@@ -688,6 +696,10 @@
   ],
   "res://addons/structures/paving_catalog.gd": [],
   "res://addons/structures/prefab_library.gd": [],
+  "res://addons/structures/props/chest_motion.gd": [],
+  "res://addons/structures/props/world_art.gd": [
+    "res://addons/structures/props/door_motion.scn"
+  ],
   "res://addons/structures/regional_districts.gd": [],
   "res://addons/structures/regional_route_planner.gd": [
     "res://addons/structures/terrain_lot_planner.gd"
@@ -707,7 +719,9 @@
   "res://addons/structures/site_survey.gd": [
     "res://addons/volumetric_terrain/surface_tokens.gd"
   ],
-  "res://addons/structures/storage_catalog.gd": [],
+  "res://addons/structures/storage_catalog.gd": [
+    "res://addons/structures/props/world_art.gd"
+  ],
   "res://addons/structures/structures_world.gd": [
     "res://addons/structures/pack_render_mesh.gd",
     "res://addons/structures/building_lod.gd",
@@ -1139,7 +1153,8 @@
   "res://addons/world_runtime/settlement_supplies.gd": [],
   "res://addons/world_runtime/startup_resources.gd": [
     "res://addons/structures/pack_registry.gd",
-    "res://addons/structures/pack_render_mesh.gd"
+    "res://addons/structures/pack_render_mesh.gd",
+    "res://addons/structures/props/world_art.gd"
   ],
   "res://addons/world_runtime/survey_blocks.gd": [
     "res://addons/world_runtime/survey_overlay.gd"
@@ -1324,6 +1339,7 @@
     "res://addons/structures/site_preview.gd",
     "res://addons/world_runtime/loading_background.gd",
     "res://addons/ui_sets/themed_background.gd",
+    "res://addons/world_runtime/action_log.gd",
     "res://addons/vegetation/startup_preparation.gd",
     "res://addons/world_runtime/vehicle_world_queries.gd",
     "res://addons/world_runtime/world_services.gd",
@@ -1344,7 +1360,6 @@
     "res://addons/structures/mansion/catalog.gd",
     "res://addons/structures/grand_buildings/catalog.gd",
     "res://addons/structures/civic_catalog.gd",
-    "res://addons/world_runtime/action_log.gd",
     "res://addons/structures/construction_target.gd",
     "res://addons/structures/site_plan.gd",
     "res://addons/characters/runtime/obstacle_target.gd",

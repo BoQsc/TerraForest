@@ -1,0 +1,19 @@
+{
+  "builder": "73da18ce7fd7d22aee7a04e780ad0df7c2701f46cf780ae52090dc5799937d18",
+  "catalog": "a904de3dd8e7699cd25d4c9223c8b384a9c4ab8bc9cf5cd00cd16e2612f7bb73",
+  "hinge": "c5bb11539ef57621cfaed2b2daaaa2f4335f5b30ac2353ddd93637b076553b9f",
+  "outputs": {
+    "res://addons/structures/props/cedar.res": "64c91db0503b924da19de95978d49d711212fc7cdbf70af498d6fc4068352466",
+    "res://addons/structures/props/chair.res": "ac74a309e0d173333debb6b9cfd9e12f9698a0224fdcfe9cc3eb176f70016052",
+    "res://addons/structures/props/chest.res": "1417642cbf3c1ba8e978535d78b52af1fdcb225fec06cdbee9777784bdab9220",
+    "res://addons/structures/props/chest_motion.scn": "017fa3dbbebeb2af2e0d3cba9333c759019f73000aa6d8e9a7bce004455562c4",
+    "res://addons/structures/props/door.res": "9f3768261f2ab55081deeba2ee53608a8e91a79617999ee0ef9503165e0347e3",
+    "res://addons/structures/props/door_motion.scn": "49af0eda63ecc66d8341701b973c93bb21a464bbabaa7802a4ae40b1d3e4cd38",
+    "res://addons/structures/props/shelf.res": "fd6cbe447e86a8d2803020ec2e61a0b6a0be6c06f22b0323736372d5e2c24f09",
+    "res://addons/structures/props/table.res": "dde39fe9e4af4c531edc96aaef8276b0cca376da8debe5e7a04dd88634283dda",
+    "res://addons/structures/props/walnut.res": "3fc061d7c873829b80776eed60bba1f28255a131c8c806fae5113ec5ef000023",
+    "res://addons/tf_ranger/assets/SUV.scn": "05d160b3122185dae28c0399f46cc31e1af2547687012956172b231ce63ce73c",
+    "res://addons/tf_ranger/assets/glass.res": "c09be917e076d13192c990520440d4f38ce273a6a5b3c5912ba184792ca4ab15",
+    "res://addons/tf_ranger/assets/paint.res": "9ce6d98fdaf4fbf7cf14a6435126a61ae20311ce9fbe2eb0e15cd81e3f49dc6d"
+  }
+}

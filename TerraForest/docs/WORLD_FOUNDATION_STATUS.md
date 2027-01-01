@@ -1,3 +1,8 @@
+## World props and SUV 06, 31 December 2026
+
+[Migration and verification](WORLD_PROP_MIGRATION.md)
+track the five BG5 objects and Ranger art through replacement and retirement.
+
 ## Development checkpoint, 31 December 2026
 
 The maintainer approved a one-time checkpoint of the current work on

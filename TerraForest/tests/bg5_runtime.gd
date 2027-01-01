@@ -10,41 +10,38 @@ func check(ok: bool, label: String) -> void:
 	if not ok: failures += 1
 	print(("PASS " if ok else "FAIL ") + label)
 func run() -> void:
+	var art := preload("res://addons/structures/props/world_art.gd")
 	if "--packed-bg5-check" in OS.get_cmdline_user_args():
-		check(not FileAccess.file_exists("res://authoring/bg5/BG5.Door.Parts.glb"),"editable masters are excluded from game export")
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://mods/bg5_runtime/bake.json"))
-	var limits := {"door_leaf":3,"door_frame":3,"chest":1,"chair":2,"table":2,"shelf":1}
+		check(not FileAccess.file_exists("res://authoring/clyoan/catalog.json"),"editable masters are excluded from game export")
 	var expected := {
-		"chest":AABB(Vector3(-.6075,0,-.39),Vector3(1.215,.75,.8075)),
+		# Lid studs extend 2.5 mm past the 800 mm body on either face.
+		"storage_chest":AABB(Vector3(-.61,0,-.3825),Vector3(1.22,.7485,.805)),
 		"chair":AABB(Vector3(-.24,0,-.24),Vector3(.48,.98,.48)),
 		"table":AABB(Vector3(-.8,0,-.45),Vector3(1.6,.8,.9)),
 		"shelf":AABB(Vector3(-.6,0,-.2),Vector3(1.2,1.8,.4))}
 	var visual := Visual.new()
-	for name: String in data.assets:
-		var entry: Dictionary = data.assets[name]
-		var mesh := visual.load_visual({"source":name+".glb"},"res://mods/bg5_runtime")
-		check(mesh != null,"portable "+name+" passes real loose-GLB admission: "+visual.error)
-		if mesh == null: continue
-		check(mesh.get_surface_count()<=limits[name],name+" has consolidated material surfaces")
-		if not entry.has("prefab"): continue
-		var baked: Mesh = load(entry.prefab)
-		check(baked.get_surface_count()<=limits[name],name+" built-in uses the same bounded shared mesh")
-		check(mesh.get_aabb().position.distance_to(baked.get_aabb().position)<.0002 and mesh.get_aabb().size.distance_to(baked.get_aabb().size)<.0002,name+" GLB and native resource have matching bounds")
+	var triangles := {"door":816,"storage_chest":768,"chair":1000,"table":996,"shelf":996}
+	for name: String in triangles:
+		var baked: ArrayMesh = load(art.path(name))
+		check(baked != null and baked.get_surface_count()==1,name+" has one shared surface")
 		var triangle_count := 0
 		var lod_count := 0
 		for surface: Dictionary in baked.get("_surfaces"):
 			triangle_count += int(surface.index_count)/3
 			lod_count += surface.get("lods",{}).size()
-		check(triangle_count==int(entry.triangles) and lod_count>0,name+" retains offline geometry LODs")
+		check(triangle_count==triangles[name] and lod_count>0,name+" retains offline geometry LODs")
+		var bounds := baked.get_aabb()
 		if expected.has(name):
-			var bounds: AABB = expected[name]
-			check(bounds.position.distance_to(baked.get_aabb().position)<.0002 and bounds.size.distance_to(baked.get_aabb().size)<.0002,name+" matches the previous mesh size and ground origin")
-		for index in baked.get_surface_count():
-			var material: StandardMaterial3D = baked.surface_get_material(index)
-			check(material.texture_filter==BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC,name+" uses mipmapped anisotropic filtering")
-	for path: String in data.textures:
-		var texture: Texture2D = load(path)
-		check(texture is CompressedTexture2D and texture.get_image().is_compressed() and texture.get_image().has_mipmaps() and maxi(texture.get_width(),texture.get_height())<=1024,"built-in VRAM-compressed mipmapped texture stays inside 1024px limit")
+			var target: AABB = expected[name]
+			check(bounds.position.distance_to(target.position)<.0002 and bounds.size.distance_to(target.size)<.0002,name+" matches its footprint and ground origin "+str(bounds))
+		else:
+			var leaf := visual.load_visual({"source":"builtin:wooden_door"},"")
+			check(leaf==baked and absf(bounds.size.y-2.2)<.0002,"built-in door uses the fitted leaf")
+		var mat: StandardMaterial3D = baked.surface_get_material(0)
+		var tex := mat.albedo_texture.get_image()
+		check(tex.has_mipmaps() and maxi(tex.get_width(),tex.get_height())<=1024,name+" bounded mipmapped texture")
+		check(mat.texture_filter in [BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS,BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC],name+" uses mipmapped linear filtering")
+		check(tex.is_compressed() if name!="storage_chest" else tex.get_size()==Vector2i(256,256),name+" compressed walnut or small procedural cedar")
 	var scaled := visual.load_visual({"source":"builtin:wooden_door","scale":[.8,1,1]},"")
 	var scaled_lods := 0
 	for surface: Dictionary in scaled.get("_surfaces"):scaled_lods+=surface.get("lods",{}).size()
@@ -65,9 +62,9 @@ func run() -> void:
 	check(hinges.toggle(door.collection,7,AABB()).ok and door.collection.get_instance(7)==closed,"replaced old door closes to its exact historical transform")
 	check(hinges.toggle(door.collection,7,AABB()).ok and hinges.capture_storage_snapshot()==FileAccess.get_file_as_bytes(fixture+"hinges.bin"),"reopening preserves exact legacy hinge bytes")
 	check(door.collection.get_child_count()==0,"replacement creates no per-door scene children")
-	var boxes := {"chair":6,"table":5,"shelf":7}
+	var boxes := {"chair":6,"table":5,"shelf":11}
 	for name: String in boxes:
-		var native_mesh: Mesh = load("res://addons/structures/prefabs/"+name+"_model.tres")
+		var native_mesh: Mesh = load(art.path(name))
 		check(native_mesh.get_meta("collision_boxes").size()==boxes[name],name+" keeps its canonical proxy count")
 	var before_nodes := world.get_child_count()
 	var ids := PackedInt64Array()

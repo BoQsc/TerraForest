@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: 0BSD
-# Offline asset authoring only. Runtime loads baked meshes into native batches.
+# Offline asset authoring only. Keep these procedural studies separate from published furniture.
 extends SceneTree
 func _initialize() -> void:
 	var assets: Dictionary={
@@ -25,7 +25,7 @@ func _initialize() -> void:
 		surface.set_material(material)
 		var mesh:=surface.commit();mesh.resource_name="Wooden "+name
 		mesh.set_meta("collision_boxes",boxes)
-		var error:=ResourceSaver.save(mesh,"res://addons/structures/prefabs/"+name+"_model.tres")
+		var error:=ResourceSaver.save(mesh,"res://authoring/procedural/"+name+".tres")
 		if error!=OK: quit(1);return
 		print("BAKED ",name," boxes=",boxes.size()," triangles=",boxes.size()*12)
 	quit()

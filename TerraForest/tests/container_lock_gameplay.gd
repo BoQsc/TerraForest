@@ -13,6 +13,7 @@ class Game extends Node:
 	var player_hud=preload("res://addons/player_runtime/player_hud.gd").new()
 	var storage=preload("res://addons/player_runtime/storage.gd").new()
 	var camera:=Camera3D.new()
+	var player:=CharacterBody3D.new()
 	var terrain:Dictionary={"world_ready":true,"pending_edit":false,"changed_since_save":false}
 	var world_vehicle:Dictionary={"driving":false}
 	var app_focused:=true
@@ -33,7 +34,7 @@ func _initialize()->void:
 	root.set_flag(Window.FLAG_NO_FOCUS,true);ProjectSettings.set_setting("terraforest/offscreen_session",true)
 	run.call_deferred()
 func run()->void:
-	var game:=Game.new();root.add_child(game);game.add_child(game.camera);game.add_child(game.player_hud)
+	var game:=Game.new();root.add_child(game);game.add_child(game.camera);game.add_child(game.player);game.add_child(game.player_hud)
 	var collection:=Collection.new();game.add_child(collection)
 	var ui=game.storage;ui.game=game;ui.collection=collection;ui.store=ClassDB.instantiate("NativeContainerStore")
 	var inventory:RefCounted=game.player_hud.inventory
@@ -59,7 +60,12 @@ func run()->void:
 	check(not attack.apply_target(target) and ui.store.snapshot(10).slots[0].count==7,"continued swings cannot destroy a now-unlocked stocked chest")
 	inventory.grant(104,1,inventory.snapshot().revision)
 	var crafting=preload("res://addons/player_runtime/crafting.gd")
-	check(crafting.craft(inventory,crafting.RECIPES.size()-1,1,inventory.snapshot().revision).ok and inventory.can_afford(PackedInt64Array([213,3]),inventory.snapshot().revision).ok,"ordinary crafting converts one metal into three lockpicks")
+	var picks := -1
+	for i in crafting.RECIPES.size():
+		if crafting.RECIPES[i].outputs==[Rules.PICK_ITEM,3]:
+			picks = i
+			break
+	check(picks>=0 and crafting.craft(inventory,picks,1,inventory.snapshot().revision).ok and inventory.can_afford(PackedInt64Array([213,3]),inventory.snapshot().revision).ok,"ordinary crafting converts one metal into three lockpicks")
 	var trader=preload("res://addons/player_runtime/trader_inventory.gd").new()
 	inventory.grant(601,8,inventory.snapshot().revision)
 	check(trader.exchange(inventory,213,1,true,inventory.snapshot().revision,trader.stock.snapshot().revision).ok,"normal trader exchange sells a lockpick")

@@ -467,7 +467,7 @@ func _update_accessory_motion(delta: float) -> void:
 func _bind_wheel_visual(visual: MeshInstance3D, source_name: String) -> void:
 	var source: Node = model_instance.find_child(source_name, true, false)
 	if not source is MeshInstance3D:
-		push_error("Could not find wheel mesh in Vehicle.glb: " + source_name)
+		push_error("Could not find wheel mesh in SUV.scn: " + source_name)
 		return
 	var source_mesh: MeshInstance3D = source as MeshInstance3D
 	visual.mesh = source_mesh.mesh
@@ -478,7 +478,7 @@ func _bind_wheel_visual(visual: MeshInstance3D, source_name: String) -> void:
 func _bind_driver_door_visual() -> void:
 	var source: Node = model_instance.find_child("Door_Front_Left", true, false)
 	if not source is MeshInstance3D:
-		push_error("Could not find Door_Front_Left in Vehicle.glb.")
+		push_error("Could not find Door_Front_Left in SUV.scn.")
 		return
 	var source_mesh: MeshInstance3D = source as MeshInstance3D
 	driver_door_visual.mesh = source_mesh.mesh

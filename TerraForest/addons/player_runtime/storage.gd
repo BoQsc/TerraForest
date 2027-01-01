@@ -19,6 +19,18 @@ var collection:Node3D:
 var pending_restore:PackedByteArray:
 	get:return data_owner.pending_restore
 	set(value):data_owner.pending_restore=value
+var chest_motion: RefCounted
+
+func show_chest(id: int) -> void:
+	if external:
+		return
+	if chest_motion==null:
+		chest_motion = preload("res://addons/structures/props/chest_motion.gd").new()
+	chest_motion.open(collection,id)
+
+func _exit_tree() -> void:
+	if chest_motion:chest_motion.reset()
+
 var opened:=false
 var identity:=0
 var title_label: Label
@@ -57,6 +69,8 @@ func aimed_id(shared_hit: Variant=null) -> int:
 	if external:return external_picker.call(shared_hit)
 	var origin: Vector3=game.camera.global_position
 	var hit: Dictionary=game.structures.blocks.raycast_scene(origin,origin-game.camera.global_basis.z*3.0,7,[game.player.get_rid()]) if shared_hit==null else shared_hit
+	if chest_motion and is_instance_valid(chest_motion.lid) and hit.get("collider")==chest_motion.lid:
+		return chest_motion.identity
 	if hit.is_empty() or hit.collider!=collection: return 0
 	return collection.placement_for_body(hit.rid)
 func try_open(shared_hit: Variant=null) -> bool:
@@ -71,6 +85,7 @@ func try_open(shared_hit: Variant=null) -> bool:
 		if not result.opened:
 			game._show_lake_notice("Lockpick broke · Try another or break the lock" if result.get("broken_pick",false) else "Locked · Craft or buy a lockpick, or hit to break the lock")
 			return true
+	show_chest(id)
 	identity=id;opened=true;prior_mouse=Input.mouse_mode
 	prior_hud_enabled=game.player_hud.enabled
 	game._clear_motion();game.player_hud.inventory_open=true;game.player_hud.enabled=false
@@ -80,12 +95,14 @@ func prompt(id:int)->String:
 func close() -> void:
 	if not opened: return
 	if shared_actions!=null:shared_actions.close_from_ui(self)
+	if chest_motion:chest_motion.close()
 	opened=false;identity=0;panel.hide()
 	game.player_hud.inventory_open=false;game.player_hud.enabled=prior_hud_enabled;game.player_hud.refresh()
 	game._clear_motion();Mouse.set_mode(game,prior_mouse)
 func present_shared(_key:String,id:int)->void:
 	if not opened:
 		prior_mouse=Input.mouse_mode;prior_hud_enabled=game.player_hud.enabled
+	show_chest(id)
 	identity=id;opened=true;game._clear_motion();game.player_hud.inventory_open=true;game.player_hud.enabled=false
 	Mouse.set_mode(game,Input.MOUSE_MODE_VISIBLE);panel.show();refresh()
 func _ready() -> void:
