@@ -9,6 +9,68 @@ through the index finger during pickup. Those rejected views remain below.
 
 ## First-person stride and shot feedback
 
+### KORVEN automatic fire, 1 January 2027
+
+The first version at `66c0a9d8` made the pistol feel right but
+the rifle looked awkward. Its four-shot clip already moved the whole
+rifle. Starting a second kick on top of it changed the muzzle position
+twice at the same instant and sampled the full burst's return even
+after a tap. The [view](../../addons/addon_clyoan_weapons/weapon_view.gd)
+now takes the bolt, trigger and hand keys from the clip and applies a
+single translation and rotation around the K20 stock. Backward movement
+peaks before muzzle rise. Each round picks up the remaining displacement
+from the preceding shot. The shot ray and camera stay fixed.
+
+The [replay](../../tests/clyoan_motion.gd) checks a tap and ten aimed shots,
+including the repeated fourth cycle. At each trigger event it compares
+the muzzle immediately before and after acceptance, without advancing
+time. These are fitted-view measurements after lens scaling.
+
+| Measurement | [Previous](../../reports/checks/20270101T111533334610Z/run.json) | [Revised](../../reports/checks/20270101T111829516973Z/run.json) |
+| --- | ---: | ---: |
+| Largest instant jump | 17.75 mm | 0 mm |
+| Peak aimed pitch, single shot | 4.43° | 2.54° |
+| Peak aimed pitch, ten rounds | 6.81° | 3.22° |
+| Sight offset from 367 ms after release | 6.55 mm | <0.001 mm |
+| Hip setback, four rounds | 26.8 mm | 29.9 mm |
+| Hip muzzle rise at 450 px height | 29.6 px | 25.9 px |
+
+An [earlier tune](../../reports/checks/20270101T111447789280Z/run.json)
+eliminated the jump but fell short of the existing hip rise check at
+22.75 px. VORAN kept its previous stroke. Neither weapon changed stride.
+
+[Paired](../../reports/checks/20270101T111923177288Z/run.json) and
+[repeat](../../reports/checks/20270101T112000783311Z/run.json) comparisons
+against `66c0a9d8` alternated update order for 18,000 ticks with 300
+confirmed rounds. CPU totals went from 131.45 to 127.89 ms and 134.13
+to 129.69 ms. GPU times went from 4.051 to 4.108 ms and 3.894 to
+3.921 ms per frame. The same 300 rendered frames used 1,698 draws,
+10,208,796 primitives and no extra live objects. Memory growth during
+the fixed replay stayed at 4,456 bytes.
+
+Across the whole motion change, the [pre-motion](../../reports/checks/20270101T112423681380Z/run.json)
+and [revised](../../reports/checks/20270101T112459365787Z/run.json)
+runs of the same harness measured static peaks of 215,605,381 and
+215,627,897 bytes. The 22,516-byte difference stays within the approved
+22 KiB. Compared to the pre-motion rifle at `9024bda1`,
+[paired](../../reports/checks/20270101T112535462943Z/run.json) and
+[repeat](../../reports/checks/20270101T112608643587Z/run.json) CPU totals
+fell from 177.61 to 128.53 ms and 186.57 to 135.56 ms. GPU differences
+were −0.028 and +0.017 ms per frame, within the accepted motion cost.
+Use these interleaved pairs to compare rendering. Absolute timings
+between sessions vary with GPU clock speed.
+
+[KORVEN in the saved world](../../reports/checks/20270101T112149392635Z/run.json)
+and [VORAN](../../reports/checks/20270101T112037494302Z/run.json) passed
+89 and 94 checks respectively, including reload, camera switching and
+save integrity. Whole-world RAM warnings were 4.30 and 4.44 GiB.
+The [aimed rifle shot](../../reports/checks/20270101T112149392635Z/fire.jpg)
+shows the post inside the rear sight as the stock moves back. The
+[aim frame](../../reports/checks/20270101T112149392635Z/aim.jpg) shows
+the same view before firing.
+
+### Initial carry and recoil comparison at `66c0a9d8`
+
 The reported stiff carry reproduced on both weapons. While Survivor
 walked, the fitted hands had zero lateral travel. Only breathing moved
 the pair. The existing bolt and slide clips moved the muzzle, but the

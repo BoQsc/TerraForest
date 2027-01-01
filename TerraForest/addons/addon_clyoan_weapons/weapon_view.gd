@@ -22,6 +22,8 @@ const CYCLE:=6.
 const RECOVERY:=156.
 var current:=9
 var _burst:=0
+var _kick:=Vector2.ZERO
+var _residual:=Vector2.ZERO
 var rifle_aiming:=false
 var handgun_empty:=false
 var action_remaining:=0.
@@ -150,7 +152,9 @@ func rifle_action(action:String)->bool:
 		player.seek(0.,true)
 		return true
 	if action not in ["Fire","HipFire"]:return false
-	if current==8:_burst=mini(3,_burst+1) if _recoil<.155 else 0
+	if current==8:
+		_residual=_kick if _recoil<.36 else Vector2.ZERO
+		_burst=mini(3,_burst+1) if _recoil<.155 else 0
 	_held_frame=-1.
 	_recoil=0.
 	_pose()
@@ -212,15 +216,13 @@ func _process(dt:float)->void:
 			rifle_reload_finished.emit()
 	_pose()
 
-# A confirmed Ranger shot advances exactly one six-frame bolt cycle. On
-# release, skip the rest of the authored burst and ease out from the last
-# sampled kick. A long hold repeats the fourth cycle without restarting aim.
+# Keep the six-frame bolt, trigger and hand keys. Apply one recoil about
+# the stock instead of combining the baked four-shot arc with a wrist kick.
 func _rifle_pose(focus:float)->void:
 	var neutral:=_rifle_rest
 	if focus>=1.:neutral=_sighted
 	elif focus>0.:neutral=_rifle_rest.interpolate_with(_sighted,focus)
 	var age:=_recoil*RATE
-	var shot:=FIRST_SHOT+CYCLE*_burst
 	if age>=44.:
 		# A stationary manual player holds its sample while the root sways.
 		if _held_frame==_aim:return
@@ -228,17 +230,17 @@ func _rifle_pose(focus:float)->void:
 		player.seek(lerpf(54.,RIFLE_AIM,_aim)/RATE,true)
 		assembly.transform=neutral
 		return
-	if age<CYCLE:
-		player.seek((shot+age)/RATE,true)
-		assembly.transform=neutral*_aimed_inverse*assembly.transform
-	else:
-		var tail:=age-CYCLE
-		player.seek((RECOVERY+tail)/RATE,true)
-		var relative:=neutral*_aimed_inverse
-		if tail<14. and _burst<3:
-			var residual:=_frame(shot+CYCLE)*_frame(RECOVERY).affine_inverse()
-			relative*=residual.interpolate_with(Transform3D.IDENTITY,smoothstep(0.,14.,tail))
-		assembly.transform=relative*assembly.transform
+	var start:=FIRST_SHOT+CYCLE*_burst if age<CYCLE else RECOVERY-CYCLE
+	player.seek((start+age)/RATE,true)
+	var t:=_recoil
+	if t<.36:
+		# Carry the previous displacement into each round. The stock moves
+		# back first (metres), then the muzzle rises (radians).
+		_kick=Vector2((_residual.x+3.1*t)*exp(-38.*t),(_residual.y+2.74*t)*exp(-25.*t))
+		var stock:=Vector3(0.,.041,.411) # K20 butt contact in assembly space
+		var turn:=Basis(Vector3.RIGHT,_kick.y*(1.-.58*focus))
+		neutral*=Transform3D(turn,stock-turn*stock+Vector3.BACK*_kick.x*(1.-.24*focus))
+	assembly.transform=neutral
 
 # The pistol keys already carry the full lift and recoil. Change only
 # their unanimated parent, so repeated seeks cannot accumulate scale.
@@ -287,7 +289,7 @@ func _pose()->void:
 		_slide.position=_closed+Vector3.BACK*travel
 		_bridge.position=_barrel+Vector3(0.,-.113,-1.)*travel
 	var zoom:=tan(deg_to_rad(_eye.fov)*.5)/tan(deg_to_rad(lens)*.5)
-	if focus==1. and _recoil>=.18 and _draw==DRAW:
+	if focus==1. and (current==8 or _recoil>=.18) and _draw==DRAW:
 		transform=Transform3D(Basis.from_scale(Vector3(zoom,zoom,1.)),Vector3.ZERO)
 		return
 	var lower:=1.-smoothstep(0.,DRAW,_draw)
@@ -296,12 +298,11 @@ func _pose()->void:
 	var angles:=Vector3(-.32*lower+.14*look,.55*look,-.48*look)
 	var offset:=Vector3(-.04*look,drift-.25*lower+.035*look,.03*look)
 	var sway:=_carry*((1.-focus)*(1.-look)*(1.-lower))
-	# One short shoulder impulse per accepted round. The bolt or slide stays
-	# on its own keys. Even at 30 Hz the rise and the return are both visible.
-	if _recoil<.18:
+	# VORAN keeps its independent wrist kick and keyed slide.
+	if current==9 and _recoil<.18:
 		var kick:=(.6+.4*smoothstep(0.,.025,_recoil))*(1.-smoothstep(.028,.115,_recoil))
 		kick-=.10*smoothstep(.08,.12,_recoil)*(1.-smoothstep(.12,.18,_recoil))
-		kick*=(1.-.55*focus)*(1. if current==8 else .8)
+		kick*=(1.-.55*focus)*.8
 		offset+=Vector3(0.,.009,.014)*kick
 		angles+=Vector3(.018,0.,-.009)*kick
 	var turn:=Basis.from_euler(angles)

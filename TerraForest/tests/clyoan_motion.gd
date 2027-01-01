@@ -108,6 +108,46 @@ func check_controls(pair:Node3D,parts:RefCounted)->void:
 		check(not pair.rifle_action("Fire") and pair.transform==reload_pose and pair.flash.bursts==bursts,"no kick during reload")
 		pair.cancel_rifle_reload()
 
+# Include the repeated fourth cycle and the return from a single tap.
+func check_rifle(pair:Node3D,rounds:int)->void:
+	pair.rifle_aiming=true
+	pair._process(1.)
+	pair.flash.reset_burst()
+	var neutral:Transform3D=pair.transform*pair.model.transform*pair.assembly.transform
+	var muzzle:Vector3=pair.model.get_meta("muzzle")
+	var previous:=neutral
+	var reset:=0.
+	var rise:=0.
+	var low:=0.
+	var settled:=0.
+	var trace:=[]
+	var bolt:Node3D=pair.assembly.find_child("Slide",true,false)
+	var closed:=bolt.position
+	var last:=(rounds-1)*6
+	for tick in range(last+49):
+		if tick<=last and tick%6==0:
+			check(pair.rifle_action("Fire"),"confirmed rifle round")
+			var start:Transform3D=pair.transform*pair.model.transform*pair.assembly.transform
+			reset=maxf(reset,(start*muzzle).distance_to(previous*muzzle))
+		pair._process(DT)
+		previous=pair.transform*pair.model.transform*pair.assembly.transform
+		var climb:=rad_to_deg(atan2(-previous.basis.z.y,previous.basis.z.z)-atan2(-neutral.basis.z.y,neutral.basis.z.z))
+		var push:=1000.*(previous.origin.z-neutral.origin.z)
+		if tick<=last+3:
+			if tick%6==1:check(bolt.position.distance_to(closed)>.03,"each round cycles the bolt")
+			rise=maxf(rise,climb)
+		if tick>last+5:low=minf(low,climb)
+		if tick>=last+21:settled=maxf(settled,sight_error(pair))
+		if tick<=12 or tick>=last-1 and tick<last+15 or tick==last+37:
+			trace.append([tick+1,snappedf(push,.1),snappedf(climb,.01)])
+	print("RIFLE_TRACE ",rounds," reset_mm=",reset*1000.," peak=",rise," low=",low," late_sight_mm=",settled*1000.," samples=",trace)
+	check(pair.flash.bursts==rounds and bolt.position.is_equal_approx(closed),"one flash per round and bolt closed")
+	check(sight_error(pair)<.0001,"returns to sight line after release")
+	if not measure:
+		check(reset<.0002,"no teleport at shot boundaries")
+		check(rise>1.5 and rise<4. and low>-.03,"bounded sighted climb with no downward bounce")
+		check(settled<.0001,"no second drift after shoulder recovery")
+
 func exercise(id:int)->void:
 	var pair:=Provider.WeaponView.new()
 	pair.current=id
@@ -207,6 +247,9 @@ func exercise(id:int)->void:
 		check(kick>.020 and kick<.04 and rise_px>(23. if id==8 else 16.) and rise_px<45.,"visible, bounded muzzle rise and setback")
 		check(pitch>1. and pitch<13.,"bounded pitch with no cumulative climb")
 		check_controls(pair,parts)
+	if id==8:
+		check_rifle(pair,1)
+		check_rifle(pair,10)
 	pair.unmount()
 	pair.free()
 	parts.dispose()
