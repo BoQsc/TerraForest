@@ -275,6 +275,14 @@ func verify_lab() -> void:
 		game.tool_view.cancel_attack()
 		check(not avatar.action_presenter().active and game.tool_view.attack_identity==0,"cancel survivor action")
 		game._equip_player_tool(9)
+		# A resumed inventory can already have a visible VORAN mounted.
+		# Remove just the view to test denial without changing addon settings.
+		if game.combat.mounted_weapon():
+			var weapon:Node3D=game.combat.weapon_view()
+			check(weapon.current==9 and weapon.model.is_visible_in_tree(),"visible mounted pistol")
+			check(not game._model_edit_available(true) and not game.tool_view.begin_attack(124),"pistol cannot swing tools")
+			game.combat.weapon_addon.withdraw()
+			check(not game.combat.mounted_weapon() and not weapon.is_visible_in_tree(),"pistol withdrawn")
 		check(not game._model_edit_available(true) and not game.combat.can_use() and not game.tool_view.begin_attack(124),"no invisible weapon")
 		game._equip_player_tool(1)
 	else:
