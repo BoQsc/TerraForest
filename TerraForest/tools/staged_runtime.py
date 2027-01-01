@@ -70,8 +70,11 @@ class Runtime:
                 dst.write_bytes(data)
             else:
                 ordinary(src)
-                if export and (src.suffix in (".uid", ".import", ".cfg") or name == "project.godot"):
-                    dst.write_bytes(src.read_bytes())  # Editor-owned metadata
+                # Windows locks every hard link to a loaded DLL. Keep the
+                # verification copy disposable while the game is running.
+                if (os.name == "nt" and src.suffix == ".dll") or (
+                        export and (src.suffix in (".uid", ".import", ".cfg") or name == "project.godot")):
+                    dst.write_bytes(src.read_bytes())
                 else:
                     os.link(src, dst)
             info = dst.stat()

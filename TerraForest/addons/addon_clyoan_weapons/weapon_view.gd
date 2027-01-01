@@ -5,6 +5,7 @@ extends Node3D
 signal rifle_reload_finished
 signal handgun_event(event:String,details:Dictionary)
 const Flash=preload("res://addons/characters/runtime/muzzle_flash.gd")
+const Figure=preload("res://addons/addon_character_calibration/mannequin.gd")
 const RATE:=60.
 const SHOT:=124.
 const AIM:=110.
@@ -25,10 +26,12 @@ var rifle_aiming:=false
 var handgun_empty:=false
 var action_remaining:=0.
 var _parts:RefCounted
+var _body:Figure
+var _carry:=Vector3.ZERO
 var model:Node3D
 var assembly:Node3D
 var player:AnimationPlayer
-var flash:Node3D
+var flash:Flash
 var _eye:Camera3D
 var _slide:Node3D
 var _bridge:Node3D
@@ -40,6 +43,7 @@ var _rot:int
 var _aimed_inverse:Transform3D
 var _rifle_rest:Transform3D
 var _pistol_rest:Transform3D
+var _hip_kick:Transform3D
 var _studio:Transform3D
 var _lift:=-1.
 var _held_frame:=-1.
@@ -59,7 +63,7 @@ func prepare(node:Node3D)->void:
 	add_child(model)
 	_studio=model.get_meta("eye")
 	model.transform=_studio
-	_lens=model.get_meta("lens")
+	_lens=42. if current==8 else model.get_meta("lens")
 	assembly=model.get_node("KORVEN_Assembly" if current==8 else "VORAN_Assembly")
 	player=model.get_node("AnimationPlayer")
 	player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
@@ -78,6 +82,7 @@ func prepare(node:Node3D)->void:
 		_rifle_rest=_studio.affine_inverse()*rest
 	else:
 		_pistol_rest=rest
+		_hip_kick=_frame(0.)*_aimed_inverse
 		_slide=assembly.get_node("Pistol/Body/Slide")
 		_bridge=_slide.get_node("Bridge")
 		_closed=_slide.position
@@ -95,6 +100,8 @@ func prepare(node:Node3D)->void:
 
 func mount(parts:RefCounted,empty:bool)->void:
 	_parts=parts
+	_body=parts.source.body
+	_carry=Vector3.ZERO
 	_parts.replace_arms(self)
 	handgun_empty=empty
 	rifle_aiming=false
@@ -118,6 +125,7 @@ func unmount()->void:
 	flash.reset_burst()
 	if _parts and _parts.source:_parts.replace_arms(null)
 	_parts=null
+	_body=null
 
 func _frame(n:float)->Transform3D:
 	return Transform3D(Basis(_motion.rotation_track_interpolate(_rot,n/RATE)),_motion.position_track_interpolate(_pos,n/RATE))
@@ -143,6 +151,7 @@ func rifle_action(action:String)->bool:
 		return true
 	if action not in ["Fire","HipFire"]:return false
 	if current==8:_burst=mini(3,_burst+1) if _recoil<.155 else 0
+	_held_frame=-1.
 	_recoil=0.
 	_pose()
 	if current==8:flash.fire()
@@ -163,11 +172,33 @@ func cancel_rifle_reload()->void:
 
 func _process(dt:float)->void:
 	_clock+=dt
+	_recoil=minf(1.,_recoil+dt)
+	# Follow the feet through weight transfer and the last step. The body
+	# supplies crouch, signed footfall and swing amplitude in arm_state.
+	if _aim<1.:
+		var stride:=0. if reloading else _body.stride
+		if stride>0. and not _body.swimming and not _body.climbing:
+			var arms:=_body.arm_state
+			var run:=stride if arms.z>.23 else 0.
+			var strength:=(1.+.65*run)*(1.-.55*arms.x)
+			var bounce:=(stride-2.*arms.y*arms.y)*strength
+			var step:=Vector3(.009*arms.y*strength,.005*bounce-.017*run,.003*bounce)
+			_carry=_carry.lerp(step,1.-exp(-dt*21.))
+		elif _carry!=Vector3.ZERO:
+			_carry*=exp(-dt*21.)
+			if _carry.length_squared()<1.e-10:_carry=Vector3.ZERO
+	else:_carry=Vector3.ZERO
+	# At the hip the manual player holds its sample. Only the root moves.
+	if _held_frame==0. and not rifle_aiming and action_remaining==0. and not handgun_empty:
+		var zoom:=tan(deg_to_rad(_eye.fov)*.5)/tan(deg_to_rad(_lens)*.5)
+		var offset:=_carry
+		offset.y+=sin(_clock*2.15)*.0018
+		transform=Transform3D(Basis(Vector3.BACK,-1.6*offset.x),offset).scaled(Vector3(zoom,zoom,1.))
+		return
 	_draw=minf(DRAW,_draw+dt)
 	_inspect=maxf(0.,_inspect-dt)
 	action_remaining=maxf(0.,action_remaining-dt)
 	_aim=move_toward(_aim,1. if rifle_aiming and not reloading and _inspect<=0. else 0.,dt*3.8)
-	_recoil=minf(1.,_recoil+dt)
 	if reloading:
 		var old:=_elapsed*RATE
 		_elapsed+=dt
@@ -191,6 +222,9 @@ func _rifle_pose(focus:float)->void:
 	var age:=_recoil*RATE
 	var shot:=FIRST_SHOT+CYCLE*_burst
 	if age>=44.:
+		# A stationary manual player holds its sample while the root sways.
+		if _held_frame==_aim:return
+		_held_frame=_aim
 		player.seek(lerpf(54.,RIFLE_AIM,_aim)/RATE,true)
 		assembly.transform=neutral
 		return
@@ -200,9 +234,11 @@ func _rifle_pose(focus:float)->void:
 	else:
 		var tail:=age-CYCLE
 		player.seek((RECOVERY+tail)/RATE,true)
-		var residual:=_frame(shot+CYCLE)*_frame(RECOVERY).affine_inverse()
-		var settle:=residual.interpolate_with(Transform3D.IDENTITY,smoothstep(0.,14.,tail))
-		assembly.transform=neutral*_aimed_inverse*settle*assembly.transform
+		var relative:=neutral*_aimed_inverse
+		if tail<14. and _burst<3:
+			var residual:=_frame(shot+CYCLE)*_frame(RECOVERY).affine_inverse()
+			relative*=residual.interpolate_with(Transform3D.IDENTITY,smoothstep(0.,14.,tail))
+		assembly.transform=relative*assembly.transform
 
 # The pistol keys already carry the full lift and recoil. Change only
 # their unanimated parent, so repeated seeks cannot accumulate scale.
@@ -215,7 +251,7 @@ func _pistol_camera(lift:float)->void:
 
 func _pose()->void:
 	var focus:=smoothstep(0.,1.,_aim)
-	var lens:=lerpf(42.,32.2,focus) if current==8 else lerpf(_lens,29.8,focus)
+	var lens:=lerpf(_lens,32.2 if current==8 else 29.8,focus)
 	if reloading:
 		player.seek(_elapsed,true)
 		var n:=_elapsed*RATE
@@ -233,16 +269,16 @@ func _pose()->void:
 		if _recoil<.33:
 			# One confirmed shot samples only the first kick. Apply its relative
 			# motion around the grip so hip shots never jump to the sight line.
-			_held_frame=-1.
 			player.seek(SHOT/RATE+_recoil,true)
-			assembly.transform=_frame(n)*_aimed_inverse*assembly.transform
+			if _aim==0.:assembly.transform=_hip_kick*assembly.transform
+			elif _aim<1.:assembly.transform=_frame(n)*_aimed_inverse*assembly.transform
 		elif n!=_held_frame or handgun_empty:
 			# The manual player holds this sample until the next seek.
 			# Empty-slide overrides must never become the cached hold.
 			player.seek(n/RATE,true)
 			_held_frame=-1. if handgun_empty else n
 		# VORAN's lift runs between frames 43 and 99 of Motion.
-		_pistol_camera(smoothstep(43.,99.,n))
+		if n!=0. or _lift!=0.:_pistol_camera(smoothstep(43.,99.,n))
 	if current==9 and (handgun_empty or reloading):
 		var lock:=1. if handgun_empty else 0.
 		if reloading:lock*=1.-smoothstep(151.,155.,_elapsed*RATE)
@@ -250,12 +286,26 @@ func _pose()->void:
 		var travel:=maxf(_slide.position.z-_closed.z if not reloading else 0.,.01484*lock)
 		_slide.position=_closed+Vector3.BACK*travel
 		_bridge.position=_barrel+Vector3(0.,-.113,-1.)*travel
-	# Match the review lens in camera space without changing the saved world FOV.
 	var zoom:=tan(deg_to_rad(_eye.fov)*.5)/tan(deg_to_rad(lens)*.5)
+	if focus==1. and _recoil>=.18 and _draw==DRAW:
+		transform=Transform3D(Basis.from_scale(Vector3(zoom,zoom,1.)),Vector3.ZERO)
+		return
 	var lower:=1.-smoothstep(0.,DRAW,_draw)
-	var look:=smoothstep(0.,.42,_inspect)*smoothstep(0.,.45,INSPECT-_inspect)
+	var look:=smoothstep(0.,.42,_inspect)*smoothstep(0.,.45,INSPECT-_inspect) if _inspect>0. else 0.
 	var drift:=sin(_clock*2.15)*.0018*(1.-focus) if not reloading else 0.
-	var grip:Vector3=model.transform*assembly.position
-	var turn:=Basis.from_euler(Vector3(-.32*lower+.14*look,.55*look,-.48*look))
+	var angles:=Vector3(-.32*lower+.14*look,.55*look,-.48*look)
 	var offset:=Vector3(-.04*look,drift-.25*lower+.035*look,.03*look)
-	transform=Transform3D(Basis.from_scale(Vector3(zoom,zoom,1.)),Vector3.ZERO)*Transform3D(turn,grip-turn*grip+offset)
+	var sway:=_carry*((1.-focus)*(1.-look)*(1.-lower))
+	# One short shoulder impulse per accepted round. The bolt or slide stays
+	# on its own keys. Even at 30 Hz the rise and the return are both visible.
+	if _recoil<.18:
+		var kick:=(.6+.4*smoothstep(0.,.025,_recoil))*(1.-smoothstep(.028,.115,_recoil))
+		kick-=.10*smoothstep(.08,.12,_recoil)*(1.-smoothstep(.12,.18,_recoil))
+		kick*=(1.-.55*focus)*(1. if current==8 else .8)
+		offset+=Vector3(0.,.009,.014)*kick
+		angles+=Vector3(.018,0.,-.009)*kick
+	var turn:=Basis.from_euler(angles)
+	var grip:=model.transform*assembly.position
+	var pose:=Transform3D(turn,grip-turn*grip+offset)
+	if sway!=Vector3.ZERO:pose=Transform3D(Basis(Vector3.BACK,-1.6*sway.x),sway)*pose
+	transform=pose.scaled(Vector3(zoom,zoom,1.))

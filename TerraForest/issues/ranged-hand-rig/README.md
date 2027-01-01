@@ -7,6 +7,90 @@ KORVEN trigger contact and full-body motion remain open. An
 earlier KORVEN grip cleared the weapon while the support thumb passed
 through the index finger during pickup. Those rejected views remain below.
 
+## First-person stride and shot feedback
+
+The reported stiff carry reproduced on both weapons. While Survivor
+walked, the fitted hands had zero lateral travel. Only breathing moved
+the pair. The existing bolt and slide clips moved the muzzle, but the
+supporting arms barely moved back. The [fitted view](../../addons/addon_clyoan_weapons/weapon_view.gd)
+now reads the body's footfall and crouch blend. It moves the entire
+pair, so the fingers and the flash stay on their original sockets. Each
+accepted shot pushes the hands back, then eases them into position.
+Aim fades out stride and reduces that extra impulse by 55%.
+
+The [protected replay](../../tests/clyoan_motion.gd) steps through a walk,
+a run, a stop, hip fire, moving aim and recovery. Each column below is
+measured in the same 300 frames at 60 Hz. Rise is the projected muzzle's
+peak displacement at a 450-pixel image height. Rifle fire includes four
+rounds at 10 Hz. The pistol fires once at the hip.
+
+| Fitted pair | Lateral walk span | Lateral run span | Hip setback | Muzzle rise |
+| --- | ---: | ---: | ---: | ---: |
+| KORVEN before | 0 mm | 0 mm | 14.3 mm | 19.2 px |
+| KORVEN with stride | 16.7 mm | 38.3 mm | 26.8 mm | 29.6 px |
+| VORAN before | 0 mm | 0 mm | 17.8 mm | 11.8 px |
+| VORAN with stride | 19.8 mm | 45.4 mm | 27.9 mm | 20.9 px |
+
+Both sight lines recovered within 0.01 mm of centre after the authored
+take. The rifle still has its 44-frame recovery. The first test sampled
+the last five frames too early. The replay logs both the moving recovery
+and the subsequent hold. It also checks denied fire
+during draw and reload, a remount and the same shot at 30, 60 and 120 Hz.
+The measured memory growth during replay stayed at 4,456 and 4,440 bytes with
+zero extra live objects. The maintainer accepted up to 22 KiB of extra
+peak memory for the motion code on 1 January 2027.
+
+The first carry implementation improved rifle cost but spent an extra
+1.0–1.1 µs per pistol update. An intermediate version still added
+0.7 µs. The final implementation holds the manual player at the hip
+while the root moves and skips the extra transform once the sights settle.
+The comparison alternated update order with the original view from
+`9024bda1` on each tick, sharing the same body sample and flash seed.
+After four warm cycles each view ran 60 cycles of 300 updates, including
+300 rifle rounds and 120 pistol rounds. The rendering comparison alternated
+which view was drawn first at each step of the same 300-frame replay.
+
+The [original replay](../../reports/checks/20270101T103402688249Z/run.json)
+and [repeat](../../reports/checks/20270101T103425164098Z/run.json)
+ran before the [final protected check](../../reports/checks/20270101T104952723456Z/run.json).
+It produced the same 1,698 and 2,184 draws, 10,208,796 and 5,307,768
+primitives. Static peak rose from 213,970,759 to 213,991,547 bytes,
+including the check's receipt arguments. Timings are local to the
+RTX 4050 Laptop GPU. Standalone GPU times moved with clock speed.
+Use the paired runs below for the comparison.
+
+| Local receipt | Pair | CPU total before → after | GPU ms/frame before → after |
+| --- | --- | ---: | ---: |
+| [First](../../reports/checks/20270101T103914957468Z/run.json) | KORVEN | 223.57 → 166.89 ms | 1.786 → 1.836 |
+| Same | VORAN | 112.91 → 102.32 ms | 1.867 → 1.888 |
+| [Reversed draw order](../../reports/checks/20270101T104404545167Z/run.json) | KORVEN | 231.21 → 170.97 ms | 1.600 → 1.673 |
+| Same | VORAN | 122.76 → 111.50 ms | 1.571 → 1.602 |
+| [Repeat](../../reports/checks/20270101T105301620200Z/run.json) | KORVEN | 199.82 → 146.72 ms | 2.700 → 2.709 |
+| Same | VORAN | 113.26 → 103.08 ms | 1.906 → 1.956 |
+
+The maintainer accepted the paired GPU cost for this motion on
+1 January 2027. Across the completed comparisons the mean increases
+were 0.044 ms for KORVEN and 0.034 ms for VORAN per frame. The final
+pistol sample reached 0.051 ms above its baseline. Attempts interrupted
+by concurrent edits to the Survivor display and trader tests are excluded. This change
+covers the local fitted view only. It leaves the existing open grip
+and full-body issues above for a separate review.
+
+[Saved-world VORAN](../../reports/checks/20270101T105047789140Z/run.json)
+and [KORVEN](../../reports/checks/20270101T105158166931Z/run.json) passed
+93 and 88 checks with unchanged save digests. The pistol and rifle runs reported
+whole-world RAM warnings at 4.47 and 4.35 GiB respectively. These are separate from the isolated pair's memory measurement.
+
+| VORAN during a confirmed shot | KORVEN during a confirmed shot |
+| --- | --- |
+| [Aimed pistol and muzzle pulse](../../reports/checks/20270101T105047789140Z/fire.jpg) | [Rifle burst with iron sights](../../reports/checks/20270101T105158166931Z/fire.jpg) |
+
+Reproduce with the [protected launcher commands](../../addons/addon_clyoan_weapons/README.md#reproduction).
+For an older view use the same test with `--measure` after the argument
+separator. That mode records the baseline only. It cannot satisfy the
+motion contract. Archived receipts can be inspected with the
+[retention procedures](../../docs/DEVELOPMENT_RETENTION.md).
+
 ## Equipment switching
 
 The saved-world replay uses the ordinary belt, camera and meshes. Each

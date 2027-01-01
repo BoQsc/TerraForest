@@ -197,7 +197,7 @@ def _survivor_landscape_reports():
 
 
 def asset_check_bytes(command):
-    """Fixed in-memory asset tests. Logs, two small JPEGs and two thumbnail PNGs at most."""
+    """Bounded asset tests. Each registered mode has a fixed set of captures."""
     if "--" not in command:
         return 0
     engine, args = command[:command.index("--")], command[command.index("--")+1:]
@@ -211,6 +211,10 @@ def asset_check_bytes(command):
                                   for extra in ([], ["--korven"])]):
         # Read-only world, at most five bounded JPEGs and a preference fixture.
         return 8 * 2**20
+    if (temporary_player_check(command, "res://tests/clyoan_motion.gd") and "--windowed" in engine
+            and sorted(modes) in [sorted(["--temporary", "--isolated-render", *extra]) for extra in ([], ["--measure"])]):
+        # Eight 800 x 450 JPEGs and a fixed presentation replay, no saved world.
+        return 6 * 2**20
     for test, flag in (("asset_presentations", "--baseline"), ("bake_assets", "--publish")):
         if not temporary_player_check(command, f"res://tests/{test}.gd"):
             continue

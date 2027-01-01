@@ -48,6 +48,20 @@ or leaving the supported camera releases the pair and cancels any unfinished
 reload. Weapons outside this first-person integration keep their prior
 requirements. The multiplayer and third-person rigs retain their own poses and action clocks.
 
+## First-person movement
+
+Walk with a weapon at the hip to see the hands shift with the feet.
+Running lowers the gun and widens the swing. Crouching reduces it. Stop
+or raise the sights to settle the pair. Each accepted shot gives the
+hands a short kick, lighter when sighted. Neither the step nor the kick
+moves the camera, the shot ray or the collision hull. The original fire
+rate, reload, bolt, slide and muzzle events still come from the same
+combat and animation clocks.
+
+[Replay and measurements](../../issues/ranged-hand-rig/README.md#first-person-stride-and-shot-feedback)
+cover the local fitted pair. Third-person and remote rigs keep their
+own motion.
+
 ## Source and activation
 
 [Selection](selection.gd) reads the saved `weapons/clyoan` preference
@@ -92,6 +106,7 @@ The bake requires the approved authoring sources. The game uses only
 the published resource. See [asset provenance](NOTICE.md).
 
 ```powershell
+py -3 -B tools/run_godot_check.py clyoan_motion --isolated-render --timeout 75 --require "CLYOAN_MOTION failures=0" -- --lab-exclusive-runtime
 py -3 -B authoring/ranged_weapons/check_game.py bake --korven --isolated-render
 py -3 -B authoring/ranged_weapons/check_game.py world --korven --isolated-render
 py -3 -B authoring/ranged_weapons/check_game.py gates --korven --isolated-render

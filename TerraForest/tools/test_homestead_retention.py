@@ -33,6 +33,16 @@ class PreviewOwnership(unittest.TestCase):
         self.assertEqual(candidates(self.root, only_family=family),
                          [(rendered, FAMILIES[family]), (headless, ("console.log", "engine.log"))])
 
+    def test_motion_review_only_owns_fixed_frames(self):
+        family = "clyoan_motion"
+        rendered = self.recorded_check(0, family, "--isolated-render", "--measure")
+        rendered.joinpath("other.jpg").write_bytes(b"unrelated")
+        self.recorded_check(1, family, "--isolated-render", "--script", "extra.gd")
+        self.recorded_check(2, family, "--isolated-render")
+        self.recorded_check(3, family, "--isolated-render")
+        self.assertEqual(candidates(self.root, only_family=family), [(rendered, FAMILIES[family])])
+        self.assertEqual(len([s for s in FAMILIES[family] if s.endswith(".jpg")]), 8)
+
     def test_only_yard_reviews_own_stair_image(self):
         family = "character_calibration"
         with patch.dict(FAMILIES, {family: PLAYER_LOGS[family]}):

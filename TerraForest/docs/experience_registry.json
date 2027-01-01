@@ -1,6 +1,14 @@
 {
   "version": 1,
   "areas": {
+    "weapon_motion": [
+      "addons/addon_clyoan_weapons/weapon_view.gd",
+      "addons/addon_clyoan_weapons/selection.gd",
+      "addons/addon_clyoan_weapons/*.scn",
+      "addons/addon_character_calibration/mannequin.gd",
+      "addons/addon_character_calibration/motor.gd",
+      "addons/player_runtime/first_person_parts.gd"
+    ],
     "craft_recipes": [
       "addons/player_runtime/crafting.gd",
       "addons/player_runtime/native/inventory.*"
@@ -227,6 +235,11 @@
     ]
   },
   "probes": {
+    "clyoan_motion": {
+      "mode": "isolated-render",
+      "marker": "CLYOAN_MOTION failures=0",
+      "expect": ["PASS Clyoan motion 8", "PASS Clyoan motion 9"]
+    },
     "inventory_crafting": {
       "mode": "headless",
       "marker": "INVENTORY_CRAFTING ",
@@ -578,6 +591,12 @@
     }
   },
   "contracts": {
+    "player.weapon_motion": {
+      "priority": "P1",
+      "outcome": "Carry Survivor firearms in step, feel each accepted shot and recover to aligned sights without moving the gameplay camera.",
+      "areas": ["weapon_motion"],
+      "probes": ["clyoan_motion"]
+    },
     "player.craft_firearms": {
       "priority": "P1",
       "outcome": "Craft starter materials, firearms and ammunition with exact costs, rejecting stale or invalid transactions.",

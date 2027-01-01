@@ -21,6 +21,16 @@ class CheckLauncherTests(unittest.TestCase):
                         headless[:-1], ["godot", "--fullscreen", *base]):
             self.assertFalse(clyoan_source_bytes(invalid))
 
+    def test_clyoan_motion_review_scope(self):
+        from run_godot_check import asset_check_bytes
+        base = ["godot", "--windowed", "--script", "res://tests/clyoan_motion.gd",
+                "--", "--temporary", "--check-evidence-dir=a", "--isolated-render"]
+        for extra in ([], ["--measure"]):
+            self.assertEqual(planned_report_bytes(base + extra), 6 * 2**20)
+        for invalid in (base[:-1], base + ["--publish"], base + ["--script", "extra.gd"],
+                        [base[0], "--headless", *base[2:]]):
+            self.assertFalse(asset_check_bytes(invalid))
+
     def test_infected_civilian_storage_scope(self):
         from run_godot_check import infected_civilian_check
         cmd = ["godot", "--script", "res://tests/infected_civilian.gd", "--", "--temporary",
