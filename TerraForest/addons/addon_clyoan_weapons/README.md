@@ -101,8 +101,12 @@ unchanged.
 
 ## KORVEN feedback
 
-The hands and rifle travel back toward the player together. As the stock
-presses into the shoulder the muzzle rises slightly, reaching its highest
+The palms stay on the grips while both forearms pivot at the wrists.
+The support wrist travels farther back than the elbow. The firing arm
+bends less. Hip fire keeps the hip stance, including through bursts.
+See the [arm and mix checks](../../issues/ranged-hand-rig/README.md#korven-wrist-and-mix-1-january-2027).
+
+As the stock presses into the shoulder the muzzle rises slightly, reaching its highest
 point after the strongest backward movement. The next round carries the
 remaining motion and velocity. Aiming reduces both the travel and lift.
 Firing leaves the rendered background, aim ray and field of view still in
@@ -110,7 +114,11 @@ both foreground modes. The [fixed-camera replay](../../issues/ranged-hand-rig/RE
 checks the wrist path and a target in the rendered scene.
 
 [Timber Heavy](../../authoring/ranged_weapons/NOTICE.md#timber-heavy)
-uses three ready-to-play QOA voices through Stillwood. To rebuild after an
+uses three ready-to-play QOA voices through Stillwood. A close shot has
+a -2 dB trim and runs through Weapons, then Effects. Both sliders on the
+Audio page affect its level. For a listening comparison, record the game
+mix at the same slider levels and leave the recording gain unchanged.
+A peak-normalized source preview will sound louder. To rebuild after an
 approved master edit, invoke `res://tools/bake_stillwood.gd` with
 `-- --temporary --bake-korven` through the protected headless process.
 Update the `audio.korven` pins and run [asset publication](../../docs/ASSET_PIPELINE.md#publish-and-verify).

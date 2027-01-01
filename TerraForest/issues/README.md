@@ -1,4 +1,4 @@
-[KORVEN fixed camera](ranged-hand-rig/README.md#korven-fixed-camera-1-january-2027) tracks the rearward grip motion, stable world target and earlier Timber Heavy comparisons. Hands-on and remote listening reviews remain open.
+[KORVEN wrist and mix](ranged-hand-rig/README.md#korven-wrist-and-mix-1-january-2027) tracks forearm movement, the fixed camera and the difference between the game mixer and normalized previews. Hands-on and remote listening reviews remain open.
 
 [Trader and vehicle occupants](trader-presentation/README.md) documents the shared Survivor rollout, camera visibility, measured seat fix and remaining playtest reviews.
 

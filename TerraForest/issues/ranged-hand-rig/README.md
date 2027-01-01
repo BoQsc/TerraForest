@@ -9,6 +9,81 @@ through the index finger during pickup. Those rejected views remain below.
 
 ## First-person stride and shot feedback
 
+### KORVEN wrist and mix, 1 January 2027
+
+The maintainer reported that the forearm moved with the rifle and the
+Last World sound differed from the preview. The [first](../../reports/checks/20270101T131715617386Z/run.json)
+and [second](../../reports/checks/20270101T131819832407Z/run.json)
+replays of `8053c977` passed the previous checks. The fixed camera and
+stock travel were correct. The fire take pulled the hip forearms into the
+aimed hold and left little wrist flex when already looking down the sights.
+
+With the [old pair](../../reports/ranged_weapons/korven_arm_75de4932bdb54a8389bcdea151f043a5/old/console.log)
+the support wrist moved back 29.27 mm at 33 ms and the end of the forearm
+moved back 43.38 mm. The [updated pair](../../reports/ranged_weapons/korven_arm_75de4932bdb54a8389bcdea151f043a5/trial/console.log)
+kept the wrist travel and reduced forearm travel to 8.64 mm. Both forearms
+bend about their wrist joints relative to the current hold. The firing arm
+bends less. The palms, trigger keys and rifle trajectory stay on their original
+anchors. The [initial test](../../reports/ranged_weapons/korven_arm_0b865131b1724d37a231fb980432fbdd/trial/console.log)
+compared different lateral impulses between rates. Remounting before each
+sequence removed that difference without changing the 0.1 mm tolerance.
+The corrected test failed 39 assertions on the old pair and passed at
+30, 60 and 120 Hz on the updated pair.
+
+The unbent Survivor construction passed `py -3 -B authoring/lab_survivor/check_hands.py`.
+The [support hand](../../reports/ranged_weapons/korven_arm_c8e5893e448947e1bc89829a159b919b/Support.jpg)
+and [firing hand](../../reports/ranged_weapons/korven_arm_c8e5893e448947e1bc89829a159b919b/Primary.jpg)
+show both faces, both edges and fingertips in wrist space at frames 0, 1, 3,
+7, 15 and 45. Compare with [support on the rifle](../../reports/ranged_weapons/korven_arm_c8e5893e448947e1bc89829a159b919b/SupportHeld.jpg)
+and [trigger side](../../reports/ranged_weapons/korven_arm_c8e5893e448947e1bc89829a159b919b/PrimaryHeld.jpg).
+The existing index gap remains. This change uses the published skin and
+animation. It adds no asset or alternate grip.
+
+The [six-shot saved-world capture](../../reports/ranged_weapons/korven_arm_fbf949d1dbb649e8955dac05b4ef8b16/console.log)
+observed `gun/korven` on Weapons at −2 dB per voice. Weapons was 37%,
+sending to Effects at 80%, for −12.57 dB total before other sounds.
+The [fourteen-shot replay](../../reports/ranged_weapons/korven_arm_90dfe8ad04cd4ca094a0f78cfe22c999/console.log)
+used the same three Timber Heavy voices. The earlier preview normalized
+the decoded samples separately. Its mean level was −18.3 dBFS.
+[Godot's range recording](../../reports/ranged_weapons/korven_arm_313982bcfa5c4e6885b7d77495491153/console.log)
+used the game mixer and measured −30.8 dBFS. The world master measured
+−31.1 dBFS. The diagnostic used an isolated audio driver and read the
+volume preferences without saving them. Hardware latency, manual feel
+and remote listening remain separate checks.
+
+The original 6,000-update runs took 46.85 and 43.52 ms, GPU 0.99 and
+1.61 ms/frame. Compare [initial flex](../../reports/ranged_weapons/korven_arm_ce17febbe52d4301a48bb19100bff3ed/cost.json),
+[a slower second trial](../../reports/ranged_weapons/korven_arm_ba6066e1cdc447759a7a9b3b235ad6aa/cost.json)
+and [six final pairs](../../reports/ranged_weapons/korven_arm_ac71331c06274822b11a4fc42deaa449/cost.json).
+Each final pair ran 18,000 updates with 300 shots per rig and another
+300 rendered frames per rig, reversing viewport order. Each rendered
+1,698 draws and 10,208,796 primitives. Live object growth stayed zero,
+with 480 bytes peak heap growth on the first pass and 192 thereafter.
+The combined peak was 218,276,251 bytes. Mean update time went from
+183.685 to 184.648 ms, or 0.053 microseconds more per update. Mean CPU
+cycles went from 1.669 to 1.676 billion. Mean GPU time went from 1.031
+to 1.052 ms/frame with individual deltas from −0.141 to +0.140 ms.
+Submission fell from 0.102 to 0.101 ms/frame. The shared frame p95
+ranged from 16.85 to 17.07 ms and p99 from 16.92 to 17.69 ms. Worst
+was 23.92 ms with a slowest rolling 60-frame average of 16.70 ms and
+138–153 late frames per 300. These timings do not qualify world stability.
+The maintainer accepted the small increases for wrist flex. Standalone
+test peaks were about 16 KiB higher initially and 18.5 KiB higher on
+the matched-pattern repeat with identical tests. The full staged process
+peaked at 217,058,937 bytes, about 41 KiB above the original replay
+including the added assertions. Its timing loop still grew by 4,456 bytes.
+
+The [staged motion replay](../../reports/checks/20270101T133031040677Z/run.json)
+includes the wrist test and a stationary world target. The
+[saved-world run](../../reports/checks/20270101T132851908469Z/run.json)
+passed 94 checks, including the first accepted shot on the live mixer,
+with a 4.31 GiB RAM warning. Compare [hip hold](../../reports/checks/20270101T132851908469Z/idle.jpg)
+and [firing down the sights](../../reports/checks/20270101T132851908469Z/fire.jpg).
+Use the [protected motion and world checks](../../addons/addon_clyoan_weapons/README.md#reproduction).
+In Last World use Survivor and the Clyoan rifle, compare single shots
+and bursts in both stances and release before reloading. Check the
+wrist return with a fixed background and listen at the same levels.
+
 ### KORVEN fixed camera, 1 January 2027
 
 The maintainer rejected the moving background and the way the hand rose

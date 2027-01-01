@@ -3,6 +3,26 @@
 # the save digest after shutdown. All preference writes go to this receipt.
 extends "res://authoring/ranged_weapons/play_rifle.gd"
 
+# Observe the shot from the combat host in the actual loaded world.
+# The bank alone cannot show whether a stale provider played the report.
+func capture(label:String)->void:
+	if label=="fire" and OS.get_cmdline_user_args().has("--korven"):
+		var stage:Node=game.combat.sound_stage
+		if check(is_instance_valid(stage) and is_instance_valid(stage.audio),"world sound stage"):
+			const Library=preload("res://addons/tf_content/asset_library.gd")
+			var voices:Array=load(Library.role("audio.korven","gameplay")).get_meta("voices")
+			var reports:=0
+			for slot in stage.audio._channels:
+				if slot.key!="gun/korven" or not slot.handle:continue
+				reports+=1
+				check(voices.has(slot.node.stream) and slot.node.bus==&"TerraForestWeapons" and slot.node.volume_db==-2.,"live Timber Heavy voice and trim")
+			check(reports==1,"one KORVEN report on first round")
+			for bus in ["Weapons","Effects"]:
+				var index:=AudioServer.get_bus_index("TerraForest"+bus)
+				var send:=&"TerraForestEffects" if bus=="Weapons" else &"Master"
+				check(index>=0 and AudioServer.get_bus_send(index)==send and is_equal_approx(db_to_linear(AudioServer.get_bus_volume_db(index)),stage.bus_volume(bus)),"live gain and route for "+bus)
+	await super.capture(label)
+
 func exercise()->void:
 	var rifle:=OS.get_cmdline_user_args().has("--korven")
 	if not check(mode=="world","use the read-only world sequence"):return

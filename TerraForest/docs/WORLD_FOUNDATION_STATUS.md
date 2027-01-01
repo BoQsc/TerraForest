@@ -6,10 +6,11 @@ their distance levels from the same verified Survivor package. Original
 remains selectable. See the issue for timings and the scope of the local
 session and island checks.
 
-[KORVEN fixed camera](../issues/ranged-hand-rig/README.md#korven-fixed-camera-1-january-2027)
-tracks the rearward stroke and stable world target. Review the support
-hand during sustained fire. Keep the Timber Heavy variants and the original
-automatic report for the saved opt-out. Check distant audio with two players.
+[KORVEN wrist and mix](../issues/ranged-hand-rig/README.md#korven-wrist-and-mix-1-january-2027)
+tracks wrist absorption, the fixed camera and the saved-world audio check.
+Review the support arm during sustained fire and the existing trigger gap.
+Compare listening at matching Weapons and Effects levels and check the
+distant report with two players.
 
 [Publication and weapon verification](ASSET_PIPELINE.md) tracks KORVEN and
 VORAN from their approved sources to the Survivor rigs, inventory and dropped

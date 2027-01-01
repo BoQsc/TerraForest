@@ -65,6 +65,17 @@ var _elapsed:=0.
 var _clock:=0.
 var reloading:=false
 var _lens:float
+var _support:Skeleton3D
+var _primary:Skeleton3D
+var _support_arm:int
+var _primary_arm:int
+var _support_track:int
+var _primary_track:int
+var _support_axis:Vector3
+var _primary_axis:Vector3
+var _support_hold:Quaternion
+var _primary_hold:Quaternion
+var _brace:=-1.
 
 func prepare(node:Node3D)->void:
 	_eye=get_parent()
@@ -89,6 +100,16 @@ func prepare(node:Node3D)->void:
 	var rest:=bore.translated_local(Vector3(-muzzle.x,-muzzle.y,0.))
 	if current==8:
 		_rifle_rest=_studio.affine_inverse()*rest
+		_support=assembly.get_node("Support/SupportRig")
+		_primary=assembly.get_node("Primary/PrimaryRig")
+		_support_arm=_support.find_bone("Forearm")
+		_primary_arm=_primary.find_bone("Forearm")
+		_support_track=_motion.find_track(NodePath(str(model.get_path_to(_support))+":Forearm"),Animation.TYPE_ROTATION_3D)
+		_primary_track=_motion.find_track(NodePath(str(model.get_path_to(_primary))+":Forearm"),Animation.TYPE_ROTATION_3D)
+		# Receiver axes in each wrist's local frame. Both elbows yield
+		# down and out, while the support arm resists the backward stroke.
+		_support_axis=_support.get_parent_node_3d().basis.inverse()*Vector3(.32,-.86,.39).normalized()
+		_primary_axis=_primary.get_parent_node_3d().basis.inverse()*Vector3(.49,.85,0.).normalized()
 	else:
 		_pistol_rest=rest
 		_hip_kick=_frame(0.)*_aimed_inverse
@@ -258,9 +279,18 @@ func _rifle_pose(focus:float)->void:
 		player.seek(lerpf(54.,RIFLE_AIM,_aim)/RATE,true)
 		assembly.transform=neutral
 		return
+	# The fire take was keyed through the sights. Keep the actual
+	# stance instead of snapping both elbows to that pose on a hip shot.
+	if _brace!=_aim:
+		_brace=_aim
+		var hold:=lerpf(54.,RIFLE_AIM,_aim)/RATE
+		_support_hold=_motion.rotation_track_interpolate(_support_track,hold)
+		_primary_hold=_motion.rotation_track_interpolate(_primary_track,hold)
 	var start:=FIRST_SHOT+CYCLE*_burst if age<CYCLE else RECOVERY-CYCLE
 	player.seek((start+age)/RATE,true)
 	var t:=_recoil
+	var bend:=0.
+	var primary_bend:=0.
 	if t<SETTLE:
 		# Carry the previous displacement into each round. The stock moves
 		# back first (metres), then the muzzle rises (radians).
@@ -269,10 +299,17 @@ func _rifle_pose(focus:float)->void:
 		# Keep the palms seated. A short drive into the shoulder leads a
 		# slower compression and small rise, both reduced down the sights.
 		var press:=_kick.y*(1.-.31*focus)
-		var rear:=_kick.x*(1.-.24*focus)+press
+		var drive:=_kick.x*(1.-.24*focus)
+		var rear:=drive+press
+		# The forearm bone pivots at the wrist. Its weights taper
+		# to zero at the palm, keeping fingers and grip anchors planted.
+		bend=3.35*drive+.38*press
+		primary_bend=.74*drive+1.52*press
 		var sway:=_kick.z*(1.-.45*focus)
 		var turn:=Basis.from_euler(Vector3(1.35*press,.16*sway,-.32*sway))
 		neutral*=Transform3D(turn,STOCK-turn*STOCK+Vector3(.09*sway,0.,rear))
+	_support.set_bone_pose_rotation(_support_arm,Quaternion(_support_axis,bend)*_support_hold)
+	_primary.set_bone_pose_rotation(_primary_arm,Quaternion(_primary_axis,primary_bend)*_primary_hold)
 	assembly.transform=neutral
 
 # The pistol keys already carry the full lift and recoil. Change only
@@ -324,6 +361,14 @@ func _pose()->void:
 	var zoom:=tan(deg_to_rad(_eye.fov)*.5)/tan(deg_to_rad(lens)*.5)
 	if focus==1. and (current==8 or _recoil>=.18) and _draw==DRAW:
 		transform=Transform3D(Basis.from_scale(Vector3(zoom,zoom,1.)),Vector3.ZERO)
+		return
+	if current==8 and _draw==DRAW and not reloading:
+		# Normal hip and transition poses have no draw or inspection turn.
+		var step:=_carry*(1.-focus)
+		step.y+=sin(_clock*2.15)*.0018*(1.-focus)
+		var scale_xy:=Vector3(zoom,zoom,1.)
+		var basis:=Basis.from_scale(scale_xy) if step.x==0. else Basis(Vector3.BACK,-1.6*step.x).scaled(scale_xy)
+		transform=Transform3D(basis,step*scale_xy)
 		return
 	var lower:=1.-smoothstep(0.,DRAW,_draw)
 	var look:=smoothstep(0.,.42,_inspect)*smoothstep(0.,.45,INSPECT-_inspect) if _inspect>0. else 0.

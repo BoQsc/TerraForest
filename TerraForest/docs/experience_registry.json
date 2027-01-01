@@ -279,7 +279,7 @@
     "clyoan_motion": {
       "mode": "isolated-render",
       "marker": "CLYOAN_MOTION failures=0",
-      "expect": ["PASS Clyoan motion 8", "PASS Clyoan motion 9", "PASS continuous KORVEN impulse and shoulder recovery", "PASS fixed KORVEN world target"]
+      "expect": ["PASS Clyoan motion 8", "PASS Clyoan motion 9", "PASS continuous KORVEN impulse and shoulder recovery", "PASS fixed KORVEN world target", "PASS KORVEN wrist absorption and grip anchors"]
     },
     "inventory_crafting": {
       "mode": "headless",

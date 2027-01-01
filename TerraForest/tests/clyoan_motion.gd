@@ -248,6 +248,58 @@ func fixed_eye(pair:Node3D)->void:
 	check(drift<1.,"fixed rendered world at hip and through sights")
 	if failures==0:print("PASS fixed KORVEN world target")
 
+# Forearm pivots share the grip origin. This point is the mean of the
+# last 24 mm of the K20 support forearm, measured in wrist-local metres.
+const SUPPORT_END:=Vector3(.090582,-.261450,.156643)
+
+func check_arms(pair:Node3D,parts:RefCounted)->void:
+	var wrist:Node3D=pair.assembly.get_node("Support")
+	var primary:Node3D=pair.assembly.get_node("Primary")
+	var support:Skeleton3D=wrist.get_node("SupportRig")
+	var trigger:Skeleton3D=primary.get_node("PrimaryRig")
+	var left:=support.find_bone("Forearm")
+	var right:=trigger.find_bone("Forearm")
+	var grip:=wrist.transform
+	var handle:=primary.transform
+	var before:=failures
+	for aim in [false,true]:
+		var reference:=Vector3.ZERO
+		for hz in [30,60,120]:
+			# Start each replay on the same lateral recoil pattern.
+			pair.unmount()
+			pair.mount(parts,false)
+			pair.set_process(false)
+			pair.show()
+			pair.rifle_aiming=aim
+			pair._process(1.)
+			var hold:=support.get_bone_pose_rotation(left)
+			var firing_hold:=trigger.get_bone_pose_rotation(right)
+			var pose:Transform3D=pair.model.transform*pair.assembly.transform*grip
+			var elbow:=pose*(hold*SUPPORT_END)
+			for round_index in 3:
+				var previous:=support.get_bone_pose_rotation(left)
+				check(pair.rifle_action("Fire" if aim else "HipFire"),"arm shot accepted")
+				pair._process(0.)
+				check(previous.angle_to(support.get_bone_pose_rotation(left))<.002,"no elbow snap on confirmation")
+				for tick in int(hz/30.):pair._process(1./hz)
+				var fired:Transform3D=pair.model.transform*pair.assembly.transform*grip
+				var turn:=support.get_bone_pose_rotation(left)
+				var rear:float=fired.origin.z-pose.origin.z
+				var movement:=fired*(turn*SUPPORT_END)-elbow
+				var flex:=hold.angle_to(turn)
+				var other:=firing_hold.angle_to(trigger.get_bone_pose_rotation(right))
+				check(movement.z>0. and movement.z<rear*.55 and absf(movement.y)<.009,"forearm absorbs wrist movement")
+				check(flex>.04 and flex<.10 and other>.013 and other<flex*.65,"two bounded wrist bends")
+				check(wrist.transform==grip and primary.transform==handle,"both grip anchors remain fixed")
+				if round_index==0:
+					if hz==30:reference=movement
+					check(reference.distance_to(movement)<.0001,"forearm path independent of frame rate")
+					print("KORVEN_ARM ",aim," ",hz," wrist_mm=",rear*1000.," end_mm=",movement*1000.)
+				pair._process(2./30.)
+			pair._process(.4)
+			check(hold.angle_to(support.get_bone_pose_rotation(left))<.002 and firing_hold.angle_to(trigger.get_bone_pose_rotation(right))<.002,"both forearms return before clip ends")
+	if before==failures:print("PASS KORVEN wrist absorption and grip anchors")
+
 func exercise(id:int)->void:
 	var pair:=Provider.WeaponView.new()
 	pair.current=id
@@ -354,6 +406,7 @@ func exercise(id:int)->void:
 		check_rifle(pair,10)
 		if not measure:
 			await fixed_eye(pair)
+			check_arms(pair,parts)
 			shoulder_check(pair,parts)
 	pair.unmount()
 	pair.free()
