@@ -224,10 +224,15 @@ Choose **Dig terrain** or **Fill terrain**, then a sphere, grid box or single vo
 - **Tap the backtick (~) key** to switch development mode. In single player,
   hold it for 0.35 seconds to open the action wheel. Release over the centre
   or press **1** to toggle flight with either Survivor or Original. **Space**
-  climbs and **Ctrl** descends. **Esc** cancels the wheel.
+  climbs and **Ctrl** descends. The upper card (**2**) selects Objects /
+  inspection. To open the **Developer console**, release over the lower card,
+  click it or press **3** while the wheel is open. **Esc** or right-click
+  cancels the wheel.
   Pressing **~+F** before the wheel opens enters development mode and toggles
   flight once. Plain **F** controls the headlamp. The World tools panel also
   has a Flight button.
+- **F1** opens the same console directly, including in multiplayer. Enter
+  `help` to list commands. **F1** or **Esc** closes it and restores mouse look.
 - Development terrain brushes, radius and material choices live with their tools,
   outside inventory. Returning to gameplay restores its selected belt slot, disables flight and
   restores costs/mining rewards. Mode changes wait for pending authoring work.

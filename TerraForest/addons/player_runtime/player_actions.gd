@@ -1,5 +1,8 @@
 extends CanvasLayer
 const Mouse=preload("res://addons/world_runtime/mouse_ownership.gd")
+enum { FLY, OBJECTS, CONSOLE }
+const OBJECTS_CARD:=Rect2(-190,-335,380,90)
+const CONSOLE_CARD:=Rect2(-190,245,380,90)
 var game:Node
 var menu:CanvasLayer
 var opened:=false
@@ -10,15 +13,23 @@ class Wheel extends Control:
 	func _draw()->void:radial.paint(self)
 func _ready()->void:
 	layer=46;view=Wheel.new();view.radial=self;view.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(view);view.hide()
+	get_viewport().size_changed.connect(view.queue_redraw)
 func available()->bool:
 	return game.app_focused and not game.loading_active and not game.shutdown_requested and game.terrain.world_ready and not menu.visible_ui() and not game.player_hud.inventory_open and not game.world_vehicle.driving
 func cancel()->void:
 	var restore:=opened;opened=false;choice=-1;menu.tilde_down=-1;menu.tilde_chord=false;view.hide()
 	if restore and available():Mouse.set_mode(game,Input.MOUSE_MODE_CAPTURED)
 func consume(event:InputEvent)->bool:
-	if opened and event is InputEventKey and event.pressed and event.physical_keycode==KEY_ESCAPE:cancel();return true
-	if opened and event is InputEventKey and event.pressed and event.physical_keycode in [KEY_1,KEY_F]:choice=0;activate();return true
-	if opened and event is InputEventKey and event.pressed and event.physical_keycode in [KEY_2,KEY_O]:choice=1;activate();return true
+	if opened and event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_ESCAPE:cancel();return true
+			KEY_1,KEY_F:choice=FLY;activate();return true
+			KEY_2,KEY_O:choice=OBJECTS;activate();return true
+			KEY_3:choice=CONSOLE;activate();return true
+			KEY_F1:
+				if not (event.shift_pressed or event.ctrl_pressed or event.alt_pressed or event.meta_pressed):
+					choice=CONSOLE;activate()
+				return true
 	if opened and event is InputEventMouseButton:
 		if event.pressed:
 			if event.button_index==MOUSE_BUTTON_LEFT:_update_choice();activate()
@@ -37,18 +48,26 @@ func consume(event:InputEvent)->bool:
 func _process(_delta:float)->void:
 	if menu.tilde_down<0:return
 	if not available():cancel();return
-	if not opened and not menu.tilde_chord and Time.get_ticks_msec()-menu.tilde_down>=350:
+	if not opened:
+		view.queue_redraw()
+		if menu.tilde_chord or Time.get_ticks_msec()-menu.tilde_down<350:return
 		opened=true;game._clear_motion()
 		if Mouse.set_mode(game,Input.MOUSE_MODE_VISIBLE):Input.warp_mouse(get_viewport().get_visible_rect().size*.5)
-	if opened:_update_choice()
-	view.queue_redraw()
+	var previous:=choice
+	_update_choice()
+	if previous!=choice:view.queue_redraw()
 func _update_choice()->void:
 	var offset:=view.get_global_mouse_position()-get_viewport().get_visible_rect().size*.5
-	choice=0 if offset.length_squared()<=220.0*220.0 else (1 if Rect2(Vector2(-190,-335),Vector2(380,90)).has_point(offset) else -1)
+	if offset.length_squared()<=220.0*220.0:choice=FLY
+	elif OBJECTS_CARD.has_point(offset):choice=OBJECTS
+	elif CONSOLE_CARD.has_point(offset):choice=CONSOLE
+	else:choice=-1
 func activate()->void:
+	# Transfer focus before cancel so the camera never recaptures between UIs.
+	if choice==CONSOLE and available():menu.server_hud.open_console_from_wheel()
 	var selected:=choice;cancel()
-	if selected==0 and available():menu.toggle_flight()
-	elif selected==1 and available():
+	if selected==FLY and available():menu.toggle_flight()
+	elif selected==OBJECTS and available():
 		if not menu.developer: menu.toggle_developer()
 		if menu.developer:
 			game.object_inspector.enabled=true
@@ -59,12 +78,18 @@ func paint(canvas:Control)->void:
 	if not opened:
 		canvas.draw_arc(center,30,-PI*.5,-PI*.5+TAU*clampf(float(Time.get_ticks_msec()-menu.tilde_down)/350,0,1),32,Color("8ee0bc"),4,true);return
 	canvas.draw_circle(center,190,Color(.015,.03,.035,.94))
-	canvas.draw_arc(center,178,0,TAU,64,Color("8ce2bb") if choice==0 else Color("45665a"),8,true)
-	canvas.draw_rect(Rect2(center+Vector2(-190,-335),Vector2(380,90)),Color("31594c") if choice==1 else Color("18332e"))
+	canvas.draw_arc(center,178,0,TAU,64,Color("8ce2bb") if choice==FLY else Color("45665a"),8,true)
 	var font:Font=ThemeDB.fallback_font
-	canvas.draw_string(font,center+Vector2(-140,-295),"2 · Objects / inspection",HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color("daf4e7"))
-	canvas.draw_string(font,center+Vector2(-142,-270),"Then hold Alt to select nearby names",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("c2d9cf"))
-	for row:Array in [["1 · Return to walking" if game.fly else "1 · Enable fly",-12],["Release to select · move away to cancel",35],["Release ` to choose",230],["Esc / right mouse: cancel",256]]:
-		var size:=22 if int(row[1])<0 else 16
-		var text:String=row[0];var width:=font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
-		canvas.draw_string(font,center+Vector2(-width*.5,row[1]),text,HORIZONTAL_ALIGNMENT_LEFT,-1,size,Color("daf4e7"))
+	canvas.draw_string(font,center+Vector2(-160,-24),"1 · Return to walking" if game.fly else "1 · Enable fly",HORIZONTAL_ALIGNMENT_CENTER,320,22,Color("daf4e7"))
+	canvas.draw_string(font,center+Vector2(-160,18),"Release ~ or click to select",HORIZONTAL_ALIGNMENT_CENTER,320,16,Color("daf4e7"))
+	canvas.draw_string(font,center+Vector2(-160,44),"Esc or right-click to cancel",HORIZONTAL_ALIGNMENT_CENTER,320,16,Color("c2d9cf"))
+	_card(canvas,center,OBJECTS_CARD,choice==OBJECTS,"2 · Objects / inspection","Then hold Alt to select nearby names")
+	_card(canvas,center,CONSOLE_CARD,choice==CONSOLE,"3 · Developer console","F1 shortcut · Type help for commands")
+
+func _card(canvas:Control,center:Vector2,rect:Rect2,selected:bool,title:String,hint:String)->void:
+	rect.position+=center
+	canvas.draw_rect(rect,Color("31594c") if selected else Color("18332e"))
+	if selected:canvas.draw_rect(rect,Color("8ce2bb"),false,3)
+	var font:Font=ThemeDB.fallback_font
+	canvas.draw_string(font,rect.position+Vector2(0,40),title,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,22,Color("daf4e7"))
+	canvas.draw_string(font,rect.position+Vector2(0,65),hint,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,15,Color("c2d9cf"))

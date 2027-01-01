@@ -14,7 +14,9 @@ func check(condition:bool,label:String)->bool:
 	return condition
 func key(code:int,pressed:bool)->void:
 	if code==KEY_QUOTELEFT and not pressed:sample("before-release")
-	var event:=InputEventKey.new();event.physical_keycode=code;event.pressed=pressed;Input.parse_input_event(event);Input.flush_buffered_events()
+	var event:=InputEventKey.new();event.physical_keycode=code;event.pressed=pressed
+	if pressed and code==KEY_3:event.keycode=code;event.unicode=51
+	Input.parse_input_event(event);Input.flush_buffered_events()
 	if code==KEY_QUOTELEFT and not pressed:sample("after-release")
 func sample(label:String)->void:
 	var actions:CanvasLayer=game.session_menu.player_actions
@@ -44,6 +46,7 @@ func finish()->void:
 	if not log_only:FileAccess.open(folder.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"samples":samples},"  "))
 	print("PLAYER_ACTION_HOVER checks=",checks," failures=",failures);quit(1 if failures else 0)
 func run()->void:
+	if "--wheel-preview" in OS.get_cmdline_user_args():log_only=true
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--hover-evidence="):folder=argument.trim_prefix("--hover-evidence=")
 	if not log_only:
@@ -59,6 +62,8 @@ func run()->void:
 	var actions:CanvasLayer=game.session_menu.player_actions
 	var inventory:PackedByteArray=game.player_hud.inventory.capture_storage_snapshot()
 	if log_only:
+		if "--wheel-cost" in OS.get_cmdline_user_args():await measure_wheel()
+		await console_controls()
 		await flight_controls()
 		await finish()
 		return
@@ -98,6 +103,58 @@ func run()->void:
 
 func tap(code:int)->void:
 	key(code,true);key(code,false)
+
+func console_controls()->void:
+	var menu:CanvasLayer=game.session_menu
+	var actions:CanvasLayer=menu.player_actions
+	var hud:Control=menu.server_hud
+	var inventory:PackedByteArray=game.player_hud.inventory.capture_storage_snapshot()
+	var slot:int=game.player_hud.active_slot
+	tap(KEY_F1)
+	check(hud.mode=="console" and hud.entry.has_focus(),"F1 still opens the console directly")
+	tap(KEY_ESCAPE)
+	if not await hold():return
+	# Drive the actual hit test without moving the desktop pointer.
+	var pointer_view:=SubViewport.new()
+	pointer_view.size=Vector2i(root.get_visible_rect().size)
+	pointer_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	root.add_child(pointer_view)
+	actions.view.reparent(pointer_view,false)
+	var motion:=InputEventMouseMotion.new()
+	var center:=Vector2(pointer_view.size)*.5
+	for region in [[Vector2(0,-290),1],[Vector2(300,0),-1],[Vector2(0,290),2]]:
+		motion.position=center+region[0]
+		pointer_view.push_input(motion,true)
+		actions._update_choice()
+		check(actions.choice==region[1],"wheel hit test at "+str(region[0]))
+	click(MOUSE_BUTTON_LEFT);key(KEY_QUOTELEFT,false)
+	check(hud.mode=="console" and not actions.opened and menu.tilde_down<0,"click opens the console without a second action on release")
+	if hud.mode=="console":tap(KEY_ESCAPE)
+	if not await hold():
+		actions.view.reparent(actions,false)
+		pointer_view.free()
+		return
+	pointer_view.push_input(motion,true)
+	actions.choice=0 # Release must sample the current pointer again.
+	key(KEY_QUOTELEFT,false)
+	actions.view.reparent(actions,false)
+	pointer_view.free()
+	if not check(hud.mode=="console" and hud.entry.has_focus() and not actions.opened and menu.tilde_down<0,"release on Console focuses the F1 command field"):
+		if game.fly:menu.toggle_flight()
+		return
+	var letter:=InputEventKey.new()
+	letter.physical_keycode=KEY_G;letter.keycode=KEY_G;letter.unicode=103;letter.pressed=true
+	root.push_input(letter,true);key(KEY_G,false)
+	check(hud.entry.text=="g" and not game._movement_input_available() and inventory==game.player_hud.inventory.capture_storage_snapshot(),"G types in the wheel console without dropping an item")
+	hud.entry.text="help";tap(KEY_ENTER)
+	check("admin add" in hud._drawer.output.get_parsed_text() and hud.entry.has_focus(),"wheel console runs commands through the existing HUD")
+	tap(KEY_ESCAPE)
+	check(hud.mode=="" and not menu.opened and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"Escape returns from the wheel console to gameplay")
+	if not await hold():return
+	tap(KEY_3);key(KEY_QUOTELEFT,false)
+	check(hud.mode=="console" and hud.entry.has_focus() and hud.entry.text.is_empty() and not actions.opened and menu.tilde_down<0,"wheel 3 opens once without typing the shortcut")
+	check(not menu.developer and not game.fly and game.player_hud.active_slot==slot,"console selection preserves mode, flight and belt slot")
+	tap(KEY_F1)
 
 func flight_controls()->void:
 	var menu:CanvasLayer=game.session_menu
@@ -226,6 +283,87 @@ func measure_flight(via_menu:bool)->void:
 	check(count==64 and game.player.position.is_equal_approx(start),"Space and Ctrl apply a single native flight step each tick")
 	if via_menu:game.session_menu.toggle_flight()
 	else:game.fly=false
+
+# Isolated wheel redraws. Keep pointer input inside the viewport and
+# charge the CPU for both hover processing and the resulting paint calls.
+class TimedWheel extends Control:
+	var radial:CanvasLayer
+	var probe=ClassDB.instantiate("NativeResourceUsage")
+	var draws:=0
+	var cycles:=0
+	var elapsed:=0
+	var objects:=0
+	var net:=0
+	func _draw()->void:
+		var heap:=OS.get_static_memory_usage()
+		var before:int=get_tree().generation()
+		var work:PackedInt64Array=probe.thread_work()
+		var start:=Time.get_ticks_usec()
+		radial.paint(self)
+		elapsed+=Time.get_ticks_usec()-start
+		cycles+=probe.thread_work()[0]-work[0]
+		objects+=get_tree().generation()-before-1
+		net+=OS.get_static_memory_usage()-heap
+		draws+=1
+
+func measure_wheel()->void:
+	if not await hold():return
+	var actions:CanvasLayer=game.session_menu.player_actions
+	var original:Control=actions.view
+	original.hide()
+	actions.set_process(false)
+	var viewport:=SubViewport.new()
+	viewport.size=Vector2i(root.get_visible_rect().size)
+	viewport.disable_3d=true
+	viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	root.add_child(viewport)
+	var rid:=viewport.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(rid,true)
+	var meter:=TimedWheel.new()
+	meter.radial=actions
+	meter.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	viewport.add_child(meter)
+	actions.view=meter
+	var motion:=InputEventMouseMotion.new()
+	var center:=Vector2(viewport.size)*.5
+	var gpu:=0.0
+	var render_cpu:=0.0
+	var hits:=0
+	for i in range(-24,120):
+		var region:=floori(((i+24)%24)/8.0)
+		motion.position=center+[Vector2.ZERO,Vector2(0,-290),Vector2(300,0)][region]
+		viewport.push_input(motion,true)
+		if i==0:
+			meter.elapsed=0;meter.cycles=0;meter.draws=0;meter.objects=0;meter.net=0
+		var heap:=OS.get_static_memory_usage()
+		var before:=generation()
+		var work:PackedInt64Array=meter.probe.thread_work()
+		var start:=Time.get_ticks_usec()
+		actions._process(0)
+		meter.elapsed+=Time.get_ticks_usec()-start
+		meter.cycles+=meter.probe.thread_work()[0]-work[0]
+		meter.objects+=generation()-before-1
+		meter.net+=OS.get_static_memory_usage()-heap
+		if i>=0 and actions.choice==[0,1,-1][region]:hits+=1
+		await RenderingServer.frame_post_draw
+		if i>=0:
+			render_cpu+=RenderingServer.viewport_get_measured_render_time_cpu(rid)
+			gpu+=RenderingServer.viewport_get_measured_render_time_gpu(rid)
+	print("WHEEL_COST frames=120 hits=",hits," paints=",meter.draws," us=",meter.elapsed," cycles=",meter.cycles," objects=",meter.objects," net=",meter.net," peak=",OS.get_static_memory_peak_usage()," render_cpu_ms=",render_cpu," gpu_ms=",gpu)
+	check(hits==120,"stationary and moving wheel choices match")
+	if "--wheel-preview" in OS.get_cmdline_user_args():
+		motion.position=center+Vector2(0,290)
+		viewport.push_input(motion,true)
+		actions._process(0)
+		await RenderingServer.frame_post_draw
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--check-evidence-dir="):
+				var image:=viewport.get_texture().get_image().get_region(Rect2i(Vector2i(center)-Vector2i(250,360),Vector2i(500,720)))
+				check(image.save_png(arg.trim_prefix("--check-evidence-dir=").path_join("wheel.png"))==OK,"wheel preview saved")
+	actions.view=original
+	viewport.free()
+	actions.set_process(true)
+	tap(KEY_ESCAPE);key(KEY_QUOTELEFT,false)
 
 func measure_toggles(label:String)->void:
 	var probe=ClassDB.instantiate("NativeResourceUsage")

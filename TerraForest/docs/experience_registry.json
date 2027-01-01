@@ -331,6 +331,10 @@
       "marker": "PLAYER_ACTION_HOVER checks=",
       "expect": [
         "PASS wheel preserves gameplay belt and inventory",
+        "PASS release on Console focuses the F1 command field",
+        "PASS G types in the wheel console without dropping an item",
+        "PASS Escape returns from the wheel console to gameplay",
+        "PASS wheel 3 opens once without typing the shortcut",
         "PASS Space climbs without jumping",
         "PASS Survivor resumes gravity above ground",
         "PASS short tap changes only the belt",
@@ -568,6 +572,12 @@
       "priority": "P0",
       "outcome": "Short tap toggles tools, tilde F preserves movement, leaving restores walking and the World tools button reflects actual flight.",
       "areas": ["input", "tools", "view"],
+      "probes": ["player_action_hover"]
+    },
+    "developer.console": {
+      "priority": "P1",
+      "outcome": "Open the same console with F1 or the solo action wheel. Keep typing out of gameplay and restore mouse look without changing the belt, flight or permissions.",
+      "areas": ["input", "roles"],
       "probes": ["player_action_hover"]
     },
     "developer.search": {

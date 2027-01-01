@@ -233,7 +233,6 @@ func _process(delta:float)->void:
 		set_process(false)
 
 func consume(event:InputEvent)->bool:
-	var game:Node=menu.game
 	if mode!="":
 		if event is InputEventKey and event.pressed and not entry.has_focus():entry.grab_focus()
 		if event is InputEventKey and event.physical_keycode in [KEY_ESCAPE,KEY_F1,KEY_TAB,KEY_ENTER,KEY_KP_ENTER] and not event.alt_pressed:
@@ -244,8 +243,8 @@ func consume(event:InputEvent)->bool:
 			get_viewport().set_input_as_handled()
 		return true # Other text and cursor events go to the GUI.
 	if not event is InputEventKey or not event.pressed or event.echo or event.alt_pressed or event.ctrl_pressed or event.meta_pressed:return false
-	if event.physical_keycode not in [KEY_T,KEY_F1,KEY_Y,KEY_N] or (event.shift_pressed and event.physical_keycode==KEY_F1) or Focus.owns(get_viewport()):return false
-	if menu.visible_ui() or menu.leaving_world or game.loading_active or game.shutdown_requested or not game.app_focused or game.player_hud.inventory_open or game.storage.opened or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:return false
+	if event.physical_keycode not in [KEY_T,KEY_F1,KEY_Y,KEY_N] or (event.shift_pressed and event.physical_keycode==KEY_F1):return false
+	if Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED or not _can_open():return false
 	if event.physical_keycode in [KEY_Y,KEY_N]:
 		var inviter:int=social.invitation(social.local_id()) if social!=null else 0
 		if inviter==0:return false
@@ -254,7 +253,21 @@ func consume(event:InputEvent)->bool:
 		get_viewport().set_input_as_handled()
 		return true
 	get_viewport().set_input_as_handled()
-	mode="console" if event.physical_keycode==KEY_F1 else "chat"
+	_begin_input("console" if event.physical_keycode==KEY_F1 else "chat")
+	return true
+
+func _can_open()->bool:
+	var game:Node=menu.game
+	return not (Focus.owns(get_viewport()) or menu.visible_ui() or menu.leaving_world or game.loading_active or game.shutdown_requested or not game.app_focused or game.player_hud.inventory_open or game.storage.opened)
+
+func open_console_from_wheel()->void:
+	# The solo wheel already owns the visible pointer.
+	if menu.player_actions.opened and menu.game.motion_driver==null and _can_open():
+		_begin_input("console")
+
+func _begin_input(next_mode:String)->void:
+	var game:Node=menu.game
+	mode=next_mode
 	set_process(false)
 	game._clear_motion()
 	game._cancel_edit_input()
@@ -262,7 +275,6 @@ func consume(event:InputEvent)->bool:
 	if mode=="console":
 		_open_console()
 	else:_open_channel()
-	return true
 
 func _open_console()->void:
 	_remaining=0
@@ -371,7 +383,7 @@ func _command(line:String)->String:
 			return social.admin(args[1].to_lower(),args[2].strip_edges())
 	return "Unknown command. Type help."
 
-## Built on the first F1 press. The console owns its typography and controls,
+## Built on first use. The console owns its typography and controls,
 ## while the HUD continues to route commands and arbitrate gameplay focus.
 class ConsoleView extends VBoxContainer:
 	const MINT:=Color("83efc5")
