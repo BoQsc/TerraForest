@@ -1,0 +1,44 @@
+[gd_resource type="ArrayMesh" format=4]
+
+[ext_resource type="Texture2D" path="res://addons/structures/packs/woodcraft/woodcraft.res" id="1_5jfh3"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_khsah"]
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+albedo_texture = ExtResource("1_5jfh3")
+roughness = 0.72
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mbvaw"]
+albedo_color = Color(0.17254902, 0.18039216, 0.18039216, 1)
+metallic = 0.55
+roughness = 0.55
+
+[resource]
+resource_name = "Fascia and drip edge"
+_surfaces = [{
+"aabb": AABB(-1, 0.01, 0, 2, 0.22999999, 0.18),
+"attribute_data": PackedByteArray("m6Ch/6abRDx0Hrg+m6Ch/wzf7j73Wp0+m6Ch/wzf7j50Hrg+m6Ch/6abRDz3Wp0+m6Ch/6abRDx0Hrg+m6Ch/wzf7j50Hrg+m6Ch/wzf7j73Wp0+m6Ch/6abRDz3Wp0+m6Ch/6abRDxJybM+m6Ch/wzf7j5A154+m6Ch/wzf7j5JybM+m6Ch/6abRDxA154+m6Ch/6abRDxJybM+m6Ch/wzf7j5JybM+m6Ch/wzf7j5A154+m6Ch/6abRDxA154+m6Ch/6abRDxJybM+m6Ch/2uhgz1A154+m6Ch/2uhgz1JybM+m6Ch/6abRDxA154+m6Ch/6abRDxJybM+m6Ch/2uhgz1JybM+m6Ch/2uhgz1A154+m6Ch/6abRDxA154+"),
+"format": 34359742495,
+"index_count": 36,
+"index_data": PackedByteArray("AAABAAIAAAADAAEABAAFAAYABAAGAAcACAAJAAoACAALAAkADAANAA4ADAAOAA8AEAARABIAEAATABEAFAAVABYAFAAWABcA"),
+"material": SubResource("StandardMaterial3D_khsah"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 24,
+"vertex_data": PackedByteArray("AACAvwrXIzzsUTg+AACAP4/CdT7sUTg+AACAPwrXIzzsUTg+AACAv4/CdT7sUTg+AACAvwrXIzwAAAAAAACAPwrXIzwAAAAAAACAP4/CdT4AAAAAAACAv4/CdT4AAAAAAACAv4/CdT7sUTg+AACAP4/CdT4AAAAAAACAP4/CdT7sUTg+AACAv4/CdT4AAAAAAACAvwrXIzzsUTg+AACAPwrXIzzsUTg+AACAPwrXIzwAAAAAAACAvwrXIzwAAAAAAACAvwrXIzzsUTg+AACAv4/CdT4AAAAAAACAv4/CdT7sUTg+AACAvwrXIzwAAAAAAACAPwrXIzzsUTg+AACAP4/CdT7sUTg+AACAP4/CdT4AAAAAAACAPwrXIzwAAAAA/3//f/9/AID/f/9//38AgP9//3//fwCA/3//f/9/AID//////38AgP//////fwCA//////9/AID//////38AgP9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//38AAAAA/7//fwAAAAD/v/9/AAAAAP+//38AAAAA/78AAP9//3//vwAA/3//f/+/AAD/f/9//78AAP9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/")
+}, {
+"aabb": AABB(-1, 0.224, 0, 2, 0.058, 0.225),
+"attribute_data": PackedByteArray("V1t2Ppn7xj7t8zE/l9C/Pu3zMT+Z+8Y+V1t2PpfQvz5XW3Y+mfvGPu3zMT+Z+8Y+7fMxP5fQvz5XW3Y+l9C/Pldbdj4F4s8+7fMxP3qztT7t8zE/BeLPPldbdj56s7U+V1t2PgXizz7t8zE/BeLPPu3zMT96s7U+V1t2PnqztT4rV9k+BeLPPrBC6z56s7U+sELrPgXizz4rV9k+erO1PitX2T4F4s8+sELrPgXizz6wQus+erO1PitX2T56s7U+"),
+"format": 34359742487,
+"index_count": 36,
+"index_data": PackedByteArray("AAABAAIAAAADAAEABAAFAAYABAAGAAcACAAJAAoACAALAAkADAANAA4ADAAOAA8AEAARABIAEAATABEAFAAVABYAFAAWABcA"),
+"material": SubResource("StandardMaterial3D_mbvaw"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 24,
+"vertex_data": PackedByteArray("AACAv0JgZT5mZmY+AACAP05ikD5mZmY+AACAP0JgZT5mZmY+AACAv05ikD5mZmY+AACAv0JgZT4AAAAAAACAP0JgZT4AAAAAAACAP05ikD4AAAAAAACAv05ikD4AAAAAAACAv05ikD5mZmY+AACAP05ikD4AAAAAAACAP05ikD5mZmY+AACAv05ikD4AAAAAAACAv0JgZT5mZmY+AACAP0JgZT5mZmY+AACAP0JgZT4AAAAAAACAv0JgZT4AAAAAAACAv0JgZT5mZmY+AACAv05ikD4AAAAAAACAv05ikD5mZmY+AACAv0JgZT4AAAAAAACAP0JgZT5mZmY+AACAP05ikD5mZmY+AACAP05ikD4AAAAAAACAP0JgZT4AAAAA/3//f/9/AID/f/9//38AgP9//3//fwCA/3//f/9/AID//////38AgP//////fwCA//////9/AID//////38AgP9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//38AAAAA/7//fwAAAAD/v/9/AAAAAP+//38AAAAA/78AAP9//3//vwAA/3//f/+/AAD/f/9//78AAP9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/")
+}]
+metadata/pack_id = "terraforest.woodcraft"
+metadata/collision_boxes = Array[AABB]([AABB(-1, 0.001, 0, 2, 0.282, 0.222)])
+metadata/authored_size = Vector3(2, 0.272, 0.225)

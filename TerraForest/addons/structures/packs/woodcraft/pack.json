@@ -1,0 +1,363 @@
+{
+  "asset_license": "CC0-1.0",
+  "code_license": "0BSD",
+  "id": "terraforest.woodcraft",
+  "name": "Woodcraft",
+  "name_prefix": "Woodcraft ",
+  "objects": [
+    {
+      "health": 120,
+      "id": "clapboard_1",
+      "item": 850,
+      "material": "wood",
+      "mount": "wall",
+      "name": "Clapboard panel 4 x 1",
+      "recipe": [
+        102,
+        2
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "clapboard_2",
+      "item": 851,
+      "material": "wood",
+      "mount": "wall",
+      "name": "Clapboard panel 4 x 2",
+      "recipe": [
+        102,
+        3
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "clapboard_4",
+      "item": 852,
+      "material": "wood",
+      "mount": "wall",
+      "name": "Clapboard panel 4 x 4",
+      "recipe": [
+        102,
+        5
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "gable_left",
+      "item": 853,
+      "material": "wood",
+      "mount": "wall",
+      "name": "Gable cladding left",
+      "recipe": [
+        102,
+        2
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "gable_right",
+      "item": 854,
+      "material": "wood",
+      "mount": "wall",
+      "name": "Gable cladding right",
+      "recipe": [
+        102,
+        2
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "belt",
+      "item": 855,
+      "material": "wood",
+      "mount": "wall",
+      "name": "Oak band beam",
+      "recipe": [
+        102,
+        2
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "post",
+      "item": 856,
+      "material": "wood",
+      "mount": "wall",
+      "name": "Notched corner post",
+      "recipe": [
+        102,
+        2
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "casement",
+      "item": 857,
+      "material": "wood",
+      "mount": "wall",
+      "name": "Twelve light casement",
+      "recipe": [
+        102,
+        5
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "shutter_l",
+      "item": 858,
+      "material": "wood",
+      "mount": "wall",
+      "name": "Green shutter left",
+      "recipe": [
+        102,
+        2
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "shutter_r",
+      "item": 859,
+      "material": "wood",
+      "mount": "wall",
+      "name": "Green shutter right",
+      "recipe": [
+        102,
+        2
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "rake_l",
+      "item": 860,
+      "material": "wood",
+      "mount": "wall",
+      "name": "Bargeboard left",
+      "recipe": [
+        102,
+        2
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "rake_r",
+      "item": 861,
+      "material": "wood",
+      "mount": "wall",
+      "name": "Bargeboard right",
+      "recipe": [
+        102,
+        2
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "ridge",
+      "item": 862,
+      "material": "wood",
+      "mount": "wall",
+      "name": "Gable peak",
+      "recipe": [
+        102,
+        2
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "balustrade",
+      "item": 863,
+      "material": "wood",
+      "mount": "floor",
+      "name": "Porch balustrade",
+      "recipe": [
+        102,
+        4
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "stair_rail",
+      "item": 864,
+      "material": "wood",
+      "mount": "floor",
+      "name": "Stair rail 45 degrees",
+      "recipe": [
+        102,
+        3
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "knee_brace",
+      "item": 865,
+      "material": "wood",
+      "mount": "wall",
+      "name": "Porch knee braces",
+      "recipe": [
+        102,
+        2
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "fascia",
+      "item": 866,
+      "material": "wood",
+      "mount": "wall",
+      "name": "Fascia and drip edge",
+      "recipe": [
+        102,
+        2
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "shingle_course",
+      "item": 867,
+      "material": "wood",
+      "mount": "wall",
+      "name": "Cedar roof course",
+      "recipe": [
+        102,
+        2
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "lantern",
+      "item": 868,
+      "material": "wood",
+      "mount": "wall",
+      "name": "Coach lantern",
+      "recipe": [
+        102,
+        2
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "flue",
+      "item": 869,
+      "material": "other",
+      "mount": "floor",
+      "name": "Vented flue cap",
+      "recipe": [
+        103,
+        4
+      ],
+      "salvage": [
+        103,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "dormer",
+      "item": 870,
+      "material": "wood",
+      "mount": "floor",
+      "name": "Pitched dormer surround",
+      "recipe": [
+        102,
+        8
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "flashing",
+      "item": 871,
+      "material": "other",
+      "mount": "floor",
+      "name": "Chimney flashing 45 degrees",
+      "recipe": [
+        103,
+        3
+      ],
+      "salvage": [
+        103,
+        1
+      ]
+    }
+  ],
+  "schema": 1,
+  "version": "1.0.0"
+}

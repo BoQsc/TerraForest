@@ -1,0 +1,44 @@
+[gd_resource type="ArrayMesh" format=4]
+
+[ext_resource type="Texture2D" path="res://addons/structures/packs/woodcraft/woodcraft.res" id="1_pffh2"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_khsah"]
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+albedo_texture = ExtResource("1_pffh2")
+roughness = 0.72
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mbvaw"]
+albedo_color = Color(0.17254902, 0.18039216, 0.18039216, 1)
+metallic = 0.55
+roughness = 0.55
+
+[resource]
+resource_name = "Bargeboard right"
+_surfaces = [{
+"aabb": AABB(-0.5, -0.241, -1, 1, 1.2590001, 1.995),
+"attribute_data": PackedByteArray("2d7f/6abRDw09rg92d7f/wC1qj4R+II92d7f/wC1qj409rg92d7f/6abRDwR+II92d7f/6abRDw09rg92d7f/wC1qj409rg92d7f/wC1qj4R+II92d7f/6abRDwR+II92d7f/6abRDxS/mc+2d7f/wC1qj6FNo082d7f/wC1qj5S/mc+2d7f/6abRDyFNo08W19h/6abRDwp//M+W19h/wC1qj4p//M+W19h/wC1qj5o04g+W19h/6abRDxo04g+2d7f/6abRDxS/mc+2d7f/xKDQD2FNo082d7f/xKDQD1S/mc+2d7f/6abRDyFNo082d7f/6abRDxS/mc+2d7f/xKDQD1S/mc+2d7f/xKDQD2FNo082d7f/6abRDyFNo084+Le/+zHcT+2830/4+Le/7J7gT62830/4+Le/7J7gT43iUE/4+Le/+zHcT83iUE/4N/b/5Yd7j22830/4N/b/8bNTj+2830/4N/b/8bNTj83iUE/4N/b/5Yd7j03iUE/mZ6f/wIPmT4cvNE+mZ6f/5LPHj+9mLM+mZ6f/5LPHj8cvNE+mZ6f/wIPmT69mLM+mZ6f/wIPmT4cvNE+mZ6f/5LPHj8cvNE+mZ6f/5LPHj+9mLM+mZ6f/wIPmT69mLM+mZ6f/wIPmT7MQMs+mZ6f/5LPHj9T9ro+mZ6f/5LPHj/MQMs+mZ6f/wIPmT5T9ro+mZ6f/wIPmT7MQMs+mZ6f/5LPHj/MQMs+mZ6f/5LPHj9T9ro+mZ6f/wIPmT5T9ro+mZ6f/w380z7MQMs+mZ6f/20f8j5T9ro+mZ6f/20f8j7MQMs+mZ6f/w380z5T9ro+mZ6f/w380z7MQMs+mZ6f/20f8j7MQMs+mZ6f/20f8j5T9ro+mZ6f/w380z5T9ro+4+jq/096Xz4nMjs94+jq/6UmCj8X2gE94+jq/6UmCj8nMjs94+jq/096Xz4X2gE94+jq/096Xz4nMjs94+jq/6UmCj8nMjs94+jq/6UmCj8X2gE94+jq/096Xz4X2gE94+jq/096Xz4nMjs94+jq/6UmCj8X2gE94+jq/6UmCj8nMjs94+jq/096Xz4X2gE94+jq/096Xz4nMjs94+jq/6UmCj8nMjs94+jq/6UmCj8X2gE94+jq/096Xz4X2gE94+jq/wXxnT4nMjs94+jq/4rcrz4X2gE94+jq/4rcrz4nMjs94+jq/wXxnT4X2gE94+jq/wXxnT4nMjs94+jq/4rcrz4nMjs94+jq/4rcrz4X2gE94+jq/wXxnT4X2gE9"),
+"format": 34359742495,
+"index_count": 120,
+"index_data": PackedByteArray("AAABAAIAAAADAAEABAAFAAYABAAGAAcACAAJAAoACAALAAkADAANAA4ADAAOAA8AEAARABIAEAATABEAFAAVABYAFAAWABcAGAAZABoAGAAaABsAHAAdAB4AHAAeAB8AIAAhACIAIAAjACEAJAAlACYAJAAmACcAKAApACoAKAArACkALAAtAC4ALAAuAC8AMAAxADIAMAAzADEANAA1ADYANAA2ADcAOAA5ADoAOAA7ADkAPAA9AD4APAA+AD8AQABBAEIAQABDAEEARABFAEYARABGAEcASABJAEoASABLAEkATABNAE4ATABOAE8A"),
+"material": SubResource("StandardMaterial3D_khsah"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 80,
+"vertex_data": PackedByteArray("AAAAv9NNYj8xCGw/AAAAPwAAAAAxCGw/AAAAP2iR7b0xCGw/AAAAvwAAgD8xCGw/AAAAv9NNYj8AEoM6AAAAP2iR7b0AEoM6AAAAPwAAAAAAEoM6AAAAvwAAgD8AEoM6AAAAvwAAgD8xCGw/AAAAPwAAAAAAEoM6AAAAPwAAAAAxCGw/AAAAvwAAgD8AEoM6AAAAv9NNYj8xCGw/AAAAP2iR7b0xCGw/AAAAP2iR7b0AEoM6AAAAv9NNYj8AEoM6AAAAv9NNYj8xCGw/AAAAvwAAgD8AEoM6AAAAvwAAgD8xCGw/AAAAv9NNYj8AEoM6AAAAP2iR7b0xCGw/AAAAPwAAAAAxCGw/AAAAPwAAAAAAEoM6AAAAP2iR7b0AEoM6AAAAP7x0kzwAAIC/AAAAP7x0kzyoxms/AAAAAKabBD+oxms/AAAAAKabBD8AAIC/AAAAAKabBD8AAIC/AAAAAKabBD+oxms/AAAAv9NNgj+oxms/AAAAv9NNgj8AAIC/AAAAv9NNQj/RIns/AAAAP7x0kzzRIns/AAAAP7TIdr7RIns/AAAAv9NNgj/RIns/AAAAv9NNQj/HS1c/AAAAP7TIdr7HS1c/AAAAP7x0kzzHS1c/AAAAv9NNgj/HS1c/AAAAv9NNgj/RIns/AAAAP7x0kzzHS1c/AAAAP7x0kzzRIns/AAAAv9NNgj/HS1c/AAAAv9NNQj/RIns/AAAAP7TIdr7RIns/AAAAP7TIdr7HS1c/AAAAv9NNQj/HS1c/AAAAv9NNQj/RIns/AAAAv9NNgj/HS1c/AAAAv9NNgj/RIns/AAAAv9NNQj/HS1c/AAAAP7TIdr7RIns/AAAAP7x0kzzRIns/AAAAP7x0kzzHS1c/AAAAP7TIdr7HS1c/AAAAv2ZmRj9SuH4/AAAAP1yPQr5SuH4/AAAAP2ZmZr5SuH4/AAAAvylcTz9SuH4/AAAAv2ZmRj99P3U/AAAAP2ZmZr59P3U/AAAAP1yPQr59P3U/AAAAvylcTz99P3U/AAAAvylcTz9SuH4/AAAAP1yPQr59P3U/AAAAP1yPQr5SuH4/AAAAvylcTz99P3U/AAAAv2ZmRj9SuH4/AAAAP2ZmZr5SuH4/AAAAP2ZmZr59P3U/AAAAv2ZmRj99P3U/AAAAv2ZmRj9SuH4/AAAAvylcTz99P3U/AAAAvylcTz9SuH4/AAAAv2ZmRj99P3U/AAAAP2ZmZr5SuH4/AAAAP1yPQr5SuH4/AAAAP1yPQr59P3U/AAAAP2ZmZr59P3U//3//f/9/AID/f/9//38AgP9//3//fwCA/3//f/9/AID//////38AgP//////fwCA//////9/AID//////38AgP+//79UVVTV/7//v1RVVNX/v/+/VFVU1f+//79UVVTV/z//P1RVVNX/P/8/VFVU1f8//z9UVVTV/z//P1RVVNUAAP9//3//vwAA/3//f/+/AAD/f/9//78AAP9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+//7//v1RVVNX/v/+/VFVU1f+//79UVVTV/7//v1RVVNX/v/+/VFVU1f+//79UVVTV/7//v1RVVNX/v/+/VFVU1f9//3//fwCA/3//f/9/AID/f/9//38AgP9//3//fwCA//////9/AID//////38AgP//////fwCA//////9/AID/v/+/VFVU1f+//79UVVTV/7//v1RVVNX/v/+/VFVU1f8//z9UVVTV/z//P1RVVNX/P/8/VFVU1f8//z9UVVTVAAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v/9//3//fwCA/3//f/9/AID/f/9//38AgP9//3//fwCA//////9/AID//////38AgP//////fwCA//////9/AID/v/+/VFVU1f+//79UVVTV/7//v1RVVNX/v/+/VFVU1f8//z9UVVTV/z//P1RVVNX/P/8/VFVU1f8//z9UVVTVAAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7////9//3//v////3//f/+/////f/9//7////9//3//vw==")
+}, {
+"aabb": AABB(-0.5, -0.012, 0.85200006, 1, 1.0519999, 0.15399998),
+"attribute_data": PackedByteArray("pERoP2xw5D6T/BU/akXdPpP8FT9scOQ+pERoP2pF3T6kRGg/bHDkPpP8FT9scOQ+k/wVP2pF3T6kRGg/akXdPqREaD+Af+Y+k/wVP/uT1D6T/BU/gH/mPqREaD/7k9Q+pERoP4B/5j6T/BU/gH/mPpP8FT/7k9Q+pERoP/uT1D5/Ol8/gH/mPrxEVj/7k9Q+vERWP4B/5j5/Ol8/+5PUPn86Xz+Af+Y+vERWP4B/5j68RFY/+5PUPn86Xz/7k9Q+"),
+"format": 34359742487,
+"index_count": 36,
+"index_data": PackedByteArray("AAABAAIAAAADAAEABAAFAAYABAAGAAcACAAJAAoACAALAAkADAANAA4ADAAOAA8AEAARABIAEAATABEAFAAVABYAFAAWABcA"),
+"material": SubResource("StandardMaterial3D_mbvaw"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 24,
+"vertex_data": PackedByteArray("AAAAv5HtfD+cxIA/AAAAPwrXIz2cxIA/AAAAP6abRLycxIA/AAAAv7gehT+cxIA/AAAAv5HtfD+tHFo/AAAAP6abRLytHFo/AAAAPwrXIz2tHFo/AAAAv7gehT+tHFo/AAAAv7gehT+cxIA/AAAAPwrXIz2tHFo/AAAAPwrXIz2cxIA/AAAAv7gehT+tHFo/AAAAv5HtfD+cxIA/AAAAP6abRLycxIA/AAAAP6abRLytHFo/AAAAv5HtfD+tHFo/AAAAv5HtfD+cxIA/AAAAv7gehT+tHFo/AAAAv7gehT+cxIA/AAAAv5HtfD+tHFo/AAAAP6abRLycxIA/AAAAPwrXIz2cxIA/AAAAPwrXIz2tHFo/AAAAP6abRLytHFo//3//f/9/AID/f/9//38AgP9//3//fwCA/3//f/9/AID//////38AgP//////fwCA//////9/AID//////38AgP+//79UVVTV/7//v1RVVNX/v/+/VFVU1f+//79UVVTV/z//P1RVVNX/P/8/VFVU1f8//z9UVVTV/z//P1RVVNUAAP9//3//vwAA/3//f/+/AAD/f/9//78AAP9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/")
+}]
+metadata/pack_id = "terraforest.woodcraft"
+metadata/collision_boxes = Array[AABB]([AABB(-0.5, -0.295, 0.252, 1, 1.358, 0.8)])
+metadata/authored_size = Vector3(1, 1.2809999, 2.006)

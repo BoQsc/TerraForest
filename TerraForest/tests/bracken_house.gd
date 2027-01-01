@@ -37,7 +37,17 @@ func run()->void:
 		if block.shape==28 and records[j-1]==0 and block.rotation not in [1,9]:
 			fail("Window trim projects across the opening");return
 	if gables!=26:fail("Incomplete timber gables");return
-	print("PASS timber gables and aligned front trim")
+	var counts:={}
+	for model in models:
+		if model.model.begins_with(Draft.Joinery.PREFIX):
+			var kind:String=model.model.get_slice("/",2)
+			counts[kind]=counts.get(kind,0)+1
+	if counts.size()!=20 or counts.has("shutter_l") or counts.has("shutter_r"):
+		fail("Expected the complete shutter-free exterior "+str(counts));return
+	var expected:={"casement":33,"dormer":1,"flashing":1,"ridge":2,"rake_l":14,"rake_r":14,"post":12}
+	for kind in expected:
+		if counts.get(kind)!=expected[kind]:fail("Unexpected coverage "+str(counts));return
+	print("PASS shutter-free timber gables, windows, corners and pitched edges ",counts)
 	print("BRACKEN ",records.size()/4," cells ",unique.size()," styles ",models.size()," attachments")
 	if not "--bake" in args:
 		var lib:=Library.new()
@@ -88,7 +98,16 @@ func run()->void:
 			for id in doors.get_ids():
 				var door:PackedFloat32Array=doors.get_instance(id)
 				if door[7]>5:hinges.toggle(doors,id,AABB())
-			if not await photos({"views":[
+			if "--details" in args:
+				if not await photos({"views":[
+					["storeys",[6.8,9.3,15.7],[.5,10.7,0],34],
+					["shutters",[5.55,11.38,4.55],[4,12.02,0],38],
+					["joint",[10.1,8.35,4.35],[6.68,9.5,-.4],41],
+					["gable",[5.7,14.7,12.1],[.5,17.4,0],38],
+					["eaves",[10.2,12.4,2.1],[6.6,14.85,-1.2],40],
+					["roof",[12.2,20.25,8.75],[1.5,14,-4],55]
+				]},models):return
+			elif not await photos({"views":[
 				["approach",[10.1,2.85,22.2],[0,9.8,-2],53],
 				["wake",[4.75,7.37,-6.48],[2.22,7.35,-11.2],70],
 				["porch",[2.7,1.9,10],[.5,3.8,1.5],58],

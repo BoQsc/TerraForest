@@ -1,0 +1,28 @@
+[gd_resource type="ArrayMesh" format=4]
+
+[ext_resource type="Texture2D" path="res://addons/structures/packs/woodcraft/woodcraft.res" id="1_nwq3x"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_khsah"]
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+albedo_texture = ExtResource("1_nwq3x")
+roughness = 0.72
+texture_filter = 5
+
+[resource]
+resource_name = "Gable cladding left"
+_surfaces = [{
+"aabb": AABB(-0.5, 0, 0.006, 1, 1, 0.055),
+"attribute_data": PackedByteArray("3eLk/8kGxD7fEz0+3eLk/2NTHz5eRdY93eLk/2NTHz7fEz0+3eLk/8kGxD5eRdY9XWFj/8kGxD7qT9I+XWFj/2NTHz7qT9I+XWFj/2NTHz7oJMs+XWFj/8kGxD7oJMs+3eLk/9WbrD7VnyQ+3eLk/3NwKj7RSRY+3eLk/3NwKj7VnyQ+3eLk/9WbrD7RSRY+nqOk/8EXhz7qT9I+nqOk/1E+PD7oJMs+nqOk/1E+PD7qT9I+nqOk/8EXhz7oJMs+nqOk/z/Iej7qT9I+nqOk//3YQD7qT9I+nqOk//3YQD7oJMs+nqOk/z/Iej7oJMs+2t/h/8QEBT9uSmU+2t/h/62nMD89WRM+2t/h/62nMD9uSmU+2t/h/8QEBT89WRM+XF9i/8QEBT+9xO8+XF9i/62nMD+9xO8+XF9i/62nMD+7meg+XF9i/8QEBT+7meg+2t/h/8glDj96iV8+2t/h//NLKz92M1E+2t/h//NLKz96iV8+2t/h/8glDj92M1E+nKGi/1ibEz+9xO8+nKGi/6QXKD+7meg+nKGi/6QXKD+9xO8+nKGi/1ibEz+7meg+nKGi/4pjFz+9xO8+nKGi/1rfJT+9xO8+nKGi/1rfJT+7meg+nKGi/4pjFz+7meg+19ze/w2LkT1oPPg919ze/54iPT4RtCg919ze/54iPT5oPPg919ze/w2LkT0RtCg9Wl5h/w2LkT2WuqI+Wl5h/54iPT6WuqI+Wl5h/54iPT6Uj5s+Wl5h/w2LkT2Uj5s+19ze/z17mT1Y6oo919ze/74nBz6ffFw919ze/74nBz5Y6oo919ze/z17mT2ffFw9mp+g/ypClj2WuqI+mp+g/0USHT6Uj5s+mp+g/0USHT6WuqI+mp+g/ypClj2Uj5s+mp+g/xKMmT2WuqI+mp+g/0u1Bj6WuqI+mp+g/0u1Bj6Uj5s+mp+g/xKMmT2Uj5s+1dnb/2viCD/DVCQ+1dnb/5Ct9D4lx6Q91dnb/5Ct9D7DVCQ+1dnb/2viCD8lx6Q9WV1g/2viCD9pL8A+WV1g/5Ct9D5pL8A+WV1g/5Ct9D5nBLk+WV1g/2viCD9nBLk+1dnb/0YhBj/RXgA+1dnb/wdX+j6bEeQ91dnb/wdX+j7RXgA+1dnb/0YhBj+bEeQ9mJ2e/1XQCz9pL8A+mJ2e/xKo7j5nBLk+mJ2e/xKo7j5pL8A+mJ2e/1XQCz9nBLk+mJ2e/53aCD9pL8A+mJ2e/5q99D5pL8A+mJ2e/5q99D5nBLk+mJ2e/53aCD9nBLk+"),
+"format": 34359742495,
+"index_count": 120,
+"index_data": PackedByteArray("AAABAAIAAAADAAEABAAFAAYABAAGAAcACAAJAAoACAALAAkADAANAA4ADAAPAA0AEAARABIAEAASABMAFAAVABYAFAAXABUAGAAZABoAGAAaABsAHAAdAB4AHAAfAB0AIAAhACIAIAAjACEAJAAlACYAJAAmACcAKAApACoAKAArACkALAAtAC4ALAAuAC8AMAAxADIAMAAzADEANAA1ADYANAA3ADUAOAA5ADoAOAA6ADsAPAA9AD4APAA/AD0AQABBAEIAQABCAEMARABFAEYARABHAEUASABJAEoASABLAEkATABNAE4ATABOAE8A"),
+"material": SubResource("StandardMaterial3D_khsah"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 80,
+"vertex_data": PackedByteArray("AAAAv6abRDsj23k9AAAAPwAAgD6PwvU8AAAAP6abRDsj23k9EoOAvgAAgD6PwvU8AAAAv6abRDsj23k9AAAAP6abRDsj23k9AAAAPwAAAACmm8Q7AAAAvwAAAACmm8Q7EoOAvgAAgD6PwvU8AAAAPwAAgD6mm8Q7AAAAPwAAgD6PwvU8EoOAvgAAgD6mm8Q7AAAAv6abRDsj23k9EoOAvgAAgD6mm8Q7EoOAvgAAgD6PwvU8AAAAv6abRDumm8Q7AAAAP6abRDsj23k9AAAAPwAAgD6PwvU8AAAAPwAAgD6mm8Q7AAAAP6abRDumm8Q7AACAvjeJgT4j23k9AAAAPwAAAD+PwvU8AAAAPzeJgT4j23k9bxKDugAAAD+PwvU8AACAvjeJgT4j23k9AAAAPzeJgT4j23k9AAAAPwAAgD6mm8Q7AACAvgAAgD6mm8Q7bxKDugAAAD+PwvU8AAAAPwAAAD+mm8Q7AAAAPwAAAD+PwvU8bxKDugAAAD+mm8Q7AACAvjeJgT4j23k9bxKDugAAAD+mm8Q7bxKDugAAAD+PwvU8AACAvjeJgT6mm8Q7AAAAPzeJgT4j23k9AAAAPwAAAD+PwvU8AAAAPwAAAD+mm8Q7AAAAPzeJgT6mm8Q7AAAAAJzEAD8j23k9AAAAPwAAQD+PwvU8AAAAP5zEAD8j23k92/l+PgAAQD+PwvU8AAAAAJzEAD8j23k9AAAAP5zEAD8j23k9AAAAPwAAAD+mm8Q7AAAAAAAAAD+mm8Q72/l+PgAAQD+PwvU8AAAAPwAAQD+mm8Q7AAAAPwAAQD+PwvU82/l+PgAAQD+mm8Q7AAAAAJzEAD8j23k92/l+PgAAQD+mm8Q72/l+PgAAQD+PwvU8AAAAAJzEAD+mm8Q7AAAAP5zEAD8j23k9AAAAPwAAQD+PwvU8AAAAPwAAQD+mm8Q7AAAAP5zEAD+mm8Q7AACAPpzEQD8j23k9AAAAPwAAgD+PwvU8AAAAP5zEQD8j23k97nz/PgAAgD+PwvU8AACAPpzEQD8j23k9AAAAP5zEQD8j23k9AAAAPwAAQD+mm8Q7AACAPgAAQD+mm8Q77nz/PgAAgD+PwvU8AAAAPwAAgD+mm8Q7AAAAPwAAgD+PwvU87nz/PgAAgD+mm8Q7AACAPpzEQD8j23k97nz/PgAAgD+mm8Q77nz/PgAAgD+PwvU8AACAPpzEQD+mm8Q7AAAAP5zEQD8j23k9AAAAPwAAgD+PwvU8AAAAPwAAgD+mm8Q7AAAAP5zEQD+mm8Q7/39Fjjt+64f/f0WOO37rh/9/RY47fuuH/39Fjjt+64f/f54GXACEvP9/ngZcAIS8/3+eBlwAhLz/f54GXACEvP9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+/QUBBwPxUqqpBQEHA/FSqqkFAQcD8VKqqQUBBwPxUqqr///9//3//v////3//f/+/////f/9//7////9//3//v/9/RY47fuuH/39Fjjt+64f/f0WOO37rh/9/RY47fuuH/3+eBlwAhLz/f54GXACEvP9/ngZcAIS8/3+eBlwAhLz/f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v0FAQcD8VKqqQUBBwPxUqqpBQEHA/FSqqkFAQcD8VKqq////f/9//7////9//3//v////3//f/+/////f/9//7//f0WOO37rh/9/RY47fuuH/39Fjjt+64f/f0WOO37rh/9/ngZcAIS8/3+eBlwAhLz/f54GXACEvP9/ngZcAIS8/3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/79BQEHA/FSqqkFAQcD8VKqqQUBBwPxUqqpBQEHA/FSqqv///3//f/+/////f/9//7////9//3//v////3//f/+//39Fjjt+64f/f0WOO37rh/9/RY47fuuH/39Fjjt+64f/f54GXACEvP9/ngZcAIS8/3+eBlwAhLz/f54GXACEvP9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+/QUBBwPxUqqpBQEHA/FSqqkFAQcD8VKqqQUBBwPxUqqr///9//3//v////3//f/+/////f/9//7////9//3//vw==")
+}]
+metadata/pack_id = "terraforest.woodcraft"
+metadata/collision_boxes = Array[AABB]([AABB(-0.5, 0, 0.005, 1, 0.995, 0.056)])
+metadata/authored_size = Vector3(1, 1, 0.055)

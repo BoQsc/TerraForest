@@ -1,0 +1,11 @@
+# Woodcraft · Smoke
+
+Original work for TerraForest. OpenAI built-in image generation, text only.
+No input images. The PNG is the original output. CC0-1.0 to the extent
+rights are held.
+
+Create an original photorealistic video-game material trim atlas, perfectly square, for a restrained old northern timber house. Flat diffuse ALBEDO texture photographed straight on in soft neutral light. Layout is critical. Four edge-to-edge horizontal bands stacked directly on top of each other, each spanning 100 percent width and exactly 25 percent height. NO borders, scale diagrams, text, nails, bolts, margins, gaps between bands, raised edges, cast shadows, scenes or objects. Strong realism through very fine delicate grain, subtle low contrast patina and broad soft tonal variation. No chunky wear, splinters, scratch marks, high-contrast grain, large knots, rot or hole details. Deep desaturated overcast woodland palette, cool smoky charcoal brown and ash. Each of the top three bands shows a single broad smooth finely planed board with long restrained horizontal grain from left edge to right edge continuously, no separate planks or seams within the band.
+TOP QUARTER 0 to 25%: one finely planed solid cedar board finished in a very dark smoky grey-brown translucent wood stain, near #534a42. Even, subtle, tightly spaced fine horizontal lines, very quiet natural pore detail. No orange or red tones.
+SECOND QUARTER 25 to 50%: a single smooth solid length of slightly lighter weathered ash with matte grey mushroom-brown stain, approximately #82776b, quiet, very fine longitudinal grain. Clean maintained joinery. No orange, no yellow.
+THIRD QUARTER 50 to 75%: a single flat solid board finely painted in a dull dried deep green-black colour, with very faint horizontal brush lines, evenly worn matte paint, minimal wear, no peeling.
+BOTTOM QUARTER 75 to 100%: exactly three even courses of staggered small slate shingles. About twenty-four dark charcoal grey rectangular roof slates per course, laid neatly, slight individual tone variation, subtly rounded lower edges, very little texture in each tile. Dark grey slate with a faint blue undertone. Screen-filling trim sheet only, uniformly lit, no perspective.

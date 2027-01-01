@@ -28,23 +28,66 @@ no world recipe. It does not excavate a lot, plant trees, assign encounters
 or change the current start. The wake marker is a proposed position.
 Food, the cellar tool and the first fire remain gameplay work.
 
-## What the first pass shows
+## Woodcraft exterior
 
-The draft has 2,466 native cells and 223 registered attachments. Of those,
-136 are existing small windows forming 36 openings. A single divided sash
-per opening would remove 100 attachments. The grey shutter stand-ins use
-patinated zinc. See the [common exterior parts](../../kits/README.md#timber-exteriors-and-roof-edges)
-for the proposed painted shutters, siding and roof profiles.
+Bracken House is the first example of the [Woodcraft kit](../../kits/README.md#woodcraft-expansion).
+Bracken uses 20 of the 22 construction parts in the separate
+[pack](../../../structures/packs/woodcraft/NOTICE.md). The structural floors,
+stairs, walls, gables and main roof stay on the existing block grid.
+The dormer opens through the roof. The 32 main wall and gable windows
+and the dormer use individual divided casements. Four cellar windows
+retain the original small window.
 
-The protected in-memory walk on 1 January 2027 reached 31 stops in 1,231
-ticks, with 139,510 µs in player movement. The restored snapshot was 32,035
-bytes. This checks access under the workshop test conditions. It makes no
-claim about normal-world frame time or terrain fit.
+The Smoke revision uses finely planed, grey-brown horizontal siding,
+continuous corner boards and shallow floor trim. Keep the house free
+of shutters, including the loft and rear wall. The two optional shutter
+models remain available for other buildings. All Woodcraft parts share
+the Smoke finish. The existing base block palette is unchanged.
+
+### Workshop measurements · 1 January 2027
+
+| Bracken House | Original | Woodcraft warm | Woodcraft Smoke |
+| --- | ---: | ---: | ---: |
+| Structural cells | 2,466 | 2,164 | 2,164 |
+| Registered attachments | 223 | 486 | 446 |
+| Restored snapshot in bytes | 32,035 | 46,981 | 44,741 |
+| Stops reached | 31 | 31 | 31 |
+| Movement ticks | 1,231 | 1,231 | 1,231 |
+| Player movement (µs, two runs) | 148,486 / 165,442 | 149,107 / 175,390 | 146,369 / 147,410 |
+| Native placement, four rotations total (µs) | 4,911 / 8,116 | 10,963 / 12,424 | 10,688 / 9,317 |
+| Peak Godot static memory (approx. MiB) | 157 | 165 | 165 |
+
+Smoke removes 28 shutter leaves and replaces the 24 short corner boards
+with 12 continuous boards. Both walks restored the assembly in memory
+and reached all stops. Placement still took longer than the original
+block draft. These headless checks cover access. Terrain fit, gameplay
+rendering costs and live startup remain unqualified.
+
+The original recipe is in commit `360deaa5`. Local receipt IDs follow.
+All three versions use the same camera transforms, sun and scenery.
+
+| Receipts | Original | Woodcraft warm | Woodcraft Smoke |
+| --- | --- | --- | --- |
+| Walk 1 | `20270101T151914023787Z` | `20270101T160103354972Z` | `20270101T170057789423Z` |
+| Walk 2 | `20270101T152020209114Z` | `20270101T160420032185Z` | `20270101T170408378832Z` |
+| Approach, porch and rooms | `20270101T145915071497Z` | `20270101T160029637089Z` | `20270101T170022570372Z` |
+| Upper floors, window, joint, gable, eaves and roof | `20270101T152313488289Z` | `20270101T155955677154Z` | `20270101T165947225786Z` |
+
+Keep the camera key `shutters` for direct comparison with previous
+captures. The high roof view shows a lighter timber strip on the warm
+version. Smoke covers it with a slate return that still looks slightly
+darker than the main roof at high angles.
+
+The Woodcraft probe checks the offline builder, mesh data, icon coverage,
+part identities and published roles. The house probe checks the assembly
+against the Places library and rejects either shutter model. The registry
+and storage probes cover the shared object paths.
 
 ## Reproduce the draft
 
-From TerraForest, use the protected runner. Bake only when changing the
-source layout. Then refresh the `prefab` role in the
+From TerraForest, use the protected runner. Build the [pack](../../../structures/packs/woodcraft/NOTICE.md)
+first when its art or geometry changes. Bake the house when changing
+its source layout. Then refresh the source and prefab hashes in the
 [asset catalogue](../../../../authoring/assets/catalog.json) and follow
 [publication](../../../../docs/ASSET_PIPELINE.md).
 
@@ -53,6 +96,7 @@ py -3 -B tools/run_godot_check.py bracken_house --headless --require "BRACKEN PA
 py -3 -B tools/run_godot_check.py bracken_house --headless --require "BRACKEN PASS"
 py -3 -B tools/run_godot_check.py places_library --headless --require "PLACES PASS"
 py -3 -B tools/run_godot_check.py bracken_house --isolated-render --require "BRACKEN PASS" -- --views
+py -3 -B tools/run_godot_check.py bracken_house --isolated-render --require "BRACKEN PASS" -- --views --details
 ```
 
 The check compares the catalogue copy with the recipe, places it at four

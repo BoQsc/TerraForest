@@ -1,0 +1,28 @@
+[gd_resource type="ArrayMesh" format=4]
+
+[ext_resource type="Texture2D" path="res://addons/structures/packs/woodcraft/woodcraft.res" id="1_nl4bv"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_khsah"]
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+albedo_texture = ExtResource("1_nl4bv")
+roughness = 0.72
+texture_filter = 5
+
+[resource]
+resource_name = "Cedar roof course"
+_surfaces = [{
+"aabb": AABB(-2, -0.024, 0, 4, 0.524, 1.01),
+"attribute_data": PackedByteArray("4+Le/ykJfT+2830/4+Le/7/nljw3iUE/4+Le/7/nljy2830/4+Le/ykJfT83iUE/XGBj/2VrdT/ukPY+XGBj/28TSz3sZe8+XGBj/28TSz3ukPY+XGBj/2VrdT/sZe8+4N/b/70zYDy2830/4N/b/7rSez83iUE/4N/b/7rSez+2830/4N/b/70zYDw3iUE/W19h/6abRDzHhqk+W19h/53Maz/FW6I+W19h/53Maz/Hhqk+W19h/6abRDzFW6I+3eLk/5AVbz+fVG4+3eLk/zpsyzyfVG4+3eLk/zpsyzyZv6E83eLk/5AVbz+Zv6E8"),
+"format": 34359742495,
+"index_count": 30,
+"index_data": PackedByteArray("AAABAAIAAAADAAEABAAFAAYABAAHAAUACAAJAAoACAALAAkADAANAA4ADAAPAA0AEAARABIAEAASABMA"),
+"material": SubResource("StandardMaterial3D_khsah"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 20,
+"vertex_data": PackedByteArray("AAAAwAAAgD5cjwI/AAAAQAAAAD8AAAAAAAAAQAAAgD5cjwI/AAAAwAAAAD8AAAAAAAAAwItsZz5cjwI/AAAAQAAAgD5cjwI/AAAAQItsZz5cjwI/AAAAwAAAgD5cjwI/AAAAwAAAAACuR4E/AAAAQAAAgD4AAAA/AAAAQAAAAACuR4E/AAAAwAAAgD4AAAA/AAAAwKabxLyuR4E/AAAAQAAAAACuR4E/AAAAQKabxLyuR4E/AAAAwAAAAACuR4E/AAAAwKabxLyuR4E/AAAAQKabxLyuR4E/AAAAQEa28z4AAAAAAAAAwEa28z4AAAAA/3/k1Qg2HLf/f+TVCDYct/9/5NUINhy3/3/k1Qg2HLf/f/9//38AgP9//3//fwCA/3//f/9/AID/f/9//38AgP9/5NUINhy3/3/k1Qg2HLf/f+TVCDYct/9/5NUINhy3/3//f/9/AID/f/9//38AgP9//3//fwCA/3//f/9/AIBhqgAAcDb7tmGqAABwNvu2YaoAAHA2+7ZhqgAAcDb7tg==")
+}]
+metadata/pack_id = "terraforest.woodcraft"
+metadata/collision_boxes = Array[AABB]([AABB(-2, 0, 0, 4, 0.48, 1)])
+metadata/authored_size = Vector3(4, 0.524, 1.01)

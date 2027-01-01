@@ -109,17 +109,58 @@ when planning a house, lodge or shop.
   doorway in raking sunlight. Check the interior for gaps. Keep a view
   from the same camera when testing another finish.
 
-### Proposed shared parts
+### Woodcraft expansion
 
-These are candidates for the common kit. No new shape, texture or object
-IDs have been assigned.
+The [assembly helper](woodcraft.gd) in Places uses the separate [Woodcraft
+pack](../../structures/packs/woodcraft/NOTICE.md). Bracken House shows
+the [attachment and validation code](../next/bracken_house/author.gd).
+Choose structural blocks and openings first. The helper adds independently
+registered parts. All measurements below are metres. Positive local Z
+points outdoors, Y points up. Supply angles in radians.
 
-| Priority | Reusable parts | Surface or construction detail |
-| --- | --- | --- |
-| 1 | Sloping bargeboards for both roof pitches, matching ridge joint, fascia along the lower edge and soffit beneath | Long-grain timber aligned with the slope, cut end grain and shaded joints. Keep the slate or shingles on top. |
-| 2 | Outside corner boards, horizontal siding, slim trim at floor lines | Dark overlapping timber courses at a consistent real scale. Use the same board spacing on the gable. |
-| 3 | Deep window surround, divided sashes and paired shutters as registered objects | Faded green paint, recessed glass, narrow iron strap hinges and sill drip. Model the reveal and hardware. |
-| 4 | Porch braces, sloping handrails, dormer cheeks and chimney flashing | Separate wood shingles, exposed rafter ends and dull folded metal. |
+```gdscript
+const Joinery = preload("res://addons/addon_places/kits/woodcraft.gd")
+
+func upper_front() -> void:
+    var wall := Joinery.new(attach, Vector3(.5, 0, 0))
+    wall.storey(6.5, 10, [-3.5, 3.5], false)
+    wall.frame(6.5, 10, 4, [13.42])
+    wall.gable(14, 6, 3.0, false)
+```
+
+Your `attach(key, position, yaw, scale)` callback records a model key and
+a transform with local scale in the prefab. Include the model bounds in
+the attachment envelope. Keep the final row of projecting roof cells
+free for the sloped trim and the ridge. Keep solid wall infills under it.
+
+* `storey` covers both sides of the centre line up to the supplied half
+  width. Give window centres in ascending order. Each needs a 2 × 2 m
+  opening starting 1 m above the floor. Set the shutter argument on each
+  storey and each gable independently. Leave room beside the windows if
+  using open shutters. Bracken House uses bare casements on all sides.
+  Pass the optional door centre for a 1 × 2 m opening at the floor.
+* `course` handles custom rows with sorted, nonoverlapping holes.
+  Four clapboards cover one metre. `sash` adds a window and optional
+  shutters. `frame` wraps each end of the run and joins the floor beams.
+* `gable` fits an odd-width, 45-degree end wall. For a 13 m wall use 6,
+  with the central 3 × 2 m opening one metre above the loft floor. The
+  remaining sloping sides use paired triangular cladding and bargeboards.
+* `run_of` divides a run into equal pieces no longer than the stock span.
+  Use `piece` for individual rails, porch brackets, lights or flue caps.
+  The porch slate course falls 0.5 m per metre towards positive local Z.
+  Stair rails follow a 45-degree flight, rising towards positive local X.
+
+* For a dormer on a 45-degree roof, open a 3 m section across the slope.
+  Remove two metres of roof and seam cells up the slope. Point the
+  assembly's +Z downhill and call `dormer()` at the bottom centre of the
+  opening. A separate casement fits between the cheeks. For a 2 × 2 m
+  chimney, centre `flashing` where the roof plane crosses its axis. It
+  falls along +X. Rotate the whole assembly for the opposite slope.
+
+The pack adds objects 850–871. Its atlas is shared by the models. The
+existing block palette remains available. The dormer and flue flashing
+are sized for a 45-degree pitch. Use the shallow slate course only for
+1:2 roofs.
 
 Check the reverse face too. Bracken House's first pass shows parquet on
 the ceiling below a finished floor and vertical plank lines across stair
