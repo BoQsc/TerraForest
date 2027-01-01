@@ -1,5 +1,21 @@
 # World-building work
 
+## Feature requests
+
+Implement a clear request through the existing game or tool entry point.
+Handle routine edits, integration, testing and performance checks without
+asking for confirmation. Respect explicit limits and required approvals.
+Raise only a concrete decision you cannot safely resolve, such as a choice
+between incompatible behaviors. Continue independent work in the meantime.
+
+Trace the live caller to its implementation. Check recent commits, staged,
+unstaged and untracked work and any existing issue or trial. If the feature
+already works, verify it and skip the rewrite. Otherwise extend the current
+implementation and update its existing record. Avoid duplicate providers,
+switches and tracking entries. Preserve required fallbacks and saved choices.
+If inputs change during the task, reread them, reconcile the edits and
+rerun affected checks. Leave unrelated work intact.
+
 ## Deprecations
 
 Before adding dependencies, reusing assets or updating a fallback, run
@@ -57,6 +73,11 @@ limit or a blocked ownership decision. Never add a one-off allowance.
 Unfinished cleanup stays visible until reconciled.
 
 ## Gameplay frame stability
+
+For [feature work](docs/FRAME_HEADROOM.md#feature-work), verify the requested
+behavior, isolate the cost of the new work and check existing paths for
+regressions. A speedup is required for an optimization. Keep unrelated
+performance investigations separate from feature delivery.
 
 **Compare system cost with deterministic inputs first.** Follow the
 [comparison procedure](docs/FRAME_HEADROOM.md#comparing-system-cost).
@@ -122,11 +143,11 @@ the ordinary baseline available. Record what improved, what remains uncertain
 and the next test that can resolve it. Disable a problematic path for normal
 play without discarding useful work. See the [trial workflow](docs/FRAME_HEADROOM.md#preserving-incremental-progress).
 
-User direction, 2026-12-13. Never commit or submit a regression. Performance
-changes require a reproducible improvement without regressions before the
+User direction, 2026-12-13. Never commit or submit a regression. Optimizations
+require a reproducible improvement without regressions before the
 first commit, including opt-in paths and compiled binaries. Keep trials
 uncommitted until the [relevant comparisons](docs/FRAME_HEADROOM.md#delivery-order-and-return-criteria)
-pass. Missing evidence, mixed results or unmatched conditions block normal
+pass. Missing, mixed or unmatched evidence on affected paths blocks normal
 enablement, commits and submission. Preserve failed measurements alongside
 the evidence for any gains.
 

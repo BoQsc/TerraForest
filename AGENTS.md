@@ -1,5 +1,25 @@
 # TerraForest repository instructions
 
+## Implement requested features
+
+A clear implementation request authorizes the necessary edits, integration
+and checks within scope. Make routine decisions and deliver the feature
+through its normal entry point without asking again. Handle performance
+as part of the work. Keep routine measurements brief in updates unless
+they affect delivery. Respect explicit limits and required approvals.
+
+Check recent commits, staged, unstaged and untracked work, the active
+implementation and any existing issue or trial. Verify what already works
+and finish the gaps in place. Resume partial work from the current files,
+even if an older plan describes a different state. Recheck overlapping edits
+before writing and committing. Coordinate conflicts while continuing
+independent work. Never reset, stash, overwrite or commit unrelated changes.
+
+Ask once, only for a consequential decision you cannot safely resolve,
+such as incompatible requirements or unavoidable loss of work. Explain the
+specific conflict. Unrelated changes and open project-wide performance
+targets alone are no reason to pause.
+
 ## Check deprecations before extending or replacing anything
 
 Run `py -3 -B TerraForest/tools/deprecations.py` from the repository root.
@@ -68,8 +88,13 @@ These checks supplement the existing cost, design, storage and activation rules.
 
 ## Gameplay frame stability
 
-**Measure the actual computational cost of the changed system using
-deterministic inputs.** Run the unchanged version twice to measure noise.
+**Measure affected systems using deterministic inputs.** For a new feature,
+verify the requested behavior and account for its added work separately
+from the cost of existing behavior. A feature need not produce a speedup.
+Scope checks to the affected paths and their consumers. Documentation-only
+changes need no gameplay benchmark.
+
+Run the unchanged version twice to measure noise.
 Compare the same work and outputs before and after the change. Record
 operation counts, CPU and applicable GPU time, allocations and peak memory.
 Check downstream work wherever outputs differ. FPS is secondary context.
@@ -82,11 +107,13 @@ disabled by default and uncommitted, with the command that reproduces it.
 Do not delete it or start over because a wider test is inconclusive or
 the game still misses 61 FPS. Investigate the remaining cost separately.
 
-**Prove the intended improvement and check for regressions before enabling
-a change in normal play, committing it or submitting it.** An optimization
-must reduce measured cost. A correctness fix must reproduce and resolve
-the defect without a cost regression. This includes opt-in code and native
-binaries. Mixed or inconclusive evidence on affected paths blocks those steps.
+**Verify the change before enabling it in normal play, committing it or
+submitting it.** Features must meet applicable budgets without regressing
+existing work. Optimizations must reduce measured cost. Correctness fixes
+must reproduce and resolve the defect without a cost regression. Missing,
+mixed, inconclusive or failing evidence on affected paths blocks those steps,
+including for opt-in code and native binaries. Preserve the work and keep
+investigating.
 Follow the [performance checks](TerraForest/docs/FRAME_HEADROOM.md#delivery-order-and-return-criteria).
 
 **Keep streamed terrain and building occlusion off in normal play.** Forcing

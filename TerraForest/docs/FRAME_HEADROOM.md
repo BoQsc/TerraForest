@@ -753,6 +753,28 @@ fixtures passed 104 checks each, including an expected incomplete result
 at four times local density. The query hit its 256-result limit. Isolated
 packet and submission improvements did not qualify the runtime changes.
 
+## Feature work
+
+Implement the requested behavior and handle its performance checks as part
+of the same task. Use the [comparison procedure](#comparing-system-cost)
+on the paths the feature affects. Separate two questions.
+
+- **What happens to existing work?** Replay the same actions before and
+  after the change, including idle or disabled behavior where applicable.
+  Check for regressions in equivalent work and downstream consumers.
+- **What does the new behavior cost?** Exercise it on the same fixture,
+  verify the intended result, and measure the incremental work against
+  applicable budgets. For example, open, close and reopen a new panel.
+  Verify that one action produces one update, closed panels stop processing
+  and late results cannot overwrite the current view.
+
+Only an optimization needs to demonstrate a speedup. Fix regressions in
+scope and repeat the affected checks. Keep unrelated baseline failures
+visible without turning them into a prerequisite for implementing a feature.
+If an affected comparison remains inconclusive, [preserve the implementation](#preserving-incremental-progress)
+and record the next check in the existing issue. The
+[delivery criteria](#delivery-order-and-return-criteria) still apply.
+
 ## Comparing system cost
 
 Start with the changed operation and the work it causes downstream.
