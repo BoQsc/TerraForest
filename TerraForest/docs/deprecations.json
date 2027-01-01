@@ -14,6 +14,18 @@
       "evidence": ["TerraForest/issues/projectile-surfaces/README.md", "TerraForest/tests/projectile_surfaces.gd"]
     },
     {
+      "id": "trader-dialog-presentation",
+      "status": "review",
+      "since": "2027-01-01",
+      "title": "Trading post dialog presentation",
+      "reason": "The original large layout covers surrounding activity. Retain the shared controller and the explicit presentation fallback.",
+      "replacement": "The illustrated side panel is the default. Use --original-trader to compare the original presentation. Both panels use the same inventory, quest, payment and ride data.",
+      "remaining": "Retain the original layout for comparison and compatibility. Review accessibility and broader multiplayer coverage before considering retirement. Furniture belongs to new E2 buildings and is independent of panel selection.",
+      "paths": ["TerraForest/addons/player_runtime/trader_panel.gd"],
+      "successors": ["TerraForest/addons/player_runtime/trader_counter.gd", "TerraForest/addons/player_runtime/trader_counter_art.gd"],
+      "evidence": ["TerraForest/issues/trader-counter/README.md", "TerraForest/tests/trader_counter_walk.gd", "TerraForest/tests/trade_all_items.gd"]
+    },
+    {
       "id": "stillwood-pick-recording",
       "status": "retired",
       "since": "2027-01-01",

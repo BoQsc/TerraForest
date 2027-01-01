@@ -25,6 +25,8 @@ static func apply(source:Resource,kind:String)->Resource:
 		"tower":author.tower(source)
 		_:author.service(source,kind)
 	author.table_details(source)
+	if kind=="trader_t1":
+		author.trading_post(source)
 	var result:Resource=source.duplicate()
 	var all:Array=source.get_model_attachments();all.append_array(author.additions)
 	if not result.configure_model_attachments(all):return null
@@ -207,6 +209,44 @@ func service(source:Resource,kind:String)->void:
 		var items:=[753,756,757,776] if kind=="workshop" else [738,767,768,814,818,816]
 		add(items[index%items.size()],pose*Vector3(0,.8,0),0,false)
 		index+=1
+
+func trading_post(source:Resource)->void:
+	# Leave the clerk's standing room and the two ends of the counter clear.
+	var anchor:Transform3D=source.get_meta("trader_anchor")
+	reserved.append(AABB(anchor.origin-Vector3(.58,0,.58),Vector3(1.16,1.9,1.16)))
+	var desk:=add(783,Vector3(3.75,1,7.36))
+	top(773,desk,Vector2(.58,0))
+	top(767,desk,Vector2(-.03,0))
+	top(737,desk,Vector2(.28,0))
+	# Mount the tool board only on an intact section of the stockroom wall.
+	if cells.has(Vector3i(3,2,6)) and cells.has(Vector3i(3,3,6)):
+		add(752,Vector3(3.10,2.52,7.02),PI,false)
+	add(782,Vector3(6.27,1,7.32),PI)
+	# Keep the customer's sightline and the gaps between tables clear.
+	add(788,Vector3(4.33,1,8.05))
+	add(734,Vector3(7.44,1,7.45))
+	add(735,Vector3(8.14,1,7.5))
+	var crate:=add(736,Vector3(2.58,1,7.48))
+	top(821,crate,Vector2.ZERO,.48)
+	add(769,Vector3(2.86,1,8.05))
+	add(736,Vector3(3.54,1,8.14),.10)
+	add(798,Vector3(2.45,1,9.12))
+	add(782,Vector3(11.02,1,7.42),PI)
+	# Workbench and supplies against the west wall. Customer stock stays
+	# outside the front door's swing and the public arrival route.
+	var bench:=add(750,Vector3(2,1,13.4),PI/2)
+	top(737,bench,Vector2(.55,0))
+	top(767,bench,Vector2(-.35,0))
+	# Leave the corner clear for the generated room light.
+	add(825,Vector3(2.25,1,14.95))
+	add(782,Vector3(9.75,1,15.4))
+	add(769,Vector3(8.82,1,15.19))
+	add(735,Vector3(10.95,1,15.12))
+	add(730,Vector3(6.45,1,13.33))
+	add(734,Vector3(5.16,1,15.13))
+	var stack:=add(736,Vector3(10.93,1,11.58))
+	top(736,stack,Vector2.ZERO,.48)
+	add(769,Vector3(11.16,1,12.3))
 
 func table_details(source:Resource)->void:
 	var index:=0

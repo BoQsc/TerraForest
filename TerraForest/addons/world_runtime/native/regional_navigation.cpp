@@ -30,7 +30,7 @@ int RegionalGraph::candidate(int from,const Vector3 &origin,int profile,int dire
     // A cached edge still needs live collision coverage. Geometry edits and
     // changed recipient exclusions invalidate certificates; missing coverage never
     // becomes a cached negative edge.
-    const real_t radius=profile==0?.4:.8;
+    const real_t radius=profile==1?.8:.4;
     AABB region(p-Vector3(radius,1.9,radius),Vector3(radius*2,3.7,radius*2));
     region=region.merge(AABB(next-Vector3(radius,1.9,radius),Vector3(radius*2,3.7,radius*2)));
     last_dependency=region;

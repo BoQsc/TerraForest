@@ -72,6 +72,9 @@
       "tests/manual_save_ordering.gd"
     ],
     "asset_publication": [
+      "tests/bake_trader_counter.gd",
+      "authoring/trader_counter/*",
+      "addons/player_runtime/counter_art/*",
       "addons/tf_content/asset_library.gd",
       "addons/tf_content/published/*",
       "addons/addon_clyoan_weapons/*",
@@ -109,6 +112,8 @@
       "addons/characters/runtime/zombie_a.gd",
       "addons/characters/runtime/zombie_world.gd",
       "addons/world_runtime/native/entity_actor.*",
+      "addons/world_runtime/native/actor_navigator.*",
+      "addons/world_runtime/native/regional_navigation.*",
       "addons/world_runtime/bin/world_runtime.windows.*.dll",
       "addons/addon_coop_gameplay/construction_actions.gd",
       "addons/addon_coop_gameplay/world_source.gd"
@@ -125,10 +130,12 @@
       "addons/structures/packs/*/*.res"
     ],
     "world_furnishings": [
+      "addons/structures/expansion_catalog.gd",
       "addons/structures/props/*",
       "addons/structures/furniture_catalog.gd",
       "addons/structures/storage_catalog.gd",
       "addons/structures/house_furnishings.gd",
+      "tests/house_furnishings.gd",
       "addons/structures/object_mesh.gd",
       "addons/structures/door_interaction.gd",
       "addons/structures/door_catalog.gd",
@@ -193,8 +200,25 @@
       "addons/player_runtime/native/container*.*",
       "addons/addon_coop_gameplay/container_session.gd"
     ],
+    "merchant": [
+      "addons/player_runtime/trade*.gd",
+      "addons/player_runtime/counter_art/*",
+      "addons/structures/house_furnishings.gd",
+      "addons/addon_coop_gameplay/inventory_source.gd",
+      "addons/addon_coop_gameplay/gameplay_domain.gd",
+      "tests/trader_counter_walk.gd",
+      "tests/trader_ride_payment.gd"
+    ],
     "economy": [
       "addons/player_runtime/trade*.gd",
+      "addons/player_runtime/counter_art/*",
+      "authoring/trader_counter/*",
+      "tests/trade_all_items.gd",
+      "tests/trader_counter_walk.gd",
+      "addons/world_runtime/native/actor_navigator.*",
+      "addons/world_runtime/native/regional_navigation.*",
+      "tests/quest_offers.gd",
+      "tests/trader_ride_payment.gd",
       "addons/player_runtime/quest*.gd",
       "addons/player_runtime/crafting.gd",
       "addons/player_runtime/progression_rules.gd",
@@ -739,6 +763,51 @@
         "PASS retirement parks the same dormant visual"
       ]
     },
+    "trade_all_items": {
+      "mode": "isolated-render",
+      "marker": "TRADE_ALL_ITEMS checks=",
+      "min_assertions": 47,
+      "expect": [
+        "PASS ordinary launch selects the illustrated panel unless explicitly disabled",
+        "PASS published trader illustrations and receipt are available",
+        "PASS looking around hides the counter without closing it",
+        "PASS dragging to Buy exchanges the displayed quantity",
+        "PASS stale drag cannot repeat the purchase",
+        "PASS toolbar returns below the trader UI after close"
+      ]
+    },
+    "trader_counter_walk": {
+      "mode": "headless",
+      "marker": "TRADER_COUNTER_WALK checks=",
+      "min_assertions": 26,
+      "expect": [
+        "PASS ride lookups reuse the unfurnished shell",
+        "PASS same authored entrance, anchor and door permission bounds",
+        "PASS approach reduces distance without entering the tables",
+        "PASS conversation never moves the player or changes the lens",
+        "PASS shared world cannot be steered by a local conversation",
+        "PASS boarding starts at the same body and keeps the home anchor",
+        "PASS clear interior walk to"
+      ]
+    },
+    "house_furnishings": {
+      "mode": "headless",
+      "marker": "HOUSE_FURNISHINGS checks=",
+      "expect": [
+        "PASS one complete set of 52 shop attachments",
+        "PASS only the rear lamp remains, with no lamp between counter tables",
+        "PASS all four native building rotations preserve clear attachments: trader_t1",
+        "PASS fresh native owners restore every furnishing and unchanged building"
+      ]
+    },
+    "quest_offers": {
+      "mode": "headless",
+      "marker": "QUEST_OFFERS checks=",
+      "expect": [
+        "PASS actual trader button reserves the selected native quest",
+        "PASS new originals invalidate offer cache"
+      ]
+    },
     "trader_interaction": {
       "mode": "headless",
       "marker": "TRADER_INTERACTION checks=",
@@ -771,6 +840,11 @@
       "min_assertions": 257,
       "marker": "PASS Leave restores the original solo combat tick",
       "expect": [
+        "PASS owner trade goes through the gameplay dispatcher and pays once",
+        "PASS trader refuses a remote purchase outside the interaction range",
+        "PASS a reachable guest buys from the canonical finite stock",
+        "PASS a stale stock offer cannot charge the guest twice",
+        "PASS selling restores stock and pays only the acting guest",
         "PASS visible remote torch burns, lights and plays its spatial loop",
         "PASS guest third-person view returns after leaving the seat",
         "PASS host exit restores third-person view and the previous crosshair",
@@ -788,6 +862,11 @@
       "min_assertions": 257,
       "marker": "PASS Leave restores the original solo combat tick",
       "expect": [
+        "PASS owner trade goes through the gameplay dispatcher and pays once",
+        "PASS trader refuses a remote purchase outside the interaction range",
+        "PASS a reachable guest buys from the canonical finite stock",
+        "PASS a stale stock offer cannot charge the guest twice",
+        "PASS selling restores stock and pays only the acting guest",
         "PASS visible remote torch burns, lights and plays its spatial loop",
         "PASS guest third-person view returns after leaving the seat",
         "PASS host exit restores third-person view and the previous crosshair",
@@ -1069,6 +1148,17 @@
       "areas": ["roles"],
       "probes": ["coop_controls"]
     },
+    "multiplayer.merchant": {
+      "priority": "P0",
+      "outcome": "Share finite stock and party quests without guest control of trader movement. Reject out-of-range and stale purchases, and charge the rider exactly once.",
+      "areas": ["merchant"],
+      "probes": ["game_session_controls", "trader_ride_payment"],
+      "review": {
+        "drivers": ["game_session_controls", "trader_counter_walk", "coop_join_client", "trader_ride_world"],
+        "reason": "Exercise the default trader on a generated island. Verify owner and guest trades, reservation isolation, reconnect and return to solo. Distinguish local authority tests from an independent guest process.",
+        "reference": "issues/trader-counter/README.md"
+      }
+    },
     "multiplayer.items": {
       "priority": "P0",
       "outcome": "Host owns inventory, crafting and harvesting. Reject stale actions, duplicates and invalid state without client debit.",
@@ -1201,10 +1291,10 @@
       "priority": "P1",
       "outcome": "Craft, trade and finish a quest once, then retain inventory, rewards and progression after reload.",
       "areas": ["economy", "vitals"],
-      "probes": [],
+      "probes": ["trade_all_items", "trader_counter_walk", "house_furnishings", "quest_offers"],
       "review": {
-        "drivers": ["trade_all_items", "inventory_crafting", "player_progression_world", "quest_reward_delivery"],
-        "reason": "A trade catalog pass does not cover the complete progression loop.",
+        "drivers": ["trade_all_items", "trader_counter_walk", "regional_navigation", "navigation_treads", "actor_route_sampling", "quest_offers", "trader_ride_payment", "house_furnishings", "inventory_crafting", "player_progression_world", "quest_reward_delivery"],
+        "reason": "Compare the ordinary counter with --original-trader. Keep the world and belt visible. Check solo approach, interrupted return, unchanged camera and ride home, denied shared movement and clear walking routes. Deny stale trades, preserve reset permissions and charge a fare only on boarding. Verify saved progress separately.",
         "reference": "docs/REGRESSION_STATUS.md"
       }
     },

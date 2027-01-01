@@ -1,0 +1,79 @@
+{
+  "date": "2027-01-01",
+  "context": "Godot 4.7.2 Forward+ private desktop. Worktree over 8053c977 (before, dim, standing) and 259ca090 (counter, trade). Original local E2 fixture renders in work/native.gd. 1920x1080 reduced to 992x558 during capture. No generated terrain or saved world.",
+  "images": [
+    {
+      "file": "before.png",
+      "source": "work/sm-before-dialog.png",
+      "sha256": "6655b5e4e4b37c6bc4abfae01fb599cc6350edfcb02ad354a3c1cc18398df73f"
+    },
+    {
+      "file": "dim.png",
+      "source": "work/sm-first-draft.png",
+      "sha256": "468c8155059753eb34383645fd8ac641c0ab37860e92a597ce62206d13b08f78"
+    },
+    {
+      "file": "standing.png",
+      "source": "work/sm-standing.png",
+      "sha256": "5ceb7f8b0a2d0bce3c72ff5335fa8fd3b2970ff3be5827175fd756c2feb38653"
+    },
+    {
+      "file": "counter.png",
+      "source": "work/sm-live-dialog.png",
+      "sha256": "b840182e6cdb4a0f5bda31d798bbe9efbe9da763e74ba5d0142c25bb25f79565"
+    },
+    {
+      "file": "trade.png",
+      "source": "work/sm-live-trade.png",
+      "sha256": "693b09d67b818144b677c574293a1bb298fa509c158d521c4c4853adb6c44594"
+    },
+    {
+      "file": "portrait.png",
+      "source": "work/sm-midHuman-portrait.png",
+      "sha256": "2e60865fd4be6c3e622fe0eb1395576ac1c2d280f6b615155f137bf542834621"
+    },
+    {
+      "file": "approach.png",
+      "source": "work/sm-midHuman-still.png",
+      "sha256": "722712b2c2a597ae3396f201971e7a4e5212b7c72c6dab61b632a8a604b8fcc9"
+    },
+    {
+      "file": "exchange.png",
+      "source": "work/sm-midHuman-trade.png",
+      "sha256": "1bdc1105b20c6046b22a4098e1c6408e8abff3d7f36c53e55c9dfa8c7a6172b1"
+    },
+    {
+      "file": "alternate.png",
+      "source": "work/sm-midFinal-standard.png",
+      "sha256": "b350100c3224f8955029a262923fc985cc89df74efe9a4a4ce868572e4c74817"
+    },
+    {
+      "file": "arrival.png",
+      "source": "work/sm-midHuman-wide.png",
+      "sha256": "7bea572265e28122b4a7d7b285bff40f516bd6f49460c4f25bd67a1cadc42736"
+    },
+    {
+      "file": "generated.png",
+      "source": "work/sm-oneLampWorldB-fulldialog.png",
+      "sha256": "7040ddc25e799b61f22e92b62f7d1a181b7665255d6a9fd7eebd54009777ecc4"
+    },
+    {
+      "file": "generated-trade.png",
+      "source": "work/sm-oneLampWorldB-fulltrade.png",
+      "sha256": "e68b50aa1662a5d986aecc2dd32fab0bf0f78349e557f112f496dabb609dbcd7"
+    },
+    {
+      "file": "generated-original.png",
+      "source": "work/sm-plainWorldA-basedialog.png",
+      "sha256": "3df681433a13dd3d403069acde4982a3ba5c90785e31510ba779238ded961ead"
+    },
+    {
+      "file": "illustrated.png",
+      "source": "work/sm-defaultShopA-shoptrade.png",
+      "sha256": "af6ba71849f71bd41e0fd309270fb7f28b85123136b5a4ce56a779801e1a8e4b"
+    }
+  ],
+  "native_approach": "Worktree over 28a818f2. Isolated E2 fixture with the actual shopkeeper, full-radius navigation, normal 1.68 m player eye height and two catalog lamps. The initial customer view is unchanged at 75 degrees. The portrait uses player aim and the 55 degree field-of-view option. The alternate angle is at 58 degrees with the player 33 cm farther to the right. No production camera changes. Capture harness extends tests/trader_counter_walk.gd.",
+  "generated_island": "Seed 1703, generator 38. Actual read-only terrain and E2 shop with the live HUD, starting equipment, generated corner lights, normal 75 degree lens, unchanged player aim and 1.68 m eye height. Original save has 25 attachments and two room lights. Added 27 trial models in memory using one native placement. See README for the measurement scope.",
+  "illustrated": "Generated Island 1703, existing E2 trading post. Same read-only placement comparison as generated_island. Default panel, solo approach and standard camera. Private desktop, 1920 × 1080 reduced to 992 × 558."
+}

@@ -3,11 +3,12 @@ extends Node3D
 ## One shopkeeper; the ride service owns motion while away from the counter.
 const Trade=preload("res://addons/player_runtime/trader_inventory.gd")
 const Display=preload("human_display.gd")
+const PanelUI=preload("res://addons/player_runtime/trader_panel.gd")
 const Mouse=preload("res://addons/world_runtime/mouse_ownership.gd")
 const PLACE=preload("res://addons/structures/civic_catalog.gd").MERCHANT_PLACE
 var game:Node
 var trader:=Trade.new()
-var ui:=preload("res://addons/player_runtime/trader_panel.gd").new()
+var ui=PanelUI.create()
 var actor:CharacterBody3D
 var human:Node3D
 var prepared_human:Node3D
@@ -26,6 +27,11 @@ func _ready()->void:
 	add_child(ride);ui.ride=ride;ui.quests=game.quests;ui.hud=game.player_hud
 	add_child(ui)
 	ui.closed.connect(_closed)
+	if PanelUI.counter_enabled():
+		ui.closed.connect(ride.leave_counter)
+	if ui.has_signal("looking"):
+		ui.looking.connect(_counter_look)
+		ui.look_motion.connect(_counter_motion)
 	ui.traded.connect(func():game.terrain.changed_since_save=true;game.player_hud.refresh())
 	game.generated_region.store.plan_changed.connect(_update_anchor)
 	_update_anchor(game.generated_region.revision())
@@ -64,11 +70,21 @@ func try_open(target:Dictionary)->bool:
 	if game.destination_guide.destination.get("meet_trader",false):game.destination_guide.clear()
 	if not ui.session_request.is_valid():
 		game.quests.talk();ui.refresh_quests()
+		if PanelUI.counter_enabled() and ui.opened:ride.greet(game.player.global_position)
 		if game.quests.store.snapshot().introduction in [2,3]:game.world_vehicle.request_scene()
 	prior_mouse=Input.mouse_mode;game._clear_motion()
 	game.player_hud.inventory_open=true;game.player_hud.enabled=false
 	Mouse.set_mode(game,Input.MOUSE_MODE_VISIBLE)
 	return true
+
+func _counter_look(active:bool)->void:
+	Mouse.set_mode(game,Input.MOUSE_MODE_CAPTURED if active else Input.MOUSE_MODE_VISIBLE)
+
+func _counter_motion(event:InputEventMouseMotion)->void:
+	if not allowed() or game.player_view.overview or game.player_view.editor_camera!=null:return
+	if game._look_input(event) and game.character_driver!=null:
+		game.character_driver.look_yaw=game.yaw
+		game.character_driver.look_pitch=game.pitch
 
 func _closed()->void:
 	game.player_hud.inventory_open=false;game.player_hud.enabled=true;game.player_hud.refresh()
@@ -95,6 +111,7 @@ func _process(delta:float)->void:
 	if remaining>0:return
 	remaining=.25
 	var at:Vector3=ride.spawn_position()
+	if ride.counter_origin.is_finite() and is_instance_valid(actor):at=actor.global_position
 	var resident:bool=anchor.is_finite() and game.terrain.world_ready and not game.terrain.pending_edit and not game.loading_active and not game.shutdown_requested
 	if resident and at.is_finite():_offer_first_visit(at)
 	if resident and not ride.active():
@@ -127,6 +144,7 @@ func _process(delta:float)->void:
 
 func retire_actor()->void:
 	if not is_instance_valid(actor):return
+	if is_instance_valid(ride) and ride.counter_origin.is_finite():ride.end_greeting()
 	human.hide()
 	human.process_mode=Node.PROCESS_MODE_DISABLED
 	human.reparent(self,false)

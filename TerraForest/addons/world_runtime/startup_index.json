@@ -3,6 +3,9 @@
   "res://addons/addon_character_calibration/anatomy/survivor_locomotion.gd": [
     "res://addons/addon_character_calibration/anatomy/humanoid_57.gd"
   ],
+  "res://addons/addon_character_calibration/anatomy/survivor_package.gd": [
+    "res://addons/tf_content/asset_library.gd"
+  ],
   "res://addons/addon_character_calibration/infected/actions.gd": [
     "res://addons/addon_character_calibration/infected/shamble.gd",
     "res://addons/addon_character_calibration/infected/encounter.gd"
@@ -38,6 +41,7 @@
     "res://addons/addon_character_calibration/infected/impact_score.gd",
     "res://addons/addon_character_calibration/infected/collapse.gd"
   ],
+  "res://addons/addon_character_calibration/scale.gd": [],
   "res://addons/addon_places/next/alder_run/site.gd": [
     "res://addons/addon_places/runtime/recipe.gd"
   ],
@@ -214,8 +218,15 @@
   "res://addons/player_runtime/authoring_panel.gd": [],
   "res://addons/player_runtime/building_assemblies.gd": [],
   "res://addons/player_runtime/bullet_holes.gd": [
+    "res://addons/player_runtime/bullet_surface.gd",
     "res://addons/player_runtime/bullet_mark.gdshader"
   ],
+  "res://addons/player_runtime/bullet_path.gd": [
+    "res://addons/player_runtime/bullet_surface.gd",
+    "res://addons/player_runtime/window_damage.gd",
+    "res://addons/structures/door_catalog.gd"
+  ],
+  "res://addons/player_runtime/bullet_surface.gd": [],
   "res://addons/player_runtime/carried_object_catalog.gd": [
     "res://addons/structures/pack_registry.gd"
   ],
@@ -232,12 +243,14 @@
   "res://addons/player_runtime/combat_world.gd": [
     "res://addons/player_runtime/pistol_trial.gd",
     "res://addons/player_runtime/combat_barrel.gd",
+    "res://addons/player_runtime/bullet_path.gd",
+    "res://addons/player_runtime/window_damage.gd",
     "res://addons/player_runtime/durability_catalog.gd",
     "res://addons/player_runtime/destruction_effects.gd",
     "res://addons/player_runtime/structural_integrity.gd",
     "res://addons/player_runtime/destruction_trace.gd",
-    "res://addons/player_runtime/pistol_crosshair.gd",
     "res://addons/player_runtime/bullet_holes.gd",
+    "res://addons/player_runtime/pistol_crosshair.gd",
     "res://addons/player_runtime/world_mutations.gd"
   ],
   "res://addons/player_runtime/compass.gd": [],
@@ -330,6 +343,10 @@
     "res://addons/player_runtime/item_catalog.gd",
     "res://addons/player_runtime/item_models.gd",
     "res://addons/player_runtime/consumables.gd"
+  ],
+  "res://addons/player_runtime/human_display.gd": [
+    "res://addons/player_runtime/view_selection.gd",
+    "res://addons/characters/wearables/clothing.gd"
   ],
   "res://addons/player_runtime/inventory_grid.gd": [
     "res://addons/player_runtime/inventory_slot.gd"
@@ -501,24 +518,30 @@
     "res://addons/player_runtime/trader_inventory.gd",
     "res://addons/exploration/coal_mine.gd",
     "res://addons/player_runtime/trader_seat.gd",
-    "res://addons/tf_vehicles/vehicle_placement.gd",
-    "res://addons/structures/civic_catalog.gd"
+    "res://addons/structures/expansion_catalog.gd",
+    "res://addons/tf_vehicles/vehicle_placement.gd"
   ],
   "res://addons/player_runtime/trader_seat.gd": [
-    "res://addons/characters/runtime/human_view.gd"
+    "res://addons/player_runtime/human_display.gd",
+    "res://addons/addon_character_calibration/scale.gd",
+    "res://addons/addon_character_calibration/anatomy/survivor_package.gd"
   ],
   "res://addons/player_runtime/trader_world.gd": [
     "res://addons/player_runtime/trader_inventory.gd",
+    "res://addons/player_runtime/human_display.gd",
+    "res://addons/player_runtime/trader_panel.gd",
     "res://addons/world_runtime/mouse_ownership.gd",
     "res://addons/structures/civic_catalog.gd",
-    "res://addons/player_runtime/trader_panel.gd",
-    "res://addons/player_runtime/trader_ride.gd",
-    "res://addons/characters/runtime/human_view.gd"
+    "res://addons/player_runtime/trader_ride.gd"
   ],
   "res://addons/player_runtime/usage_panel.gd": [],
   "res://addons/player_runtime/view_provider.gd": [],
   "res://addons/player_runtime/view_selection.gd": [
     "res://addons/player_runtime/view_provider.gd"
+  ],
+  "res://addons/player_runtime/window_damage.gd": [
+    "res://addons/player_runtime/bullet_surface.gd",
+    "res://addons/structures/window_catalog.gd"
   ],
   "res://addons/player_runtime/window_navigation.gd": [],
   "res://addons/player_runtime/world_action_context.gd": [

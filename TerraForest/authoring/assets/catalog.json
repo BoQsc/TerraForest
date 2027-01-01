@@ -180,14 +180,7 @@
         "body": "res://addons/addon_character_calibration/anatomy/presentation.res"
       },
       "seated": true,
-      "consumers": [
-        "first_person",
-        "third_person",
-        "portrait",
-        "remote",
-        "trader",
-        "occupant"
-      ],
+      "consumers": ["first_person", "third_person", "portrait", "remote", "trader", "occupant"],
       "fallback": "Original only by explicit provider selection. Preserve the local H01 setting.",
       "approved": {
         "source": "aa1b99408b9987e8efe1ff7dc8c86a004b2f7bb024ad51be5ec76d4cbba87b2f",
@@ -304,6 +297,36 @@
         "air_grille": "90aa4061389f19a6391166d92d1d18f514c3a9b0a368ab99984c58222e807d9b",
         "porch_column": "1ce32bea1a7f89a2737295fe04c6e08ded6e72980535fc173f196d54868fc008",
         "porch_beam": "6d0a1dae63a004c94a212db8e86bfb19ede65c79cd2b435c10b2d31f91002b8a"
+      }
+    },
+    "ui.trader.items": {
+      "title": "Trading post service and item illustrations",
+      "source": "res://authoring/trader_counter/items.png",
+      "notice": "res://addons/player_runtime/counter_art/NOTICE.md",
+      "license": "CC0-1.0",
+      "builder": "published",
+      "roles": {
+        "illustrations": "res://addons/player_runtime/counter_art/items.res"
+      },
+      "approved": {
+        "source": "5c1b042d778256143f984f1aee97d6ee51398f51846a589e5dc70d5f56cf20a0",
+        "illustrations": "af968bbef6956af3e7afd13c3cd4663fb604f6c97fb1c0642ac741db08b03480"
+      }
+    },
+    "ui.trader.print": {
+      "title": "Trading post paper, brushwork, symbols and contours",
+      "source": "res://authoring/trader_counter/print.cjs",
+      "notice": "res://addons/player_runtime/counter_art/NOTICE.md",
+      "license": "CC0-1.0",
+      "builder": "published",
+      "roles": {
+        "controls": "res://addons/player_runtime/counter_art/print.res",
+        "contours": "res://addons/player_runtime/counter_art/contours.res"
+      },
+      "approved": {
+        "source": "59d4ad7b39383bf59551ba7cac058c6820e2213014e4b7f7e6abb9510d573a18",
+        "controls": "6722aa41cff9484783111d6002d07de783c86145447fcec402dd14530c51015b",
+        "contours": "1c718224d693e6a610a18ae2b03e226244388bdb46def4c4e5bad9f05202c274"
       }
     },
     "audio.survivor_pick": {

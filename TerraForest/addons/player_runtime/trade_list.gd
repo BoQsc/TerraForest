@@ -3,6 +3,7 @@ extends ScrollContainer
 ## ItemList-compatible trading list with mockup-style rows.
 signal item_selected(index:int)
 const Row=preload("res://addons/player_runtime/trade_row.gd")
+var row_script:Script=Row
 var trade:Node
 var side:="merchant"
 var item_count:=0
@@ -19,7 +20,7 @@ func _ready()->void:
 
 func add_item(text:String,icon:Texture2D=null,detail:String="",price:String="",stock:String="")->void:
 	entries.append({"text":text,"icon":icon,"detail":detail,"price":price,"stock":stock,"metadata":0,"tooltip":text,"color":Color.WHITE})
-	var row=Row.new();row.list=self;row.index=item_count
+	var row=row_script.new();row.list=self;row.index=item_count
 	row.setup(self,item_count,text,icon,detail,price,stock)
 	content.add_child(row);rows.append(row);item_count+=1
 

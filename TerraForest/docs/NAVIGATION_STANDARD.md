@@ -38,8 +38,16 @@ pursuit, teleport, noclip or movement through unready collision.
 | Profile | Physical body | Conservative route envelope | Step capability |
 | --- | --- | --- | --- |
 | Settlement walker | centred upright capsule, radius 0.35 m, height 1.8 m | same | 0.30 m |
+| Standing human (shopkeeper) | feet-origin capsule, radius 0.34 m, height 1.8 m | same | 0.30 m using native grounded movement |
 | Standing zombie | feet-origin capsule, radius 0.24 m, height 1.74 m | upright capsule, radius 0.24 m, height 1.8 m | 0.30 m using native grounded movement |
 | Crawling zombie | horizontal 1.2 m capsule behind mouth | upright capsule, radius 0.75 m, height 1.8 m | no positive step |
+
+The trader ride service selects `NativeActorNavigator.STANDING_HUMAN` for the
+shopkeeper. Profile 2 uses the same floor limit and step height as profile 0
+with the human body's full radius. Each profile has separate regional cache
+keys. Actor motion, doors and all existing collision masks stay under their
+current owners. The [shop checks](../issues/trader-counter/README.md)
+document a repeatable failed route with the smaller envelope.
 
 The crawling envelope covers turning its long proxy, but is deliberately
 conservative in height. The standing slope profile has an explicit physical test; crawler slopes, low

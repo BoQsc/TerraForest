@@ -276,7 +276,7 @@ func shop_check(game:Node)->void:
 	var offer:Dictionary=ui.drag_offer("merchant",index)
 	ui.rows.force_drag(offer,Label.new())
 	check(root.gui_is_dragging(),"Godot GUI starts a real merchant-list drag")
-	var target:Vector2=ui.selling.get_global_rect().get_center()
+	var target:Vector2=(ui.selling if ui.selling.is_visible_in_tree() else ui.buy_button).get_global_rect().get_center()
 	var motion:=InputEventMouseMotion.new();motion.position=target;motion.global_position=target;motion.button_mask=MOUSE_BUTTON_MASK_LEFT;Input.parse_input_event(motion)
 	await process_frame
 	var release:=InputEventMouseButton.new();release.position=target;release.global_position=target;release.button_index=MOUSE_BUTTON_LEFT;release.pressed=false;Input.parse_input_event(release)

@@ -45,7 +45,7 @@ func shared()->void:
 	trip.store=ClassDB.instantiate("NativeTraderRideState");trip.state=trip.store.snapshot()
 	trip.state.vehicle=7
 	var wire=preload("res://addons/addon_network_peer/wire.gd")
-	var panel:=preload("res://addons/player_runtime/trader_panel.gd").new()
+	var panel:=preload("res://addons/player_runtime/trader_panel.gd").create()
 	root.add_child(panel);panel.ride=trip
 	scene.set_meta("session_view",true)
 	var packet:Array=wire.decode_value(wire.encode_value(["towns",trip.quotes()])).value

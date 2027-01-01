@@ -61,6 +61,15 @@ var quest_offers:ItemList
 var quest_abandon:Button
 var offer_keys:=PackedInt64Array()
 
+static func counter_enabled() -> bool:
+	return "--original-trader" not in OS.get_cmdline_user_args()
+
+static func create() -> CanvasLayer:
+	# The compact view inherits this controller. Load it here to avoid a preload cycle.
+	if counter_enabled():
+		return load("res://addons/player_runtime/trader_counter.gd").new()
+	return new()
+
 func _ready() -> void:
 	layer = 30
 	backdrop=ColorRect.new();backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

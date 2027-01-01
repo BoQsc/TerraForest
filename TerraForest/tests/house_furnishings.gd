@@ -71,6 +71,30 @@ func run()->void:
 			var rotated:Dictionary=placer.place(world.blocks,asset,origin+Vector3i(0,0,turn*60),turn,world.model_collections(),[])
 			rotations=rotations and rotated.get("ok",false)
 		check(rotations,"all four native building rotations preserve clear attachments: "+entry.name)
+		if entry.name=="trader_t1":
+			check(asset.get_model_attachments().size()==52,"one complete set of 52 shop attachments")
+			var clerk:Transform3D=asset.get_meta("trader_anchor")
+			check(clerk==entry.source.get_meta("trader_anchor"),"counter keeps the published merchant and ride origin")
+			var lamps:=details.filter(func(item:Dictionary):return item.item==788)
+			check(lamps.size()==1 and Vector3(lamps[0].position).is_equal_approx(Vector3(4.33,1.005,8.05)),"only the rear lamp remains, with no lamp between counter tables")
+			var approach:Array[Transform3D]=[clerk,Transform3D(Basis.IDENTITY,clerk.origin+Vector3(0,0,3.04))]
+			for i in approach.size():approach[i].origin+=Vector3(origin)
+			var clear:=true
+			for key:String in world.model_collections():
+				var mask:PackedByteArray=world.model(key).overlap_mask(approach,AABB(Vector3(-.34,.04,-.34),Vector3(.68,1.76,.68)))
+				clear=clear and mask.size()==approach.size() and mask.count(0)==mask.size()
+			check(clear,"standing trader and a customer in reach both clear the furnishings")
+			# Seed 1703 has two room lamps in addition to the building attachments.
+			var lights:=preload("res://addons/house_lights/catalog.gd").new()
+			var sites:Array[Transform3D]=[]
+			for z in [1.5,15.5]:sites.append(Transform3D(Basis.IDENTITY,Vector3(origin)+Vector3(1.5,1,z)))
+			var unobstructed:=lights.prepare(false) and lights.definitions.has("lighting/room_lamp/v1")
+			if unobstructed:
+				var bounds:AABB=lights.definitions["lighting/room_lamp/v1"].bounds
+				for key:String in world.model_collections():
+					var mask:PackedByteArray=world.model(key).overlap_mask(sites,bounds.grow(-.0001))
+					unobstructed=unobstructed and mask.size()==sites.size() and mask.count(0)==sites.size()
+			check(unobstructed,"generated island room lamps clear every counter and workshop furnishing")
 		if entry.name=="house_c1":
 			var poses:Array[Transform3D]=[]
 			for segment in range(1,Intro.EXIT.size()):

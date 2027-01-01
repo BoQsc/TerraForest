@@ -137,7 +137,7 @@ func island_journals(inventory:RefCounted)->void:
 	var region:RefCounted=ClassDB.instantiate("NativeGeneratedRegion")
 	island.generated_region.store=region
 	var mission:=QuestWorld.new();mission.store=world;mission.game=island
-	var ui:=TraderPanel.new();ui.quests=mission;root.add_child(ui)
+	var ui:=TraderPanel.create();ui.quests=mission;root.add_child(ui)
 	ui.opened=true;ui.permitted=island.trader.reachable
 	world.talk_to_trader(world.snapshot().revision)
 	ui.refresh_quests()
@@ -371,7 +371,7 @@ func run()->void:
 	var quest:=QuestWorld.new();var game:=Game.new();quest.game=game
 	quest.store=ClassDB.instantiate("NativeQuestLog");quest.store.configure(inventory,601)
 	check(quest.store.register_locations(1703,[location(1),location(2)]).ok,"two native location definitions")
-	var panel:=TraderPanel.new();panel.quests=quest;root.add_child(panel)
+	var panel:=TraderPanel.create();panel.quests=quest;root.add_child(panel)
 	panel.opened=true;panel.permitted=game.trader.reachable
 	var legacy:=location(1)
 	legacy.residents=PackedInt64Array(range(1,14));legacy.containers=PackedInt64Array(range(30,35))

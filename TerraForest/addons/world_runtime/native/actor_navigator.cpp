@@ -9,7 +9,11 @@
 using namespace godot;
 namespace terraforest {
 static const Vector3 CENTRE(0,.93,0);
+// Profile IDs are part of the navigation cache key. Keep the standing and
+// crawling encounter profiles at 0 and 1 for existing callers.
+static constexpr int STANDING_HUMAN=2;
 void NativeActorNavigator::_bind_methods(){
+    BIND_CONSTANT(STANDING_HUMAN);
     ClassDB::bind_method(D_METHOD("configure","capacity"),&NativeActorNavigator::configure);
     ClassDB::bind_method(D_METHOD("set_query_profiling","enabled"),&NativeActorNavigator::set_query_profiling);
     ClassDB::bind_method(D_METHOD("take_motion_profile"),&NativeActorNavigator::take_motion_profile);
@@ -44,7 +48,7 @@ void NativeActorNavigator::set_water_depth(const Callable &depth,const Callable 
     for(auto &agent:agents_){agent.continuing=false;agent.route.water_depth=depth;agent.route.water_footprint=footprint;agent.route.invalidate();agent.journey.invalidate();}
 }
 bool NativeActorNavigator::set_agent(int64_t id,const Vector3 &feet,const Vector3 &goal,int profile,bool active){
-    if(id<=0 || !feet.is_finite() || !goal.is_finite() || profile<0 || profile>1 || !capacity_)return false;
+    if(id<=0 || !feet.is_finite() || !goal.is_finite() || profile<0 || profile>STANDING_HUMAN || !capacity_)return false;
     Agent *agent=find(id);
     if(!agent){
         if(agents_.size()>=size_t(capacity_))return false;
@@ -59,13 +63,14 @@ bool NativeActorNavigator::set_agent(int64_t id,const Vector3 &feet,const Vector
     }
     agent->position=feet+CENTRE;agent->requested=goal+CENTRE;
     if(agent->profile!=profile){
-        // Standing routes must fit the actual 0.24 m body. The former 0.35 m
-        // radius rejected physically usable aisles; height remains conservative.
-        Ref<CapsuleShape3D> shape;shape.instantiate();shape->set_height(1.8);shape->set_radius(profile==0?.24:.75);
-        agent->shape->set_shape(shape);agent->profile=profile;agent->route.maximum_step=profile==0?.3:0;
+        // Use the physical radius for both the planned sweep and live guard.
+        const bool standing=profile!=1;
+        const real_t radius=profile==STANDING_HUMAN?.34:(standing?.24:.75);
+        Ref<CapsuleShape3D> shape;shape.instantiate();shape->set_height(1.8);shape->set_radius(radius);
+        agent->shape->set_shape(shape);agent->profile=profile;agent->route.maximum_step=standing?.3:0;
         // Match the standing controller's 45-degree floor capability, with a
         // small conservative tolerance. Legacy actors retain their .85 default.
-        agent->route.minimum_floor_normal=profile==0?.7072:.85;
+        agent->route.minimum_floor_normal=standing?.7072:.85;
         agent->motion_shape->set_shape(shape);
         agent->continuing=false;agent->route.invalidate();agent->journey.invalidate();agent->age=1;
     }
@@ -114,7 +119,7 @@ void NativeActorNavigator::invalidate(const AABB &bounds){
         if(!agent.active)continue;
         bool affected=invalidation_global_||(agent.regional?agent.journey.affected(bounds):agent.route.affected(bounds));
         if(agent.continuing){
-            const real_t radius=agent.profile==0?.4:.8;
+            const real_t radius=agent.profile==1?.8:.4;
             const Vector3 extent(radius,1.9,radius);
             const AABB segment=AABB(agent.position-extent,extent*2).merge(AABB(agent.continuation-extent,extent*2));
             affected=affected||segment.intersects(bounds.grow(.001));

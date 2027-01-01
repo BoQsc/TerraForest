@@ -2,6 +2,8 @@
 
 [KORVEN wrist and mix](ranged-hand-rig/README.md#korven-wrist-and-mix-1-january-2027) tracks forearm movement and the fixed camera. The [Forest Air mix](ranged-hand-rig/README.md#forest-air) supplies the shooter and nearby players with the same recordings at their respective levels. Hands-on and remote listening reviews remain open.
 
+[Trader counter](trader-counter/README.md) covers the illustrated shop, new E2 furnishings, solo greeting, boarding clearance, rendering cost and travel limits.
+
 [Trader and vehicle occupants](trader-presentation/README.md) documents the shared Survivor rollout, camera visibility, measured seat fix and remaining playtest reviews.
 
 [First-person Survivor in gameplay](h01-world-controls/README.md#first-person-survivor-in-gameplay) tracks world and Last World action selection, real contact timing and regression coverage.

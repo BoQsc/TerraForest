@@ -8,6 +8,20 @@ two-client host restart passed 43 checks. All 3,584 enabled shooting
 intervals met the frame reserve. Two-computer play, the complete Last
 World round trip and player visual review remain open.
 
+## Trader counter, 2 January 2027
+
+[The illustrated counter](../issues/trader-counter/README.md) opens through
+the ordinary trader interaction. New E2 shops get 52 standard attachments
+including one rear floor lamp. Existing saves keep their placed objects.
+The solo greeting respects the original camera and player position.
+Both presentations use the merchant's full 34 cm navigation radius.
+The ride service reads the building shell for doorway bounds.
+
+The issue records generated-island measurements, host and guest checks,
+ride coverage and remaining limitations. In particular, Island 1703 has
+no eligible paid town destination on its original plan. The forward
+return check remains in force.
+
 ## Unified asset publication, 1 January 2027
 
 [Trader and vehicle occupants](../issues/trader-presentation/README.md) follow

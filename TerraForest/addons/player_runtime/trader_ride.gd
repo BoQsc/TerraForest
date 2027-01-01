@@ -13,6 +13,8 @@ const HOME_WALK=5
 const STOPPING=6
 const HOME_ARRIVED=7
 const RETURN_STOPPED=8
+# Stay within the clear space behind the counter even for a straight approach.
+const GREETING_DISTANCE:=1.30
 var host:Node3D
 var game:Node3D
 var store:RefCounted
@@ -20,6 +22,7 @@ var state:Dictionary={}
 var planner:RefCounted
 var pilot:RefCounted
 var navigator:Node3D
+var _walk_profile:=0
 var motor:RefCounted
 var graph_revision:=-1
 var graph_result:Dictionary={}
@@ -45,6 +48,13 @@ var next_retry:=0.0
 var look_ahead_in:=0.0
 var failed_access:=PackedVector3Array()
 var shop_approach:=Vector3.INF
+# A local conversation can borrow the idle driver. The saved home and the
+# ride's entrance are independent of where the player stands.
+var counter_origin:=Vector3.INF
+var _counter_goal:=Vector3.INF
+var _counter_yaw:=0.0
+var _counter_rest_yaw:=0.0
+var _counter_time:=0.0
 var no_progress:=0.0
 var last_walk_point:=Vector3.INF
 var restore_passenger:=false
@@ -56,6 +66,13 @@ var boarding_goal:=Vector3.INF
 var _last_interest:=PackedVector3Array()
 var _probe_shape:=BoxShape3D.new()
 var _probe_query:=PhysicsShapeQueryParameters3D.new()
+# Booking and the recurring door scan only read the original building.
+# Retain its geometry for the service lifetime. Live door state stays in game.doors.
+var shop_shell:Resource:
+	get:
+		if shop_shell==null:
+			shop_shell=preload("res://addons/structures/expansion_catalog.gd").shell("trader_t1")
+		return shop_shell
 var shop_doors:Array=[]
 var door_retry:=0.0
 
@@ -94,7 +111,7 @@ func world_active()->bool:
 	return game.terrain.world_ready and not game.loading_active and not game.shutdown_requested and not game.terrain.pending_edit and (game.get("motion_driver")!=null or (not game.session_menu.pauses_world() and game.app_focused and not game.player_view.entry.active))
 
 func capture()->PackedByteArray:
-	if is_instance_valid(host.actor) and not seated():
+	if is_instance_valid(host.actor) and not seated() and not counter_origin.is_finite():
 		state.driver_position=host.actor.global_position;state.driver_yaw=host.actor.rotation.y
 	var saved:=state.duplicate()
 	saved.passenger=game.world_vehicle.passenger==self
@@ -284,6 +301,7 @@ func _book_offer(offer:Dictionary,quest_key:int=0,payer:RefCounted=null,free_tri
 				if received.slots[slot].item==8 and before.slots[slot].item!=8:gifted_slot=slot;break
 		elif quest.introduction!=3 or quest.key!=quest_key:return {"ok":false,"reason":"The expedition changed. Review your quest."}
 		game.player_hud.refresh()
+	if counter_origin.is_finite():end_greeting()
 	state.expedition=free_trip or quest_key>0
 	state.phase=BOARDING;state.fare=offer.fare;state.destination=offer.id;state.title=offer.title
 	state.outbound=offer.outbound;state.return_route=offer.return_route;state.cursor=0;state.paid=false;state.passenger=false;state.seated=false
@@ -291,7 +309,7 @@ func _book_offer(offer:Dictionary,quest_key:int=0,payer:RefCounted=null,free_tri
 	boarding_goal=Vector3.INF;pilot_bound=false;changed()
 	# Leave by the public entrance first. A bay to the left of the counter
 	# must not draw the navigator into the stockroom or behind the displays.
-	var shop:Resource=preload("res://addons/structures/civic_catalog.gd").asset(0)
+	var shop:Resource=shop_shell
 	var counter:Transform3D=shop.get_meta("trader_anchor")
 	shop_approach=state.home+Vector3(shop.get_meta("site_entrance"))-counter.origin
 	failed_access.clear();last_walk_point=Vector3.INF;no_progress=0;look_ahead_in=0
@@ -454,6 +472,7 @@ func _physics_process(delta:float)->void:
 			_update_interest();_admit_car()
 			if state.phase in [BOARDING,HOME_WALK]:_shop_door_access()
 	if not active():
+		if _counter_time>0 and world_active():_walk(delta)
 		if is_instance_valid(label):label.visible=false
 		if not _last_interest.is_empty():_interest(PackedVector3Array())
 		return
@@ -647,6 +666,43 @@ func _admit_car()->void:
 	if state.seated and not is_instance_valid(driver_view):_make_driver_view()
 	car.streaming.owns_focus=session.passenger==self
 
+func greet(customer_position:Vector3)->void:
+	# The shared world owns a single replicated merchant. A local UI must
+	# never steer that body, an occupied car or an active reservation.
+	if active() or not is_instance_valid(host.actor) or game.get("motion_driver")!=null or game.get_meta("session_view",false):return
+	var origin:Vector3=host.anchor
+	if not origin.is_finite() or not customer_position.is_finite():return
+	if not counter_origin.is_finite() and host.actor.global_position.distance_to(origin)>.65:return
+	var toward:=customer_position-origin
+	toward.y=0
+	if toward.length_squared()<.01:return
+	if not counter_origin.is_finite():
+		counter_origin=origin
+		_counter_rest_yaw=host.actor.rotation.y
+	_counter_yaw=atan2(toward.x,toward.z)
+	# At most a short step towards the customer. Never pursue a target,
+	# circle furniture or open a door to get closer during a conversation.
+	_counter_goal=origin+toward.normalized()*clampf(toward.length()-1.6,0.0,GREETING_DISTANCE)
+	_counter_time=1.5
+	navigator.remove_agent(1)
+
+func leave_counter()->void:
+	if not counter_origin.is_finite():return
+	if active() or not is_instance_valid(host.actor):
+		end_greeting()
+		return
+	_counter_goal=counter_origin
+	_counter_yaw=_counter_rest_yaw
+	_counter_time=1.5
+	navigator.remove_agent(1)
+
+func end_greeting()->void:
+	_counter_time=0
+	_counter_goal=Vector3.INF
+	counter_origin=Vector3.INF
+	navigator.remove_agent(1)
+	host.animate_walk(false)
+
 func _walk(delta:float)->void:
 	if not is_instance_valid(host.actor):return
 	var actor:CharacterBody3D=host.actor
@@ -657,10 +713,20 @@ func _walk(delta:float)->void:
 		boarding_goal=game.world_vehicle.safe_access(game,car.global_transform,actor.get_rid(),car.get_rid(),failed_access)
 		if not boarding_goal.is_finite():failed_access.clear()
 	var goal:Vector3=state.home if state.phase==HOME_WALK else boarding_goal
+	var greeting:bool=state.phase==IDLE
+	if greeting:
+		_counter_time=maxf(0.0,_counter_time-delta)
+		if _counter_time<=0 or game.get("motion_driver")!=null:
+			actor.velocity=Vector3.ZERO
+			navigator.remove_agent(1)
+			host.animate_walk(false)
+			if not host.ui.opened or game.get("motion_driver")!=null:end_greeting()
+			return
+		goal=_counter_goal
 	var leaving_shop:bool=state.phase==BOARDING and shop_approach.is_finite()
 	if leaving_shop:goal=shop_approach
 	if not goal.is_finite():status_text="Trader ride · waiting for a safe boarding place";return
-	navigator.set_agent(1,actor.global_position,goal,0,true)
+	navigator.set_agent(1,actor.global_position,goal,_walk_profile,true)
 	navigator.advance(delta,game._actor_collision_ready,Callable())
 	walk_status=navigator.state(1)
 	if state.phase==BOARDING:
@@ -675,8 +741,10 @@ func _walk(delta:float)->void:
 				navigator.remove_agent(1);return
 	var target:Vector3=navigator.steering_target(1);var movement:=Vector3.ZERO
 	if walk_status=="following" and target.is_finite():
-		_open_route_door(actor,target)
+		if not greeting:_open_route_door(actor,target)
 		movement=target-actor.global_position;movement.y=0
+		if greeting and (target.distance_to(counter_origin)>GREETING_DISTANCE+.1 or movement.dot(goal-actor.global_position)<0):
+			movement=Vector3.ZERO
 		if movement.length()>.03:movement=movement.normalized()*2.1
 		if not navigator.guard_motion(1,movement,movement.length()*delta):movement=Vector3.ZERO
 	if not game._actor_collision_ready(AABB(actor.position-Vector3(.5,.1,.5),Vector3(1,2,1))):return
@@ -684,6 +752,14 @@ func _walk(delta:float)->void:
 	motor.move_grounded(actor,delta)
 	if movement.length_squared()>.01:actor.rotation.y=lerp_angle(actor.rotation.y,atan2(movement.x,movement.z),minf(1,delta*8))
 	host.animate_walk(movement.length_squared()>.01)
+	if greeting:
+		if walk_status in ["arrived","blocked","search_limit","unavailable"]:
+			actor.rotation.y=rotate_toward(actor.rotation.y,_counter_yaw,delta*8)
+			if absf(angle_difference(actor.rotation.y,_counter_yaw))<.01:
+				_counter_time=0
+				navigator.remove_agent(1)
+				if not host.ui.opened:end_greeting()
+		return
 	state.driver_position=actor.global_position;state.driver_yaw=actor.rotation.y
 	status_text=("Trader walking home" if state.phase==HOME_WALK else "Follow the trader to the car · free expedition" if state.expedition else "Follow the trader to the car · no coins charged yet")+(" · "+walk_status if walk_status in ["blocked","unavailable","search_limit"] else "")
 	if actor.global_position.distance_to(goal)<.65 and walk_status=="arrived":
@@ -726,7 +802,7 @@ func _shop_door_access()->void:
 	# Explicit trader permission is limited to the original shop footprint.
 	# Native planning may propose these leaves; motion still waits for the
 	# ordinary animated swing and its actor/vehicle obstruction checks.
-	var prefab:Resource=preload("res://addons/structures/civic_catalog.gd").asset(0)
+	var prefab:Resource=shop_shell
 	var local_anchor:Transform3D=prefab.get_meta("trader_anchor")
 	var bounds:AABB=prefab.placement_bounds(Vector3i.ZERO,0)
 	bounds.position+=state.home-local_anchor.origin
@@ -755,6 +831,10 @@ func _driver_exit()->bool:
 	navigator.clear();navigator.set_exclusions([host.actor.get_rid()]);return true
 
 func actor_created()->void:
+	# The shared navigator keeps independent geometry caches for each profile.
+	# Both presentations move the same 34 cm body. Older native libraries only expose profile 0.
+	if ClassDB.class_has_integer_constant("NativeActorNavigator","STANDING_HUMAN"):
+		_walk_profile=ClassDB.class_get_integer_constant("NativeActorNavigator","STANDING_HUMAN")
 	navigator.clear();navigator.set_exclusions([host.actor.get_rid()])
 	host.actor.rotation.y=float(state.driver_yaw)
 	if seated():host.actor.collision_layer=0;host.actor.collision_mask=0;host.actor.hide()
