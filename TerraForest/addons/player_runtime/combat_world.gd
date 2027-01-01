@@ -543,7 +543,7 @@ func _detonate(id:int)->bool:
 		var point:=zombie.global_position+Vector3.UP*.9;var distance:=point.distance_to(center)
 		if distance>7:continue
 		var direction:Vector3=(point-center).normalized()
-		game.zombies.apply_hit({"zombie":zombie,"part":"torso","position":point},maxf(1,180*(1-distance/7)),direction,"heavy")
+		game.zombies.apply_hit({"zombie":zombie,"part":"torso","position":point},maxf(1,180*(1-distance/7)),direction,"blast")
 	var distance:float=game.player.global_position.distance_to(center)
 	if session_blast.is_valid():
 		session_blast.call(center)

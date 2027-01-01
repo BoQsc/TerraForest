@@ -59,6 +59,9 @@ var _standing_shape:CapsuleShape3D
 var _standing_pose:Transform3D
 var _landing:Landing
 var _low_shape:CapsuleShape3D
+var _fall:ActiveFall
+var _handoff:Array[Transform3D]=[]
+var _resume:=0.
 
 func _init(saved_pose_admission:=false,saved_missing_mask:=0)->void:
 	super(saved_pose_admission,saved_missing_mask)
@@ -210,6 +213,21 @@ func _standing_walk_clip()->String:
 	return super._standing_walk_clip()
 
 func _physics_tick(delta:float)->void:
+	if _fall!=null and not _fall.released:
+		# Physics owns motion until the feet have a safe place to stand.
+		age+=delta
+		anatomy.advance_ragdolls(delta)
+		_door_push=Vector3.ZERO
+		pressure.stop()
+		if _fall.wait_for_floor(self,delta):
+			_down_time=RISE_START
+			_hit_timer=RISE_END-RISE_START
+			_stagger_cooldown=_hit_timer+.8
+			velocity=Vector3.ZERO
+			state="getting_up"
+			animation_player.seek(FLOOR_MARK,true)
+			_knockdown_tick(0.)
+		return
 	var start:=position
 	_strike_pose_applied=false
 	# A catch can slide against a riser, but cannot intentionally climb it.
@@ -231,6 +249,13 @@ func _physics_tick(delta:float)->void:
 	if _down_time>=0.:
 		_knockdown_tick(delta)
 		return
+	if _resume>0.:
+		_resume=maxf(0.,_resume-delta) if state in ["shamble","idle"] else 0.
+		if _resume<=0.:_handoff.clear()
+		else:
+			var weight:=1.-smoothstep(0.,.22,_resume)
+			for i in _handoff.size():
+				skeleton.set_bone_pose(i,_handoff[i].interpolate_with(skeleton.get_bone_pose(i),weight))
 	if _stumble_steps>0:_stumble_pose(delta)
 	if not _strike_pose_applied:
 		if injury.arms and not _crawling:injury.arms_pose(gait,age,state=="attack")
@@ -553,7 +578,11 @@ class Landing:
 			skeleton.set_bone_pose_rotation(bones[i],source[i].slerp(skeleton.get_bone_pose_rotation(bones[i]),press))
 
 # Share the crawl clock without recording leg loss or enabling crawl attacks.
-func _begin_knockdown(impulse:Vector3)->void:
+func _begin_knockdown(impulse:Vector3,point:Vector3,blast:float)->void:
+	var drift:=velocity
+	_cancel_attack()
+	_resume=0.
+	_handoff.clear()
 	_landing=Landing.new(gait,injury,pressure,_fall_angle(impulse))
 	_landing.lead=_stumble_first if gait.bad_leg==0. else int(gait.bad_leg<0.)
 	_stumble_steps=0
@@ -574,6 +603,14 @@ func _begin_knockdown(impulse:Vector3)->void:
 		_low_shape=CapsuleShape3D.new()
 		_low_shape.radius=_standing_shape.radius
 		_low_shape.height=1.20
+
+	# A guest shares a compact clip cursor. Retain the directional
+	# animation on both peers until joint poses are replicated.
+	var host:=get_parent()
+	if not ("session_targets" in host and not host.session_targets.is_empty()):
+		_fall=ActiveFall.new()
+		var launch:=skeleton.global_basis*Vector3(sin(_landing.angle),0.,cos(_landing.angle))
+		_fall.start(self,launch,blast,point,drift)
 
 func _knockdown_tick(delta:float)->void:
 	var previous:=_down_time
@@ -610,7 +647,11 @@ func _knockdown_tick(delta:float)->void:
 	var cursor:=FLOOR_MARK*(1.-u)
 	if _landing.prone:
 		cursor=FLOOR_MARK-.26*smoothstep(0.,.34,u)-.22*smoothstep(.22,.62,u)-.41*smoothstep(.50,1.,u)
+	if _fall!=null and u<.45:_fall.reset(skeleton)
 	_landing.sample(animation_player,maxf(cursor,0.),u)
+	if _fall!=null:
+		if u<.42:_fall.blend(gait,u)
+		else:_fall=null
 	if u>=1.:
 		_down_time=-1.
 		_landing=null
@@ -620,7 +661,192 @@ func _knockdown_tick(delta:float)->void:
 		_play_animation("Zombie_Idle")
 		state="idle"
 
+# Temporary physical control uses the same joints as death. Keep gameplay
+# ownership, corpse registration and the movement collider separate.
+class ActiveFall:
+	var age:=0.
+	var steady:=0.
+	var retry:=0.
+	var body:PhysicalBone3D
+	var hips:PhysicalBone3D
+	var axis:Vector3
+	var exclude:Array[RID]=[]
+	var held:Array[Transform3D]=[]
+	var reference:Array[Transform3D]=[]
+	var released:=false
+
+	func start(z:CharacterBody3D,travel:Vector3,boost:float,hit:Vector3,drift:Vector3)->void:
+		axis=travel
+		hips=z.physical_bones.Hips
+		body=z.physical_bones.Spine2
+		var rig:Skeleton3D=z.skeleton
+		var initial:Array[Transform3D]=[]
+		var cached:Array[PhysicalBone3D]=[]
+		for i in rig.get_bone_count():reference.append(rig.get_bone_pose(i))
+		z.capsule.disabled=true
+		z.animation_player.stop(true)
+		z.animation_player.play("Zombie_To_Crawl",0.)
+		z.animation_player.pause()
+		exclude.append(z.get_rid())
+		for limb:PhysicalBone3D in z.physical_bones.values():
+			var id:=limb.get_bone_id()
+			cached.append(limb)
+			exclude.append(limb.get_rid())
+			initial.append(rig.global_transform*rig.get_bone_global_pose(id)*limb.body_offset)
+			limb.joint_type=PhysicalBone3D.JOINT_TYPE_NONE
+		z.simulator.active=true
+		z.simulator.physical_bones_start_simulation()
+		for i in cached.size():
+			var limb:=cached[i]
+			limb.global_transform=initial[i]
+			PhysicsServer3D.body_set_state(limb.get_rid(),PhysicsServer3D.BODY_STATE_TRANSFORM,initial[i])
+			limb.collision_layer=z.RAGDOLL_LAYER
+			limb.collision_mask=z.BODY_COLLISION_MASK
+		for limb in cached:
+			z._apply_joint_spec(limb,z._joint_spec(limb.get_meta("limb_key"),limb==hips))
+			limb.linear_velocity=drift*.22+axis*(.78+boost*4.8)+Vector3.UP*(.24+boost*3.4)
+			limb.angular_velocity=Vector3.ZERO
+		body.apply_impulse(axis*(33.+boost*19.),(hit-body.global_position).limit_length(.21))
+
+	func pull(delta:float)->void:
+		# A damped balance response at the waist yields as the body lands.
+		# Torque is bounded so that contact with a wall can arrest rotation.
+		var up:=(body.global_position-hips.global_position).normalized()
+		var angle:=1.68*smoothstep(-.075,.52,age)
+		var lean:=Vector3.UP*cos(angle)+axis*sin(angle)
+		var torque:=(up.cross(lean)*86.-body.angular_velocity*6.).limit_length(48.)
+		PhysicsServer3D.body_apply_torque_impulse(body.get_rid(),torque*delta)
+		PhysicsServer3D.body_apply_torque_impulse(hips.get_rid(),-torque*delta*.32)
+
+	func wait_for_floor(z:CharacterBody3D,delta:float)->bool:
+		age+=delta
+		if age<.54:pull(delta)
+		var pos:=hips.global_position
+		z.global_position=Vector3(pos.x,clampf(z.global_position.y,pos.y-1.6,pos.y),pos.z)
+		var quiet:=hips.linear_velocity.length_squared()<.18 and body.linear_velocity.length_squared()<.25 and body.angular_velocity.length_squared()<2.25
+		steady=steady+delta if quiet else 0.
+		retry-=delta
+		if age<.68 or retry>0.:return false
+		if steady<.13 and (age<2.1 or hips.linear_velocity.length_squared()>.64):return false
+		retry=.10
+		var ray:=PhysicsRayQueryParameters3D.create(pos+Vector3.UP*.1,pos-Vector3.UP*.78,15,exclude)
+		var floor_hit:=z.get_world_3d().direct_space_state.intersect_ray(ray)
+		if floor_hit.is_empty() or floor_hit.normal.y<.70 or absf(hips.linear_velocity.y)>.6:return false
+		if age<1.24:
+			z.state="down"
+			return false
+		var chest:=body.global_basis*body.body_offset.basis.inverse()
+		var face:=-chest.z
+		var along:=(body.global_position-pos).slide(Vector3.UP)
+		if along.length_squared()<.008:along=axis
+		along=along.normalized()
+		var heading:=atan2(along.x,along.z)
+		var side:=0.
+		if face.y<-.52:side=PI
+		elif face.y<.52:side=PI*.5 if chest.x.y<0. else -PI*.5
+		# Check the hips first, then a short shift toward the feet or shoulders
+		# when resting against an obstacle. No step through a wall or off a ledge.
+		var saved:=z.global_transform
+		z.rotation.y=heading-side-PI
+		var safe:=false
+		for offset:Vector3 in [Vector3.ZERO,-along*.26,along*.26]:
+			if offset!=Vector3.ZERO:
+				ray.from=pos
+				ray.to=pos+offset
+				if not z.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():continue
+				ray.from=pos+offset+Vector3.UP*.1
+				ray.to=pos+offset-Vector3.UP*.78
+				floor_hit=z.get_world_3d().direct_space_state.intersect_ray(ray)
+				if floor_hit.is_empty() or floor_hit.normal.y<.70:continue
+			z.global_position=floor_hit.position+Vector3.UP*(z._standing_shape.radius*(1./floor_hit.normal.y-1.))
+			if z._posture_guard.restore_capsule(z,z.capsule,z._standing_shape,z._standing_pose):
+				safe=true
+				break
+		if not safe:
+			z.global_transform=saved
+			z.state="rise_blocked"
+			return false
+		z._landing=Landing.new(z.gait,z.injury,z.pressure,side)
+		z._landing.lead=int(z.gait.bad_leg<0.) if z.gait.bad_leg!=0. else z._stumble_first
+		finish(z)
+		if is_instance_valid(z.navigator):z.navigator.remove_agent(z.get_instance_id())
+		return true
+
+	func finish(z:CharacterBody3D)->void:
+		var rig:Skeleton3D=z.skeleton
+		sync_pose(z)
+		for limb:PhysicalBone3D in z.physical_bones.values():
+			limb.collision_layer=0
+			limb.collision_mask=0
+		z.simulator.physical_bones_stop_simulation()
+		z.simulator.active=false
+		z.capsule.disabled=false
+		for i in rig.get_bone_count():held.append(rig.get_bone_pose(i))
+		released=true
+
+	# The native picker evaluates the live skeleton outside the render
+	# modifier pass. Apply the current rigid poses in parent order.
+	func sync_pose(z:CharacterBody3D)->void:
+		var rig:Skeleton3D=z.skeleton
+		var inv:=rig.global_transform.affine_inverse()
+		var poses:Dictionary={}
+		for limb:PhysicalBone3D in z.physical_bones.values():
+			poses[limb.get_bone_id()]=inv*limb.global_transform*limb.body_offset.affine_inverse()
+		for i in rig.get_bone_count():
+			if poses.has(i):rig.set_bone_global_pose(i,poses[i])
+
+	# Bone overrides move the centers as well as turning them. Start each
+	# animation sample from the unmodified local pivots before blending.
+	func reset(rig:Skeleton3D)->void:
+		for i in reference.size():rig.set_bone_pose(i,reference[i])
+
+	func blend(gait:Gait,u:float)->void:
+		var rig:=gait.rig
+		var weight:=smoothstep(0.,.42,u)
+		for i in held.size():
+			rig.set_bone_pose(i,held[i].interpolate_with(rig.get_bone_pose(i),weight))
+		if u<=0.:return
+		# Swing each articulated link clear when the shortest rotation from
+		# the physical pose would bury the knee, boot or wrist mid-blend.
+		for leg in gait.legs:
+			_clear(rig,leg.hip,leg.knee,.076)
+			var boot:=rig.get_bone_global_pose(leg.ankle)
+			var toe:=boot.basis*Vector3(0.,-.09,-.14418)
+			var heel:=boot.basis*Vector3(0.,-.09,.0761)
+			_clear(rig,leg.knee,leg.ankle,maxf(.07,-minf(toe.y,heel.y)))
+			_clear(rig,leg.upper,leg.elbow,.055)
+			_clear(rig,leg.elbow,leg.hand,.041)
+
+	func _clear(rig:Skeleton3D,parent:int,child:int,height:float)->void:
+		var end:=rig.get_bone_global_pose(child).origin
+		if end.y>=height:return
+		var joint:=rig.get_bone_global_pose(parent)
+		var limb:=end-joint.origin
+		var rise:=clampf(height-joint.origin.y,-limb.length(),limb.length())
+		var reach:=sqrt(maxf(0.,limb.length_squared()-rise*rise))
+		var goal:=limb.slide(Vector3.UP).normalized()*reach+Vector3.UP*rise
+		if goal.is_zero_approx() or limb.is_zero_approx():return
+		joint.basis=Basis(Quaternion(limb.normalized(),goal.normalized()))*joint.basis
+		rig.set_bone_global_pose(parent,joint)
+
+func sync_fall_pose()->void:
+	if _fall!=null and not _fall.released:_fall.sync_pose(self)
+
+func set_simulation_available(available:bool)->void:
+	if _fall!=null and not _fall.released and available!=_simulation_available:_set_ragdoll_frozen(not available)
+	super.set_simulation_available(available)
+
+func _take_control()->void:
+	if _fall==null:return
+	if not _fall.released:_fall.finish(self)
+	_fall=null
+
+func die(impulse:Vector3=Vector3.ZERO)->void:
+	_take_control()
+	super.die(impulse)
+
 func _start_crawl()->void:
+	_take_control()
 	if _down_time<0.:
 		super._start_crawl()
 		return
@@ -754,6 +980,12 @@ func receive_hit(part:String,damage:float,world_point:=Vector3.ZERO,impulse:=Vec
 	if not initialized or not PARTS.has(part) or missing.get(part,false):return
 	if not alive or damage<=0. or not is_finite(damage) or not impulse.is_finite() or not world_point.is_finite():return
 	var before:=health
+	var blast:=0.
+	if _fall!=null:sync_fall_pose()
+	if impact=="blast":
+		impact="heavy"
+		blast=clampf(damage/180.,0.,1.)
+		impulse=impulse.normalized()*(2.+blast*24.)
 	var heavy:=impact in ["heavy","cutting","firearm"]
 	var right:=part.ends_with("_r")
 	var arm:=part.begins_with("upper_arm") or part.begins_with("forearm") or part.begins_with("hand")
@@ -766,13 +998,21 @@ func receive_hit(part:String,damage:float,world_point:=Vector3.ZERO,impulse:=Vec
 	var may_step:=(heavy and hit_animation and _down_time<0. and not grounded
 		and _simulation_available and is_on_floor() and is_instance_valid(navigator)
 		and _traversal_state=="none" and not sleeper_active())
-	var topple:=may_step and _stumble_steps>0 and _stumble_time>0. and _hit_timer>0. and _current_clip=="Zombie_Hit"
+	var topple:=may_step and (blast>=.30 or (_stumble_steps>0 and _stumble_time>0. and _hit_timer>0. and _current_clip=="Zombie_Hit"))
 	may_step=may_step and stagger and _stagger_cooldown<=0.
 	super.receive_hit(part,damage,world_point,impulse,force_sever,impact,false,hit_animation and (stagger or interrupt))
 	if not alive or health>=before:return
 	if stagger:last_stagger=age
 	else:last_light=age
 	if held:_cancel_attack()
+	if spring_reaction and _fall!=null and not _fall.released:
+		_apply_body_impulse(part,impulse,world_point)
+		if blast>=.30:
+			for limb:PhysicalBone3D in physical_bones.values():
+				limb.apply_central_impulse((impulse.normalized()*3.+Vector3.UP*2.)*blast*limb.mass)
+			_fall.age=0.
+			_fall.steady=0.
+			state="falling"
 	if spring_reaction and _down_time<0. and not impulse.is_zero_approx():
 		var bone:=skeleton.find_bone(PARTS[part].bone)
 		var point:=world_point if world_point!=Vector3.ZERO else skeleton.global_transform*skeleton.get_bone_global_pose(bone).origin
@@ -782,7 +1022,7 @@ func receive_hit(part:String,damage:float,world_point:=Vector3.ZERO,impulse:=Vec
 		var kick:=(impulse*(10. if heavy else 8.)).limit_length(30.)
 		reaction.begin(self,bone,point,kick)
 		if topple and result!=Injury.BUCKLE and not _crawl_transition and _has_standing_legs():
-			_begin_knockdown(impulse)
+			_begin_knockdown(impulse,point,blast)
 		elif may_step and _hit_timer>0. and _current_clip=="Zombie_Hit" and result!=Injury.BUCKLE:
 			_begin_stumble(part,impulse)
 	if result==Injury.BRUISE and missing[part]:

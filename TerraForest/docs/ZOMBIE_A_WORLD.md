@@ -1,5 +1,90 @@
 # Zombie A in the world
 
+## Active ragdoll and blast response, 1 January 2027
+
+A surviving standing Zombie A now uses its physical bones for the
+second heavy hit during a stumble in solo play. Walking, attacks, lighter
+reactions and the first stumble still use the standard controller.
+The new mode is temporary. It keeps the same actor, health, pursuit
+target, injuries, population identity and damage rules.
+
+An accepted barrel explosion keeps its seven metre radius and existing
+damage curve. It now identifies the hit as a blast before dispatch. A
+blast of at least 54 damage can topple a standing survivor directly.
+Weaker blasts use the ordinary heavy response. The launch scales with
+blast strength and adds lift. A second blast can push a falling body
+again. A lethal hit transfers the pose to corpse physics.
+
+During a fall the movement capsule is disabled. The physical bones start
+in the evaluated pose with inherited motion and a contact impulse. A
+bounded, damped torque across the waist guides the first 0.54 s. Collisions
+and gravity decide where the body comes to rest. The live actor follows
+the hips and the picker reads the physical pose. Pausing also freezes the
+physical bodies.
+
+Recovery needs support beneath the pelvis, low movement and a clear
+standing capsule. A short clearance check toward shoulders or feet can
+resolve contact with an obstacle. A low ceiling holds the body down.
+The final chest orientation picks a face-up, face-down or side rise.
+The rig turns with the body on the ground, then blends the actual joint
+poses into the rise. A 0.22 s blend joins the normal walk or limp.
+The navigator replans from the landing.
+
+The deterministic directional path below still serves shared encounters.
+The host owns damage and uses the same timed rise as the guest. The
+existing snapshot cannot reproduce individual physical joint poses.
+Explicit R4 keeps its previous heavy response. No new asset or save field.
+Physical multiplayer needs replicated joints and tests for joining or
+returning during a fall, including under impaired network conditions.
+
+### Verification
+
+Run `py -3 -B tools/check_experience.py --run --id player.zombie_combat`.
+The physical fixture covers a two-hit fall, collision with a wall,
+strong and weak blasts, a fatal follow-up, suspension, a low ceiling,
+pelvis continuity and a moving recovery. The existing network fixture
+retains its checks for directional poses, timing, contacts and injuries.
+
+
+### Measured cost
+
+Compare with `d19903a0` on a flat floor at 60 Hz. Pair two shamblers
+with seed 417 and targets 9 m ahead. Alternate sides and tick order.
+Use the six directions below and alternate a centered 1.36 m hit with
+a 22 cm offset at 1 m. Run 278 ticks. For follow-ups send 5 damage
+at ticks 36 and 44, starting heavy. For blasts send one torso hit at
+tick 44, previously classified as heavy. Exclude one warm-up per batch.
+Each case used 12 unchanged pairs followed by 24 comparison pairs.
+
+Mean milliseconds per resident include hit dispatch. Actor time covers
+ticks 44 through 235. Whole time includes actor and world updates for
+all ticks. The last column gives the paired median absolute deviation
+of whole time in the unchanged runs.
+
+| Case | Actor before / after | Whole before / after | Baseline variation |
+| --- | ---: | ---: | ---: |
+| Light follow-up | 27.819 / 28.956 | 57.497 / 58.824 | 1.04% |
+| Blast, 18 damage | 27.686 / 27.740 | 57.818 / 58.098 | 0.50% |
+| Heavy follow-up | 17.785 / 19.454 | 48.949 / 50.857 | 0.78% |
+| Blast, 115 damage | 31.201 / 19.886 | 62.281 / 51.964 | 0.65% |
+
+Each side ran 26,688 measured ticks and 144 hits. Light and fringe
+responses matched in tick count and final pursuit Z within 0.003 mm.
+Their paired median whole-time changes were +0.54% and +0.42%. One
+light pair differed by 26.4 ms. Median extra dispatch time to start
+physical motion was 1.15 ms for a heavy follow-up and 1.19 ms for a
+strong blast. The latter now replaces several seconds of steering
+with a fall and recovery. Simultaneous launches can concentrate that
+cost in a single frame.
+
+Process CPU including both residents, physics and warm-up was 5.56,
+4.92, 5.83 and 5.81 s in table order. Native physics runs outside the
+per-resident script timers. Godot static memory peaked at 168.62 MiB.
+Net retained allocations were 14,828 B / 2 objects, 3,200 B / 0,
+718,920 B / 0 and 7,904 B / 0 across the paired batches. The headless
+comparison uses unchanged geometry and shaders. Motion was reviewed
+separately in an isolated render.
+
 ## Directional landings, 1 January 2027
 
 The second heavy hit now determines how the resident lands and stands.

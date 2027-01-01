@@ -162,7 +162,11 @@ func run()->void:
 		check(is_instance_valid(replica) and not replica.has_method("request_attack") and replica.get_meta("session_animation").current_animation==placed._current_clip and host.residents.size()==3,"replicated Zombie A follows host playback without a second combat actor")
 		spawn.clear_shared()
 	await _stumble_trials(stage,host,player)
+	# Keep the synchronized, fixed-cursor path under its existing checks.
+	host.session_targets.append(target)
 	await _knockdown_trials(stage,host,player)
+	host.session_targets.clear()
+	await _physical_trials(stage,host,player)
 	DirAccess.make_dir_recursive_absolute(folder)
 	FileAccess.open(folder.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"recovery_travel":recovery_travel,"recovery_extent":recovery_extent,"retaliation_damage":retaliation,"zombie_health":health},"  "))
 	host.clear();stage.free();await process_frame
@@ -465,3 +469,86 @@ func _test_moving_contact(host:Node3D,actor:CharacterBody3D,target:Node3D)->void
 	var landed:float=target.damage_received
 	for tick in 70:actor._physics_tick(1./60.)
 	check(target.damage_received==landed and actor._active_action.is_empty(),"the blended follow-through cannot repeat contact")
+
+func _physical_trials(stage:Node3D,host:Node3D,player:Node3D)->void:
+	host.force_pursuit=true
+	for trial:String in ["follow_up","wall","blast","fringe","lethal","ceiling"]:
+		host.clear()
+		await physics_frame
+		await physics_frame
+		host._spawn_serial=0
+		player.position=Vector3(0.,0.,8.)
+		var actor:CharacterBody3D=host.spawn_at(Vector3.ZERO)
+		check(actor!=null,"standing physical fixture admitted for "+trial)
+		if actor==null:return
+		host.configure_encounter(actor,{"profile":"shambler"})
+		var box:=StaticBody3D.new()
+		var shape:=BoxShape3D.new()
+		var obstacle:=CollisionShape3D.new()
+		shape.size=Vector3(5.,2.,.18)
+		obstacle.shape=shape
+		box.add_child(obstacle)
+		stage.add_child(box)
+		box.position=Vector3(0.,1.,-1.) if trial=="wall" else Vector3(0.,1.,-14.)
+		for tick in 36:
+			host.update(1./60.,player.position,true)
+			await physics_frame
+		var second:=trial in ["follow_up","ceiling"]
+		var hit:={"zombie":actor,"part":"torso","position":actor.global_position+Vector3.UP*.9}
+		if second:
+			host.apply_hit(hit,5.,Vector3.FORWARD,"heavy")
+			for tick in 12:
+				host.update(1./60.,player.position,true)
+				await physics_frame
+			hit.position=actor.global_position+Vector3.UP*1.35
+		var start:=actor.global_position
+		var tall:Shape3D=actor.capsule.shape
+		var damage:=5. if second else (13. if trial=="fringe" else 115.)
+		var hp:float=actor.health
+		var accepted:bool=host.apply_hit(hit,damage,Vector3.FORWARD,"heavy" if second else "blast")
+		check(accepted and absf(hp-actor.health-damage)<.01,"one accepted damage event for "+trial)
+		if trial=="fringe":
+			check(actor._stumble_steps>0 and actor._down_time<0. and not actor.simulator.is_simulating_physics(),"a weak blast leaves a standing recovery step")
+			box.queue_free()
+			continue
+		var hips:PhysicalBone3D=actor.physical_bones.Hips
+		check(hips.is_simulating_physics() and actor.alive and actor.capsule.disabled and not actor.request_attack("bite"),"live joints own movement and lock attacks for "+trial)
+		var resumed:=false
+		var prior:=hips.global_position
+		var furthest:=prior.z
+		var at_rise:=Vector3.ZERO
+		for tick in 280:
+			if tick==16 and trial=="follow_up":
+				var paused:=hips.global_position
+				host.update(1./60.,player.position,false)
+				for k in 5:await physics_frame
+				check(hips.global_position.distance_to(paused)<.01 and not host.apply_hit(hit,5.,Vector3.RIGHT,"heavy"),"paused live joints stay fixed and cannot take hits")
+				host.update(1./60.,player.position,true)
+			if tick==20 and trial=="lethal":
+				host.apply_hit(hit,500.,Vector3.LEFT,"heavy")
+				await physics_frame
+				await physics_frame
+				check(not actor.alive and actor._ragdoll_started and actor._fall==null,"a fatal follow-up hands the physical pose to corpse ownership")
+				break
+			if tick==53 and trial=="ceiling":
+				shape.size=Vector3(8.,.1,8.)
+				box.position=Vector3(0.,1.22,0.)
+			if tick==126 and trial=="ceiling":
+				check(actor.state=="rise_blocked" and hips.is_simulating_physics() and not actor.request_attack("bite"),"insufficient headroom holds the landed body")
+				box.position.y=8.
+			if hips.is_simulating_physics():
+				prior=hips.global_position
+				furthest=minf(furthest,prior.z)
+			elif not resumed and actor.state=="getting_up":
+				var rig:Skeleton3D=actor.skeleton
+				var hip:=rig.global_transform*rig.get_bone_global_pose(actor.gait.joints.Pelvis).origin
+				check(hip.distance_to(prior)<.11 and not actor.capsule.disabled and actor.capsule.shape==tall,"rise starts from the measured pelvis for "+trial)
+				resumed=true
+				at_rise=actor.global_position
+			host.update(1./60.,player.position,true)
+			await physics_frame
+		if trial!="lethal":
+			if trial=="blast":check(furthest<start.z-1.,"a nearby explosion displaces the body away from its source")
+			if trial=="wall":check(furthest>-.99,"a solid wall stops the blast before the pelvis crosses it")
+			check(resumed and actor.alive and actor._down_time<0. and not hips.is_simulating_physics() and actor.state=="shamble" and actor.global_position.z>at_rise.z+.1,"physical rise returns to a moving pursuit for "+trial)
+		box.queue_free()

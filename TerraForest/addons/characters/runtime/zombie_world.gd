@@ -657,6 +657,7 @@ func pick(start: Vector3, end: Vector3, exclude: Array) -> Dictionary:
 	var nearest:Dictionary={};var distance:=start.distance_squared_to(stop)
 	for resident in bodies:
 		if not is_instance_valid(resident) or resident.anatomy==null:continue
+		if resident is Styles.Current and resident._fall!=null:resident.sync_fall_pose()
 		var hit:Dictionary=resident.anatomy.pick(start,stop)
 		if hit.is_empty() or start.distance_squared_to(hit.position)>distance:continue
 		distance=start.distance_squared_to(hit.position);nearest=hit
@@ -668,7 +669,8 @@ func apply_hit(hit: Dictionary, damage: float, direction: Vector3, impact: Strin
 	if not enabled or not is_instance_valid(zombie) or (not zombie in residents and (not is_instance_valid(corpse_host) or not zombie in corpse_host.active.values())) or zombie.process_mode == Node.PROCESS_MODE_DISABLED or not is_finite(damage) or damage<=0 or damage>1000000 or not direction.is_finite():
 		return false
 	var part:String=hit.get("part","")
-	if impact not in ["unarmed","melee","cutting","heavy","firearm"]:return false
+	if impact=="blast" and not zombie is Styles.Current:impact="heavy"
+	if impact not in ["unarmed","melee","cutting","heavy","firearm","blast"]:return false
 	if not zombie.PARTS.has(part) or zombie.missing.get(part,true) or not hit.get("position",Vector3.INF).is_finite():return false
 	zombie.receive_hit(hit.get("part", "torso"), damage, hit.position, direction * 2.0, impact=="firearm" and response.get("force_sever",false), impact, response.get("reaction",true), response.get("animation",true))
 	if zombie.alive:awareness.provoke(zombie.get_instance_id(),hit.get("attacker_origin",target.global_position))
