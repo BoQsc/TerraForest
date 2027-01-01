@@ -5,6 +5,9 @@ func open_world() -> bool:
 	inventory=ClassDB.instantiate("NativePlayerInventory");inventory.register_item(101,999)
 	terrain=load("res://addons/volumetric_terrain/terrain_world.gd").new()
 	terrain.save_slot=slot;terrain.diagnostics_pause_streaming=true;terrain.backend.disk_cache.enabled=false
+	# Match MiningRewards.attach when the fixture installs its own edit
+	# publication callback. Direct teardown must not save unpublished rewards.
+	terrain.require_published_shutdown=true
 	terrain.backend.world_generator=3;root.add_child(terrain)
 	persistence=load("res://addons/world_runtime/world_persistence.gd").new()
 	if not persistence.register_component("player_loadout",inventory.capture_storage_snapshot,inventory.restore_storage_snapshot,inventory,inventory.capture_storage_snapshot()) or persistence.attach(terrain)!=OK: return false
@@ -33,12 +36,14 @@ func run() -> void:
 		check(await terrain.shutdown_after_edits(),"idle graceful close also completes")
 		terrain.free();persistence=null;inventory=null
 		check(await open_world(),"reopen verified baseline for failed-publication case")
-		inventory.grant(101,9,inventory.snapshot().revision)
+		var checkpoint:=FileAccess.get_sha256("user://worlds/"+slot+".trw")
+		check(not checkpoint.is_empty() and inventory.grant(101,9,inventory.snapshot().revision).ok,"uncommitted inventory differs from the verified checkpoint")
 		var next_center:=center+Vector3(12,0,0)
 		check(terrain.edit(Codec.brush(next_center,next_center,2,0,false,3),next_center-Vector3.ONE*8,next_center+Vector3.ONE*8),"second edit admitted before injected publication error")
 		terrain.latest_error="Injected publication failure"
 		check(not await terrain.shutdown_after_edits(),"failed publication blocks new shutdown snapshot")
 		terrain.free();persistence=null;inventory=null
+		check(FileAccess.get_sha256("user://worlds/"+slot+".trw")==checkpoint,"direct teardown preserves the previous checkpoint")
 		check(await open_world(),"previous canonical save remains readable after failed close")
 		check(inventory.snapshot().slots[0].count==7 and terrain.density_revision==revision,"failed close cannot overwrite the consistent baseline")
 		check(await terrain.shutdown_after_edits(),"baseline closes before invalid capture test")

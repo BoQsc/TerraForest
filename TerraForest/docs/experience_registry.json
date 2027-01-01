@@ -1,6 +1,18 @@
 {
   "version": 1,
   "areas": {
+    "craft_recipes": [
+      "addons/player_runtime/crafting.gd",
+      "addons/player_runtime/native/inventory.*"
+    ],
+    "save_publication": [
+      "addons/volumetric_terrain/terrain_stream.gd",
+      "addons/volumetric_terrain/terrain_world.gd",
+      "addons/volumetric_terrain/terrain_backend.gd",
+      "addons/player_runtime/mining_rewards.gd",
+      "addons/world_runtime/world_persistence.gd",
+      "tests/manual_save_ordering.gd"
+    ],
     "asset_publication": [
       "addons/tf_content/asset_library.gd",
       "addons/tf_content/published/*",
@@ -208,6 +220,27 @@
     ]
   },
   "probes": {
+    "inventory_crafting": {
+      "mode": "headless",
+      "marker": "INVENTORY_CRAFTING ",
+      "min_assertions": 20,
+      "expect": [
+        "PASS full output capacity preserves inputs and revision",
+        "PASS recipes conserve specified inputs and outputs",
+        "PASS firearm recipes preserve both weapons and matching cartridges"
+      ]
+    },
+    "shutdown_save_ordering": {
+      "mode": "headless",
+      "marker": "SHUTDOWN_SAVE_ORDERING ",
+      "min_assertions": 19,
+      "expect": [
+        "PASS shutdown save preserves edited terrain and callback inventory together",
+        "PASS failed close cannot overwrite the consistent baseline",
+        "PASS direct teardown preserves the previous checkpoint",
+        "PASS invalid capture preserves canonical bytes"
+      ]
+    },
     "asset_presentations": {
       "mode": "isolated-render",
       "marker": "ASSET_PRESENTATIONS failures=0",
@@ -531,6 +564,18 @@
     }
   },
   "contracts": {
+    "player.craft_firearms": {
+      "priority": "P1",
+      "outcome": "Craft starter materials, firearms and ammunition with exact costs, rejecting stale or invalid transactions.",
+      "areas": ["craft_recipes"],
+      "probes": ["inventory_crafting"]
+    },
+    "player.save_publication": {
+      "priority": "P1",
+      "outcome": "Save inventory together with completed terrain edits and retain the prior checkpoint after a failed close.",
+      "areas": ["save_publication"],
+      "probes": ["shutdown_save_ordering"]
+    },
     "developer.asset_publication": {
       "priority": "P1",
       "outcome": "Publish verified model roles with matching dependency receipts and reject stale fits and ambiguous asset keys.",
