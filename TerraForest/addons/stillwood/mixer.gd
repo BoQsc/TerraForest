@@ -35,6 +35,7 @@ var enabled := true
 var played := 0
 var dropped := 0
 var bytes := 0
+var _korven_db := 10.5
 var _serial := 0
 var _flush_scheduled := false
 var _channels: Array[Channel] = []
@@ -85,6 +86,7 @@ func prepare() -> bool:
 		AudioServer.set_bus_name(index,"TerraForest"+bus)
 		AudioServer.set_bus_send(index,"TerraForestEffects" if bus=="Weapons" else "Master")
 		if bus=="Weapons": set_volume(bus,.37)
+	_calibrate_korven()
 	for i in CAP:
 		var slot := Channel.new()
 		if i >= CLOSE and i < CLOSE+SPATIAL:
@@ -158,7 +160,8 @@ func _start(key: String, point: Vector3, local: bool, trim: float) -> int:
 	var player := slot.node
 	if slot.handle: player.stop()
 	player.stream = cue.choices[variant]
-	player.volume_db = cue.db + clampf(trim,-60,0)
+	slot.gain = _korven_db if local and key=="gun/korven" else cue.db
+	player.volume_db = slot.gain + clampf(trim,-60,0)
 	player.bus = cue.bus
 	if not local:
 		player.global_position = point
@@ -168,7 +171,6 @@ func _start(key: String, point: Vector3, local: bool, trim: float) -> int:
 	slot.handle = _serial*CAP + index
 	slot.key = key
 	slot.priority = cue.priority
-	slot.gain = cue.db
 	slot.loop = cue.loop
 	# The study leaves 240 ms before contact for offline editing. In play
 	# contact is already confirmed, so allow just 12 ms for the transient.
@@ -238,6 +240,20 @@ func set_volume(bus: String, value: float) -> void:
 	if index<0: return
 	AudioServer.set_bus_mute(index,value==0)
 	AudioServer.set_bus_volume_db(index,linear_to_db(maxf(.0001,value)))
+	if not _channels.is_empty() and bus in ["Weapons","Effects"]: _calibrate_korven()
+
+func _calibrate_korven() -> void:
+	# Match the Timber Heavy preview at 37% Weapons and 80% Effects.
+	# Above that point keep 5% of further dB increases for burst headroom.
+	var buses := AudioServer.get_bus_volume_db(AudioServer.get_bus_index("TerraForestWeapons"))
+	buses += AudioServer.get_bus_volume_db(AudioServer.get_bus_index("TerraForestEffects"))
+	_korven_db = 10.5 - .95 * maxf(0.0, buses - linear_to_db(.37 * .8))
+	# A live slider change also affects the tails of previous rounds.
+	for i in mini(CLOSE,_channels.size()):
+		var slot := _channels[i]
+		if slot.key=="gun/korven" and slot.node.playing:
+			slot.node.volume_db += _korven_db - slot.gain
+			slot.gain = _korven_db
 
 func _exit_tree() -> void:
 	clear()

@@ -9,6 +9,56 @@ through the index finger during pickup. Those rejected views remain below.
 
 ## First-person stride and shot feedback
 
+### Local Timber Heavy level, 1 January 2027
+
+The maintainer requested the original preview's impact for their own
+KORVEN without changing other sounds. The [previous range take](../../reports/ranged_weapons/korven_arm_313982bcfa5c4e6885b7d77495491153/console.log)
+measured -30.83 dBFS RMS. The preview measured -18.3 dBFS. The bank was
+correct. At 37% Weapons and 80% Effects, the -2 dB voice reached the
+master at -12.57 dB relative to the source. Local KORVEN now uses
++10.5 dB at those positions, for -0.074 dB after both buses. The
+[new range take](../../reports/ranged_weapons/korven_level_a0b611036d5d44aa91eb0920006f04c6/console.log)
+measured -18.33 dBFS RMS with a -1.07 dBFS peak across 14 rounds.
+Both used the same Godot mixer and shot sequence without normalization.
+The range take is listening evidence only. Another Godot process was active.
+
+The [loaded-world recording](../../reports/ranged_weapons/korven_level_e6d497298fba431eba2da20fca5e9338/console.log)
+used the combat host and the saved slider positions. All 14 accepted
+shots used Timber Heavy at +10.5 dB. The 44.1 kHz master captured
+212,992 stereo frames with no losses, -18.68 dBFS RMS and a peak
+of -1.55 dBFS. The [saved-world check](../../reports/checks/20270101T135312658361Z/run.json)
+checks the first shot and its route as well as the save digest.
+Physical playback and remote listening still need hands-on review.
+
+Above the reference level the local shot retains 5% of further dB
+increases. The adjustment includes active tails. Lower levels retain
+the normal slider response. At ten shots per second all 192 seven-round
+orders without adjacent repeats peaked at or below -1.34 dBFS at
+[44.1 kHz](../../reports/ranged_weapons/korven_level_14f7e275afac43dcbcc04b264cc9748f/peaks44100.json)
+and -1.24 dBFS at
+[48 kHz](../../reports/ranged_weapons/korven_level_14f7e275afac43dcbcc04b264cc9748f/peaks48000.json)
+before gain. Full sliders add 0.455 dB. This checks rifle-only overlap
+at a fixed cadence. Other simultaneous sounds can still add to the mix.
+The [control checks](../../reports/ranged_weapons/korven_level_e5ea56ef0f1c4869a5f8230919a93a51/controls/console.log)
+cover both mutes, live levels, spatial shots, opt-out, VORAN and Carbine.
+No shared bus setting, routing, bank, camera or firing timing changed.
+
+Replay `stillwood --headless -- --korven-cost --lab-exclusive-runtime`
+through the protected runner. The [first](../../reports/checks/20270101T133409560762Z/run.json)
+and [second](../../reports/checks/20270101T133450933589Z/run.json) baseline
+runs on `259ca090` used 411 and 312 million thread cycles. With both
+sliders explicitly set to defaults on an isolated runtime, the
+[old](../../reports/ranged_weapons/korven_level_e5ea56ef0f1c4869a5f8230919a93a51/0/console.log)
+and [new](../../reports/ranged_weapons/korven_level_e5ea56ef0f1c4869a5f8230919a93a51/1/console.log)
+runs used 294 and 283 million cycles. Reversing the order gave
+[307](../../reports/ranged_weapons/korven_level_e5ea56ef0f1c4869a5f8230919a93a51/2/console.log)
+and [345](../../reports/ranged_weapons/korven_level_e5ea56ef0f1c4869a5f8230919a93a51/3/console.log)
+million. Both pairs took 125 and 109.375 ms respectively, with 15.625 ms
+timer resolution. Each decoded 8,355,075 frames from 300 starts with no
+drops or repeats. Growth stayed at 225,444 bytes and four objects.
+Peak memory went from 110,096,987 to 110,104,885 bytes. The maintainer
+accepted the 7.7 KiB increase. No GPU work changed.
+
 ### KORVEN wrist and mix, 1 January 2027
 
 The maintainer reported that the forearm moved with the rifle and the

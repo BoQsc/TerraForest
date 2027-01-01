@@ -1,4 +1,4 @@
-[KORVEN wrist and mix](ranged-hand-rig/README.md#korven-wrist-and-mix-1-january-2027) tracks forearm movement, the fixed camera and the difference between the game mixer and normalized previews. Hands-on and remote listening reviews remain open.
+[KORVEN wrist and mix](ranged-hand-rig/README.md#korven-wrist-and-mix-1-january-2027) tracks forearm movement and the fixed camera. The [local Timber Heavy level](ranged-hand-rig/README.md#local-timber-heavy-level-1-january-2027) now matches the preview at the default sliders. Hands-on and remote listening reviews remain open.
 
 [Trader and vehicle occupants](trader-presentation/README.md) documents the shared Survivor rollout, camera visibility, measured seat fix and remaining playtest reviews.
 

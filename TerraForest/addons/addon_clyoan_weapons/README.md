@@ -114,11 +114,12 @@ both foreground modes. The [fixed-camera replay](../../issues/ranged-hand-rig/RE
 checks the wrist path and a target in the rendered scene.
 
 [Timber Heavy](../../authoring/ranged_weapons/NOTICE.md#timber-heavy)
-uses three ready-to-play QOA voices through Stillwood. A close shot has
-a -2 dB trim and runs through Weapons, then Effects. Both sliders on the
-Audio page affect its level. For a listening comparison, record the game
-mix at the same slider levels and leave the recording gain unchanged.
-A peak-normalized source preview will sound louder. To rebuild after an
+uses three ready-to-play QOA voices through Stillwood. Your own shot
+gets +10.5 dB before Weapons and Effects, matching the preview within
+0.1 dB at 37% and 80%. Above that combination [Stillwood](../stillwood/README.md)
+reduces the extra gain for burst headroom. Nearby players' shots and
+the Ranger fallback retain their -2 dB trim. For listening checks record
+the game mix without normalizing it. To rebuild after an
 approved master edit, invoke `res://tools/bake_stillwood.gd` with
 `-- --temporary --bake-korven` through the protected headless process.
 Update the `audio.korven` pins and run [asset publication](../../docs/ASSET_PIPELINE.md#publish-and-verify).

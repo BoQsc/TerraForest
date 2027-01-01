@@ -518,6 +518,7 @@
       "marker": "STILLWOOD failures=0",
       "expect": [
         "PASS Timber Heavy variants, live fallback and spatial ownership",
+        "PASS calibrated local KORVEN gain, live sliders and unchanged neighboring cues",
         "PASS published Survivor pick sources and gameplay bank",
         "PASS approved granite and pick swing on local and spatial channels"
       ]
@@ -728,7 +729,7 @@
     "player.korven_feedback": {
       "priority": "P1",
       "outcome": "Each accepted KORVEN round drives the grip back toward the player with slight delayed lift, a fixed rendered world and a varied Timber Heavy report. Preserve the aim ray, rifle fallback, VORAN, mute, distance and local versus remote ownership.",
-      "decision": "2027-01-01. The maintainer rejected camera shake and requested a predominantly rearward hand stroke. Replace the previous view pulse with a fixed world target and measure shoulder travel on the support wrist. See issues/ranged-hand-rig and baseline 27cca710.",
+      "decision": "2027-01-01. The maintainer rejected camera shake and requested a predominantly rearward hand stroke. Replace the previous view pulse with a fixed world target and measure shoulder travel on the support wrist. See issues/ranged-hand-rig and baseline 27cca710. The maintainer also requested Timber Heavy preview loudness for the local rifle only. Against 259ca090 replace the local -2 dB trim with +10.5 dB at default sliders and preserve remote, fallback, pistol and carbine levels.",
       "areas": ["korven_feedback"],
       "probes": ["clyoan_motion", "stillwood"]
     },

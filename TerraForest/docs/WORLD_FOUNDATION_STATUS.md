@@ -9,8 +9,9 @@ session and island checks.
 [KORVEN wrist and mix](../issues/ranged-hand-rig/README.md#korven-wrist-and-mix-1-january-2027)
 tracks wrist absorption, the fixed camera and the saved-world audio check.
 Review the support arm during sustained fire and the existing trigger gap.
-Compare listening at matching Weapons and Effects levels and check the
-distant report with two players.
+The [local Timber Heavy mix](../issues/ranged-hand-rig/README.md#local-timber-heavy-level-1-january-2027)
+matches the preview at 37% Weapons and 80% Effects. Check the distant
+report with two players.
 
 [Publication and weapon verification](ASSET_PIPELINE.md) tracks KORVEN and
 VORAN from their approved sources to the Survivor rigs, inventory and dropped

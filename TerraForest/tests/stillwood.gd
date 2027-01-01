@@ -390,6 +390,12 @@ func check_korven(host:World,m:Mixer)->void:
 	verify(asset.get_meta("source_hash")==AssetLibrary.entries()["audio.korven"].source_hash,"approved Timber Heavy master")
 	var prior:=not AssetLibrary.preferences.disabled.has("clyoan")
 	AssetLibrary.preferences.enable("clyoan",true)
+	var weapons:=AudioServer.get_bus_index("TerraForestWeapons")
+	var effects:=AudioServer.get_bus_index("TerraForestEffects")
+	var saved_weapons:=AudioServer.get_bus_volume_db(weapons)
+	var saved_effects:=AudioServer.get_bus_volume_db(effects)
+	m.set_volume("Weapons",.37)
+	m.set_volume("Effects",.8)
 	var previous:AudioStream
 	var rates:={}
 	m.clear()
@@ -400,31 +406,54 @@ func check_korven(host:World,m:Mixer)->void:
 		var voice:=slot.node.stream as AudioStreamWAV
 		verify(m.played==count+1 and slot.key==key and not slot.pending,"one immediate local rifle report")
 		verify(voice and voice!=previous and voice.format==AudioStreamWAV.FORMAT_QOA and not voice.stereo and voice.loop_mode==0,"distinct bounded KORVEN voices")
-		verify(slot.node.bus==&"TerraForestWeapons" and slot.node.volume_db==-2. and slot.node.pitch_scale==1.,"rifle obeys the weapon bus")
+		verify(slot.node.bus==&"TerraForestWeapons" and is_equal_approx(slot.node.volume_db,10.5) and slot.node.pitch_scale==1.,"rifle obeys the weapon bus")
 		rates[voice.mix_rate]=true
 		previous=voice
 		m.stop(slot.handle)
 	verify(rates.size()==3 and rates.has_all([32000,31360,32704]),"all three prepared variations")
 	host.gunshot(Vector3.ONE,8,false)
-	verify(m._channels[Mixer.CLOSE].key==key,"close remote KORVEN is spatial")
+	var remote:=m._channels[Mixer.CLOSE]
+	verify(remote.key==key and remote.node.volume_db==-2.,"close remote KORVEN is spatial at its original gain")
 	host.gunshot(Vector3(81,0,0),8,false)
 	verify(m._channels[Mixer.CLOSE+1].key=="gun/valley","distant report stays spatial")
 	AssetLibrary.preferences.enable("clyoan",false)
 	host.gunshot(Vector3.ZERO,8,true)
-	verify(m._channels[0].key=="gun/automatic","Ranger sound on opt-out")
+	verify(m._channels[0].key=="gun/automatic" and m._channels[0].node.volume_db==-2.,"Ranger sound on opt-out")
 	AssetLibrary.preferences.enable("clyoan",true)
 	host.gunshot(Vector3.ZERO,8,true)
 	verify(m._channels[1].key==key,"live KORVEN return")
 	host.gunshot(Vector3.ZERO,9,true)
 	host.gunshot(Vector3.ZERO,7,true)
 	verify(m._channels[2].key=="gun/sidearm" and m._channels[3].key=="gun/rifle","pistol and carbine unchanged")
+	var local:=m._channels[1]
+	var reference:float=local.node.volume_db+AudioServer.get_bus_volume_db(weapons)+AudioServer.get_bus_volume_db(effects)
+	verify(reference>-.08 and reference<-.07,"Timber Heavy at the reference slider positions")
+	m.set_volume("Weapons",1.)
+	m.set_volume("Effects",1.)
+	var full:float=local.node.volume_db
+	verify(full>reference and full<.5,"louder sliders leave room for overlapping shots")
+	host.gunshot(Vector3.ZERO,8,true)
+	verify(is_equal_approx(m._channels[4].node.volume_db,full),"new rounds match active tails")
+	verify(remote.node.volume_db==-2. and m._channels[0].node.volume_db==-2. and m._channels[2].node.volume_db==0. and m._channels[3].node.volume_db==0.,"only local Timber Heavy has a new trim")
+	m.set_volume("Weapons",.185)
+	m.set_volume("Effects",.8)
+	var reduced:float=local.node.volume_db+AudioServer.get_bus_volume_db(weapons)+AudioServer.get_bus_volume_db(effects)
+	verify(is_equal_approx(reduced-reference,linear_to_db(.5)),"half Weapons halves the local report")
+	m.set_volume("Effects",0.)
+	verify(AudioServer.is_bus_mute(effects),"muted Effects still silences the report")
+	m.set_volume("Weapons",0.)
+	verify(AudioServer.is_bus_mute(weapons),"muted Weapons still silences the report")
+	m.set_volume("Weapons",db_to_linear(saved_weapons))
+	m.set_volume("Effects",db_to_linear(saved_effects))
 	m.set_enabled(false)
 	var muted:=m.played
 	host.gunshot(Vector3.ZERO,8,true)
 	verify(m.played==muted,"no report while muted")
 	m.set_enabled(true)
 	AssetLibrary.preferences.enable("clyoan",prior)
-	if failures==before:print("PASS Timber Heavy variants, live fallback and spatial ownership")
+	if failures==before:
+		print("PASS Timber Heavy variants, live fallback and spatial ownership")
+		print("PASS calibrated local KORVEN gain, live sliders and unchanged neighboring cues")
 
 func rifle_cost(host:World,m:Mixer)->void:
 	# Dispatch and decode full shots without relying on the audio thread's clock.

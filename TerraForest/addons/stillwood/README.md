@@ -59,8 +59,12 @@ weather, time, world state or save data changes.
 
 The [KORVEN sound](../../authoring/ranged_weapons/NOTICE.md#timber-heavy)
 adds three prepared variations through the published `audio.korven` role.
-The automatic rifle uses one voice per confirmed shot. Local and nearby
-spatial reports share the existing Weapons gain, range and priority.
+The automatic rifle uses one voice per confirmed shot. Only the local
+KORVEN matches the Timber Heavy preview at 37% Weapons and 80% Effects.
+Above this combined level its gain rises by 0.05 dB per additional dB
+on the sliders to leave headroom for bursts. Lower levels and mutes
+work normally. Nearby spatial shots keep their original -2 dB trim.
+The bus routes, range and priority stay the same.
 The Clyoan preference changes the report on the next shot. The original
 automatic cue remains available and distant shots still use the valley cue.
 
