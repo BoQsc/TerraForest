@@ -23,8 +23,9 @@ set `workshop_preview_only` to true with a short note while its models are
 under review. This locks the workshop copy action. World admission is separate.
 
 Open [Bracken House](next/bracken_house/README.md) for a four-storey timber
-home with a cellar. Its workshop copy is editable. The current starting
-house remains in use.
+home with a cellar. Its workshop copy is editable. Its [starting location](AUTHORING.md#starting-locations-and-first-spawn)
+uses the same building in a new world. Older choices remain available in
+**Create world → World → Starting location**.
 
 ## Put a Place in a test world
 
@@ -89,7 +90,7 @@ a recipe leave ordinary world spawning off. Existing player saves keep their ori
 | [Exploration](exploration/index.json) | Watchtower and three cave or mine layouts |
 | [Settlements](districts/index.json) | Market, metropolis and regional district plans |
 
-The stock workshop accepts 40 of 56 records as structural documents. The
+The stock workshop accepts 41 of 57 records as structural documents. The
 tower and Blackridge mine become available only when their required object is
 in the editor's construction catalogue. The other 14 entries are references.
 A settlement plan, a rejected revision or an isolated review has no Open action.

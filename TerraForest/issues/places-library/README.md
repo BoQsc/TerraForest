@@ -9,6 +9,9 @@ now indexes all of them. Original files, game IDs and the workshop's existing
 source picker remain intact. The browser has not had player visual review.
 The earlier approval covers [Hollow Yew's design](../building-expansion/hollow_yew/README.md).
 
+The [Bracken House starting location](BRACKEN_HOUSE_DEVELOPMENT.md) adds
+first-entry choices to the shared authoring and world creation workflow.
+
 ## From a library entry to a world site
 
 The [authoring guide](../../addons/addon_places/AUTHORING.md) covers the

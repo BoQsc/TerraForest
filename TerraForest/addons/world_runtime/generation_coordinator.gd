@@ -11,6 +11,7 @@ var seed_value:=42
 var generator:=19
 var settlement_layout:="connected"
 var world_options:Dictionary={}
+var start_id:=""
 var status_path:=""
 var cancel_path:=""
 var report:=""
@@ -49,6 +50,7 @@ func _initialize()->void:
  var recipe:=preload("res://addons/world_runtime/world_recipe.gd").from_arguments(PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args())))
  if not recipe.ok or (not recipe.options.is_empty() and generator==13):finish("failed","Invalid custom world recipe");return
  world_options=recipe.options
+ start_id=recipe.start_id
  var worlds:=ProjectSettings.globalize_path("user://worlds")
  DirAccess.make_dir_recursive_absolute(worlds)
  lease=ClassDB.instantiate("NativeWorldArchive")
@@ -60,6 +62,7 @@ func _initialize()->void:
  DirAccess.make_dir_recursive_absolute(report)
  metadata={"version":1,"destination":destination,"stage":stage,"seed":seed_value,"generator":generator,"settlement_layout":settlement_layout,"phases":[]}
  metadata["world_options"]=world_options
+ if not start_id.is_empty():metadata["start_id"]=start_id
  if not cancel_path.is_empty() and FileAccess.file_exists(cancel_path):finish("cancelled","Cancelled before generation started");return
  if recovery_mode:
   status("recovering");publish_worker=Thread.new()
@@ -86,6 +89,7 @@ func start_stage(state:String)->void:
  var entry:="res://addons/world_runtime/prepare_terrain_world.gd" if review_generation else "res://addons/world_runtime/generate_world.gd"
  var args:=Launch.engine_prefix()+preload("res://addons/presentation/fullscreen_policy.gd").launch_arguments()+PackedStringArray(["--max-fps","60","--log-file",ProjectSettings.globalize_path(folder.path_join("engine.log")),"--script",entry if fitted else "res://addons/world_runtime/prepare_combined_world.gd","--","--world-slot="+stage,"--world-generator="+str(generator),"--world-seed="+str(seed_value),"--progress-file="+ProjectSettings.globalize_path(report.path_join(state+"_progress.json")),"--ground-cover","--actors","--vehicle-fleet","--checkpoint-layout=districts","--checkpoint-report="+ProjectSettings.globalize_path(report.path_join("checkpoint.json")),"--derived-cache=user://derived_046"])
  if fitted:
+  if not start_id.is_empty():args.append("--world-start="+start_id)
   if not world_options.is_empty():args.append("--world-recipe="+Marshalls.raw_to_base64(preload("res://addons/world_runtime/world_recipe.gd").encode(world_options)))
   if settlement_layout=="connected":args.append("--central-market")
   if settlement_layout!="settlement":args.append("--regional-connection")
@@ -197,7 +201,7 @@ func publish_presentation()->void:
   var image:=source_report.path_join("loading_"+name+".png")
   if FileAccess.file_exists(image) and DirAccess.copy_absolute(image,prefix+".preview/"+name+".png")==OK:count+=1
  var file:=FileAccess.open(prefix+".presentation.json",FileAccess.WRITE)
- if file!=null:file.store_string(JSON.stringify({"created":int(Time.get_unix_time_from_system()),"seed":seed_value,"generator":generator,"settlement_layout":settlement_layout,"world_options":world_options,"preview_count":count}));file.close()
+ if file!=null:file.store_string(JSON.stringify({"created":int(Time.get_unix_time_from_system()),"seed":seed_value,"generator":generator,"settlement_layout":settlement_layout,"world_options":world_options,"start_id":start_id,"preview_count":count}));file.close()
  var identity:=source_report.path_join("generation_plan_identity.json")
  if FileAccess.file_exists(identity):DirAccess.copy_absolute(identity,prefix+".generation.json")
 func finish(state:String,reason:String="")->void:

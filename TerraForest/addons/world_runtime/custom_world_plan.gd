@@ -64,6 +64,11 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
  var started:=Time.get_ticks_usec()
  var cache_profile:Dictionary={}
  var encoded:=Recipe.encode(options)
+ const Starts=preload("res://addons/world_runtime/introduction_spawn.gd")
+ var start_id:String=options.get("start_id","")
+ if not start_id.is_empty():
+  var reason:=Starts.unavailable(start_id,generator,int(options.get("profile",0)))
+  if not reason.is_empty():return {"ok":false,"reason":reason}
  if int(options.get("profile",0)) ==1 and int(options.get("introduction",0))!=0:return {"ok":false,"reason":"Metropolis uses its city start; the trader introduction belongs to the expedition recipe"}
  if encoded.is_empty() or seed_value<0 or seed_value>2147483647 or generator not in [17,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38]:return {"ok":false,"reason":"Unsupported world recipe"}
  if progress!=null:progress.record("Checking the binary placement-plan cache",0,0,"Seed %d / terrain %d / recipe v%d"%[seed_value,generator,VERSION])
@@ -74,7 +79,7 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
  var lake_audit:Dictionary
  var place_entries:Array=context.get("place_entries",[])
  if context.is_empty() and covered_places and not civic_review and generator>=29:
-  place_entries=Places.select_sites(generator,review_marker)
+  place_entries=Places.select_sites(generator,review_marker,start_id)
  if context.is_empty():
   core=ClassDB.instantiate("TerrainCore")
   var suffix:="template_release" if core.build_variant()=="template_release" else "template_debug"
@@ -87,6 +92,7 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
    if mine_layout.id=="coal_mine":key+="|last_shift_stop_v3|"+prefab_fingerprint(Exploration.prefab(mine_layout))
   key+="|"+prefab_fingerprint(Watchtowers.asset())
   if not place_entries.is_empty():key+=Places.cache_key(place_entries)
+  if not start_id.is_empty():key+="|first-entry-v1|"+start_id
   if not civic_review:
    for id:String in preload("res://addons/structures/expansion_catalog.gd").IDS:key+="|"+prefab_fingerprint(preload("res://addons/structures/expansion_catalog.gd").asset(id))
   if int(options.get("profile",0)) in [1,2]:
@@ -114,7 +120,7 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
  var layout:Dictionary=context.layout
  var sites:Array=[];var occupied:Array=[];var works:Dictionary={"ok":true,"segments":[],"bounds":AABB()}
  var distributed:=generator>=24
- var introduction_home:bool=int(options.get("introduction",0))==1 and not civic_review and int(options.get("profile",0))!=2
+ var introduction_home:bool=(start_id==Starts.FRONTIER or int(options.get("introduction",0))==1) and not civic_review and int(options.get("profile",0))!=2
  var road_grid:int=int(options.get("road_grid",0))
  var primary_civic:bool=civic_review or int(options.districts)==1
  var hints:Array=[3,4,2 if seed_value%2 else 1] if distributed else [3,0,1]
@@ -395,6 +401,9 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
   if not place_entries.is_empty():
    var fitted:=Places.fit(place_entries,core,tower_reserved+protected.areas,works,seed_value,result,progress)
    if not fitted.ok:return fitted
+   if not start_id.is_empty() and start_id not in [Starts.FRONTIER,Starts.ROAD]:
+    var start:=Starts.resolve(start_id,result,sites,Vector3.ZERO)
+    if not start.ok:return start
    building_count+=fitted.count
    result.building_count=building_count
  if int(options.get("material_veins",0))==1:

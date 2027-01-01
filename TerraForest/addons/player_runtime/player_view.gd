@@ -485,7 +485,11 @@ func _input(event:InputEvent)->void:
 	if entry.consume(event):get_viewport().set_input_as_handled()
 func _process(delta:float)->void:
 	if game.character_driver!=null:
-		if entry.pending and not game.loading_active:
+		# A mounted character owns its camera. Keep the saved wake request
+		# until the entry controller can hand that camera back to play.
+		if entry.waking or (entry.pending and entry.wake_pending):
+			entry.step(delta)
+		elif entry.pending and not game.loading_active:
 			entry.pending=false
 			game.loading_layer.hide()
 		update(delta)

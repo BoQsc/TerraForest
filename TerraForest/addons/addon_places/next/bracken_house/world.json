@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "license": "CC0-1.0",
+  "id": "place.next.bracken_house",
+  "revision": 1,
+  "marker": 7202,
+  "label": "Bracken House",
+  "description": "A tall timber home among the pines. The path from the porch leads back to the main road.",
+  "minimum_generator": 29,
+  "terrain": {
+    "pad": [-20, 10, 0, 10, 10, 5],
+    "approach": [8, 18, 0, 1.5, 6, 5]
+  },
+  "landscape": {
+    "anchors": ["packs/woodcraft/lantern/v1"],
+    "min_distance": 7,
+    "bounds": [-42,-4,-48,84,8,90],
+    "trail": false,
+    "driveway": true,
+    "finish": true,
+    "native_only": true,
+    "groves": [
+      [-20,-5,17],[21,-7,18],[0,-30,22],
+      [-18,19,16],[19,19,17],[-12,34,10],[13,33,11],
+      [-43,-6,32],[44,-14,34],[-12,-59,39],
+      [-48,32,36],[47,34,35],[-38,-42,29],[35,-43,32]
+    ]
+  }
+}

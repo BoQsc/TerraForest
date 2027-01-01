@@ -22,6 +22,6 @@
     "title":"Bracken House · Forest home",
     "reader":"prefab",
     "source":"addons/addon_places/next/bracken_house/building.tres",
-    "note":"Four-storey draft with a cellar. Workshop only. The normal starting house is unchanged."
+    "note":"Default start for new development worlds. The second-floor bedroom is the first shelter. Open a workshop copy to edit the building."
   }
 ]

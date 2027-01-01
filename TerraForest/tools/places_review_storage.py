@@ -117,8 +117,9 @@ def request(command):
         plan = HEADLESS[mode]
     elif mode in RENDER:
         stem = "Places_"+args[5][-32:-16]
-        if not any(args[8:] == ["--isolated-render", *sprint_flags(mode,slot)]
-                   for slot in (stem, stem+"_2")):
+        wake_check = mode in ("create", "recreate", "resume") and args[8:] == ["--isolated-render", "--wakeup-test"]
+        if not wake_check and not any(args[8:] == ["--isolated-render", *sprint_flags(mode,slot)]
+                                      for slot in (stem, stem+"_2")):
             return None
         display = ["--fullscreen", "--resolution", "1920x1080"]
         plan = RENDER[mode]

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "license": "CC0-1.0",
+  "id": "bracken_house.bedroom",
+  "label": "Bracken House",
+  "description": "Wake upstairs in a four-storey timber home. Follow the porch path through the woods.",
+  "default": true,
+  "feet": [3.55, 6, -7.65],
+  "look_at": [2, 6, -7.5],
+  "shelter": true
+}

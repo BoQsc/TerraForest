@@ -23,6 +23,7 @@ var held_buttons:=0
 var starts:=0
 var wake_pending:=false
 var waking:=false
+var character_wake:=false
 var wake_item:=0
 var wake_returned:=false
 var wake_starts:=0
@@ -99,6 +100,13 @@ func step(_delta:float)->void:
 		held_buttons=0;return
 	if _unavailable() or not game.app_focused or game.loading_active or (not enabled and not waking):
 		finish();return
+	if character_wake:
+		elapsed+=minf(_delta,.1)
+		# Eyes open, blink once, then settle on the driver's live view.
+		var blink:=smoothstep(.68,.90,elapsed)*(1.-smoothstep(.90,1.58,elapsed))
+		fade.color.a=1.-smoothstep(.10,.74,elapsed)+.86*blink
+		if elapsed>=1.6:finish()
+		return
 	if waking:
 		elapsed=minf(5.0,elapsed+minf(_delta,.1))
 		var human:Node=game.tool_view.human
@@ -116,6 +124,15 @@ func step(_delta:float)->void:
 
 func begin()->bool:
 	if game.loading_active or game.waiting_spawn or game.needs_floor_spawn or _unavailable():return false
+	if wake_pending and game.get("character_driver")!=null:
+		# The alternative driver hides the base human rig. Never switch
+		# cameras, animate that hidden rig or replace the held item here.
+		game._clear_motion()
+		overlay=CanvasLayer.new();overlay.layer=39;game.add_child(overlay)
+		fade=ColorRect.new();fade.color=Color.BLACK;fade.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		overlay.add_child(fade);fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		character_wake=true
+		return start_wake()
 	if wake_pending and (not enabled or not fly_before_wake):return begin_wake()
 	if not enabled:return false
 	var eye:Vector3=game.camera.global_position
@@ -166,6 +183,9 @@ func begin_wake()->bool:
 	game.tool_view.equip(0)
 	if not human.animation_player.has_animation_library("wakeup"):human.animation_player.add_animation_library("wakeup",WAKEUP)
 	human.animation_player.play("wakeup/FP_Wake_Confused_Review",0);human.animation_player.advance(0)
+	return start_wake()
+
+func start_wake()->bool:
 	active=true;waking=true;wake_pending=false;wake_returned=false;elapsed=0.0;wake_starts+=1
 	game.terrain.changed_since_save=true;view.refresh_processing();return true
 
@@ -207,6 +227,14 @@ func present(progress:float)->void:
 
 func finish(continue_entry:bool=false)->void:
 	if not active:return
+	if character_wake:
+		character_wake=false;active=false;waking=false
+		if is_instance_valid(overlay):overlay.queue_free()
+		overlay=null;fade=null
+		game._clear_motion()
+		view.refresh_processing()
+		wake_finished.emit()
+		return
 	var finished_waking:=waking
 	if waking:
 		if not wake_returned:return_wake_item()

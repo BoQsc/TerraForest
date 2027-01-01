@@ -1,10 +1,10 @@
 # Bracken House
 
-**Next generation · Starting house proposal · Working name**
+**Next generation · Original starting house brief**
 
-The [four-storey workshop draft](README.md) is the current implementation.
+The [four-storey house](README.md) is the current implementation.
 The original brief below describes the earlier two-storey idea and the
-intended first day. The normal introduction remains unchanged.
+intended first day. See [first entry](README.md#first-entry) for the implemented choices.
 
 ## The morning to keep
 

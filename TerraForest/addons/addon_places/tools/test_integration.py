@@ -27,6 +27,15 @@ class PrivateReview(unittest.TestCase):
             self.assertGreater(reserved['world_bytes'], 24*storage.M)
             self.assertGreaterEqual(reserved['world_bytes'], plan['world_bytes']+24*storage.M)
 
+    def test_start_review_animation_keeps_the_private_profile(self):
+        for mode in {**storage.HEADLESS, **storage.RENDER}:
+            command = self.command(mode)
+            wake = command + ["--wakeup-test"]
+            expected = storage.request(command) if mode in ("create", "recreate", "resume") else None
+            self.assertEqual(storage.request(wake), expected, mode)
+            self.assertIsNone(storage.request([v for v in wake if v != "--isolated-render"]))
+            self.assertIsNone(storage.request(wake + ["--wakeup-test"]))
+
     def test_isolation(self):
         for mode, budget in {**storage.HEADLESS, **storage.RENDER}.items():
             cmd = self.command(mode)

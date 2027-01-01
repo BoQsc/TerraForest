@@ -18,7 +18,8 @@ def fingerprint(spec, folder, outputs):
     if spec.get("models"):
         files["props.res"] = (folder / "props.res").read_bytes()
     if spec.get("landscape"):
-        files["planting.res"] = (folder / "planting.res").read_bytes()
+        if not spec["landscape"].get("native_only"):
+            files["planting.res"] = (folder / "planting.res").read_bytes()
         if spec["landscape"]["finish"]:
             files["ground.gdshaderinc"] = (folder / "ground.gdshaderinc").read_bytes()
             if b"place_driveway(" in files["ground.gdshaderinc"]:

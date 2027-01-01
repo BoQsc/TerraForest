@@ -1,6 +1,19 @@
 {
   "version": 1,
   "areas": {
+    "place_starts": ["addons/addon_places/*/*/starts.json", "addons/addon_places/runtime/registry.gd",
+      "addons/addon_places/next/bracken_house/*", "addons/addon_places/runtime/recipe.gd",
+      "addons/addon_places/runtime/landscape.gd", "addons/addon_places/runtime/world_index.gd",
+      "addons/addon_places/tools/frontend.gd", "addons/addon_places/tools/lifecycle.gd",
+      "addons/addon_places/tools/runtime_review.py", "addons/addon_places/tools/admission.py",
+      "addons/addon_places/tools/test_recipes.py", "addons/addon_places/tools/test_integration.py",
+      "tools/places_review_storage.py", "tests/places_integration.gd",
+      "addons/addon_places/tools/recipes.py", "demo/world_creation_panel.gd", "demo/world_launch.gd", "demo/worlds.gd",
+      "addons/world_runtime/world_recipe.gd", "addons/world_runtime/introduction_spawn.gd",
+      "addons/world_runtime/generation_coordinator.gd", "addons/world_runtime/custom_world_plan.gd",
+      "addons/world_runtime/generate_world_task.gd", "tests/expedition_room.gd",
+      "tests/frontier_expedition_world.gd", "addons/player_runtime/entry_fly_in.gd",
+      "addons/player_runtime/player_view.gd"],
     "projectile_surfaces": [
       "demo/world.gd",
       "addons/player_runtime/combat_world.gd",
@@ -303,6 +316,26 @@
     ]
   },
   "probes": {
+    "wakeup_runtime": {
+      "mode": "headless",
+      "marker": "WAKEUP_RUNTIME checks=",
+      "expect": ["PASS mounted wake preserves camera and item", "PASS mounted wake returns control once true", "PASS each completed wake emits one notice event after selected-item return"]
+    },
+    "place_starts": {
+      "mode": "headless",
+      "marker": "PLACE_STARTS failures=0",
+      "expect": [
+        "PASS default follows admission",
+        "PASS island rejects the original civic house",
+        "PASS original outdoor point",
+        "PASS road keeps island quest",
+        "PASS upstairs without quest",
+        "PASS incompatible choice refused explicitly",
+        "PASS trader-independent civic room fits",
+        "PASS original bedroom clear 3",
+        "PASS rotated bedroom and heading 3"
+      ]
+    },
     "projectile_surfaces": {
       "mode": "headless",
       "marker": "PROJECTILE_SURFACES failures=0",
@@ -759,6 +792,17 @@
     }
   },
   "contracts": {
+    "player.place_starts": {
+      "priority": "P0",
+      "outcome": "Choose a prepared start before first play. Preserve classic rooms, roads and the trader setting. Refuse missing starts. Continue restores the saved body without replaying the first wake.",
+      "areas": ["place_starts"],
+      "probes": ["place_starts", "wakeup_runtime"],
+      "review": {
+        "drivers": ["expedition_room", "places_integration", "player_respawn"],
+        "reason": "Verify first entry and fresh-process reload in a private world. Host owns generation. Clients, developer teleports and administrators cannot replace a saved start through the creation form.",
+        "reference": "addons/addon_places/AUTHORING.md"
+      }
+    },
     "player.projectile_surfaces": {
       "priority": "P1",
       "outcome": "Leave temporary marks on solid scenery. Crack then shatter window glass, keep frames solid and limit rounds to one weak barrier with reduced damage.",

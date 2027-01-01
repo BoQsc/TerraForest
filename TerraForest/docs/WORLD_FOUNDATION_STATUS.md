@@ -7344,7 +7344,11 @@ authoring and map semantics, interactions, real building application and visual
 review. Measure expanded chunk and texture costs, release builds, populated
 travel, saves and restoration with equivalent work. No player saves were used.
 
-The [Places library](../addons/addon_places/README.md) groups 55 records
+[Bracken House and starting locations](../issues/places-library/BRACKEN_HOUSE_DEVELOPMENT.md)
+tracks the creation selector, legacy choices, first entry, reload and
+remaining qualification work. Existing saves keep their own pose.
+
+The [Places library](../addons/addon_places/README.md) groups 57 records
 in nine collections. The [workshop checks](../issues/places-library/README.md)
 opened 40 native documents. The furnished tower and Blackridge need editor
 definitions for the stair rail and coal heap. Recheck full document fidelity

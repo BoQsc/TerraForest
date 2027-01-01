@@ -500,6 +500,7 @@ IN_MEMORY_COVER_CHECKS = {
 }
 
 PLAYER_LOG_CHECKS = {
+    "res://tests/place_starts.gd", "res://tests/wakeup_runtime.gd",
     "res://tests/player_feel_trial.gd", "res://tests/player_view_selection.gd",
     "res://tests/character_calibration.gd",
     "res://tests/world_clock.gd", "res://tests/world_collision_clock.gd",

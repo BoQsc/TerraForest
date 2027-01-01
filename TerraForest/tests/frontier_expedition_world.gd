@@ -15,6 +15,14 @@ func run()->void:
 		browser.name_field.text=receipt.slot;browser.seed_field.value=1703;browser.world_tabs.current_tab=1
 		browser.world_style.item_selected.emit(preload("res://demo/world_creation_panel.gd").FRONTIER_EXPEDITION)
 		check(browser.world_style.get_item_text(browser.world_style.selected)=="Frontier expedition" and browser.selected_options()==Recipe.DEFAULTS,"Frontier expedition retains the original generation options")
+		# This scenario asserts the original C1 and its trader route.
+		var old_start:=preload("res://addons/world_runtime/introduction_spawn.gd").FRONTIER
+		for i in browser.start_choice.item_count:
+			if browser.start_choice.get_item_metadata(i)==old_start and not browser.start_choice.is_item_disabled(i):
+				browser.start_choice.select(i)
+				browser.start_choice.item_selected.emit(i)
+				break
+		if not check(browser.selected_start()==old_start,"Frontier House is selectable"):await finish();return
 		await photograph("default-recipe")
 		browser.generate_button.pressed.emit()
 		var status_path:String=browser.preparation_status

@@ -27,7 +27,7 @@ from storage_scan_session import scan_session
 from windows_process_metrics import ProcessMetrics, ticks
 
 ROOT = recipes.ROOT
-CONFIGS = ("installed", "reference", "library", "debug", "release", "landscape", "encounters")
+CONFIGS = ("installed", "reference", "library", "debug", "release", "landscape", "encounters", "candidate")
 # At creation the browser checks both ocean and buildable ground.
 # A saved or replayed world owns the original terrain version instead.
 GENERATORS = {"expedition":33, "metropolis":33, "island":38}
@@ -301,6 +301,21 @@ def landscape_preview(home):
 
 
 def bundle(config, home, support, providers, control_build=None, changes=(), object_profiles=None, replay=None, prefetch=None):
+    if config == "candidate":
+        # Mount only this compiled site in the runner-owned process. Keep all
+        # installed native libraries, registration and save verification intact.
+        if any((support, providers, control_build, changes, object_profiles, replay, prefetch)):
+            raise ValueError("A Place candidate uses unchanged installed libraries")
+        build, paths, _, libraries = bundle("installed", home, None, None)
+        source = home / "site.gd"
+        data = source.read_bytes()
+        if data.count(b"const ENABLED = false") != 1:
+            raise ValueError("Review admitted sites using installed configuration")
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as archive:
+            archive.writestr(zipfile.ZipInfo(source.relative_to(ROOT).as_posix()),
+                             data.replace(b"const ENABLED = false", b"const ENABLED = true"))
+        return build, paths, buf.getvalue(), libraries
     if config == "encounters":
         if any((support, providers, control_build, changes, object_profiles, replay, prefetch)):
             raise ValueError("Encounter review uses installed libraries")
@@ -389,6 +404,8 @@ def bundle(config, home, support, providers, control_build=None, changes=(), obj
 def inputs(home):
     paths = [ROOT / "tests/places_integration.gd", ROOT / "tests/package_save_retention.gd", ROOT / "project.godot", ROOT / "addons/tf_runtime/engine/save_store.gd", Path(__file__), Path(review_inputs.__file__),
              ROOT / "tools/places_review_storage.py", ROOT / "demo/worlds.gd", ROOT / "demo/world_launch.gd",
+             ROOT / "demo/world_creation_panel.gd", ROOT / "addons/player_runtime/player_view.gd",
+             ROOT / "addons/player_runtime/entry_fly_in.gd",
              ROOT / "addons/world_ecosystem/ground_cover.gd", ROOT / "addons/world_ecosystem/world_ecosystem.gd",
              ROOT / "addons/vegetation_runtime/vegetation_runtime.gdextension",
              *(ROOT / f"addons/vegetation_runtime/bin/vegetation_runtime.windows.{target}.x86_64.dll"
@@ -424,7 +441,7 @@ def execute_review(args, *, replay_conditions=None):
             raise ValueError("Use a fresh private memory-only profile")
         if args.config == "landscape" and args.mode not in ("inspect","resume","interact","recreate","survey","validate","contacts"):
             raise ValueError("Choose a scoped landscape review")
-        if args.config in ("debug", "release"):
+        if args.config in ("debug", "release", "candidate"):
             capacity.require_fit(capacity.plan(items,recipes.LIB,None,capacity.bundled(ROOT),(args.identity,)))
         if args.diagnose_layout and (args.mode!="survey" or args.config not in ("library","debug")):
             raise ValueError("Layout refusal diagnostics need a private survey")
@@ -588,6 +605,9 @@ def launch(args, spec, home, prior, *, replay_conditions=None):
     extra = ["--places-mode="+mode, "--places-profile="+profile, "--lab-exclusive-runtime", "--lab-runtime-watch"]
     if render:
         extra.append("--isolated-render")
+        # Offscreen sessions skip the entry animation unless a check opts in.
+        if mode in ("create", "recreate", "resume") and (home / "starts.json").is_file():
+            extra.append("--wakeup-test")
     extra.extend(storage.sprint_flags(mode,slot))
     extra.extend(storage.STARTUP_MODES.get(mode,[]))
     test = storage.REGRESSION.get(mode, "places_integration")
@@ -654,7 +674,7 @@ def launch(args, spec, home, prior, *, replay_conditions=None):
                 prefetch=args.prefetch, input_pairs=args.input_pairs, diagnose_layout=args.diagnose_layout, route_msaa=args.route_msaa or 0, preview_map=args.preview_map or mode=="recreate",
                 libraries=libraries, control_build=args.control_build, changed_native=sorted(args.changed_native),
                 generator=args.generator, recipe=args.recipe, support=args.support, providers=args.providers, profile=profile, config=args.config, build=build, source=args.source,
-                slot=slot, sibling=sibling, retained=retained, enabled=args.config in ("debug", "release", "encounters") or
+                slot=slot, sibling=sibling, retained=retained, enabled=args.config in ("debug", "release", "encounters", "candidate") or
                 (args.config!="library" and b"const ENABLED = true" in (home/"site.gd").read_bytes()))
     if args.survey_case:
         data["survey_cases"] = cases

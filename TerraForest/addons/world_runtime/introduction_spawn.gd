@@ -35,3 +35,55 @@ static func clear(game:Node,position:Vector3)->bool:
 	var capsule:=CapsuleShape3D.new();capsule.radius=.34;capsule.height=1.8
 	var query:=PhysicsShapeQueryParameters3D.new();query.shape=capsule;query.transform=Transform3D(Basis.IDENTITY,position+Vector3.UP*.9);query.collision_mask=7;query.exclude=[game.player.get_rid()]
 	return space.intersect_shape(query,1).is_empty()
+
+# Author-defined starts and the two historical resolvers share one menu and
+# one publication path. Empty means an older caller supplied only a recipe.
+const Places=preload("res://addons/addon_places/runtime/registry.gd")
+const ROAD:="regional.road"
+const FRONTIER:="frontier.upstairs"
+
+static func choices(generator:int,profile:int)->Array[Dictionary]:
+	var list:Array[Dictionary]=[]
+	for row:Dictionary in Places.Index.ENTRIES:
+		var start:Dictionary=row.site.DATA.get("start",{})
+		if not start.is_empty() and row.site.ENABLED and generator>=row.generator:
+			list.append(start)
+	list.append({"id":FRONTIER,"label":"Frontier House","description":"Wake upstairs in the original two-storey house near the trader.",
+		"reason":"" if profile==0 else "Choose Frontier expedition or another regional world with a civic district."})
+	list.append({"id":ROAD,"label":"City arrival" if profile in [1,2] else "Regional road",
+		"description":"Begin outside on the original road through the settlement."})
+	return list
+
+static func preferred(generator:int,options:Dictionary)->String:
+	var profile:=int(options.get("profile",0))
+	for item:Dictionary in choices(generator,profile):
+		if item.get("default",false):return item.id
+	return legacy(options)
+
+static func legacy(options:Dictionary)->String:
+	return FRONTIER if int(options.get("introduction",0))==1 and int(options.get("profile",0))==0 else ROAD
+
+static func unavailable(id:String,generator:int,profile:int)->String:
+	for item:Dictionary in choices(generator,profile):
+		if item.id==id:return item.get("reason","")
+	return "This starting location is unavailable. Choose a different start."
+
+static func resolve(id:String,prepared:Dictionary,sites:Array,road:Vector3)->Dictionary:
+	if id==ROAD:return {"ok":true,"position":road,"indoor":false}
+	if id==FRONTIER:
+		var room:=select(sites)
+		if room.ok:room["indoor"]=true
+		return room
+	for row:Dictionary in Places.Index.ENTRIES:
+		var start:Dictionary=row.site.DATA.get("start",{})
+		if start.get("id","")!=id or not row.site.ENABLED:continue
+		var placement:Dictionary=prepared.get("placed_sites",{}).get(row.id,{})
+		if placement.is_empty():return {"ok":false,"reason":row.label+" could not be placed safely."}
+		return from_marker(placement,start)
+	return {"ok":false,"reason":"Unknown starting location"}
+
+static func from_marker(placement:Dictionary,start:Dictionary)->Dictionary:
+	var route:=PackedVector3Array()
+	for a:Array in [start.feet,start.look_at]:
+		route.append(point(placement,Vector3(a[0],a[1],a[2])))
+	return {"ok":true,"position":route[0],"exit":route,"indoor":true,"shelter":start.shelter}

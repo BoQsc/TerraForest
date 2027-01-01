@@ -24,7 +24,17 @@ static func fit_region(spec:Dictionary,source:Resource,profile:Array,core:RefCou
 	var planner:RefCounted=ClassDB.instantiate("NativeGenerationEarthworks")
 	if not planner.has_method("plan_covered_region"):
 		return {"ok":false,"reason":"This build cannot plan "+spec.label}
-	var result:Dictionary=planner.plan_covered_region(core,source,reserved,works.segments,PackedFloat32Array(profile),seed_value)
+	var strips:=PackedFloat32Array(profile)
+	var result:Dictionary=planner.plan_covered_region(core,source,reserved,works.segments,strips,seed_value)
+	# Search more road stations for a required start. The native survey uses
+	# this salt only for candidate order. The terrain and world seed are fixed.
+	if spec.has("start") and spec.get("landscape",{}).get("driveway",false):
+		for turn in range(1,8):
+			if result.ok and result.roadside and result.has("verge_bounds"):break
+			if not result.ok and result.reason!="No surveyed site meets clearance and grading budgets":return result
+			result=planner.plan_covered_region(core,source,reserved,works.segments,strips,(seed_value+turn*104729)&0x7fffffff)
+		if result.ok and (not result.roadside or not result.has("verge_bounds")):
+			return {"ok":false,"reason":"No safe roadside landing for the entrance."}
 	if not result.ok:
 		return result
 	works.segments.append_array(result.segments)

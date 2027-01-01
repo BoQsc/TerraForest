@@ -43,6 +43,18 @@ class TestPlaces(unittest.TestCase):
         cls.items = recipes.inputs(cls.rows)
         cls.spec, cls.row, cls.folder = next(item for item in cls.items if item[0]["id"] == "place.next.hollow_yew")
 
+    def test_start_requires_floor_facing_and_owned_id(self):
+        spec, row, folder = next(item for item in self.items if item[1]["key"] == "bracken_house")
+        data = (recipes.LIB / folder / "building.tres").read_bytes()
+        start = spec["start"]
+        recipes.validate_start(start, row["key"], data)
+        self.assertIn(b'"start":', recipes.script(spec, recipes.terrain_profile(spec["terrain"]), False))
+        for bad in (dict(id="alder_run.office"), dict(shelter=1), dict(default="yes"),
+                    dict(feet=[0, 40, 0]), dict(feet=[-6, 6, -9]), dict(feet=[1, 2.4, 0]),
+                    dict(look_at=start["feet"]), dict(look_at=[0, 0, float("nan")])):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                recipes.validate_start({**start, **bad}, row["key"], data)
+
     def test_surface(self):
         data = kiosk()
         recipe = author.draft(ID, "Kiosk", data, 7999)

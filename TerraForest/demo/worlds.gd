@@ -15,6 +15,9 @@ var worlds: ItemList
 # Automation can configure the creation form before selecting its tab.
 var name_field: LineEdit:
 	get: _ensure_creation();return name_field
+var start_choice:OptionButton
+var start_note:Label
+var start_id:=""
 var seed_field: SpinBox:
 	get: _ensure_creation();return seed_field
 var preset: OptionButton:
@@ -583,7 +586,7 @@ func launch_selected(create: bool) -> void:
 		if slot.is_empty():
 			slot=Launch.generated_world_name();name_field.text=slot
 		var layout:="connected" if settlement_count.selected>0 else "settlement"
-		result=Launch.command(slot,true,preset.get_selected_id(),int(seed_field.value),gameplay.button_pressed,"user://worlds",ocean.button_pressed,layout,buildable_ground.button_pressed,selected_options())
+		result=Launch.command(slot,true,preset.get_selected_id(),int(seed_field.value),gameplay.button_pressed,"user://worlds",ocean.button_pressed,layout,buildable_ground.button_pressed,selected_options(),selected_start())
 	else:
 		if worlds.get_selected_items().is_empty():notice.text="Select a saved world first.";return
 		slot=str(worlds.get_item_metadata(worlds.get_selected_items()[0]))
@@ -631,6 +634,7 @@ func _set_creation_busy(active:bool)->void:
 	shuffle_button.disabled=active;gameplay.disabled=active
 	world_style.disabled=active or preset.get_selected_id()!=Launch.INTEGRATED_PRESET
 	preview_button.disabled=active or preview_worker!=null
+	if start_choice!=null:start_choice.disabled=active
 	name_field.editable=not active;seed_field.editable=not active
 	for toggle:CheckBox in [ocean,buildable_ground,buildable_roads,material_veins,introduction]:toggle.disabled=active
 	for option:OptionButton in [preset,biome,settlement_count,district_count,road_network,offroads]:
@@ -770,8 +774,14 @@ func _notification(what:int)->void:
 		return
 	request_quit()
 
+func selected_start()->String:
+	return start_id if preset.get_selected_id()==Launch.INTEGRATED_PRESET else ""
+
+func selected_plan()->Dictionary:
+	return preload("res://addons/world_runtime/world_recipe.gd").planning(selected_options(),selected_start())
+
 func selected_preview_key()->String:
-	return "%d/%d/%s"%[int(seed_field.value),Launch.terrain_generator(ocean.button_pressed,buildable_ground.button_pressed,generation_profile),preload("res://addons/world_runtime/world_recipe.gd").encode(selected_options()).hex_encode()] if preset.get_selected_id()==Launch.INTEGRATED_PRESET else "%d/%d"%[int(seed_field.value),preset.get_selected_id()]
+	return selected_start()+"/"+"%d/%d/%s"%[int(seed_field.value),Launch.terrain_generator(ocean.button_pressed,buildable_ground.button_pressed,generation_profile),preload("res://addons/world_runtime/world_recipe.gd").encode(selected_options()).hex_encode()] if preset.get_selected_id()==Launch.INTEGRATED_PRESET else "%d/%d"%[int(seed_field.value),preset.get_selected_id()]
 func extend_biome_choices()->void:
 	var host:=_menu_packages if _menu_packages!=null else PackageHost.new()
 	if _menu_packages==null:host.discover_project()
@@ -796,6 +806,7 @@ func update_recipe_summary()->void:
 	recipe_summary.tooltip_text=recipe_summary.text
 func invalidate_preview()->void:
 	preload("res://demo/world_creation_panel.gd").sync_style(self)
+	preload("res://demo/world_creation_panel.gd").refresh_starts(self)
 	reset_preview_message()
 	preview_view.texture=null
 	preview_due_ms=Time.get_ticks_msec()+PREVIEW_DELAY_MS
@@ -841,7 +852,7 @@ func start_preview()->void:
 	preview_worker=Thread.new()
 	plan_progress=load("res://addons/world_runtime/world_plan_progress.gd").new()
 	# Load native helper initializers on the owner thread, only when requested.
-	var job:Callable=load("res://addons/world_runtime/world_generation_plan.gd").preview.bind(int(seed_field.value),generator,preset.get_selected_id()==Launch.INTEGRATED_PRESET,true,true,"user://cartography/generation",selected_options(),plan_progress)
+	var job:Callable=load("res://addons/world_runtime/world_generation_plan.gd").preview.bind(int(seed_field.value),generator,preset.get_selected_id()==Launch.INTEGRATED_PRESET,true,true,"user://cartography/generation",selected_plan(),plan_progress)
 	if preview_worker.start(job)!=OK:preview_worker=null;preview_resources=null;preview_button.disabled=false;show_preview_failure("Could not start the terrain preview worker.")
 func poll_preview()->void:
 	if preview_worker==null:

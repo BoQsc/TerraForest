@@ -110,7 +110,7 @@ func mount() -> bool:
 	# The loader isolation test compares only a script. It leaves the
 	# installed libraries and their classes in place on both sides.
 	var textures:bool=request.config=="reference" and request.mode in ["textureio","prefetchio","inputio"]
-	var bindings_only:bool=textures or request.config in ["landscape","encounters"]
+	var bindings_only:bool=textures or request.config in ["landscape","encounters","candidate"]
 	var grove_build:String=request.get("grove_build","")
 	var grove_descriptor:="res://addons/vegetation_runtime/vegetation_runtime.gdextension"
 	if not grove_build.is_empty():

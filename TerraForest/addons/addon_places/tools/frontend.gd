@@ -84,7 +84,18 @@ func run(owner:SceneTree, options:Dictionary) -> void:
 		report.created_options=form.selected_options()
 		if not check(Recipe.encode(options)==Recipe.encode(report.created_options)
 				and actual==int(request.generator),"creation form differs "+str(report.created_options)+" "+str(actual)):return
-		if preview_requested and not await preview_map(form,options,until):return
+		if entry.site.DATA.has("start") and request.enabled:
+			var start:Dictionary=entry.site.DATA.start
+			if not start.default:
+				# Exercise the standard selector for optional new starting places.
+				var menu:OptionButton=form.start_choice
+				for index in menu.item_count:
+					if menu.get_item_metadata(index)==start.id and not menu.is_item_disabled(index):
+						menu.select(index)
+						menu.item_selected.emit(index)
+						break
+			if not check(form.selected_start()==start.id,"starting location "+str(start.id)):return
+		if preview_requested and not await preview_map(form,form.selected_plan(),until):return
 	if creating:
 		form.launch_selected(true)
 		if not check(form.preparation_pid>=0,"preparation admission "+form.notice.text):return
@@ -313,6 +324,22 @@ func inspect() -> void:
 		return
 	if not check(selected.size()==1 and gate.is_finite() and selected[0].position.is_equal_approx(gate),"generated map marker"):return
 	source=entry.site.asset()
+	if entry.site.DATA.has("start"):
+		# Match the Frontier probe. Give the private SceneTree logical
+		# focus for the animation. Leave desktop and input focus alone.
+		game.app_focused=true
+		var arrival_deadline:=Time.get_ticks_msec()+30000
+		while (game.player_view.entry.pending or game.player_view.entry.active) and Time.get_ticks_msec()<arrival_deadline:
+			await tree.process_frame
+		var life:Dictionary=game.player_life.state.snapshot()
+		report.first_entry={"position":game.player.position,"shelter":life.get("spawn",Vector3.ZERO),"wakes":game.player_view.entry.wake_starts,
+			"driver":game.character_driver!=null,"pending":game.player_view.entry.wake_pending,"focused":game.app_focused}
+		print("PLACES ENTRY ",report.first_entry)
+		if not check(not game.player_view.entry.pending and not game.player_view.entry.active and
+				not game.player_view.entry.wake_pending and report.first_entry.wakes==int(creating),
+				"single first wake and no replay"):return
+		if entry.site.DATA.start.shelter and not check(life.has_spawn and
+				(not creating or game.player.position.distance_to(life.spawn)<.25),"initial shelter and player agree"):return
 	if request.mode=="inspect":
 		report.prefab=Review.inventory(game.structures.blocks,source)
 		if not check(not report.prefab.is_empty() and report.prefab.cells==source.get_cell_count(),
@@ -339,7 +366,17 @@ func inspect() -> void:
 		loaded.clear()
 		for name:String in expected:
 			var collection:Node3D=game.structures.model(name)
-			if collection!=null:loaded[name]=collection.get_ids().size()
+			if collection==null:continue
+			if entry.site.DATA.has("start") and grounds!=null and grounds.ready_for_view:
+				# Pack objects can also belong to other houses in the same world.
+				var local:Transform3D=grounds.frame.affine_inverse()
+				var envelope:AABB=source.get_bounds().grow(.1)
+				var count:=0
+				for key:int in collection.get_ids():
+					var a:PackedFloat32Array=collection.get_instance(key)
+					if a.size()==12 and envelope.has_point(local*Vector3(a[3],a[7],a[11])):count+=1
+				loaded[name]=count
+			else:loaded[name]=collection.get_ids().size()
 		if loaded!=expected:continue
 		if entry.landscape and (grounds==null or not grounds.ready_for_view or grounds.road_pending):continue
 		if not entry.landscape:
@@ -357,6 +394,13 @@ func inspect() -> void:
 	if entry.landscape:
 		if not check(grounds!=null and grounds.ready_for_view and not grounds.road_pending,"authored planting and road survey after paging"):return
 		site_frame=grounds.frame
+		if entry.site.DATA.has("start") and report.has("first_entry"):
+			var feet:Array=entry.site.DATA.start.feet
+			var bedroom:Vector3=site_frame*Vector3(feet[0],feet[1],feet[2])
+			if entry.site.DATA.start.shelter and not check(bedroom.distance_to(report.first_entry.shelter)<.1,
+					"actual shelter matches rotated local feet"):return
+			if not creating and not check(bedroom.distance_to(report.first_entry.position)>1.,
+					"reload restores the inspected position away from the bedroom"):return
 		check((site_frame*Vector3(0,0,entry.site.PROFILE[7])).distance_to(gate)<.02,"marker aligned with landscape")
 		report.basis=str(site_frame)
 		report.population=grounds.population.duplicate(true)

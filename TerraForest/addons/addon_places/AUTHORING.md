@@ -16,6 +16,50 @@ for the admission steps and measurements. On Inhabited Island 1703,
 terrain 38, the depot gate is at X 1516, Y 48, Z 1519.
 The ordinary scope, survey and admission checks still apply before publication.
 
+## Starting locations and first spawn
+
+A Place can supply a first morning for a new world. The working example is
+[Bracken House](next/bracken_house/starts.json). Its ordinary block prefab,
+terrain survey, peaceful encounter decision, local trees and path all belong
+to the same folder. The workshop addon only controls editing.
+
+1. Add an optional `starts.json` beside `world.json` on a prefab Place. Use
+   schema 1, the CC0 license, a stable `place_key.marker` ID, a short label
+   and description. Set `default` on at most one start. The compiler checks
+   local feet against the floor and two open cells. `look_at` supplies the
+   initial heading. Rotate both points about the block grid's half-cell pivot.
+   Set `shelter` to seed the existing health system's first death-return point.
+   Keep the entry safe in `encounters.json`. A peaceful sheet adds no residents.
+   Ambient population still uses the game's ordinary sanctuary rules.
+2. Keep the starter building's surveyed pad, entrance and forest in its
+   world recipe. Above-ground homes with shallow, open basements use the
+   native visible-floor clearance pass. Verify the basement after baking.
+   A buried roof needs the separate explicit cover and cut declarations.
+   For a shared attachment anchor use its complete model ID. A landscape
+   with `native_only` uses normal wild vegetation and authored mature groves
+   without a custom low-plant sheet. The driveway survey can also carry a
+   narrow footpath. The shader receives the actual road edges.
+3. Build and check the Places library. Review the disabled candidate with
+   `py -3 -B addons/addon_places/tools/author.py integrate place.next.bracken_house create --config candidate --recipe island --preview-map`.
+   Use the creation receipt with `resume --config candidate --source STAMP`
+   in a fresh process. Only the private review mounts the candidate switch.
+   Inspect the first wake, road contact and the saved position after leaving
+   the room. Run `py -3 -B tools/run_godot_check.py place_starts --headless --require "PLACE_STARTS failures=0"`
+   for the menu, old house, rotation and refusal cases. Follow normal admission
+   and repeat with the installed bindings. Keep the original binary recipe
+   readable when adding new start types.
+
+**Create world → World → Starting location** is the last choice before
+Generate & play. A selected Place reserves its lot before optional Places.
+The same selection enters the survey and creation cache key. Refuse an
+unavailable start explicitly. Never silently pick a road, change seeds or
+rebuild an already played world. The trader quest has its own setting.
+`frontier.upstairs` uses the approved C1 near the trader on regional layouts.
+`regional.road` uses the original road through the settlement or island city.
+Calls without a selection keep their historic recipe behaviour. The host
+makes the choice before publication. Continue, clients joining a host,
+admin travel and later respawns never reapply the creation form.
+
 ## Check the available tools
 
 Run `py -3 -B addons/addon_places/tools/author.py --help` from TerraForest.

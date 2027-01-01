@@ -76,7 +76,7 @@ static func saved_catalog(directory: String="user://worlds",include_preparation:
 	return {"slots":slots,"dates":dates}
 static func terrain_generator(ocean:bool,buildable:bool,profile:int=0)->int:
 	return 38 if profile==2 else (33 if ocean else 32) if buildable else (35 if ocean else 34)
-static func command(slot: String,create: bool,generator: int,seed: int,gameplay: bool,directory: String="user://worlds",ocean:bool=true,layout:String="connected",buildable:bool=true,options:Dictionary={}) -> Dictionary:
+static func command(slot: String,create: bool,generator: int,seed: int,gameplay: bool,directory: String="user://worlds",ocean:bool=true,layout:String="connected",buildable:bool=true,options:Dictionary={},start_id:String="") -> Dictionary:
 	if not valid_slot(slot):return {"ok":false,"reason":"Use 1–48 letters, digits or underscores; start with a letter or underscore."}
 	var canonical:=directory.path_join(slot+".trw")
 	if create:
@@ -99,6 +99,10 @@ static func command(slot: String,create: bool,generator: int,seed: int,gameplay:
 		if not options.is_empty():
 			var recipe:=preload("res://addons/world_runtime/world_recipe.gd").encode(options)
 			if recipe.is_empty() or generator!=INTEGRATED_PRESET:return {"ok":false,"reason":"Unsupported custom generation recipe."}
+			if not start_id.is_empty():
+				var reason:=preload("res://addons/world_runtime/introduction_spawn.gd").unavailable(start_id,actual_generator,int(options.get("profile",0)))
+				if not reason.is_empty():return {"ok":false,"reason":reason}
+				preparation.append("--world-start="+start_id)
 			preparation.append("--world-recipe="+Marshalls.raw_to_base64(recipe))
 		return {"ok":true,"prepare":true,"args":preparation}
 

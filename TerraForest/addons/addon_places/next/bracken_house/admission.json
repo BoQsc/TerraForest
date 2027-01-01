@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "place.next.bracken_house",
+  "revision": 1,
+  "sha256": "11a1045b89f841b424669d08fd9a4a2b1e64a5941ced4f38ca41d97b226a7d3e",
+  "world_generation_enabled": true,
+  "evidence": {
+    "world_quality": "issues/places-library/BRACKEN_HOUSE_DEVELOPMENT.md",
+    "generation": "issues/places-library/BRACKEN_HOUSE_DEVELOPMENT.md",
+    "interaction": "issues/places-library/BRACKEN_HOUSE_DEVELOPMENT.md",
+    "compatibility": "issues/places-library/BRACKEN_HOUSE_DEVELOPMENT.md",
+    "performance": "issues/places-library/BRACKEN_HOUSE_DEVELOPMENT.md"
+  }
+}

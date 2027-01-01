@@ -218,14 +218,19 @@ def validate(identity, row, spec, folder, *, preview=None):
     surface = None
     if "landscape" in spec:
         land = spec["landscape"]
-        fields(land, ["anchors", "min_distance", "bounds", "trail", "finish"], ["groves", "driveway"])
+        fields(land, ["anchors", "min_distance", "bounds", "trail", "finish"], ["groves", "driveway", "native_only"])
         if "groves" in land:
             validate_groves(land["groves"], terrain=spec["terrain"])
         require(type(land["trail"]) is bool and type(land["finish"]) is bool, "Invalid landscape switches")
-        require(land["anchors"] and set(land["anchors"]) <= models.keys()
+        native_only = land.get("native_only", False)
+        require(type(native_only) is bool and (not native_only or land["finish"]), "Native-only landscape requires a finish")
+        anchors = set(models)
+        if row["reader"] == "prefab":
+            anchors.update(re.findall(r'^"model": "([a-z0-9_/]+/v[0-9]+)"', (folder / "building.tres").read_text(), re.M))
+        require(land["anchors"] and set(land["anchors"]) <= anchors
                 and 0 < vector([land["min_distance"]], 1)[0] < 96, "Missing orientation anchor")
         box = vector(land["bounds"], 6)
-        require(min(box[3:]) > 0 and (folder / "planting.res").is_file(), "Invalid planting volume or missing sheet")
+        require(min(box[3:]) > 0 and (native_only or (folder / "planting.res").is_file()), "Invalid planting volume or missing sheet")
         if land["finish"]:
             surface = validate_finish(preview or folder / "ground.gdshaderinc")
     connection(spec, surface)
@@ -416,6 +421,22 @@ def bindings(items):
     return ("\n".join(lines) + "\n]\n").encode()
 
 
+def validate_start(start, key, source):
+    fields(start, ["schema", "license", "id", "label", "description", "feet", "look_at", "default", "shelter"])
+    require(integer(start["schema"], 1, 1) and start["license"] == "CC0-1.0", "Invalid start schema")
+    require(isinstance(start["id"], str) and re.fullmatch(re.escape(key)+r"\.[a-z][a-z0-9_]{0,39}", start["id"]),
+            "Use place_key.marker for a stable starting location")
+    require(readable(start["label"], 64) and readable(start["description"], 192)
+            and all(type(start[k]) is bool for k in ("default", "shelter")), "Invalid starting location properties")
+    x, y, z = vector(start["feet"], 3)
+    a, _, c = vector(start["look_at"], 3)
+    require(y == int(y) and math.hypot(x-a, z-c) >= .1, "Expected floor height and a facing direction")
+    _, _, cells = prefab(source)
+    column = lambda h: (math.floor(x), int(y)+h, math.floor(z))
+    require(column(-1) in cells and column(0) not in cells and column(1) not in cells,
+            "Missing floor or obstructed starting location")
+
+
 def inputs(rows, library=LIB):
     items, keys, markers = [], set(), set()
     for path in sorted(library.glob("*/*/world.json")):
@@ -428,6 +449,12 @@ def inputs(rows, library=LIB):
             validate(identity, row, spec, path.parent)
         except (ValueError, KeyError, TypeError, OSError) as exc:
             raise ValueError(f"{identity}: {exc}") from exc
+        start_path = path.with_name("starts.json")
+        if start_path.exists():
+            require(start_path.resolve() == start_path and row["reader"] == "prefab", "Expected a local prefab start")
+            start = json.loads(start_path.read_bytes())
+            validate_start(start, row["key"], path.with_name("building.tres").read_bytes())
+            spec["start"] = start
         require(spec["marker"] not in markers and row["key"] not in keys,
                 f"Duplicate marker or shared model namespace for {identity}")
         keys.add(row["key"])
@@ -437,6 +464,7 @@ def inputs(rows, library=LIB):
     grove_budget(items)
     require(all("candidate" not in row or identity in {spec["id"] for spec, _, _ in items}
                 for identity, row in rows.items()), "Missing candidate recipe")
+    require(sum(s.get("start", {}).get("default", False) for s, _, _ in items) <= 1, "Multiple default starts")
     return sorted(items, key=lambda x: x[0]["marker"])
 
 
@@ -468,10 +496,11 @@ def outputs(items, library=LIB, *, preview_encounters=False):
         if spec.get("models"):
             files[home / "fixtures.gd"] = fixtures(row["key"], spec)
         if "landscape" in spec:
-            files[home / "landscape.gd"] = (HEADER + """extends "../../runtime/landscape.gd"
+            planting = 'null' if spec["landscape"].get("native_only") else 'preload("planting.res")'
+            files[home / "landscape.gd"] = (HEADER + f"""extends "../../runtime/landscape.gd"
 
 func _init() -> void:
-	configure(preload("site.gd"),preload("planting.res"))
+	configure(preload("site.gd"),{planting})
 """).encode()
     return files
 

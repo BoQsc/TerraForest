@@ -33,6 +33,34 @@ static func apply_style(host:Control,index:int)->void:
  host.ocean.disabled=host.generation_profile==2;host.buildable_ground.disabled=host.generation_profile==2
  if host.generation_profile==2:host.ocean.set_pressed_no_signal(true);host.buildable_ground.set_pressed_no_signal(true)
  host.invalidate_preview()
+const Starts=preload("res://addons/world_runtime/introduction_spawn.gd")
+static func refresh_starts(host:Control)->void:
+ if host.start_choice==null:return
+ var active:bool=host.preset.get_selected_id()==host.Launch.INTEGRATED_PRESET
+ host.start_choice.visible=active
+ host.start_note.visible=false
+ if not active:return
+ var generator:int=host.Launch.terrain_generator(host.ocean.button_pressed,host.buildable_ground.button_pressed,host.generation_profile)
+ if host.start_id.is_empty():host.start_id=Starts.preferred(generator,host.selected_options())
+ var pick:OptionButton=host.start_choice
+ pick.clear()
+ for item:Dictionary in Starts.choices(generator,host.generation_profile):
+  var index:=pick.item_count
+  var reason:String=item.get("reason","")
+  pick.add_item("Starting location   ·   "+item.label)
+  pick.set_item_metadata(index,item.id)
+  pick.set_item_disabled(index,not reason.is_empty())
+  pick.get_popup().set_item_tooltip(index,item.description if reason.is_empty() else reason)
+  if host.start_id==item.id:
+   pick.select(index)
+   pick.tooltip_text=item.description+" Only used on first entry."
+ var warning:=Starts.unavailable(host.start_id,generator,host.generation_profile)
+ if not warning.is_empty():
+  pick.select(-1)
+  pick.text="Choose a starting location"
+  host.start_note.text=warning
+  host.start_note.visible=true
+
 static func sync_style(host:Control)->void:
  if host.world_style==null:return
  var values:Array=[host.biome.selected,host.settlement_count.selected,host.district_count.selected,host.road_network.selected,host.offroads.selected,host.ocean.button_pressed]
@@ -105,6 +133,15 @@ static func build(host:Control,tabs:Container)->void:
  var seed_row:=HBoxContainer.new();settings.add_child(seed_row)
  host.seed_field=SpinBox.new();host.seed_field.min_value=0;host.seed_field.max_value=2147483647;host.seed_field.step=1;host.seed_field.value=1703;host.seed_field.prefix="Seed ";host.seed_field.size_flags_horizontal=Control.SIZE_EXPAND_FILL;seed_row.add_child(host.seed_field)
  host.shuffle_button=Button.new();host.shuffle_button.text="Shuffle";host.shuffle_button.tooltip_text="Choose a new seed without changing your recipe.";seed_row.add_child(host.shuffle_button);host.shuffle_button.pressed.connect(func():host.seed_field.value=randi_range(0,2147483647))
+ host.start_choice=OptionButton.new()
+ host.start_choice.name="StartingLocation"
+ host.start_choice.custom_minimum_size.y=36
+ settings.add_child(host.start_choice)
+ host.start_note=paragraph(settings,"",14)
+ host.start_note.hide()
+ host.start_choice.item_selected.connect(func(index:int):
+  host.start_id=host.start_choice.get_item_metadata(index)
+  host.invalidate_preview())
  settings=category(categories,"Landscape");section(settings,"","Landscape & biomes")
  host.preset=OptionButton.new();settings.add_child(host.preset)
  for identity:int in host.Launch.PRESETS:

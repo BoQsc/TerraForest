@@ -127,13 +127,14 @@ func _locate()->bool:
 	# Recover the local axes from an existing, streamed attachment. Both
 	# marker and attachment already account for half-cell rotation pivots.
 	for kind:String in spec.landscape.anchors:
-		var batch:Node3D=cover.structures.model(spec.key+"/"+kind+"/v1")
+		var batch:Node3D=cover.structures.model(kind if "/" in kind else spec.key+"/"+kind+"/v1")
 		if batch==null:continue
 		for id:int in batch.get_ids():
 			var a:PackedFloat32Array=batch.get_instance(id)
 			if a.size()!=12:continue
 			var offset:=gate-Vector3(a[3],a[7],a[11])
 			var forward:=Vector3(signf(offset.x),0,0) if absf(offset.x)>absf(offset.z) else Vector3(0,0,signf(offset.z))
+			if offset.dot(forward)>maxf(absf(plot.position.z),absf(plot.end.z))+absf(profile[7]):continue
 			if offset.dot(forward)<spec.landscape.min_distance or absf(offset.dot(Vector3.UP.cross(forward)))>1.5:continue
 			frame=Transform3D(Basis(Vector3.UP.cross(forward),Vector3.UP,forward),gate-forward*float(profile[7]))
 			bounds=frame*plot
@@ -287,6 +288,16 @@ func _process(delta:float)->void:
 		if not _locate():return
 		_set_access(_road_access())
 		finish=terrain.material.shader
+		if spec.landscape.get("native_only",false):
+			if not finish.code.contains("#define PLACE_GROUND"):
+				push_error("Missing ground material for "+spec.id)
+				set_process(false)
+				return
+			show_finish(true)
+			setup_usec=Time.get_ticks_usec()-setup_start
+			ready_for_view=true
+			set_process(false)
+			return
 		places=contacts.configure(frame,sheet)
 		if places.is_empty() or (spec.landscape.finish and not finish.code.contains("#define PLACE_GROUND")):
 			push_error("Missing layout or ground material for "+spec.id)

@@ -122,7 +122,7 @@ func run()->void:
   quit(2);return
  var plans_folder:="" if private_preparation else "user://generation_plans"
  var cartography_folder:=output_dir.path_join("cartography") if private_preparation else "user://cartography"
- var build:=preload("res://addons/world_runtime/world_generation_plan.gd").build.bind(seed_value,generator,"--central-market" in arguments,"--regional-connection" in arguments,plans_folder,world_options,plan_progress,"--civic-review" in arguments)
+ var build:=preload("res://addons/world_runtime/world_generation_plan.gd").build.bind(seed_value,generator,"--central-market" in arguments,"--regional-connection" in arguments,plans_folder,preload("res://addons/world_runtime/world_recipe.gd").planning(world_options,recipe.start_id),plan_progress,"--civic-review" in arguments)
  planning_worker=Thread.new()
  if planning_worker.start(build)!=OK:
   planning_worker=null;await resources.finish_independent(self);print("WORLD_PLAN_WORKER_FAILED");quit(1);return
@@ -150,7 +150,7 @@ func run()->void:
  var connection:Dictionary=prepared.connection
  var sites:Array=prepared.get("sites",[plan,market])
  print("WORLD_PLAN digest=",prepared.plan_digest," cache_hit=",prepared.cache_hit," ms=",prepared.worker_ms," planning_frames=",planning_frames)
- FileAccess.open(output_dir.path_join("generation_plan_identity.json"),FileAccess.WRITE).store_string(JSON.stringify({"version":prepared.version,"seed":seed_value,"generator":generator,"digest":prepared.plan_digest,"cache_hit":prepared.cache_hit,"options":world_options,"cache_profile":prepared.get("cache_profile",{}),"planning_phases":plan_progress.timings(),"independent_resources":{"started":resources.independent_started,"completed":resources.independent_completed,"peak_pending":resources.peak_pending,"render_models":resources.render_cursor,"render_prepare_ms":resources.render_prepare_us/1000.0}}))
+ FileAccess.open(output_dir.path_join("generation_plan_identity.json"),FileAccess.WRITE).store_string(JSON.stringify({"version":prepared.version,"seed":seed_value,"generator":generator,"digest":prepared.plan_digest,"cache_hit":prepared.cache_hit,"options":world_options,"start_id":recipe.start_id,"cache_profile":prepared.get("cache_profile",{}),"planning_phases":plan_progress.timings(),"independent_resources":{"started":resources.independent_started,"completed":resources.independent_completed,"peak_pending":resources.peak_pending,"render_models":resources.render_cursor,"render_prepare_ms":resources.render_prepare_us/1000.0}}))
 
  if cancelled():quit(2);return
  if not await resources.prepare(self,"res://demo/world.gd",func(done:int,total:int):progress("Initializing generated terrain data",done,total,{"activity":"Loading game resources · %d / %d"%[done,total]})):quit(1);return
@@ -167,10 +167,14 @@ func run()->void:
  var offline_grading:=(bake or private_preparation) and not "--interactive-generation-grading" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
  var introduction_spawn:Vector3=plan.roads[4].start
  var introduction_room:Dictionary={}
- if int(world_options.get("introduction",0))==1 and int(world_options.get("profile",0))!=2:
-  introduction_room=preload("res://addons/world_runtime/introduction_spawn.gd").select(sites)
-  if not introduction_room.ok:print("INTRODUCTION_ROOM_UNAVAILABLE ",introduction_room.reason);game.free();quit(1);return
-  introduction_spawn=introduction_room.position
+ if not qualification:
+  const Starts=preload("res://addons/world_runtime/introduction_spawn.gd")
+  var start_id:String=recipe.start_id if not recipe.start_id.is_empty() else Starts.legacy(world_options)
+  var arrival:=Starts.resolve(start_id,prepared,sites,introduction_spawn)
+  if not arrival.ok:print("INTRODUCTION_ROOM_UNAVAILABLE ",arrival.reason);game.free();quit(1);return
+  introduction_spawn=arrival.position
+  if arrival.indoor:introduction_room=arrival
+  print("WORLD_START ",start_id," ",introduction_spawn)
  if not qualification and not game.configure_generation_spawn(introduction_spawn):print("GENERATION_SPAWN_REJECTED");game.free();quit(1);return
  if not qualification:
   game.generation_only=true;game.structures.generation_only=true;game.persistence.compact_initial=true
@@ -564,7 +568,7 @@ func run()->void:
    var direction:Vector3=introduction_room.exit[1]-introduction_spawn
    game.yaw=atan2(-direction.x,-direction.z);game.pitch=0.;game.player.rotation.y=game.yaw;game.camera.rotation.x=0.
    game.player_view.entry.wake_pending=true
-   if not game.player_life.set_spawn(introduction_spawn,game.yaw):game.free();quit(1);return
+   if introduction_room.get("shelter",true) and not game.player_life.set_spawn(introduction_spawn,game.yaw):game.free();quit(1);return
   if not qualification and not game.capture_generation_pose():print("GENERATION_POSE_REJECTED");game.free();quit(1);return
   progress("Finishing water preparation")
   var water_deadline:=Time.get_ticks_msec()+120000

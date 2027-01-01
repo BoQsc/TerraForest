@@ -15,6 +15,8 @@ func run()->void:
 			var structures=preload("res://addons/structures/structures_world.gd").new();stage.add_child(structures)
 			if not check(structures.prepare(),"collision fixture prepares"):stage.free();continue
 			for catalog:String in ["furniture","ladder","storage","window","door","guardrail","fence"]:load("res://addons/structures/"+catalog+"_catalog.gd").register(structures)
+			if building=="house_c1":
+				if not check(not preload("res://addons/structures/pack_registry.gd").register(structures).is_empty(),"registered house furnishing packs"):stage.free();continue
 			var lot:Dictionary={"asset":Homes.Catalog.asset(building),"origin":Vector3i(100,20,100),"rotation":turn}
 			var placement=ClassDB.instantiate("NativePrefabPlacement")
 			if not check(placement.place(structures.blocks,lot.asset,lot.origin,turn,structures.model_collections(),[]).get("ok",false),"exact approved "+building+" places at rotation "+str(turn)):stage.free();continue

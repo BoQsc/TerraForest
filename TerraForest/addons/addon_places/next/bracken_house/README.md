@@ -1,11 +1,25 @@
 # Bracken House
 
-**Next generation · Workshop draft** · `place.next.bracken_house`
+**Next generation · Starting location** · `place.next.bracken_house`
 
 In Addons enable **Scene workshop** and **terraforest.places**. Open
 **Esc → Authoring → Scene workshop → Places…** and choose Bracken House in
 the next generation collection. **Open structural copy** loads the blocks
-and registered objects. Save edits as a variant to keep the draft intact.
+and registered objects. Save edits as a variant to keep the original intact.
+
+## First entry
+
+In **Create world → World**, look under the seed for **Starting location**.
+Leave the default **Bracken House** selected and use **Generate & play**. The first morning
+starts on the second floor. Walk out onto the landing and down to the
+porch. The bedroom is the initial shelter. Continue and Last World use
+the saved player position.
+
+For the previous upstairs start, choose **Frontier expedition** and then
+**Frontier House**. **Regional road** (or **City arrival** on a city layout)
+keeps the original outdoor start. Changing the trader quest is independent.
+If the survey cannot place the selected house, change the seed or start
+before generation. The game won't move an existing save into this house.
 
 ## Walk the house
 
@@ -18,15 +32,18 @@ beside the stairs connects the floors.
 | --- | --- | --- |
 | Cellar | −2 m | Half-blocked approach, workshop bench, shelving and storage |
 | First | 2 m | Porch, hearth, kitchen table and rear door |
-| Second | 6 m | Bedroom, proposed wake beside the bed, bathroom and landing |
+| Second | 6 m | Bedroom, wake beside the bed, bathroom and landing |
 | Third | 10 m | Study and spare bedroom |
 | Fourth | 14 m | Loft beneath the pitched roof, crates and chest |
 
 The [first-day brief](CONCEPT.md) explains the intended mood and progression.
-The forest, sun and path in the review are studio scenery. This draft has
-no world recipe. It does not excavate a lot, plant trees, assign encounters
-or change the current start. The wake marker is a proposed position.
-Food, the cellar tool and the first fire remain gameplay work.
+The original workshop forest and sun are studio scenery. The
+[world recipe](world.json) defines the actual terrain pad, woodland and
+road approach. The [starting location](starts.json) places the player by
+the second-floor bed, facing the passage. [Encounters](encounters.json)
+deliberately leave the interior peaceful. The bedroom doubles as the
+initial shelter. Food provisioning, a guaranteed cellar weapon and the
+first fire remain separate gameplay work.
 
 ## Woodcraft exterior
 
@@ -138,6 +155,18 @@ headings, restores the unrotated assembly in memory and walks it with the
 native player motor and opened doors. The render check writes six views in
 its own receipt folder. Neither check needs a saved world.
 
-For a future world version use the [Places authoring guide](../../AUTHORING.md).
-Review the terrain cut, road, tree cover, peaceful start, wake and return
-with the actual introduction selector before changing the starting house.
+For world placement use [Starting locations](../../AUTHORING.md#starting-locations-and-first-spawn).
+See the [world checks](../../../../issues/places-library/BRACKEN_HOUSE_DEVELOPMENT.md)
+for the browser, terrain cut, first wake and return.
+
+## World authoring notice
+
+The [prefab notice](NOTICE.md) covers the original workshop asset.
+The Places compiler consumes that same published `prefab` role for the
+starting house. Selection and world admission are separate metadata.
+
+The original `world.json`, `starts.json`, `encounters.json` and `review.json`
+were authored with Codex for the maintainer's forest bedroom brief and
+are dedicated under CC0-1.0. The terrain finish reuses TerraForest's
+existing grass and gravel system and shared road survey. The shader and
+generated bindings use 0BSD. No external assets were imported.

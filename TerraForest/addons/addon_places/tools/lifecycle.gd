@@ -23,6 +23,7 @@ func run(owner:SceneTree) -> void:
 	options={"expedition":Recipe.DEFAULTS, "metropolis":Recipe.METROPOLIS,
 			"island":Recipe.INHABITED_ISLAND}[request.recipe].duplicate(true)
 	if request.recipe=="island":options.introduction=1
+	if entry.site.DATA.has("start") and request.enabled:options["start_id"]=entry.site.DATA.start.id
 	match request.mode:
 		"compat":compatibility()
 		"validate","occupied":await validate_generation()
@@ -425,11 +426,13 @@ func validate_generation()->void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--world-slot=check_"):slot=arg
 	if not check(slot.length()==51 and report.private_profile,"private temporary generation"):return
-	session.set_arguments(PackedStringArray(["--temporary","--no-derived-cache","--no-audio",
+	var argv:=PackedStringArray(["--temporary","--no-derived-cache","--no-audio",
 		"--world-seed="+str(int(request.seed)),"--world-generator="+str(int(request.generator)),slot,
 		"--world-recipe="+Marshalls.raw_to_base64(Recipe.encode(options)),
 		"--preparation-output="+ProjectSettings.globalize_path(tree.work),
-		"--actors","--ground-cover","--vehicle-fleet","--gameplay-construction"]),true)
+		"--actors","--ground-cover","--vehicle-fleet","--gameplay-construction"])
+	if options.has("start_id"):argv.append("--world-start="+options.start_id)
+	session.set_arguments(argv,true)
 	var job:Node=load("res://addons/world_runtime/generate_world_task.gd").new()
 	job.private_preparation=true
 	job.progress_changed.connect(observe_generation)

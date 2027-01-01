@@ -41,6 +41,9 @@
   "res://addons/addon_places/next/alder_run/site.gd": [
     "res://addons/addon_places/runtime/recipe.gd"
   ],
+  "res://addons/addon_places/next/bracken_house/site.gd": [
+    "res://addons/addon_places/runtime/recipe.gd"
+  ],
   "res://addons/addon_places/next/hollow_yew/site.gd": [
     "res://addons/addon_places/runtime/recipe.gd"
   ],
@@ -51,7 +54,8 @@
   ],
   "res://addons/addon_places/runtime/world_index.gd": [
     "res://addons/addon_places/next/hollow_yew/site.gd",
-    "res://addons/addon_places/next/alder_run/site.gd"
+    "res://addons/addon_places/next/alder_run/site.gd",
+    "res://addons/addon_places/next/bracken_house/site.gd"
   ],
   "res://addons/characters/runtime/firearm_art.gd": [
     "res://addons/characters/runtime/muzzle_flash.gd"
@@ -970,10 +974,10 @@
     "res://addons/structures/city_catalog.gd",
     "res://addons/structures/lake_crossings.gd",
     "res://addons/structures/metropolis_catalog.gd",
+    "res://addons/world_runtime/introduction_spawn.gd",
     "res://addons/structures/expansion_catalog.gd",
     "res://addons/volumetric_terrain/generated_lakes.gd",
     "res://addons/volumetric_terrain/generated_layout.gd",
-    "res://addons/world_runtime/introduction_spawn.gd",
     "res://addons/world_runtime/road_normalization.gd",
     "res://addons/exploration/coal_mine.gd",
     "res://addons/world_runtime/generated_region.gd",
@@ -1035,7 +1039,8 @@
     "res://addons/world_runtime/loading_timer.gd"
   ],
   "res://addons/world_runtime/introduction_spawn.gd": [
-    "res://addons/structures/expansion_catalog.gd"
+    "res://addons/structures/expansion_catalog.gd",
+    "res://addons/addon_places/runtime/registry.gd"
   ],
   "res://addons/world_runtime/loading_background.gd": [],
   "res://addons/world_runtime/loading_diagnostics.gd": [],
@@ -1363,6 +1368,7 @@
   "res://demo/world_launch.gd": [
     "res://addons/world_runtime/world_presentation.gd",
     "res://addons/world_runtime/world_recipe.gd",
+    "res://addons/world_runtime/introduction_spawn.gd",
     "res://addons/presentation/fullscreen_policy.gd"
   ],
   "res://demo/world_locations.gd": [

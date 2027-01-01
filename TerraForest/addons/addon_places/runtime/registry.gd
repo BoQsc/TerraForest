@@ -6,11 +6,15 @@ const Index=preload("world_index.gd")
 const ENABLED=Index.ENABLED
 const NO_FIT="No surveyed site meets clearance and grading budgets"
 
-static func select_sites(generator:int,review_marker:int=0) -> Array:
+static func select_sites(generator:int,review_marker:int=0,start_id:String="") -> Array:
 	var entries:=[]
 	for row:Dictionary in Index.ENTRIES:
 		if generator<row.generator:continue
-		if row.site.ENABLED or row.marker==review_marker:entries.append(row)
+		if row.site.DATA.has("start"):
+			# Starting places reserve their lot first, only when requested.
+			if row.marker==review_marker or (row.site.ENABLED and row.site.DATA.start.id==start_id):
+				entries.push_front(row)
+		elif row.site.ENABLED or row.marker==review_marker:entries.append(row)
 	return entries
 
 static func cache_key(entries:Array) -> String:
@@ -28,6 +32,8 @@ static func fit(entries:Array,core:RefCounted,reserved:Array,works:Dictionary,se
 		if progress!=null:progress.record("Surveying "+row.label)
 		var site:Dictionary=row.site.fit_region(core,reserved,works,seed_value)
 		if not site.ok:
+			if row.site.DATA.has("start"):
+				return {"ok":false,"reason":row.label+" could not be placed safely. Choose another starting location. "+str(site.reason)}
 			if site.reason!=NO_FIT:return site
 			skipped[row.id]=site.reason
 			continue
