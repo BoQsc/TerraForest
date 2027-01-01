@@ -263,7 +263,10 @@ func _knockdown_trials(stage:Node3D,host:Node3D,player:Node3D)->void:
 	var session:=WorldCheck.Session.new()
 	net.game=stage
 	net._session=weakref(session)
-	for trial in ["recover","blocked","buckle","lethal"]:
+	var angles:={"recover":Vector3.RIGHT,"blocked":Vector3.LEFT,"buckle":Vector3.FORWARD,
+		"lethal":Vector3.BACK,"back":Vector3.BACK,"front":Vector3.FORWARD,"glance":Vector3.BACK,
+		"oblique":Vector3(.5,0.,-.866)}
+	for trial:String in angles:
 		host.clear()
 		await physics_frame
 		await physics_frame
@@ -296,18 +299,39 @@ func _knockdown_trials(stage:Node3D,host:Node3D,player:Node3D)->void:
 		var start:=actor.position
 		var tall:Shape3D=actor.capsule.shape
 		var hp:float=actor.health
-		var accepted:bool=host.apply_hit(hit,28. if trial=="recover" else 5.,Vector3.RIGHT,"firearm" if trial=="recover" else "heavy")
+		var axis:Vector3=angles[trial]
+		if trial=="oblique":actor.rotation.y+=.67
+		var point_on_chest:=rig.get_bone_global_pose(actor.gait.joints.Chest).origin
+		if trial=="glance":point_on_chest.x+=.22
+		hit.position=rig.global_transform*point_on_chest
+		var facing:=actor.global_basis
+		var accepted:bool=host.apply_hit(hit,28. if trial=="recover" else 5.,rig.global_basis*axis,"firearm" if trial=="recover" else "heavy")
 		check(accepted and actor.health<hp and actor.state=="falling" and actor._stumble_steps==0 and not actor.request_attack("bite") and actor._last_rejection=="Another action is recovering","a heavy follow-up takes over the stumble and locks attacks for "+trial)
 		var ceiling:StaticBody3D
 		var stayed:=true
 		var last_y:=0.
 		var jump:=0.
 		var stood_at:=-1
+		var landed:=Vector3.ZERO
+		var knee_floor:=INF
+		var hand_error:=0.
+		var arm_samples:=0
 		for tick in 224:
 			if tick==62:
 				var hip:=rig.get_bone_global_pose(actor.gait.joints.Pelvis).origin
 				var head:=rig.get_bone_global_pose(actor.gait.joints.Head).origin
 				check(actor.state=="down" and hip.y<.24 and head.y<.33 and actor.capsule.shape!=tall and actor.injury_bits()>>6==(1 if injured else 0),"grounded pose keeps the original leg condition for "+trial)
+				landed=head
+				var direction:=(head-hip).slide(Vector3.UP).normalized()
+				var chest:=-rig.get_bone_global_pose(actor.gait.joints.Chest).basis.z
+				var line:Vector3=actor.capsule.global_basis.y
+				check(direction.dot(axis)>(.66 if trial=="glance" else .93) and absf(line.dot(rig.global_basis*direction))>.95 and actor.global_basis.is_equal_approx(facing),"body and collision follow the incoming blow in rig space for "+trial)
+				if trial=="glance":
+					check(direction.x>.45,"a glancing hit on the right ribs skews an otherwise straight fall")
+				elif trial in ["recover","blocked"]:
+					check(absf(chest.y)<.35 and absf(direction.x)>.90,"the sideways landing rests on the downhill shoulder for "+trial)
+				elif trial=="front" or trial=="back":
+					check(chest.y*axis.z>.85,"the chest faces the correct way for "+trial)
 				if trial=="blocked":
 					ceiling=StaticBody3D.new()
 					var shape:=BoxShape3D.new()
@@ -323,12 +347,18 @@ func _knockdown_trials(stage:Node3D,host:Node3D,player:Node3D)->void:
 					host.apply_hit(hit,500.,Vector3.RIGHT,"heavy")
 					check(not actor.alive,"lethal damage while down goes to the existing death path")
 					break
+			if actor.state=="getting_up":
+				for leg in actor.gait.legs:knee_floor=minf(knee_floor,rig.get_bone_global_pose(leg.knee).origin.y)
+			if actor.state=="getting_up" and landed!=Vector3.ZERO:
+				var lifting:=rig.get_bone_global_pose(actor.gait.joints.Head).origin
+				check(lifting.distance_to(landed)<.06,"rise begins from the actual landing for "+trial)
+				landed=Vector3.ZERO
 			if trial=="recover" and tick==70:
 				var suspended:float=actor._down_time
 				host.update(1./60.,player.position,false)
 				await physics_frame
 				check(actor._down_time==suspended and not host.apply_hit(hit,5.,Vector3.RIGHT,"heavy"),"a suspended resident waits without taking damage or losing the recovery pose")
-			if trial=="recover" and tick in [66,111]:
+			if trial in ["recover","back","front","glance"] and tick in [66,111]:
 				var before:float=actor._down_time
 				hp=actor.health
 				host.apply_hit(hit,3.,Vector3.FORWARD,"heavy")
@@ -338,6 +368,21 @@ func _knockdown_trials(stage:Node3D,host:Node3D,player:Node3D)->void:
 				var replica:Node=stage.session_menu.spawner._replicas.get("z%d"%actor.get_meta("world_zombie_id",actor.get_instance_id()))
 				var playback:AnimationPlayer=replica.get_meta("session_animation") if is_instance_valid(replica) else null
 				check(playback!=null and playback.current_animation=="Zombie_To_Crawl" and absf(playback.current_animation_position-actor.animation_player.current_animation_position)<.002,"guest matches the host pose cursor during "+actor.state)
+				if is_instance_valid(replica):
+					var guest:Skeleton3D=replica.get_node("Rig")
+					var guest_head:=guest.get_bone_global_pose(actor.gait.joints.Head).origin
+					check(guest_head.distance_to(rig.get_bone_global_pose(actor.gait.joints.Head).origin)<.025,"the guest follows the "+trial+" body during "+actor.state)
+			if trial in ["front","oblique"]:
+				if tick%4==0:net.receive(net.snapshot())
+				net.present(1./60.)
+				if tick%4==0 and actor.state=="getting_up":
+					var view:Node=stage.session_menu.spawner._replicas.get("z%d"%actor.get_meta("world_zombie_id",actor.get_instance_id()))
+					if is_instance_valid(view):
+						var body:Skeleton3D=view.get_node("Rig")
+						for leg in actor.gait.legs:
+							var wrist:=rig.get_bone_global_pose(leg.hand).origin
+							hand_error=maxf(hand_error,wrist.distance_to(body.get_bone_global_pose(leg.hand).origin))
+						arm_samples+=1
 			if trial=="blocked" and tick==105:
 				check(actor.state=="rise_blocked" and actor.capsule.shape!=tall and not actor.request_attack("bite"),"a low ceiling keeps the resident prone")
 				ceiling.queue_free()
@@ -353,6 +398,10 @@ func _knockdown_trials(stage:Node3D,host:Node3D,player:Node3D)->void:
 		if trial=="buckle":
 			check(actor._down_time<0. and actor._crawling and actor.injury_bits()>>6==3,"another bad leg hit while prone switches to permanent crawl")
 		elif trial!="lethal":
+			if trial in ["recover","blocked"]:
+				check(knee_floor>.07 and is_finite(knee_floor),"both knees clear the floor during the "+trial+" side rise")
+			if trial in ["front","oblique"]:
+				check(arm_samples>=18 and hand_error<.025,"the guest follows both hands throughout the "+trial+" rise")
 			check(stayed and stood_at>155 and stood_at<(201 if injured else 166) and actor.capsule.shape==tall,"one bounded recovery restores the standing body for "+trial)
 			check(actor.state=="shamble" and actor.position.z>start.z+.14 and jump<.09 and actor._current_clip==("Zombie_Limp_L" if injured else "Zombie_Alert_Walk"),"rise blends into pursuit on the original gait for "+trial)
 		stage.session_menu.spawner.clear_shared()

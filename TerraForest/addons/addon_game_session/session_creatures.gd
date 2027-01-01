@@ -328,13 +328,26 @@ func snapshot()->PackedByteArray:
 		bytes[base+24]=clip.size()|(128 if zombie.revision_id==ZombieStyles.Current.REVISION else 0)
 		for i in clip.size():bytes[base+25+i]=clip[i]
 		# Waking and recovering can both hold or reverse a pose. Use
-		# two unused padding bytes for the host cursor, keeping the old stride.
+		# the last two padding bytes for time. A temporary knockdown also
+		# uses four preceding bytes for direction, rise progress, lead foot
+		# and injured arms. Zero keeps ordinary crawl playback unchanged.
 		if zombie.sleeper_active() and zombie.sleeper.phase=="waking" and clip.size()<=CLIP_BYTES-2:
 			bytes.encode_u16(base+STRIDE-2,1+clampi(roundi(zombie.sleeper.cursor*1000),0,65534))
 		elif zombie._current_clip=="Zombie_To_Crawl" and zombie.revision_id==ZombieStyles.Current.REVISION:
 			var cursor:=0
+			var landing:=0
+			var support:=0
 			if zombie._down_time>=0.:
+				# The angle is fixed for the whole knockdown. Bit 15 separates
+				# getting up from falling at the same clip position.
+				landing=1+roundi((zombie._landing.angle+PI)*32766./TAU)
+				if zombie.state=="getting_up":
+					landing|=32768
+					var u:float=(zombie._down_time-zombie.RISE_START)/(zombie.RISE_END-zombie.RISE_START)
+					support=clampi(roundi(u*8191.),0,8191)|(zombie._landing.lead<<13)|(zombie.injury.arms<<14)
 				cursor=1+clampi(roundi(zombie.animation_player.current_animation_position*1000),0,65534)
+			bytes.encode_u16(base+STRIDE-6,support)
+			bytes.encode_u16(base+STRIDE-4,landing)
 			bytes.encode_u16(base+STRIDE-2,cursor)
 		elif String(zombie._current_clip).get_file() in GAITS and zombie.animation_player!=null:
 			# Short gait names leave four padding bytes. A nonzero phase code
@@ -365,6 +378,11 @@ func receive(bytes:PackedByteArray)->void:
 				or (kind==ZombieStyles.DEFAULT_KIND and clip=="Zombie_To_Crawl")):
 			wake_ms=bytes.decode_u16(base+STRIDE-2)
 		next["z%d"%id]={"kind":kind,"pose":pose,"clip":clip if not clip.is_empty() else "Zombie_Idle","wake_ms":wake_ms}
+		if clip=="Zombie_To_Crawl" and wake_ms>0:
+			var code:=bytes.decode_u16(base+STRIDE-4)
+			if (code&32767)>0:
+				next["z%d"%id].landing=code
+				next["z%d"%id].support=bytes.decode_u16(base+STRIDE-6)
 		if clip in GAITS and bytes.decode_u16(base+STRIDE-2)>0:
 			var speed:=bytes.decode_half(base+STRIDE-4)
 			if not is_finite(speed) or speed<0 or speed>16:return
@@ -395,6 +413,7 @@ func present(delta:float)->void:
 		if not is_instance_valid(animation):continue
 		var changed:bool=String(animation.current_animation).get_file()!=row.clip
 		if changed:
+			if model.has_meta("session_fall"):model.remove_meta("session_fall")
 			var posture:=SleepClips.has_animation(row.clip)
 			if posture and not animation.has_animation_library("sleepers"):
 				animation.add_animation_library("sleepers",SleepClips)
@@ -411,7 +430,22 @@ func present(delta:float)->void:
 				animation.seek(row.phase*length,true)
 			row.erase("phase")
 		if row.wake_ms>0 and String(animation.current_animation).get_file()==row.clip:
-			animation.seek(minf((row.wake_ms-1)*.001,animation.current_animation_length),true)
+			var cursor:=minf((row.wake_ms-1)*.001,animation.current_animation_length)
+			if row.has("landing"):
+				var code:int=row.landing
+				var angle:=float((code&32767)-1)*TAU/32766.-PI
+				var fall:RefCounted=model.get_meta("session_fall",null) if model.has_meta("session_fall") else null
+				if fall==null or not is_equal_approx(fall.angle,angle):
+					var pose:=ZombieStyles.Current.Driver.new(model.get_node("Rig"),417,false)
+					fall=ZombieStyles.Current.Landing.new(pose.gait,pose.injury,pose.pressure,angle)
+					model.set_meta("session_fall",fall)
+				elif is_equal_approx(animation.current_animation_position,cursor):continue
+				var support:int=row.support
+				fall.lead=(support>>13)&1
+				fall.injury.arms=support>>14
+				fall.sample(animation,minf(ZombieStyles.Current.FLOOR_MARK,cursor),(support&8191)/8191. if (code&32768)!=0 else -1.)
+			else:
+				animation.seek(cursor,true)
 			continue
 		animation.advance(delta)
 

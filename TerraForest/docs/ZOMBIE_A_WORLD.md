@@ -1,5 +1,95 @@
 # Zombie A in the world
 
+## Directional landings, 1 January 2027
+
+The second heavy hit now determines how the resident lands and stands.
+This supersedes the earlier account of the fall, rise and guest playback.
+The trigger, damage, stagger window and recovery times are unchanged.
+The rig faces -Z. It projects the blow onto the ground and measures
+how far the contact falls to either side of the posed spine. Each
+metre of lateral offset turns the fall by 3.1 radians, capped at 0.98 rad.
+A nearly vertical impact uses the displaced contact or the previous step.
+The body follows the angle between the four main directions without
+turning its pursuit heading. For example, a 22 cm offset to the right of
+the spine turns a straight backward fall about 39 degrees to the right.
+
+* From behind, the zombie pitches forward, then pushes off into a kneel.
+* From the front, the hips land before the shoulders. The torso curls up,
+  the knees tuck in and the boots take weight before the body stands.
+* A side blow drops the hip and shoulder in the direction of the blow.
+  The lower arm braces the rise and the hips come over the feet.
+
+The prone collision capsule follows the fall. Existing clearance, damage,
+pause, leg collapse and death handling still apply. The model uses the
+standard Humanoid57 rig, contact solvers and crawl transition. Shared
+poses are limited to the local joints of the back and two side motions
+at fixed 60 Hz samples. Entry, exit, recoil and the angle remain per hit.
+No asset, save choice, damage category or explicit R4 selection changed.
+
+The host and guest use the same pose solver. For a temporary fall the
+last six padding bytes of the existing 69-byte resident record carry
+rise progress with limb support, the angle with the rise flag, and the
+animation cursor. A zero direction code keeps the previous playback.
+Guests never decide damage or clearance. The transient recoil stays
+local to the combat actor.
+
+### Verification and cost
+
+Run `py -3 -B tools/check_experience.py --run --id player.zombie_combat`.
+The fixture checks the four directions, a rotated oblique hit, opposite
+sides of the body, a glancing rib hit, the low collider, continuity from
+floor to get-up and the guest's evaluated skeleton. It also checks knee
+clearance during a sideways rise, including a delayed one under a ceiling.
+
+Use the 278-tick comparison below against `0f29d8df`. In addition to
+the four cardinal directions, include normalized (.63, 0, -.77) and
+(-.72, 0, .70). Run 24 pairs of the unchanged controller first. Exclude
+one warm-up pair per batch. Mean actor response times differed by
+-0.19%, -2.60% and -0.41% for early, late and light follow-ups. The
+paired median absolute deviations were 1.21%, 1.05% and 0.65%.
+
+The uncached trial added 2.24% early and 1.79% late to actor
+time. Reusing the solved joints gave the following mean milliseconds
+over 42 pairs per batch. Actor time includes both hit calls and ticks
+44 through 235. Whole time includes both calls and all 278 ticks of
+actor and world updates.
+
+| Follow-up | Actor before / after | Whole before / after |
+| --- | ---: | ---: |
+| Heavy at tick 44 | 11.327 / 10.223 | 30.247 / 29.127 |
+| Heavy at tick 64 | 10.607 / 9.367 | 30.148 / 28.818 |
+| Light at tick 44 | 17.819 / 17.633 | 37.582 / 37.357 |
+
+Each side ran 35,028 ticks and 252 hits. Reaction tick counts matched
+in every pair. Final pursuit Z differed by less than 0.003 mm. The light
+control remained within noise. Process CPU including both residents and
+warm-up was 11.70, 12.41 and 14.45 s per batch. Godot static memory
+peaked at 166.97 MiB. The first batch retained 5,178,188 B and
+38 objects including setup, about 695 KiB above the identical-controller
+run. Later batches retained 24,008 and 5,504 B and no extra objects.
+These are net changes in live allocations. The headless comparison
+exercises CPU work. No geometry, shader or render pass changed.
+Review motion separately with an isolated render.
+
+The moving guest replay uses 56 recorded snapshots per case, one
+every four simulation ticks, and four presentations per snapshot at
+60 Hz. Alternate 48 pairs after warm-up for each of the two sides,
+back, front and two glancing angles. Repeating the original playback
+gave mean differences of -2.82% to +0.51%. Comparing both versions over
+64,512 presentations per side, mean receive and presentation time
+fell from 22.14–24.42 to 14.43–16.49 microseconds per tick across
+cases. Unchanged poses skip the repeated seek. Both versions together
+used 0.39–0.44 s process CPU per batch. Peak static memory was
+188.16 MiB. Paired batches retained at most 5,280 B and zero extra
+objects. Snapshot size stayed at 70 B including the count.
+
+A repeated face-down rise first exposed scale in the chest transform
+when solving the arm. Extracting a clean rotation removed the errors.
+Both guest wrists stayed within 1.4 mm of the host in 40 sampled poses
+across the straight and oblique rises. This verifies local replay.
+Physical devices, separate guest admission and impaired reconnection
+still need the multiplayer acceptance runs.
+
 ## Knockdown on a second heavy hit, 1 January 2027
 
 This updates the repeat-hit rule below. A heavy, cutting or firearm hit

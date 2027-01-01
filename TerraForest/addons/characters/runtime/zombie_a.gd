@@ -57,6 +57,7 @@ var _rise_retry:=0.
 var _posture_guard:RefCounted
 var _standing_shape:CapsuleShape3D
 var _standing_pose:Transform3D
+var _landing:Landing
 var _low_shape:CapsuleShape3D
 
 func _init(saved_pose_admission:=false,saved_missing_mask:=0)->void:
@@ -355,10 +356,206 @@ func _stumble_pose(delta:float)->void:
 			foot=foot.interpolate_with(home,release)
 		pressure._plants_for_leg(gait,i,foot,hip)
 
-# Use the standing resident's own collision, damage and action clock.
-# Only the fall portion of the crawl transition is shared. A temporary
-# knockdown never sets a saved leg injury or enables a crawl attack.
-func _begin_knockdown()->void:
+# Resolve the impulse in the posed rig (-Z is its front). A blow wide of
+# the spine tips the balance toward that shoulder. Ignore depth along the
+# shot line, so the near surface of a centered rib hit adds no sideways bias.
+func _fall_angle(impulse:Vector3)->float:
+	var rig:=skeleton.global_basis
+	var axis:=(rig.transposed()*impulse.normalized()).slide(Vector3.UP)
+	var spine:=(skeleton.get_bone_global_pose(gait.joints.Chest).origin-skeleton.get_bone_global_pose(gait.joints.Pelvis).origin).normalized()
+	var offset:=reaction.lever.slide(spine).slide(Vector3.UP)
+	if axis.length_squared()<.04:
+		axis=offset if offset.length_squared()>.01 else rig.transposed()*_stumble_dir
+		if axis.is_zero_approx():axis=Vector3.FORWARD
+	axis=axis.normalized()
+	var across:=Vector3(axis.z,0.,-axis.x)
+	var turn:=clampf(offset.dot(across)*3.1,-.98,.98)
+	var angle:=wrapf(atan2(axis.x,axis.z)+turn,-PI,PI)
+	# Choose the same side of a diagonal boundary on host and replica.
+	return roundi((angle+PI)*32766./TAU)*TAU/32766.-PI
+
+# The game and the remote display use the same local pose. Select how
+# the body takes weight, then retain the angle between the four axes.
+# Only the pelvis turns. Steering, facing and attack aim never change.
+class Landing:
+	# All A rigs have identical limb lengths. Reuse solved local joints
+	# at common physics samples. Entry, exit, hit rotation and the actor's
+	# actual orientation remain independent. Other times solve directly.
+	static var solutions:Dictionary={}
+	var side:=0.
+	var prone:=false
+	var yaw:=0.
+	var angle:=0.
+	var ids:=PackedInt32Array()
+	var entry:Array[Quaternion]=[]
+	var root:=Transform3D.IDENTITY
+	var gait:Gait
+	var injury:Injury
+	var pressure:Pressure
+	var lead:=0
+	var exiting:=false
+
+	func _init(motion:Gait,solver:Injury,plants:Pressure,direction:float)->void:
+		gait=motion
+		injury=solver
+		pressure=plants
+		angle=direction
+		var quarter:=roundi(direction/(PI*.5))
+		yaw=direction-quarter*PI*.5
+		prone=absi(quarter)==2
+		if prone:return
+		side=float(quarter)
+		var j:=gait.joints
+		ids.append_array([j.Lumbar,j.Spine,j.Chest,j.Neck,j.Head])
+		for l in gait.legs:
+			ids.append_array([l.hip,l.knee,l.ankle,l.toe,l.clavicle,l.upper,l.cap,l.elbow,l.twist,l.hand])
+		entry.resize(ids.size())
+		capture()
+
+	func capture()->void:
+		root=gait.rig.get_bone_pose(gait.joints.Pelvis)
+		for i in ids.size():entry[i]=gait.rig.get_bone_pose_rotation(ids[i])
+
+	func flat(radius:float)->Transform3D:
+		var turn:=Basis(Vector3.UP,angle)
+		return Transform3D(turn*Basis(Vector3.RIGHT,PI*.5),turn*Vector3(0.,radius,.12))
+
+	func sample(animation:AnimationPlayer,cursor:float,rise:float)->void:
+		if prone:
+			animation.seek(cursor,true)
+			if rise>=0.:_brace_rise(rise)
+		else:
+			if rise>=.76 and not exiting:
+				# Crossfade into the same upright sample the action clock
+				# will hand to the walk. Never return to the last stumble.
+				exiting=true
+				animation.seek(0.,true)
+				capture()
+			animation.seek(cursor,false)
+		pose(cursor,rise)
+
+	func pose(cursor:float,up:float)->void:
+		var rig:=gait.rig
+		var j:=gait.joints
+		var twist:=Basis(Vector3.UP,yaw*smoothstep(.03,.70,cursor))
+		if prone:
+			var hip:=rig.get_bone_pose(j.Pelvis)
+			rig.set_bone_pose(j.Pelvis,Transform3D(twist*hip.basis,twist*hip.origin))
+			return
+		var rising:=up>=0.
+		var t:=lerpf(RISE_START,RISE_END,up) if rising else cursor
+		var step:=roundi(t*60.)
+		var shared:=t>=.19 and (not rising or up<=.76) and absf(t-step/60.)<.00001
+		var key:=step*3+int(side)+1
+		if shared and solutions.has(key):
+			var saved:Array[Transform3D]=solutions[key]
+			for i in ids.size():rig.set_bone_pose(ids[i],saved[i])
+			rig.set_bone_pose(j.Pelvis,saved[-1])
+		else:
+			_solve(cursor,up)
+			if shared:
+				var solved:Array[Transform3D]=[]
+				for id in ids:solved.append(rig.get_bone_pose(id))
+				solved.append(rig.get_bone_pose(j.Pelvis))
+				solutions[key]=solved
+		var weight:=1.-smoothstep(.76,1.,up) if rising else smoothstep(0.,.19,cursor)
+		var pelvis:=rig.get_bone_pose(j.Pelvis)
+		var result:=Transform3D(twist*pelvis.basis,twist*pelvis.origin)
+		if weight<1.:
+			for i in ids.size():
+				var id:=ids[i]
+				rig.set_bone_pose_rotation(id,entry[i].slerp(rig.get_bone_pose_rotation(id),weight))
+			result=root.interpolate_with(result,weight)
+			# Allow the soles to clear the floor as the foot rolls flat.
+			result.origin.y+=.084*weight*(1.-weight)
+		rig.set_bone_pose(j.Pelvis,result)
+
+	func _solve(cursor:float,up:float)->void:
+		var rig:=gait.rig
+		var j:=gait.joints
+		var rising:=up>=0.
+		# Hips land before the shoulders. Sit or push up on the low arm
+		# before drawing the feet in and bringing weight over the boots.
+		var drop:=1.-smoothstep(.31,.96,up) if rising else smoothstep(.055,.65,cursor)
+		var lean:=1.-smoothstep(0.,.49,up) if rising else smoothstep(.30,.84,cursor)
+		var sweep:=1.-smoothstep(.12,.59,up) if rising else smoothstep(.36,.79,cursor)
+		var load:=smoothstep(.14,.46,up)*(1.-smoothstep(.54,.91,up))
+		var pitch:=.24*drop+1.31*lean-.52*load
+		var roll:=0.
+		var center:=Vector3(0.,.924-.782*drop,.34*drop-.21*load)
+		if side!=0.:
+			pitch=-.16*(drop-lean)-.35*load
+			roll=-side*(.81*drop+.75*lean)
+			center=Vector3(side*(.33*drop-.22*load),.924-.737*drop,.09*drop+.055*load)
+		var hips:=Basis(Vector3.BACK,roll)*Basis(Vector3.RIGHT,pitch)
+		rig.set_bone_pose(j.Pelvis,Transform3D(hips,center))
+		var fold:=Vector3(-.25*(1.-lean)-.16*load,.19*side*(drop-lean),.20*side*drop)
+		gait._joint(j.Lumbar,Basis.from_euler(fold*.38))
+		gait._joint(j.Spine,Basis.from_euler(fold*.38))
+		gait._joint(j.Chest,Basis.from_euler(fold*.24))
+		gait._joint(j.Neck,Basis.from_euler(Vector3(-.22*load,.23*lean,-side*.22*lean)))
+		gait._joint(j.Head,Basis.from_euler(Vector3(.15-.26*load,.34*lean,-side*.23*lean)))
+		var chest:=rig.get_bone_global_pose(j.Chest).basis
+		for leg in gait.legs:
+			var s:=leg.s
+			var foot:=Vector3(s*.14,Gait.ANKLE,s*.095)
+			var wrist:=Vector3(s*.34,.97,-.24)
+			var boot:=Basis.IDENTITY
+			if side==0.:
+				foot.z-=sweep*(.38+s*.045)
+				foot.x+=s*.055*sweep
+				foot.y+=.034*sin(PI*sweep)
+				boot=Basis(Vector3.UP,-s*.2*sweep)*Basis(Vector3.RIGHT,sweep*1.41)
+				wrist=wrist.lerp(Vector3(s*(.55+s*.10),.07,.24+s*.17),smoothstep(.02,.84,drop))
+			else:
+				var lower:=s==side
+				foot=foot.lerp(Vector3(-side*(.42 if lower else .24),.108 if lower else .25,.18 if lower else .38),sweep)
+				foot.y+=.027*sin(PI*sweep)
+				boot=Basis(Vector3.BACK,-side*sweep*1.41)*Basis(Vector3.RIGHT,-.41*sweep)
+				var brace:=Vector3(side*(.75 if lower else .48),.068,-.30 if lower else -.35)
+				wrist=wrist.lerp(brace,smoothstep(.01,.85,drop))
+			leg.socket=hips*gait.rest[leg.hip].origin
+			leg.foot=foot
+			leg.boot=boot
+			leg.roll=0.
+			gait._leg(leg,hips,center,0.,1. if side==0. else 0.)
+			injury._arm(gait,leg,chest,wrist,false)
+
+	func _brace_rise(u:float)->void:
+		var skeleton:=gait.rig
+		var j:=gait.joints
+		var hip:=skeleton.get_bone_pose(j.Pelvis)
+		var weight:=smoothstep(.06,.32,u)*(1.-smoothstep(.64,.97,u))
+		var leg:=gait.legs[lead]
+		hip.origin.x+=leg.s*.07*weight
+		hip.origin.z-=.105*weight
+		skeleton.set_bone_pose(j.Pelvis,hip)
+		# Pull the good boot forward before the trailing knee leaves the ground.
+		var plant:=smoothstep(.21,.49,u)*(1.-smoothstep(.72,.98,u))
+		if plant>0.:
+			var foot:=skeleton.get_bone_global_pose(leg.ankle)
+			var goal:=Transform3D(Basis.IDENTITY,Vector3(.17*leg.s,Gait.ANKLE,-.23))
+			foot=foot.interpolate_with(goal,plant)
+			foot.origin.y+=.10*sin(PI*smoothstep(.21,.49,u))
+			pressure._plants_for_leg(gait,lead,foot,hip)
+		var press:=smoothstep(.01,.19,u)*(1.-smoothstep(.36,.64,u))
+		if press<=0.:return
+		var arm:=gait.legs[1-lead if injury.arms==0 else int(injury.arms==1)]
+		if injury.arms==3:return
+		var bones:=[arm.clavicle,arm.upper,arm.cap,arm.elbow,arm.twist,arm.hand]
+		var source:Array[Quaternion]=[]
+		for id in bones:source.append(skeleton.get_bone_pose_rotation(id))
+		# Strip animation scale before interpolating the shoulder on
+		# replicas that have already blended between several clips.
+		var chest:=skeleton.get_bone_global_pose(j.Chest).basis.orthonormalized()
+		injury._arm(gait,arm,chest,Vector3(.32*arm.s,.07,-.49),false)
+		for i in bones.size():
+			skeleton.set_bone_pose_rotation(bones[i],source[i].slerp(skeleton.get_bone_pose_rotation(bones[i]),press))
+
+# Share the crawl clock without recording leg loss or enabling crawl attacks.
+func _begin_knockdown(impulse:Vector3)->void:
+	_landing=Landing.new(gait,injury,pressure,_fall_angle(impulse))
+	_landing.lead=_stumble_first if gait.bad_leg==0. else int(gait.bad_leg<0.)
 	_stumble_steps=0
 	_release_stumble()
 	_down_time=0.
@@ -368,6 +565,7 @@ func _begin_knockdown()->void:
 	velocity.x=0.
 	velocity.z=0.
 	_play_animation("Zombie_To_Crawl")
+	if not _landing.prone:animation_player.pause()
 	state="falling"
 	if _posture_guard==null:
 		_posture_guard=ClassDB.instantiate("NativeZombiePosture")
@@ -382,12 +580,14 @@ func _knockdown_tick(delta:float)->void:
 	_down_time+=delta
 	if _down_time<FLOOR_MARK:
 		state="falling"
+		if _landing.prone:_landing.pose(_down_time,-1.)
+		else:_landing.sample(animation_player,_down_time,-1.)
 		if reaction.elapsed<Impact.DURATION:reaction.apply(gait,delta)
 		return
 	if previous<FLOOR_MARK:
 		animation_player.pause()
-		animation_player.seek(FLOOR_MARK,true)
-		var flat:=Transform3D(Basis(Vector3.RIGHT,PI*.5),Vector3(0.,_low_shape.radius,-.12))
+		_landing.sample(animation_player,FLOOR_MARK,-1.)
+		var flat:=_landing.flat(_low_shape.radius)
 		# Do not expand a prone capsule through a wall or another body.
 		if not _posture_guard.restore_capsule(self,capsule,_low_shape,flat):
 			var compact:=CapsuleShape3D.new()
@@ -407,46 +607,18 @@ func _knockdown_tick(delta:float)->void:
 			return
 	state="getting_up"
 	var u:=clampf((_down_time-RISE_START)/(RISE_END-RISE_START),0.,1.)
-	# Lift the chest first, take weight on one knee, then drive the hips
-	# up. Sample the shared kneeling poses on a separate recovery clock.
-	var cursor:=FLOOR_MARK-.26*smoothstep(0.,.34,u)-.22*smoothstep(.22,.62,u)-.41*smoothstep(.50,1.,u)
-	animation_player.seek(maxf(cursor,0.),true)
-	_brace_rise(u)
+	var cursor:=FLOOR_MARK*(1.-u)
+	if _landing.prone:
+		cursor=FLOOR_MARK-.26*smoothstep(0.,.34,u)-.22*smoothstep(.22,.62,u)-.41*smoothstep(.50,1.,u)
+	_landing.sample(animation_player,maxf(cursor,0.),u)
 	if u>=1.:
 		_down_time=-1.
+		_landing=null
 		_hit_timer=0.
 		_action_cooldown=maxf(_action_cooldown,.23)
 		animation_player.play()
 		_play_animation("Zombie_Idle")
 		state="idle"
-
-func _brace_rise(u:float)->void:
-	var j:=gait.joints
-	var hip:=skeleton.get_bone_pose(j.Pelvis)
-	var weight:=smoothstep(.06,.32,u)*(1.-smoothstep(.64,.97,u))
-	var lead:=_stumble_first if gait.bad_leg==0. else int(gait.bad_leg<0.)
-	var leg:=gait.legs[lead]
-	hip.origin.x+=leg.s*.07*weight
-	hip.origin.z-=.105*weight
-	skeleton.set_bone_pose(j.Pelvis,hip)
-	# Pull the good boot forward before the trailing knee leaves the ground.
-	var plant:=smoothstep(.21,.49,u)*(1.-smoothstep(.72,.98,u))
-	if plant>0.:
-		var foot:=skeleton.get_bone_global_pose(leg.ankle)
-		var goal:=Transform3D(Basis.IDENTITY,Vector3(.17*leg.s,Gait.ANKLE,-.23))
-		foot=foot.interpolate_with(goal,plant)
-		foot.origin.y+=.10*sin(PI*smoothstep(.21,.49,u))
-		pressure._plants_for_leg(gait,lead,foot,hip)
-	var press:=smoothstep(.01,.19,u)*(1.-smoothstep(.36,.64,u))
-	if press<=0.:return
-	var arm:=gait.legs[1-lead if injury.arms==0 else int(injury.arms==1)]
-	if injury.arms==3:return
-	var ids:=[arm.clavicle,arm.upper,arm.cap,arm.elbow,arm.twist,arm.hand]
-	var source:Array[Quaternion]=[]
-	for id in ids:source.append(skeleton.get_bone_pose_rotation(id))
-	injury._arm(gait,arm,skeleton.get_bone_global_pose(j.Chest).basis,Vector3(.32*arm.s,.07,-.49),false)
-	for i in ids.size():
-		skeleton.set_bone_pose_rotation(ids[i],source[i].slerp(skeleton.get_bone_pose_rotation(ids[i]),press))
 
 func _start_crawl()->void:
 	if _down_time<0.:
@@ -456,6 +628,7 @@ func _start_crawl()->void:
 	# crawl. Do not rewind a grounded victim to standing.
 	var cursor:=animation_player.current_animation_position
 	_down_time=-1.
+	_landing=null
 	capsule.shape=_standing_shape
 	capsule.transform=_standing_pose
 	super._start_crawl()
@@ -609,7 +782,7 @@ func receive_hit(part:String,damage:float,world_point:=Vector3.ZERO,impulse:=Vec
 		var kick:=(impulse*(10. if heavy else 8.)).limit_length(30.)
 		reaction.begin(self,bone,point,kick)
 		if topple and result!=Injury.BUCKLE and not _crawl_transition and _has_standing_legs():
-			_begin_knockdown()
+			_begin_knockdown(impulse)
 		elif may_step and _hit_timer>0. and _current_clip=="Zombie_Hit" and result!=Injury.BUCKLE:
 			_begin_stumble(part,impulse)
 	if result==Injury.BRUISE and missing[part]:
