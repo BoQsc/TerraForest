@@ -68,6 +68,59 @@ func run()->void:
     for kind in ["model","vehicle","tree"]:
         combat.resolve_impact_feedback({"kind":kind,"asset":"wood_door","position":Vector3(base),"normal":Vector3.FORWARD})
     check(combat.holes.holes.size()==count,"doors, vehicles and trees never acquire floating marks")
+    var surfaces:CheckButton=game.session_menu.pages.Player.get_node("ProjectileSurfaces")
+    check(surfaces.button_pressed and combat.projectile_surfaces,"window damage and surface marks start enabled in the Player menu")
+    surfaces.button_pressed=false
+    check(not combat.projectile_surfaces and combat.holes.holes.is_empty(),"Player can disable surface damage and clear old marks")
+    surfaces.button_pressed=true
+    check(combat.projectile_surfaces and combat.holes.holes.is_empty(),"Player can re-enable glass damage without restoring old marks")
+    count=combat.holes.holes.size()
+    var window:Node3D=game.structures.model(preload("res://addons/structures/window_catalog.gd").KEY)
+    var pose:=Transform3D(Basis.IDENTITY,Vector3(base)+Vector3(0,0,4))
+    var id:int=window.insert_instance(game.model_tool.records(pose,window),AABB())
+    check(id>0,"production window inserted above the test ground")
+    window.set_collision_focus(pose.origin)
+    for tick in 12:await physics_frame
+    var eye:=pose*Vector3(.34,1,1)
+    var contact:Dictionary=game.structures.blocks.raycast_scene(eye,eye+Vector3.FORWARD*2,15,[],true)
+    check(contact.get("collider")==window,"production ray resolves the window")
+    if contact.get("collider")==window:
+        var providers:Dictionary=game.persistence.store.providers
+        var section:Dictionary=providers["window_damage_v1"]
+        # A second protected process can replay the previous process's
+        # public section against the same freshly placed native window.
+        for arg:String in OS.get_cmdline_user_args():
+            if not arg.begins_with("--window-section="):continue
+            var data:=Marshalls.base64_to_raw(arg.trim_prefix("--window-section="))
+            var accepted:bool=section.validator.validate_snapshot(data) and section.restore.call(data)
+            check(accepted and combat.glass.stage(id)==2 and window.is_instance_visual_hidden(id),"fresh process restores the broken window from the saved section")
+            var prior_hits:int=combat.hits
+            var restored_contact:Dictionary=combat.impact(contact,Vector3.FORWARD)
+            check(restored_contact.get("open",false) and combat.hits==prior_hits,"restored opening transmits the next shot without another hit")
+            check(section.restore.call(PackedByteArray()) and not window.is_instance_visual_hidden(id),"empty legacy section returns the pane to intact")
+        fx.clear_emitters()
+        fx.set_breakup_enabled(true,false)
+        combat.impact(contact,Vector3.FORWARD)
+        check(combat.glass.stage(id)==1 and fx.last_event.material=="glass" and not fx.last_event.broken,"first contact cracks glass with a compact glass impact")
+        var old_handle:=Capture.spatial_handle(stage,"work/shatter")
+        combat.impact(contact,Vector3.FORWARD)
+        check(combat.glass.stage(id)==2 and fx.last_event.broken and Capture.spatial_handle(stage,"work/shatter")>old_handle,"second contact shatters glass with spatial sound and fragments")
+        check(combat.holes.holes.size()==count,"shattered glass leaves no floating impact")
+        # Replay just this placement in the real save store's provider order.
+        # The previous world has already been unloaded on a cold restore.
+        var saved:PackedByteArray=section.capture.call()
+        print("WINDOW_SECTION ",Marshalls.raw_to_base64(saved))
+        window.remove_instances(PackedInt64Array([id]))
+        section.restore.call(PackedByteArray())
+        var restored:=false
+        for key:String in providers:
+            if key=="structures":
+                var transforms:Array[Transform3D]=[pose]
+                window.upsert_transforms(PackedInt64Array([id]),transforms)
+            elif key=="window_damage_v1":
+                restored=section.restore.call(saved)
+        check(restored and section.public_state and combat.glass.stage(id)==2 and window.is_instance_visual_hidden(id),"world restore order keeps the broken window and its public state")
+    window.remove_instances(PackedInt64Array([id]))
     fx.clear_emitters();fx.set_enabled(false,false)
     var pine_before:=Capture.spatial_handle(stage,"strike/pine")
     combat.resolve_impact_feedback({"kind":"block","material_id":1,"position":Vector3(base),"normal":Vector3.BACK})
@@ -105,6 +158,9 @@ func run()->void:
     check(combat.shots==shots_before,"impact cosmetics do not invent trigger shots")
     for i in 16:combat.resolve_impact_feedback({"kind":"block","material_id":3,"position":Vector3(base),"normal":Vector3.BACK})
     check(fx.pool.size()<=8 and stage.audio._channels.size()==stage.audio.CAP,"rapid hits retain bounded particle and audio pools")
+    # Keep the 32 simultaneous metal hits out of the isolated sound checks.
+    if "--vehicle-fleet" in OS.get_cmdline_user_args():
+        await check_vehicle_marks(Vector3(base)+Vector3(0,0,9))
     combat.clear_transients()
     stage.reset_world()
     check(combat.holes.holes.is_empty() and combat.projectiles.is_empty(),"world reset clears marks and projectiles")
@@ -114,3 +170,43 @@ func run()->void:
     game.shutdown_requested=true;check(await game.terrain.shutdown_after_edits(),"temporary world shuts down safely")
     game.free();await process_frame;await process_frame
     print("FIREARM_IMPACTS checks=",checks," failures=",failures);quit(1 if failures else 0)
+
+func check_vehicle_marks(position:Vector3)->void:
+    var vehicles:Node=game.world_vehicle
+    var pool:Node=game.combat.holes
+    var limit:=Time.get_ticks_msec()+15000
+    while not vehicles.scene_ready() and Time.get_ticks_msec()<limit:await process_frame
+    var id:int=vehicles.fleet.spawn(Transform3D(Basis.IDENTITY,position))
+    var admitted:bool=vehicles.fleet_enabled and id>0 and vehicles.activation.admit(id,true)
+    check(admitted,"fleet admits a vehicle in the temporary world")
+    if not admitted:return
+    var body:RigidBody3D=vehicles.activation.residents[id]
+    body.freeze=true
+    body.set_physics_process(false)
+    for i in 3:await physics_frame
+    pool.clear()
+    var points:Array[Vector3]=[]
+    var space:=body.get_world_3d().direct_space_state
+    var start:=Time.get_ticks_usec()
+    for i in 32:
+        var point:=body.global_transform*Vector3((i%8-3.5)*.11,0,(floori(i/8.)-1.5)*.14)
+        var hit:=space.intersect_ray(PhysicsRayQueryParameters3D.create(point+Vector3.UP*3,point-Vector3.UP*2,4))
+        if hit.get("collider")!=body:continue
+        points.append(body.to_local(hit.position))
+        game.combat.impact(hit,Vector3.DOWN)
+    var setup:=Time.get_ticks_usec()-start
+    var pose:=body.global_transform
+    start=Time.get_ticks_usec()
+    for i in 96:
+        body.global_position=pose.origin+Vector3.RIGHT*sin(.1*i)*.14
+        pool._process(1./60)
+    var elapsed:=Time.get_ticks_usec()-start
+    var marks:Array=pool.holes
+    var follows:=points.size()==32 and marks.size()==32
+    for i in mini(marks.size(),points.size()):
+        follows=follows and marks[i].node.visible and marks[i].node.global_position.distance_to(body.to_global(points[i]))<.005
+    print("FLEET_IMPACTS count=",points.size()," setup_us=",setup," update96_us=",elapsed)
+    check(follows,"32 native chassis hits follow the live fleet body")
+    var parked:bool=vehicles.sync_body(id,body) and vehicles.activation.retire(id)
+    pool._process(1./60)
+    check(parked and follows and marks[0].node.visible and marks[0].node.global_position.distance_to(vehicles.fleet.get_record(id).pose*points[0])<.005,"parking keeps the marks on the same saved vehicle")

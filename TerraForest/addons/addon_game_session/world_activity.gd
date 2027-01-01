@@ -41,12 +41,18 @@ func _boulder_struck(id:int,hit_from:Vector3,damage:int)->void:
 
 func _queue_effect(event:Array)->void:
 	if event[0] in ["shot","impact","zombie"]:
-		_session.get_ref().publish_action_effect(event)
+		# Glass transitions also update the public window snapshot. Keep
+		# distant peers in sync without playing audio outside their radius.
+		if _glass_event(event): _session.get_ref().publish_action_effect(event,false)
+		else: _session.get_ref().publish_action_effect(event)
 		return
 	# Only cosmetic events can be dropped. World changes use the journal.
 	if _effects.size()<16:_effects.append(event)
 
 const ACTION_RADIUS_SQUARED:=96.0*96.0
+static func _glass_event(event:Array)->bool:
+	return event[0]=="impact" and event[1]==0 and event[2]==0 and event[4] is Dictionary and event[4].has("stage")
+
 func action_in_range(principal:int,point:Vector3)->bool:
 	var bridge:RefCounted=_bridge.get_ref()
 	return bridge!=null and bridge.interest_position(principal).distance_squared_to(point)<=ACTION_RADIUS_SQUARED
@@ -56,7 +62,9 @@ func present_action(event:Array)->void:
 	if session==null or not is_instance_valid(game) or event.size()!=5 or not event[0] is String:return
 	if not event[1] is int or not event[2] is int:return
 	if not event[3] is Vector3 or not event[3].is_finite():return
-	if game.camera.global_position.distance_squared_to(event[3])>ACTION_RADIUS_SQUARED:return
+	if game.camera.global_position.distance_squared_to(event[3])>ACTION_RADIUS_SQUARED:
+		if not session._server and _glass_event(event): game.combat.present_session_effect(event,false)
+		return
 	if event[0]=="boulder":
 		if not session._server and event[1]==0 and event[4] is int:
 			game.ground_cover.present_boulder_hit(event[2],event[3],event[4])
@@ -477,11 +485,32 @@ func _announce(row:Dictionary,feet:Vector3)->void:
 	for peer:int in session._peers:
 		if session.connection_principal(peer)>0:session._control(peer,packet)
 func replay(peer:int)->void:
+	if is_instance_valid(game) and "combat" in game and game.combat!=null:
+		var row:Dictionary=_session.get_ref()._peers[peer]
+		row.window_replay={}
+		send_glass(peer,row)
 	var sent:Dictionary={}
 	for row:Dictionary in _rides.values():
 		if sent.has(row.id):continue
 		sent[row.id]=true
 		_session.get_ref()._control(peer,_transition(row,row.start))
+
+# The join checkpoint can be older than the last shot. Send one page at a
+# time on the same ordered lane as live impacts, retrying refused writes.
+func send_glass(peer:int,row:Dictionary)->void:
+	var cursor:Dictionary=row.window_replay
+	var glass:RefCounted=game.combat.glass
+	var bytes:PackedByteArray=cursor.bytes if cursor.has("bytes") else glass.capture_snapshot()
+	var offset:int=cursor.get("offset",0)
+	var end:=mini(offset+glass.PAGE_BYTES,bytes.size())
+	if not _session.get_ref()._control(peer,["window_state",offset,end==bytes.size(),bytes.slice(offset,end)]):return
+	if end==bytes.size():row.erase("window_replay")
+	else:row.window_replay={"bytes":bytes,"offset":end}
+
+func receive_glass(fields:Array)->void:
+	if fields.size()!=4 or not fields[1] is int or not fields[2] is bool or not fields[3] is PackedByteArray:return
+	if is_instance_valid(game) and "combat" in game and game.combat!=null:
+		game.combat.glass.receive_page(fields[1],fields[2],fields[3])
 
 func ride(fields:Array)->void:
 	if fields.size() not in [7,8,9] or not fields[1] is int or not fields[2] is int or not fields[3] is Transform3D or not fields[4] is Vector3 or not fields[5] is int or not fields[6] is String:return
@@ -718,6 +747,7 @@ func depart(id:int)->void:
 	_disembark(id,feet if feet.is_finite() else row.start)
 
 func close()->void:
+	if is_instance_valid(game) and "combat" in game and game.combat!=null:game.combat.glass.cancel_replay()
 	if is_instance_valid(game) and is_instance_valid(game.ground_cover) and game.ground_cover.boulder_struck.is_connected(_boulder_struck):
 		game.ground_cover.boulder_struck.disconnect(_boulder_struck)
 	for id:int in _trips.keys():_cancel_travel(id)

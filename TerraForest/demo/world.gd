@@ -430,6 +430,7 @@ func _ready() -> void:
 		["structure catalog",func():return structures_ready],
 		["water",func():return lakes.prepare()],
 		["structure registration",func():return persistence.register_component("structures",structures.capture_save_snapshot,storage.restore_structures,structures.snapshot_validator(),structures.empty_snapshot(),true)],
+		["window damage",combat.register_window_damage],
 		["water registration",func():return persistence.register_component("volumetric_water",lakes.capture_storage_snapshot,lakes.restore_snapshot,lakes.snapshot_validator(),lakes.empty_snapshot(),true)],
 		["regional archive",func():return persistence.enable_region_structures(true,model_region_paging)],
 		["terrain attachment",func():return persistence.attach(terrain)==OK]]

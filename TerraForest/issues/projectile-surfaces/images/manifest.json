@@ -1,0 +1,20 @@
+{
+  "created": "2027-01-01",
+  "source": "tests/projectile_surfaces.gd, private 1920x1080 viewport, seed 802. Initial captures based on 360deaa5. Frame reuse capture based on 273cc6da.",
+  "location": "TerraForest/reports/checks",
+  "files": [
+    {"path":"20270101T150720628052Z/broken.png","view":"Before, two shots stopped on the intact window","sha256":"f20a563e7b935ff3ed8a869fbae0a646865a6f9ff9bda075c57c089ed16c0595"},
+    {"path":"20270101T153449304910Z/intact.png","view":"Trial before firing","sha256":"c838fff672944dd7b7aee65bf1ec98d9cffc0b1192c96b5aa1f004cc7a1a6065"},
+    {"path":"20270101T153449304910Z/cracked.png","view":"First shot at the right half","sha256":"3fca2e1412f7177fe0602fe00d43fa27eef81b00405fcd0fa4e0b6e7a9478b3f"},
+    {"path":"20270101T153449304910Z/broken.png","view":"Second shot through the glass into concrete","sha256":"e2c34502e0af4509683da01872173024ee5e25d3fb5a516ee3392ec6c72136c4"},
+    {"path":"20270101T153449304910Z/frame.png","view":"Later hits on the intact timber rail and stile","sha256":"c68fd7444119b23a22393d9f795eb7710751cc0e8c31d9807d1e4caf3b9aeef7"},
+    {"path":"20270101T154540434181Z/cracked.png","view":"First shot with the session trial enabled","sha256":"3fca2e1412f7177fe0602fe00d43fa27eef81b00405fcd0fa4e0b6e7a9478b3f"},
+    {"path":"20270101T154540434181Z/frame.png","view":"Frame hits after toggling the trial with the glass already broken","sha256":"684d82ded515bf000761b522c79bb1ea3c4c3672c3c26fbd25ee2b8ddc6df8e5"},
+    {"path":"20270101T163233377031Z/cracked.png","view":"Shared fan clipped to the glass after the first shot","sha256":"baa9980f4b49a3b5bb20f814cf2ef316f160d209739e5e23a11003e47ec18c39"},
+    {"path":"20270101T163233377031Z/frame.png","view":"Marks on the timber surround and recessed centre rail","sha256":"bd33b4f974e85865ffe5e10b655652d6718c4d96237dc2bb1ff4542d26497a7b"},
+    {"path":"20270101T204803538060Z/intact.png","view":"Intact window in the final shot sequence","sha256":"c838fff672944dd7b7aee65bf1ec98d9cffc0b1192c96b5aa1f004cc7a1a6065"},
+    {"path":"20270101T204803538060Z/cracked.png","view":"First shot stops in the glass","sha256":"baa9980f4b49a3b5bb20f814cf2ef316f160d209739e5e23a11003e47ec18c39"},
+    {"path":"20270101T204803538060Z/broken.png","view":"Second shot crosses the broken window and hits concrete","sha256":"2af2547208493ed6813278e602e4e06ec06e4a0605098a8dfc412137d60bc7e3"},
+    {"path":"20270101T204803538060Z/frame.png","view":"Timber still stops hits and carries the marks","sha256":"bd33b4f974e85865ffe5e10b655652d6718c4d96237dc2bb1ff4542d26497a7b"}
+  ]
+}

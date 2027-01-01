@@ -8,6 +8,8 @@ const WEAPON_ADDON:="res://addons/addon_clyoan_weapons/selection.gd"
 var weapon_addon:RefCounted
 var sever_random:=RandomNumberGenerator.new()
 const Barrel=preload("res://addons/player_runtime/combat_barrel.gd")
+const Ballistics = preload("bullet_path.gd")
+const Glazing = preload("window_damage.gd")
 const Durability=preload("res://addons/player_runtime/durability_catalog.gd")
 const RIFLE:=7
 const AMMO:=221
@@ -25,6 +27,8 @@ var barrels:Node3D
 var effects=preload("res://addons/player_runtime/destruction_effects.gd").new()
 var integrity=preload("res://addons/player_runtime/structural_integrity.gd").new()
 var projectiles:Array[Dictionary]=[]
+var tracer_geometry:BoxMesh
+var tracer_material:StandardMaterial3D
 var detonations:Array[int]=[]
 var craters:=Barrel.CraterQueue.new()
 var fast_chains:=false
@@ -61,11 +65,23 @@ var next_shot:=0.0
 var hits:=0
 var shots:=0
 var holes:Node3D
+var glass := Glazing.new()
+var projectile_surfaces := true
+var surface_assets := {}
+var surface_materials := {}
 var explosions:=0
 var destroyed_blocks:=0
 var ammo_label:Control
 var integrity_toggle:CheckButton
 var restored_support_pending:=true
+func prepare_impacts() -> void:
+	holes=preload("res://addons/player_runtime/bullet_holes.gd").new()
+	add_child(holes)
+	glass.attach(game.structures.model(Glazing.KEY))
+	if projectile_surfaces:glass.prepare_pattern()
+	for key: String in game.structures._models:
+		surface_assets[game.structures._models[key]]=key
+
 func prepare(host:Node)->bool:
 	game=host;state=ClassDB.instantiate("NativeCombatState")
 	if game.temporary_world or ProjectSettings.get_setting("terraforest/offscreen_session",false):
@@ -89,7 +105,7 @@ func prepare(host:Node)->bool:
 	game.lakes.settling_enabled=func()->bool:return blast_water_settling
 	game.lakes.settling_active=func()->bool:return blast_water_settling and active()
 	add_child(effects);effects.blocks=game.structures.blocks;integrity.attach(game,self)
-	holes=preload("res://addons/player_runtime/bullet_holes.gd").new();add_child(holes)
+	prepare_impacts()
 	game.tool_view.human.rifle_reload_finished.connect(finish_reload)
 	shot_random.randomize()
 	var components:Array[Dictionary]=[
@@ -97,6 +113,10 @@ func prepare(host:Node)->bool:
 		{"name":"barrel_craters_v1","capture":craters.capture_snapshot,"restore":craters.restore_snapshot,"validator":craters,"empty":PackedByteArray()}
 	]
 	return game.persistence.register_components(components)
+func register_window_damage()->bool:
+	# SaveStore restores in registration order. Window IDs must already exist
+	# when glazing reconciles its records with the native placement batch.
+	return game.persistence.register_component("window_damage_v1",glass.capture_snapshot,glass.restore_snapshot,glass,PackedByteArray(),true)
 func capture()->PackedByteArray:
 	# A reentrant save must not pair committed damage with the old job cursor.
 	# The persistence coordinator rejects this capture and preserves its checkpoint.
@@ -113,6 +133,13 @@ func add_pistol_controls(menu:CanvasLayer,parent:Node)->void:
 	if weapon_addon:weapon_addon.add_control(menu.pages.get("Addons",parent))
 	pistol_trial.add_controls(menu,parent)
 func add_controls(menu:CanvasLayer,parent:Node)->void:
+	var surfaces := CheckButton.new()
+	surfaces.name="ProjectileSurfaces"
+	surfaces.text="Bullet marks, breakable glass and penetration"
+	surfaces.tooltip_text="For this session, shots can break windows and pass through one thin surface. The host controls damage. Broken windows stay broken."
+	surfaces.button_pressed=projectile_surfaces
+	surfaces.toggled.connect(set_projectile_surfaces)
+	parent.add_child(surfaces)
 	var chains:=CheckButton.new()
 	chains.name="FastBarrelChains"
 	chains.text="Fast barrel chain reactions"
@@ -137,6 +164,13 @@ func add_controls(menu:CanvasLayer,parent:Node)->void:
 	integrity_toggle.tooltip_text="Check nearby blocks after building, mining and explosions. Unsupported blocks fall. Off by default; saved with this world."
 	integrity_toggle.button_pressed=state.integrity_enabled();integrity_toggle.toggled.connect(set_integrity);parent.add_child(integrity_toggle)
 	menu.label(parent,"Firearms: hold left mouse to fire · right mouse aims · R reloads. Craft a PX9 handgun, Carbine or Ranger assault rifle and matching cartridges, or use Dev Bag. Equip a barrel and right-click loaded ground to place it.")
+func set_projectile_surfaces(enabled: bool) -> void:
+	if projectile_surfaces==enabled: return
+	projectile_surfaces=enabled
+	if enabled:glass.prepare_pattern()
+	# A legacy quad left on the glass would float after the sheet breaks.
+	if holes!=null: holes.clear()
+
 func load_chain_setting()->void:
 	var config:=ConfigFile.new()
 	if not chain_settings_path.is_empty():config.load(chain_settings_path)
@@ -300,7 +334,7 @@ func launch_shared(context:RefCounted,owner:RefCounted,principal:int,aiming:bool
 	game.zombies.hear_noise(context.origin,64);_shot_sound(context.origin,item,context.body==game.player)
 	session_effect.call(["shot",principal,item,context.origin,direction])
 	return true
-func present_session_effect(event:Array)->void:
+func present_session_effect(event:Array,nearby:bool=true)->void:
 	var point:Vector3=event[3]
 	match event[0]:
 		"shot":
@@ -311,10 +345,11 @@ func present_session_effect(event:Array)->void:
 			if not event[4] is Dictionary:return
 			var data:Dictionary=event[4]
 			if data.get("kind") not in ["block","terrain","model","vehicle","tree","surface"]:return
-			if data.get("material") not in ["brick","wood","concrete","metal","stone","soil","sand","snow","asphalt","iron","copper","foliage","flesh"]:return
+			if data.get("material") not in ["brick","wood","concrete","metal","stone","soil","sand","snow","asphalt","iron","copper","foliage","flesh","glass"]:return
 			if not data.get("normal") is Vector3 or not data.normal.is_finite() or data.normal.length_squared()<.01:return
 			if not data.get("mark") is bool:return
-			_present_impact({"kind":data.kind,"position":point,"normal":data.normal},data.material,data.mark)
+			var target := Ballistics.receive(game,glass,data,point)
+			if nearby and not target.is_empty(): _present_impact(target,data.material,data.mark)
 		"zombie":
 			# Preserve the confirmed effect type, using this viewer's setting.
 			var pistol:bool=event[2]==9
@@ -359,8 +394,22 @@ func cancel_reload(interrupted:bool=true)->void:
 	if game!=null:weapon_view().cancel_rifle_reload()
 func launch(origin:Vector3,direction:Vector3,weapon:int=RIFLE)->bool:
 	if weapon not in WEAPONS or not origin.is_finite() or not direction.is_finite() or direction.length_squared()<.9 or projectiles.size()>=PROJECTILE_LIMIT:return false
-	var tracer:=MeshInstance3D.new();var mesh:=BoxMesh.new();mesh.size=Vector3(.018,.018,.6);tracer.mesh=mesh
-	var material:=StandardMaterial3D.new();material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;material.albedo_color=Color(1,.83,.3);tracer.material_override=material;tracer.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var tracer:=MeshInstance3D.new()
+	if not projectile_surfaces or tracer_geometry==null:
+		var mesh:=BoxMesh.new()
+		mesh.size=Vector3(.018,.018,.6)
+		var material:=StandardMaterial3D.new()
+		material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color=Color(1,.83,.3)
+		if projectile_surfaces:
+			tracer_geometry=mesh
+			tracer_material=material
+		tracer.mesh=mesh
+		tracer.material_override=material
+	else:
+		tracer.mesh=tracer_geometry
+		tracer.material_override=tracer_material
+	tracer.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(tracer);tracer.global_position=origin
 	# Capture the shot's payload: equipping another weapon cannot change a bullet in flight.
 	projectiles.append({"weapon":weapon,"position":origin,"velocity":direction.normalized()*float(WEAPONS[weapon].speed),"damage":int(WEAPONS[weapon].damage),"block_damage":int(WEAPONS[weapon].block_damage),"age":0.0,"view":tracer,"epoch":game.terrain.epoch})
@@ -371,8 +420,15 @@ func step_projectiles(delta:float)->void:
 		bullet.age+=delta;var end:Vector3=start+bullet.velocity*delta;bullet.velocity.y-=9.8*delta
 		var bounds:=AABB(start.min(end)-Vector3.ONE*.1,(start-end).abs()+Vector3.ONE*.2)
 		var remove:bool=bullet.epoch!=game.terrain.epoch or bullet.age>2 or not game._actor_collision_ready(bounds)
-		if not remove:
-			var omit:Array=[bullet.get("omit",game.player.get_rid())]
+		while not remove:
+			# Consume only the travelled part of the panel, including when
+			# the entry and exit fall on different physics ticks.
+			if bullet.has("panel_exit"):
+				if (end-bullet.panel_exit).dot(bullet.velocity)<0: break
+				start=bullet.panel_exit
+				bullet.erase("panel_exit")
+			if start.distance_squared_to(end)<.000000000001: break
+			var omit:Array=bullet.skip if bullet.has("skip") else [bullet.get("omit",game.player.get_rid())]
 			var solid:Dictionary=game.structures.blocks.raycast_scene(start,end,15,omit,true)
 			var zombie:Dictionary=game.zombies.pick(start,end,omit)
 			if not zombie.is_empty() and (solid.is_empty() or start.distance_squared_to(zombie.position)<=start.distance_squared_to(solid.position)+.001):
@@ -393,37 +449,80 @@ func step_projectiles(delta:float)->void:
 						game.player_hud.show_target_damage("Zombie · "+str(zombie.part).replace("_"," "),maxi(0,ceili(zombie.zombie.health)),int(zombie.zombie.PARTS.torso.health))
 				hits+=1;remove=true
 				game.terrain.changed_since_save=true
-			elif not solid.is_empty():impact(solid,bullet.velocity.normalized(),bullet.damage,bullet.block_damage);remove=true
+			elif solid.is_empty(): break
+			else:
+				var direction := start.direction_to(end)
+				var target := impact(solid,direction,bullet.damage,bullet.block_damage)
+				if not target.has("open") and (not projectile_surfaces or not Ballistics.cross_surface(game,bullet,target,direction)):
+					remove=true
+				elif not bullet.has("panel_exit"):
+					# Ignore only the pierced placement, never the whole batch.
+					if omit.size()>Ballistics.MAX_SKIPS or not solid.has("rid"):
+						remove=true
+					else:
+						omit.append(solid.rid)
+						bullet.skip=omit
+						start=solid.position
 		if remove:bullet.view.queue_free();projectiles.remove_at(index);continue
 		bullet.position=end;bullet.view.global_position=end
-		bullet.view.look_at(end+bullet.velocity.normalized())
-func impact(hit:Dictionary,direction:Vector3,damage:int=35,block_damage:int=18)->void:
+		var forward: Vector3=bullet.velocity.normalized()
+		bullet.view.look_at(end+forward,Vector3.FORWARD if absf(forward.y)>.99 else Vector3.UP)
+func impact(hit:Dictionary,direction:Vector3,damage:int=35,block_damage:int=18)->Dictionary:
+	var target: Dictionary={}
+	if hit.has("position"):
+		target=firearm_target(hit,direction)
+		if target.get("asset")==Glazing.KEY and glass.contact(target,direction,projectile_surfaces):
+			if target.has("open"): return target
+			game.terrain.changed_since_save=true
+		resolve_impact_feedback(target)
 	hits+=1
-	if hit.has("position"):resolve_impact_feedback(firearm_target(hit,direction))
 	if hit.get("collider")==barrels:
-		damage_barrel(barrels.placement_for_body(hit.rid),damage);return
+		damage_barrel(barrels.placement_for_body(hit.rid),damage)
 	if hit.get("collider")==game.structures.blocks and hit.has("cell"):
 		var cell:Vector3i=hit.cell;damage_block(cell,game.structures.blocks.get_cell(cell),block_damage,hit.position-direction,3)
+	return target
 func firearm_target(hit:Dictionary,direction:Vector3)->Dictionary:
 	var target:Dictionary={"kind":"surface","position":hit.position,"normal":hit.get("normal",-direction)}
 	var collider=hit.get("collider")
 	if is_instance_valid(collider) and collider.has_meta("impact_material"):target.impact_material=collider.get_meta("impact_material")
-	if collider==barrels:target.kind="vehicle";return target
-	if collider!=null:
-		var vehicles:Node=game.world_vehicle
-		if collider==vehicles.car:target.kind="vehicle";return target
-		if vehicles.fleet_enabled:
-			for id:int in vehicles.activation.residents:
-				if collider==vehicles.activation.residents[id]:target.kind="vehicle";return target
-			if hit.has("rid") and vehicles.activation.parked_identity(collider,hit.rid)>0:target.kind="vehicle";return target
-
+	if not projectile_surfaces and collider!=null and collider==barrels:
+		target.kind="vehicle"
+		return target
 	if collider==game.structures.blocks and hit.has("cell"):
-		target.kind="block";target.material_id=game.structures.blocks.decode_block(game.structures.blocks.get_cell(hit.cell)).get("material",0);return target
-	if collider!=null and collider==game.vegetation.trunk_collision:target.kind="tree";return target
-	for asset:String in game.structures._models:
-		if collider==game.structures._models[asset]:
-			target.kind="model";target.asset=asset;target.material=Durability.model_profile(asset,game.structures.object_definitions).material;return target
-	if collider==null or (collider is Node and game.terrain.is_ancestor_of(collider)):target.kind="terrain"
+		var blocks: Node3D=game.structures.blocks
+		var block: Dictionary=blocks.decode_block(hit.word if hit.has("word") else blocks.get_cell(hit.cell))
+		target.kind="block"
+		target.material_id=block.get("material",0)
+		if not projectile_surfaces: return target
+		target.cell=hit.cell
+		target.blocks=blocks
+		if target.material_id==1 and block.shape==Ballistics.PANEL:
+			target.panel_axis=blocks.global_basis*blocks.shape_orientation(block.rotation).y
+		return target
+	if collider==null or (collider is Node and game.terrain.is_ancestor_of(collider)):
+		target.kind="terrain"
+	elif collider==game.vegetation.trunk_collision:
+		target.kind="tree"
+		if projectile_surfaces and hit.has("rid"): Ballistics.bind_model(target,collider,collider.placement_for_body(hit.rid))
+	elif surface_assets.has(collider) or (projectile_surfaces and collider.is_class("NativeStaticBatch")):
+		# Boulders and external scenery own independent native batches.
+		var asset: String=surface_assets[collider] if surface_assets.has(collider) else collider.stats().asset_id
+		target.kind="model"
+		target.asset=asset
+		if not surface_materials.has(asset):
+			surface_materials[asset]="metal" if collider==barrels else Durability.model_profile(asset,game.structures.object_definitions).material
+		target.material=surface_materials[asset]
+		if hit.has("rid") and (projectile_surfaces or (asset==Glazing.KEY and not glass.records.is_empty())):
+			Ballistics.bind_model(target,collider,collider.placement_for_body(hit.rid))
+	else:
+		var vehicles: Node=game.world_vehicle
+		var vehicle_id: int=vehicles.hit_identity(collider,hit.get("rid",RID()))
+		if collider==vehicles.car or vehicle_id>0:
+			target.kind="vehicle"
+			if projectile_surfaces: Ballistics.bind_vehicle(target,vehicles,vehicle_id)
+		elif projectile_surfaces and (collider is StaticBody3D or collider is RigidBody3D):
+			if not collider.has_meta("zombie") and not collider.has_meta("actor"):
+				target.anchor=collider
 	return target
 func resolve_impact_feedback(target:Dictionary)->void:
 	if not target.get("position",Vector3.INF).is_finite() or not target.get("normal",Vector3.ZERO).is_finite() or target.get("normal",Vector3.ZERO).length_squared()<.01:return
@@ -434,24 +533,33 @@ func resolve_impact_feedback(target:Dictionary)->void:
 		"vehicle":material="metal"
 		"model":material="metal" if "metal" in target.get("asset","") else target.get("material","stone")
 		"terrain":material="soil" if target.normal.y>.65 else "stone"
-	if is_instance_valid(game.impact_effects):material=game.impact_effects.material_for(target)
+	if target.has("stage"):material="glass"
+	elif target.get("impact_material")=="flesh":material="flesh"
+	elif target.get("asset")==Barrel.KEY:material="metal"
+	elif is_instance_valid(game.impact_effects):material=game.impact_effects.material_for(target)
 	if material.is_empty():material="stone"
-	var mark:bool=material not in ["flesh","foliage"] and target.get("kind") in ["block","terrain","model"] and not "door" in target.get("asset","")
+	var mark:bool=material not in ["flesh","foliage","glass"] and (target.get("kind") in ["block","terrain"] or target.has("anchor"))
+	if not projectile_surfaces and target.get("kind")=="model" and not target.has("anchor"):
+		mark=material not in ["flesh","foliage","glass"] and not "door" in target.get("asset","")
+		target.static_mark=mark
 	if session_effect.is_valid():
 		if target.get("kind")=="zombie":
 			session_effect.call(["zombie",0,9 if target.get("pistol_splash",false) else 0,target.position,target.normal])
 		else:
 			# Send the resolved surface once. A guest's terrain sample belongs
 			# to its own crosshair and may be nowhere near this contact.
-			session_effect.call(["impact",0,0,target.position,{"kind":target.get("kind","surface"),"normal":target.normal,"material":material,"mark":mark}])
+			session_effect.call(["impact",0,0,target.position,Ballistics.message(target,material,mark)])
 	_present_impact(target,material,mark)
 
 func _present_impact(target:Dictionary,material:String,mark:bool)->void:
-	if is_instance_valid(sound_stage):sound_stage.impact(target.position,material)
+	if is_instance_valid(sound_stage):
+		if target.get("stage")==Glazing.BROKEN and sound_stage.has_method("tool_contact"): sound_stage.tool_contact({"material":"glass"},target.position,false)
+		else: sound_stage.impact(target.position,material)
 	target.resolved_material=material
 	firearm_impact.emit(target)
-	if holes!=null and mark:
-		holes.add(target.position,target.normal,material in ["soil","sand","snow"])
+	if holes!=null and mark and material not in ["flesh","foliage","glass"]:
+		if target.kind in ["block","terrain"] or target.has("anchor") or target.get("static_mark",false):
+			holes.add(target.position,target.normal,material in ["soil","sand","snow"],target)
 func barrel_position(id:int)->Vector3:
 	var pose:PackedFloat32Array=barrels.get_instance(id)
 	return barrels.to_global(Vector3(pose[3],pose[7],pose[11])) if pose.size()==12 else Vector3.INF
@@ -698,9 +806,11 @@ func _physics_process(delta:float)->void:
 	if epoch!=game.terrain.epoch:
 		epoch=game.terrain.epoch;clear_transients();cancel_reload();integrity.reset()
 		craters.restore_snapshot(PackedByteArray())
+		glass.restore_snapshot(PackedByteArray())
 		restored_support_pending=true
 	if pistol_reticle!=null and pistol_reticle.baseline==null and game.help.get_parent()!=null:
 		pistol_reticle.baseline=game.help.get_parent().get_node_or_null("Crosshair")
+	if glass.records.size()>Glazing.VISIBLE_LIMIT: glass.update_focus(game.camera.global_position)
 	if weapon_addon and (game.equipped_tool in weapon_addon.ASSETS or weapon_addon.view):weapon_addon.sync()
 	var human:=weapon_view()
 	var running:=active();effects.step(delta,running)
@@ -721,6 +831,7 @@ func _physics_process(delta:float)->void:
 	_update_label()
 func session_step(delta:float,authority:bool)->void:
 	if game.shutdown_requested or game.loading_active or not game.terrain.world_ready:return
+	if glass.records.size()>Glazing.VISIBLE_LIMIT: glass.update_focus(game.camera.global_position)
 	effects.step(delta,true)
 	if authority:_step_simulation(delta)
 func _step_simulation(delta:float)->void:

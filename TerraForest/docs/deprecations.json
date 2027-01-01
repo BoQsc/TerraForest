@@ -2,6 +2,18 @@
   "schema": 1,
   "entries": [
     {
+      "id": "static-projectile-contacts",
+      "status": "review",
+      "since": "2027-01-01",
+      "title": "Firearm contact and mark placement",
+      "reason": "A world-space quad can float when a vehicle or door moves. The single solid window proxy also stops every shot after the glass should have broken.",
+      "replacement": "The default shot sweep attaches marks to placements and can continue through one thin barrier. Static surfaces retain the original shader. The Player menu keeps the prior behavior available for the session.",
+      "remaining": "Keep the fallback while independent device play, player visual review and a complete Last World round trip remain open. Local ENet return, fresh process restore of the window section and host restart passed separately.",
+      "paths": ["TerraForest/addons/player_runtime/combat_world.gd", "TerraForest/addons/player_runtime/bullet_holes.gd"],
+      "successors": ["TerraForest/addons/player_runtime/bullet_path.gd", "TerraForest/addons/player_runtime/window_damage.gd"],
+      "evidence": ["TerraForest/issues/projectile-surfaces/README.md", "TerraForest/tests/projectile_surfaces.gd"]
+    },
+    {
       "id": "stillwood-pick-recording",
       "status": "retired",
       "since": "2027-01-01",

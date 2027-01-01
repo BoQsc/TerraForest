@@ -1,3 +1,5 @@
+[Projectile impacts and window damage](projectile-surfaces/README.md) covers default bullet marks, breakable glass, limited penetration and multiplayer replay.
+
 [KORVEN wrist and mix](ranged-hand-rig/README.md#korven-wrist-and-mix-1-january-2027) tracks forearm movement and the fixed camera. The [Forest Air mix](ranged-hand-rig/README.md#forest-air) supplies the shooter and nearby players with the same recordings at their respective levels. Hands-on and remote listening reviews remain open.
 
 [Trader and vehicle occupants](trader-presentation/README.md) documents the shared Survivor rollout, camera visibility, measured seat fix and remaining playtest reviews.

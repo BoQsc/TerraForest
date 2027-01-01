@@ -7,7 +7,7 @@ const PARTICLES:=48
 const GROUNDED=preload("res://addons/impact_effects/grounded_style.gd")
 const STYLES=["grounded","baseline"]
 const GROUNDED_COLORS={"soil":Color("817565"),"stone":Color("989a94"),"brick":Color("8c6a58"),"wood":Color("94816a"),"foliage":Color("777d60")}
-const PALETTE={"metal":Color("ffae48"),"soil":Color("705039"),"stone":Color("90918c"),"brick":Color("995744"),"concrete":Color("a7a39a"),"wood":Color("a17b4e"),"asphalt":Color("444746"),"iron":Color("697473"),"copper":Color("946c4b"),"foliage":Color("687c45"),"sand":Color("bea779"),"snow":Color("dbe2e0"),"flesh":Color("921b23")}
+const PALETTE={"glass":Color("b8e4ed"),"metal":Color("ffae48"),"soil":Color("705039"),"stone":Color("90918c"),"brick":Color("995744"),"concrete":Color("a7a39a"),"wood":Color("a17b4e"),"asphalt":Color("444746"),"iron":Color("697473"),"copper":Color("946c4b"),"foliage":Color("687c45"),"sand":Color("bea779"),"snow":Color("dbe2e0"),"flesh":Color("921b23")}
 var game:Node
 var enabled:=true
 var breakup_enabled:=true
@@ -112,7 +112,7 @@ func contact(target:Dictionary)->void:
 func firearm_contact(target:Dictionary)->void:
 	if not enabled or (target.get("kind")=="zombie" and not target.get("blood",true)):return
 	var material:String=target.resolved_material if target.has("resolved_material") else material_for(target)
-	burst(target.position,target.normal,material,false,true,target.get("pistol_splash",false))
+	burst(target.position,target.normal,material,target.get("stage")==2 and breakup_enabled,true,target.get("pistol_splash",false))
 
 func mesh_for(shape:String)->Mesh:
 	if not meshes.has(shape):
@@ -189,6 +189,11 @@ func burst(point:Vector3,normal:Vector3,material:String,broken:=false,firearm:=f
 		if not flesh:
 			process.set_shader_parameter("piece_scale",Vector3(.0015,.0015,.025) if spark else (Vector3(.004,.005,.024) if material=="wood" else Vector3(.015,.012,.014)))
 			if style==0:process.set_shader_parameter("dust_count",0 if spark else 2)
+	if material=="glass":
+		emitter.lifetime=.78 if broken else .32
+		emitter.amount_ratio=(26.0 if broken else 5.0)/PARTICLES
+		process.set_shader_parameter("piece_scale",Vector3(.035,.006,.062) if broken else Vector3(.009,.003,.012))
+		if style==0:process.set_shader_parameter("dust_count",0)
 	if flesh and firearm and pistol_splash:
 		emitter.lifetime=.4;emitter.amount_ratio=12.0/PARTICLES
 	if flesh:process.set_shader_parameter("compact",firearm and not pistol_splash)

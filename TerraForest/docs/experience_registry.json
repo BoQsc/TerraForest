@@ -1,6 +1,18 @@
 {
   "version": 1,
   "areas": {
+    "projectile_surfaces": [
+      "demo/world.gd",
+      "addons/player_runtime/combat_world.gd",
+      "addons/player_runtime/bullet_*.gd",
+      "addons/player_runtime/bullet_mark.gdshader",
+      "addons/player_runtime/window_damage.gd",
+      "addons/impact_effects/impact_effects.gd",
+      "addons/addon_game_session/world_activity.gd",
+      "addons/addon_game_session/session_service.gd",
+      "addons/structures/window_catalog.gd",
+      "tests/projectile_surfaces.gd", "tests/projectile_surface_cost.gd", "tests/projectile_rejoin.gd", "tests/bullet_holes.gd", "tests/firearm_impacts.gd"
+    ],
     "zombie_combat": [
       "addons/characters/runtime/zombie.gd",
       "addons/characters/runtime/zombie_a.gd",
@@ -291,6 +303,40 @@
     ]
   },
   "probes": {
+    "projectile_surfaces": {
+      "mode": "headless",
+      "marker": "PROJECTILE_SURFACES failures=0",
+      "expect": [
+        "PASS surface damage starts enabled without a launch argument",
+        "PASS shattering reuses one visible frame with its full bounds",
+        "PASS standard shots stop at intact glass",
+        "PASS saved opening stays open with trial off",
+        "PASS marks follow the moving door",
+        "PASS boulder outside the building catalog receives an impact",
+        "PASS first shot cracks glass and stops",
+        "PASS second shot breaks glass and reaches cover at reduced damage",
+        "PASS thin timber spends the only penetration",
+        "PASS a reinforced door stops the rifle without consuming the lock",
+        "PASS a plain wooden door transmits one reduced rifle hit",
+        "PASS protected glazing resists damage",
+        "PASS host break replay is idempotent and grants no damage"
+      ]
+    },
+    "projectile_rejoin": {
+      "mode": "headless",
+      "marker": "PROJECTILE_REJOIN failures=0",
+      "expect": [
+        "PASS host breaks the window while the guest is offline",
+        "PASS one-use return reconnects the original principal",
+        "PASS return replaces stale glazing without replaying impact effects",
+        "PASS distant glass updates silently",
+        "PASS replica matches the host and grants no damage",
+        "PASS a live break during a paged replay takes precedence",
+        "PASS the guest cannot clear authoritative window history"
+      ]
+    },
+    "bullet_holes": {"mode": "headless", "marker": "BULLET_HOLES checks=", "expect": ["PASS holes expire after their lifetime"]},
+    "firearm_impacts": {"mode": "headless", "marker": "FIREARM_IMPACTS checks=", "expect": ["PASS impact cosmetics do not invent trigger shots", "PASS world restore order keeps the broken window and its public state", "PASS window damage and surface marks start enabled in the Player menu", "PASS Player can disable surface damage and clear old marks", "PASS Player can re-enable glass damage without restoring old marks"]},
     "zombie_commitment": {
       "mode": "headless",
       "marker": "ZOMBIE_COMMITMENT checks=",
@@ -713,6 +759,30 @@
     }
   },
   "contracts": {
+    "player.projectile_surfaces": {
+      "priority": "P1",
+      "outcome": "Leave temporary marks on solid scenery. Crack then shatter window glass, keep frames solid and limit rounds to one weak barrier with reduced damage.",
+      "areas": ["projectile_surfaces"],
+      "probes": ["projectile_surfaces", "bullet_holes", "firearm_impacts"]
+    },
+    "multiplayer.projectile_surfaces": {
+      "priority": "P1",
+      "outcome": "Only authoritative shots can damage cover. Replaying a confirmed glass transition cannot deal damage or advance the same hit twice. A returning guest recovers missed glazing changes without replaying sounds.",
+      "areas": ["projectile_surfaces"],
+      "probes": ["projectile_surfaces", "projectile_rejoin", "game_session_controls"]
+    },
+    "developer.projectile_surfaces": {
+      "priority": "P1",
+      "outcome": "Moving or removing a placement updates its marks and removing a window clears the glass state without changing the catalog.",
+      "areas": ["projectile_surfaces"],
+      "probes": ["projectile_surfaces"]
+    },
+    "admin.projectile_surfaces": {
+      "priority": "P1",
+      "outcome": "Keep removal-protected window placements intact and reject hits when collision coverage is unavailable.",
+      "areas": ["projectile_surfaces"],
+      "probes": ["projectile_surfaces"]
+    },
     "player.zombie_combat": {
       "priority": "P0",
       "outcome": "Chase visible players, preserve collision and require real contact. React to damage without letting repeated light hits prevent retaliation.",

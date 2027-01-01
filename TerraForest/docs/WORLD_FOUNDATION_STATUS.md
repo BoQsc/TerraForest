@@ -1,3 +1,13 @@
+## Projectile impacts, 1 January 2027
+
+[Projectile surfaces](../issues/projectile-surfaces/README.md) are enabled
+by default. The Player menu retains the session fallback. Native chassis
+marks followed the vehicle into parking, a fresh process restored a broken
+window section and a returning guest recovered missed glass changes. The
+two-client host restart passed 43 checks. All 3,584 enabled shooting
+intervals met the frame reserve. Two-computer play, the complete Last
+World round trip and player visual review remain open.
+
 ## Unified asset publication, 1 January 2027
 
 [Trader and vehicle occupants](../issues/trader-presentation/README.md) follow

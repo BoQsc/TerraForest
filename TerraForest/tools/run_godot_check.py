@@ -2010,6 +2010,7 @@ def main(argv=None, *, runtime=None, distribution=None):
     details["isolated_render"] = args.isolated_render
     options = {}
     if ((args.test == "zombie_pressure" and "--crowd-timeline" in command)
+            or (args.test == "projectile_surface_cost" and "--shot-pairs" in command)
             or args.test == "world_player_actions"
             or ((crouch_study_check(command) or third_actions_check(command)) and "--no-captures" in command)):
         from performance_lab import ClockSamples

@@ -414,7 +414,7 @@ func spawn_notice(id:int,notice:String)->void:
 	if id==principal:_world()._show_lake_notice(notice)
 	elif _leases.has(id) and _leases[id].state=="active":_control(_leases[id].peer,["spawn_notice",notice.left(160)])
 
-func publish_action_effect(event:Array)->void:
+func publish_action_effect(event:Array, nearby_only:bool=true)->void:
 	# One-shot events cannot be replaced by a newer motion snapshot. Only the
 	# server creates them. Actor zero is a world impact, already presented
 	# on the host and needed by every nearby guest including the shooter.
@@ -423,8 +423,10 @@ func publish_action_effect(event:Array)->void:
 	for peer:int in _peers:
 		var id:=connection_principal(peer)
 		if id<=0 or id==event[1]:continue
-		if activity!=null and not activity.action_in_range(id,event[3]):continue
-		_control(peer,["action_fx",event])
+		if nearby_only and activity!=null and not activity.action_in_range(id,event[3]):continue
+		if not _control(peer,["action_fx",event]) and not nearby_only:
+			# Queue pressure can discard a cosmetic burst, never a glass change.
+			_peers[peer].window_replay={}
 
 func _control(peer:int,value:Array)->bool:
 	var adapter:RefCounted=_adapter()
@@ -854,14 +856,19 @@ func _activate_peer(peer:int)->void:
 func _publish_boards()->void:
 	if _peers.is_empty():return
 	var scene:=_world()
-	if scene==null or not "doors" in scene or not scene.doors is Node or not scene.doors.has_method("publish_boards"):return
+	var boards:bool=scene!=null and "doors" in scene and scene.doors is Node and scene.doors.has_method("publish_boards")
 	for peer:int in _peers:
 		var row:Dictionary=_peers[peer]
 		if row.state!="active":continue
+		if row.has("window_replay") and activity!=null:activity.send_glass(peer,row)
+		if not boards:continue
 		if not row.has("boards"):row.boards={}
 		scene.doors.publish_boards(row.boards,func(packet:Array)->bool:return _control(peer,packet))
 
 func _client_control(fields:Array)->void:
+	if fields[0]=="window_state":
+		if mode=="joined" and activity!=null:activity.receive_glass(fields)
+		return
 	if fields[0]=="location_hold":
 		if mode=="joined" and fields.size()==2 and fields[1] is int and fields[1]>view and fields[1]<=0xffffffff:
 			_location_view=maxi(_location_view,fields[1])
