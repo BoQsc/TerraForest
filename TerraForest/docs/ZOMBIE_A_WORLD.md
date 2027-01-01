@@ -1,5 +1,35 @@
 # Zombie A in the world
 
+## Stronger light hits during a swing, 1 January 2027
+
+Zombie A scales light hits to 8 units per unit impulse, up from 7.
+At full extension a strike now retains 64% of the torso reaction and
+57% of the arm response, up from 48% and 39%. The underlying attack
+clock, reach, injury conditions and stagger thresholds are unchanged.
+Severe impacts and disabled limbs can still interrupt an attack.
+
+For the comparison against `28a818f2`, replay both hooks at 60 Hz with
+seed 417. Use distances 0.68, 0.85, 0.96 and 1.02 m, light hits after
+15, 34, 43 and 51 ticks and 11 combinations of body part and angle.
+Across the 352 cases each hook made one contact on tick 50 and ended
+on tick 103. Six ticks after a blow on tick 43, mean torso deflection
+for three chest strikes increased from 5.1 to 7.7 degrees. The matching
+forearm hits moved the striking upper arm by 8.6 instead of 5.1 degrees.
+
+The unmodified 352-hook runs differed by 3.54% during the response and
+3.25% over the full swing. Long batches showed timing drift (7.6% in
+the first comparison, 1.2% with shorter batches). To control for drift,
+alternate the two residents after each individual swing and reverse
+order and positions across passes. Seven warm pairs per case measured
+2,464 swings and 261,184 physics ticks per version. Hit handling plus
+28 active ticks averaged 1.478 vs 1.489 ms per swing. The paired changes
+ranged from -1.16% to +2.20%, within the unchanged spread. Full swing
+times averaged 5.158 vs 5.189 ms. The shorter batches sampled 6.44 vs
+6.55 s of process CPU for 1,408 hooks each and identical 39,944-byte
+tracked growth per batch. The paired process peaked at 162.1 MiB with
+zero net live object growth after warmup. These are simulation timings
+on Godot 4.7.2. No rendering, asset or network changes were required.
+
 ## Directional hit reactions, 1 January 2027
 
 One impact driver reads the real contact point and the incoming direction

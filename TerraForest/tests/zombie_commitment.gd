@@ -223,6 +223,12 @@ func _test_moving_contact(host:Node3D,actor:CharacterBody3D,target:Node3D)->void
 	var point:Vector3=actor.anatomy.sample_bounds("forearm_r",actor.global_transform).get_center()
 	var accepted:bool=host.apply_hit({"zombie":actor,"part":"forearm_r","position":point},1.,Vector3.LEFT,"unarmed")
 	for tick in 6:actor._physics_tick(1./60.)
+	# The hit is six frames old, just before the contact mark. Compare
+	# the applied angles to this same hit's unattenuated response.
+	var elbow:int=actor.gait.joints.Forearm_R
+	var arm:Vector3=actor.reaction._arms.get(elbow,Vector3.ZERO)
+	var full:Vector3=actor.reaction._arm_turns.get(elbow,Vector3.ZERO)
+	check(actor.reaction._pose_turn.length()>.58*actor.reaction._turn.length() and arm.length()>.51*full.length(),"a committed hook retains visible torso and forearm recoil")
 	check(accepted and actor._active_action=="right" and is_equal_approx(actor.reaction.elapsed,.1) and not actor._attack_sent,"a forearm hit blends exactly once per tick through the windup")
 	actor._physics_tick(1./60.)
 	check(actor._attack_sent and target.damage_received>0. and actor._current_clip=="Zombie_Attack_Right","a light hit preserves the hook marker on the blended hand")

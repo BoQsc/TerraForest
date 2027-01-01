@@ -268,7 +268,8 @@ func _tick_attack(delta:float)->void:
 	# mouth so the actual bent pose and the visible strike agree.
 	if reaction.elapsed<Impact.DURATION:
 		var mark:=float(attack_specs[key].contact_time_seconds)
-		var commitment:=1.-smoothstep(.045,.26,absf(_action_time+step-mark))
+		# Keep the torso and striking arm responsive even at full extension.
+		var commitment:=.70*(1.-smoothstep(.045,.26,absf(_action_time+step-mark)))
 		if injury.arms and not _crawling:injury.arms_pose(gait,age+delta,true)
 		reaction.apply(gait,delta,commitment)
 		_strike_pose_applied=true
@@ -337,7 +338,7 @@ func receive_hit(part:String,damage:float,world_point:=Vector3.ZERO,impulse:=Vec
 		# The combat adapter sends a two-unit direction. Convert it to the
 		# yard's impulse scale for pose only. Anatomy and ragdolls keep the
 		# physical impulse, and normal blows never take over locomotion.
-		var kick:=(impulse*(10. if heavy else 7.)).limit_length(30.)
+		var kick:=(impulse*(10. if heavy else 8.)).limit_length(30.)
 		reaction.begin(self,bone,point,kick)
 	if result==Injury.BRUISE and missing[part]:
 		result=injury.limb_result(arm,right,true,grounded)
