@@ -356,8 +356,108 @@
         103,
         1
       ]
+    },
+    {
+      "health": 120,
+      "id": "stair_cladding",
+      "item": 872,
+      "material": "wood",
+      "mount": "floor",
+      "name": "Treads and stringers 3 x 2 m",
+      "recipe": [
+        102,
+        6
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 220,
+      "id": "water_table",
+      "item": 873,
+      "material": "stone",
+      "mount": "wall",
+      "name": "Stone cap and timber sill",
+      "recipe": [
+        201,
+        3,
+        102,
+        1
+      ],
+      "salvage": [
+        201,
+        1
+      ]
+    },
+    {
+      "health": 220,
+      "id": "plinth",
+      "item": 874,
+      "material": "stone",
+      "mount": "wall",
+      "name": "Dressed stone pier",
+      "recipe": [
+        201,
+        5
+      ],
+      "salvage": [
+        201,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "air_grille",
+      "item": 875,
+      "material": "other",
+      "mount": "wall",
+      "name": "Cast iron cellar grille",
+      "recipe": [
+        104,
+        2,
+        201,
+        1
+      ],
+      "salvage": [
+        104,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "porch_column",
+      "item": 876,
+      "material": "wood",
+      "mount": "floor",
+      "name": "Chamfered porch column",
+      "recipe": [
+        102,
+        4
+      ],
+      "salvage": [
+        102,
+        1
+      ]
+    },
+    {
+      "health": 120,
+      "id": "porch_beam",
+      "item": 877,
+      "material": "wood",
+      "mount": "floor",
+      "name": "Porch header beam",
+      "recipe": [
+        102,
+        3
+      ],
+      "salvage": [
+        102,
+        1
+      ]
     }
   ],
   "schema": 1,
-  "version": "1.0.0"
+  "version": "1.1.0"
 }

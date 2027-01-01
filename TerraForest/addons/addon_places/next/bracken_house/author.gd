@@ -9,6 +9,7 @@ const BRICK := 0
 const BOARDS := 3
 const SLATE := 4
 const Joinery = preload("res://addons/addon_places/kits/woodcraft.gd")
+const LIMESTONE := 2
 const ROCK := 8
 const PINE := 9
 const SETTS := 10
@@ -22,7 +23,7 @@ var errors:PackedStringArray = []
 var bounds := AABB()
 
 func put(x:int,y:int,z:int,finish:int,shape:int=1,turn:int=0)->void:
-	var material := 2 if finish in [ROCK,SETTS] else (0 if finish==BRICK else 1)
+	var material := 2 if finish in [LIMESTONE,ROCK,SETTS] else (0 if finish==BRICK else 1)
 	var value:int = blocks.encode_block(shape,turn,material,finish)
 	var p:=Vector3i(x,y,z)
 	if value<=0 or cells.has(p):
@@ -89,7 +90,7 @@ func shell()->void:
 		for x in range(-6,7):
 			for z in range(-14,0):
 				if x in [-6,6] or z in [-14,-1]:
-					var outer:=ROCK if y<2 else BOARDS
+					var outer:=LIMESTONE if y<2 else BOARDS
 					put(x,y,z,outer)
 				elif y in [1,5,9,13] and not (x in [-3,-2] and z>=-9 and z<=-6):
 					put(x,y,z,OAK if y in [1,5] else BOARDS,8)
@@ -152,32 +153,27 @@ func roof()->void:
 				put(x,y,z,BRICK)
 
 func porch()->void:
+	# Two courses under the deck close the apron against the cellar wall.
+	# The upper rear cells stay thin where there is no exposed stone face.
 	for x in range(-5,6):
-		for z in range(4):put(x,1,z,PINE,8)
-		for z in [0,3]:
-			if x in [-5,-2,2,5]:
-				for y in [0,1]:cells.erase(Vector3i(x,y,z));put(x,y,z,ROCK)
-		if x in [-5,-2,2,5]:
-			for y in [2,3]:put(x,y,3,PINE,5)
-		else:
-			# A deep cornice leaves only 1.75 m of clearance above the steps.
-			put(x,3,3,PINE,9,8)
+		for z in range(4):
+			if x in [-5,5] or z==3:
+				for y in range(-1,2):put(x,y,z,LIMESTONE)
+			else:put(x,1,z,BOARDS,8)
 	for x in range(-6,7):
 		for i in [1,2]:
 			put(x,4+(i>>1),3-i,SLATE,19+i%2,3)
 			if i==2:put(x,4,3-i,SLATE,21,3)
-	for x in [-5,5]:
-		for z in [1,2]:put(x,0,z,ROCK,5)
 	for x in range(-1,2):
 		for z in range(6,9):put(x,-1,z,SETTS,8)
-		put(x,0,5,PINE,3,2)
-		put(x,1,4,PINE,3,2)
-		put(x,0,4,ROCK)
+		put(x,0,5,BOARDS,3,2)
+		put(x,1,4,BOARDS,3,2)
+		put(x,0,4,LIMESTONE)
 	for x in [-1,0]:
 		for z in [-18,-17]:put(x,-1,z,SETTS,8)
-		put(x,0,-16,ROCK,3)
-		put(x,1,-15,ROCK,3)
-		put(x,0,-15,ROCK)
+		put(x,0,-16,LIMESTONE,3)
+		put(x,1,-15,LIMESTONE,3)
+		put(x,0,-15,LIMESTONE)
 
 func exterior()->void:
 	# Baked into native model attachments. No script runs during play.
@@ -194,18 +190,24 @@ func exterior()->void:
 		for y in [2.,6.,10.]:
 			wall.storey(7,y,[-4.,0.,4.],false)
 		wall.frame(7,2,12,[5.42,9.42,13.42])
+		wall.foundation(-7,7)
 		wall.run_of("fascia",-7,7,13.715,.814,2.)
 	var front:=Joinery.new(attach,Vector3.ZERO)
 	front.piece("flue",Vector3(3,22,-4))
 	front.piece("flashing",Vector3(3,19,-4))
 	var loft:=Joinery.new(attach,Vector3(6,16,-7.5),PI/2)
 	loft.dormer()
-	for x in [-3.,4.]:front.piece("balustrade",Vector3(x,2,3.5))
-	for x in [-4.5,5.5]:front.piece("balustrade",Vector3(x,2,1.59),Vector3(1.13,1,1),PI/2)
-	for x in [-1.5,2.5]:
-		front.piece("stair_rail",Vector3(x,0,5),Vector3.ONE,PI/2)
-	for x in [-4.5,-1.5,2.5,5.5]:
-		front.piece("knee_brace",Vector3(x,3.03,4.122),Vector3(1,1,1))
+	var porch_front:=Joinery.new(attach,Vector3(.5,0,4))
+	porch_front.raised_porch()
+	for sign_x in [-1.,1.]:
+		var edge:=Joinery.new(attach,Vector3(.5+sign_x*5.5,0,2),PI/2*sign_x)
+		edge.foundation(-2,2)
+	# Return the sill along the exposed metre beside each end of the porch.
+	front.foundation(-6.164,-5.164)
+	front.foundation(6.164,7.164)
+	var rear:=Joinery.new(attach,Vector3(.5,0,-14),PI)
+	rear.foundation(-6.664,-.5)
+	rear.foundation(1.5,6.664)
 	front.run_of("fascia",-6,7,3.947,4.001,2.,1.,.51)
 	front.piece("lantern",Vector3(-.571,3.43,.068))
 	front.piece("lantern",Vector3(1.563,3.43,.068))

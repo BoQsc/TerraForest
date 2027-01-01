@@ -180,7 +180,14 @@
         "body": "res://addons/addon_character_calibration/anatomy/presentation.res"
       },
       "seated": true,
-      "consumers": ["first_person", "third_person", "portrait", "remote", "trader", "occupant"],
+      "consumers": [
+        "first_person",
+        "third_person",
+        "portrait",
+        "remote",
+        "trader",
+        "occupant"
+      ],
       "fallback": "Original only by explicit provider selection. Preserve the local H01 setting.",
       "approved": {
         "source": "aa1b99408b9987e8efe1ff7dc8c86a004b2f7bb024ad51be5ec76d4cbba87b2f",
@@ -225,8 +232,8 @@
         "prefab": "res://addons/addon_places/next/bracken_house/building.tres"
       },
       "approved": {
-        "source": "791c5ad637fee441581d662da8adf436489a78300113067e98de308b84df618b",
-        "prefab": "12eac91539701eddad05afde171260ca6e28295b99ecfbd91f58f796ab816e52"
+        "source": "fcbd65df5f5ec5370b630164ac4e3f7ca3154e1dead58bb03ee678eb79e7e9ae",
+        "prefab": "49bbe369614c0a1c883d7913f9c625751d47ac2c1ff5ce75e068df2942cfeea8"
       }
     },
     "pack.woodcraft": {
@@ -242,6 +249,8 @@
         "atlas": "res://addons/structures/packs/woodcraft/art/smoke.png",
         "prompt": "res://addons/structures/packs/woodcraft/art/SMOKE.md",
         "assembly": "res://addons/addon_places/kits/woodcraft.gd",
+        "stone_source": "res://addons/structures/textures/expansion_v2/soot_stone_trim.trtex",
+        "stone": "res://addons/structures/packs/woodcraft/dressed_stone.res",
         "clapboard_1": "res://addons/structures/packs/woodcraft/models/clapboard_1.tres",
         "clapboard_2": "res://addons/structures/packs/woodcraft/models/clapboard_2.tres",
         "clapboard_4": "res://addons/structures/packs/woodcraft/models/clapboard_4.tres",
@@ -263,16 +272,24 @@
         "lantern": "res://addons/structures/packs/woodcraft/models/lantern.tres",
         "flue": "res://addons/structures/packs/woodcraft/models/flue.tres",
         "dormer": "res://addons/structures/packs/woodcraft/models/dormer.tres",
-        "flashing": "res://addons/structures/packs/woodcraft/models/flashing.tres"
+        "flashing": "res://addons/structures/packs/woodcraft/models/flashing.tres",
+        "stair_cladding": "res://addons/structures/packs/woodcraft/models/stair_cladding.tres",
+        "water_table": "res://addons/structures/packs/woodcraft/models/water_table.tres",
+        "plinth": "res://addons/structures/packs/woodcraft/models/plinth.tres",
+        "air_grille": "res://addons/structures/packs/woodcraft/models/air_grille.tres",
+        "porch_column": "res://addons/structures/packs/woodcraft/models/porch_column.tres",
+        "porch_beam": "res://addons/structures/packs/woodcraft/models/porch_beam.tres"
       },
       "approved": {
-        "source": "0054b1004402f8da170fe6ab30e6ef735d0a66276ff8533f2ff9b17cb24674da",
-        "manifest": "0f10d374f9b276a3513428d7e754121e06fb0073c145d5e1ff0601d13da2f183",
-        "icons": "4fff3cdb2afa4bbc1537e724fdf42b89e41ee355d8518ef05e1b58d81d0a7840",
+        "source": "6bdde01c9373068d56eb55161345615769995bb086ae8affe08ad473e7256f31",
+        "manifest": "2593ba74aa23f237ae70a28c46594a2c88633fdd3f4dee1921a24783ba49911c",
+        "icons": "19a9315054c66ce2a6f3ead86ac41c027060228ba6c60e399158edc40f18b65b",
         "timber": "d2b02792c771764e2fb1b031e86d46fd8bd05a4c06db623115f2cead0262933f",
         "atlas": "1c0f1553aff3a8d816b91fe752a8eaee61f012e46f37cdb5266dedaec41a6d37",
         "prompt": "03d7ad69e10c86ae2c746996132e7ca6952c8a88561945b04bcb270d533f1bfc",
-        "assembly": "edec8b1967cc6e2a2d003094c59be04c278e2747dca1fde53d7b67e45cf529c3",
+        "assembly": "8e2cae8ccc659ec9d582fabacef8c63948954e7d35813371688acb4c8f16768c",
+        "stone_source": "d484949c26319b83179693ee5a42ad858dc888f45701026bbd141aa4cc0c45ec",
+        "stone": "66934a85e0ebb6c0d79102440d426f44f3b5f3dccd11439ec5798d9a697e3c0b",
         "clapboard_1": "a4e1342dae7a38f4d7a0dbd8643ddb4df9cecf7e7a25b6a3c27bb898a45ba01d",
         "clapboard_2": "52edf8c4a83443b36cadff2c75f34b7b128995b0a2d5c497f503018216073fff",
         "clapboard_4": "8af2393c8892442f323e5dfc5d980852bcfedbaae12b1c63b2fc63b8a25e4224",
@@ -294,7 +311,13 @@
         "lantern": "23109a70247293b387ad1da037747661986637fb382da7d8ab10ec6a12f9b00b",
         "flue": "e59ad9ede65485c3d08d9f606d9aa15581bf1ef57d654754c93736e25cfd5b6c",
         "dormer": "be203597cf4951796ca35a59479b63c291e9c0bbe302df62d1e48b7bd4de8810",
-        "flashing": "a9a875f05916b4a68d1da899ce910d373c329054b0f157e7bc72440fd7aea3af"
+        "flashing": "a9a875f05916b4a68d1da899ce910d373c329054b0f157e7bc72440fd7aea3af",
+        "stair_cladding": "098315609b20cd6b6df701b6f1a1430727db1a98c88f1c36d103a3e42727a4ee",
+        "water_table": "775a01b859daaa018d32781014ecfc75a8f46e0e70069df206a02590d9dc692b",
+        "plinth": "7cd547b4dcadc389ac5be5a14c6feb81d7fcc61bf03baf8dc0b3c3e3a4790738",
+        "air_grille": "90aa4061389f19a6391166d92d1d18f514c3a9b0a368ab99984c58222e807d9b",
+        "porch_column": "1ce32bea1a7f89a2737295fe04c6e08ded6e72980535fc173f196d54868fc008",
+        "porch_beam": "6d0a1dae63a004c94a212db8e86bfb19ede65c79cd2b435c10b2d31f91002b8a"
       }
     },
     "audio.survivor_pick": {

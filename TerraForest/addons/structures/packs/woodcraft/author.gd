@@ -14,6 +14,10 @@ const GLOW := 7
 const SHADOW := 8
 const PARCHMENT := 9
 const COAL := 10
+const STONE := 11
+const COUNT := 28
+const TRIM_SOURCE := "res://addons/structures/textures/expansion_v2/soot_stone_trim.trtex"
+const TRIM := DIR+"dressed_stone.res"
 const FACE := Vector3.BACK
 var library := {}
 var rows:Array = []
@@ -21,7 +25,14 @@ var finishes := {}
 var surfaces := {}
 var serial := 0
 
-func palette(sheet:Texture2D)->void:
+func palette(sheet:Texture2D,stone:Texture2D)->void:
+	var trim:=StandardMaterial3D.new()
+	trim.albedo_texture=stone
+	trim.roughness=.91
+	trim.vertex_color_use_as_albedo=true
+	trim.vertex_color_is_srgb=true
+	trim.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	finishes[STONE]=trim
 	var wood:=StandardMaterial3D.new()
 	wood.albedo_texture=sheet
 	wood.vertex_color_use_as_albedo=true
@@ -64,13 +75,18 @@ func quad(a:Vector3,b:Vector3,c:Vector3,d:Vector3,n:Vector3,finish:int,seed_valu
 		width=.236
 		span=clampf(a.distance_to(b)*.36,.16,.97)
 		u=.01+(.98-span)*float(v%19)/19.
+	if finish==STONE:
+		span=a.distance_to(b)*.74
+		width=a.distance_to(d)*.74
+		u=float(v%53)/53.
+		t=float(v%41)/41.
 	if v%3==1:
 		u+=span
 		span=-span
 	var uv:=[Vector2(u,t+width),Vector2(u+span,t+width),Vector2(u+span,t),Vector2(u,t)]
 	var pts:=[a,b,c,d]
 	var color:Color={TIMBER:Color("e9eef0"),OAK:Color("a7acad"),PAINT:Color("d9deda"),
-		SHAKES:Color("f1f0eb"),SHADOW:Color("626669"),PARCHMENT:Color("dbdcd7"),COAL:Color("46494b")}.get(finish,Color.WHITE)
+		STONE:Color("e1e4e6"),SHAKES:Color("f1f0eb"),SHADOW:Color("626669"),PARCHMENT:Color("dbdcd7"),COAL:Color("46494b")}.get(finish,Color.WHITE)
 	var gain:=.915+float(v%13)*.006
 	color=Color(color.r*gain,color.g*gain,color.b*gain)
 	var cross:=(b-a).cross(d-a)
@@ -80,7 +96,7 @@ func quad(a:Vector3,b:Vector3,c:Vector3,d:Vector3,n:Vector3,finish:int,seed_valu
 	for i in ([0,2,1,0,3,2] if cross.dot(normal)>0 else [0,1,2,0,2,3]):
 		st.set_normal(normal)
 		st.set_uv(uv[i])
-		if mat==finishes[TIMBER]:st.set_color(color)
+		if mat==finishes[TIMBER] or finish==STONE:st.set_color(color)
 		st.add_vertex(pts[i])
 
 func stick(p:Vector3,size:Vector3,k:int,turn:=Basis.IDENTITY,edge:=0.)->void:
@@ -394,8 +410,91 @@ func hardware()->void:
 	rows.back().recipe=[103,4]
 	rows.back().salvage=[103,1]
 
-func construct(sheet:Texture2D)->void:
-	palette(sheet)
+# Fit a full flight over native stairs (shape 3, quarter-metre steps).
+# Centre at the top landing edge, feet at y=0. Only the side strings
+# need their own collision. The six native cells support the walker.
+func stair_finish()->void:
+	var cheeks:Array[AABB]=[]
+	for i in 8:
+		var y:=(i+1)*.25
+		var z:=2.-i*.25
+		timber(Vector3(0,y-.136,z+.008),Vector3(3.022,.234,.019),TIMBER,.004)
+		timber(Vector3(0,y-.044,z+.018),Vector3(3.025,.035,.034),SHADOW,.004)
+		timber(Vector3(0,y+.004,z-.128),Vector3(3.046,.009,.246),PARCHMENT,.002)
+		timber(Vector3(0,y-.014,z+.017),Vector3(3.046,.046,.054),PARCHMENT,.009)
+	# A bevelled stringer and a fine dark line under the weathering strip.
+	for s in [-1.,1.]:
+		var x:float=1.573*s
+		var slope:=Basis(Vector3.UP,PI/2)
+		for j in 8:
+			var h:float=(8-j)*.25
+			timber(Vector3(x,h*.5,.125+.25*j),Vector3(.134,h,.25),TIMBER,.002)
+		stick(Vector3(x,1.103,1),Vector3(2.824,.203,.146),OAK,slope*Basis(FACE,PI/4),.007)
+		stick(Vector3(x,1.259,1),Vector3(2.887,.052,.18),PARCHMENT,slope*Basis(FACE,PI/4),.008)
+		for j in 4:
+			cheeks.append(AABB(Vector3(x-.067,0,.5*j+.002),Vector3(.134,2.117-j*.5,.496)))
+	part("stair_cladding",872,"Treads and stringers 3 x 2 m",cheeks,"floor",6)
+
+func masonry(id:String,item:int,title:String,box:AABB,qty:int)->void:
+	part(id,item,title,[box],"wall",qty)
+	rows.back().material="stone"
+	rows.back().health=220
+	rows.back().recipe=[201,qty]
+	rows.back().salvage=[201,1]
+
+func base_trim()->void:
+	# Two-metre cap. A recessed bed joint and overhanging drip protect
+	# the rubble behind it. The upper board is the rim of the deck.
+	timber(Vector3(0,.026,.057),Vector3(2,.05,.106),SHADOW,.004)
+	timber(Vector3(0,.106,.082),Vector3(1.996,.125,.164),STONE,.012)
+	timber(Vector3(0,.179,.062),Vector3(2,.032,.124),COAL,.003)
+	timber(Vector3(0,.248,.055),Vector3(2,.112,.11),OAK,.007)
+	timber(Vector3(0,.302,.073),Vector3(2,.032,.146),TIMBER,.005)
+	masonry("water_table",873,"Stone cap and timber sill",AABB(Vector3(-1,0,.002),Vector3(2,.316,.158)),3)
+	rows.back().recipe=[201,3,102,1]
+	# Square dressed stones under a post. The alternating lengths keep
+	# the joints of the return visible against the coursed wall.
+	timber(Vector3(0,.86,.06),Vector3(.579,1.698,.12),SHADOW)
+	for i in 5:
+		var y:=.239+i*.282
+		timber(Vector3(0,y+.141,.094),Vector3(.609 if i%2 else .674,.274,.182),STONE,.011)
+	timber(Vector3(0,.103,.119),Vector3(.754,.26,.23),STONE,.014)
+	timber(Vector3(0,1.695,.121),Vector3(.719,.135,.241),STONE,.011)
+	timber(Vector3(0,1.817,.134),Vector3(.806,.116,.268),STONE,.012)
+	timber(Vector3(0,1.934,.103),Vector3(.649,.119,.206),TIMBER,.006)
+	masonry("plinth",874,"Dressed stone pier",AABB(Vector3(-.386,.002,.003),Vector3(.772,1.989,.254)),5)
+	# Recess-like cast iron air grille with a projecting stone lintel.
+	timber(Vector3(0,.207,.026),Vector3(.878,.358,.051),COAL,.005)
+	for x in [-.45,.45]:
+		timber(Vector3(x,.214,.054),Vector3(.057,.398,.093),IRON,.007)
+		for y in [.093,.329]:peg(x,y,.103,.036,IRON)
+	for i in 5:
+		stick(Vector3(0,.094+.062*i,.062),Vector3(.85,.026,.071),IRON,Basis(Vector3.RIGHT,.38),.004)
+	for x in [-.215,.0,.215]:timber(Vector3(x,.205,.095),Vector3(.025,.324,.032),IRON,.004)
+	for y in [.039,.39]:timber(Vector3(0,y,.07),Vector3(1.04,.077,.14),STONE,.01)
+	part("air_grille",875,"Cast iron cellar grille",[AABB(Vector3(-.52,0,.002),Vector3(1.04,.43,.134))],"wall")
+	rows.back().material="other"
+	rows.back().recipe=[104,2,201,1]
+	rows.back().salvage=[104,1]
+	# Deck height to underside of the beam is 1.84 m on the stock porch.
+	# Caps and shoe pick up the bearings at the two ends of the run.
+	timber(Vector3(0,.925,0),Vector3(.34,1.81,.34),TIMBER,.021)
+	timber(Vector3(0,.097,0),Vector3(.482,.189,.482),OAK,.014)
+	timber(Vector3(0,.237,0),Vector3(.423,.158,.423),TIMBER,.011)
+	for y in [.047,.297,1.64]:
+		timber(Vector3(0,y,0),Vector3(.448,.062,.448),OAK,.009)
+	timber(Vector3(0,1.746,0),Vector3(.498,.188,.498),OAK,.016)
+	for x in [-.112,.112]:
+		peg(x,.128,.245,.031)
+		peg(x,1.734,.253,.03)
+	part("porch_column",876,"Chamfered porch column",[AABB(Vector3(-.25,0,-.25),Vector3(.5,1.84,.5))],"floor",4)
+	timber(Vector3(0,.085,0),Vector3(3,.154,.436),TIMBER,.009)
+	timber(Vector3(0,.031,0),Vector3(3,.062,.48),OAK,.005)
+	timber(Vector3(0,.149,0),Vector3(3,.05,.996),SHADOW,.004)
+	part("porch_beam",877,"Porch header beam",[AABB(Vector3(-1.5,0,-.246),Vector3(3,.16,.492))],"floor",3)
+
+func construct(sheet:Texture2D,stone:Texture2D)->void:
+	palette(sheet,stone)
 	for height in [1,2,4]:siding(height)
 	for side in [-1,1]:
 		siding(1,side)
@@ -408,4 +507,6 @@ func construct(sheet:Texture2D)->void:
 	hardware()
 	dormer()
 	flashing()
+	stair_finish()
+	base_trim()
 	rows.sort_custom(func(a,b):return a.item<b.item)

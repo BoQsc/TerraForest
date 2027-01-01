@@ -37,16 +37,33 @@ func run()->void:
 		if block.shape==28 and records[j-1]==0 and block.rotation not in [1,9]:
 			fail("Window trim projects across the opening");return
 	if gables!=26:fail("Incomplete timber gables");return
+	var stairs:=0
+	var stonework:=0
+	for j in range(3,records.size(),4):
+		var block:Dictionary=unique[records[j]]
+		var x:int=records[j-3]
+		var y:int=records[j-2]
+		var z:int=records[j-1]
+		if x>=-1 and x<=1 and z in [4,5] and y==5-z:
+			if block.shape!=3 or block.rotation!=2:fail("Lost native stair");return
+			stairs+=1
+		if z==3 and y in [0,1] and x>=-5 and x<=5:
+			if block.shape!=1 or block.appearance!=Draft.LIMESTONE:fail("Broken porch apron");return
+			stonework+=1
+	if stairs!=6 or stonework!=22:fail("Incomplete porch substrate");return
 	var counts:={}
 	for model in models:
 		if model.model.begins_with(Draft.Joinery.PREFIX):
 			var kind:String=model.model.get_slice("/",2)
 			counts[kind]=counts.get(kind,0)+1
-	if counts.size()!=20 or counts.has("shutter_l") or counts.has("shutter_r"):
+	if counts.size()!=26 or counts.has("shutter_l") or counts.has("shutter_r"):
 		fail("Expected the complete shutter-free exterior "+str(counts));return
-	var expected:={"casement":33,"dormer":1,"flashing":1,"ridge":2,"rake_l":14,"rake_r":14,"post":12}
+	var expected:={"casement":33,"dormer":1,"flashing":1,"ridge":2,"rake_l":14,"rake_r":14,"post":12,
+		"stair_cladding":1,"stair_rail":2,"plinth":4,"air_grille":2,"porch_column":4,"porch_beam":3}
 	for kind in expected:
 		if counts.get(kind)!=expected[kind]:fail("Unexpected coverage "+str(counts));return
+	if counts.get("water_table",0)<20:fail("Missing sill returns");return
+	print("PASS complete porch, eight dressed steps and foundation")
 	print("PASS shutter-free timber gables, windows, corners and pitched edges ",counts)
 	print("BRACKEN ",records.size()/4," cells ",unique.size()," styles ",models.size()," attachments")
 	if not "--bake" in args:
@@ -98,7 +115,16 @@ func run()->void:
 			for id in doors.get_ids():
 				var door:PackedFloat32Array=doors.get_instance(id)
 				if door[7]>5:hinges.toggle(doors,id,AABB())
-			if "--details" in args:
+			if "--entrance" in args:
+				if not await photos({"views":[
+					["approach",[10.1,2.85,22.2],[0,9.8,-2],53],
+					["entrance",[3.55,1.58,13.8],[.5,2.22,3.8],42],
+					["treads",[-1.85,1.92,8.35],[.35,1.24,4.95],49],
+					["masonry",[7.4,1.54,8.6],[4.26,1.38,3.85],40],
+					["return",[12.6,1.72,4.8],[6.68,1.5,-1.7],45],
+					["porch",[2.7,1.9,10],[.5,3.8,1.5],58]
+				]},models):return
+			elif "--details" in args:
 				if not await photos({"views":[
 					["storeys",[6.8,9.3,15.7],[.5,10.7,0],34],
 					["shutters",[5.55,11.38,4.55],[4,12.02,0],38],
@@ -156,6 +182,11 @@ func tour()->bool:
 	var trip:Dictionary=await Review.walk(self,player,motor,Transform3D.IDENTITY,stops)
 	if not trip.ok:fail("Stop "+str(trip.route.size())+" "+trip.reason);return false
 	print("WALK stops=",trip.route.size()," ticks=",trip.ticks," movement_us=",trip.motion_us)
+	# Exercise both sides of the actual stair beside the new stringers.
+	var path:Array[Vector3]=[Vector3(-.44,0,6.8),Vector3(-.44,2,3.35),Vector3(1.44,2,3.35),Vector3(1.44,0,6.8)]
+	var entry:Dictionary=await Review.walk(self,player,motor,Transform3D.IDENTITY,path)
+	if not entry.ok:fail("Porch "+entry.reason);return false
+	print("ENTRANCE stops=",entry.route.size()," ticks=",entry.ticks," movement_us=",entry.motion_us)
 	return true
 
 func scenery()->void:

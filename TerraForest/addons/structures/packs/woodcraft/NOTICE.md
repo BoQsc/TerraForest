@@ -15,7 +15,13 @@ remain as authoring references, SHA-256
 `3ae68e59bf251bdf0d59e2c2c23cdda398b97b469a936464ff5b1c7c420a524a`.
 The same tool and terms apply to both. The compiler only loads Smoke.
 
-The pack compiler builds one shared mipmapped texture, uses procedural
+The raised porch uses the existing TerraForest [soot-aged stone](../../textures/expansion_v2/soot_stone_trim.trtex)
+under its [CC0 dedication](../../textures/expansion_v2/ASSET_LICENSE.md).
+The compiler loads it unchanged, adds mipmaps and publishes the shared
+`dressed_stone.res` for the cap, piers and grilles. The underlying block
+faces use the existing coursed limestone from the same material set.
+
+The pack compiler shares Smoke across the timber pieces, uses procedural
 surface parameters for hardware, glass and lamp panes, and renders the
 inventory grid from those same meshes. The Bracken House concept informed
 the proportions only.
@@ -24,7 +30,7 @@ the proportions only.
 
 The stable asset key is `pack.woodcraft`. The specialist builder is
 [author.gd](author.gd) with [the pack compiler](../../../../tests/woodcraft.gd).
-Runtime files are the manifest, icon grid, `woodcraft.res` and 22 meshes
+Runtime files are the manifest, icon grid, `woodcraft.res`, `dressed_stone.res` and 28 meshes
 under `models/`. The Places [assembly helper](../../../addon_places/kits/woodcraft.gd)
 emits the same registered attachments as the stock construction system.
 There is no scene script or custom save format. Discovery uses the existing
@@ -45,7 +51,7 @@ py -3 -B tools/run_godot_check.py object_pack_registry --headless --require "OBJ
 py -3 -B tools/run_godot_check.py object_pack_storage --headless --require "OBJECT_PACK_STORAGE checks="
 ```
 
-Preserve item IDs 850–871 and model keys `packs/woodcraft/<part>/v1`.
+Preserve item IDs 850–877 and model keys `packs/woodcraft/<part>/v1`.
 No global block finish or shape is renumbered. A Place that uses a missing
 pack needs that dependency restored before editing. There is no substitute
 mesh, hand role, alternate stock item or second set of block textures.

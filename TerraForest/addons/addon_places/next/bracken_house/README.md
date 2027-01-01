@@ -31,7 +31,7 @@ Food, the cellar tool and the first fire remain gameplay work.
 ## Woodcraft exterior
 
 Bracken House is the first example of the [Woodcraft kit](../../kits/README.md#woodcraft-expansion).
-Bracken uses 20 of the 22 construction parts in the separate
+Bracken uses 26 of the 28 construction parts in the separate
 [pack](../../../structures/packs/woodcraft/NOTICE.md). The structural floors,
 stairs, walls, gables and main roof stay on the existing block grid.
 The dormer opens through the roof. The 32 main wall and gable windows
@@ -41,8 +41,15 @@ retain the original small window.
 The Smoke revision uses finely planed, grey-brown horizontal siding,
 continuous corner boards and shallow floor trim. Keep the house free
 of shutters, including the loft and rear wall. The two optional shutter
-models remain available for other buildings. All Woodcraft parts share
-the Smoke finish. The existing base block palette is unchanged.
+models remain available for other buildings. The existing base block
+palette is unchanged.
+
+The [raised porch](../../kits/README.md#raised-porch-and-stair-finish)
+closes the old gaps below the deck with coursed limestone. The cap runs
+around the foundation, stops on either side of the rear stone flight and
+leaves all four cellar windows intact. The vents are decorative grilles.
+Keep the six native stair blocks beneath the timber treads. The interior
+stairs retain their existing finish.
 
 ### Workshop measurements · 1 January 2027
 
@@ -83,6 +90,32 @@ part identities and published roles. The house probe checks the assembly
 against the Places library and rejects either shutter model. The registry
 and storage probes cover the shared object paths.
 
+### Raised porch review · 1 January 2027
+
+The two entrance captures use the same six Godot cameras, lighting and
+scenery. Compare `20270101T175456039136Z` (Smoke snapshot `0f29d8df`) with
+`20270101T181517944591Z` (raised porch). The earlier cap extended into the
+rear steps. The placement check rejected that layout in `20270101T175654320863Z`.
+The corrected opening fits the actual two-block rear flight.
+
+| Workshop check | Smoke snapshot | Raised porch |
+| --- | ---: | ---: |
+| Structural cells | 2,164 | 2,171 |
+| Registered attachments | 446 | 493 |
+| Restored snapshot in bytes | 44,741 | 47,798 |
+| Placement across four headings (µs) | 9,692 / 9,955 | 10,059 / 8,607 |
+| Original 31 stops (ticks) | 1,231 / 1,231 | 1,231 / 1,231 |
+| Original route (µs) | 153,358 / 131,960 | 123,071 / 153,064 |
+| Peak static memory (bytes) | 172,680,253 | 174,260,361 |
+
+Walk receipts are `20270101T174915406826Z` and `20270101T175017907395Z`
+before, then `20270101T181556233939Z` and `20270101T181639972580Z`.
+After the original walk each revised run climbed on the left, crossed
+the landing and descended on the right in 115 additional ticks. The
+timings vary and the attachment count and memory grew. This workshop
+review does not establish a performance improvement or qualify world
+placement.
+
 ## Reproduce the draft
 
 From TerraForest, use the protected runner. Build the [pack](../../../structures/packs/woodcraft/NOTICE.md)
@@ -97,6 +130,7 @@ py -3 -B tools/run_godot_check.py bracken_house --headless --require "BRACKEN PA
 py -3 -B tools/run_godot_check.py places_library --headless --require "PLACES PASS"
 py -3 -B tools/run_godot_check.py bracken_house --isolated-render --require "BRACKEN PASS" -- --views
 py -3 -B tools/run_godot_check.py bracken_house --isolated-render --require "BRACKEN PASS" -- --views --details
+py -3 -B tools/run_godot_check.py bracken_house --isolated-render --require "BRACKEN PASS" -- --views --entrance
 ```
 
 The check compares the catalogue copy with the recipe, places it at four

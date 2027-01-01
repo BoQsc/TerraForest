@@ -94,3 +94,37 @@ func gable(y:float,run:int,window_width:=3.,shutters:=true)->void:
 		for s in [-1,1]:
 			piece("rake_l" if s<0 else "rake_r",Vector3(j*s,y+run+1-j,0))
 	piece("ridge",Vector3(0,y+run+1,0))
+
+# +Z points away from the building. Attach to the base of the
+# foundation. Leave clear spans for cellar windows and adjoining stairs.
+func foundation(a:float,b:float,top:=2.,grilles:Array=[])->void:
+	run_of("water_table",a,b,top-.318,0.,2.)
+	for x:float in grilles:
+		piece("air_grille",Vector3(x,top-.973,0))
+
+# Two metres rise over two metres run. Place the native stair cells first.
+# The two strings need clear side strips. Width is the *clear* stair width.
+func stair_dress(width:=3.)->void:
+	piece("stair_cladding",Vector3.ZERO,Vector3(width/3.,1,1))
+	for sign_x in [-1.,1.]:
+		var x:float=sign_x*(width*.55+.136)
+		piece("stair_rail",Vector3(x,0,1.187),Vector3(.932,1,1),PI/2)
+
+# Straight, symmetric raised porch, with a central three-metre stair.
+# Each side bay has its own bearing, vent, sill, guard and header.
+func raised_porch(bay:=3.,depth:=4.)->void:
+	var outer:=2.+bay
+	for sign_x in [-1.,1.]:
+		var x:float=sign_x*(2.+bay*.5)
+		foundation(x-bay*.5+.39,x+bay*.5-.39,2.,[x])
+		for pos:float in [sign_x*2.,sign_x*outer]:
+			piece("plinth",Vector3(pos,0,0),Vector3(.90 if absf(pos)==2. else 1.,1,1))
+			piece("porch_column",Vector3(pos,2,-.5))
+			piece("knee_brace",Vector3(pos,3.03,-.131))
+		piece("balustrade",Vector3(x,2,-.5),Vector3((bay-.5)/2.47,1,1))
+		piece("balustrade",Vector3(sign_x*outer,2,-(depth+.63)*.5),Vector3((depth-.87)/2.47,1,1),PI/2)
+		piece("porch_beam",Vector3(x+sign_x*.25,3.84,-.5),Vector3((bay+.5)/3.,1,1))
+		var end:float=sign_x*(outer+.527)
+		foundation(end-.136,end+.136)
+	piece("porch_beam",Vector3(0,3.84,-.5),Vector3(4./3.,1,1))
+	stair_dress()

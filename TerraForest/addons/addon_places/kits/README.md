@@ -157,18 +157,47 @@ free for the sloped trim and the ridge. Keep solid wall infills under it.
   chimney, centre `flashing` where the roof plane crosses its axis. It
   falls along +X. Rotate the whole assembly for the opposite slope.
 
-The pack adds objects 850–871. Its atlas is shared by the models. The
+The pack adds objects 850–877. Timber and masonry each share an atlas. The
 existing block palette remains available. The dormer and flue flashing
 are sized for a 45-degree pitch. Use the shallow slate course only for
 1:2 roofs.
 
-Check the reverse face too. Bracken House's first pass shows parquet on
-the ceiling below a finished floor and vertical plank lines across stair
-risers. A shared solution needs independent finishes for the walking
-surface, exposed edge and underside, with grain aligned to each part.
-Try a separate ceiling lining using the existing thin panels where there
-is room. Check headroom before adopting it. A more general change to
-block surface assignment needs its own compatibility review.
+### Raised porch and stair finish
+
+Keep +Z facing the garden. Place the porch origin on the ground, at the
+centre of the outer face of the deck. For an 11 m wide by 4 m deep deck,
+place the masonry behind this line and bring the landing to Y = 2.
+Keep the cellar window openings clear when closing the sides.
+
+```gdscript
+var porch := Joinery.new(attach, Vector3(.5, 0, 4))
+porch.raised_porch(3., 4.)
+var side := Joinery.new(attach, Vector3(7, 0, -7), PI/2)
+side.foundation(-7, 7)
+```
+
+* `foundation(a, b, top, grilles)` divides a clear wall span into stone
+  caps up to 2 m wide. The lip projects 164 mm. The timber sill finishes
+  at `top`. Optional grille centres use local X. Each grille needs 1.04 m
+  of solid wall. These are decorative, with no passage through the wall.
+* `raised_porch(bay, depth)` adds two side bays, four piers and columns,
+  guards, headers, grilles, braces and one central stair finish. The stock
+  example uses 3 m bays. Leave the space above the landing free up to
+  Y = 4 for the posts and beam. Keep the deck and roof on the block grid.
+* To dress just the steps, call `stair_dress(3.)` at the same origin.
+  First place three adjacent native stairs (shape 3, rotation 2 for +Z)
+  at ground level from Z = 1 to 2 and three more a metre higher from
+  Z = 0 to 1. Fill under the upper row. Keep 0.5 m clear on each side.
+  The stringers and rails have their own collision. The timber finish
+  follows the native eight quarter-metre treads. It is not a walkable
+  flight by itself. Retain the supporting blocks when placing it.
+* The Woodcraft test checks the registered parts. Run the Bracken House
+  walk to check the centre and sides, then capture `--views --entrance`
+  through the protected studio to inspect the grain, foot and sill.
+
+The stair finish applies to external straight flights. The interior still
+shows the native material on the reverse of a floor or stair. A general
+change to block surface assignment needs its own compatibility review.
 
 Prototype one wall bay with a return corner, one window and a complete
 roof edge. Check a long run for repeated stains and broken grain, then

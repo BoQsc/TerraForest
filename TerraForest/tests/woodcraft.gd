@@ -4,6 +4,7 @@ extends SceneTree
 const Kit=preload("res://addons/structures/packs/woodcraft/author.gd")
 const Packs=preload("res://addons/structures/pack_registry.gd")
 const DIR=Kit.DIR
+const ROWS:=int((Kit.COUNT+4)/5)
 const STOCK="res://addons/structures/packs/woodcraft/woodcraft.res"
 
 func _initialize()->void:call_deferred("run")
@@ -14,7 +15,7 @@ func reject(reason:String)->void:
 
 func icons(kit:RefCounted)->bool:
 	var vp:=SubViewport.new()
-	vp.size=Vector2i(1280,1280)
+	vp.size=Vector2i(1280,256*ROWS)
 	vp.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	vp.transparent_bg=true
 	vp.msaa_3d=Viewport.MSAA_4X
@@ -22,7 +23,7 @@ func icons(kit:RefCounted)->bool:
 	root.add_child(vp)
 	var eye:=Camera3D.new()
 	eye.projection=Camera3D.PROJECTION_ORTHOGONAL
-	eye.size=10
+	eye.size=2*ROWS
 	eye.position=Vector3(0,0,12)
 	eye.current=true
 	vp.add_child(eye)
@@ -43,7 +44,7 @@ func icons(kit:RefCounted)->bool:
 		var bounds:AABB=Transform3D(tilt,Vector3.ZERO)*piece.mesh.get_aabb()
 		var scale_factor:=1.80/maxf(bounds.size.x,bounds.size.y)
 		piece.basis=tilt.scaled(Vector3.ONE*scale_factor)
-		piece.position=Vector3(i%5*2-4,4-int(i/5)*2,0)-bounds.get_center()*scale_factor
+		piece.position=Vector3(i%5*2-4,ROWS-1-int(i/5)*2,0)-bounds.get_center()*scale_factor
 		vp.add_child(piece)
 	for i in 5:await process_frame
 	await RenderingServer.frame_post_draw
@@ -57,8 +58,8 @@ func icons(kit:RefCounted)->bool:
 	return true
 
 func stocked(grid:Image)->bool:
-	if not grid or grid.get_size()!=Vector2i(1280,1280):return false
-	for i in 22:
+	if not grid or grid.get_size()!=Vector2i(1280,256*ROWS):return false
+	for i in Kit.COUNT:
 		var region:=Rect2i((i%5)*256,int(i/5)*256,256,256)
 		var used:=grid.get_region(region).get_used_rect()
 		if used.get_area()<1000 or used.size.x>=256 or used.size.y>=256:
@@ -85,14 +86,22 @@ func run()->void:
 		var sheet:=ImageTexture.create_from_image(img)
 		if ResourceSaver.save(sheet,STOCK,ResourceSaver.FLAG_COMPRESS)!=OK:
 			reject("Texture publication");return
+		var rock:=Image.new()
+		if rock.load_png_from_buffer(FileAccess.get_file_as_bytes(Kit.TRIM_SOURCE))!=OK:
+			reject("Missing dressed stone source");return
+		rock.generate_mipmaps()
+		if ResourceSaver.save(ImageTexture.create_from_image(rock),Kit.TRIM,ResourceSaver.FLAG_COMPRESS)!=OK:
+			reject("Stone publication");return
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR+"models"))
 	if not FileAccess.file_exists(STOCK):reject("Bake the texture");return
 	var stock:=load(STOCK) as Texture2D
 	var kit:=Kit.new()
-	kit.construct(stock)
+	var stone:=load(Kit.TRIM) as Texture2D
+	if not stone:reject("Bake the stone");return
+	kit.construct(stock,stone)
 	var manifest:={"schema":1,"id":Kit.ID,"name":"Woodcraft","name_prefix":"Woodcraft ",
-		"asset_license":"CC0-1.0","code_license":"0BSD","version":"1.0.0","objects":kit.rows}
-	if kit.rows.size()!=22 or kit.library.size()!=22 or not Packs.validate(manifest,"woodcraft").is_empty():
+		"asset_license":"CC0-1.0","code_license":"0BSD","version":"1.1.0","objects":kit.rows}
+	if kit.rows.size()!=Kit.COUNT or kit.library.size()!=Kit.COUNT or not Packs.validate(manifest,"woodcraft").is_empty():
 		reject("Invalid part set or manifest");return
 	var faces:=0
 	var parts:=0
@@ -117,7 +126,7 @@ func run()->void:
 			faces+=int(a[Mesh.ARRAY_INDEX].size()/3)
 			var mat:=copy.surface_get_material(i) as StandardMaterial3D
 			var ref:=mesh.surface_get_material(i) as StandardMaterial3D
-			if not mat or mat.albedo_texture!=ref.albedo_texture or (mat.albedo_texture and mat.albedo_texture.resource_path!=STOCK):
+			if not mat or mat.albedo_texture!=ref.albedo_texture or (mat.albedo_texture and mat.albedo_texture.resource_path not in [STOCK,Kit.TRIM]):
 				reject("Unshared surface "+row.id);return
 	if writing:
 		if not await icons(kit):reject("Icon atlas");return
@@ -138,6 +147,7 @@ func run()->void:
 	if not writing:
 		const Published=preload("res://addons/tf_content/asset_library.gd")
 		if Published.role("pack.woodcraft","manifest")!=DIR+"pack.json":reject("Missing published manifest");return
+		if Published.role("pack.woodcraft","stone")!=Kit.TRIM:reject("Missing published masonry");return
 		for row in kit.rows:
 			if Published.role("pack.woodcraft",row.id)!=DIR+"models/"+row.id+".tres":reject("Missing role "+row.id);return
 	print("WOODCRAFT PASS parts=",kit.rows.size()," triangles=",faces," proxies=",parts," peak=",OS.get_static_memory_peak_usage())
