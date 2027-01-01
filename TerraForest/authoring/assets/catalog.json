@@ -201,6 +201,20 @@
         "gameplay": "7272d16a7c9b3197dcccd97e5d4d28a689155d36acb9d793e58c9b0d1c10b0ac"
       }
     },
+    "place.next.bracken_house": {
+      "title": "Bracken House",
+      "source": "res://addons/addon_places/next/bracken_house/author.gd",
+      "notice": "res://addons/addon_places/next/bracken_house/NOTICE.md",
+      "license": "CC0-1.0",
+      "builder": "published",
+      "roles": {
+        "prefab": "res://addons/addon_places/next/bracken_house/building.tres"
+      },
+      "approved": {
+        "source": "cfc3e5afe8f63b7c850765f297bb5e73f16c5583b6df7930c5de9a31f0df16ae",
+        "prefab": "0fc658fd64b749e5461b542c4c322b741f5e93c9920c11bec2d7a4c09c3b9618"
+      }
+    },
     "audio.survivor_pick": {
       "title": "Survivor pickaxe on granite",
       "source": "res://authoring/stillwood/sources.json",

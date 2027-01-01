@@ -1,0 +1,185 @@
+# SPDX-License-Identifier: 0BSD
+extends "res://tests/places_studio.gd"
+## Private Place review, native movement and standard in-memory storage.
+## At most six JPEGs in the protected runner's normal receipt lifecycle.
+const Draft=preload("res://addons/addon_places/next/bracken_house/author.gd")
+const Library=preload("res://addons/addon_places/library.gd")
+const Review=preload("res://addons/addon_places/tools/site_review.gd")
+var world:Node3D
+
+func run()->void:
+	var args:=OS.get_cmdline_user_args()
+	if not "--temporary" in args:fail("Needs protected runner");return
+	for arg in args:
+		if arg.begins_with("--check-evidence-dir="):output=arg.get_slice("=",1)
+	if output.is_empty():fail("No receipt");return
+	if not ClassDB.class_exists("NativePlayerMovement"):
+		if GDExtensionManager.load_extension("res://addons/player_runtime/player_runtime.gdextension")!=OK:fail("Player");return
+	world=preload("res://addons/structures/structures_world.gd").new()
+	root.add_child(world)
+	if not world.prepare():fail("Blocks");return
+	for kind in ["furniture","ladder","storage","window","door","guardrail","fence"]:
+		if load("res://addons/structures/"+kind+"_catalog.gd").register(world).is_empty():fail(kind);return
+	if Draft.Packs.register(world).is_empty():fail("Packs");return
+	var asset:Resource=Draft.new().build(world.blocks)
+	if not asset:fail("Recipe");return
+	var models:Array=asset.get_model_attachments()
+	var records:PackedInt32Array=asset.get_records()
+	var unique:={}
+	var gables:=0
+	for j in range(3,records.size(),4):
+		if not unique.has(records[j]):unique[records[j]]=world.blocks.decode_block(records[j])
+		var block:Dictionary=unique[records[j]]
+		if block.is_empty():fail("Bad block");return
+		if block.shape in [35,36] and records[j-1] in [-14,-1]:
+			if block.appearance!=Draft.BOARDS:fail("Roof finish on the end wall");return
+			gables+=1
+		if block.shape==28 and records[j-1]==0 and block.rotation not in [1,9]:
+			fail("Window trim projects across the opening");return
+	if gables!=26:fail("Incomplete timber gables");return
+	print("PASS timber gables and aligned front trim")
+	print("BRACKEN ",records.size()/4," cells ",unique.size()," styles ",models.size()," attachments")
+	if not "--bake" in args:
+		var lib:=Library.new()
+		if not lib.prepare(ReviewContext.new()) or not lib.activate():fail("Library");return
+		var copy:=lib.resolve(Draft.ID)
+		if not copy.ok or copy.asset.get_records()!=records or copy.asset.get_model_attachments().size()!=models.size():
+			fail("Rebuild or check library entry");return
+		var saved:Array=copy.asset.get_model_attachments()
+		for i in models.size():
+			if models[i].model!=saved[i].model or not models[i].transform.is_equal_approx(saved[i].transform):
+				fail("Wrong attachment "+str(i));return
+		asset=copy.asset
+		lib.deactivate()
+	world.blocks.set_focus(Vector3(0,6,-6))
+	world.blocks.set_collision_radius(70)
+	var empty:PackedByteArray=world.capture_storage_snapshot()
+	var placer:RefCounted=ClassDB.instantiate("NativePrefabPlacement")
+	for yaw in ([3,2,1,0] if not "--views" in args else [0]):
+		if not world.restore_storage_snapshot(empty):fail("Empty restore");return
+		var timer:=Time.get_ticks_usec()
+		var result:Dictionary=placer.place(world.blocks,asset,Vector3i.ZERO,yaw,world.model_collections(),[])
+		print("PLACE ",yaw," usec=",Time.get_ticks_usec()-timer," ",result.get("reason",result.get("status","")))
+		if not result.ok:
+			var probe:Resource=asset.duplicate()
+			var low:=0
+			var high:=models.size()
+			while high-low>1:
+				var count:=int((low+high)/2)
+				probe.configure_model_attachments(models.slice(0,count))
+				var partial:Dictionary=placer.place(world.blocks,probe,Vector3i.ZERO,yaw,world.model_collections(),[])
+				if partial.ok:
+					low=count
+					if not world.restore_storage_snapshot(empty):fail("Restore");return
+				else:high=count
+			fail("First failing attachment "+str(models[high-1]));return
+	if "--bake" in args:
+		if ResourceSaver.save(asset,Draft.PATH)!=OK:fail("Bake");return
+	else:
+		var snapshot:PackedByteArray=world.capture_storage_snapshot()
+		print("RESTORE bytes=",snapshot.size())
+		if snapshot.is_empty() or not world.restore_storage_snapshot(snapshot):fail("Restore");return
+		world.blocks.flush_bakes()
+		world.set_model_focus(Vector3(0,6,-6))
+		for n in 30:await physics_frame
+		if "--views" in args:
+			var hinges:RefCounted=ClassDB.instantiate("NativeHingedDoors")
+			var doors:Node3D=world.model("architecture/wooden_door/v1")
+			for id in doors.get_ids():
+				var door:PackedFloat32Array=doors.get_instance(id)
+				if door[7]>5:hinges.toggle(doors,id,AABB())
+			if not await photos({"views":[
+				["approach",[10.1,2.85,22.2],[0,9.8,-2],53],
+				["wake",[4.75,7.37,-6.48],[2.22,7.35,-11.2],70],
+				["porch",[2.7,1.9,10],[.5,3.8,1.5],58],
+				["parlour",[-2,3.55,-4.02],[2.8,3.15,-1.7],74],
+				["cellar",[-.32,-.35,-6.2],[-2,-.55,-12.4],64],
+				["attic",[1,15.55,-10.55],[0,15.5,-1],70]
+			]},models):return
+		else:
+			if not await tour():return
+	print("BRACKEN PASS peak_static=",Performance.get_monitor(Performance.MEMORY_STATIC_MAX))
+	quit(0)
+
+func tour()->bool:
+	var door_set:Node3D=world.model("architecture/wooden_door/v1")
+	var hinges:RefCounted=ClassDB.instantiate("NativeHingedDoors")
+	for id in door_set.get_ids():hinges.toggle(door_set,id,AABB())
+	for n in 6:await physics_frame
+	var player:=CharacterBody3D.new()
+	player.collision_mask=7
+	player.collision_layer=8
+	player.floor_snap_length=.35
+	player.floor_max_angle=deg_to_rad(48)
+	player.floor_constant_speed=true
+	player.safe_margin=.004
+	var capsule:=CapsuleShape3D.new()
+	capsule.height=1.8
+	capsule.radius=.34
+	var collider:=CollisionShape3D.new()
+	collider.position.y=.9
+	collider.shape=capsule
+	player.add_child(collider)
+	player.position=Draft.SLEEP+Vector3.UP*.01
+	root.add_child(player)
+	var motor:RefCounted=ClassDB.instantiate("NativePlayerMovement")
+	motor.set_step_radius(.34)
+	var stops:Array[Vector3]=[]
+	for p in [[2,6,-7.5],[-.47,6,-7.5],[-.47,6,-10.5],[-2,6,-10.5],
+			[-2,10,-4.15],[-.48,10,-4.15],[-.48,10,-10.5],[-2,10,-10.5],
+			[-2,14,-4.15],[.5,14,-3],[-2,14,-4.15],[-2,10,-10.5],
+			[-.48,10,-10.5],[-.48,10,-4.15],[-2,10,-4.15],[-2,6,-10.5],
+			[-.48,6,-10.5],[-.48,6,-4.15],[-2,6,-4.15],[-2,2,-10.5],
+			[-.45,2,-10.5],[-.45,2,-4],[-1.56,2,-4],[-1.56,-2,-10.5],
+			[-2,-2,-11.3],[-1.56,-2,-10.5],[-1.56,2,-4],[.5,2,-4],
+			[.5,2,2],[.5,2,3.6],[.5,0,6.8]]:
+		stops.append(Vector3(p[0],p[1],p[2]))
+	var trip:Dictionary=await Review.walk(self,player,motor,Transform3D.IDENTITY,stops)
+	if not trip.ok:fail("Stop "+str(trip.route.size())+" "+trip.reason);return false
+	print("WALK stops=",trip.route.size()," ticks=",trip.ticks," movement_us=",trip.motion_us)
+	return true
+
+func scenery()->void:
+	# Leave the cellar footprint open. The scenery is only a studio backdrop.
+	for node in root.get_children():
+		if node is DirectionalLight3D:
+			node.rotation_degrees=Vector3(-25,58,0)
+			node.light_energy=2.15
+			node.directional_shadow_max_distance=66
+		if node is WorldEnvironment:
+			node.environment.ambient_light_energy=.55
+			node.environment.ambient_light_color=Color("f9e3cb")
+	for side in [-1,1]:
+		surface("grass",Vector3(.5+side*38.5,-.05,-7),Vector2(64,14))
+	surface("grass",Vector3(0,-.05,32),Vector2(144,64))
+	surface("grass",Vector3(0,-.05,-46),Vector2(144,64))
+	surface("gravel",Vector3(.5,-.02,16),Vector2(2.2,20))
+	var src:=preload("res://addons/vegetation/source.gd").new()
+	if not src.open():fail("Trees");return
+	var trees:Mesh=src.mesh([src.material("res://addons/vegetation/bark.gdshader",0),
+		src.material("res://addons/vegetation/surface.gdshader",1)])
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=21073
+	var poses:Array[Transform3D]=[]
+	for i in 550:
+		var x:=rng.randf_range(-43,43)
+		var z:=rng.randf_range(-50,32)
+		if absf(x-.5)<14.5 and z>-23 and z<10:continue
+		if x>0 and x<32 and z>-12 and z<8:continue
+		if z>0 and absf(x-.5)<3:continue
+		if z>0 and absf(x-.46*z)<10 and z<=25:continue
+		var scale:=rng.randf_range(.85,1.66)
+		poses.append(Transform3D(Basis(Vector3.UP,rng.randf_range(-PI,PI)).scaled(Vector3.ONE*scale),Vector3(x,-.1,z)))
+	scatter(trees,poses)
+	for kind in [8,2]:
+		var mesh:Mesh=preload("res://addons/world_ecosystem/woodland_mesh.gd").build(kind,false)
+		mesh.surface_get_material(0).set_shader_parameter("wind_strength",0.)
+		poses.clear()
+		for i in (780 if kind==8 else 4700):
+			var x:=rng.randf_range(-20,21)
+			var z:=rng.randf_range(-20,25)
+			if absf(x-.5)<6.65 and z>-14.1 and z<4:continue
+			if z>0 and absf(x-.5)<(2.8 if z<7 else 1.28):continue
+			var size:=rng.randf_range(.36,1.07)
+			poses.append(Transform3D(Basis(Vector3.UP,rng.randf_range(-PI,PI)).scaled(Vector3.ONE*size),Vector3(x,-.055,z)))
+		scatter(mesh,poses)

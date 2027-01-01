@@ -2,9 +2,9 @@
 
 **Next generation · Starting house proposal · Working name**
 
-Design brief only. There is no catalogue entry, spawn change or approved
-replacement for the current introduction. The name, dimensions, room plan
-and quantities below are suggestions for a first walkthrough.
+The [four-storey workshop draft](README.md) is the current implementation.
+The original brief below describes the earlier two-storey idea and the
+intended first day. The normal introduction remains unchanged.
 
 ## The morning to keep
 

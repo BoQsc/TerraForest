@@ -16,5 +16,12 @@
     "workshop_preview_only":true,
     "source":"addons/addon_places/next/alder_run/building.tres",
     "note":"Enabled on eligible lots in new development worlds. Read-only here until the workshop supports the depot objects."
+  },
+  {
+    "key":"bracken_house",
+    "title":"Bracken House · Forest home",
+    "reader":"prefab",
+    "source":"addons/addon_places/next/bracken_house/building.tres",
+    "note":"Four-storey draft with a cellar. Workshop only. The normal starting house is unchanged."
   }
 ]

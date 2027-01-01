@@ -147,7 +147,11 @@ func exercise(host:RefCounted,session:RefCounted,panel:Control) -> void:
 				var source: Resource = load("res://"+row.source)
 				check(source!=result.asset and source.get_records()==result.asset.get_records() and source.get_model_attachments()==result.asset.get_model_attachments(),"unchanged "+identity)
 	print("PLACES_INDEX rows=",count," resolved=",opened," documents=",documents," us=",Time.get_ticks_usec()-started," peak=",OS.get_static_memory_peak_usage())
-	check(count==records.size() and count==56 and opened==42 and documents==40,"catalogue coverage")
+	check(count==records.size() and count==57 and opened==43 and documents==41,"catalogue coverage")
+	var house:Dictionary=records.get("place.next.bracken_house",{})
+	var published:=preload("res://addons/tf_content/asset_library.gd").role("place.next.bracken_house","prefab")
+	if check(house.get("editable",false) and published=="res://"+house.get("source",""),"published Bracken House has a structural copy"):
+		print("PASS workshop opens the published Bracken House prefab")
 	check(records.has("place.next.alder_run") and not records["place.next.alder_run"].editable,"Alder Run workshop entry is read-only")
 	var local := {"key":"new_place","title":"New place","reader":"prefab","source":"addons/addon_places/next/new_place/building.tres"}
 	check(catalog.valid_row(local,"next") and not catalog.valid_row(local,"original"),"generation-owned source")

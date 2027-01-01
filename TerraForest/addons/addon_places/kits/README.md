@@ -87,6 +87,54 @@ sheet. Each woodland root gets a 3 m vertical search either side of the
 grade. Widen the refresh bounds for these probes. Use the separate
 [grove recipe](../AUTHORING.md#woodland-around-a-place) for mature trees.
 
+## Timber exteriors and roof edges
+
+[Bracken House](../next/bracken_house/author.gd) is a working example for
+the front of a timber building. Use the [shared shape catalogue](../../structures/shape_catalog.gd)
+when planning a house, lodge or shop.
+
+* At the end wall of a steep roof, close the gable with shapes 35 and 36
+  in **the wall finish**. Using slate on these solid pieces exposes a
+  triangle of slate at every step along an otherwise straight wall.
+* For a projecting roof, pair 15 with 16 in the cell below, and 17 with
+  18 at the ridge. Keep both pieces in the same orientation and finish.
+  The thin edge can take a timber finish. That changes the whole final
+  strip of roof. A separate narrow bargeboard would leave the roof top
+  in slate. Check the back of the house too.
+* Run the sill along the wall. For a +Z exterior a shape 28 crown in
+  turn 1 sits against the wall below the window. Turn 9 inverts it above.
+  The corresponding turns on the −Z wall are 3 and 11. Inspect the
+  profile from the side for floating trim and repeated end grain.
+* Judge the silhouette from the approach and the underside from the
+  doorway in raking sunlight. Check the interior for gaps. Keep a view
+  from the same camera when testing another finish.
+
+### Proposed shared parts
+
+These are candidates for the common kit. No new shape, texture or object
+IDs have been assigned.
+
+| Priority | Reusable parts | Surface or construction detail |
+| --- | --- | --- |
+| 1 | Sloping bargeboards for both roof pitches, matching ridge joint, fascia along the lower edge and soffit beneath | Long-grain timber aligned with the slope, cut end grain and shaded joints. Keep the slate or shingles on top. |
+| 2 | Outside corner boards, horizontal siding, slim trim at floor lines | Dark overlapping timber courses at a consistent real scale. Use the same board spacing on the gable. |
+| 3 | Deep window surround, divided sashes and paired shutters as registered objects | Faded green paint, recessed glass, narrow iron strap hinges and sill drip. Model the reveal and hardware. |
+| 4 | Porch braces, sloping handrails, dormer cheeks and chimney flashing | Separate wood shingles, exposed rafter ends and dull folded metal. |
+
+Check the reverse face too. Bracken House's first pass shows parquet on
+the ceiling below a finished floor and vertical plank lines across stair
+risers. A shared solution needs independent finishes for the walking
+surface, exposed edge and underside, with grain aligned to each part.
+Try a separate ceiling lining using the existing thin panels where there
+is room. Check headroom before adopting it. A more general change to
+block surface assignment needs its own compatibility review.
+
+Prototype one wall bay with a return corner, one window and a complete
+roof edge. Check a long run for repeated stains and broken grain, then
+reuse it on a second building before adding more variants. Reserve new
+native shapes for independently placeable, breakable geometry. Detailed
+joinery can use the existing object system.
+
 ## Art source and terms
 
 TerraForest contributors, 30 December 2026. Original code is 0BSD.
