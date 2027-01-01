@@ -113,6 +113,17 @@
       "addons/addon_coop_gameplay/construction_actions.gd",
       "addons/addon_coop_gameplay/world_source.gd"
     ],
+    "render_catalog": [
+      "tools/compile_render_bake.gd",
+      "tools/ensure_render_bake.gd",
+      "tools/staged_runtime.py",
+      "addons/structures/pack_registry.gd",
+      "addons/structures/pack_render_mesh.gd",
+      "addons/structures/render_bake.gd",
+      "addons/structures/packs/*/pack.json",
+      "addons/structures/packs/*/models/*.tres",
+      "addons/structures/packs/*/*.res"
+    ],
     "world_furnishings": [
       "addons/structures/props/*",
       "addons/structures/furniture_catalog.gd",
@@ -466,6 +477,18 @@
       "mode": "headless",
       "marker": "DOOR_REINFORCEMENT_GAMEPLAY checks=",
       "expect": ["PASS E without a pick leaves real entrance blocked", "PASS successful E lockpick removes boards and opens the same native door"]
+    },
+    "render_bake": {
+      "mode": "headless",
+      "marker": "RENDER_BAKE checks=",
+      "expect": [
+        "PASS render bake publishes a verified immutable artifact",
+        "PASS all canonical meshes use the persistent bake",
+        "PASS shared albedo atlases keep exact image data and resource identity",
+        "PASS baked full-detail and LOD surface bytes match the source compiler",
+        "PASS warm catalog admission performs no LOD generation",
+        "PASS corrupt artifact is rejected"
+      ]
     },
     "world_props": {
       "mode": "isolated-render",
@@ -912,6 +935,12 @@
         "door_content",
         "world_props"
       ]
+    },
+    "developer.render_catalog": {
+      "priority": "P0",
+      "outcome": "Prepare the full object catalog for world and multiplayer startup within the existing size cap. Preserve shared textures, geometry, material bindings and cache invalidation.",
+      "areas": ["render_catalog"],
+      "probes": ["render_bake"]
     },
     "developer.furnishings": {
       "priority": "P1",

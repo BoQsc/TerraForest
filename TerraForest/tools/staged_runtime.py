@@ -59,6 +59,9 @@ class Runtime:
         names = inputs()
         if not export and "tests/trader_interaction.gd" in names:
             names.extend(TRADER_FIXTURE)
+        if not export and "tests/render_bake.gd" in names:
+            names.extend(["tools/compile_render_bake.gd", "tools/compile_render_bake.gd.uid",
+                          "addons/structures/derived_render/.gdignore"])
         if not export and "addons/tf_ranger/assets/SUV.scn" in names:
             # The parked mesh check verifies every recipe input in a source
             # project. Mount the indexed builder and both native source hashes.

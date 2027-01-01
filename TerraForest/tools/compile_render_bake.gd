@@ -44,8 +44,9 @@ func begin()->bool:
 	if not acquire():return false
 	if "missing" in state.inputs.values():error="Missing render-bake input";return false
 	for path:String in paths:
-		# Private disk-backed definitions never overwrite unsaved editor resources.
-		var mesh:Mesh=ResourceLoader.load(path,"",ResourceLoader.CACHE_MODE_IGNORE_DEEP)
+		# Load each mesh privately. The dedicated compiler process can reuse
+		# external dependencies so one atlas stays one texture in the saved graph.
+		var mesh:Mesh=ResourceLoader.load(path,"",ResourceLoader.CACHE_MODE_IGNORE)
 		if mesh==null:error="Invalid mesh: "+path;return false
 		sources.append(mesh)
 	data={"schema":Bake.SCHEMA,"paths":paths,"input_key":Bake.key_for(state),"meshes":[],"image_sets":[],"bindings":[]}

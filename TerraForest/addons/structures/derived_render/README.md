@@ -21,3 +21,20 @@ regenerable outputs may retire. An explicit `<artifact>.retain` pin preserves
 rejected diagnostic artifacts until their documented evidence is cold-retained.
 An incomplete compiler lock is retained for inspection; a lock with a recorded
 dead process can be recovered. No world save is stored or retired here.
+
+## Shared external resources
+
+The launcher and editor both run the compiler in a dedicated process.
+It loads private mesh definitions and reuses their external dependencies
+within that process. The self-contained artifact therefore stores a shared
+atlas once. The existing 32 MiB cap and all source checks still apply.
+
+On 2 January 2027 the complete 138-model catalog used 67 ordinary albedo
+references. Loading every dependency privately created 67 textures and
+failed publication in all three cold runs. Sharing reduced that count to
+39. The two cold outputs measured 11,113,249 and 11,113,252 bytes, with
+4.48 and 4.51 seconds from preparation through publication. Peak engine
+static memory fell from 527 to 144 MiB. The compiler runs before gameplay.
+
+Use the protected `render_bake` check to compare the stored geometry, LODs,
+materials and atlas pixels with the source compiler and verify warm reuse.
