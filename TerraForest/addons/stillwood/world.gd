@@ -429,7 +429,10 @@ func flesh_hit(point: Vector3, local: bool) -> void:
 
 func gunshot(point: Vector3, weapon: int, local: bool) -> void:
 	var key := "gun/sidearm" if weapon==9 else ("gun/automatic" if weapon==8 else "gun/rifle")
+	if not audio:return
 	if not local and point.distance_squared_to(audio.listener)>80*80: key = "gun/valley"
+	elif weapon==8 and Stage.Assets.key_for(8)=="weapon.korven" and audio._cues.has("gun/korven"):
+		key="gun/korven"
 	_play(key,point,local)
 
 func explosion(point: Vector3) -> void:

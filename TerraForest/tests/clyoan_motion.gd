@@ -148,6 +148,54 @@ func check_rifle(pair:Node3D,rounds:int)->void:
 		check(rise>1.5 and rise<4. and low>-.03,"bounded sighted climb with no downward bounce")
 		check(settled<.0001,"no second drift after shoulder recovery")
 
+# Compare the slope across the confirmation itself, independent of how many
+# frames the player renders per shot. A position-only carry hid abrupt reversals.
+func shoulder_check(pair:Node3D,parts:RefCounted)->void:
+	var eye:=lab.view.transform
+	var reference:=Vector3.ZERO
+	for hz in [30,60,120]:
+		pair.unmount()
+		pair.mount(parts,false)
+		pair.set_process(false)
+		pair.show()
+		pair._process(.5)
+		pair.rifle_action("HipFire")
+		for i in int(hz/30.):pair._process(1./hz)
+		if hz==30:reference=pair._kick
+		check(pair._kick.distance_to(reference)<.00001,"same stock motion at %d Hz"%hz)
+		var hip:float=pair._shoulder.get_euler().x
+		check(hip>.008 and hip<.019,"small delayed shoulder pulse")
+		pair._process(.1-1./30.-.0002)
+		var left:Vector3=pair._kick
+		pair._process(.0002)
+		var centre:Vector3=pair._kick
+		pair.rifle_action("HipFire")
+		check(pair._kick.distance_to(centre)<.00001,"no position reset")
+		pair._process(.0002)
+		var jerk:float=((pair._kick-centre)-(centre-left)).length()/.0002
+		print("KORVEN_SLOPE hz=",hz," change=",jerk)
+		check(jerk<.09,"velocity carries between rounds")
+		pair._present_shoulder()
+		check(lab.view.transform==eye,"presentation leaves aiming and shot origin unchanged")
+		pair.rifle_aiming=true
+		pair._process(.65)
+		pair.rifle_action("Fire")
+		pair._process(1./30.)
+		check(pair._shoulder.get_euler().x>0. and pair._shoulder.get_euler().x<hip*.75,"steadier aimed pulse")
+		pair._process(.6)
+		check(pair._shoulder==Basis.IDENTITY and sight_error(pair)<.0001,"shoulder settles completely")
+		pair.rifle_action("Fire")
+		pair._process(.033)
+		pair.rifle_action("Reload")
+		check(pair._shoulder==Basis.IDENTITY,"reload stops view response")
+		pair.cancel_rifle_reload()
+		pair._process(.5)
+		pair.rifle_action("HipFire")
+		pair._process(.033)
+		pair.unmount()
+		check(pair._shoulder==Basis.IDENTITY and lab.view.transform==eye,"unmount leaves no residual motion")
+	if failures==0:print("PASS continuous KORVEN impulse and shoulder recovery")
+
 func exercise(id:int)->void:
 	var pair:=Provider.WeaponView.new()
 	pair.current=id
@@ -250,6 +298,7 @@ func exercise(id:int)->void:
 	if id==8:
 		check_rifle(pair,1)
 		check_rifle(pair,10)
+		if not measure:shoulder_check(pair,parts)
 	pair.unmount()
 	pair.free()
 	parts.dispose()

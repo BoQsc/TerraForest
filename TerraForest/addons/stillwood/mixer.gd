@@ -3,6 +3,7 @@ extends Node3D
 ## Stillwood. Put an action in the listener's hands or at its physical source.
 ## Decoding and allocation of players belong to preparation, never to an impact.
 const ROOT := "res://addons/stillwood/"
+const Assets = preload("res://addons/tf_content/asset_library.gd")
 const ROUTES := ["Effects","Weapons","Ambience","Voices","UI"]
 const TRAIL := ["sole/track","sole/track-run"]
 const GRASS := ["sole/needles","sole/needles-run"]
@@ -66,6 +67,16 @@ func prepare() -> bool:
 		built[key] = cue
 	_cues = built
 	bytes = FileAccess.open(ROOT+"library.res",FileAccess.READ).get_length()
+	# Keep the original cue available for the live Clyoan switch. Prepare
+	# all three variants before play and share the existing voice pool.
+	var path:=Assets.role("audio.korven","gameplay")
+	if not path.is_empty():
+		var bank:=load(path) as Resource
+		if bank and bank.has_meta("voices"):
+			var rifle:Dictionary=built["gun/automatic"].duplicate()
+			rifle.choices=bank.get_meta("voices")
+			_cues["gun/korven"]=rifle
+			bytes+=FileAccess.open(path,FileAccess.READ).get_length()
 	random.randomize()
 	for bus: String in ROUTES:
 		if AudioServer.get_bus_index("TerraForest"+bus) >= 0: continue

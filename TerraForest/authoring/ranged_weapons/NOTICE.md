@@ -372,3 +372,19 @@ Earlier Sound WAV files retained for comparison follow.
 * audio/voran.wav · ca4555d0c639818638675887c8f126af6c4f59e4e44864865ed821bfa1724846
 * audio/korven.wav · d942c6a93bf4a380039defec803ca967a2bb706c926dc77291de3d484a9068a6
 * audio/handling.wav · 64e47b8c446cbd13b1d58d4ebba5d33feb25b851de8baca7832131f60556d903
+
+## Timber Heavy
+
+TerraForest contributors with Codex, 2027-01-01. The same CC0-1.0
+dedication, to the extent of the contributors' rights, covers the
+original Sound performances, text prompts, edit `audio/timber_heavy.wav`
+and derived `addons/addon_clyoan_weapons/timber_heavy.res`. No external
+recording, game excerpt or music was used. The field recording descriptions
+in [the source record](audio/timber_sources.json) are prompts.
+
+The maintainer selected C2 from the KORVEN shooting comparison. The
+32 kHz mono edit keeps Timber's forest reflections, layers its pitched
+attack with the short bass impact from Hammer (including Steel's snap),
+and rounds only the highest peaks. Source WAV SHA-256
+`977db8f5d2e53d4343beb1f6724336de523cd5f94e4153ce6af4dbe888d06a63`.
+The specialist bake derives three non-looping voices from this edit.

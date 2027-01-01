@@ -380,6 +380,89 @@ func check_actions(game: Fixture, host: World, actor: Rig) -> void:
 func _initialize() -> void:
 	run.call_deferred()
 
+func check_korven(host:World,m:Mixer)->void:
+	var before:=failures
+	var key:="gun/korven"
+	if not m._cues.has(key):
+		verify(false,"KORVEN gameplay bank loaded")
+		return
+	var asset:=load(AssetLibrary.role("audio.korven","gameplay"))
+	verify(asset.get_meta("source_hash")==AssetLibrary.entries()["audio.korven"].source_hash,"approved Timber Heavy master")
+	var prior:=not AssetLibrary.preferences.disabled.has("clyoan")
+	AssetLibrary.preferences.enable("clyoan",true)
+	var previous:AudioStream
+	var rates:={}
+	m.clear()
+	for i in 30:
+		var count:=m.played
+		host.gunshot(Vector3.ZERO,8,true)
+		var slot:=m._channels[0]
+		var voice:=slot.node.stream as AudioStreamWAV
+		verify(m.played==count+1 and slot.key==key and not slot.pending,"one immediate local rifle report")
+		verify(voice and voice!=previous and voice.format==AudioStreamWAV.FORMAT_QOA and not voice.stereo and voice.loop_mode==0,"distinct bounded KORVEN voices")
+		verify(slot.node.bus==&"TerraForestWeapons" and slot.node.volume_db==-2. and slot.node.pitch_scale==1.,"rifle obeys the weapon bus")
+		rates[voice.mix_rate]=true
+		previous=voice
+		m.stop(slot.handle)
+	verify(rates.size()==3 and rates.has_all([32000,31360,32704]),"all three prepared variations")
+	host.gunshot(Vector3.ONE,8,false)
+	verify(m._channels[Mixer.CLOSE].key==key,"close remote KORVEN is spatial")
+	host.gunshot(Vector3(81,0,0),8,false)
+	verify(m._channels[Mixer.CLOSE+1].key=="gun/valley","distant report stays spatial")
+	AssetLibrary.preferences.enable("clyoan",false)
+	host.gunshot(Vector3.ZERO,8,true)
+	verify(m._channels[0].key=="gun/automatic","Ranger sound on opt-out")
+	AssetLibrary.preferences.enable("clyoan",true)
+	host.gunshot(Vector3.ZERO,8,true)
+	verify(m._channels[1].key==key,"live KORVEN return")
+	host.gunshot(Vector3.ZERO,9,true)
+	host.gunshot(Vector3.ZERO,7,true)
+	verify(m._channels[2].key=="gun/sidearm" and m._channels[3].key=="gun/rifle","pistol and carbine unchanged")
+	m.set_enabled(false)
+	var muted:=m.played
+	host.gunshot(Vector3.ZERO,8,true)
+	verify(m.played==muted,"no report while muted")
+	m.set_enabled(true)
+	AssetLibrary.preferences.enable("clyoan",prior)
+	if failures==before:print("PASS Timber Heavy variants, live fallback and spatial ownership")
+
+func rifle_cost(host:World,m:Mixer)->void:
+	# Dispatch and decode full shots without relying on the audio thread's clock.
+	var probe=ClassDB.instantiate("NativeResourceUsage")
+	var before:=OS.get_static_memory_usage()
+	var objects:=int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	var frames:=0
+	var last:=0
+	var repeats:=0
+	var cycles:=0
+	var cpu:=0
+	var start:PackedInt64Array=probe.thread_work()
+	for i in 300:
+		host.gunshot(Vector3.ZERO,8,true)
+		var slot:=m._channels[0]
+		var stream:AudioStream=slot.node.stream
+		if not stream:break
+		if last==stream.get_instance_id():repeats+=1
+		last=stream.get_instance_id()
+		var playback:=stream.instantiate_playback()
+		playback.start()
+		var data:=playback.mix_audio(1.,ceili(AudioServer.get_mix_rate()*stream.get_length()))
+		frames+=data.size()
+		playback.stop()
+		m.stop(slot.handle)
+		if i%30==29:
+			var done:PackedInt64Array=probe.thread_work()
+			cycles+=done[0]-start[0]
+			cpu+=done[1]-start[1]
+			# Let the audio server release stopped voices between magazines.
+			await create_timer(.18).timeout
+			start=probe.thread_work()
+	await create_timer(.6).timeout
+	print("RIFLE_COST us=",cpu," cycles=",cycles," shots=",m.played," dropped=",m.dropped,
+		" repeats=",repeats," frames=",frames," peak=",OS.get_static_memory_peak_usage(),
+		" growth=",OS.get_static_memory_usage()-before," objects=",int(Performance.get_monitor(Performance.OBJECT_COUNT))-objects)
+	verify(m.played==300 and m.dropped==0 and frames>0,"all rounds started and decoded")
+
 func check_selection() -> void:
 	var prefs := "terraforest/audio"
 	var saved := {}
@@ -476,6 +559,12 @@ func run() -> void:
 		quit(1)
 		return
 	m.random.seed = 993
+	if "--korven-cost" in OS.get_cmdline_user_args():
+		await rifle_cost(host,m)
+		host.queue_free()
+		await create_timer(.2).timeout
+		quit(1 if failures else 0)
+		return
 	var sheet = JSON.parse_string(FileAccess.get_file_as_string(INDEX))
 	var count := 0
 	for k: String in sheet.cues:
@@ -558,6 +647,7 @@ func run() -> void:
 	host.gunshot(Vector3(81,0,0),7,false)
 	host.explosion(point)
 	verify(m.played==before+8,"actor and weapon routing")
+	check_korven(host,m)
 	m.clear()
 	before = m.played
 	host._tree_toppled(point)

@@ -6,6 +6,11 @@ their distance levels from the same verified Survivor package. Original
 remains selectable. See the issue for timings and the scope of the local
 session and island checks.
 
+[KORVEN shoulder and sound](../issues/ranged-hand-rig/README.md#korven-shoulder-and-sound-1-january-2027)
+covers smoother automatic fire and the Timber Heavy variants. Keep the
+original automatic report for the saved opt-out. Recheck sustained fire
+and the distant report with two players before closing the listening review.
+
 [Publication and weapon verification](ASSET_PIPELINE.md) tracks KORVEN and
 VORAN from their approved sources to the Survivor rigs, inventory and dropped
 items. Keep item 7 independent. Review close-up grips, camera transitions

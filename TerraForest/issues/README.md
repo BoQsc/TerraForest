@@ -1,3 +1,5 @@
+[KORVEN shoulder and sound](ranged-hand-rig/README.md#korven-shoulder-and-sound-1-january-2027) tracks the abrupt reversal during automatic fire, the Timber Heavy variations and the remaining hands-on and multiplayer review.
+
 [Trader and vehicle occupants](trader-presentation/README.md) documents the shared Survivor rollout, camera visibility, measured seat fix and remaining playtest reviews.
 
 [First-person Survivor in gameplay](h01-world-controls/README.md#first-person-survivor-in-gameplay) tracks world and Last World action selection, real contact timing and regression coverage.

@@ -29,7 +29,7 @@ topple. Quiet between actions is intentional.
 
 ## What is available
 
-There are 196 distinct edits across 87 actions. Files in [audio](audio)
+The base bank has 196 distinct edits across 87 actions. Files in [audio](audio)
 are ordinary WAV one-shots and looping Ogg Vorbis beds. Each action's gain,
 range, priority, bus, source and variants are in [cues.module.json](cues.module.json).
 Counts include alternative performances. All 87 actions have playback
@@ -56,6 +56,13 @@ weather, time, world state or save data changes.
 | kit | 4 | 10 | Reading, map folding and inventory tab changes. |
 | body | 4 | 11 | Local nonfatal damage, pulse at 25 health or below, recovery after a sustained run and an infected body landing. |
 | shelter | 5 | 7 | Door swings and latches, the mine shift gate and its chain, and chest opening and closing. |
+
+The [KORVEN sound](../../authoring/ranged_weapons/NOTICE.md#timber-heavy)
+adds three prepared variations through the published `audio.korven` role.
+The automatic rifle uses one voice per confirmed shot. Local and nearby
+spatial reports share the existing Weapons gain, range and priority.
+The Clyoan preference changes the report on the next shot. The original
+automatic cue remains available and distant shots still use the valley cue.
 
 ### Listening checks
 

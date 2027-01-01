@@ -9,6 +9,101 @@ through the index finger during pickup. Those rejected views remain below.
 
 ## First-person stride and shot feedback
 
+### KORVEN shoulder and sound, 1 January 2027
+
+The maintainer selected the third range comparison, Timber Heavy and a
+restrained shoulder response. They also reported a stutter through bursts.
+At `79668f85` the [ten-round replay](#korven-automatic-fire-1-january-2027)
+held position continuously but restarted velocity at each shot. For the
+stock at rest, `3.1 t exp(-38 t)` moves 27.4 mm in the first 60 Hz frame.
+The automatic cue uses one recording. Its peak is 37 ms into the source
+WAV. The [first clean playback control](../../reports/checks/20270101T115816075830Z/run.json)
+repeated that recording on 299 of 299 transitions. An earlier unpaced
+[diagnostic](../../reports/checks/20270101T115636624853Z/run.json)
+exited before the mixer drained. The test now waits between magazines.
+
+Keep the shot ray, FOV, original gear, item 8, ammunition, reload and
+network authority unchanged. Compare hip and sighted motion at 30, 60 and
+120 Hz, reject a second impulse on blocked actions and restore the eye on
+unmount. Check nearby spatial and local fire, far reports, preference
+changes, mute, VORAN and the carbine. The saved-world check covers aim,
+automatic fire, reload and camera changes. Remote listening on two real
+machines and the maintainer's subjective review remain separate.
+
+The new translation and pitch each use a quadratic impulse with exponential
+decay. A new shot inherits both the value and the slope of the earlier
+motion. The bolt, hands, trigger and muzzle stay on the original shot clock.
+The rendered view follows part of the rise, with less motion through the
+sights. The foreground pair follows the view once, including when a separate
+viewport draws the arms. The physics camera, input, ballistics and FOV do
+not receive the view rotation.
+
+The [first](../../reports/checks/20270101T120648063074Z/run.json) and
+[second](../../reports/checks/20270101T120757653824Z/run.json) unmodified
+replays took 48.2 and 49.6 ms per 6,000 KORVEN updates. The
+[first trial](../../reports/checks/20270101T120949283381Z/run.json)
+took 62.0 ms and loaded an unnecessary mesh dependency. The
+[revised pass](../../reports/checks/20270101T121328704176Z/run.json)
+uses the actual arm layer, samples the weapon once on the next animation
+tick and writes one root transform. It took 42.5 ms. On the first aimed
+frame setback went from 20.3 to 10.0 mm. Ten-round rise peaked at 3.53
+degrees and the muzzle did not jump at confirmation. At 30, 60 and 120 Hz
+the change in slope across a 0.2 ms sample on either side of confirmation
+was 0.034 in the combined metres/radians test. The sight returned to
+within 0.001 mm.
+
+Separate runs had large GPU clock shifts, including the
+[sequential](../../reports/ranged_weapons/korven_feedback_8478bca1d03143019e1325098e612b4a/cost.json)
+and [reverse](../../reports/ranged_weapons/korven_feedback_9b19fe894ef945828bd93d8204c34871/cost.json)
+tests. Use the [simultaneous comparison](../../reports/ranged_weapons/korven_feedback_efde3bd0eeec4eb498538967638cc0c6/cost.json)
+for cost. It renders two 1920 by 1080 viewports in one process, alternating
+update order and reversing the views in the middle pass. Each version
+processed 18,000 updates with 300 shots per pass. The 300 rendered frames
+per version had 1,698 draws and 10,208,796 primitives each. Live object
+growth was zero and each pair had identical memory growth.
+
+| Pass | Baseline / revised update CPU (ms) | GPU (ms/frame) | Render submission (ms/frame) |
+| --- | --- | --- | --- |
+| 1 | 133.36 / 137.64 | 1.953 / 1.627 | 0.127 / 0.048 |
+| 2 | 245.85 / 254.61 | 1.210 / 1.267 | 0.083 / 0.164 |
+| 3 | 246.80 / 253.77 | 1.186 / 1.202 | 0.161 / 0.080 |
+
+The shared frame intervals are in the same receipt. Across these three
+two-view passes p95 was 19.33–19.86 ms, p99 was 21.33–22.56 ms, worst
+was 28.5 ms and the slowest rolling 60-frame average was 16.99 ms.
+144, 146 and 157 of 300 intervals exceeded 16.667 ms. The two-view
+harness does not qualify whole-game frame stability.
+
+The mixer keeps three prebuilt QOA variations in a separate 25,479-byte
+published bank. Compare [baseline one](../../reports/checks/20270101T115816075830Z/run.json)
+and [two](../../reports/checks/20270101T120026793904Z/run.json) with
+[Timber one](../../reports/checks/20270101T121203175120Z/run.json) and
+[two](../../reports/checks/20270101T121349854467Z/run.json). Each starts and
+decodes 300 full voices. Decoded frames fell from 9,387,900 to 8,355,075
+because the alternate tails fade earlier. Thread cycles went from
+364–376 million to 300–331 million. There were no drops and adjacent
+repeats fell from 299 to zero. Heap growth after draining fell from
+259,236 to 225,444 bytes with four objects in either case.
+
+The maintainer accepted the measured increases on 2027-01-01. The paired
+motion update added 0.24–0.49 microseconds per tick. The largest paired
+GPU increase was 0.057 ms per frame. The standalone motion and audio checks
+peaked about 57 KiB and 171 KiB higher respectively, including test code.
+The [saved-world KORVEN run](../../reports/checks/20270101T121846815718Z/run.json)
+passed 88 checks with a 4.46 GiB RAM warning. Compare
+[aim](../../reports/checks/20270101T121846815718Z/aim.jpg) with
+[the second firing frame](../../reports/checks/20270101T121846815718Z/fire.jpg).
+The [VORAN control](../../reports/checks/20270101T121939877802Z/run.json)
+passed 93 checks with a 4.48 GiB RAM warning. Both used a read-only local
+world with an in-memory inventory. The staged [motion replay](../../reports/checks/20270101T122134312179Z/run.json)
+and [mixer check](../../reports/checks/20270101T122307472526Z/run.json)
+passed with the new defaults.
+
+Reproduce from TerraForest using the [weapon checks](../../addons/addon_clyoan_weapons/README.md#reproduction)
+and the published asset verification. For the mixer use
+`py -3 -B tools/run_godot_check.py stillwood --headless --require RIFLE_COST -- --korven-cost --lab-exclusive-runtime`.
+The historical comparison used `79668f85` as the original view script.
+
 ### KORVEN automatic fire, 1 January 2027
 
 The first version at `66c0a9d8` made the pistol feel right but

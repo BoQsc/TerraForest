@@ -23,7 +23,47 @@ static func pick_audio() -> Dictionary:
 	air.data = pitched
 	return {"work/pick":yard._granite(false),"work/pick-air":air}
 
+# A separate role leaves the Stillwood bank and the Ranger fallback intact.
+# Start with the approved edit. Vary only the close report and the decay,
+# without changing a shared player's pitch or allocating voices on a shot.
+static func bake_korven()->int:
+	var path:="res://authoring/ranged_weapons/audio/timber_heavy.wav"
+	var input:=FileAccess.get_file_as_bytes(path)
+	var source:=AudioStreamWAV.load_from_buffer(input)
+	if not source or source.stereo or source.format!=AudioStreamWAV.FORMAT_16_BITS or source.mix_rate!=32000 or source.data.size()!=44800:
+		return ERR_INVALID_DATA
+	var voices:Array[AudioStream]=[]
+	for rate:int in [32000,31360,32704]:
+		var data:=input.duplicate()
+		if rate!=32000:
+			# The master is canonical mono PCM. Leave the attack at sample zero.
+			if data.size()!=source.data.size()+44 or data.slice(44)!=source.data:return ERR_INVALID_DATA
+			var frames:=19200
+			data.resize(44+frames*2)
+			data.encode_u32(4,data.size()-8)
+			data.encode_u32(40,frames*2)
+			var direction:=1. if rate<32000 else -1.
+			for i in frames:
+				var pos:=44+2*i
+				var t:=float(i)/32000.
+				var gain:=1.+direction*(smoothstep(.007,.028,t)*.065-smoothstep(.058,.093,t)*.15)
+				gain*=1.-smoothstep(.50,.60,t)
+				data.encode_s16(pos,roundi(data.decode_s16(pos)*gain))
+		var stream:=AudioStreamWAV.load_from_buffer(data,{"compress/mode":2})
+		if not stream or stream.format!=AudioStreamWAV.FORMAT_QOA:return ERR_INVALID_DATA
+		stream.mix_rate=rate
+		voices.append(stream)
+	var result:=Resource.new()
+	result.set_meta("voices",voices)
+	result.set_meta("source_hash",FileAccess.get_sha256(path))
+	return ResourceSaver.save(result,"res://addons/addon_clyoan_weapons/timber_heavy.res")
+
 func _initialize() -> void:
+	if "--bake-korven" in OS.get_cmdline_user_args():
+		var status:=bake_korven()
+		print("KORVEN AUDIO status=",status)
+		quit(status)
+		return
 	if "--render-pick" in OS.get_cmdline_user_args():
 		var waves := pick_audio()
 		for key:String in waves:

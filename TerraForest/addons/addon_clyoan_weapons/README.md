@@ -99,6 +99,23 @@ epoch before applying ammunition once at completion. The visible eye
 supplies the shot origin and direction. The camera's field of view is
 unchanged.
 
+## KORVEN feedback
+
+The stock carries displacement and velocity between accepted rounds.
+Its short backward stroke leads the muzzle rise. The rendered view follows
+a portion of that rise and a smaller lateral movement. Aiming reduces both.
+The game camera transform and FOV stay fixed for targeting, interaction and
+replication. The normal and detailed-shadow foreground passes compensate
+for the view turn once. Releasing the trigger, reloading or putting the gun
+away clears the effect.
+
+[Timber Heavy](../../authoring/ranged_weapons/NOTICE.md#timber-heavy)
+uses three ready-to-play QOA voices through Stillwood. To rebuild after an
+approved master edit, invoke `res://tools/bake_stillwood.gd` with
+`-- --temporary --bake-korven` through the protected headless process.
+Update the `audio.korven` pins and run [asset publication](../../docs/ASSET_PIPELINE.md#publish-and-verify).
+The base Stillwood bank does not need rebuilding.
+
 ## Reproduction
 
 Run from TerraForest with the [protected launcher](../../authoring/ranged_weapons/check_game.py).

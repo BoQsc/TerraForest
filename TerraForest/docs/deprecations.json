@@ -79,10 +79,13 @@
       "successors": [
         "TerraForest/addons/addon_clyoan_weapons/korven.scn",
         "TerraForest/addons/tf_content/published/weapon.korven.res",
-        "TerraForest/addons/tf_content/published/weapon.korven.icon.res"
+        "TerraForest/addons/tf_content/published/weapon.korven.icon.res",
+        "TerraForest/addons/addon_clyoan_weapons/timber_heavy.res"
       ],
       "evidence": [
         "TerraForest/addons/characters/authoring/Ranger.json",
+        "TerraForest/tests/clyoan_motion.gd",
+        "TerraForest/tests/stillwood.gd",
         "TerraForest/addons/addon_clyoan_weapons/README.md",
         "TerraForest/addons/addon_clyoan_weapons/selection.gd"
       ]

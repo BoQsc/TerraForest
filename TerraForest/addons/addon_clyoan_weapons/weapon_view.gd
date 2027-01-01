@@ -22,8 +22,13 @@ const CYCLE:=6.
 const RECOVERY:=156.
 var current:=9
 var _burst:=0
-var _kick:=Vector2.ZERO
-var _residual:=Vector2.ZERO
+const SIDES:=[.7,-.4,.15,.6,-.65,.3,-.13]
+var _kick:=Vector3.ZERO
+var _residual:=Vector3.ZERO
+var _slope:=Vector3.ZERO
+var _force:=Vector3.ZERO
+var _side:=0
+var _shoulder:=Basis.IDENTITY
 var rifle_aiming:=false
 var handgun_empty:=false
 var action_remaining:=0.
@@ -108,6 +113,9 @@ func mount(parts:RefCounted,empty:bool)->void:
 	handgun_empty=empty
 	rifle_aiming=false
 	_burst=0
+	_side=0
+	if current==8 and not RenderingServer.frame_pre_draw.is_connected(_present_shoulder):
+		RenderingServer.frame_pre_draw.connect(_present_shoulder)
 	_draw=0.
 	_aim=0.
 	_recoil=1.
@@ -121,6 +129,9 @@ func mount(parts:RefCounted,empty:bool)->void:
 	_process(0.)
 
 func unmount()->void:
+	_clear_shoulder()
+	if RenderingServer.frame_pre_draw.is_connected(_present_shoulder):
+		RenderingServer.frame_pre_draw.disconnect(_present_shoulder)
 	cancel_rifle_reload()
 	set_process(false)
 	hide()
@@ -141,6 +152,7 @@ func handgun_action(action:String)->bool:
 func rifle_action(action:String)->bool:
 	if reloading or action_remaining>0.:return false
 	if action=="Reload":
+		_clear_shoulder()
 		reloading=true
 		_held_frame=-1.
 		_elapsed=0.
@@ -153,12 +165,15 @@ func rifle_action(action:String)->bool:
 		return true
 	if action not in ["Fire","HipFire"]:return false
 	if current==8:
-		_residual=_kick if _recoil<.36 else Vector2.ZERO
-		_burst=mini(3,_burst+1) if _recoil<.155 else 0
+		_start_round()
 	_held_frame=-1.
 	_recoil=0.
-	_pose()
-	if current==8:flash.fire()
+	# At t=0 the pose is exactly the previous one. Sample the hands once
+	# on the next animation tick and emit the flash at the accepted muzzle.
+	if current==8:
+		_kick=_residual
+		flash.fire()
+	else:_pose()
 	return true
 
 func flash_handgun()->void:
@@ -216,6 +231,50 @@ func _process(dt:float)->void:
 			rifle_reload_finished.emit()
 	_pose()
 
+# Follow the stock in the rendered view only. Camera3D also owns shots,
+# interactions and replication, so its physical transform must stay untouched.
+func _present_shoulder()->void:
+	if _shoulder==Basis.IDENTITY:return
+	if not _eye.current or not is_visible_in_tree() or reloading:
+		_clear_shoulder()
+		return
+	var pose:=_eye.get_camera_transform()
+	pose.basis*=_shoulder
+	RenderingServer.camera_set_transform(_eye.get_camera_rid(),pose)
+
+func _clear_shoulder()->void:
+	if _shoulder==Basis.IDENTITY:return
+	_shoulder=Basis.IDENTITY
+	if is_instance_valid(_eye) and _eye.is_inside_tree():
+		RenderingServer.camera_set_transform(_eye.get_camera_rid(),_eye.get_camera_transform())
+
+func _start_round()->void:
+	# The outgoing velocity is carried along with displacement. The new
+	# impulse starts at zero velocity, including when another round arrives
+	# between render frames. These are the polynomial coefficients before
+	# exponential damping, evaluated from shot time rather than integrated.
+	var t:=_recoil
+	if t<.36:
+		_residual=_kick
+		var decay:=exp(-38.*t)
+		_slope=(_slope+2.*t*_force)*Vector3(exp(-50.*t),decay,decay)
+	else:
+		_residual=Vector3.ZERO
+		_slope=Vector3.ZERO
+	_burst=mini(3,_burst+1) if t<.155 else 0
+	_force=Vector3(125.,104.,104.*SIDES[_side])
+	_side=(_side+1)%SIDES.size()
+
+func _shoulder_pose(pose:Transform3D,focus:float)->Transform3D:
+	var angle:=_kick*(1.-.39*focus)
+	_shoulder=Basis.from_euler(Vector3(.358*angle.y,.080*angle.z,.102*angle.z))
+	# The optional foreground viewport already keeps the arms relative to
+	# the eye. In the shared pass let the arms follow the same turn.
+	var roll:=Basis(Vector3.BACK,-.19*angle.z)
+	pose=Transform3D(roll,Vector3(.09*angle.z,0.,0.))*pose
+	if _parts.shares_view(_eye):pose=Transform3D(_shoulder,Vector3.ZERO)*pose
+	return pose
+
 # Keep the six-frame bolt, trigger and hand keys. Apply one recoil about
 # the stock instead of combining the baked four-shot arc with a wrist kick.
 func _rifle_pose(focus:float)->void:
@@ -236,7 +295,8 @@ func _rifle_pose(focus:float)->void:
 	if t<.36:
 		# Carry the previous displacement into each round. The stock moves
 		# back first (metres), then the muzzle rises (radians).
-		_kick=Vector2((_residual.x+3.1*t)*exp(-38.*t),(_residual.y+2.74*t)*exp(-25.*t))
+		var decay:=exp(-38.*t)
+		_kick=(_residual+t*(_slope+t*_force))*Vector3(exp(-50.*t),decay,decay)
 		var stock:=Vector3(0.,.041,.411) # K20 butt contact in assembly space
 		var turn:=Basis(Vector3.RIGHT,_kick.y*(1.-.58*focus))
 		neutral*=Transform3D(turn,stock-turn*stock+Vector3.BACK*_kick.x*(1.-.24*focus))
@@ -265,6 +325,7 @@ func _pose()->void:
 		lens=lerpf(lens,43. if current==8 else 40.,raised)
 		if _aim>0.:assembly.transform=assembly.transform.interpolate_with(_sighted,focus)
 	elif current==8:
+		if _shoulder!=Basis.IDENTITY and _recoil>=.36:_clear_shoulder()
 		_rifle_pose(focus)
 	else:
 		var n:=lerpf(0.,AIM,_aim)
@@ -290,7 +351,8 @@ func _pose()->void:
 		_bridge.position=_barrel+Vector3(0.,-.113,-1.)*travel
 	var zoom:=tan(deg_to_rad(_eye.fov)*.5)/tan(deg_to_rad(lens)*.5)
 	if focus==1. and (current==8 or _recoil>=.18) and _draw==DRAW:
-		transform=Transform3D(Basis.from_scale(Vector3(zoom,zoom,1.)),Vector3.ZERO)
+		var aimed:=Transform3D(Basis.from_scale(Vector3(zoom,zoom,1.)),Vector3.ZERO)
+		transform=_shoulder_pose(aimed,focus) if current==8 and _recoil<.36 else aimed
 		return
 	var lower:=1.-smoothstep(0.,DRAW,_draw)
 	var look:=smoothstep(0.,.42,_inspect)*smoothstep(0.,.45,INSPECT-_inspect) if _inspect>0. else 0.
@@ -309,4 +371,5 @@ func _pose()->void:
 	var grip:=model.transform*assembly.position
 	var pose:=Transform3D(turn,grip-turn*grip+offset)
 	if sway!=Vector3.ZERO:pose=Transform3D(Basis(Vector3.BACK,-1.6*sway.x),sway)*pose
-	transform=pose.scaled(Vector3(zoom,zoom,1.))
+	pose=pose.scaled(Vector3(zoom,zoom,1.))
+	transform=_shoulder_pose(pose,focus) if current==8 and _recoil<.36 else pose

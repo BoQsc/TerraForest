@@ -187,6 +187,20 @@
         "body": "eaa972705049613b9abf69e43cf0a1160e793057f8b7d98541affdb27fcf0af5"
       }
     },
+    "audio.korven": {
+      "title": "KORVEN Timber Heavy",
+      "source": "res://authoring/ranged_weapons/audio/timber_heavy.wav",
+      "notice": "res://authoring/ranged_weapons/NOTICE.md",
+      "license": "CC0-1.0",
+      "builder": "published",
+      "roles": {
+        "gameplay": "res://addons/addon_clyoan_weapons/timber_heavy.res"
+      },
+      "approved": {
+        "source": "977db8f5d2e53d4343beb1f6724336de523cd5f94e4153ce6af4dbe888d06a63",
+        "gameplay": "7272d16a7c9b3197dcccd97e5d4d28a689155d36acb9d793e58c9b0d1c10b0ac"
+      }
+    },
     "audio.survivor_pick": {
       "title": "Survivor pickaxe on granite",
       "source": "res://authoring/stillwood/sources.json",
