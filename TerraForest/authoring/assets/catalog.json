@@ -194,8 +194,8 @@
         "body": "eaa972705049613b9abf69e43cf0a1160e793057f8b7d98541affdb27fcf0af5"
       }
     },
-    "audio.korven.local": {
-      "title": "Local KORVEN - Redwood and Quarry",
+    "audio.korven": {
+      "title": "KORVEN - Redwood and Quarry with Forest Air",
       "source": "res://authoring/ranged_weapons/audio/redwood_quarry.wav",
       "notice": "res://authoring/ranged_weapons/NOTICE.md",
       "license": "CC0-1.0",
@@ -204,22 +204,8 @@
         "gameplay": "res://addons/addon_clyoan_weapons/redwood_quarry.res"
       },
       "approved": {
-        "source": "b6d25361e77aca82591b3318e4c268306e228f4d11effeca928d8b1239686390",
-        "gameplay": "d863c17672776114b1f40e74168720779abcc9622ecd963652df27b2b5260bd8"
-      }
-    },
-    "audio.korven": {
-      "title": "KORVEN Timber Heavy",
-      "source": "res://authoring/ranged_weapons/audio/timber_heavy.wav",
-      "notice": "res://authoring/ranged_weapons/NOTICE.md",
-      "license": "CC0-1.0",
-      "builder": "published",
-      "roles": {
-        "gameplay": "res://addons/addon_clyoan_weapons/timber_heavy.res"
-      },
-      "approved": {
-        "source": "977db8f5d2e53d4343beb1f6724336de523cd5f94e4153ce6af4dbe888d06a63",
-        "gameplay": "7272d16a7c9b3197dcccd97e5d4d28a689155d36acb9d793e58c9b0d1c10b0ac"
+        "source": "902c6dc7ff91bd7c3d1a4350a2c2af6b02d92e38747ea398f480b3372616847f",
+        "gameplay": "36e3ddcb6fa985883313d2182ae78d56b7dde16a9fd4463b7155b297058a14c5"
       }
     },
     "place.next.bracken_house": {

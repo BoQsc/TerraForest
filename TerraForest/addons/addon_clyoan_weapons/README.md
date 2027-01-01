@@ -113,17 +113,16 @@ Firing leaves the rendered background, aim ray and field of view still in
 both foreground modes. The [fixed-camera replay](../../issues/ranged-hand-rig/README.md#korven-fixed-camera-1-january-2027)
 checks the wrist path and a target in the rendered scene.
 
-[Redwood and Quarry](../../authoring/ranged_weapons/NOTICE.md#redwood-and-quarry)
-uses three prepared QOA voices through Stillwood. Your own shot
-gets +10.5 dB before Weapons and Effects, matching the preview within
-0.1 dB at 37% and 80%. Above that combination [Stillwood](../stillwood/README.md)
+[Redwood and Quarry with Forest Air](../../authoring/ranged_weapons/NOTICE.md#redwood-and-quarry)
+uses three prepared QOA voices for the shooter and nearby players. Your
+own shot gets +10.5 dB before Weapons and Effects, calibrated at 37%
+and 80%. Above that combination [Stillwood](../stillwood/README.md)
 reduces the extra gain for burst headroom. Nearby players' shots and
 the Ranger fallback retain their -2 dB trim. For listening checks record
 the game mix without normalizing it. To rebuild an approved master,
 invoke `res://tools/bake_stillwood.gd` through the protected headless
-process. Use `-- --temporary --bake-korven-local` for `audio.korven.local`
-or `-- --temporary --bake-korven` for the spatial `audio.korven` bank
-(Timber Heavy). Update the corresponding pins and run
+process. Use `-- --temporary --bake-korven` for `audio.korven`.
+Update the source and gameplay hashes and run
 [asset publication](../../docs/ASSET_PIPELINE.md#publish-and-verify).
 The base Stillwood bank does not need rebuilding.
 

@@ -9,7 +9,60 @@ through the index finger during pickup. Those rejected views remain below.
 
 ## First-person stride and shot feedback
 
+### Forest Air
+
+One `audio.korven` bank supplies the shooter and nearby players. All three
+Redwood and Quarry variations include the same quiet Forest Air treatment.
+The shooter keeps calibrated gain and nearby sources keep position and
+−2 dB trim. The distant report, opt-out, pistol and Carbine are unchanged.
+There is no extra player, live echo effect or separate sound setting.
+The retired bank, source and unused comparison take are recoverable in
+`f07a96a6` under the [register entry](../../docs/DEPRECATIONS.md)
+`korven-split-audio`.
+
+The [mono master](../../authoring/ranged_weapons/NOTICE.md#redwood-and-quarry)
+keeps the first 30 ms of the decoded shot identical in each variation.
+One shot followed by six at 10 rounds per second differs from the mono
+preview by 0.04 dB RMS at the reference sliders. The loudest overlap among
+192 legal seven-round orders was −0.85 dBFS at [44.1 kHz](../../reports/ranged_weapons/forest_air_7a48d2ccfad247b0a48e32faada9a486/pcm/peaks44100.json)
+and −0.86 dBFS at [48 kHz](../../reports/ranged_weapons/forest_air_7a48d2ccfad247b0a48e32faada9a486/pcm/peaks48000.json).
+Full sliders add 0.455 dB. These peaks exclude other sounds.
+
+The [protected publication](../../reports/checks/20270101T190654614239Z/run.json)
+and [headless check](../../reports/checks/20270101T190723726084Z/run.json)
+used the committed Woodcraft inputs. All ten affected checks passed. The read-only [rifle](../../reports/checks/20270101T180408592359Z/run.json)
+and [pistol](../../reports/checks/20270101T180527937855Z/run.json)
+checks each passed 94 assertions. Both reported whole-game RAM warnings
+at 4.36 GiB. The [first ownership test](../../reports/checks/20270101T181047671155Z/console.log)
+compared a live array with metadata reopened from disk. The
+[corrected test](../../reports/checks/20270101T191053454772Z/console.log) compares
+the two live routes and all three stream identities. Listening on two
+machines and on the player's audio hardware remains open.
+
+The [two unchanged 300-shot runs](../../reports/ranged_weapons/forest_air_c5658e15d767416f8f9712507e4b8d98/base0/console.log)
+on the split implementation used 416.8 and [434.8 million cycles](../../reports/ranged_weapons/forest_air_c5658e15d767416f8f9712507e4b8d98/base1/console.log).
+In [matched runs](../../reports/ranged_weapons/forest_air_5f609f27fd2345abb2337463aa2c1ea4/alternatingDry0/console.log),
+the shared bank saved [28,592 ready bytes](../../reports/ranged_weapons/forest_air_5f609f27fd2345abb2337463aa2c1ea4/alternatingWet1/console.log)
+and 336 peak bytes on both workloads. Per 300 shots, local growth stayed
+at 225,468 bytes and four objects. Alternating 30-shot magazines changed
+growth from 238,624 to 237,796 bytes and kept five objects. There were
+no drops or immediate repeats. An earlier run overlapped a trader check
+and was excluded. Whole-magazine timing varied widely, including
+[local outliers](../../reports/ranged_weapons/forest_air_d95fd617ca544bdb877a7c2bd1293cce/console.log).
+
+The [short paired replay](../../reports/ranged_weapons/forest_air_7b2bd3a809bc4d63a1b34fa752dba047/console.log)
+alternated order every 12 shots, seeded each pair with 993 plus the
+pair number and decoded the entire stream. Each comparison played
+100 pairs per route twice after two unchanged comparisons. Both sides
+decoded 33,536,515 frames per run. Thread cycles changed by −1.84% for
+the shooter and +0.87% for nearby playback. Unchanged pairs differed by
+0.97–3.08%. The coarse CPU timer changed by +1.28% and −7.58% within
+unchanged variation. No drops or added rendering work. The sound change
+is offline and the per-shot code is unchanged.
+
 ### Redwood and Quarry, 1 January 2027
+
+Historical comparison for `f07a96a6`. Forest Air supersedes the split bank.
 
 The maintainer selected Redwood's crack and body with Quarry's deeper
 impact. The [single shot](../../authoring/ranged_weapons/NOTICE.md#redwood-and-quarry)
@@ -71,8 +124,7 @@ These checks use Godot's internal mix with the Dummy driver. Listening on
 the player's hardware and two-machine listening remain manual checks.
 
 The maintainer rejected an audible repeated shot. The separate listening
-studies with diffuse reflections are outside the game. Keep added echo
-off pending listening feedback and a new burst and cost comparison.
+studies with diffuse reflections are outside the game. Forest Air later passed the burst and cost checks above.
 
 ### Local Timber Heavy level, 1 January 2027
 

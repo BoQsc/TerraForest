@@ -367,7 +367,8 @@ Source Sound WAV files and their SHA-256 identities follow.
 * audio/pistol_steel.wav · fadafa1a6acb685f16cffc2bc1d4fe4c8b51963a8124c596601957b906469a1e
 * audio/rifle_steel.wav · 22e4bc49c9b3ff414c494bef822793da46f92128b94aea40ab1e2e53aa1c6682
 
-Earlier Sound WAV files retained for comparison follow.
+Earlier Sound recordings for comparison follow. The unused KORVEN take
+is archived with its prompt in `f07a96a6`.
 
 * audio/voran.wav · ca4555d0c639818638675887c8f126af6c4f59e4e44864865ed821bfa1724846
 * audio/korven.wav · d942c6a93bf4a380039defec803ca967a2bb706c926dc77291de3d484a9068a6
@@ -375,19 +376,10 @@ Earlier Sound WAV files retained for comparison follow.
 
 ## Timber Heavy
 
-TerraForest contributors with Codex, 2027-01-01. The same CC0-1.0
-dedication, to the extent of the contributors' rights, covers the
-original Sound performances, text prompts, edit `audio/timber_heavy.wav`
-and derived `addons/addon_clyoan_weapons/timber_heavy.res`. No external
-recording, game excerpt or music was used. The field recording descriptions
-in [the source record](audio/timber_sources.json) are prompts.
-
-The maintainer selected C2 from the KORVEN shooting comparison. The
-32 kHz mono edit keeps Timber's forest reflections, layers its pitched
-attack with the short bass impact from Hammer (including Steel's snap),
-and rounds only the highest peaks. Source WAV SHA-256
-`977db8f5d2e53d4343beb1f6724336de523cd5f94e4153ce6af4dbe888d06a63`.
-The specialist bake derives three non-looping voices from this edit.
+The retired Timber Heavy recordings, prompts and derived voices in
+`f07a96a6` retain the CC0-1.0 dedication from TerraForest contributors
+with Codex, 2027-01-01. The [register](../../docs/DEPRECATIONS.md) records
+the migration under `korven-split-audio`.
 
 ## Redwood and Quarry
 
@@ -398,5 +390,7 @@ under CC0-1.0. These effects use text prompts only. No external recording,
 game excerpt or music was used. The [source record](audio/redwood_sources.json)
 identifies the three original performances, both selected edits and the
 32 kHz mono master. The automatic fire preview is a listening reference.
-Only the single shot is baked. The player's KORVEN uses three prepared
-variations. Timber Heavy remains the nearby spatial report.
+Forest Air adds a quiet, diffuse reflection to the same single shot.
+The source is mono for positional playback. Both perspectives use the
+same three variations. The recording includes the tail so automatic fire
+needs no separate echo voice or mixer effect.

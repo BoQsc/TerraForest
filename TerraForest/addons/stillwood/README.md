@@ -57,11 +57,11 @@ weather, time, world state or save data changes.
 | body | 4 | 11 | Local nonfatal damage, pulse at 25 health or below, recovery after a sustained run and an infected body landing. |
 | shelter | 5 | 7 | Door swings and latches, the mine shift gate and its chain, and chest opening and closing. |
 
-The local KORVEN uses [Redwood and Quarry](../../authoring/ranged_weapons/NOTICE.md#redwood-and-quarry)
-through `audio.korven.local`. Nearby players retain [Timber Heavy](../../authoring/ranged_weapons/NOTICE.md#timber-heavy)
-through `audio.korven`. Each bank holds three variations and remembers its
-own last selection. One confirmed shot starts one voice. Your shot matches
-the blend at 37% Weapons and 80% Effects.
+The KORVEN uses [Redwood and Quarry with Forest Air](../../authoring/ranged_weapons/NOTICE.md#redwood-and-quarry)
+through `audio.korven`. Each confirmed shot starts one of three recordings.
+Local and nearby playback share those recordings and remember the last
+selection independently. The diffuse tail is part of the recording.
+Your shot is calibrated at 37% Weapons and 80% Effects.
 Above this combined level its gain rises by 0.05 dB per additional dB
 on the sliders to leave headroom for bursts. Lower levels and mutes
 work normally. Nearby spatial shots keep their original -2 dB trim.

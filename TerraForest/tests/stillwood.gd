@@ -385,21 +385,26 @@ func check_redwood_mix(voices:Array)->void:
 	for voice:AudioStreamWAV in voices:
 		var playback:=voice.instantiate_playback()
 		playback.start()
-		var frames:=playback.mix_audio(AudioServer.get_mix_rate()/48000.,9600)
+		var frames:=playback.mix_audio(AudioServer.get_mix_rate()/48000.,14400)
 		playback.stop()
-		if frames.size()!=9600:
-			verify(false,"complete first 200 ms of KORVEN")
+		if frames.size()!=14400:
+			verify(false,"complete first 300 ms of KORVEN")
 			continue
 		var attack:=0.
 		var tail:=0.
+		var late:=0.
 		var peak:=0.
 		for i in frames.size():
 			var sample:=frames[i].x
 			peak=maxf(peak,absf(sample))
 			if i<2400:attack+=sample*sample
+			elif i>=9600:late+=sample*sample
 			elif i>=4800:tail+=sample*sample
 		attack=sqrt(attack/2400.)
 		tail=sqrt(tail/4800.)
+		# The diffuse return changes the 200-300 ms window of each recording.
+		var target:float={32000:.04950,31360:.04656,32704:.05192}.get(voice.mix_rate,0.)
+		verify(target>0. and absf(sqrt(late/4800.)-target)<.001,"Forest Air decay at preview level")
 		verify(peak>.66 and peak<.72 and attack>.38 and attack<.46 and tail>.05 and tail<.075,"Redwood impact and Quarry mix at preview level")
 
 func check_korven(host:World,m:Mixer)->void:
@@ -408,13 +413,18 @@ func check_korven(host:World,m:Mixer)->void:
 	if not m._cues.has(key):
 		verify(false,"KORVEN gameplay bank loaded")
 		return
-	var asset:=load(AssetLibrary.role("audio.korven.local","gameplay"))
-	var spatial:=load(AssetLibrary.role("audio.korven","gameplay"))
-	var nearby:Array=spatial.get_meta("voices")
-	var local_voices:Array=asset.get_meta("voices")
-	verify(spatial.get_meta("source_hash")==AssetLibrary.entries()["audio.korven"].source_hash and nearby.size()==3,"approved spatial Timber Heavy master")
-	verify(asset.get_meta("source_hash")==AssetLibrary.entries()["audio.korven.local"].source_hash and local_voices.size()==3,"approved Redwood and Quarry master")
-	check_redwood_mix(local_voices)
+	var asset:=load(AssetLibrary.role("audio.korven","gameplay"))
+	var voices:Array=asset.get_meta("voices")
+	verify(asset.get_meta("source_hash")==AssetLibrary.entries()["audio.korven"].source_hash and voices.size()==3,"approved Forest Air master")
+	verify(not AssetLibrary.entries().has("audio.korven.local"),"single published KORVEN bank")
+	# Reopening the resource can return a fresh metadata array. Compare the
+	# actual streams held by both live routes with each approved recording.
+	var local_bank:Array=m._cues[key].choices
+	var spatial_bank:Array=m._cues["gun/korven-spatial"].choices
+	verify(is_same(local_bank,spatial_bank) and local_bank.size()==voices.size(),"one live KORVEN bank")
+	for i in voices.size():
+		verify(is_same(local_bank[i],voices[i]) and is_same(spatial_bank[i],voices[i]),"both routes share the same recording")
+	check_redwood_mix(voices)
 	var prior:=not AssetLibrary.preferences.disabled.has("clyoan")
 	AssetLibrary.preferences.enable("clyoan",true)
 	var weapons:=AudioServer.get_bus_index("TerraForestWeapons")
@@ -433,25 +443,28 @@ func check_korven(host:World,m:Mixer)->void:
 		var voice:=slot.node.stream as AudioStreamWAV
 		verify(m.played==count+1 and slot.key==key and not slot.pending,"one immediate local rifle report")
 		verify(voice and voice!=previous and voice.format==AudioStreamWAV.FORMAT_QOA and not voice.stereo and voice.loop_mode==0,"distinct bounded KORVEN voices")
-		verify(voice in local_voices and voice not in nearby,"local KORVEN uses only Redwood and Quarry")
+		verify(voice in voices,"local KORVEN uses only Redwood and Quarry")
 		verify(slot.node.bus==&"TerraForestWeapons" and is_equal_approx(slot.node.volume_db,10.5) and slot.node.pitch_scale==1.,"rifle obeys the weapon bus")
 		rates[voice.mix_rate]=true
 		previous=voice
 		m.stop(slot.handle)
 	verify(rates.size()==3 and rates.has_all([32000,31360,32704]),"all three prepared variations")
+	var local_last:int=m._cues[key].last
 	var remote:=m._channels[Mixer.CLOSE]
 	previous=null
 	rates.clear()
 	for i in 30:
+		var count:=m.played
 		host.gunshot(Vector3.ONE,8,false)
+		verify(m.played==count+1 and m._cues[key].last==local_last,"one spatial report without disturbing the shooter's sequence")
 		var spatial_voice:=remote.node.stream as AudioStreamWAV
-		verify(spatial_voice in nearby and spatial_voice!=previous and spatial_voice.format==AudioStreamWAV.FORMAT_QOA and not spatial_voice.stereo and spatial_voice.loop_mode==0,"distinct bounded spatial Timber Heavy voices")
+		verify(spatial_voice in voices and spatial_voice!=previous and spatial_voice.format==AudioStreamWAV.FORMAT_QOA and not spatial_voice.stereo and spatial_voice.loop_mode==0,"distinct bounded spatial Forest Air voices")
 		previous=spatial_voice
 		rates[spatial_voice.mix_rate]=true
 		if i<29:m.stop(remote.handle)
 	verify(rates.size()==3 and rates.has_all([32000,31360,32704]),"all three prepared spatial variations")
 	verify(remote.key=="gun/korven-spatial" and remote.node.volume_db==-2. and remote.node.bus==&"TerraForestWeapons","close remote KORVEN is spatial at its original gain")
-	verify(remote.node.stream in nearby and remote.node.stream not in local_voices,"nearby reports retain Timber Heavy")
+	verify(remote.node.stream in voices and remote.node is AudioStreamPlayer3D and remote.node.global_position==Vector3.ONE,"nearby KORVEN uses Forest Air at the firing position")
 	host.gunshot(Vector3(81,0,0),8,false)
 	verify(m._channels[Mixer.CLOSE+1].key=="gun/valley","distant report stays spatial")
 	AssetLibrary.preferences.enable("clyoan",false)
@@ -459,13 +472,13 @@ func check_korven(host:World,m:Mixer)->void:
 	verify(m._channels[0].key=="gun/automatic" and m._channels[0].node.volume_db==-2.,"Ranger sound on opt-out")
 	AssetLibrary.preferences.enable("clyoan",true)
 	host.gunshot(Vector3.ZERO,8,true)
-	verify(m._channels[1].key==key and m._channels[1].node.stream in local_voices,"live KORVEN return")
+	verify(m._channels[1].key==key and m._channels[1].node.stream in voices,"live KORVEN return")
 	host.gunshot(Vector3.ZERO,9,true)
 	host.gunshot(Vector3.ZERO,7,true)
 	verify(m._channels[2].key=="gun/sidearm" and m._channels[3].key=="gun/rifle","pistol and carbine unchanged")
 	for index in [0,2,3]:
 		var neighbor:=m._channels[index]
-		verify(neighbor.node.stream in m._cues[neighbor.key].choices and neighbor.node.stream not in local_voices and neighbor.node.bus==&"TerraForestWeapons","fallback, pistol and carbine bank ownership")
+		verify(neighbor.node.stream in m._cues[neighbor.key].choices and neighbor.node.stream not in voices and neighbor.node.bus==&"TerraForestWeapons","fallback, pistol and carbine bank ownership")
 	var local:=m._channels[1]
 	var reference:float=local.node.volume_db+AudioServer.get_bus_volume_db(weapons)+AudioServer.get_bus_volume_db(effects)
 	verify(reference>-.08 and reference<-.07,"Redwood and Quarry at the reference slider positions")
@@ -493,8 +506,8 @@ func check_korven(host:World,m:Mixer)->void:
 	m.set_enabled(true)
 	AssetLibrary.preferences.enable("clyoan",prior)
 	if failures==before:
-		print("PASS Timber Heavy variants, live fallback and spatial ownership")
-		print("PASS local Redwood and Quarry with spatial Timber Heavy")
+		print("PASS KORVEN variations, live fallback and spatial ownership")
+		print("PASS shared Forest Air recordings with independent local and spatial histories")
 		print("PASS calibrated local KORVEN gain, live sliders and unchanged neighboring cues")
 
 func rifle_cost(host:World,m:Mixer)->void:

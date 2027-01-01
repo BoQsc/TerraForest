@@ -60,6 +60,31 @@
       ]
     },
     {
+      "id": "korven-split-audio",
+      "status": "retired",
+      "since": "2027-01-01",
+      "title": "Separate KORVEN recordings for the shooter and nearby players",
+      "reason": "The maintainer selected a single current Forest Air mix. Local and nearby KORVEN shots now use the same three recordings.",
+      "replacement": "audio.korven supplies Redwood and Quarry with Forest Air to both routes",
+      "remaining": "Preserve positional sound, separate variation histories, the distant report and saved weapon selection.",
+      "keys": ["audio.korven.local", "Timber Heavy", "--bake-korven-local"],
+      "paths": [
+        "TerraForest/addons/addon_clyoan_weapons/timber_heavy.res",
+        "TerraForest/authoring/ranged_weapons/audio/timber_heavy.wav",
+        "TerraForest/authoring/ranged_weapons/audio/timber_sources.json",
+        "TerraForest/authoring/ranged_weapons/audio/korven.wav"
+      ],
+      "successors": [
+        "TerraForest/addons/addon_clyoan_weapons/redwood_quarry.res",
+        "TerraForest/authoring/ranged_weapons/audio/redwood_quarry.wav"
+      ],
+      "evidence": [
+        "TerraForest/addons/stillwood/mixer.gd",
+        "TerraForest/tests/stillwood.gd",
+        "TerraForest/issues/ranged-hand-rig/README.md"
+      ]
+    },
+    {
       "id": "ranger-rifle",
       "status": "deprecated",
       "since": "2026-12-31",
@@ -80,7 +105,6 @@
         "TerraForest/addons/addon_clyoan_weapons/korven.scn",
         "TerraForest/addons/tf_content/published/weapon.korven.res",
         "TerraForest/addons/tf_content/published/weapon.korven.icon.res",
-        "TerraForest/addons/addon_clyoan_weapons/timber_heavy.res",
         "TerraForest/addons/addon_clyoan_weapons/redwood_quarry.res"
       ],
       "evidence": [

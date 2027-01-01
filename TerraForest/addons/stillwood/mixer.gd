@@ -68,16 +68,15 @@ func prepare() -> bool:
 		built[key] = cue
 	_cues = built
 	bytes = FileAccess.open(ROOT+"library.res",FileAccess.READ).get_length()
-	# Separate variation history for the shooter and nearby players.
-	for key:String in ["gun/korven","gun/korven-spatial"]:
-		var id:="audio.korven.local" if key=="gun/korven" else "audio.korven"
-		var path:=Assets.role(id,"gameplay")
-		if path.is_empty():continue
+	# One recording set. A nearby player cannot reset the shooter's variation history.
+	var path:=Assets.role("audio.korven","gameplay")
+	if not path.is_empty():
 		var bank:=load(path) as Resource
 		if bank and bank.has_meta("voices"):
-			var rifle:Dictionary=built["gun/automatic"].duplicate()
-			rifle.choices=bank.get_meta("voices")
-			_cues[key]=rifle
+			for key:String in ["gun/korven","gun/korven-spatial"]:
+				var rifle:Dictionary=built["gun/automatic"].duplicate()
+				rifle.choices=bank.get_meta("voices")
+				_cues[key]=rifle
 			bytes+=FileAccess.open(path,FileAccess.READ).get_length()
 	random.randomize()
 	for bus: String in ROUTES:

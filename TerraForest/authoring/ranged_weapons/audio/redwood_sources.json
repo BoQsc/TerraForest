@@ -34,8 +34,14 @@
     }
   ],
   "source": "redwood_quarry.wav",
-  "sha256": "b6d25361e77aca82591b3318e4c268306e228f4d11effeca928d8b1239686390",
-  "processing": "Mix the 48 kHz mono single shots at their original offsets. Keep the Redwood attack, soften the tail from 60 to 96 ms, round the highest peaks and fade at 520 to 700 ms. Resample to 32 kHz mono PCM16.",
+  "sha256": "902c6dc7ff91bd7c3d1a4350a2c2af6b02d92e38747ea398f480b3372616847f",
+  "processing": "Mix the 48 kHz mono single shots at their original offsets. Keep the Redwood attack, soften the tail from 60 to 96 ms, round the highest peaks and fade at 520 to 700 ms. Resample to 32 kHz mono PCM16. Apply Forest Air after resampling. Preserve the first 30 ms and mix the diffuse tail into the existing mono master.",
   "product": "res://addons/addon_clyoan_weapons/redwood_quarry.res",
-  "builder": "res://tools/bake_stillwood.gd --bake-korven-local"
+  "builder": "res://tools/bake_stillwood.gd --bake-korven",
+  "forest_air": {
+    "input_sha256": "b6d25361e77aca82591b3318e4c268306e228f4d11effeca928d8b1239686390",
+    "source": "Original Forest Air listening edit of this same single shot by TerraForest contributors with Codex, 2027-01-01. CC0-1.0. No external samples.",
+    "preview_sha256": "0faf923f34bf6fb71532a85142511e4f3b5128da94dcb4496eae39837b7ad808",
+    "method": "Subtract the decoded dry audition from the left/right mean of the 48 kHz audition. Use 0.1 to 0.8 seconds. Undo the reference slider gain, resample to 32 kHz, fade from 500 to 700 ms and add to the input from frame 960. The stereo preview used 150 scattered reflections per side, 255 to 3900 Hz, damped by 104 ms exponential decay, with diffusion and a -21.5 dB wet level."
+  }
 }
