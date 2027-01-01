@@ -63,6 +63,7 @@ func run()->void:
 	var inventory:PackedByteArray=game.player_hud.inventory.capture_storage_snapshot()
 	if log_only:
 		if "--wheel-cost" in OS.get_cmdline_user_args():await measure_wheel()
+		await development_controls()
 		await console_controls()
 		await flight_controls()
 		await finish()
@@ -103,6 +104,36 @@ func run()->void:
 
 func tap(code:int)->void:
 	key(code,true);key(code,false)
+
+func development_controls()->void:
+	var menu:CanvasLayer=game.session_menu
+	var actions:CanvasLayer=menu.player_actions
+	var hud:CanvasLayer=game.player_hud
+	var slot:int=hud.active_slot
+	var item:int=hud.active_item
+	var inventory:PackedByteArray=hud.inventory.capture_storage_snapshot()
+	if not await hold():return
+	var pointer_view:=SubViewport.new()
+	pointer_view.size=Vector2i(root.get_visible_rect().size)
+	pointer_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	root.add_child(pointer_view)
+	actions.view.reparent(pointer_view,false)
+	var motion:=InputEventMouseMotion.new()
+	motion.position=Vector2(pointer_view.size)*.5+Vector2(0,395)
+	pointer_view.push_input(motion,true)
+	key(KEY_QUOTELEFT,false)
+	actions.view.reparent(actions,false)
+	pointer_view.free()
+	if not check(menu.developer and hud.developer_belt and not menu.typing() and not actions.opened,"release on Development mode switches to the development belt"):return
+	if not await hold():return
+	tap(KEY_4);key(KEY_QUOTELEFT,false)
+	check(not menu.developer and not hud.developer_belt and hud.active_slot==slot and hud.active_item==item and menu.tilde_down<0,"wheel 4 restores the gameplay belt and item once")
+	if not await hold():return
+	var busy:bool=game.construction_inventory.busy
+	game.construction_inventory.busy=true
+	tap(KEY_4);key(KEY_QUOTELEFT,false)
+	game.construction_inventory.busy=busy
+	check(not menu.developer and not actions.opened and not game.fly and inventory==hud.inventory.capture_storage_snapshot(),"a pending world edit blocks Development mode on the wheel")
 
 func console_controls()->void:
 	var menu:CanvasLayer=game.session_menu
@@ -323,6 +354,7 @@ func measure_wheel()->void:
 	meter.radial=actions
 	meter.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	viewport.add_child(meter)
+	actions.captions.reparent(meter,false)
 	actions.view=meter
 	var motion:=InputEventMouseMotion.new()
 	var center:=Vector2(viewport.size)*.5
@@ -352,15 +384,16 @@ func measure_wheel()->void:
 	print("WHEEL_COST frames=120 hits=",hits," paints=",meter.draws," us=",meter.elapsed," cycles=",meter.cycles," objects=",meter.objects," net=",meter.net," peak=",OS.get_static_memory_peak_usage()," render_cpu_ms=",render_cpu," gpu_ms=",gpu)
 	check(hits==120,"stationary and moving wheel choices match")
 	if "--wheel-preview" in OS.get_cmdline_user_args():
-		motion.position=center+Vector2(0,290)
+		motion.position=center+Vector2(0,395)
 		viewport.push_input(motion,true)
 		actions._process(0)
 		await RenderingServer.frame_post_draw
 		for arg in OS.get_cmdline_user_args():
 			if arg.begins_with("--check-evidence-dir="):
-				var image:=viewport.get_texture().get_image().get_region(Rect2i(Vector2i(center)-Vector2i(250,360),Vector2i(500,720)))
+				var image:=viewport.get_texture().get_image().get_region(Rect2i(Vector2i(center)-Vector2i(250,360),Vector2i(500,820)))
 				check(image.save_png(arg.trim_prefix("--check-evidence-dir=").path_join("wheel.png"))==OK,"wheel preview saved")
 	actions.view=original
+	actions.captions.reparent(original,false)
 	viewport.free()
 	actions.set_process(true)
 	tap(KEY_ESCAPE);key(KEY_QUOTELEFT,false)
