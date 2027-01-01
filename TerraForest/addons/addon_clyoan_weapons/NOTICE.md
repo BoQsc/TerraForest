@@ -5,8 +5,10 @@ and the [fitted magazine change](../../authoring/ranged_weapons/NOTICE.md#reload
 TerraForest contributors with Codex, 2026-12-31. The original fitted
 hands, motion and scene arrangement are CC0-1.0. The embedded skin shader,
 authoring and interactive playback code are 0BSD. The game uses existing
-Ranger effects. KORVEN uses the original CC0 [Timber Heavy edit and three
-prepared variations](../../authoring/ranged_weapons/NOTICE.md#timber-heavy). No reference images or studio recordings are
+Ranger effects. Your KORVEN uses the original CC0 [Redwood and Quarry
+mix](../../authoring/ranged_weapons/NOTICE.md#redwood-and-quarry). Nearby
+KORVEN shots retain [Timber Heavy](../../authoring/ranged_weapons/NOTICE.md#timber-heavy).
+No reference images or studio recordings are
 embedded in the package.
 
 | Rifle input | SHA-256 |

@@ -9,6 +9,71 @@ through the index finger during pickup. Those rejected views remain below.
 
 ## First-person stride and shot feedback
 
+### Redwood and Quarry, 1 January 2027
+
+The maintainer selected Redwood's crack and body with Quarry's deeper
+impact. The [single shot](../../authoring/ranged_weapons/NOTICE.md#redwood-and-quarry)
+keeps the previous calibrated gain. Only the local player uses the
+`audio.korven.local` bank. Nearby multiplayer shots retain the original
+`audio.korven` bank, with a separate variation history. The distant cue,
+fallback, VORAN, Carbine, buses, controls, animation and timing are unchanged.
+
+The [first compressed mix](../../reports/ranged_weapons/redwood_c40048e0a7fb4134bd13eb65441419e7/pcm/peaks44100.json)
+left too little room at maximum volume. Softening the tail and reducing
+the peak put the loudest of 192 valid seven-shot orders at ten shots
+per second at -1.50 dBFS at [44.1 kHz](../../reports/ranged_weapons/redwood_76faf2e6b8c74fe5a398d7261560cb78/pcm/peaks44100.json)
+and -1.48 dBFS at [48 kHz](../../reports/ranged_weapons/redwood_76faf2e6b8c74fe5a398d7261560cb78/pcm/peaks48000.json)
+before the sliders. Full sliders add 0.455 dB. This checks rifle-only peaks.
+At 37% Weapons and 80% Effects, the [14-shot Godot range recording](../../reports/ranged_weapons/redwood_10181e517e734eec9bca29eff2abcaad/console.log)
+measured -14.63 dBFS RMS per channel. Rendering the same variant order
+from the master measured -14.57. The first 50 ms below 140 Hz measured
+-9.8 dBFS in the decoded reference shot, compared with -12.7 for Redwood
+and -9.5 for Quarry. No gain adjustment was applied to the recordings.
+
+Replay `stillwood --headless -- --korven-cost --lab-exclusive-runtime`
+with the protected runner. On `9e4e43e6`, the [two](../../reports/ranged_weapons/snap_a7aa8ffcf698470f9e92d0a5f1f83b35/0/console.log)
+[baselines](../../reports/ranged_weapons/snap_a7aa8ffcf698470f9e92d0a5f1f83b35/1/console.log)
+used 283.18 and 282.71 million thread cycles. The [paired bank replays](../../reports/ranged_weapons/redwood_76faf2e6b8c74fe5a398d7261560cb78/0/console.log)
+used the same volume settings in both builds. Old runs 0, 3 and 4
+took 280.0, 273.5 and 365.9 million cycles, [new runs](../../reports/ranged_weapons/redwood_76faf2e6b8c74fe5a398d7261560cb78/1/console.log)
+1, 2 and 5 took 296.3, 273.5 and 349.8 million. The 15.625 ms resolution
+CPU timer averaged 114.58 and 135.42 ms per 300 shots respectively.
+Every run decoded 8,355,075 frames with no drops or immediate repeats.
+Growth stayed at 225,444 bytes and four objects. Keeping both banks
+increased ready memory by 32,076 bytes and three objects. Peak test
+memory went from 110,122,801 to 110,124,565 bytes. No rendering work
+changed. The maintainer accepted these costs for separate reports.
+
+The [specialist bake](../../reports/ranged_weapons/redwood_053eb9d1a8e14e09bccadf95c11ad871/console.log)
+retains the trial's three encoded waveforms. The saved resources differed
+only in four generated subresource IDs. A concurrent change to Bracken House
+prevented a clean publication from the workspace. The [isolated publication](../../reports/checks/20270101T163459100540Z/run.json)
+and [headless check](../../reports/checks/20270101T163532760589Z/run.json)
+verified the 14 assets and their 14 products against the committed building.
+An [early audio check](../../reports/checks/20270101T161908928860Z/console.log)
+failed to parse because the bank assertion was duplicated in a pickaxe test.
+The [corrected check](../../reports/checks/20270101T162156932206Z/console.log)
+keeps the assertion in the rifle test and passed all 2,734 checks.
+
+All ten affected protected probes passed in the isolated index, including
+[weapon motion](../../reports/checks/20270101T164903842003Z/run.json)
+and [Stillwood](../../reports/checks/20270101T165047854050Z/run.json).
+The read-only Last World checks passed 94 assertions each for the
+[rifle](../../reports/checks/20270101T170512791776Z/run.json) and
+[pistol](../../reports/checks/20270101T170630148425Z/run.json).
+The runner reported whole-game RAM warnings at 4.33 and 4.35 GiB.
+In a [saved-world replay](../../reports/ranged_weapons/redwood_9d0d949adeff43c09c99b4b23045d829/console.log),
+14 accepted shots produced 14 local reports at 37% Weapons and 80% Effects.
+All three voices played without immediate repeats. The 44.1 kHz master
+capture had 208,896 stereo frames, zero discarded frames, a peak of 0.842
+and -14.83 dBFS RMS. This includes the world mix and the quiet intervals.
+These checks use Godot's internal mix with the Dummy driver. Listening on
+the player's hardware and two-machine listening remain manual checks.
+
+The maintainer rejected an audible repeated shot. The separate listening
+studies with diffuse reflections are outside the game. Keep added echo
+off pending listening feedback and a new burst and cost comparison.
+
 ### Local Timber Heavy level, 1 January 2027
 
 The maintainer requested the original preview's impact for their own

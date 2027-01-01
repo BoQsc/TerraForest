@@ -68,15 +68,16 @@ func prepare() -> bool:
 		built[key] = cue
 	_cues = built
 	bytes = FileAccess.open(ROOT+"library.res",FileAccess.READ).get_length()
-	# Keep the original cue available for the live Clyoan switch. Prepare
-	# all three variants before play and share the existing voice pool.
-	var path:=Assets.role("audio.korven","gameplay")
-	if not path.is_empty():
+	# Separate variation history for the shooter and nearby players.
+	for key:String in ["gun/korven","gun/korven-spatial"]:
+		var id:="audio.korven.local" if key=="gun/korven" else "audio.korven"
+		var path:=Assets.role(id,"gameplay")
+		if path.is_empty():continue
 		var bank:=load(path) as Resource
 		if bank and bank.has_meta("voices"):
 			var rifle:Dictionary=built["gun/automatic"].duplicate()
 			rifle.choices=bank.get_meta("voices")
-			_cues["gun/korven"]=rifle
+			_cues[key]=rifle
 			bytes+=FileAccess.open(path,FileAccess.READ).get_length()
 	random.randomize()
 	for bus: String in ROUTES:
@@ -243,7 +244,7 @@ func set_volume(bus: String, value: float) -> void:
 	if not _channels.is_empty() and bus in ["Weapons","Effects"]: _calibrate_korven()
 
 func _calibrate_korven() -> void:
-	# Match the Timber Heavy preview at 37% Weapons and 80% Effects.
+	# Match the local KORVEN master at 37% Weapons and 80% Effects.
 	# Above that point keep 5% of further dB increases for burst headroom.
 	var buses := AudioServer.get_bus_volume_db(AudioServer.get_bus_index("TerraForestWeapons"))
 	buses += AudioServer.get_bus_volume_db(AudioServer.get_bus_index("TerraForestEffects"))

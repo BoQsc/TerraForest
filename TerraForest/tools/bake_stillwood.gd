@@ -26,8 +26,9 @@ static func pick_audio() -> Dictionary:
 # A separate role leaves the Stillwood bank and the Ranger fallback intact.
 # Start with the approved edit. Vary only the close report and the decay,
 # without changing a shared player's pitch or allocating voices on a shot.
-static func bake_korven()->int:
-	var path:="res://authoring/ranged_weapons/audio/timber_heavy.wav"
+static func bake_korven(local:bool)->int:
+	var name:="redwood_quarry" if local else "timber_heavy"
+	var path:="res://authoring/ranged_weapons/audio/"+name+".wav"
 	var input:=FileAccess.get_file_as_bytes(path)
 	var source:=AudioStreamWAV.load_from_buffer(input)
 	if not source or source.stereo or source.format!=AudioStreamWAV.FORMAT_16_BITS or source.mix_rate!=32000 or source.data.size()!=44800:
@@ -56,11 +57,12 @@ static func bake_korven()->int:
 	var result:=Resource.new()
 	result.set_meta("voices",voices)
 	result.set_meta("source_hash",FileAccess.get_sha256(path))
-	return ResourceSaver.save(result,"res://addons/addon_clyoan_weapons/timber_heavy.res")
+	return ResourceSaver.save(result,"res://addons/addon_clyoan_weapons/"+name+".res")
 
 func _initialize() -> void:
-	if "--bake-korven" in OS.get_cmdline_user_args():
-		var status:=bake_korven()
+	var local:="--bake-korven-local" in OS.get_cmdline_user_args()
+	if local or "--bake-korven" in OS.get_cmdline_user_args():
+		var status:=bake_korven(local)
 		print("KORVEN AUDIO status=",status)
 		quit(status)
 		return

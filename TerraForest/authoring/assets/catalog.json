@@ -187,6 +187,20 @@
         "body": "eaa972705049613b9abf69e43cf0a1160e793057f8b7d98541affdb27fcf0af5"
       }
     },
+    "audio.korven.local": {
+      "title": "Local KORVEN - Redwood and Quarry",
+      "source": "res://authoring/ranged_weapons/audio/redwood_quarry.wav",
+      "notice": "res://authoring/ranged_weapons/NOTICE.md",
+      "license": "CC0-1.0",
+      "builder": "published",
+      "roles": {
+        "gameplay": "res://addons/addon_clyoan_weapons/redwood_quarry.res"
+      },
+      "approved": {
+        "source": "b6d25361e77aca82591b3318e4c268306e228f4d11effeca928d8b1239686390",
+        "gameplay": "d863c17672776114b1f40e74168720779abcc9622ecd963652df27b2b5260bd8"
+      }
+    },
     "audio.korven": {
       "title": "KORVEN Timber Heavy",
       "source": "res://authoring/ranged_weapons/audio/timber_heavy.wav",

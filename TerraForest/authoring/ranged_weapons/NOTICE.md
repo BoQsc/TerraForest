@@ -388,3 +388,15 @@ attack with the short bass impact from Hammer (including Steel's snap),
 and rounds only the highest peaks. Source WAV SHA-256
 `977db8f5d2e53d4343beb1f6724336de523cd5f94e4153ce6af4dbe888d06a63`.
 The specialist bake derives three non-looping voices from this edit.
+
+## Redwood and Quarry
+
+TerraForest contributors with Codex, 2027-01-01. The contributors dedicate
+their rights in the original Sound performances, text prompts, edits,
+`audio/redwood_quarry.wav` and `addons/addon_clyoan_weapons/redwood_quarry.res`
+under CC0-1.0. These effects use text prompts only. No external recording,
+game excerpt or music was used. The [source record](audio/redwood_sources.json)
+identifies the three original performances, both selected edits and the
+32 kHz mono master. The automatic fire preview is a listening reference.
+Only the single shot is baked. The player's KORVEN uses three prepared
+variations. Timber Heavy remains the nearby spatial report.

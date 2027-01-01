@@ -1,0 +1,41 @@
+{
+  "license": "CC0-1.0",
+  "author": "TerraForest contributors with Codex, 2027-01-01",
+  "origin": "Original Sound effects generated from text alone. The descriptions are prompts. No reference recordings, music or game audio were imported.",
+  "performances": [
+    {
+      "sha256": "cf69bf937a529c9d1b612f2045d3d7b8f4333a1cbf666515876e27a11682d331",
+      "seconds": 2.1,
+      "seed": 821674,
+      "prompt": "Single close-up heavy military rifle shot sound effect from the shooter's perspective in an open quarry. One massive concussive gunshot at 0.2 seconds. Hard tearing supersonic crack, deep sub bass slam, hard chunky metal action clack tightly behind the hit, short broad echoes off a distant rock face. An aggressive and extremely powerful dry punch with a solid low mid body. High definition game recording, clean headroom, silence on either side. Just one shot, no speech or music."
+    },
+    {
+      "sha256": "b6e0b20637926423d8c7d5e1e4edc226d00e2cc7db5474d2bbf3915c1671ca13",
+      "seconds": 2.1,
+      "seed": 173642,
+      "prompt": "Single bass-heavy cinematic battle rifle gunshot sound effect. At 0.2 seconds an enormously powerful thick muzzle blast heard right by the stock under a concrete overhang, a sharp explosive snap glued to a profound chest-thumping low-end boom with a wide dark cavernous tail. Deliberately larger than life, full-bodied, loud, heavy, crisp attack, fading low gritty reverberation. Completely isolated one-shot sound, otherwise silent. No music, speech or other shots."
+    },
+    {
+      "sha256": "0026599508a6d5375da776bf6133f8c1fc8aa6cbda4574a9ec3910ca7717eb49",
+      "seconds": 2.5,
+      "prompt_excerpt": "Loud gunshot. One very powerful, chunky, close-up full-size assault rifle blast in the forest. The gun fires once near the beginning, followed by its long, low"
+    }
+  ],
+  "edits": [
+    {
+      "title": "Redwood",
+      "sha256": "fad46ca5fb9fc2338c4d0052da198320c48aee3e9736a3d35d4ebe445313a7f1",
+      "use": "Primary shot. Forest rifle with low-passed quarry and bass layers."
+    },
+    {
+      "title": "Quarry",
+      "sha256": "9140fb840cc89bf92cb57688d1c726276d47ab744fa2c9daa55cf77b6820b0e5",
+      "use": "Additional impact from the quarry edit, low-passed at 142 Hz with a 0.51 mix coefficient and faded from 25 to 125 ms."
+    }
+  ],
+  "source": "redwood_quarry.wav",
+  "sha256": "b6d25361e77aca82591b3318e4c268306e228f4d11effeca928d8b1239686390",
+  "processing": "Mix the 48 kHz mono single shots at their original offsets. Keep the Redwood attack, soften the tail from 60 to 96 ms, round the highest peaks and fade at 520 to 700 ms. Resample to 32 kHz mono PCM16.",
+  "product": "res://addons/addon_clyoan_weapons/redwood_quarry.res",
+  "builder": "res://tools/bake_stillwood.gd --bake-korven-local"
+}

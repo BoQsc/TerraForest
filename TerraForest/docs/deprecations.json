@@ -80,7 +80,8 @@
         "TerraForest/addons/addon_clyoan_weapons/korven.scn",
         "TerraForest/addons/tf_content/published/weapon.korven.res",
         "TerraForest/addons/tf_content/published/weapon.korven.icon.res",
-        "TerraForest/addons/addon_clyoan_weapons/timber_heavy.res"
+        "TerraForest/addons/addon_clyoan_weapons/timber_heavy.res",
+        "TerraForest/addons/addon_clyoan_weapons/redwood_quarry.res"
       ],
       "evidence": [
         "TerraForest/addons/characters/authoring/Ranger.json",
