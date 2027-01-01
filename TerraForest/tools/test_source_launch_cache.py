@@ -49,6 +49,21 @@ class PreparationCache(unittest.TestCase):
                 execute_action(self.root, self.engine, 'check')
         self.assertEqual(execute_action(self.root, self.engine, 'check'), 0)
 
+    def test_asset_publication_and_notices(self):
+        self.write('docs/deprecations.json', b'{}')
+        self.write('addons/example/NOTICE.md', b'CC0')
+        self.write('authoring/assets/catalog.json', b'{"assets":{"example":{"notice":"res://addons/example/NOTICE.md"}}}')
+        check(self.root, self.engine, force=True)
+        self.write('addons/tf_content/published/example.res', b'mesh')
+        self.write('authoring/assets/publication.json', b'receipt')
+        record(self.root, self.engine)
+        self.assertTrue(check(self.root, self.engine))
+        self.write('addons/example/NOTICE.md', b'changed')
+        self.assertFalse(check(self.root, self.engine))
+        record(self.root, self.engine)
+        self.write('docs/deprecations.json', b'updated')
+        self.assertFalse(check(self.root, self.engine))
+
     def test_source_native_asset_and_import_changes_require_preparation(self):
         for path in ['addons/example/native/world.cpp', 'addons/example/bin/example.dll',
                      'assets/image.png', '.godot/imported/image.ctex', '.godot/uid_cache.bin']:

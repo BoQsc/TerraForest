@@ -342,30 +342,18 @@
     "res://addons/structures/pack_registry.gd"
   ],
   "res://addons/player_runtime/item_icons.gd": [
-    "res://addons/player_runtime/art/salvage/224.svg",
-    "res://addons/player_runtime/art/salvage/225.svg",
-    "res://addons/player_runtime/art/salvage/226.svg",
-    "res://addons/player_runtime/art/salvage/227.svg",
+    "res://addons/tf_content/asset_library.gd",
     "res://addons/structures/pack_registry.gd",
-    "res://addons/player_runtime/art/px9.svg",
-    "res://addons/player_runtime/art/cartridge.svg",
-    "res://addons/player_runtime/art/ranger.svg",
-    "res://addons/player_runtime/art/ranger_cartridges.svg",
-    "res://addons/player_runtime/art/carbine.svg",
-    "res://addons/player_runtime/art/explosive_barrel.svg",
-    "res://addons/player_runtime/art/coal.svg",
-    "res://addons/player_runtime/art/consumables/apple.svg",
     "res://addons/structures/mine_rail_catalog.gd",
     "res://addons/player_runtime/art/mine_rail.svg",
-    "res://addons/player_runtime/art/lockpick.svg",
-    "res://addons/player_runtime/art/coins.svg",
     "res://addons/player_runtime/carried_object_catalog.gd"
   ],
   "res://addons/player_runtime/item_models.gd": [
     "res://addons/player_runtime/item_catalog.gd",
     "res://addons/player_runtime/salvage_mesh.gd",
-    "res://addons/volumetric_water/bucket_model.gd",
-    "res://addons/tf_ranger/vehicle_item.gd"
+    "res://addons/volumetric_water/assets/Bucket.pickup.res",
+    "res://addons/tf_ranger/vehicle_item.gd",
+    "res://addons/tf_content/asset_library.gd"
   ],
   "res://addons/player_runtime/item_preview.gd": [],
   "res://addons/player_runtime/map_markers.gd": [],
@@ -746,6 +734,7 @@
     "res://addons/tf_runtime/api/state_provider.gd",
     "res://addons/world_runtime/world_runtime.gdextension"
   ],
+  "res://addons/tf_content/asset_library.gd": [],
   "res://addons/tf_ranger/vehicle_item.gd": [],
   "res://addons/tf_runtime/api/command.gd": [],
   "res://addons/tf_runtime/api/package_context.gd": [
@@ -1078,6 +1067,7 @@
   "res://addons/world_runtime/material_pickups.gd": [
     "res://addons/player_runtime/item_catalog.gd",
     "res://addons/player_runtime/item_models.gd",
+    "res://addons/tf_content/asset_library.gd",
     "res://addons/player_runtime/art/drops/1.res",
     "res://addons/player_runtime/art/drops/101.res",
     "res://addons/player_runtime/art/drops/102.res",

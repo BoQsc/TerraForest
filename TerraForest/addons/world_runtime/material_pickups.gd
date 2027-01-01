@@ -238,6 +238,7 @@ func prepare(persistence: RefCounted, inventory_schema:RefCounted=null,presentat
 	stores=next_stores;stacks=next_stacks;renderers=next_renderers
 	meshes=next_meshes;_presentation=presentation
 	for renderer:Node in renderers.values():add_child(renderer)
+	if presentation:Assets.preferences.changed.connect(projection_changed)
 	_apply_size_layout(false)
 	return true
 
@@ -270,6 +271,7 @@ func spawn(item: int, point: Vector3) -> int:
 	changed.emit()
 	return stores[item].persistent_id(handle)
 
+const Assets=preload("res://addons/tf_content/asset_library.gd")
 func update_view(delta: float, focus: Vector3, enabled: bool) -> void:
 	if not _presentation:return
 	visible = enabled
@@ -286,6 +288,12 @@ func update_view(delta: float, focus: Vector3, enabled: bool) -> void:
 			var material:ShaderMaterial=renderers[GENERIC_ITEM].multimesh.mesh.surface_get_material(0)
 			var flags:PackedInt32Array=ClassDB.class_call_static("NativeEntityRenderer","pickup_flags",stores[GENERIC_ITEM],stacks[GENERIC_ITEM],ids,229)
 			material.set_shader_parameter("apples",flags)
+			for id:int in material.get_meta("item_ids"):
+				var mask:=PackedInt32Array()
+				if Assets.key_for(id)!="":
+					mask=ClassDB.class_call_static("NativeEntityRenderer","pickup_flags",stores[GENERIC_ITEM],stacks[GENERIC_ITEM],ids,id)
+				else:mask.resize(8)
+				material.set_shader_parameter("bits%d"%id,mask)
 
 func projection_changed()->void:
 	_shared_selection.clear()

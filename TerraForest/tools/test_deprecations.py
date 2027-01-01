@@ -60,9 +60,16 @@ class RegisterTests(unittest.TestCase):
 
     def test_staged_check_uses_index(self):
         register = json.dumps(self.data)
-        with patch.object(registry, "git", side_effect=[registry.REGISTER, registry.REGISTER,
+        # Include every other registered file so the missing indexed weapon
+        # is tested independently of entry order and other retirements.
+        missing = self.by_id["px9"]["paths"][0]
+        files = {path for row in self.entries for field in ("paths", "successors", "evidence")
+                 for path in row.get(field, ())}
+        files.remove(missing)
+        index = "\0".join([registry.REGISTER, *sorted(files)])
+        with patch.object(registry, "git", side_effect=[index, registry.REGISTER,
                                                        register, register]):
-            with self.assertRaisesRegex(ValueError, "missing paths"):
+            with self.assertRaisesRegex(ValueError, "px9 missing paths file: " + re.escape(missing)):
                 registry.staged()
 
     def test_bg5_consumers_and_derivatives(self):

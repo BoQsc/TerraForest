@@ -1,0 +1,194 @@
+{
+  "schema": 1,
+  "assets": {
+    "weapon.korven": {
+      "item": 8,
+      "title": "KORVEN",
+      "source": "res://authoring/ranged_weapons/clyoan/korven.glb",
+      "notice": "res://addons/addon_clyoan_weapons/NOTICE.md",
+      "license": "CC0-1.0",
+      "builder": "rigid",
+      "profile": "clyoan",
+      "roles": {
+        "first_person": "res://addons/addon_clyoan_weapons/korven.scn"
+      },
+      "approved": {
+        "source": "c4c01ec8802f264ecfa2630007f86298616368d772b917153a13f9545f942e68",
+        "first_person": "fa1c2f864f977accc772f285fa535b8649bb4ec415f67f558c1d32d8d3c87829"
+      },
+      "exclude": [
+        "SpareMagazine",
+        "SpareFloor",
+        "SpentCase",
+        "SpentCaseB",
+        "Flash"
+      ],
+      "parts": {
+        "magazine": [
+          "Magazine",
+          "Floor"
+        ]
+      },
+      "fit": {
+        "yaw": -90,
+        "offset": [
+          0,
+          0.062,
+          0.157
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "icon": true,
+      "drop": true,
+      "clips": [
+        "ContinuousFire",
+        "Reload"
+      ],
+      "texture_limit": 256
+    },
+    "weapon.voran": {
+      "item": 9,
+      "title": "VORAN",
+      "source": "res://authoring/ranged_weapons/clyoan/voran.glb",
+      "notice": "res://addons/addon_clyoan_weapons/NOTICE.md",
+      "license": "CC0-1.0",
+      "builder": "rigid",
+      "profile": "clyoan",
+      "roles": {
+        "first_person": "res://addons/addon_clyoan_weapons/voran.scn",
+        "action_rig": "res://addons/addon_character_calibration/anatomy/firearm_action.scn"
+      },
+      "approved": {
+        "source": "c9961008b9d254f1da5b524410b3b57d0d19148e0d76e3ecb6085dd47b4be866",
+        "first_person": "b55043f7ffc05c14b9d9708ee0e3f1c680d77973e5f41b71e4e9e261bc3d79d5",
+        "action_rig": "4c41d6f3925be0ab7e7b246c795bd3c8cff521770dd5f42c43a24b0063c698e9"
+      },
+      "exclude": [],
+      "parts": {
+        "magazine": [
+          "Magazine",
+          "Heel"
+        ],
+        "slide": [
+          "Slide",
+          "Bridge",
+          "Seam",
+          "FrontFoot",
+          "FrontSight",
+          "RearFoot",
+          "RearSight",
+          "RearPlate"
+        ],
+        "trigger": [
+          "Trigger"
+        ]
+      },
+      "fit": {
+        "yaw": 0,
+        "offset": [
+          0,
+          0.014,
+          0.071
+        ],
+        "scale": [
+          1.16,
+          1.3,
+          1.33
+        ]
+      },
+      "icon": true,
+      "drop": true,
+      "clips": [
+        "Slide",
+        "Trigger",
+        "Magazine"
+      ],
+      "sockets": {
+        "body": "frame",
+        "magazine": "magazine",
+        "slide": "slide",
+        "trigger": "trigger"
+      },
+      "texture_limit": 256
+    },
+    "supply.pouch": {
+      "source": "res://tools/pickup_meshes.gd",
+      "license": "CC0-1.0",
+      "notice": "res://addons/tf_content/published/NOTICE.md",
+      "builder": "supply",
+      "roles": {}
+    },
+    "supply.coal": {
+      "source": "res://tools/pickup_meshes.gd",
+      "license": "CC0-1.0",
+      "notice": "res://addons/tf_content/published/NOTICE.md",
+      "builder": "supply",
+      "roles": {},
+      "item": 220
+    },
+    "supply.offcuts": {
+      "source": "res://tools/pickup_meshes.gd",
+      "license": "CC0-1.0",
+      "notice": "res://addons/tf_content/published/NOTICE.md",
+      "builder": "supply",
+      "roles": {},
+      "item": 224
+    },
+    "supply.cloth": {
+      "source": "res://tools/pickup_meshes.gd",
+      "license": "CC0-1.0",
+      "notice": "res://addons/tf_content/published/NOTICE.md",
+      "builder": "supply",
+      "roles": {},
+      "item": 225
+    },
+    "supply.apple": {
+      "source": "res://tools/pickup_meshes.gd",
+      "license": "CC0-1.0",
+      "notice": "res://addons/tf_content/published/NOTICE.md",
+      "builder": "supply",
+      "roles": {},
+      "item": 229
+    },
+    "supply.bottle": {
+      "source": "res://tools/pickup_meshes.gd",
+      "license": "CC0-1.0",
+      "notice": "res://addons/tf_content/published/NOTICE.md",
+      "builder": "supply",
+      "roles": {},
+      "item": 230
+    },
+    "supply.coins": {
+      "source": "res://tools/pickup_meshes.gd",
+      "license": "CC0-1.0",
+      "notice": "res://addons/tf_content/published/NOTICE.md",
+      "builder": "supply",
+      "roles": {},
+      "item": 601
+    },
+    "audio.survivor_pick": {
+      "title": "Survivor pickaxe on granite",
+      "source": "res://authoring/stillwood/sources.json",
+      "notice": "res://addons/stillwood/NOTICE.txt",
+      "license": "CC0-1.0",
+      "builder": "published",
+      "roles": {
+        "lab": "res://addons/addon_character_calibration/anatomy/pick_stone.gd",
+        "swing": "res://addons/addon_character_calibration/anatomy/hatchet_stroke.gd",
+        "gameplay": "res://addons/stillwood/library.res",
+        "cues": "res://addons/stillwood/cues.module.json"
+      },
+      "approved": {
+        "source": "170861ce973a8e0f3a23f7bcde75e350282b21e207e39ee206cf99a666f255a3",
+        "lab": "6d789d6784d09c63b50d41ba20bf1dfdecf50ecc8b03f3eb8e18c2008721b560",
+        "swing": "9b8c4895f8c70e03cb0feeb08edb71e19ca8e7c2e87dde9d4d1f7a902b0ac6cc",
+        "gameplay": "b73a4154ab087c5f70f4c7e916aa37bbfd6cd9493b5b50b96b6c559f5103925a",
+        "cues": "f68cb0200e20c9f301f8e95760708b704810491523345d1a74186e6840a0cc34"
+      }
+    }
+  }
+}

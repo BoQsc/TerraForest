@@ -28,7 +28,9 @@ Required behavior, 2026-11-04:
   when an item has no dedicated world model.
   Other items use the shared `pickups_0` / `pickup_stacks_0` batch and a tied
   cloth pouch when no specific art is available. Apples share that batch
-  and display fruit using the existing instance order. Custom ground art
+  and display fruit using the existing instance order. The [asset pipeline](ASSET_PIPELINE.md)
+  publishes compact textured profiles for this batch. Both Clyoan weapons
+  keep the same physics box, selection order and stack storage. Custom ground art
   is optional. New item definitions do
   not add save providers, render batches, ticking nodes or per-type physics pools.
 - Dropping and recollection transfer the complete native stack record, including

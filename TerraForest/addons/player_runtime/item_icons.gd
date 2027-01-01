@@ -2,7 +2,23 @@
 extends RefCounted
 # Offline 128px tiles; one shared GPU texture and cached regions, no live viewports.
 const KEYS=["1","2","3","4","101","102","103","104","201","202","203","204","205","206","207","208","209","210","301","302","303","Metal beam","Floor panel","Doorway","Wooden table","Wooden chair","Wooden shelf","Wooden ladder","Wooden storage chest (E open)","211","Wood framed window","Wooden door (E open / close)","Metal guardrail","Wooden fence","212","501","5","6","214","215","216","217","218","219","304","305","306"]
-const SALVAGE={"224":preload("res://addons/player_runtime/art/salvage/224.svg"),"225":preload("res://addons/player_runtime/art/salvage/225.svg"),"226":preload("res://addons/player_runtime/art/salvage/226.svg"),"227":preload("res://addons/player_runtime/art/salvage/227.svg")}
+const FALLBACK_ICONS:={
+	"224":"res://addons/player_runtime/art/salvage/224.svg",
+	"225":"res://addons/player_runtime/art/salvage/225.svg",
+	"226":"res://addons/player_runtime/art/salvage/226.svg",
+	"227":"res://addons/player_runtime/art/salvage/227.svg",
+	"9":"res://addons/player_runtime/art/px9.svg",
+	"228":"res://addons/player_runtime/art/cartridge.svg",
+	"8":"res://addons/player_runtime/art/ranger.svg",
+	"223":"res://addons/player_runtime/art/ranger_cartridges.svg",
+	"7":"res://addons/player_runtime/art/carbine.svg",
+	"221":"res://addons/player_runtime/art/cartridge.svg",
+	"222":"res://addons/player_runtime/art/explosive_barrel.svg",
+	"220":"res://addons/player_runtime/art/coal.svg",
+	"229":"res://addons/player_runtime/art/consumables/apple.svg",
+	"213":"res://addons/player_runtime/art/lockpick.svg",
+	"601":"res://addons/player_runtime/art/coins.svg",
+}
 static var atlas: ImageTexture
 static var regions: Dictionary={}
 static var bucket_icon:ImageTexture
@@ -27,23 +43,21 @@ static func _bottle()->Texture2D:
 		bottle_icon=ImageTexture.create_from_image(image)
 	return bottle_icon
 
+const Assets=preload("res://addons/tf_content/asset_library.gd")
 static func texture(key: Variant) -> Texture2D:
+	if str(key).is_valid_int():
+		var icon:=Assets.role(Assets.key_for(int(key)),"icon")
+		if not icon.is_empty():
+			if not regions.has(icon):regions[icon]=load(icon)
+			return regions[icon]
 	var pack_icon: Texture2D=preload("res://addons/structures/pack_registry.gd").icon(key)
 	if pack_icon!=null: return pack_icon
-	if SALVAGE.has(str(key)):return SALVAGE[str(key)]
-	if str(key)=="9":return preload("res://addons/player_runtime/art/px9.svg")
-	if str(key)=="228":return preload("res://addons/player_runtime/art/cartridge.svg")
-	if str(key)=="8":return preload("res://addons/player_runtime/art/ranger.svg")
-	if str(key)=="223":return preload("res://addons/player_runtime/art/ranger_cartridges.svg")
-	if str(key)=="7":return preload("res://addons/player_runtime/art/carbine.svg")
-	if str(key)=="221":return preload("res://addons/player_runtime/art/cartridge.svg")
-	if str(key)=="222":return preload("res://addons/player_runtime/art/explosive_barrel.svg")
-	if str(key)=="220":return preload("res://addons/player_runtime/art/coal.svg")
-	if str(key)=="229":return preload("res://addons/player_runtime/art/consumables/apple.svg")
+	var fallback:String=FALLBACK_ICONS.get(str(key),"")
+	if not fallback.is_empty():
+		if not regions.has(fallback):regions[fallback]=load(fallback)
+		return regions[fallback]
 	if str(key)=="230":return _bottle()
 	if str(key) in preload("res://addons/structures/mine_rail_catalog.gd").PARTS.values():return preload("res://addons/player_runtime/art/mine_rail.svg")
-	if str(key)=="213":return preload("res://addons/player_runtime/art/lockpick.svg")
-	if str(key)=="601":return preload("res://addons/player_runtime/art/coins.svg")
 	if str(key).is_valid_int() and int(key)>=401 and int(key)<=411:
 		if bucket_icon==null:
 			var image:=Image.new()

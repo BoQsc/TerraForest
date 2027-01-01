@@ -30,8 +30,8 @@
       "since": "2026-12-31",
       "title": "PX9 Eclipse presentation",
       "reason": "Listed in Planned deprecations. The original source notes identify a TRELLIS.2 reference for the Astra package.",
-      "replacement": "Clyoan VORAN for Survivor first person (default)",
-      "remaining": "Keep item 9, cartridge 228, the saved opt-out and Original. Verify every remaining camera, pose, network and trial use before retiring the legacy presentation.",
+      "replacement": "Clyoan VORAN by default for Survivor, with world model, icon and shared drop",
+      "remaining": "Keep item 9, cartridge 228, the saved opt-out and Original. Check remaining poses and physical multiplayer before retiring the legacy presentation.",
       "keys": [
         "item 9",
         "cartridge 228"
@@ -46,7 +46,9 @@
         "TerraForest/addons/characters/runtime/px9/source/Human.px9_eclipse.blend"
       ],
       "successors": [
-        "TerraForest/addons/addon_clyoan_weapons/voran.scn"
+        "TerraForest/addons/addon_clyoan_weapons/voran.scn",
+        "TerraForest/addons/tf_content/published/weapon.voran.res",
+        "TerraForest/addons/tf_content/published/weapon.voran.icon.res"
       ],
       "evidence": [
         "TerraForest/addons/characters/runtime/px9/PROVENANCE.json",
@@ -63,7 +65,7 @@
       "since": "2026-12-31",
       "title": "Ranger assault rifle presentation",
       "reason": "Superseded in Survivor first person. The original rifle is project-authored Blender art.",
-      "replacement": "Clyoan KORVEN K20 iron sights for Survivor first person (default)",
+      "replacement": "Clyoan KORVEN K20 iron sights by default for Survivor, with world model, icon and shared drop",
       "remaining": "Keep item 8, cartridge 223, Original and the saved opt-out. Verify other poses, automatic fire, reload and multiplayer before retiring the fallback.",
       "keys": [
         "item 8",
@@ -75,7 +77,9 @@
         "TerraForest/addons/characters/runtime/assets/Ranger.magazine.glb"
       ],
       "successors": [
-        "TerraForest/addons/addon_clyoan_weapons/korven.scn"
+        "TerraForest/addons/addon_clyoan_weapons/korven.scn",
+        "TerraForest/addons/tf_content/published/weapon.korven.res",
+        "TerraForest/addons/tf_content/published/weapon.korven.icon.res"
       ],
       "evidence": [
         "TerraForest/addons/characters/authoring/Ranger.json",

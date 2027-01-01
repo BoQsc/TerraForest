@@ -10,6 +10,17 @@ and saved choices. Never infer deprecation from a filename or generator.
 Record decisions and migrations in `TerraForest/docs/deprecations.json`,
 retain retired IDs and run the tool with `--check` and then `--staged`.
 
+## Use the unified asset pipeline
+
+For every new or replacement asset, follow the [asset pipeline guide](TerraForest/docs/ASSET_PIPELINE.md).
+Register the stable asset key, provenance, source, applicable roles and
+intentional fallbacks in `TerraForest/authoring/assets/catalog.json`. Use the
+shared publisher or register a specialized bake there. Never hand-edit generated
+art or assume a first-person replacement updates every view. From TerraForest run
+`py -3 -B tools/run_godot_check.py bake_assets --isolated-render --require "ASSET PUBLICATION current" -- --publish`,
+verify the current receipt headlessly and exercise each affected role.
+Include the sources, role bindings, published outputs and receipt together.
+
 ## Keep desktop focus, keyboard and mouse free
 
 Run unattended Godot work headless whenever possible. For Windows checks

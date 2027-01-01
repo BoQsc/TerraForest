@@ -1,3 +1,11 @@
+## Unified asset publication, 1 January 2027
+
+[Publication and weapon verification](ASSET_PIPELINE.md) tracks KORVEN and
+VORAN from their approved sources to the Survivor rigs, inventory and dropped
+items. Keep item 7 independent. Review close-up grips, camera transitions
+and an actual two-computer session before retiring either compatibility
+model. Migrate other asset families as their consuming addons change.
+
 ## Door interaction, 1 January 2027
 
 [Firearms and occupied swings](../issues/door-animation/README.md#firearms-and-occupied-swings)

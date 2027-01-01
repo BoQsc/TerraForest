@@ -586,8 +586,11 @@ func visible_seats(activity:RefCounted,car:RigidBody3D)->bool:
 	var first:Node3D=activity._rides[1].get("visual")
 	var second:Node3D=activity._rides[42].get("visual")
 	if DisplayServer.get_name()!="headless":
-		var glass:=car.get_node_or_null("VehicleVisual/RuntimeBody/Windscreen_and_wipers") as MeshInstance3D
-		if glass==null or not glass.material_override is ShaderMaterial:return false
+		var glass:=car.get_node_or_null("VehicleVisual/RuntimeBody/Glass") as MeshInstance3D
+		if glass==null or not glass.material_override is BaseMaterial3D:return false
+		var base:=glass.mesh.surface_get_material(0) as BaseMaterial3D
+		var tint:=glass.material_override as BaseMaterial3D
+		if not base or tint==base or tint.transparency==BaseMaterial3D.TRANSPARENCY_DISABLED or tint.albedo_color.a>=base.albedo_color.a:return false
 	return is_instance_valid(first) and is_instance_valid(second) and first.get_parent()==car and second.get_parent()==car and first.is_visible_in_tree() and second.is_visible_in_tree() and first.position.distance_to(second.position)>.6 and not first.animation_player.is_playing() and not second.animation_player.is_playing()
 
 func shared_driving(session:RefCounted)->void:
@@ -697,7 +700,7 @@ func shared_driving(session:RefCounted)->void:
 		bridge.accept_intent(42,bridge.native_owner.make_input(i+51,Vector3.ZERO,0,-.7,0,0,bridge._view))
 		await physics_frame
 	if is_instance_valid(car):
-		var glass:=car.get_node_or_null("VehicleVisual/RuntimeBody/Windscreen_and_wipers") as MeshInstance3D
+		var glass:=car.get_node_or_null("VehicleVisual/RuntimeBody/Glass") as MeshInstance3D
 		check(not car.has_meta("_tf_seated_cabin") and is_instance_valid(glass) and glass.material_override==null,"empty Ranger recovers the original glass after both players leave")
 	for provider:RefCounted in session._domain_providers.values():
 		if provider.has_method("reload_item"):await remote_items(provider,session)
@@ -754,6 +757,13 @@ func late_body(id:int,point:Vector3,expected:PackedByteArray)->void:
 	check(route.sent.size()==6 and route.sent[4]==[42,expected] and route.sent[5]==[43,expected],"returning guests can see an unchanged body again")
 
 func shared_loot(session:RefCounted)->void:
+	# Driving and the live ammunition sequence may kill or unload the pursuit
+	# actor. Give the loot sequence its own resident via the real admin route.
+	session.social.admin("add","me")
+	var spawned:Dictionary=game.player_hud.spawn_request.call("zombie")
+	session.social.admin("remove","me")
+	check(spawned.ok and not game.player_hud.developer_allowed(),"host places a fresh loot target and revokes admin before searching")
+	if not spawned.ok:return
 	var zombie:Node3D=game.session_menu.spawner.last_spawn
 	if not is_instance_valid(zombie):check(false,"shared zombie is available for loot");return
 	var loot:Node=game.corpse_loot

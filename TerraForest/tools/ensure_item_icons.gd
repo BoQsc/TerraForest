@@ -35,6 +35,20 @@ func invoke(args:PackedStringArray,log_path:String)->int:
 		printerr(log.right(6000));return 1
 	return 0
 func run()->void:
+	var publisher:=preload("res://tools/asset_pipeline.gd").new()
+	var inputs:=publisher.snapshot()
+	if not publisher.current(inputs):
+		if inputs.is_empty() or "--check-only" in OS.get_cmdline_user_args():
+			printerr("Asset publication stale ",publisher.error)
+			quit(2)
+			return
+		DirAccess.make_dir_recursive_absolute("res://reports/item_icon_refresh")
+		if not await acquire_lock():quit(1);return
+		if not publisher.current(inputs):
+			var publish_args:=["--path",ProjectSettings.globalize_path("res://"),"--windowed","--resolution","512x512","--max-fps","60","--script","res://tests/bake_assets.gd","--","--publish"]
+			if invoke(publish_args,"res://reports/item_icon_refresh/publish.log")!=0 or not publisher.current(inputs):
+				finish(1)
+				return
 	var plan:=Cache.plan(Cache.snapshot())
 	var shapes_current:=Shapes.current(Shapes.snapshot())
 	if plan.ids.is_empty() and shapes_current:print("ITEM_ICONS and SHAPE_ICONS current; bake skipped");finish();return
@@ -42,7 +56,7 @@ func run()->void:
 	if not plan.ids.is_empty():print("ITEM_ICONS refreshing ",plan.ids," (",plan.reason,")")
 	if not shapes_current:print("SHAPE_ICONS refreshing native geometry atlas")
 	DirAccess.make_dir_recursive_absolute("res://reports/item_icon_refresh")
-	if not await acquire_lock():finish(1);return
+	if not lock_owned and not await acquire_lock():finish(1);return
 	var project:=ProjectSettings.globalize_path("res://")
 	if not Shapes.current(Shapes.snapshot()):
 		if invoke(["--path",project,"--windowed","--resolution","512x512","--max-fps","60","--script","res://tools/bake_shape_icons.gd"],"res://reports/item_icon_refresh/shapes.log")!=0 or not Shapes.current(Shapes.snapshot()):finish(1);return

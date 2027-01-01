@@ -763,7 +763,7 @@ func _update_label()->void:
 	var item: int = game.equipped_tool
 	ammo_label.visible = item in WEAPONS and not game.player_hud.inventory_open and not game.session_menu.visible_ui()
 	if ammo_label.visible:
-		var title:String=weapon_addon.TITLES[item] if mounted_weapon() else WEAPONS[item].title
+		var title:String=game.player_hud.equipped_weapon_name if game.player_hud.equipped_weapon_id==item else WEAPONS[item].title
 		ammo_label.present_ammunition(title, displayed_count(item), int(WEAPONS[item].get("capacity",30)), rounds_in_bag(), reload_slot >= 0)
 
 func recover_ignited_barrels()->void:

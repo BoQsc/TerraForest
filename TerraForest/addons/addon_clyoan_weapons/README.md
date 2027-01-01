@@ -6,7 +6,12 @@ identities remain supported.
 
 ## Play KORVEN and VORAN
 
-**Both weapons are enabled by default with Survivor in first person.**
+**Both weapons are enabled by default with Survivor.**
+The [asset pipeline](../../docs/ASSET_PIPELINE.md#default-activation) publishes
+the fitted first-person scenes, third-person and remote character models,
+inventory icons and compact drops. The same saved setting controls all views.
+The maintainer accepted the additional 103 KiB peak on first Survivor load
+on 1 January 2027.
 Open a saved game, including Last World. Craft or find the usual weapon
 and matching cartridges. Equip the weapon to see its Clyoan name on the
 belt, controls and ammunition counter. Existing inventory and saves keep
@@ -41,7 +46,7 @@ The weapon preference is independent of the selected player. Original
 keeps the existing Ranger and PX9. Changing items, disabling the addon
 or leaving the supported camera releases the pair and cancels any unfinished
 reload. Weapons outside this first-person integration keep their prior
-requirements. The multiplayer and third-person rigs have separate poses.
+requirements. The multiplayer and third-person rigs retain their own poses and action clocks.
 
 ## Source and activation
 
@@ -66,7 +71,11 @@ rendering costs](../../issues/ranged-hand-rig/README.md#korven-in-a-saved-world)
 for the first-person iron sights. The comparison showed about 0.16 ms
 more GPU time per frame and higher rendering CPU time, with about 87%
 less animation CPU time. The K20 grip retains its existing index gap.
-The Holo model and third-person poses remain outside this addon.
+The Holo variant remains separate. [World models](world_model.gd) follow
+the Survivor firearm presenter. KORVEN's magazine follows its separate grip
+target. VORAN's frame, slide, magazine and trigger bind to existing sockets.
+The viewer's preference controls presentation, leaving network item IDs,
+shot authority and ammunition unchanged.
 
 [The camera rig](weapon_view.gd) samples the approved take under player
 control. Each confirmed shot uses one kick, one slide or bolt cycle and one

@@ -59,6 +59,8 @@ var _prior_left:Mesh
 var _prior_right:Mesh
 var _left:Mesh
 var _grip:Mesh
+const WorldModel=preload("res://addons/addon_clyoan_weapons/world_model.gd")
+var _published:Dictionary
 
 func _ready()->void:
 	var nodes:=[weapon,magazine,guide,primary]
@@ -108,11 +110,11 @@ func _equip(item:int)->void:
 				_body=MeshInstance3D.new()
 				_body.mesh=Tracks.get_meta("body")
 			8:
-				_body=preload("../../characters/runtime/assets/Ranger.body.glb").instantiate()
+				_body=Node3D.new()
 				_rifle_flash=Art.ranger_flash(_body)
 				_rifle_flash.hide()
 			9:
-				_body=preload("../../characters/runtime/px9/PX9_Eclipse_FP.glb").instantiate()
+				_body=load(WorldModel.Library.item_role(item,"action_rig")).instantiate()
 				_pistol_data=Definition.load_definition(Art.PX9_PATH)
 				Art.empty_clips(_body,_pistol_data)
 				_pistol_flash=Art.pistol_flash(_body)
@@ -132,12 +134,16 @@ func _equip(item:int)->void:
 				_mag=MeshInstance3D.new()
 				_mag.mesh=Tracks.get_meta("magazine")
 			else:
-				_mag=preload("../../characters/runtime/assets/Ranger.magazine.glb").instantiate()
+				_mag=Node3D.new()
 			_magazines.add(item,magazine,_mag)
 		status=clock.configure_tracks(_player,null,Tracks.get_meta("local" if _local else "rifle"))
 	if status!=OK:
 		push_error("Survivor firearm tracks do not match equipment")
 		return
+	if item in [8,9] and not _published.has(item):
+		var model:=WorldModel.new()
+		model.prepare(item,_body,_mag,_mechanism if item==9 else null)
+		_published[item]=model
 	Cache.wake(_body)
 	if _mag:Cache.wake(_mag)
 	if _local:_aim.prepare(clock,item!=9)
@@ -146,6 +152,12 @@ func _equip(item:int)->void:
 	_support.set_blend_shape_value(0,.66 if item==9 else .97)
 	show()
 	_play("equip")
+
+# Offline camera handoff only. The session still owns its holster clock.
+func release_visual()->void:
+	if not current:return
+	wanted=0
+	_stow()
 
 func _stow()->void:
 	_aim.clips.clear()

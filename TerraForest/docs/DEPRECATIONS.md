@@ -78,8 +78,9 @@ The [PX9 notes](../addons/characters/runtime/px9/reference/Weapon_Original_SOURC
 identify a TRELLIS.2 reference. The [Astra package](../addons/characters/runtime/px9/PROVENANCE.json)
 and [project-authored rifle](../addons/characters/authoring/Ranger.README.md)
 are tracked for their superseded presentation. [VORAN and KORVEN](../addons/addon_clyoan_weapons/README.md)
-already ship for Survivor first person. Keep the existing weapons for
-Original, saved opt-outs and any remaining rigs. Item and ammo IDs stay valid.
+use the [asset pipeline](ASSET_PIPELINE.md) for fitted first-person scenes
+and default Survivor world models, compact drops and icons. Keep the previous presentations
+for Original and saved opt-outs. Item and ammo IDs stay valid.
 
 There is no blanket decision against BG5 names, GLBs, AI assistance or
 Sol/Astra content. [House lights](../addons/house_lights/assets/provenance.json),

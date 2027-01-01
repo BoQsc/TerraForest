@@ -28,6 +28,9 @@ def stamp(path):
 
 
 def generated(name):
+    if name == 'authoring/assets/publication.json' or (
+            name.startswith('addons/tf_content/published/') and name.endswith('.res')):
+        return True
     return name in BAKES or name.endswith(('.import', '.uid')) or ('/bin/' in name and name.endswith(('.dll', '.so', '.dylib')))
 
 
@@ -55,6 +58,15 @@ def snapshot(root, engine):
     inputs = {'@engine_path': str(engine.resolve()), '@engine': stamp(engine)}
     outputs = {}
     scan_tree(root, inputs, outputs)
+    # The bulk scan excludes docs and Markdown. A changed retirement or
+    # provenance notice must still invalidate the publisher's fast path.
+    catalog = root / 'authoring/assets/catalog.json'
+    if catalog.is_file():
+        assets = json.loads(catalog.read_bytes())['assets']
+        for name in ['docs/deprecations.json', *(r['notice'].removeprefix('res://') for r in assets.values())]:
+            if '..' in Path(name).parts or Path(name).anchor or ':' in name:
+                raise ValueError(f'Invalid asset dependency {name}')
+            inputs[name] = stamp(root / name)
     scan_tree(root.parent / 'Launcher', inputs, outputs, '@launcher/')
     imported = root / '.godot/imported'
     if imported.is_dir():

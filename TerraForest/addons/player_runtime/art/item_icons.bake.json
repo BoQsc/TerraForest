@@ -13,7 +13,7 @@
         "res://addons/characters/wearables/woven/303.res": "391e03cea91be16d4c0d07dd0f0c6ba172327be7392ec4296af00266c75c0e22"
       },
       "recipe": {
-        "res://addons/player_runtime/item_icons.gd": "76edfef58b8daaa395a89f65fc0377e40cfa29f07dc91a8de6e3a89cc2a17bad",
+        "res://addons/player_runtime/item_icons.gd": "85a30d83665e6457c26c1e3d16278320ad4fa6dcaced36cd0a2c26dae5334ab7",
         "res://project.godot": "0117ebeefdc980144e2d4302ef7ae302847a23de087801f4fab2186317f381f9",
         "res://tests/bake_item_icons.gd": "28cef6df13e37c2dd9f8185d2171d8bb3c2d16eb8ee495e864e9555f0a8e413a",
         "res://tools/item_icon_cache.gd": "62506a510070c7522cefa185f17500841c993e28a9f306e7e22c219743be3140"
@@ -30,7 +30,7 @@
         "res://addons/player_runtime/art/consumables/219.res": "62b521c4dd2b11b0cdb8a58532e0ada87bf5156af96d7fe9557814487a27c821"
       },
       "recipe": {
-        "res://addons/player_runtime/item_icons.gd": "76edfef58b8daaa395a89f65fc0377e40cfa29f07dc91a8de6e3a89cc2a17bad",
+        "res://addons/player_runtime/item_icons.gd": "85a30d83665e6457c26c1e3d16278320ad4fa6dcaced36cd0a2c26dae5334ab7",
         "res://project.godot": "0117ebeefdc980144e2d4302ef7ae302847a23de087801f4fab2186317f381f9",
         "res://tests/bake_item_icons.gd": "28cef6df13e37c2dd9f8185d2171d8bb3c2d16eb8ee495e864e9555f0a8e413a",
         "res://tools/item_icon_cache.gd": "62506a510070c7522cefa185f17500841c993e28a9f306e7e22c219743be3140"
@@ -48,7 +48,7 @@
         "res://addons/structures/props/walnut.res": "3fc061d7c873829b80776eed60bba1f28255a131c8c806fae5113ec5ef000023"
       },
       "recipe": {
-        "res://addons/player_runtime/item_icons.gd": "76edfef58b8daaa395a89f65fc0377e40cfa29f07dc91a8de6e3a89cc2a17bad",
+        "res://addons/player_runtime/item_icons.gd": "85a30d83665e6457c26c1e3d16278320ad4fa6dcaced36cd0a2c26dae5334ab7",
         "res://project.godot": "0117ebeefdc980144e2d4302ef7ae302847a23de087801f4fab2186317f381f9",
         "res://tests/bake_item_icons.gd": "28cef6df13e37c2dd9f8185d2171d8bb3c2d16eb8ee495e864e9555f0a8e413a",
         "res://tools/item_icon_cache.gd": "62506a510070c7522cefa185f17500841c993e28a9f306e7e22c219743be3140"
@@ -144,16 +144,19 @@
         "res://addons/player_runtime/durability_catalog.gd": "5e4b92d9a9ba79e3abd2de40f1ad258e17d7e5dd789bbfd69585327abda934b8",
         "res://addons/player_runtime/held_supplies.gd": "7021f83b9c998cdaac92ea6c64c8aad9ef8137c1ad045264bf33b9308f179a08",
         "res://addons/player_runtime/item_catalog.gd": "1c1d99dd61f86896b8d51398278faacccb1efc4a37a52141dcc214c2fbef889d",
-        "res://addons/player_runtime/item_models.gd": "47659bd83a9b97faf3a4acaaa6b0c02c79c144872ad8b1b17c6da239463b7a7a",
+        "res://addons/player_runtime/item_models.gd": "d7a08d795c71c0a910c64a9c2ab863dd8cc603489d3d4f8abd1962a490c46d25",
         "res://addons/player_runtime/player_runtime.gdextension": "b87a303757f17f84090820c3b3bb800f4a5e14314714ae09ab890d1c518d6a0e",
         "res://addons/player_runtime/salvage_mesh.gd": "9949566b2b5d9e6d6a4fb7d664c065ffd9cde27e2bcd7090c6887c7c4df8e477",
-        "res://addons/player_runtime/tool_view.gd": "8313de61984834bca00764cf234b85e8a5669d931d3810ebce042e2281596fef",
-        "res://addons/structures/bin/structures.windows.template_debug.x86_64.dll": "df1e0f705f97007c3c0dc78c1e8e2d2bbf21efc8be57b3a3ef15218e1580b382",
-        "res://addons/structures/bin/structures.windows.template_release.x86_64.dll": "4885d4f5e543c135aca5bc500ea85c7882ec9654a4b68e16d637fd9172455ceb",
+        "res://addons/player_runtime/tool_view.gd": "89df812ff87258e4c90ceb30ba38889a7a26d3e6ab40d1c3bc53f55e71fd4cd1",
+        "res://addons/structures/bin/structures.windows.template_debug.x86_64.dll": "5772b20fb27321c31474d810720d8cd8519e466f9975ff407643686785f1d5ec",
+        "res://addons/structures/bin/structures.windows.template_release.x86_64.dll": "2300ba6add025dbd1b1ad6de2d7aeb68cad0b0191e30d56ae88a921b9b5bdb97",
         "res://addons/structures/native/pack_mesh.hpp": "f885e4593954920d74dadfe8dea21488139e23a43cf2395b3bbdc8ed2f682ac5",
         "res://addons/structures/pack_registry.gd": "dc36aab1af8d9d1dcc1c82a27743cce98233663b98688c7d9178d275c4594e48",
         "res://addons/structures/pack_render_mesh.gd": "3883da26b1c0e01165b65309b35e9aaf7c0ced7dd58aa25a376f1c9806d9ef9c",
         "res://addons/structures/render_bake.gd": "c363363c80785f63d0f1d72d9a464a724af3a4eef65961b3f54467ea2c81c2be",
+        "res://addons/tf_content/asset_library.gd": "60132b1a64c527f653d8c4f912c2b50113b44b5268a0cfa78f493d903a589803",
+        "res://addons/tf_content/published/catalog.res": "0f12cb6c455998702e8bd2f776c377832ff8bc5bf1f8eea6d327625b74c1b7af",
+        "res://addons/tf_content/published/shared_pickups.res": "9d65f30bc9d444c977537be8e2e68ecab145d041c36c9be3fee18388b3dc0f0d",
         "res://addons/tf_ranger/vehicle_item.gd": "0c02b1c8b119878c07912bc978f9a882d36c37a0b63832eebfa794b3a301ff8f",
         "res://addons/volumetric_water/assets/Bucket.bail.res": "14d29c851b114b28e0f2bedc2d91563f6da2c54a75d0d6412b0b7e641ae93533",
         "res://addons/volumetric_water/assets/Bucket.held.res": "4ec59e95169282b775ee9c9ecc4e774ff3f2f312722f515b29a2cb47ba7aa4c4",
@@ -162,7 +165,7 @@
         "res://tools/compile_render_bake.gd": "6dc7959aea7905a0fcdc6b269f6dd68172ce2dfc16a9c16dade0c8de68f01977"
       },
       "recipe": {
-        "res://addons/player_runtime/item_icons.gd": "76edfef58b8daaa395a89f65fc0377e40cfa29f07dc91a8de6e3a89cc2a17bad",
+        "res://addons/player_runtime/item_icons.gd": "85a30d83665e6457c26c1e3d16278320ad4fa6dcaced36cd0a2c26dae5334ab7",
         "res://project.godot": "0117ebeefdc980144e2d4302ef7ae302847a23de087801f4fab2186317f381f9",
         "res://tests/bake_item_icons.gd": "28cef6df13e37c2dd9f8185d2171d8bb3c2d16eb8ee495e864e9555f0a8e413a",
         "res://tools/item_icon_cache.gd": "62506a510070c7522cefa185f17500841c993e28a9f306e7e22c219743be3140"
@@ -184,7 +187,7 @@
         "res://addons/tf_vehicles/vehicle_streaming.gd": "3749c94cb7a9579e98f05047f151822dce17673e50058679cc072718c6aff984"
       },
       "recipe": {
-        "res://addons/player_runtime/item_icons.gd": "76edfef58b8daaa395a89f65fc0377e40cfa29f07dc91a8de6e3a89cc2a17bad",
+        "res://addons/player_runtime/item_icons.gd": "85a30d83665e6457c26c1e3d16278320ad4fa6dcaced36cd0a2c26dae5334ab7",
         "res://project.godot": "0117ebeefdc980144e2d4302ef7ae302847a23de087801f4fab2186317f381f9",
         "res://tests/bake_item_icons.gd": "28cef6df13e37c2dd9f8185d2171d8bb3c2d16eb8ee495e864e9555f0a8e413a",
         "res://tools/item_icon_cache.gd": "62506a510070c7522cefa185f17500841c993e28a9f306e7e22c219743be3140"

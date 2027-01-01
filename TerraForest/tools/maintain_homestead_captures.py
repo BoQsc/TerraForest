@@ -19,6 +19,10 @@ TERRAIN_CHECKS = {
 }
 
 FAMILIES = {
+    "clyoan_saved": ("console.log", "engine.log", "idle.jpg", "aim.jpg", "fire.jpg", "reload.jpg", "third.jpg", "selection.cfg"),
+    "asset_presentations": ("console.log", "engine.log", "actors.jpg", "drops.jpg", "icon8.png", "icon9.png"),
+    "bake_assets": ("console.log", "engine.log"),
+    "bake_weapon_action": ("console.log", "engine.log"),
     "vehicle_prototype": ("console.log", "engine.log", "result.json", "original_8.png", "compact_8.png", "original_40.png", "compact_40.png", "original_180.png", "compact_180.png"),
     "world_props": ("console.log", "engine.log", "cost.json", "parked.jpg", "closed.jpg", "moving.jpg", "open.jpg", "lid.jpg"),
     "clyoan_sources": ("console.log", "engine.log", "clyoan.jpg"),
@@ -297,7 +301,7 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None, *, 
         family = Path(script).stem
         if family not in families or script != "res://tests/" + family + ".gd":
             continue
-        if family in {"world_props", "vehicle_prototype", "clyoan_sources"} and not single_check(command, run["result"], script):
+        if family in {"world_props", "vehicle_prototype", "clyoan_sources", "clyoan_saved", "asset_presentations", "bake_assets", "bake_weapon_action"} and not single_check(command, run["result"], script):
             continue
         if family == "zombie_alert" and not (gait_frame_check(command) and single_check(command, run["result"], script)):
             continue
@@ -356,8 +360,8 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None, *, 
         if any((folder / pin).exists() for pin in (".retain", "RETAIN_READY", "homestead.archive.json")):
             continue
         members = tuple(name for name in families[family] if (folder / name).is_file())
-        if family == "clyoan_sources" and "--isolated-render" not in command:
-            members = tuple(name for name in members if name != "clyoan.jpg")
+        if family in {"clyoan_sources", "clyoan_saved", "asset_presentations"} and "--isolated-render" not in command:
+            members = tuple(name for name in members if name.endswith(".log"))
         if family == "infected_civilian" and "--civilian-preview" not in command:
             members = tuple(name for name in members if name != "civilian.jpg")
         if family == "infected_civilian" and "--civilian-motion" not in command:

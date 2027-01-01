@@ -24,6 +24,18 @@ if git ls-files --error-unmatch -- "$register" >/dev/null 2>&1; then
   check_staged "$register"
 fi
 
+assets=TerraForest/tools/check_assets.py
+if git cat-file -e "HEAD:$assets" 2>/dev/null ||
+   git ls-files --error-unmatch -- "$assets" >/dev/null 2>&1; then
+  check_staged -c '
+import subprocess, sys
+__file__ = sys.argv.pop(1)
+sys.argv[0] = __file__
+source = subprocess.check_output(["git", "show", ":" + __file__])
+exec(compile(source, __file__, "exec"))
+' "$assets"
+fi
+
 experience=TerraForest/tools/check_experience.py
 if git cat-file -e "HEAD:$experience" 2>/dev/null ||
    git ls-files --error-unmatch -- "$experience" >/dev/null 2>&1; then

@@ -124,6 +124,7 @@ var action_hint: Label
 # recipes and serialized inventory keep the same identities.
 var equipped_weapon_id:=0
 var equipped_weapon_name:=""
+var weapon_carry_only:=false
 var interaction_hint: Label
 var damage_feedback:Control
 var session_health:=-1
@@ -367,7 +368,8 @@ func refresh_action_hint()->void:
 	if action_hint!=null and active_item==equipped_weapon_id and editor_hint.is_empty() and not equipped_weapon_name.is_empty():
 		var fire:="automatic fire" if active_item==8 else "fire"
 		var inspect:=" | I inspect" if active_item==9 else ""
-		action_hint.text=equipped_weapon_name+" | Hold left mouse: "+fire+" | Right mouse: aim | R reload"+inspect+" | G drop"
+		if weapon_carry_only:action_hint.text=equipped_weapon_name+" | Switch to first person to fire | G drop"
+		else:action_hint.text=equipped_weapon_name+" | Hold left mouse: "+fire+" | Right mouse: aim | R reload"+inspect+" | G drop"
 	if action_hint!=null and addon_catalog!=null and addon_catalog.can_use(active_item):action_hint.text=tool_names.get(active_item,"Tool")+" | Left mouse: use | G drop"
 	if mode_hint!=null:mode_hint.text="1–9 / 0"+" / Wheel equip · Tab inventory · M map · F1 console · Esc menu · "+("Gameplay" if gameplay_construction else "Development")
 	if action_hint!=null and active_item>0 and not developer_belt and not "G drop" in action_hint.text:action_hint.text+=" | G drop"

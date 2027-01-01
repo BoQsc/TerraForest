@@ -545,7 +545,8 @@ func sample(dt:float) -> Vector3:
         presentation.record(player.global_position,_camera_sample,false,player.reset_id,false,true)
         return eye
     if presentation.independent: body._can_reuse=false
-    body.pose(dt,crouch_blend,vel*_gait_scale,player.supported,hands or traversing or performing,look_pitch,wall,_camera_sample.origin)
+    if presentation.firearm:advance_firearm(dt,player.stride_speed*_gait_scale,player.supported)
+    body.pose(dt,crouch_blend,vel*_gait_scale,player.supported,hands or traversing or performing or presentation.firearm!=null,look_pitch,wall,_camera_sample.origin)
     presentation.record(player.global_position,_camera_sample,body.local_view,player.reset_id,body.pose_reused)
     if custom or pose_updated.has_connections():
         var packet := {"version":1,"dt":dt,"first_person":body.local_view,"eye_local":player.to_local(eye),

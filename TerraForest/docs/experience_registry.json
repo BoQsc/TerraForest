@@ -1,6 +1,28 @@
 {
   "version": 1,
   "areas": {
+    "asset_publication": [
+      "addons/tf_content/asset_library.gd",
+      "addons/tf_content/published/*",
+      "addons/addon_clyoan_weapons/*",
+      "addons/player_runtime/item_icons.gd",
+      "addons/player_runtime/item_models.gd",
+      "addons/addon_character_calibration/anatomy/firearm*",
+      "addons/world_runtime/material_pickups.gd",
+      "authoring/assets/*",
+      "authoring/ranged_weapons/clyoan/*.glb",
+      "authoring/ranged_weapons/play_pistol.gd",
+      "authoring/ranged_weapons/play_rifle.gd",
+      "tests/clyoan_saved.gd",
+      "tools/ensure_item_icons.gd",
+      "tools/asset_pipeline.gd",
+      "tools/pickup_meshes.gd",
+      "tools/check_assets.py",
+      "tools/test_check_assets.py",
+      "tools/source_launch_cache.py",
+      "tests/bake_assets.gd",
+      "tests/bake_weapon_action.gd"
+    ],
     "door_use": [
       "demo/world.gd",
       "demo/world_interaction.gd",
@@ -169,6 +191,7 @@
       "addons/player_runtime/world_editor.gd"
     ],
     "avatars": [
+      "addons/player_runtime/trader_seat.gd",
       "addons/world_runtime/sound_observer.gd",
       "addons/characters/runtime/remote_avatar.gd",
       "addons/characters/runtime/torch_effects.gd",
@@ -185,6 +208,11 @@
     ]
   },
   "probes": {
+    "asset_presentations": {
+      "mode": "isolated-render",
+      "marker": "ASSET_PRESENTATIONS failures=0",
+      "expect": ["PASS published weapon roles, shared drops, fallback and action clocks"]
+    },
     "coop_construction": {
       "mode": "headless",
       "marker": "COOP_CONSTRUCTION checks=",
@@ -375,6 +403,11 @@
       "marker": "VIEW_SELECTION failures=0",
       "expect": ["VIEW_INSTALLED ", "PASS Last World Survivor first-person contacts, support grip and recovery"]
     },
+    "original_size_drops": {
+      "mode": "headless",
+      "marker": "ORIGINAL_SIZE_DROPS checks=",
+      "expect": ["PASS fresh session loads the saved compact preference"]
+    },
     "drop_key_standard": {
       "mode": "isolated-render",
       "marker": "DROP_KEY_STANDARD checks=",
@@ -498,6 +531,18 @@
     }
   },
   "contracts": {
+    "developer.asset_publication": {
+      "priority": "P1",
+      "outcome": "Publish verified model roles with matching dependency receipts and reject stale fits and ambiguous asset keys.",
+      "areas": ["asset_publication"],
+      "probes": ["asset_presentations"]
+    },
+    "player.asset_presentations": {
+      "priority": "P1",
+      "outcome": "Use the same approved source for inventory, world drops, equipped and replicated weapons. Preserve saved opt-outs, Original and unsupported item fallbacks.",
+      "areas": ["asset_publication"],
+      "probes": ["asset_presentations", "original_size_drops"]
+    },
     "player.doors": {
       "priority": "P1",
       "outcome": "Use E with either firearm in Survivor or Original without firing, editing or bypassing locks, menus, range or occlusion. Moving doors displace mobile actors through collision and wait at an obstruction.",

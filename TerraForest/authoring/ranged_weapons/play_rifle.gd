@@ -47,7 +47,7 @@ func exercise()->void:
 	actor._process(.36)
 	check(actor.rifle_aiming and eye.fov==old_fov,"aim held without camera override")
 	for point:Vector3 in actor.model.get_meta("sights"):
-		var sight:=eye.to_local(actor.assembly.to_global(point))
+		var sight:=sight_in_eye(actor,eye,point)
 		check(sight.z<0. and Vector2(sight.x,sight.y).length()<.0001,"centred iron sight "+str(sight))
 	await capture("aim")
 	var slide:Node3D=actor.assembly.find_child("Slide",true,false)

@@ -196,6 +196,31 @@ def _survivor_landscape_reports():
     return min(total, 24 * 2**20)
 
 
+def asset_check_bytes(command):
+    """Fixed in-memory asset tests. Logs, two small JPEGs and two thumbnail PNGs at most."""
+    if "--" not in command:
+        return 0
+    engine, args = command[:command.index("--")], command[command.index("--")+1:]
+    modes = [a for a in args if a != "--lab-exclusive-runtime" and not a.startswith(
+        ("--world-slot=", "--derived-cache=", "--check-evidence-dir=", "--experience-source="))]
+    if (temporary_player_check(command, "res://tests/bake_weapon_action.gd") and "--headless" in engine
+            and sorted(modes) in (["--temporary"], ["--publish", "--temporary"])):
+        return 2 * 2**20
+    if (temporary_player_check(command, "res://tests/clyoan_saved.gd") and "--windowed" in engine
+            and sorted(modes) in [sorted(["--temporary", "--isolated-render", "--weapon-check=world", *extra])
+                                  for extra in ([], ["--korven"])]):
+        # Read-only world, at most five bounded JPEGs and a preference fixture.
+        return 8 * 2**20
+    for test, flag in (("asset_presentations", "--baseline"), ("bake_assets", "--publish")):
+        if not temporary_player_check(command, f"res://tests/{test}.gd"):
+            continue
+        if test == "bake_assets" and modes == ["--temporary"] and "--headless" in engine:
+            return 2 * 2**20
+        if "--windowed" in engine and sorted(modes) in [sorted(["--temporary", "--isolated-render", *extra]) for extra in ([], [flag])]:
+            return 4 * 2**20
+    return 0
+
+
 def clyoan_source_bytes(command):
     """Source GLBs are opened directly. No import cache, build or save fixture."""
     if "--" not in command or not temporary_player_check(command, "res://tests/clyoan_sources.gd"):
@@ -1062,6 +1087,8 @@ def survivor_study_bake(command):
 
 
 def planned_report_bytes(command):
+    if asset_check_bytes(command):
+        return asset_check_bytes(command)
     if clyoan_source_bytes(command):
         return clyoan_source_bytes(command)
     if places_studio_storage.planned(command):
@@ -1556,6 +1583,8 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     world_bytes = 0  # Synthetic directory and loopback ENet only.
                 if hollow_yew_bytes(command):
                     world_bytes = 0
+                if asset_check_bytes(command):
+                    world_bytes = 0
                 if "res://tests/clyoan_sources.gd" in command:
                     if not clyoan_source_bytes(command):
                         raise ValueError("Use a temporary headless or isolated Clyoan source check")
@@ -1680,6 +1709,8 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                         if "--grip-review" in command and "--yard-only" in command:
                             capture_mib = 6 if "--addon-defaults" in command else 12
                         extra["scratch_bytes"] = capture_mib * 2**20
+                if asset_check_bytes(command) and "--publish" in command:
+                    extra["scratch_bytes"] = 16 * 2**20
                 if survivor_study_bake(command):
                     extra["scratch_bytes"] = extra.get("scratch_bytes", 0) + 6 * 2**20
                 if "--knee-review" in command and not knee_studio_check(command):

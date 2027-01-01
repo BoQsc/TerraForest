@@ -12,6 +12,14 @@ Add or update the stable ID in `docs/deprecations.json` in the same change,
 including derivatives, evidence and what remains. Keep retired records.
 Run `py -3 -B tools/deprecations.py --check` and review `--staged` before commit.
 
+## Asset publication
+
+Use the [unified asset pipeline](docs/ASSET_PIPELINE.md) whenever introducing or
+replacing assets. Register each source and applicable roles in
+`authoring/assets/catalog.json`, including specialized bake outputs. Follow the
+root AGENTS.md publication command. Check receipt freshness and test the actual
+runtime consumers, saved choices and fallbacks before staging.
+
 ## Background checks on Windows
 
 Use `tools/run_godot_check.py` headless by default or `--isolated-render`

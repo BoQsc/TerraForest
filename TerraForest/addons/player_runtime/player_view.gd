@@ -196,11 +196,26 @@ func _end_sample()->void:
 	if is_instance_valid(_sample):_sample.free()
 	_sample=null
 
+var _carrying_world_weapon:=false
+
+func _world_weapon(scene:Node3D,item:int)->bool:
+	return item in [8,9] and scene!=null and scene.survivor and scene.third and game.combat.weapon_addon!=null \
+		and game.combat.weapon_addon.enabled and item in game.combat.weapon_addon.ASSETS
+
 func _carry(item:int)->void:
 	var scene:Node3D=game.character_driver
+	var world:=_world_weapon(scene,item)
+	if game.combat.weapon_addon:
+		game.combat.weapon_addon.show_world_item(item if world or network_character!=null else 0,world)
 	if network_character!=null:
 		scene=network_character
 		if scene.carry_firearm(item,_carry):return
+	elif world:
+		_carrying_world_weapon=true
+		if scene.carry_firearm(item,_carry):return
+	elif _carrying_world_weapon:
+		_carrying_world_weapon=false
+		if scene and scene.firearm and scene.firearm.current:scene.firearm.release_visual()
 	if scene==null or not scene.has_method("hold_item"):return
 	Supplies.carry(scene,game.tool_view.presenter,item,game.pickups.item_catalog,game.pickups,game.tool_view.water_fraction())
 
@@ -265,6 +280,8 @@ func start_prediction()->void:
 	scene.presentation.valid=false
 	scene.hide()
 	game.first_person_view.bind_character(scene)
+	# A third-person offline draw can have created this presenter already.
+	if scene.firearm:_bind_firearm(scene.firearm)
 	_carry(game.equipped_tool)
 	set_enabled(scene.third,false)
 
@@ -301,6 +318,9 @@ func _leave_character(keep_view:=false)->void:
 	_end_sample()
 	_warm_tools.clear()
 	if game.combat.weapon_addon:game.combat.weapon_addon.leave_character()
+	if _carrying_world_weapon:
+		_carrying_world_weapon=false
+		if game.character_driver.firearm:game.character_driver.firearm.release_visual()
 	set_physics_process(false)
 	var scene:Node3D=game.character_driver
 	game.character_driver=null
@@ -445,6 +465,8 @@ func consume(event:InputEvent)->bool:
 func update(delta:float=0.0)->void:
 	if game.character_driver!=null:
 		var scene:Node3D=game.character_driver
+		# V and live addon changes can swap views without an equipment event.
+		if _carrying_world_weapon!=_world_weapon(scene,game.equipped_tool):_carry(game.equipped_tool)
 		# A hidden parent also hides its camera children. Permit a covered
 		# warm-up without advancing the motor or taking the eye.
 		var warming:bool=game.loading_active and (_sample!=null or (game.combat.weapon_addon!=null and game.combat.weapon_addon.previewing()))

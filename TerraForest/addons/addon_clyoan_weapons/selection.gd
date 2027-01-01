@@ -3,14 +3,17 @@
 extends RefCounted
 
 const WeaponView=preload("weapon_view.gd")
-const ASSETS:={9:"res://addons/addon_clyoan_weapons/voran.scn",8:"res://addons/addon_clyoan_weapons/korven.scn"}
-const TITLES:={9:"VORAN",8:"KORVEN"}
+const Library=preload("res://addons/tf_content/asset_library.gd")
+static var ASSETS:=Library.role_map("clyoan","first_person")
+static var TITLES:=Library.role_map("clyoan","title")
 const DEFAULT:=true
 const Parts=preload("res://addons/player_runtime/first_person_parts.gd")
 const PREVIOUS_BODY:="res://addons/addon_character_calibration/survivor.res"
 var _borrowed:Parts
 var enabled:=DEFAULT
 var settings_path:=""
+var _world_item:=0
+var _carry_only:=false
 var toggle:CheckButton
 var host:Node
 var view:WeaponView
@@ -30,6 +33,7 @@ func prepare(combat:Node,path:String)->void:
 	if not path.is_empty() and config.load(path)==OK:
 		var value:Variant=config.get_value("weapons","clyoan",DEFAULT)
 		if value is bool:enabled=value
+	Library.preferences.enable("clyoan",enabled)
 	host.game.tool_view.equipped.connect(_equipped)
 	host.tree_exiting.connect(_shutdown)
 
@@ -37,7 +41,7 @@ func add_control(parent:Control)->void:
 	toggle=CheckButton.new()
 	toggle.name="ClyoanWeapons"
 	toggle.text="Clyoan weapons · VORAN and KORVEN"
-	toggle.tooltip_text="With Survivor in first person, equip PX9 for VORAN or Ranger AR for KORVEN. Each uses its usual cartridges."
+	toggle.tooltip_text="Use VORAN for PX9 and KORVEN for Ranger AR on Survivor, inventory icons and dropped weapons. Ammunition stays the same."
 	toggle.button_pressed=enabled
 	toggle.toggled.connect(set_enabled)
 	parent.add_child(toggle)
@@ -56,6 +60,8 @@ func set_enabled(value:bool)->void:
 			host.game._show_lake_notice("Could not save weapon selection")
 			return
 	enabled=value
+	Library.preferences.enable("clyoan",value)
+	if _world_item:_label(_world_item,false)
 	if toggle:toggle.set_pressed_no_signal(value)
 	host.game.player_view.prepare_equipment(true)
 	sync()
@@ -65,18 +71,33 @@ func hint()->String:
 	if host.game.equipped_tool==8:return "KORVEN · Hold left for automatic fire · Right to aim · R reload · G drop · Ranger cartridges"
 	return "VORAN · Hold left to fire · Right to aim · R reload · I inspect · G drop · PX9 cartridges"
 
+# A world weapon can remain visible after the fitted pair is released.
+# Keep the belt and counter on the same viewer-local presentation.
+func show_world_item(item:int,carry_only:bool)->void:
+	var next:=item if item in TITLES else 0
+	if _world_item==next and (not next or _carry_only==carry_only):return
+	var previous:=_world_item
+	_world_item=next
+	_carry_only=carry_only
+	if not view:_label(next if next else previous,false)
+
 func _label(item:int,active:bool)->void:
 	var hud:Node=host.game.player_hud
 	if not is_instance_valid(hud) or host.game.shutdown_requested:return
+	var world:bool=not active and enabled and _world_item!=0 and _world_item==host.game.equipped_tool
+	if world:
+		item=_world_item
+		active=true
+	hud.weapon_carry_only=world and _carry_only
 	hud.equipped_weapon_name=TITLES[item] if active else ""
 	hud.equipped_weapon_id=item if active else 0
 	# On a live character switch the camera can become current one tick
 	# after equip. Correct only the pending weapon notice.
 	var game:Node=host.game
 	if Time.get_ticks_msec()<game._lake_notice_until:
-		if active and game._lake_notice==game.session_menu.DESCRIPTIONS.get(item):
+		if active and not hud.weapon_carry_only and game._lake_notice==game.session_menu.DESCRIPTIONS.get(item):
 			game._show_lake_notice(hint())
-		elif not active and game._lake_notice.begins_with(TITLES[item]+" · "):
+		elif (not active or hud.weapon_carry_only) and game._lake_notice.begins_with(TITLES[item]+" · "):
 			game._lake_notice_until=0
 	if not hud.equipping_inventory:hud.refresh.call_deferred()
 
@@ -210,6 +231,7 @@ func warming()->bool:
 	return enabled and (not _pending.is_empty() or _warming!=null or not _warm_queue.is_empty())
 
 func leave_character()->void:
+	show_world_item(0,false)
 	withdraw()
 	if is_instance_valid(_warming):_warming.unmount()
 	_warming=null

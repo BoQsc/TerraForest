@@ -22,6 +22,17 @@ class PreviewOwnership(unittest.TestCase):
         self.assertEqual(candidates(self.root, only_family=family),
                          [(headless, ("console.log", "engine.log")), (rendered, FAMILIES[family])])
 
+    def test_publisher_captures_need_an_isolated_single_check(self):
+        family = "asset_presentations"
+        rendered = self.recorded_check(0, family, "--isolated-render")
+        headless = self.recorded_check(1, family, "--headless")
+        self.recorded_check(2, family, "--isolated-render", "--script", "extra.gd")
+        self.recorded_check(3, family, "--isolated-render").joinpath("RETAIN_READY").touch()
+        self.recorded_check(4, family, "--isolated-render")
+        self.recorded_check(5, family, "--isolated-render")
+        self.assertEqual(candidates(self.root, only_family=family),
+                         [(rendered, FAMILIES[family]), (headless, ("console.log", "engine.log"))])
+
     def test_only_yard_reviews_own_stair_image(self):
         family = "character_calibration"
         with patch.dict(FAMILIES, {family: PLAYER_LOGS[family]}):

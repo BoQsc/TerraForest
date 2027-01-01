@@ -363,8 +363,9 @@ transfer rounds. Each viewer's explicit Original selection keeps the
 legacy presentation on that viewer.
 
 [Rebuild and verify weapon motion](../authoring/survivor_controls/README.md#multiplayer-weapon-motion)
-after editing the source clips. The offline Clyoan addon has its own
-item selection. Its VORAN model does not replace the session PX9.
+after editing the source clips. The [asset pipeline](ASSET_PIPELINE.md#default-activation) binds
+KORVEN and VORAN to those same actions for Survivor. Each viewer chooses
+the presentation locally. Original keeps its existing character rig.
 
 ## Adding or retiring a base
 

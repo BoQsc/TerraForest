@@ -364,6 +364,9 @@ func switches()->void:
 	RenderingServer.viewport_set_measure_render_time(monitor,false)
 
 func exercise()->void:
+	await exercise_pistol()
+
+func exercise_pistol()->void:
 	if not check(select_survivor(),"Survivor player selected"):return
 	var combat:Node=game.combat
 	var hud:Node=game.player_hud
@@ -424,6 +427,17 @@ func button(code:MouseButton,down:bool)->void:
 
 # Test the barrel itself in eye space. Projectiles already follow the
 # camera, even if a presentation error points the model somewhere else.
+# Keep sub-millimetre sight measurements in the actual camera hierarchy.
+# A round trip through a far-away world origin loses precision in Vector3.
+func sight_in_eye(actor:Node,eye:Camera3D,sight:Vector3)->Vector3:
+	var part:Node3D=actor.assembly
+	var local:=sight
+	while part!=eye:
+		if not check(part!=null and not part.top_level,"sight assembly attached to active eye"):return Vector3.INF
+		local=part.transform*local
+		part=part.get_parent_node_3d()
+	return local
+
 func check_rest(actor:Node,label:String)->void:
 	var pose:Transform3D=actor.transform*actor.model.transform*actor.assembly.transform
 	var muzzle:Vector3=pose*Vector3(actor.model.get_meta("muzzle"))
@@ -463,7 +477,7 @@ func gameplay(actor:Node)->void:
 	actor._process(.36)
 	check(actor.rifle_aiming,"aim held")
 	for sight:Vector3 in actor.model.get_meta("sights"):
-		var point:Vector3=eye.to_local(actor.assembly.to_global(sight))
+		var point:Vector3=sight_in_eye(actor,eye,sight)
 		check(Vector2(point.x,point.y).length()<.0001,"centred sights "+str(point))
 	await capture("aim")
 	var tally:int=combat.shots
