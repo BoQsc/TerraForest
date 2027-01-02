@@ -67,6 +67,17 @@
       "context": "Isolated 1920 × 1080 gameplay view from tests/drop_key_standard.gd. Survivor above a temporary support. The storage screen uses a seeded native store and a fixture picker.",
       "modified_pixels": false,
       "sha256": "e2bc7fb813b351f6d9726ff2eea58ad5b5d2b1a53d24e51e55d0f9d5d88cb4d5"
+    },
+    {
+      "file": "storage-take-all.jpg",
+      "source": "reports/checks/20270102T131614718699Z/storage.jpg",
+      "source_run": "reports/checks/20270102T131614718699Z",
+      "world": "temporary seed-1703 world",
+      "seed": 1703,
+      "role": "Take All and inset slots with storage on the left.",
+      "context": "Isolated 1920 × 1080 gameplay view from tests/drop_key_standard.gd. Native storage with the fixture picker. Staged tree 81c858c72500.",
+      "modified_pixels": false,
+      "sha256": "de096f9f00f016a47f0eeba5623c0d78d3969457baf16af64461ae658b3a6574"
     }
   ]
 }

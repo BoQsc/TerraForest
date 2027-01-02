@@ -151,4 +151,16 @@ func lease_proof()->void:
 	lease.reachable=true
 	check(lease.open_container(2,"fixture.chest",7,b.get_revision()).ok and lease.drag_container(2,false,false,10,1,1,b.get_revision(),store.snapshot(7).store_revision).ok
 		and b.snapshot().slots[1].count==1 and b.snapshot().slots[10].count==2,"guest moves half to the belt only while the host permits access")
+	check(store.seed_contents(7,PackedInt64Array([102,5,201,3])) and lease.open_container(2,"fixture.chest",7,b.get_revision()).ok,"guest inspects a restocked container")
+	rev=b.get_revision()
+	revision=store.snapshot(7).store_revision
+	before=b.capture_storage_snapshot()
+	lease.reachable=false
+	check(not lease.move_container(2,"fixture.chest",7,false,-1,0,rev,revision).ok and b.capture_storage_snapshot()==before
+		and store.snapshot(7).store_revision==revision,"out-of-reach Take All preserves both stores")
+	lease.reachable=true
+	check(lease.move_container(2,"fixture.chest",7,false,-1,0,rev,revision).ok and not store.has_contents(7)
+		and b.snapshot().slots[10].count==7 and b.snapshot().slots[11].count==3 and b.snapshot().slots[0].count==10,"guest Take All merges and fills the backpack through one host request")
+	before=b.capture_storage_snapshot()
+	check(not lease.move_container(2,"fixture.chest",7,false,-1,0,rev,revision).ok and b.capture_storage_snapshot()==before,"duplicate Take All cannot repeat the transfer")
 	lease.clear();profile.end();collection.free()

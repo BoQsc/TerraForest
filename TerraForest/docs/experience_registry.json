@@ -678,6 +678,9 @@
       "expect": [
         "PASS legacy container with high slot reopens",
         "PASS storage includes a separate interactive ten-slot belt",
+        "PASS storage is on the left with only Take All below the grids",
+        "PASS Take All fills partial stacks and leaves overflow in storage without touching the belt",
+        "PASS one click takes the remaining stacks when space opens up",
         "PASS Shift-click takes a full stack into the backpack without changing the belt",
         "PASS right-click splits the odd stack onto the chosen belt slot",
         "PASS backpack split keeps the larger half at the source",
@@ -707,6 +710,9 @@
         "PASS stale competing viewer is rejected without duplicating inventory",
         "PASS guest quick take targets the backpack and duplicate delivery cannot credit it twice",
         "PASS guest moves half to the belt only while the host permits access",
+        "PASS guest Take All merges and fills the backpack through one host request",
+        "PASS out-of-reach Take All preserves both stores",
+        "PASS duplicate Take All cannot repeat the transfer",
         "PASS expired viewer lease closes through the same bounded capability lifecycle"
       ]
     },

@@ -6528,7 +6528,7 @@ verified source-checkout path. See [installer instructions](../steam/README.md).
 ## Inspecting storage with a held torch, 2 January 2027
 
 The [storage and torch report](../issues/inventory-backpack-separation/README.md)
-tracks the separate backpack and toolbelt, quick transfers, half stacks
+tracks Take All, the separate backpack and toolbelt, half stacks
 and the Survivor flame. At the next packaged two-computer session, inspect
 the same prop as host and guest, race for the last stack and reconnect
 after a save. Verify both inventories, the held light and nearby sound

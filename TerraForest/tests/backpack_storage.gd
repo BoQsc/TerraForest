@@ -63,6 +63,9 @@ func run()->void:
 	check(ui.try_open(),"shared container screen opens")
 	await process_frame;await process_frame
 	var bar:GridContainer=ui.get("belt_list")
+	var take:Button=ui.get("take_all_button")
+	check(take!=null and take.is_visible_in_tree() and take.disabled and ui.storage_list.global_position.x<ui.player_list.global_position.x
+		and not ui.quantity.is_visible_in_tree(),"storage is on the left with only Take All below the grids")
 	check(bar!=null and visible_count(bar)==10 and bar.buttons[0].item_texture!=null,"storage includes a separate interactive ten-slot belt")
 	if "--measure-storage" in OS.get_cmdline_user_args():measure(ui)
 	check(visible_count(ui.player_list)==22 and visible_count(ui.storage_list)==8,"container screen shows 22 backpack slots and eight container slots")
@@ -118,7 +121,7 @@ func run()->void:
 		click(ui.storage_list.buttons[0],false,true)
 		check(not store.has_contents(1) and hud.inventory.snapshot().slots[13].count==39,"quick take merges into the matching backpack stack before an empty slot")
 		before=hud.capture_snapshot()
-		check(store.seed_contents(1,PackedInt64Array([202,5])),"seed a stack that does not match the backpack")
+		check(store.seed_contents(1,PackedInt64Array([202,5,101,999])),"seed an unmatched stack followed by a partial fit")
 		for i in range(10,32):
 			if hud.inventory.snapshot().slots[i].count==0:
 				check(hud.inventory.transfer(5,i,1,hud.inventory.get_revision()).ok,"fill unused pack cell "+str(i))
@@ -126,7 +129,22 @@ func run()->void:
 		var full:PackedByteArray=hud.capture_snapshot()
 		click(ui.storage_list.buttons[0],false,true)
 		check(hud.capture_snapshot()==full and store.snapshot(1).slots[0].count==5 and "No room" in ui.message.text,"a full backpack leaves loot in the container and the empty belt alone")
+		if take!=null:
+			var full_belt:Array=hud.inventory.snapshot().slots.slice(0,10)
+			click(take)
+			var left:Dictionary=store.snapshot(1)
+			check(left.slots[0].count==5 and left.slots[1].count==1 and hud.inventory.snapshot().slots[12].count==999
+				and hud.inventory.snapshot().slots.slice(0,10)==full_belt,"Take All fills partial stacks and leaves overflow in storage without touching the belt")
+			full=hud.capture_snapshot()
+			click(take)
+			check(hud.capture_snapshot()==full and store.snapshot(1).store_revision==left.store_revision,"a second Take All with no room changes neither inventory")
 		check(hud.restore_snapshot(before),"restore the exact carried slots")
+		if take!=null:
+			ui.refresh()
+			click(take)
+			check(not store.has_contents(1) and take.disabled and hud.inventory.snapshot().slots[12].count==2
+				and hud.inventory.snapshot().slots[14].count==5,"one click takes the remaining stacks when space opens up")
+			check(hud.restore_snapshot(before),"restore prior contents for split tests")
 	ui.close()
 	hud.set_open(true)
 	await process_frame;await process_frame

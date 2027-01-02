@@ -133,10 +133,9 @@ const MUTED:=Color("a7bfba")
 var belt_list:GridContainer
 var _pack_count:Label
 var _box_count:Label
-var _vitals:Label
 var _held:Label
-var _transfer:Button
-var _whole:Button
+var take_all_button:Button
+var _recessed:Dictionary={}
 var _selected:GridContainer
 var _session:=0
 
@@ -217,25 +216,23 @@ func _ready() -> void:
 	panel.add_child(column)
 	var header:=_row(column,24)
 	_label(header,"STORAGE",17,MUTED)
-	_vitals=_label(header,"",17,Color("d8e6e1"))
-	_vitals.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	_vitals.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	_button(header,"Close    Esc",close).tooltip_text="E, Esc or Tab"
-	var bays:=_row(column,28)
-	player_list=_bay(bays,"player",MINT)
-	storage_list=_bay(bays,"chest",GOLD)
-	var actions:=_row(column,10)
-	message=_label(actions,"",16,Color("d8e6e1"))
+	message=_label(header,"",16,MUTED)
 	message.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	message.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	_label(actions,"Amount",16,MUTED)
+	message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	_button(header,"Close    Esc",close).tooltip_text="E, Esc or Tab"
+	var bays:=_row(column,28)
+	storage_list=_bay(bays,"chest",GOLD)
+	player_list=_bay(bays,"player",MINT)
+	var actions:=_row(column,10)
+	take_all_button=_button(actions,"Take All",take_all,true)
+	take_all_button.custom_minimum_size.x=168
+	take_all_button.tooltip_text="Move what fits into your backpack. Leave the rest here."
+	# Keep the scripted move_selected API outside the visible layout.
 	quantity=SpinBox.new()
 	quantity.min_value=1;quantity.max_value=1000000;quantity.value=1
-	quantity.custom_minimum_size.x=112
-	actions.add_child(quantity)
-	_whole=_button(actions,"Max",func():quantity.value=quantity.max_value)
-	_transfer=_button(actions,"Transfer",func():move_selected(_selected!=storage_list),true)
-	_transfer.custom_minimum_size.x=124
+	quantity.hide()
+	add_child(quantity)
 	column.add_child(HSeparator.new())
 	var belt_header:=_row(column,16)
 	_label(belt_header,"Toolbelt",21,MINT)
@@ -256,16 +253,20 @@ func _grid(side:String)->GridContainer:
 		"chest":return storage_list
 	return null
 
-func _status()->void:
-	var hud:Node=game.player_hud
-	var details:=PackedStringArray()
-	if hud.session_health>=0:details.append("Health  %d%%"%hud.session_health)
-	elif game.get("player_life")!=null and game.player_life.state!=null:
-		details.append("Health  %d"%ceili(game.player_life.state.snapshot().health))
-	if hud.survival_active.is_valid() and hud.survival_active.call():
-		var condition:Dictionary=hud.survival.snapshot()
-		details.append("Food  %d%%"%ceili(float(condition.food_ms)*100.0/condition.food_max_ms))
-	_vitals.text="      ·      ".join(details)
+func _recess(list:GridContainer,index:int)->void:
+	if list==belt_list or index==list.selected:return
+	var cell:Button=list.buttons[index]
+	var empty:bool=list.empty_slots[index]
+	if not _recessed.has(empty):
+		var style:StyleBoxFlat=cell.get_theme_stylebox("normal").duplicate()
+		style.bg_color=Color("071113") if empty else Color("172b2c")
+		style.border_color=Color("040c0d") if empty else Color("0a191b")
+		style.set_border_width(SIDE_TOP,3)
+		style.shadow_color=Color("314747") if empty else Color("47615e")
+		style.shadow_size=1
+		style.shadow_offset=Vector2(0,1)
+		_recessed[empty]=style
+	cell.add_theme_stylebox_override("normal",_recessed[empty])
 
 func _redraw(list:GridContainer,state:Dictionary,previous:Dictionary)->int:
 	var hud:Node=game.player_hud
@@ -285,6 +286,7 @@ func _redraw(list:GridContainer,state:Dictionary,previous:Dictionary)->int:
 		if row.item==hud.equipped_weapon_id and not hud.equipped_weapon_name.is_empty():title=hud.equipped_weapon_name
 		list.empty_slots[i]=empty
 		cell.set_appearance(empty,i==active,i==list.selected)
+		_recess(list,i)
 		cell.present(row,title,str((i+1)%10) if list==belt_list else str(i-list.first_slot+1))
 		cell.key_label.modulate=MINT if list==belt_list else Color("829895")
 		if empty:cell.item_label.text=""
@@ -300,15 +302,14 @@ func _sync_inventory()->void:
 	_held.text="Equipped   "+belt_list.buttons[hud.active_slot].item_label.text if hud.active_slot>=0 and hud.active_slot<10 else "Empty hands"
 	if _selected and _selected!=storage_list and latest.revision!=player_state.get("revision",-1):_clear_selection()
 	player_state=latest
-	_status()
 
 func _clear_selection()->void:
 	for list:GridContainer in [player_list,belt_list,storage_list]:
-		if list.selected>=0:list.select(-1)
+		if list.selected>=0:
+			var old:int=list.selected
+			list.select(-1)
+			_recess(list,old)
 	_selected=null
-	_whole.disabled=true
-	_transfer.disabled=true
-	_transfer.text="Transfer"
 	quantity.max_value=1000000
 	quantity.value=1
 
@@ -321,7 +322,27 @@ func refresh() -> void:
 	_box_count.text="%d / %d"%[occupied,storage_list.capacity]
 	title_label.text=container_name
 	title_label.tooltip_text=container_name+("\nClose to save. Loot stays with the body." if external and external_picker.is_valid() else "\nClose to save. Empty the container before removal.")
-	message.text="Select a stack to move an exact amount." if occupied else "Container empty. Shift-click a carried stack to store it."
+	take_all_button.disabled=occupied==0
+	message.text=""
+
+func take_all()->void:
+	if not opened or take_all_button.disabled:return
+	if not allowed() or aimed_id()!=identity:
+		close()
+		return
+	if shared_actions!=null:
+		var queued:Dictionary=shared_actions.request_take_all(self,player_state.revision)
+		if not queued.ok:message.text=queued.get("reason","Container unavailable")
+		return
+	var hud:Node=game.player_hud
+	var result:=Rules.take_all(store,identity,hud.inventory,player_state.revision,box_state.store_revision,hud)
+	if result.ok and result.changed:
+		if not store.requires_protection(identity):protect(identity,false)
+		game.terrain.changed_since_save=true
+		hud.refresh()
+	refresh()
+	if not result.ok or not result.changed:message.text=result.reason
+	elif not take_all_button.disabled:message.text="Backpack full. Remaining items stayed here."
 
 func choose(side:String,slot:int)->void:
 	var list:=_grid(side)
@@ -335,9 +356,6 @@ func choose(side:String,slot:int)->void:
 	list.select(slot)
 	quantity.max_value=row.count
 	quantity.value=row.count
-	_whole.disabled=false
-	_transfer.disabled=false
-	_transfer.text="Take" if list==storage_list else "Store"
 	message.text=list.buttons[slot].item_label.text+"   × "+str(row.count)
 
 func quick_move(side:String,slot:int)->void:

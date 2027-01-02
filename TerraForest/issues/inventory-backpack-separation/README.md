@@ -13,16 +13,17 @@ capacity, including old high slots until the player empties them.
 
 | Action | Result |
 | --- | --- |
+| Take All | Fill compatible backpack stacks and empty backpack slots. Leave overflow in the container and the belt untouched. |
 | Shift-click a container stack | Move all of it to a matching backpack stack or a free backpack slot. A full pack leaves the stack in place. |
 | Shift-click a carried stack | Store it in the open container. |
 | Right-click, then click a destination | Move half. For example, 39 coins leave 20 at the source. Escape cancels. |
 | Drag or Shift-drag | Move the stack or half of it to a chosen slot. |
-| Select a stack and edit Amount | Take or store an exact quantity. Max restores the full count. |
 | E, Escape or Tab | Close storage and return control to the player. |
 
 The old screen borrowed the inventory input lock. That hid the gameplay
 belt on the addon HUD. The shared storage view now draws its own interactive
-belt, equipped item and available health and food values. The native
+belt and equipped item. The container is on the left, the backpack is
+on the right and Take All replaces the amount controls. The native
 container transaction still owns every move. A right-click split holds a
 preview until the destination accepts it. The player can also split in
 the ordinary Tab inventory.
@@ -62,7 +63,24 @@ are `20270102T110602305378Z` and `20270102T110633532609Z` respectively.
 The clipped trial (`20270102T112143347152Z`) passed the initial node
 visibility checks and failed visual inspection.
 
-### Current source captures and measurements
+### Take All
+
+![Storage on the left, backpack on the right and Take All above the belt](images/storage-take-all.jpg)
+
+The button uses one host request in shared play. The same rule in solo
+and on the host tries compatible stacks before empty cells and keeps
+looking after a blocked item. Exact quantities remain available to scripted
+callers. The player panel omits the amount controls and health.
+
+The storage probe passed 70 checks (`20270102T131309491906Z`), including
+filling the last space in a stack and retaining the rest. The shared
+container probe passed 42 checks (`20270102T131346468018Z`), including
+replay and reach rejection. Recheck with two computers after reconnect.
+The [capture](images/manifest.json) passed 52 gameplay checks. With the
+torch lit, two 24-frame samples averaged 5.72 and 6.09 ms GPU time and
+1.56 and 1.79 ms CPU submission, with about 1,166 draw calls in each.
+
+### Original source captures and measurements before Take All
 
 ![Storage with backpack, numbered toolbelt, status and transfer controls](images/storage-after.jpg)
 

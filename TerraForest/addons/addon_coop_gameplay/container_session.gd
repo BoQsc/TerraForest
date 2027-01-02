@@ -15,6 +15,8 @@ var _bindings:Array=[]
 var _close_pending:=false
 const MAX_VIEWS:=128
 const VIEW_MSEC:=10000
+# Reserved withdrawal on the existing typed command. Slots 0–31 remain single-stack moves.
+const TAKE_ALL_SLOT:=-1
 func prepare(scope:RefCounted,profiles:RefCounted)->bool:
 	if _scope!=null or scope==null or profiles==null:return false
 	_scope=weakref(scope);_profiles=weakref(profiles)
@@ -93,7 +95,14 @@ func move_container(actor:int,key:String,identity:int,deposit:bool,slot:int,coun
 	if not state.get("ok",false):return {"ok":false,"reason":"Active reachable container view required"}
 	var existed:bool=state.owner.store.requires_protection(identity)
 	if deposit and not _protect(state.owner,identity,true):return {"ok":false,"reason":"Container publication unavailable"}
-	var result:Dictionary=state.owner.store.deposit(identity,state.inventory,slot,count,inventory_revision,container_revision) if deposit else state.owner.store.withdraw(identity,state.inventory,slot,count,inventory_revision,container_revision)
+	var result:Dictionary
+	if not deposit and slot==TAKE_ALL_SLOT and count==0:
+		var hud:Node=state.world.player_hud if state.get("world")!=null and "player_hud" in state.world else null
+		result=preload("res://addons/player_runtime/container_rules.gd").take_all(state.owner.store,identity,state.inventory,inventory_revision,container_revision,hud)
+		if result.ok and not result.changed:
+			return {"ok":true,"changed":false,"revision":inventory_revision,"reason":result.reason}
+	else:
+		result=state.owner.store.deposit(identity,state.inventory,slot,count,inventory_revision,container_revision) if deposit else state.owner.store.withdraw(identity,state.inventory,slot,count,inventory_revision,container_revision)
 	if not result.ok and not existed:_protect(state.owner,identity,false)
 	if result.ok:_protect(state.owner,identity,state.owner.store.requires_protection(identity));_views[actor]["until"]=Time.get_ticks_msec()+VIEW_MSEC
 	return _profile()._complete_action(state,result)
@@ -208,6 +217,8 @@ func request_open(ui:Node,identity:int)->bool:
 func request_move(ui:Node,deposit:bool,slot:int,count:int,inventory_revision:int)->Dictionary:
 	if _expected.get("ui")==null or _expected.ui.get_ref()!=ui or not _expected.has("revision"):return {"ok":false,"reason":"Container view not ready"}
 	return _queue(move_container,[_expected.key,_expected.identity,deposit,slot,count,inventory_revision,_expected.revision])
+func request_take_all(ui:Node,inventory_revision:int)->Dictionary:
+	return request_move(ui,false,TAKE_ALL_SLOT,0,inventory_revision)
 func request_drag(ui:Node,source_chest:bool,target_chest:bool,source:int,target:int,count:int,inventory_revision:int)->Dictionary:
 	if _expected.get("ui")==null or _expected.ui.get_ref()!=ui or not _expected.has("revision"):return {"ok":false,"reason":"Container view not ready"}
 	return _queue(drag_container,[source_chest,target_chest,source,target,count,inventory_revision,_expected.revision])
