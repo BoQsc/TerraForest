@@ -53,6 +53,46 @@ func measure_view(effect:Node3D,storage:bool)->void:
 		print("HELD_VIEW storage=",storage," lit=",lit," frames=24 gpu_ms=",gpu/24.," submit_ms=",submit/24.," draws=",draws/24.)
 	RenderingServer.viewport_set_measure_render_time(rid,false)
 
+func shovel_pickup(game:Node,hud:Node)->void:
+	const Spawn=preload("res://addons/world_runtime/introduction_spawn.gd")
+	const House=preload("res://addons/addon_places/next/bracken_house/site.gd")
+	var player:Node=game.character_driver
+	if not player or not player.survivor:return
+	var original:PackedByteArray=hud.capture_snapshot()
+	var kit:RefCounted=hud.inventory.clone_schema()
+	game._equip_player_tool(0)
+	check(Spawn.prepare_belt(kit,House.DATA.start.belt) and hud.restore_snapshot(kit.capture_storage_snapshot()),"restore the loft starter belt")
+	hud.equip_first_tool_if_unselected()
+	var strip:Control=hud.presentation.view("toolbelt")
+	check(hud.belt_cursor==0 and hud.active_slot==-1 and game.equipped_tool==0 and hud.selected_slot==0 and (strip==null or strip.selected==0),"wake with empty slot one highlighted")
+	# The fixture pauses world physics. Let the hands finish rising after arrival.
+	for i in 12:player.sample(1./60.)
+	player.present(1.,0.)
+	var target:Vector3=game.camera.global_position-game.camera.global_basis.z*1.5
+	check(game.pickups.spawn(5,game.pickups.to_local(target)-game.pickups.visual_offset(5))>0,"place a shovel in reach")
+	var actions:RefCounted=game.tool_view.presenter
+	collect()
+	check(hud.active_slot==0 and player.held_item==5 and player.held_visual.visible and not actions.supplies.active,"first E draws the shovel without scrolling or reaching")
+	if hud.active_slot!=0:hud.equip_inventory(0)
+	hud.cycle_toolbelt(1)
+	hud.cycle_toolbelt(-1)
+	var draw:float=player.body.carry_pose.draw_time
+	check(draw>0. and not actions.supplies.active,"wheel starts the normal shovel draw")
+	gameplay_tap()
+	check(hud.active_slot==-1 and hud.belt_cursor==0 and player.held_item==0 and hud.selected_slot==0,"G leaves empty slot one highlighted")
+	collect()
+	check(hud.active_slot==0 and player.held_item==5 and player.held_visual.visible and not actions.supplies.active
+		and player.body.carry_pose.draw_time==draw,"G then E starts the same shovel draw as the wheel")
+	player.present(1.,.16)
+	check(actions.pair!=null and actions.pair.shovel,"the two-handed shovel pose owns the draw")
+	await RenderingServer.frame_post_draw
+	proof("shovel-draw")
+	game.pickups.spawn(1,game.pickups.to_local(target)-game.pickups.visual_offset(1))
+	collect()
+	check(hud.state.slots[1].item==1 and player.held_item==5 and actions.supplies.active,"a pickup in another slot keeps the shovel and plays the reach")
+	check(hud.restore_snapshot(original),"restore the ordinary test loadout")
+	hud.equip_inventory(0)
+
 func torch_and_storage(game:Node,hud:Node)->void:
 	var player:Node=game.character_driver
 	if not player or not player.survivor:return
@@ -116,6 +156,7 @@ func run()->void:
 	floor_body.add_child(collider);game.add_child(floor_body);floor_body.global_position=game.player.global_position-Vector3.UP*.2
 	await physics_frame;await physics_frame
 	var hud=game.player_hud
+	await shovel_pickup(game,hud)
 	await torch_and_storage(game,hud)
 	check(game.session_menu.pages.has("Pistol trial") and game.session_menu.navigation.has("Pistol trial"),"Esc menu exposes the temporary pistol page")
 	var pistol_page:Node=game.session_menu.pages["Pistol trial"]

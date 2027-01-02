@@ -8,6 +8,35 @@
 
 ## Required behavior and changes
 
+### Drawing the loft shovel
+
+On the Bracken House starter belt the only supplies are on 8, 9 and 0.
+[Before the fix](../../reports/checks/20270102T135923807795Z/console.log),
+E put the shovel in slot 1 with no cursor there. After a wheel switch
+and G, the next E also started a reach over the shovel draw.
+
+The [HUD](../../addons/player_runtime/player_hud.gd) now keeps the cursor
+on slot 1 when gameplay starts without a selection. The
+[pickup handler](../../demo/world_interaction.gd) plays the reach only
+when refreshing the inventory leaves the held item unchanged.
+The [rendered check](../../reports/checks/20270102T140324786202Z/console.log)
+restored the loft belt in a temporary world and passed 57 checks. It
+compared the G then E draw timer with the wheel, checked the two-handed
+shovel pose and verified that collecting a pickaxe into slot 2 kept the
+shovel and the usual reach. The [first-person frame after G and E](../../reports/checks/20270102T140543487755Z/shovel-draw.jpg)
+shows the shovel and highlighted slot 1 on the classic HUD. Repeat in the
+furnished loft for player review.
+
+The refill measurement below ran twice before
+([run 1](../../reports/checks/20270102T135642456698Z/console.log),
+[run 2](../../reports/checks/20270102T135710693602Z/console.log)) and twice after
+([run 1](../../reports/checks/20270102T140435645716Z/console.log),
+[run 2](../../reports/checks/20270102T140505089221Z/console.log)).
+Both versions recorded 200 paints and zero retained objects per
+100 cycles. Synchronous refresh took 134–193 ms before and 93–117 ms
+after. Static memory grew by 8 then 0 bytes per run in both versions.
+Peak static memory rose by 9,516 bytes. This check excludes GPU time.
+
 ### Re-equipping a refilled belt slot
 
 **2 January 2027, fixed in the reproduced source case.** Equip the automatic

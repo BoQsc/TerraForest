@@ -61,6 +61,12 @@ func update(game: Node, delta: float) -> void:
 	remaining=0.1
 	var hint:=describe(game,hit(game))
 	game.player_hud.show_interaction_hint(hint)
+func collected(game: Node) -> void:
+	# A refill equips through the belt. A second gesture would interrupt its draw.
+	var previous:int=game.equipped_tool
+	game.player_hud.refresh()
+	if game.equipped_tool==previous:game.tool_view.reach_for(true)
+
 func interact(game: Node) -> bool:
 	if not available(game):return false
 	# Re-pick at the input event: the presentation cache is never authoritative.
@@ -73,17 +79,14 @@ func interact(game: Node) -> bool:
 	var loose: Dictionary={} if handled else loose_target(game,target)
 	if not handled and loose.get("kind")=="pickup":
 		var result: Dictionary=game.pickups.collect_aimed(game.camera.global_position,pickup_end(game,target),game.player_hud.inventory,game._pickup_reachable)
-		if result.ok:
-			game.player_hud.refresh()
-			game.tool_view.reach_for(true)
+		if result.ok:collected(game)
 		game._show_lake_notice(result.reason);handled=true
 	if not handled and loose.get("kind")=="ground":
 		var origin: Vector3=game.camera.global_position
 		var result: Dictionary=game.ground_interaction.collect(origin,origin-game.camera.global_basis.z*2.5,game.player_hud.inventory,game.construction_inventory.gameplay,target)
 		if result.ok:
 			game.world_attack.durability.forget("cover:%d"%result.id)
-			game.player_hud.refresh()
-			game.tool_view.reach_for(true)
+			collected(game)
 		game._show_lake_notice(result.reason)
 		handled=true
 	remaining=0.0

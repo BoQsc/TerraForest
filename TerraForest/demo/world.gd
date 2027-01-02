@@ -2198,9 +2198,7 @@ func _interact_on_foot()->void:
 	if world_vehicle.enter(self):
 		_clear_motion();_show_lake_notice("Trader ride · E asks to stop" if world_vehicle.passenger!=null else "Driving · E exit · Space brake");return
 	var collected:Dictionary=pickups.collect_near(player.global_position+Vector3(0,.5,0),player_hud.inventory,_pickup_reachable)
-	if collected.ok:
-		player_hud.refresh()
-		tool_view.reach_for(true)
+	if collected.ok:world_interaction.collected(self)
 	_show_lake_notice(collected.reason)
 
 func _vehicle_interaction_available() -> bool:

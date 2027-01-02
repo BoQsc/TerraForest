@@ -439,6 +439,10 @@ func _refresh_inventory(selection_only:bool)->void:
 		active_slot=-1;active_item=0;_request_tool(0)
 	elif inventory_changed_since_view and active_slot>=0 and active_item!=int(state.slots[active_slot].item):
 		active_item=int(state.slots[active_slot].item);_request_tool(active_item)
+	# Keep a real belt cursor even when the starting kit has no tools.
+	if active_slot<0 and active_item==0 and enabled and not developer_belt and not inventory_open:
+		if belt_cursor<0:belt_cursor=0
+		selected_slot=belt_cursor
 	refresh_action_hint()
 	for i in range(32):_paint_slot(i)
 	_record_belt()

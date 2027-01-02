@@ -6536,6 +6536,8 @@ after switching views. Record the player review with the source captures.
 
 ## Re-equipping a dropped item, 2 January 2027
 
+The [loft shovel check](../issues/item-dropping/README.md#drawing-the-loft-shovel)
+covers the initial empty slot and the two-handed draw after G then E.
 The [belt recovery check](../issues/item-dropping/README.md#re-equipping-a-refilled-belt-slot)
 follows G and E through the active tool and first-person rifle. In the next
 packaged two-computer playtest, repeat as host and guest, check the other
