@@ -183,20 +183,22 @@ func repeat_objects(actor:int,count:Vector2i,spacing:Vector2,expected:int)->Dict
 	return _whole_finished(ClassDB.class_call_static("NativeAuthoringDocument",&"repeat_models",_whole,count,spacing,_whole.revision()))
 
 const FLOOR_MODEL:="architecture/metal_beam/v1"
+const SurfaceTokens=preload("res://addons/volumetric_terrain/surface_tokens.gd")
 var _layout:Dictionary={}
-func _layout_access(actor:int,expected:int)->String:
+func _layout_access(actor:int,expected:int,mode:String)->String:
 	if not _admitted(actor) or _whole==null or not sources.include_carried:return "Local workshop required."
 	if expected!=_revision:return "Draft changed. Review it again."
 	var game:Node=sources.world()
 	if game==null or not game.has_method("place_authoring_variant") or game.motion_driver!=null or not game.session_menu.developer:
 		return "World layouts require solo Developer mode."
-	if not game.fly:return "Enable flight and move above a clear area first."
+	if mode not in ["ground","level","platform"]:return "Unknown placement mode."
+	if mode=="platform" and not game.fly:return "Enable flight and move above a clear area first."
 	if not game.session_menu.opened or game.loading_active or game.shutdown_requested or not game.terrain.world_ready or game.terrain.pending_edit or game.terrain.foreground_brush or game.player_life.dead or game.world_vehicle.driving or not game._foundation_placement.is_empty():
 		return "Wait for a ready, idle world."
 	return ""
 
-func begin_layout(actor:int,expected:int)->Dictionary:
-	var why:=_layout_access(actor,expected)
+func begin_layout(actor:int,expected:int,mode:String="ground")->Dictionary:
+	var why:=_layout_access(actor,expected,mode)
 	if not why.is_empty():return {"ok":false,"reason":why}
 	if not _layout.is_empty():return {"ok":false,"reason":"Already preparing a layout."}
 	var game:Node=sources.world()
@@ -210,19 +212,36 @@ func begin_layout(actor:int,expected:int)->Dictionary:
 		if not registry.has(key) or not catalog.has(key) or catalog[key].get("mount","floor")!="floor":
 			return {"ok":false,"reason":"Missing model or unsupported mount · "+key}
 		bounds[key]=catalog[key].bounds
-	if not registry.has(FLOOR_MODEL):return {"ok":false,"reason":"Floor panels unavailable."}
-	var plan:Dictionary=ClassDB.class_call_static("NativeAuthoringDocument",&"layout_on_floor",draft,bounds,FLOOR_MODEL)
-	if not plan.ok:return plan
-	var asset:Resource=plan.asset
-	# Face the nearest cardinal direction. Rotation is about (0.5, 0, 0.5).
 	var view:Vector3=-game.camera.global_basis.z
 	var turns:int=(1 if view.x<0 else 3) if absf(view.x)>absf(view.z) else (0 if view.z>0 else 2)
 	var heading:Vector3=[Vector3.BACK,Vector3.LEFT,Vector3.FORWARD,Vector3.RIGHT][turns]
 	var player:Vector3=game.player.global_position
+	var total:int=draft.get_model_attachments().size()
+	_layout={"tx":tx,"revision":expected,"epoch":game.terrain.epoch,"density":game.terrain.density_revision,"player":player,"count":total,"requested":total,"mode":mode}
+	if mode!="platform":
+		var survey:Dictionary=ClassDB.class_call_static("NativeAuthoringDocument",&"layout_anchors",draft,bounds,player,heading)
+		if not survey.ok:cancel_layout();return survey
+		var hints:PackedVector3Array=survey.centers if mode=="level" else PackedVector3Array()
+		_layout.merge({"survey":survey,"bounds":bounds,"hints":hints,"offset":0,"items":[],"blocked":PackedByteArray(),
+			"token":-1,"page":{},"reply":{},"deadline":Time.get_ticks_msec()+30000,"terrain":game.terrain,
+			"surface":game.terrain.published_revision,"blocks":game.structures.blocks.survey_revision_id()})
+		game.terrain.surface_batch_ready.connect(_surface_reply)
+		game.terrain.density_batch_ready.connect(_density_reply)
+		return {"ok":true,"status":"preparing"}
+	if not registry.has(FLOOR_MODEL):cancel_layout();return {"ok":false,"reason":"Floor panels unavailable."}
+	var plan:Dictionary=ClassDB.class_call_static("NativeAuthoringDocument",&"layout_on_floor",draft,bounds,FLOOR_MODEL)
+	if not plan.ok:cancel_layout();return plan
 	var target:Vector3=player+heading*17
 	var offset:Vector3=[Vector3.ZERO,Vector3.RIGHT,Vector3(1,0,1),Vector3.BACK][turns]
 	var origin:=Vector3i((target-offset).round())
 	origin.y=floori(player.y)-1
+	var result:=_prepare_layout(game,plan.asset,origin,turns)
+	if not result.ok:cancel_layout()
+	return result
+
+func _prepare_layout(game:Node,asset:Resource,origin:Vector3i,turns:int)->Dictionary:
+	var registry:Dictionary=game.structures.all_model_collections()
+	var tx:RefCounted=_layout.tx
 	var area:AABB=asset.placement_bounds(origin,turns)
 	if area.position.x<0 or area.position.z<0 or area.position.y<0 or area.end.x>=2000 or area.end.z>=2000 or area.end.y>=256:
 		return {"ok":false,"reason":"Choose a position inside the world."}
@@ -230,6 +249,7 @@ func begin_layout(actor:int,expected:int)->Dictionary:
 	var shapes:=0
 	var placed:Dictionary=tx.model_counts(asset)
 	for key:String in placed:
+		if not registry.has(key):return {"ok":false,"reason":"Unavailable model · "+key}
 		var batch:Node3D=registry[key]
 		var stats:Dictionary=batch.collision_stats()
 		if not stats.enabled:return {"ok":false,"reason":"No solid collision · "+key}
@@ -238,21 +258,87 @@ func begin_layout(actor:int,expected:int)->Dictionary:
 			return {"ok":false,"reason":"Layout exceeds collision capacity · "+key}
 		shapes+=stats.parts_per_body*int(placed[key])
 	if shapes>16384:return {"ok":false,"reason":"Too many collision parts in one layout."}
-	var result:Dictionary=tx.begin(game.structures.blocks,asset,origin,turns,registry,[game.model_tool.protection()])
-	if result.ok:
-		_layout={"tx":tx,"revision":expected,"epoch":game.terrain.epoch,"density":game.terrain.density_revision,"player":player,"area":area,"identities":placed.keys(),"count":draft.get_model_attachments().size()}
-	return result
+	_layout.area=area
+	_layout.identities=placed.keys()
+	return tx.begin(game.structures.blocks,asset,origin,turns,registry,game.construction_protections())
+
+func _surface_reply(token:int,points:PackedVector3Array,_normals:PackedVector3Array,epoch:int,revision:int)->void:
+	if token!=_layout.get("token",-1):return
+	_layout.reply={"points":points,"epoch":epoch,"revision":revision}
+
+func _density_reply(reply:Dictionary)->void:
+	if reply.token==_layout.get("token",-1):_layout.reply=reply
+
+func _stop_survey()->void:
+	var terrain:Node=_layout.get("terrain")
+	if is_instance_valid(terrain):
+		if terrain.surface_batch_ready.is_connected(_surface_reply):terrain.surface_batch_ready.disconnect(_surface_reply)
+		if terrain.density_batch_ready.is_connected(_density_reply):terrain.density_batch_ready.disconnect(_density_reply)
+	_layout.erase("survey")
+
+func _survey_step(game:Node)->Dictionary:
+	var job:=_layout
+	var survey:Dictionary=job.survey
+	if job.blocks!=game.structures.blocks.survey_revision_id() or job.surface!=game.terrain.published_revision:
+		return {"ok":false,"reason":"Surface changed. Try again."}
+	if Time.get_ticks_msec()>job.deadline:return {"ok":false,"reason":"Ground survey timed out. Try again."}
+	var waiting:={"ok":true,"status":"preparing","prepared_models":job.offset,"surveyed":job.hints.size()}
+	if job.token>=0:
+		if job.reply.is_empty():return waiting
+		var reply:Dictionary=job.reply
+		job.token=-1;job.reply={}
+		if reply.epoch!=job.epoch:return {"ok":false,"reason":"World changed during survey."}
+		if job.hints.size()<job.requested:
+			if reply.revision!=job.surface or reply.points.size()!=mini(64,job.requested-job.hints.size()):
+				return {"ok":false,"reason":"Ground unavailable."}
+			job.hints.append_array(reply.points)
+		else:
+			if reply.status!="ok" or reply.revision!=job.density:return {"ok":false,"reason":"Terrain changed. Try again."}
+			var fit:Dictionary=ClassDB.class_call_static("NativeAuthoringDocument",&"fit_layout_page",game.structures.blocks,survey,job.page,reply.values,job.offset,job.mode=="level")
+			if not fit.ok:return fit
+			if not fit.items.is_empty():
+				var mask:PackedByteArray=game.structures.overlap_mask(fit.volumes,AABB(Vector3.ZERO,Vector3.ONE))
+				if mask.size()!=fit.items.size():return {"ok":false,"reason":"Placement area is still loading."}
+				job.items.append_array(fit.items)
+				job.blocked.append_array(mask)
+			job.offset=fit.next
+			job.page={}
+	if job.offset==job.requested:
+		var plan:Dictionary=ClassDB.class_call_static("NativeAuthoringDocument",&"finish_layout",job.items,job.blocked,job.bounds)
+		if not plan.ok:return plan
+		job.count=plan.count
+		_stop_survey()
+		return _prepare_layout(game,plan.asset,plan.origin,0)
+	var token:int=SurfaceTokens.allocate()
+	if job.hints.size()<job.requested:
+		var start:int=job.hints.size()
+		if game.terrain.request_surface_batch(survey.centers.slice(start,start+64),token):job.token=token
+	else:
+		if job.page.is_empty():
+			job.page=ClassDB.class_call_static("NativeAuthoringDocument",&"layout_samples",survey.boxes,job.hints,job.offset,job.mode=="level")
+			if not job.page.ok:return job.page
+		if game.terrain.request_density_scan(job.page.points,token,0,true):job.token=token
+	return waiting
 
 func cancel_layout()->void:
-	if not _layout.is_empty():_layout.tx.cancel();_layout.clear()
+	if _layout.is_empty():return
+	_stop_survey()
+	_layout.tx.cancel()
+	_layout.clear()
 
 func advance_layout(actor:int)->Dictionary:
 	if _layout.is_empty():return {"ok":false,"reason":"No pending layout."}
-	var why:=_layout_access(actor,_layout.revision)
+	var why:=_layout_access(actor,_layout.revision,_layout.mode)
 	if not why.is_empty():cancel_layout();return {"ok":false,"reason":why}
 	var game:Node=sources.world()
-	if game.terrain.epoch!=_layout.epoch or game.terrain.density_revision!=_layout.density or game.player.global_position!=_layout.player or game.world_vehicle.overlaps_edit(_layout.area):
+	if game.terrain.epoch!=_layout.epoch or game.terrain.density_revision!=_layout.density or game.player.global_position!=_layout.player:
 		cancel_layout();return {"ok":false,"reason":"Placement changed. Try again."}
+	if _layout.has("survey"):
+		var survey_step:=_survey_step(game)
+		if not survey_step.ok:cancel_layout()
+		return survey_step
+	if game.world_vehicle.overlaps_edit(_layout.area):
+		cancel_layout();return {"ok":false,"reason":"Move clear of the vehicle."}
 	var tx:RefCounted=_layout.tx
 	var step:Dictionary=tx.advance(256,64,1000)
 	if not step.ok:cancel_layout();return step
@@ -260,13 +346,14 @@ func advance_layout(actor:int)->Dictionary:
 	var layout:=_layout
 	_layout={}
 	_busy=true
-	var result:Dictionary=tx.commit([game.model_tool.protection()])
+	var result:Dictionary=tx.commit(game.construction_protections())
 	if result.ok:
 		var registry:Dictionary=game.structures.all_model_collections()
 		for key:String in layout.identities:registry[key].set_meta("dense_layout_collision",true)
 		game.terrain.changed_since_save=true
 		game.model_tool.history.clear_history()
 		result.object_count=layout.count
+		result.skipped=layout.requested-layout.count
 		result.area=layout.area
 	_busy=false
 	return result

@@ -8,7 +8,7 @@ var failed:=false
 var enabled:=true
 const TERRAIN_ITEMS={201:1,202:8,203:9,211:10}
 var payment:Dictionary={}
-var blast_packet:=PackedByteArray()
+var blast_packets:Array[PackedByteArray]=[]
 var blast_tickets:Dictionary={}
 var last_reward_ticket:=-1
 var last_reward_epoch:=-1
@@ -62,16 +62,25 @@ func resolved(outcome:Dictionary)->void:
 		refund();terrain.message_changed.emit("Terrain already filled or placement unavailable; material returned")
 	elif outcome.status=="building":payment={}
 func excavate_blast(center:Vector3,radius:float)->bool:
+	return excavate_blasts(PackedVector3Array([center]),radius)
+
+# The normal brush transaction accepts up to four strokes. Preserve each
+# sphere and its independent water checks, sharing one mesh publication.
+func excavate_blasts(centers:PackedVector3Array,radius:float)->bool:
 	if terrain==null or failed or terrain.pending_edit or not terrain.world_ready or radius<.5 or radius>8:return false
-	blast_packet=terrain.Codec.brush(center,center,radius,0,false,0)
-	var ticket:int=terrain.edit_ticket+1
-	blast_tickets[Vector2i(terrain.epoch,ticket)]=true
-	var accepted:bool=terrain.edit(blast_packet,center-Vector3.ONE*(radius+5),center+Vector3.ONE*(radius+5))
-	blast_packet=PackedByteArray()
-	if not accepted:blast_tickets.erase(Vector2i(terrain.epoch,ticket))
+	if centers.is_empty() or centers.size()>4 or not blast_packets.is_empty():return false
+	var low:=centers[0];var high:=low
+	for center:Vector3 in centers:
+		blast_packets.append(terrain.Codec.brush(center,center,radius,0,false,0))
+		low=low.min(center);high=high.max(center)
+	var key:=Vector2i(terrain.epoch,terrain.edit_ticket+1)
+	blast_tickets[key]=true
+	var accepted:bool=terrain.edit(blast_packets[0],low-Vector3.ONE*(radius+5),high+Vector3.ONE*(radius+5),0,blast_packets)
+	blast_packets=[]
+	if not accepted:blast_tickets.erase(key)
 	return accepted
 func admit(commands: Array,members:Array[Dictionary]=[]) -> bool:
-	if commands.size()==1 and not blast_packet.is_empty() and commands[0]==blast_packet:return not failed
+	if not blast_packets.is_empty() and commands==blast_packets:return not failed
 
 	if not enabled:return true
 	if failed: return false

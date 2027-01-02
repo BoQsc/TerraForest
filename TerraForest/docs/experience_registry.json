@@ -163,6 +163,9 @@
       "tests/bake_parked_suv.gd"
     ],
     "world_layout": [
+      "addons/player_runtime/mining_rewards.gd",
+      "addons/volumetric_terrain/terrain_world.gd",
+      "tests/layout_world.gd",
       "addons/structures/structures_world.gd",
       "addons/structures/native/static_batch.cpp",
       "addons/structures/native/static_collision.cpp",
@@ -657,6 +660,26 @@
       "marker": "DAMAGE_PARITY ",
       "expect": [
         "DAMAGE_PARITY { \"passed\": true,"
+      ]
+    },
+    "layout_surfaces": {
+      "mode": "headless",
+      "marker": "WORLD_LAYOUT checks=",
+      "expect": [
+        "PASS floor stays on the same storey and skips walls, holes and low ceilings",
+        "PASS changing the draft cancels an outstanding survey",
+        "PASS occupied and blocked spaces refuse a second copy",
+        "PASS ground mode follows a raised building block",
+        "PASS 2000 objects follow the terrain without a platform",
+        "PASS 2000 live ground collisions",
+        "PASS walk between solid rows on sloped terrain",
+        "PASS 2000 distinct blast brushes finish publishing",
+        "PASS approach remains solid within terrain storage precision",
+        "PASS two handgun hits ignite exactly one barrel",
+        "LAYOUT chain=2000 ",
+        "PASS all queued terrain work completes without replay",
+        "PASS terrain removed under the field and outside control unchanged",
+        "PASS original world unchanged"
       ]
     },
     "layout_world": {
@@ -1337,6 +1360,12 @@
         "reason": "Historical HUD failure and focus recovery need a current integrated run.",
         "reference": "docs/REGRESSION_STATUS.md"
       }
+    },
+    "developer.surface_layout": {
+      "priority": "P1",
+      "outcome": "Build only on supported ground or the current storey. Keep blocked spaces empty and excavate the live terrain once per blast.",
+      "areas": ["workshop", "world_layout"],
+      "probes": ["layout_surfaces"]
     },
     "developer.world_layout": {
       "priority": "P1",

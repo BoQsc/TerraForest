@@ -58,6 +58,8 @@ var _repeat_summary:Label
 var _repeat_selection:PackedInt32Array
 var _repeat_revision:=-1
 var _build_dialog:ConfirmationDialog
+var _build_mode:OptionButton
+var _build_hint:Label
 var _build_button:Button
 var _build_revision:=-1
 var _building:=false
@@ -177,7 +179,7 @@ func _ready()->void:
 	if _can_repeat() and session.sources.world()!=null and session.sources.world().has_method("place_authoring_variant"):
 		_build_button=button(publication,"Build in world…",open_layout)
 		_build_button.name="BuildWorldLayout"
-		_build_button.tooltip_text="Place a level platform with the draft objects in solo Developer flight."
+		_build_button.tooltip_text="Fit draft objects to the terrain or your current floor in solo Development mode."
 		visibility_changed.connect(_layout_visibility)
 		tree_exiting.connect(_cancel_layout)
 	feedback=Label.new();feedback.name="WorkshopFeedback";feedback.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;add_child(feedback)
@@ -330,13 +332,36 @@ func open_layout()->void:
 	if not session.complete_document():feedback.text="Start with New scene and add an object.";return
 	if _build_dialog==null:
 		_build_dialog=ConfirmationDialog.new()
-		_build_dialog.title="Build a level platform in the world"
+		_build_dialog.title="Build in world"
 		_build_dialog.ok_button_text="Build in world"
 		_build_dialog.confirmed.connect(_build_layout)
 		add_child(_build_dialog)
+		var form:=VBoxContainer.new()
+		form.custom_minimum_size.x=460
+		form.add_theme_constant_override("separation",12)
+		_build_dialog.add_child(form)
+		_build_mode=OptionButton.new()
+		for title:String in ["Follow terrain and paving","Stay on this floor","Add a level platform (flight)"]:_build_mode.add_item(title)
+		form.add_child(_build_mode)
+		_build_mode.item_selected.connect(_layout_description)
+		_build_hint=Label.new()
+		_build_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		_build_hint.custom_minimum_size=Vector2(460,136)
+		form.add_child(_build_hint)
 	_build_revision=session.revision()
-	_build_dialog.dialog_text="Place %d objects on a platform in front of you.\nUse solo Developer flight above a clear area. The near edge will be\n3 m ahead and about 1 m below you, facing the nearest compass direction.\n\nThis changes the world. Workshop Undo only affects the draft."%session.document_stats().models
+	_layout_description(_build_mode.selected)
 	_build_dialog.popup_centered()
+
+func _layout_description(index:int)->void:
+	var info:String=[
+		"Each object follows the ground. Occupied or unsupported spaces stay empty.",
+		"Stand on the intended floor. Only free spaces within 0.65 m of your feet are used. Walls, holes and low ceilings stay clear.",
+		"Fly over a clear area. This adds a platform about 1 m below you with a 14 m approach."
+	][index]
+	var count:int=session.document_stats().models
+	var amount:="one object" if count==1 else "up to %d objects"%count
+	_build_hint.text="Place %s starting 3 m ahead, facing the nearest compass direction. %s\n\nThis changes the world. Workshop Undo only affects the draft."%[amount,info]
+
 func _layout_visibility()->void:
 	if not is_visible_in_tree():_cancel_layout()
 func _cancel_layout()->void:
@@ -347,12 +372,13 @@ func _cancel_layout()->void:
 	feedback.text="Layout cancelled."
 func _build_layout()->void:
 	if _building or not is_visible_in_tree():return
-	var result:Dictionary=_invoke(session.begin_layout,[_build_revision])
+	var placement:String=["ground","level","platform"][_build_mode.selected]
+	var result:Dictionary=_invoke(session.begin_layout,[_build_revision,placement])
 	if not result.ok:tell(result);return
 	_building=true
 	_build_button.text="Cancel placement"
 	while _building:
-		feedback.text="Checking layout · %d objects prepared"%result.get("prepared_models",0)
+		feedback.text="Checking support · %d positions surveyed · %d fitted"%[result.surveyed,result.prepared_models] if result.has("surveyed") else "Checking layout · %d objects prepared"%result.get("prepared_models",0)
 		await get_tree().process_frame
 		if not _building:return
 		result=_invoke(session.advance_layout,[])
@@ -361,7 +387,11 @@ func _build_layout()->void:
 	_build_button.text="Build in world…"
 	if not result.ok:tell(result);return
 	session.keep_draft(session.owner_actor)
-	feedback.text="Placed %d objects. Fly forward onto the platform and allow collision to load before landing."%result.object_count
+	feedback.text="Placed one object." if result.object_count==1 else "Placed %d objects."%result.object_count
+	if result.skipped>0:
+		feedback.text+=" Skipped one blocked or unsupported space." if result.skipped==1 else " Skipped %d blocked or unsupported spaces."%result.skipped
+	feedback.text+=" Allow collision to load."
+	if placement=="platform":feedback.text+=" Fly forward onto the platform before landing."
 func select_box()->void:
 	var size:=Vector3(size_fields[0].value,size_fields[1].value,size_fields[2].value)
 	var result:Dictionary=_invoke(session.select_objects_in_box,[AABB(position_value(),size)])

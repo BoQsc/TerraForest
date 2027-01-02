@@ -13,6 +13,7 @@ class CraterQueue extends RefCounted:
 	const RECORD_BYTES:=20
 	var pending:Array[Dictionary]=[]
 	var ticket:=-1
+	var submitted:=0
 
 	func capture_snapshot()->PackedByteArray:
 		var bytes:=PackedByteArray()
@@ -36,6 +37,7 @@ class CraterQueue extends RefCounted:
 		if not validate_snapshot(bytes):return false
 		pending.clear()
 		ticket=-1
+		submitted=0
 		for offset in range(0,bytes.size(),RECORD_BYTES):
 			var point:=Vector3(bytes.decode_float(offset+8),bytes.decode_float(offset+12),bytes.decode_float(offset+16))
 			pending.append({"id":bytes.decode_s64(offset),"point":point})

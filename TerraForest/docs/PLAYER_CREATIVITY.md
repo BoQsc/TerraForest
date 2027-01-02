@@ -5,16 +5,16 @@
 Enable **Scene workshop** (`example.scene_workshop`) in Addons. The same
 workshop works on a new draft and on a draft reopened in the current world.
 Selection and repetition use registered models. World construction requires
-solo Development mode and flight. The ordinary carried-item and co-op rules
-still apply outside this tool, including their 256-barrel placement limit.
+solo Development mode. Only the optional platform requires flight. The
+ordinary carried-item and co-op rules still apply outside this tool,
+including their 256-barrel placement limit.
 
 ### Make Clyoan's field
 
-Hold the backtick key and press **F** once from ordinary play. This switches
-on Development mode and flight. Fly over clear space, facing the nearest
-cardinal direction along which the field should extend. Allow about 104 m
-across and 96 m ahead. The tool builds a level deck, including in midair.
-Choose the height carefully. It does not flatten or follow the ground.
+Tap the backtick key to enter Development mode, or hold it and press
+**F** for flight. Face along the direction the rows should extend. The
+workshop uses the closest cardinal direction. Find clear land about 100 m
+wide with 82 m ahead. The first object starts 3 m ahead of your feet.
 
 1. Open **Esc → Authoring → Scene workshop → New scene**. Choose
    **Explosive Barrel**. Leave X, Y and Z at zero and use **Add object at
@@ -26,14 +26,26 @@ Choose the height carefully. It does not flatten or follow the ground.
    **Objects in box** selects the 80 origins at X = 48 or 50. The far face
    at X = 52 is excluded. Choose **Erase selection**. The nearest centres
    across the gap are now 6 m apart. Undo restores those two columns.
-4. Choose **Build in world…** and confirm. This changes the world and can
-   be saved. **Undo** only edits the draft. The near edge is about 3 m
-   ahead and 1–2 m below you. Fly over the clear approach, allow a few
-   seconds for collision to load and turn off Development mode to land.
-5. Walk between the rows. To start the full chain, stand back on the
-   approach about 8 m from the first row and shoot one barrel. The test
-   used two handgun hits. Choose **Esc → Player → Fast barrel chain
-   reactions** for the faster wave. The default still spaces out blasts.
+4. Choose **Build in world…** and select **Follow terrain and paving**.
+   Confirm to fit each object to the ground. The placement checks the
+   current terrain, including previous edits. Space comes from the existing
+   world. No platform, grading or filling is needed. A blocked or unsupported
+   position stays empty. The result reports the placed and skipped counts.
+   World changes can be saved. **Undo** only changes the draft.
+5. Turn off Development mode to use your normal equipment. Allow collision
+   to load before walking the rows. Back up about 8 m from the first row
+   and shoot a barrel. The test uses two handgun hits. Choose **Esc →
+   Player → Fast barrel chain reactions** for the faster wave. Terrain
+   changes continue after the wave as digging and water catch up.
+
+### Place objects in a building
+
+Stand on the desired floor in solo Development mode. Choose **Stay on this
+floor** in the build dialog. The workshop accepts support within 0.65 m of
+your feet. It leaves unsupported holes, walls, occupied positions and low
+ceilings empty. It does not look for a higher roof or a lower storey.
+Use a smaller grid and face down the room if the field is too wide.
+For a separate level deck, choose **Add a level platform** while flying.
 
 Click an object in the preview, Shift-click to toggle more, or select from
 the list. Repeat treats a mixed selection as one tile, preserving the model
@@ -49,19 +61,28 @@ share a model, as the metal beam and floor panel do. The
 [native operation](../addons/structures/native/authoring_document.cpp)
 only needs attachment identities and transforms. There is no list of
 repeatable objects. Carried-only models remain ineligible for saved
-construction variants. A developer can build them directly in solo flight.
+construction variants. A developer can build them directly in solo Development mode.
 No admin override or free multiplayer construction is provided.
 
 ### Bounds and collision
 
 - A world layout admits up to 2,048 registered, solid, floor-mounted
-  objects on one level, within 108 × 96 × 32 m (width, depth, height).
-  Wall mounts, unsupported elevations, mixed block drafts and missing
-  models are refused. The existing prefab transaction checks structure
-  overlap and publishes once. An edit, change of authority, movement or
-  closing the tool can cancel preparation. Leave terrain and actors clear.
+  objects within 108 × 96 m. Each ground object must fit a 16 × 16 m
+  footprint and 32 m height, with at most 4,096 terrain probes per object.
+  The survey tests up to 6 m below and 5 m above the original surface,
+  checks headroom and allows up to 0.6 m variation across the base.
+  Ground mode follows paving up to 1.25 m above the soil. For elevated
+  floors and deeper edits, use the current floor setting. The fit keeps
+  the object's rotation and places the bottom of its bounds at the highest
+  support under it. A steep edge, a gap under a corner or an occupied block
+  can leave a space empty. Clearance uses conservative model and cell bounds.
+  Wall mounts, mixed block drafts and missing models are refused.
+- The existing prefab transaction checks structure overlap and publishes
+  once. An edit, change of authority, movement or closing the tool can
+  cancel preparation. Leave actors and vehicles clear. Wait for the area
+  to load before building, especially after travelling to another region.
 - The conservative checks include existing placements of each participating
-  model and the floor panels. Each collection must fit within 2,048 bodies
+  model and any optional floor panels. Each collection must fit within 2,048 bodies
   and 16,384 shapes. A layout also has a combined 16,384-shape limit.
   These limits can reduce the available count in a busy world.
 - Registered model collections expand local body and shape capacity as
@@ -72,27 +93,98 @@ No admin override or free multiplayer construction is provided.
   order, after waiting for cold neighbours. The strict 6 m test is
   unchanged. Fast chains process up to four blasts per tick under load
   and up to sixteen otherwise. The saved excavation queue holds 4,096
-  pending records in the existing format. It can drain after the visuals end.
+  pending records in the existing format. Dense queues can send up to
+  four nearby excavation spheres in a single terrain transaction. Each
+  brush still goes through water admission, with no mining reward.
 
 ### Reproduce the checks
 
 Run the [fixture](../tests/creative_repetition.gd) from `TerraForest`.
-The [world check](../tests/layout_world.gd) uses the read-only Blue Grove
-fixture and checks its file hash. To exercise another compatible existing
-save, pass `--layout-source-slot=NAME` after the separator to the world check.
+The [ground and floor check](../tests/layout_surfaces.gd) and the original
+[platform check](../tests/layout_world.gd) open Blue Grove read-only and
+verify the file hash at exit. The ground test uses a specific patch of
+land around X 900, Z 1500. For the platform check, another compatible save
+can be selected with `--layout-source-slot=NAME` after the separator.
 
 ```powershell
 py -3 -B tools/run_godot_check.py creative_repetition --timeout 90 --require failures=0 -- --lab-exclusive-runtime --repeat-control
 py -3 -B tools/run_godot_check.py creative_repetition --timeout 90 --require failures=0 -- --lab-exclusive-runtime --chain
 py -3 -B tools/run_godot_check.py creative_repetition --isolated-render --timeout 90 --require failures=0 -- --lab-exclusive-runtime --capture
-py -3 -B tools/check_experience.py --run --id developer.repetition --id developer.world_layout
+py -3 -B tools/check_experience.py --run --id developer.repetition --id developer.world_layout --id developer.surface_layout
+py -3 -B tools/run_godot_check.py layout_surfaces --isolated-render --timeout 350 --require failures=0 -- --lab-exclusive-runtime
 py -3 -B tools/run_godot_check.py layout_world --isolated-render --timeout 300 --require failures=0 -- --lab-exclusive-runtime
 ```
 
 Receipts below are local IDs under `reports/checks/`. Each has a
 `run.json` and `console.log`. Use the storage registry for archived evidence.
 
-### January 2 measurements
+### Ground and floor checks, January 2
+
+- The first indoor envelope included the route to world zero and hit a
+  distant protection (`20270102T083006474583Z`). The fitted prefab now
+  uses a local origin near its centre. With the floor mode still selected,
+  an outdoor attempt correctly kept only 107 of 2,000 positions
+  (`20270102T083225069200Z`). The test now chooses ground mode explicitly.
+- Moving across the map left block and model pages streaming. The
+  transaction cancelled on changed inputs (`20270102T083340848198Z`,
+  `20270102T083900332373Z`, `20270102T084234732235Z`). The fixture now
+  waits for terrain and stable block and model revisions before building.
+  The default choice is checked on the first opening of the dialog.
+- The first outdoor wave (`20270102T083457311425Z`) reached all 2,000
+  barrels. At the approach, the signed distance changed by 0.000136 m
+  when a terrain page was materialized. The near sample must remain
+  solid within half of one 1/1,024 m storage step. A second sample on an
+  untouched page 65 m from the first row must match exactly.
+- The first brush counter compared the Boolean add flag to a number
+  (`20270102T084405647279Z`). Correcting the observer gave 49 passing
+  checks in private render `20270102T084932624126Z`. The two clear spots
+  in a five-position room accepted barrels. The wall, floor opening and
+  low ceiling stayed clear. Repeating onto the occupied floor failed
+  safely. A single barrel also stood on a raised paving block.
+- The 50 × 40 field fitted the slope with 2,000 bodies, zero deferred
+  and no platform. Placement took 3.75 s over 223 frames, with 15.35 MB
+  of live memory growth. The character walked 14 m along an aisle.
+  Two handgun hits ignited one barrel. The fast wave reached all 2,000
+  in 497 ticks and 8.54 s. The measured combat step took 1.66 s total,
+  4.76 ms p95 and 7.41 ms maximum. The remaining 534 requests drained
+  in 6.11 s. All 2,000 distinct brushes finished in 564 transactions.
+  At the front, centre and back, the new floor was between 3 and 4 m
+  below the original barrel bases. Both controls and the save hash passed.
+- In that run, process CPU was 80.16 s including loading and screenshots.
+  Peak working set was 2.36 GiB. Private commit reached the warning level
+  at 4.05 GiB, below the 6 GiB limit. Dedicated GPU memory peaked at
+  1.64 GiB. Median GPU times were 13.10 ms for the player in the aisle,
+  11.03 ms for the field, 14.00 ms for the chain and 6.67 ms for the
+  aftermath. The last three used a second viewport. See `aisle.jpg`,
+  `before.jpg`, `chain.jpg` and `after.jpg` in the same receipt.
+- Headless replay `20270102T085200873784Z` passed 45 checks. Ground
+  placement took 3.73 s over 223 frames with 15.14 MB of live growth.
+  The same positions and density samples resulted from 2,000 distinct
+  brushes in 566 transactions. The 497 combat ticks took 1.39 s of
+  measured step time over 8.28 s, with 3.24 ms p95 and 10.49 ms maximum.
+  The last 450 requests drained in 5.38 s. Whole-probe process CPU was
+  58.11 s and peak working set 2.00 GB.
+- The original headless deck controls (`20270102T082207746296Z`,
+  `20270102T082410791354Z`) both took 34 frames to place the field
+  and 497 combat ticks to consume it. The 1,504 outstanding craters took
+  25.16 and 25.14 s to drain. Process CPU was 63.89 and 59.33 s,
+  peak working set 1.99 GB in both, live publication growth 15.4 MB.
+- The same deck with grouped terrain submissions
+  (`20270102T084155338137Z`, `20270102T085510623978Z`) kept the 34
+  placement frames, 2,000 bodies and blasts, 497 ticks and exact queue
+  restore. The remaining 184 requests drained in 1.16 s in both runs.
+  Measured combat step time fell from 1.81/1.97 s to 1.45/1.34 s.
+  Process CPU was 54.58 and 54.77 s, peak working set 2.00 and 1.99 GB,
+  and live publication growth 15.57 and 15.58 MB with the new dialog.
+  These figures cover the deck control. The ground runs also excavate soil.
+- The registry, repetition and compound collision replay
+  (`20270102T085420623257Z`) passed 142 checks. All 2,000 barrels
+  detonated in the full field. The split field consumed 960 with 960
+  remaining. The compound model needed two shape builds and 3,998 reuses.
+  Full mid-wave restart, packaged gameplay, arbitrary actors and bulk
+  co-op construction remain outside these solo checks.
+
+### Platform measurements, January 2
 
 - Unchanged chain controls `20270102T071321779858Z` and
   `20270102T071425857803Z` took 2.137 and 2.053 s for 2,000 blasts,
@@ -144,7 +236,7 @@ Receipts below are local IDs under `reports/checks/`. Each has a
 - The deck was above the ground. This proves queue completion, without
   measuring excavation through soil or nearby buildings. Full save and
   restart mid-wave, packed launch, co-op bulk building, ground-fitting
-  placement and arbitrary actor spawning are outside this evidence.
+  placement and arbitrary actor spawning are outside this platform test.
 
 ### December 31 draft trial history
 

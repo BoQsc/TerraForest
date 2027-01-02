@@ -119,6 +119,9 @@ func exercise()->void:
 		if panel.objects.get_item_metadata(i)==Barrel.KEY:index=i
 	if not check(index>=0,"barrel from game catalog"):return
 	panel.objects.select(index);panel.add_object()
+	await exercise_layout(session,panel,p,forward)
+
+func exercise_layout(session:RefCounted,panel:Control,p:Vector3,forward:Vector3)->void:
 	panel.open_repeat()
 	panel._repeat_size[0].value=50;panel._repeat_size[1].value=40
 	panel._repeat_dialog.hide()
@@ -130,21 +133,22 @@ func exercise()->void:
 	check(not session.begin_layout(2,rev).ok and not session.begin_layout(1,rev-1).ok,"deny foreign and stale requests")
 	var prior:RefCounted=game.motion_driver
 	game.motion_driver=RefCounted.new()
-	var network:Dictionary=session.begin_layout(1,rev)
+	var network:Dictionary=session.begin_layout(1,rev,"platform")
 	game.motion_driver=prior
 	check(not network.ok and network.reason.contains("solo Developer"),"network authority cannot use solo layout placement")
 	game.fly=false
-	check(not session.begin_layout(1,rev).ok,"reject non-flight placement")
+	check(not session.begin_layout(1,rev,"platform").ok,"reject non-flight placement")
 	game.fly=true
-	var pending:Dictionary=session.begin_layout(1,rev)
+	var pending:Dictionary=session.begin_layout(1,rev,"platform")
 	if not check(pending.ok,"start layout "+str(pending.get("reason",""))):return
-	check(not session.begin_layout(1,rev).ok,"reject duplicate preparation")
+	check(not session.begin_layout(1,rev,"platform").ok,"reject duplicate preparation")
 	game.session_menu.developer=false
 	check(not session.advance_layout(1).ok and batch.get_ids(true)==original,"revoked permission cancels without publication")
 	game.session_menu.developer=true
 	var started:=Time.get_ticks_usec()
 	var memory:=OS.get_static_memory_usage()
 	panel._build_button.pressed.emit()
+	panel._build_mode.select(2)
 	panel._build_dialog.hide()
 	panel._build_dialog.confirmed.emit()
 	var frames:=0
@@ -154,7 +158,7 @@ func exercise()->void:
 	print("LAYOUT publication_us=",Time.get_ticks_usec()-started," frames=",frames," live_delta=",OS.get_static_memory_usage()-memory," feedback=",panel.feedback.text)
 	if not check(batch.get_ids(true).size()==original.size()+2000 and not panel._building,"all 2000 objects committed once"):return
 	var count:int=batch.get_ids(true).size()
-	var replay:Dictionary=session.begin_layout(1,rev)
+	var replay:Dictionary=session.begin_layout(1,rev,"platform")
 	for step in 100:
 		if not replay.ok or replay.status!="preparing":break
 		replay=session.advance_layout(1)

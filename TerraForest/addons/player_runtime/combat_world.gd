@@ -703,7 +703,19 @@ func _submit_next_crater()->void:
 	if not crater.has("waiting_since"):
 		crater.waiting_since=now
 		if game.has_method("has_waiting_mining_strike") and game.has_waiting_mining_strike():return
-	if game.mining_rewards.excavate_blast(crater.point,3.5):
+	# Amortize terrain publication only for a dense backlog. Keep FIFO,
+	# avoid joining distant craters and fall back to a single on refusal.
+	var submitted:=0
+	if craters.pending.size()>=32 and not destruction_trace.enabled and game.get("motion_driver")==null and game.mining_rewards.has_method("excavate_blasts") and not crater.get("single",false):
+		var centers:=PackedVector3Array([crater.point])
+		for index in range(1,4):
+			var point:Vector3=craters.pending[index].point
+			if point.distance_squared_to(crater.point)>100:break
+			centers.append(point)
+		if centers.size()>1 and game.mining_rewards.excavate_blasts(centers,3.5):submitted=centers.size()
+	if submitted==0 and game.mining_rewards.excavate_blast(crater.point,3.5):submitted=1
+	if submitted>0:
+		craters.submitted=submitted
 		craters.ticket=game.terrain.edit_ticket
 		if destruction_trace.enabled:
 			var identity:=destruction_trace.trigger(game.terrain.epoch,crater.id,Engine.get_physics_frames(),Time.get_ticks_usec())
@@ -731,9 +743,15 @@ func _submit_next_crater()->void:
 func _crater_resolved(outcome:Dictionary)->void:
 	if craters.ticket<0 or outcome.ticket!=craters.ticket or outcome.epoch!=game.terrain.epoch:return
 	craters.ticket=-1
+	var completed:=craters.submitted
+	craters.submitted=0
 	if outcome.status!="rejected":
-		craters.pending.pop_front()
+		for index in completed:craters.pending.pop_front()
 		game.terrain.changed_since_save=true
+	elif completed>1:
+		# A worker rejection may be specific to the combined edit. Keep
+		# every point queued and retry the head on its own before rotating.
+		craters.pending[0].single=true
 	elif craters.pending.size()>1:
 		var retry:Dictionary=craters.pending.pop_front()
 		retry.erase("waiting_since")

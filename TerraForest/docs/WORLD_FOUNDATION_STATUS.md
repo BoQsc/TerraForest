@@ -3017,7 +3017,9 @@ recheck ran no engine, build or benchmark and changes no runtime defaults.
 [Clyoan's field and the checks](PLAYER_CREATIVITY.md#scene-workshop-in-a-solo-world)
 cover automatic selection, repetition, bounded solo construction, shared
 collision geometry and a 2,000-barrel chain in the game world. World
-placement requires Development mode and flight. Ordinary carried placement,
+placement uses solo Development mode. Use ground fitting for terrain and
+paving or stand on the intended storey for interiors. Only the optional
+platform requires flight. Ordinary carried placement,
 co-op and saved variant permissions retain their separate limits.
 
 ## M05 complete — shared building authoring and Construction (2026-12-03)

@@ -165,6 +165,157 @@ Dictionary layout_on_floor(const Ref<NativeBlockPrefab> &source,const Dictionary
     Dictionary answer;answer["ok"]=true;answer["asset"]=result;answer["size"]=Vector2i(width,depth);return answer;
 }
 
+// Layouts use authoritative block cells and the terrain worker's interpolated
+// density, even beyond the immediate physics window. A surface batch supplies
+// a search height only. The signed samples also cover edited terrain.
+Dictionary layout_error(const char *reason) {
+    Dictionary d; d["ok"]=false; d["reason"]=reason; return d;
+}
+Dictionary layout_anchors(const Ref<NativeBlockPrefab> &source,const Dictionary &bounds,
+                          Vector3 feet,Vector3 heading) {
+    if(source.is_null()||source->get_cell_count()||!feet.is_finite()||
+       !(heading==Vector3(1,0,0)||heading==Vector3(-1,0,0)||heading==Vector3(0,0,1)||heading==Vector3(0,0,-1)))
+        return layout_error("Choose an object-only draft.");
+    Array items=source->get_model_attachments(),boxes;
+    if(items.is_empty()||items.size()>2048)return layout_error("Choose 1 to 2,048 objects.");
+    AABB envelope;
+    for(int i=0;i<items.size();++i) {
+        Dictionary item=items[i];String key=item["model"];
+        if(!bounds.has(key)||bounds[key].get_type()!=Variant::AABB)return layout_error("Missing layout model.");
+        AABB box=Transform3D(item["transform"]).xform(AABB(bounds[key]));
+        if(!finite_box(box,false)||box.size.x>16||box.size.z>16||box.size.y>32)
+            return layout_error("Each object must fit within 16 × 16 m and 32 m tall.");
+        envelope=i?envelope.merge(box):box;
+    }
+    if(envelope.size.x>108||envelope.size.z>96)return layout_error("Keep the layout within 108 × 96 m.");
+    const Basis turn(Vector3(heading.z,0,-heading.x),Vector3(0,1,0),heading);
+    const Transform3D world(turn,feet+heading*3-turn.xform(Vector3(envelope.get_center().x,0,envelope.position.z)));
+    PackedVector3Array centers;
+    for(int i=0;i<items.size();++i) {
+        Dictionary item=items[i];Transform3D pose=world*Transform3D(item["transform"]);
+        const AABB box=pose.xform(AABB(bounds[item["model"]]));
+        if(box.position.x<2||box.position.z<2||box.get_end().x>=1998||box.get_end().z>=1998)
+            return layout_error("Move the whole layout inside the world.");
+        Vector3 p=box.get_center();p.y=feet.y;
+        boxes.push_back(box);centers.push_back(p);item["transform"]=pose;
+    }
+    Dictionary d;d["ok"]=true;d["items"]=items;d["boxes"]=boxes;d["centers"]=centers;return d;
+}
+
+// Test the footprint at its perimeter, centre and every terrain lattice
+// boundary. The extrema of a bilinear slice fall at the clipped corners.
+std::vector<float> footprint(float a,float b) {
+    float inset=std::min(.01f,(b-a)*.05f);
+    std::vector<float> out={a+inset,(a+b)*.5f,b-inset};
+    for(int i=int(std::floor(a))+1;i<b-inset;++i)if(i>a+inset&&std::abs(i-out[1])>.001f)out.push_back(float(i));
+    return out;
+}
+Dictionary layout_samples(const Array &boxes,const PackedVector3Array &hints,int offset,bool level) {
+    if(offset<0||offset>=boxes.size()||boxes.size()!=hints.size()||boxes.size()>2048)
+        return layout_error("Invalid layout survey.");
+    PackedVector3Array points;PackedInt32Array spans;
+    for(int i=offset;i<boxes.size()&&i<offset+64;++i) {
+        if(boxes[i].get_type()!=Variant::AABB||!hints[i].is_finite()||hints[i].y<0||hints[i].y>255)
+            return layout_error("No ground in the survey area.");
+        AABB b=boxes[i];
+        if(!finite_box(b,false)||b.size.x>16||b.size.z>16||b.size.y>32)return layout_error("Invalid footprint.");
+        auto xs=footprint(b.position.x,b.get_end().x),zs=footprint(b.position.z,b.get_end().z);
+        int start=std::max(0,int(std::floor(hints[i].y))-(level?1:6));
+        int end=std::min(255,int(std::ceil(hints[i].y+b.size.y))+(level?1:5));
+        const int stride=end-start+1;
+        if(points.size()+xs.size()*zs.size()*stride>4096)break;
+        for(float z:zs)for(float x:xs)for(int y=start;y<=end;++y)points.push_back(Vector3(x,y,z));
+        spans.push_back(points.size());spans.push_back(stride);
+    }
+    if(points.is_empty())return layout_error("Object exceeds the ground survey budget.");
+    Dictionary d;d["ok"]=true;d["points"]=points;d["spans"]=spans;return d;
+}
+
+Dictionary fit_layout_page(NativeBlockWorld *blocks,const Dictionary &survey,const Dictionary &page,
+                           const PackedFloat32Array &values,int offset,bool level) {
+    const PackedVector3Array points=page.get("points",PackedVector3Array());
+    const PackedInt32Array spans=page.get("spans",PackedInt32Array());
+    const PackedVector3Array feet=survey.get("centers",PackedVector3Array());
+    const Array boxes=survey.get("boxes",Array()),items=survey.get("items",Array());
+    if(!blocks||points.is_empty()||values.size()!=points.size()||points.size()>4096||
+       spans.is_empty()||spans.size()%2||spans.size()>128||offset<0||offset>items.size()||
+       items.size()!=boxes.size()||items.size()!=feet.size()||offset+spans.size()/2>items.size())
+        return layout_error("Invalid ground survey response.");
+    Array accepted;TypedArray<Transform3D> volumes;
+    int first=0;
+    for(int s=0;s<spans.size();s+=2) {
+        int i=offset+s/2,end=spans[s],stride=spans[s+1];
+        if(end<=first||end>values.size()||stride<2||(end-first)%stride)
+            return layout_error("Invalid ground survey column.");
+        const float reference=feet[i].y;
+        AABB box=boxes[i];float lo=1e6f,hi=-1e6f;
+        bool valid=true;
+        for(int j=first;j<end;j+=stride) {
+            float ground=-1e6f;
+            for(int k=j;k<j+stride;++k) {
+                if(!std::isfinite(values[k]))return layout_error("Invalid terrain density.");
+                if(k>j&&values[k-1]<=0&&values[k]>0) {
+                    const float y=points[k].y-values[k]/(values[k]-values[k-1]);
+                    if(!level||std::abs(y-reference)<=.65f)ground=y;
+                }
+            }
+            if(!level&&(ground<-1||values[j+stride-1]<=0)){valid=false;break;}
+            // From inside a room never cast down through the storey above.
+            Vector3 from=points[j];from.y=level?reference+.66f:ground+1.25f;
+            Vector3 to=from;to.y=level?reference-.66f:ground-.01f;
+            const Dictionary hit=blocks->raycast_cells(from,to);
+            if(!hit.is_empty()&&Vector3(hit["normal"]).y>.7f)
+                ground=std::max(ground,float(Vector3(hit["position"]).y));
+            if(ground<0||(level&&std::abs(ground-reference)>.65f)){valid=false;break;}
+            lo=std::min(lo,ground);hi=std::max(hi,ground);
+        }
+        // Check the whole vertical interval for headroom, including the two
+        // clipped end planes. No buried props or automatic jumps across storeys.
+        const float base=hi+.001f,top=base+box.size.y;
+        if(hi-lo>.6f||top>points[first+stride-1].y)valid=false;
+        for(int j=first;valid&&j<end;j+=stride)for(int k=j+1;k<j+stride;++k) {
+            float a=points[k-1].y,b=points[k].y;
+            if(b<base||a>top)continue;
+            for(float y:{std::max(a,base),std::min(b,top)})
+                if(values[k-1]+(values[k]-values[k-1])*(y-a)<-.0001f)valid=false;
+        }
+        first=end;
+        if(!valid)continue;
+        Dictionary item=Dictionary(items[i]).duplicate();Transform3D pose=item["transform"];
+        pose.origin.y+=base-box.position.y;box.position.y=base;item["transform"]=pose;
+        accepted.push_back(item);
+        // Reuse the registered block/model exclusion query on this page.
+        Basis scale;scale=scale.scaled(box.size);
+        volumes.push_back(Transform3D(scale,box.position));
+    }
+    Dictionary d;d["ok"]=true;d["items"]=accepted;d["volumes"]=volumes;d["next"]=offset+spans.size()/2;
+    return d;
+}
+
+Dictionary finish_layout(const Array &items,const PackedByteArray &blocked,const Dictionary &bounds) {
+    if(items.size()!=blocked.size()||items.size()>2048)return layout_error("Incomplete occupancy survey.");
+    Array kept;AABB envelope;
+    for(int i=0;i<items.size();++i)if(!blocked[i]) {
+        Dictionary item=items[i];
+        if(!item.has("model")||!bounds.has(item["model"])||!item.has("transform"))return layout_error("Model unavailable.");
+        AABB box=Transform3D(item["transform"]).xform(AABB(bounds[item["model"]]));
+        envelope=kept.is_empty()?box:envelope.merge(box);kept.push_back(item);
+    }
+    if(kept.is_empty())return layout_error("No clear supported spaces. Check the floor, spacing and height.");
+    // Prefabs also enclose their cell origin. Keep it near the fitted
+    // models, otherwise the envelope would include the entire route to (0,0,0).
+    const Vector3 origin=envelope.get_center().round();
+    envelope.position-=origin;
+    for(int i=0;i<kept.size();++i) {
+        Dictionary item=kept[i];Transform3D pose=item["transform"];
+        pose.origin-=origin;item["transform"]=pose;
+    }
+    Ref<NativeBlockPrefab> result;result.instantiate();
+    if(!result->configure_model_attachments(kept)||!result->configure_attachment_envelope(envelope.grow(.001)))
+        return layout_error("Invalid fitted layout.");
+    Dictionary d;d["ok"]=true;d["asset"]=result;d["count"]=kept.size();d["origin"]=Vector3i(origin);return d;
+}
+
 // Count includes the source tile. Generate one append-only edit in row order,
 // leaving validation, journal admission and publication with the document.
 // The same operation works on a single model and on a mixed selection.
@@ -208,6 +359,10 @@ Dictionary repeat_models(const Ref<NativeAuthoringDocument> &document,Vector2i c
 }
 NativeAuthoringDocument::NativeAuthoringDocument() {history_.reserve(STEPS);}
 void NativeAuthoringDocument::_bind_methods() {
+    ClassDB::bind_static_method("NativeAuthoringDocument",D_METHOD("layout_anchors","source","bounds","feet","heading"),&layout_anchors);
+    ClassDB::bind_static_method("NativeAuthoringDocument",D_METHOD("layout_samples","boxes","hints","offset","level"),&layout_samples);
+    ClassDB::bind_static_method("NativeAuthoringDocument",D_METHOD("fit_layout_page","blocks","survey","page","values","offset","level"),&fit_layout_page);
+    ClassDB::bind_static_method("NativeAuthoringDocument",D_METHOD("finish_layout","items","blocked","bounds"),&finish_layout);
     ClassDB::bind_static_method("NativeAuthoringDocument",D_METHOD("layout_on_floor","source","bounds","panel"),&layout_on_floor);
     ClassDB::bind_static_method("NativeAuthoringDocument",D_METHOD("models_in_box","asset","box"),&models_in_box);
     ClassDB::bind_static_method("NativeAuthoringDocument",D_METHOD("repeat_models","document","count","spacing","expected_revision"),&repeat_models);
