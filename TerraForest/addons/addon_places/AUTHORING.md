@@ -2,6 +2,13 @@
 
 Use the Places authoring pipeline for new **locations/places/pois/buildings**.
 
+Author the layout here and use the game's existing systems for behavior.
+For example, mature trees use the native grove and harvest system. Planting
+sheets describe the understory and use the shared woodland meshes, materials
+and distance rules. When a system lacks a needed capability, explain the gap
+and improve that system for every Place. Avoid a second renderer, terrain
+material rule or gameplay owner for a single site.
+
 Start in [the Places library](README.md). The collection and folder own a stable ID such as `place.next.hollow_yew`. A place can be browsable, usable in a private world or approved for normal generation. Each decision is separate. A model approval alone leaves generation off.
 
 For a building made from reusable runs, landings, roofs and model attachments,

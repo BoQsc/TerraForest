@@ -85,6 +85,15 @@ When asked to create a location, place, POI or building, use TerraForest’s
 Places authoring pipeline. Start with the
 [Places authoring guide](TerraForest/addons/addon_places/AUTHORING.md).
 
+## Extend existing game systems
+
+Trace the live system that owns the requested behavior before implementing it.
+Use its normal authoring, runtime, saving and multiplayer paths. If it cannot
+support the design, explain the gap and the improvement or rework needed,
+then address it in the shared system. Do not silently build a parallel
+implementation for a location, preview or addon. Keep the approved visual
+quality and density when fixing the underlying behavior.
+
 ## Addon activation
 
 The saved addon selection is the normal way to enable a feature. Ship its
