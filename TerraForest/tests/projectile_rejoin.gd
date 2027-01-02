@@ -35,6 +35,8 @@ func setup(scene: Fixture, owner: Node, session: RefCounted) -> Node3D:
 	place(batch,1,Transform3D.IDENTITY)
 	place(batch,2,Transform3D(Basis.IDENTITY,Vector3(3,0,0)))
 	place(batch,227,Transform3D(Basis.IDENTITY,Vector3(-3,0,0)))
+	var sash:=place_casement(scene)
+	if scene==mirror:sash.set_collision_focus(Vector3(0,200,0))
 	owner.prepare_impacts()
 	session.activity=Activity.new()
 	session.activity.game=scene
@@ -139,6 +141,11 @@ func replay_pages(replica:Node3D,eye:Vector3)->void:
 	var from:=eye-Vector3.RIGHT*3
 	check(strike(melee_actor(0,from)) and await until(func():return other.glass.stage(227)==1) and feedback==2,"guest sees a single host punch crack the glass")
 	check(strike(melee_actor(1,from)) and await until(func():return other.glass.stage(227)==2) and feedback==3 and replica.is_instance_visual_hidden(227) and other.hits==0,"a pickaxe shatters the same pane for the guest without a shot")
+	var sash:Node3D=mirror.structures.model(CASEMENT)
+	var inside:=SASH_POSE*Vector3(.28,1,-1)
+	check(strike(melee_actor(5,inside,Vector3.BACK)) and await until(func():return feedback==4) and not sash.is_instance_visual_hidden(1) and replica.is_instance_visual_hidden(1),"guest sees a shovel crack the casement independently of the stock window")
+	shoot(inside,Vector3.BACK)
+	check(await until(func():return sash.is_instance_visual_hidden(1)) and feedback==5 and other.glass.capture_snapshot()==combat.glass.capture_snapshot(),"a shot finishes the melee crack for both players")
 	var current:PackedByteArray=other.glass.capture_snapshot()
 	guest._client_control(["window_state",17,true,before])
 	guest._client_control(["window_state",0,true,PackedByteArray([2])])

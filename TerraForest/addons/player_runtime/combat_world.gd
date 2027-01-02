@@ -80,7 +80,7 @@ var restored_support_pending:=true
 func prepare_impacts() -> void:
 	holes=preload("res://addons/player_runtime/bullet_holes.gd").new()
 	add_child(holes)
-	glass.attach(game.structures.model(Glazing.KEY))
+	glass.attach(game.structures.model(Glazing.KEY),game.structures.model(Glazing.CASEMENT))
 	if projectile_surfaces:glass.prepare_pattern()
 	for key: String in game.structures._models:
 		surface_assets[game.structures._models[key]]=key
@@ -474,7 +474,7 @@ func impact(hit:Dictionary,direction:Vector3,damage:int=35,block_damage:int=18)-
 	var target: Dictionary={}
 	if hit.has("position"):
 		target=firearm_target(hit,direction)
-		if target.get("asset")==Glazing.KEY and glass.contact(target,direction,projectile_surfaces):
+		if Glazing.supports(target.get("asset")) and glass.contact(target,direction,projectile_surfaces):
 			if target.has("open"): return target
 			game.terrain.changed_since_save=true
 		resolve_impact_feedback(target)
@@ -515,7 +515,7 @@ func firearm_target(hit:Dictionary,direction:Vector3)->Dictionary:
 		if not surface_materials.has(asset):
 			surface_materials[asset]="metal" if collider==barrels else Durability.model_profile(asset,game.structures.object_definitions).material
 		target.material=surface_materials[asset]
-		if hit.has("rid") and (projectile_surfaces or (asset==Glazing.KEY and not glass.records.is_empty())):
+		if hit.has("rid") and (projectile_surfaces or (Glazing.supports(asset) and not glass.records.is_empty())):
 			Ballistics.bind_model(target,collider,collider.placement_for_body(hit.rid))
 	else:
 		var vehicles: Node=game.world_vehicle

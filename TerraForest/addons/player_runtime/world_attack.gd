@@ -20,6 +20,7 @@ const ActionContext=preload("world_action_context.gd")
 const Ground=preload("res://addons/world_ecosystem/ground_catalog.gd")
 const GRASS_CLUMP:=2
 const Durability=preload("res://addons/player_runtime/durability_catalog.gd")
+const Glazing=preload("window_damage.gd")
 const Progression=preload("res://addons/player_runtime/progression_rules.gd")
 const TOOLS={0:{"stone":5,"wood":5,"other":5},1:{"stone":30,"wood":10,"other":15},2:{"stone":10,"wood":30,"other":15},3:{"stone":15,"wood":15,"other":20},4:{"stone":10,"wood":15,"other":15},5:{"stone":15,"wood":5,"other":10},6:{"stone":5,"wood":5,"other":10}}
 const ZOMBIE_IMPACTS={0:"unarmed",1:"melee",2:"cutting",3:"melee",4:"melee",5:"melee",6:"melee"}
@@ -255,7 +256,7 @@ func apply_target(t: Dictionary,context:RefCounted=null) -> bool:
 	if t.kind=="model" and t.collection.is_removal_protected(t.id) and not locked:
 		actor.notice("Empty stored contents before damaging this container");return false
 	# A pane shares the frame's collider. Only timber hits spend its durability.
-	if t.kind=="model" and game.get("combat")!=null and t.get("asset")==game.combat.Glazing.KEY:
+	if t.kind=="model" and Glazing.supports(t.get("asset")) and game.get("combat")!=null:
 		var combat=game.combat
 		if combat.glass.contact(t,actor.direction,combat.projectile_surfaces):
 			if t.has("open"):return false
@@ -264,7 +265,7 @@ func apply_target(t: Dictionary,context:RefCounted=null) -> bool:
 			combat.resolve_impact_feedback(t)
 			if item!=0:actor.inventory.wear_tool(actor.active_slot,1,actor.inventory.snapshot().revision)
 			actor.refresh()
-			actor.show_target_damage("Window glass",combat.Glazing.BROKEN-t.stage,combat.Glazing.BROKEN)
+			actor.show_target_damage("Window glass",Glazing.BROKEN-t.stage,Glazing.BROKEN)
 			return true
 	var damage := material_damage(item,t.material,t.kind=="terrain")
 	if t.kind=="cover" and t.get("species",-1)==8:damage=1

@@ -3,6 +3,8 @@ extends RefCounted
 ## Glazing damage belongs to the existing native window placement.
 const Surface = preload("bullet_surface.gd")
 const KEY = preload("res://addons/structures/window_catalog.gd").KEY
+const CASEMENT := "packs/woodcraft/casement/v1"
+const CASEMENT_Z := -.078
 const CRACKED := 1
 const BROKEN := 2
 const LIMIT := 4096
@@ -14,6 +16,8 @@ var pending := PackedByteArray()
 var newer := {}
 const GLASS := Rect2(-.9,.1,1.8,1.8)
 var batch: Node3D
+var casements: Node3D
+var casement_frame: ArrayMesh
 var records := {}
 var visuals := {}
 var frame: ArrayMesh
@@ -24,10 +28,11 @@ const CLIP_PATTERN:="""
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 instance uniform vec4 fracture;
+instance uniform vec4 pane = vec4(-.9,.1,.9,1.9);
 void vertex() {
 	vec2 p = VERTEX.xy - vec2(0.,1.);
 	vec2 point = mat2(fracture.zw,vec2(-fracture.w,fracture.z))*p + fracture.xy;
-	VERTEX.xy = clamp(point,vec2(-.9,.1),vec2(.9,1.9));
+	VERTEX.xy = clamp(point,pane.xy,pane.zw);
 	VERTEX.z = dot(MODELVIEW_MATRIX[2].xyz,MODELVIEW_MATRIX[3].xyz) < 0. ? .014 : -.014;
 }
 void fragment() {
@@ -37,9 +42,33 @@ void fragment() {
 """
 var focus := Vector3.INF
 
-func attach(collection: Node3D) -> void:
+func attach(collection: Node3D, divided: Node3D = null) -> void:
 	batch = collection
+	casements = divided
 	if batch != null: batch.changed.connect(refresh)
+	if casements != null: casements.changed.connect(refresh)
+
+static func supports(asset: Variant) -> bool:
+	return asset==KEY or asset==CASEMENT
+
+# Each native batch numbers placements independently, starting at one.
+# Reserve negative snapshot keys for casements. Existing window saves and
+# the positive placement IDs in scene queries and impact messages stay intact.
+static func record_id(target: Dictionary) -> int:
+	var id:int=target.get("id",0)
+	if id<=0:return 0
+	return -id if target.get("asset")==CASEMENT else id
+
+func _owner(id:int) -> Node3D:
+	return casements if id<0 else batch
+
+# Openings between the stiles, muntins and rails in woodcraft/author.gd.
+static func _light(at:Vector2) -> Rect2:
+	var left:=.045 if absf(at.x)<.46 else .476
+	var right:=.444 if absf(at.x)<.46 else .875
+	var bottom:=.1225 if at.y<.693 else (.7085 if at.y<1.307 else 1.3225)
+	var top:=.6775 if at.y<.693 else (1.2915 if at.y<1.307 else 1.8775)
+	return Rect2(left if at.x>0 else -right,bottom,right-left,top-bottom)
 
 func stage(id: int) -> int:
 	return records[id].stage if records.has(id) else 0
@@ -47,18 +76,29 @@ func stage(id: int) -> int:
 # Test both faces of the actual wooden surround, including the centre bar.
 # A grazing shot must not be able to skip a stile via the proxy's broad face.
 func contact(target: Dictionary, direction: Vector3, allow_damage: bool = true) -> bool:
-	var id: int = target.get("id",0)
+	var id := record_id(target)
 	if not allow_damage and stage(id)!=BROKEN: return false
-	if id <= 0 or batch.is_removal_protected(id): return false
-	var pose := Surface.pose(batch,id)
+	var owner:=_owner(id)
+	if id==0 or owner==null or owner.is_removal_protected(absi(id)): return false
+	var pose := Surface.pose(owner,absi(id))
 	if not pose.origin.is_finite(): return false
 	var inverse := pose.affine_inverse()
 	var start: Vector3 = inverse * target.position
 	var ray := inverse.basis * direction
-	if absf(ray.z)<.001 or absf(start.z)<.098 or start.z*ray.z>=0: return false
-	var mid := start - ray*(start.z/ray.z)
+	var depth:=CASEMENT_Z if id<0 else 0.
+	if absf(ray.z)<.001 or absf(start.z-depth)<.098 or (start.z-depth)*ray.z>=0: return false
+	var mid := start + ray*((depth-start.z)/ray.z)
 	var span := (ray*(.1/ray.z)).abs()
-	if absf(mid.x)+span.x>=.9 or absf(mid.y-1.0)+span.y>=.9 or absf(mid.x)-span.x<=.035:
+	var at:=Vector2(mid.x,mid.y)
+	if id<0:
+		var light:=_light(at)
+		# The glass sits behind the bars. Both ends of the ray segment
+		# through the woodwork must be in the same opening.
+		var front:=mid+ray*((.043-depth)/ray.z)
+		var handle:=mid+ray*((.078-depth)/ray.z)
+		if not light.has_point(at) or not light.has_point(Vector2(front.x,front.y)):return false
+		if absf(handle.x-.048)<.073 and absf(handle.y-1)<.017:return false
+	elif absf(mid.x)+span.x>=.9 or absf(mid.y-1.0)+span.y>=.9 or absf(mid.x)-span.x<=.035:
 		# The flat outer surround is flush with the collider. The central
 		# rail is recessed by 2 cm on each side (tools/bake_window.gd).
 		# Keep projection for corners, steep angles and scaled-down trim.
@@ -74,20 +114,22 @@ func contact(target: Dictionary, direction: Vector3, allow_damage: bool = true) 
 		target.open = true
 		return true
 	if not records.has(id) and records.size()>=LIMIT: return false
-	var at := Vector2(mid.x,mid.y)
 	var next := stage(id)+1
 	if not apply(id,next,at): return false
-	target.position = pose * (mid + Vector3.BACK*signf(start.z)*.0125)
+	target.position = pose * (mid + Vector3.BACK*signf(start.z-depth)*(.008 if id<0 else .0125))
 	target.glass = at
 	target.stage = next
 	return true
 
 static func valid(id: int, state: int, at: Vector2) -> bool:
-	return id>0 and state in [CRACKED,BROKEN] and at.is_finite() and GLASS.has_point(at) and absf(at.x)>.035
+	if state not in [CRACKED,BROKEN] or not at.is_finite():return false
+	if id<0:return id>=-9223372036854775807 and _light(at).has_point(at)
+	return id>0 and GLASS.has_point(at) and absf(at.x)>.035
 
 func apply(id: int, state: int, at: Vector2) -> bool:
 	if not valid(id,state,at) or stage(id)>=state or (not records.has(id) and records.size()>=LIMIT): return false
-	if batch==null or batch.is_removal_protected(id): return false
+	var owner:=_owner(id)
+	if owner==null or owner.is_removal_protected(absi(id)): return false
 	records[id] = {"stage":state,"at":at}
 	if not pending.is_empty():newer[id]=records[id]
 	if records.size()>VISIBLE_LIMIT: refresh()
@@ -101,7 +143,8 @@ func _retire(id: int) -> void:
 		node.hide()
 		node.queue_free()
 	visuals.erase(id)
-	if batch.is_instance_visual_hidden(id): batch.set_instance_visual_hidden(id,false)
+	var owner:=_owner(id)
+	if is_instance_valid(owner) and owner.is_instance_visual_hidden(absi(id)):owner.set_instance_visual_hidden(absi(id),false)
 
 func update_focus(point: Vector3) -> void:
 	if records.size()>VISIBLE_LIMIT and focus.distance_squared_to(point)>64:
@@ -109,19 +152,23 @@ func update_focus(point: Vector3) -> void:
 		refresh()
 
 func refresh() -> void:
-	if records.is_empty() or not is_instance_valid(batch): return
+	if records.is_empty(): return
 	if records.size()<=VISIBLE_LIMIT:
 		for id: int in records.keys(): _sync(id)
 		return
 	# Prioritize nearby windows without discarding the rest of the save.
 	if not focus.is_finite():
-		var camera := batch.get_viewport().get_camera_3d()
+		var source:=batch if is_instance_valid(batch) else casements
+		if not is_instance_valid(source):return
+		var camera := source.get_viewport().get_camera_3d()
 		focus=camera.global_position if camera else Vector3.ZERO
 	var distances := {}
 	for id: int in records.keys():
-		var origin := Surface.pose(batch,id).origin
+		var owner:=_owner(id)
+		if not is_instance_valid(owner):continue
+		var origin := Surface.pose(owner,absi(id)).origin
 		if origin.is_finite(): distances[id]=origin.distance_squared_to(focus)
-		elif not batch.is_instance_paged_out(id): records.erase(id)
+		elif not owner.is_instance_paged_out(absi(id)): records.erase(id)
 	var nearest := distances.keys()
 	nearest.sort_custom(func(a,b): return distances[a]<distances[b])
 	nearest.resize(mini(nearest.size(),VISIBLE_LIMIT))
@@ -130,23 +177,32 @@ func refresh() -> void:
 	for id: int in nearest: _sync(id)
 
 func _sync(id: int) -> void:
-	if not is_instance_valid(batch): return
-	var pose := Surface.pose(batch,id)
+	var owner:=_owner(id)
+	if not is_instance_valid(owner): return
+	var pose := Surface.pose(owner,absi(id))
 	if not pose.origin.is_finite():
 		_retire(id)
-		if not batch.is_instance_paged_out(id): records.erase(id)
+		if not owner.is_instance_paged_out(absi(id)): records.erase(id)
 		return
 	var broken := stage(id)==BROKEN
-	if broken and not batch.set_instance_visual_hidden(id,true): return
+	if broken and not owner.set_instance_visual_hidden(absi(id),true): return
+	if id<0 and not broken:pose=pose.translated_local(Vector3(0,0,CASEMENT_Z))
 	# A live break only changes the existing crack overlay into woodwork.
 	# Do not leave a second instance queued for deletion on the impact frame.
 	var node: MeshInstance3D = visuals.get(id)
-	if node==null or (broken and node.mesh!=frame):
+	if node==null or (broken and node.mesh!=(casement_frame if id<0 else frame)):
 		var fresh := node==null
 		if fresh: node = MeshInstance3D.new()
 		if broken:
-			# Surface zero is the complete authored woodwork, including the rail.
-			if frame==null:
+			# The casement's first surface is glass. Keep all the timber,
+			# iron and brass, including the handle and the internal bars.
+			if id<0 and casement_frame==null:
+				var sash:Mesh=load("res://addons/structures/packs/woodcraft/models/casement.tres")
+				casement_frame=ArrayMesh.new()
+				for i in range(1,sash.get_surface_count()):
+					casement_frame.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,sash.surface_get_arrays(i))
+					casement_frame.surface_set_material(i-1,sash.surface_get_material(i))
+			elif id>0 and frame==null:
 				var mesh: Mesh = load("res://addons/structures/prefabs/window_model.tres")
 				frame = ArrayMesh.new()
 				frame.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,mesh.surface_get_arrays(0))
@@ -154,7 +210,7 @@ func _sync(id: int) -> void:
 			if not fresh:
 				node.custom_aabb=AABB()
 				node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			node.mesh = frame
+			node.mesh = casement_frame if id<0 else frame
 		else:
 			if shared_cracks:
 				prepare_pattern()
@@ -163,12 +219,15 @@ func _sync(id: int) -> void:
 				node.mesh=pattern
 				node.custom_aabb=AABB(Vector3(-.9,.1,-.015),Vector3(1.8,1.8,.03))
 				node.set_instance_shader_parameter("fracture",Vector4(at.x,at.y,cos(angle),sin(angle)))
+				if id<0:
+					var light:=_light(at)
+					node.set_instance_shader_parameter("pane",Vector4(light.position.x,light.position.y,light.end.x,light.end.y))
 			else:
 				node.mesh = _fracture(records[id].at, id)
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.visibility_range_end = 384 if broken else 96
 		if fresh:
-			batch.add_child(node)
+			owner.add_child(node)
 			visuals[id] = node
 	node.global_transform = pose
 
@@ -193,6 +252,7 @@ func _fracture(at: Vector2, id: int, effect:Material=null) -> ImmediateMesh:
 		lines.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var result := ImmediateMesh.new()
 	result.surface_begin(Mesh.PRIMITIVE_TRIANGLES,effect if effect!=null else lines)
+	var bounds:=_light(at) if id<0 else GLASS
 	var rng := RandomNumberGenerator.new()
 	rng.seed = id
 	var previous: Array[Vector2] = []
@@ -202,7 +262,7 @@ func _fracture(at: Vector2, id: int, effect:Material=null) -> ImmediateMesh:
 		for j in 6:
 			var step := Vector2.from_angle(angle+rng.randf_range(-.32,.32))
 			var tip := point+step*rng.randf_range(.017,.029)*(1+j*1.25)
-			if not GLASS.has_point(tip): break
+			if not bounds.has_point(tip): break
 			_line(result,point,tip,.004/(1+j*.35))
 			if previous.size()>j and (j==0 or (j<4 and rng.randf()<.42)):
 				_line(result,previous[j],tip,.0015)

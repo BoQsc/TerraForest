@@ -46,9 +46,15 @@ then a protected window. Open a marked door, remove it and leave the area.
 
 ## Scope and return criteria
 
-* The authored window has a single glass sheet. Both sides share one
-  damage state. The timber frame still blocks character movement. Window
-  dressing baked into unrelated solid models has no independent placement.
+* Both the stock window and Bracken House's Twelve light casement share
+  one glass damage state per placement across both sides. A crack stays
+  inside the struck light. The next glass hit removes the glazing and
+  leaves the bars, frame and hardware. Timber still blocks movement.
+* To reproduce the original casement failure, hit its wooden dividers
+  three times with a hatchet for 30/120 remaining, then hit the glass.
+  Check that the glass cracks and the frame keeps its remaining 30 points.
+  Existing frame damage stays in the save. Casement records use negative
+  keys so a stock window with the same positive placement ID stays separate.
 * Keep actor movement, crafting, door locks, native durability and firing
   permissions unchanged. Developer placement edits must retire the matching
   projection. Administrative protection takes precedence over glass damage.

@@ -73,9 +73,9 @@ static func receive(game: Node, glass: RefCounted, data: Dictionary, point: Vect
 	var target := {"kind":data.kind,"position":point,"normal":data.normal}
 	if data.has("id") and (not data.id is int or data.id<=0): return {}
 	if data.has("stage") or data.has("glass"):
-		if data.kind!="model" or data.get("asset")!=Glazing.KEY or data.get("material")!="glass" or data.mark: return {}
+		if data.kind!="model" or not Glazing.supports(data.get("asset")) or data.get("material")!="glass" or data.mark: return {}
 		if not data.get("stage") is int or not data.get("glass") is Vector3 or not data.glass.is_finite(): return {}
-		if not glass.apply(data.get("id",0),data.stage,Vector2(data.glass.x,data.glass.y)): return {}
+		if not glass.apply(Glazing.record_id(data),data.stage,Vector2(data.glass.x,data.glass.y)): return {}
 		target.stage=data.stage
 	elif data.mark:
 		match data.kind:

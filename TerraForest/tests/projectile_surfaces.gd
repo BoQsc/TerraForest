@@ -3,6 +3,8 @@ extends SceneTree
 ## Fixed, disposable native placements. Exercise the normal projectile sweep.
 const Combat = preload("res://addons/player_runtime/combat_world.gd")
 const Windows = preload("res://addons/structures/window_catalog.gd")
+const CASEMENT := "packs/woodcraft/casement/v1"
+const SASH_POSE := Transform3D(Basis.IDENTITY, Vector3(-8,0,0))
 const Doors = preload("res://addons/structures/door_catalog.gd")
 class Fixture extends Node3D:
 	var combat: Node
@@ -120,6 +122,47 @@ func melee_windows(eye: Vector3) -> void:
 	actor=melee_actor(5,Vector3(-4,1.2,.25),Vector3.RIGHT)
 	check(strike(actor) and glass.stage(2)==1 and glass.stage(1)==0,"a shovel cracks the reverse side of a rotated narrow pane")
 
+func place_casement(scene: Fixture) -> Node3D:
+	var mesh:Mesh=load("res://addons/structures/packs/woodcraft/models/casement.tres")
+	var batch:Node3D=scene.structures.register_model(CASEMENT,mesh)
+	check(batch.configure_compound_collision(mesh.get_meta("collision_boxes"),64,256,8,1792,56),"use the authored Twelve light casement collision")
+	place(batch,1,SASH_POSE)
+	return batch
+
+func test_casement(sash:Node3D) -> void:
+	var actor:=melee_actor(2,SASH_POSE*Vector3(0,1.1,-1),Vector3.BACK)
+	var trim:Dictionary=game.world_attack.target(actor)
+	check(trim.get("asset")==CASEMENT and trim.get("health")==120,"the inside swing reaches the Twelve light casement")
+	if trim.get("asset")!=CASEMENT:return
+	var count:=events.size()
+	var started:=Time.get_ticks_usec()
+	var bars:=strike(actor)
+	for pos:Vector3 in [Vector3(.46,1,-1),Vector3(.26,.693,-1)]:
+		actor.origin=SASH_POSE*pos
+		bars=bars and strike(actor)
+	print("CASEMENT three_dividers_us=",Time.get_ticks_usec()-started)
+	var damage_to_trim:int=game.world_attack.durability.damage(trim.key,120)
+	check(bars and damage_to_trim==90 and events.size()==count,"three hatchet hits on the wooden dividers leave 30 of 120")
+	actor.origin=SASH_POSE*Vector3(.26,1,-1)
+	var cracked:=strike(actor)
+	print("CASEMENT four_hits_us=",Time.get_ticks_usec()-started," frame_damage=",game.world_attack.durability.damage(trim.key,120))
+	check(cracked and events.size()==count+1 and events.back()[4].get("stage")==1 and game.world_attack.durability.damage(trim.key,120)==90,"the same hatchet cracks the glass from inside without taking the last 30 wood health")
+	if events.size()!=count+1:return
+	if game.camera:
+		game.camera.position=SASH_POSE*Vector3(0,1,-1.7)
+		game.camera.look_at(SASH_POSE*Vector3.UP)
+		await capture("casement-cracked")
+	var saved:=combat.glass.capture_snapshot()
+	check(combat.glass.restore_snapshot(saved) and window.is_instance_visual_hidden(1) and not sash.is_instance_visual_hidden(1),"casement and stock window with the same placement number restore independently")
+	actor=melee_actor(0,SASH_POSE*Vector3(.26,1,1))
+	check(strike(actor) and sash.is_instance_visual_hidden(1) and events.back()[4].get("stage")==2,"an outside punch finishes the casement")
+	var frame:MeshInstance3D=combat.glass.visuals.get(-1)
+	check(frame!=null and frame.mesh.get_surface_count()==3 and frame.get_parent()==sash,"the broken casement retains timber, iron and brass")
+	if game.camera:await capture("casement-broken")
+	check(not strike(actor) and game.world_attack.durability.damage(trim.key,120)==90,"an open casement cannot charge another wood hit")
+	sash.remove_instances(PackedInt64Array([1]))
+	check(combat.glass.records.size()==2 and window.is_instance_visual_hidden(1),"removing the casement preserves both stock windows")
+
 func measure() -> void:
 	var pool := combat.holes
 	var start_objects := int(Performance.get_monitor(Performance.OBJECT_COUNT))
@@ -166,6 +209,7 @@ func run() -> void:
 	game.world_attack.durability = ClassDB.instantiate("NativeWorldDurability")
 	assert(game.structures.prepare())
 	window = Windows.register(game.structures).collection
+	var sash:=place_casement(game)
 	door = Doors.register(game.structures).collection
 	var before_setup:=Time.get_ticks_usec()
 	combat.prepare_impacts()
@@ -182,6 +226,7 @@ func run() -> void:
 		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),true)
 		var camera := Camera3D.new()
 		game.add_child(camera)
+		game.camera=camera
 		camera.position=Vector3(.55,1.25,2.1)
 		camera.look_at(Vector3(0,1,0))
 		var light := DirectionalLight3D.new()
@@ -329,6 +374,7 @@ func run() -> void:
 		check(broken and damage(cell)==prior,"host break replay is idempotent and grants no damage")
 		check(glass.restore_snapshot(saved) and glass.stage(1)==2 and glass.stage(2)==1,"save restores independent crack and break")
 		check(not glass.restore_snapshot(saved.slice(1)) and glass.capture_snapshot()==saved,"malformed state is rejected atomically")
+		await test_casement(sash)
 		await melee_windows(from)
 		window.remove_instances(PackedInt64Array([1,2]))
 		await process_frame
