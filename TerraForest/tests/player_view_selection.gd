@@ -154,10 +154,72 @@ func check_first_person(lab:Node)->void:
 	check(rushes==[Vector2i(1,30)],"one pick rush eight ticks before contact, none on other tools or early cancellation")
 	check(not tool.attack_identity and not actions.active and actions.pair==null and not contacts[0] and lab.view.near==original_near,"cancel frees both wrists before contact")
 	tool.attack_contact.disconnect(mark)
+	check_shovel(lab,tool)
 	tool.equip(0)
 	tool.bind_presenter(null,false)
 	tool.free()
 	if failures==before:print("PASS Last World Survivor first-person contacts, support grip and recovery")
+
+func check_shovel(lab:Node,tool:Node)->void:
+	var actions=lab.action_presenter()
+	tool.equip(5)
+	for i in 45:
+		lab.sample(1./60.)
+		lab.present(1.,1./60.)
+	var blade:MeshInstance3D=lab.held_visual
+	var earth:=blade.get_node_or_null("ShovelLoad") as MultiMeshInstance3D
+	var spill:=lab.get_node_or_null("ShovelSpill") as MultiMeshInstance3D
+	check(earth!=null and spill!=null,"shovel prepares reusable load and clods")
+	if not earth or not spill:return
+	for serial in range(51,56):
+		actions.preview_dig(serial!=53)
+		check(tool.begin_attack(serial),"start shovel "+str(serial))
+		lab.present(1.,actions.motion.contact+.01)
+		check(not earth.visible and not spill.visible,"preview and contact alone leave the blade empty")
+		actions.impact(serial-1,"terrain","stone")
+		if serial==52:actions.impact(serial,"zombie","other")
+		elif serial>=53:actions.impact(serial,"terrain","stone")
+		lab.present(1.,.34)
+		if serial<=52:
+			check(not earth.visible and not spill.visible,"miss, stale contact and melee stay clean")
+			lab.present(1.,2.)
+			continue
+		check(earth.is_visible_in_tree() and earth.get_parent()==blade and not spill.visible,"confirmed soil rides the moving blade")
+		if serial==55:
+			tool.cancel_attack()
+			check(not earth.visible and not spill.visible,"cancel clears a lifted load")
+			break
+		lab.present(1.,.50)
+		check(earth.visible and not spill.visible,"no gap before wrist roll")
+		lab.present(1.,.04)
+		var origin:=spill.global_position
+		check(not earth.visible and spill.visible and spill.multimesh.visible_instance_count>0
+			and origin.distance_to(blade.to_global(Vector3(.027,.143,0)))<.002,"release from the displayed blade")
+		lab.look_yaw+=.36
+		lab.sample(1./60.)
+		lab.present(1.,.15)
+		# The headless renderer does not retain per-instance transforms.
+		# Verify the batch here and inspect individual clods in the live replay.
+		check(spill.visible and spill.global_position.is_equal_approx(origin),"turning leaves released soil in world space")
+		lab.present(1.,1.)
+		check(not actions.active and not spill.visible and not earth.visible,"recovery clears debris")
+	check(blade.get_node("ShovelLoad")==earth and lab.get_node("ShovelSpill")==spill,"repeat reuses both renderers")
+	lab.third=true
+	for i in 4:
+		lab.sample(1./60.)
+		lab.present(1.,1./60.)
+	check(tool.begin_attack(56),"third-person shovel")
+	lab.present(1.,.57)
+	check(tool.contact_ready(56) and not earth.visible,"third person keeps its contact mark")
+	actions.impact(56,"terrain","stone")
+	lab.present(1.,.35)
+	check(earth.is_visible_in_tree() and actions.pair.full_body,"third person lifts the same bowl")
+	lab.present(1.,.24)
+	check(not earth.visible and spill.visible,"third person spills at its own wrist roll")
+	lab.third=false
+	lab.sample(1./60.)
+	lab.present(1.,1./60.)
+	check(not actions.active and not spill.visible and not earth.visible,"camera cut cancels airborne debris")
 
 # Fit the same sample again with the yard's general linkage. This checks
 # the accelerated solver, including both sleeve and wrist shader rotations.

@@ -58,9 +58,10 @@ func mount(c:Node,cut:bool,tip:Vector3) -> void:
 	right = c.body.parts.HandR
 	original = right.mesh
 	eye = c.view
-	near = eye.near
-	# Both lifts pass beside the eyes. Restore the lens on dismount.
-	if not c.third:eye.near = minf(near,.023)
+	# Passive full-body views do not own a camera.
+	if eye:
+		near = eye.near
+		if not c.third:eye.near = minf(near,.023)
 	var pair = c.study_hands.sliding_grip()
 	fitted = pair.right
 	right.mesh = fitted

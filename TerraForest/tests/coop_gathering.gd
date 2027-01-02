@@ -131,6 +131,7 @@ class NoiseProbe extends RefCounted:
 		return 0
 class HostScene extends WorldOwners:
 	var zombies:=NoiseProbe.new()
+	var tool_view:Node
 	var player_hud:Node
 	var camera:Camera3D
 	var impact_effects:Node3D
@@ -212,10 +213,105 @@ func listen_host_contacts(schema:RefCounted)->void:
 	host._feedback.complete(1,ticket,true,"",{},{"kind":"zombie","position":Vector3.UP,"normal":Vector3.RIGHT,"attacker_origin":Vector3.BACK,"local_hit":true})
 	check(heard.hits==3 and heard.last_kind=="zombie" and heard.positional and other.impact_effects.emitted_events==3 and other.impact_effects.last_event.material=="flesh","observer hears and sees one host zombie contact at the shared position")
 	check(session.frames.size()==3 and not session.frames.back()[4].has("attacker_origin") and not session.frames.back()[4].has("local_hit"),"the attacker's private context stays on the server")
+	shovel_contacts(host,state,session)
 	host.end()
 	check(not host._server and not host.ready(),"closing host play releases the local authority role")
 	other.storage.collection.free();other.terrain.free();other.free()
 	world.storage.collection.free();world.free()
+
+func shovel_contacts(host:HostDomain,state:Dictionary,session:ObserverLink)->void:
+	var world:HostScene=state.world
+	var attack:AimedAttack=world.world_attack
+	var inv:RefCounted=state.inventory
+	check(inv.grant(5,1,inv.get_revision()).ok,"supply the host shovel")
+	var slot:=-1
+	for i in inv.snapshot().slots.size():
+		if inv.snapshot().slots[i].item==5:slot=i;break
+	if slot<0:return
+	var player:=CharacterBody3D.new()
+	var shape:=CollisionShape3D.new()
+	shape.shape=CapsuleShape3D.new()
+	player.add_child(shape)
+	world.add_child(player)
+	var lab=load("res://addons/addon_character_calibration/player_view.gd").new()
+	lab.mount(player,false,15)
+	lab.reset_pose()
+	var tools:=Tools.new()
+	world.tool_view=tools
+	world.add_child(tools)
+	var actions=lab.action_presenter()
+	tools.bind_presenter(actions)
+	tools.equip(5)
+	preload("res://addons/player_runtime/held_supplies.gd").carry(lab,actions,5,null)
+	for i in 48:
+		lab.sample(1./60.)
+		lab.present(1.,1./60.)
+	var earth:=lab.held_visual.get_node_or_null("ShovelLoad") as MultiMeshInstance3D
+	var public_view:=preload("res://addons/addon_coop_gameplay/actor_presentation.gd").new()
+	public_view._authority=true
+	check(public_view.bind_owner(ClassDB.instantiate("NativeReplicatedValues")) and public_view.admit_actor(11,83,1,false),"bind public shovel action")
+	public_view._tick=73
+	host.bind_presentation(public_view)
+	var bridge:=preload("res://addons/addon_game_session/player_bridge.gd").new()
+	var guest:RefCounted=session.observer
+	guest.activity._bridge=weakref(bridge)
+	guest.social.players[11]={"entity":83,"generation":1}
+	var avatar:=preload("res://addons/characters/runtime/remote_avatar.gd").new("lab")
+	avatar.set_meta("player_generation",1)
+	guest.activity.game.add_child(avatar)
+	bridge._avatars[83]=avatar
+	avatar.view.present_carried(5,73,0.)
+	avatar.human.set_process(false)
+	avatar.human._process(.32)
+	var remote:=avatar.human.held_visual.get_node_or_null("ShovelLoad") as MultiMeshInstance3D
+	check(tools.begin_attack(81),"host shovel windup")
+	attack.pending={"identity":81,"item":5}
+	attack.aimed={"kind":"terrain","name":"soil","key":"terrain:shovel","position":Vector3.ZERO,"normal":Vector3.UP,"health":120,"material":"stone"}
+	var started:Dictionary=attack.action_request.call(slot,inv.get_revision(),"tool_5",false)
+	check(started.ok,"host admits the equipped shovel")
+	if started.ok:
+		host._strikes[1].contact=0
+		host.advance_gather()
+		check(earth and remote and not earth.visible and not remote.visible,"early host confirmation waits for both blades")
+		lab.present(1.,.96)
+		avatar.human._process(.55)
+		check(earth and earth.is_visible_in_tree() and remote and remote.is_visible_in_tree() and session.frames.back()[2]==73,"one host terrain confirmation loads the owner and matching remote shovel")
+		avatar.human._process(.31)
+		var debris:=avatar.human.get_node_or_null("ShovelSpill") as MultiMeshInstance3D
+		check(debris and debris.is_visible_in_tree() and not remote.visible,"observer sees the shovel spill")
+		avatar.human._process(.31)
+		avatar.view.present_carried(5,74,0.)
+		guest.activity.present_action(session.frames.back())
+		avatar.human._process(.9)
+		check(remote and not remote.visible and not debris.visible,"a prior cue cannot load a later remote swing")
+		tools.cancel_attack()
+		guest_shovel(world,tools,lab,earth)
+	tools.bind_presenter(null,false)
+	lab.unmount()
+	bridge._avatars.clear()
+	avatar.free()
+
+func guest_shovel(world:HostScene,tools:Node,lab:Node,earth:MultiMeshInstance3D)->void:
+	var guest:=HostDomain.new()
+	guest.local.scene=world
+	var feedback:=guest._contact_feedback()
+	var wire=preload("res://addons/addon_network_peer/wire.gd")
+	for serial in [82,83]:
+		var ticket:=str(serial).sha256_text().left(32)
+		feedback._track({"ok":true,"ticket":ticket},serial)
+		world.world_attack.pending={"identity":serial,"item":5}
+		check(tools.begin_attack(serial),"guest shovel windup")
+		lab.present(1.,.65)
+		var reply:={"ok":true,"status":"done","landed":serial==83,"damage":{},"reason":"","contact":{"kind":"terrain","material":"stone"}}
+		var packet:Dictionary=wire.unframe(wire.frame(wire.Kind.CHANGE,9,serial,wire.encode_value(["contact.v1",ticket,reply])))
+		feedback.receive_private(1,packet)
+		feedback.receive_private(1,packet)
+		lab.present(1.,.31)
+		check(earth and earth.is_visible_in_tree()==reply.landed and feedback.presented_contacts==serial-81,"only accepted guest terrain receipts load the shovel once")
+		tools.cancel_attack()
+		check(earth and not earth.visible,"cancelling the shared shovel clears the blade")
+	feedback.close()
+
 func private_contact_events(domain:RefCounted,contact:Dictionary)->void:
 	var wire=preload("res://addons/addon_network_peer/wire.gd")
 	var sender:=DeliveryProbe.new();sender._server=true

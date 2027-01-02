@@ -222,6 +222,17 @@
       "addons/player_runtime/world_attack.gd",
       "tests/stillwood_owners.gd"
     ],
+    "shovel_load": [
+      "addons/addon_character_calibration/anatomy/spade.gd",
+      "addons/addon_character_calibration/anatomy/soil_bed.gd",
+      "addons/addon_character_calibration/anatomy/haft.gd",
+      "addons/addon_character_calibration/anatomy/pickaxe.gd",
+      "addons/addon_character_calibration/anatomy/world_actions.gd",
+      "addons/addon_coop_gameplay/actor_presentation.gd",
+      "addons/addon_coop_gameplay/gather_feedback.gd",
+      "addons/addon_game_session/world_activity.gd",
+      "addons/characters/runtime/remote_avatar.gd"
+    ],
     "survivor_actions": [
       "addons/addon_character_calibration/anatomy/*.gd",
       "addons/player_runtime/native/survivor_arms.cpp",
@@ -966,6 +977,10 @@
       "mode": "headless",
       "marker": "COOP_HARVEST assertions=",
       "expect": [
+        "PASS one host terrain confirmation loads the owner and matching remote shovel",
+        "PASS observer sees the shovel spill",
+        "PASS a prior cue cannot load a later remote swing",
+        "PASS only accepted guest terrain receipts load the shovel once",
         "PASS Survivor and Original use the same host contact and recovery for every supported item",
         "PASS unknown and malformed cues cannot choose a host clock",
         "PASS mismatched and stale Survivor actions leave the host inventory and clock unchanged",
@@ -1153,6 +1168,12 @@
       "outcome": "Both character selections can gather with the equipped item. Only the host decides contact timing, recovery, tool wear and rewards. Reject mismatched or repeated actions.",
       "areas": ["shared_tool_actions"],
       "probes": ["coop_gathering"]
+    },
+    "multiplayer.shovel": {
+      "priority": "P1",
+      "outcome": "Confirmed terrain contact loads the matching Survivor shovel for the digger and observers. A denied, duplicate or stale contact cannot start another load.",
+      "areas": ["shovel_load"],
+      "probes": ["coop_gathering", "player_view_selection"]
     },
     "multiplayer.remote_tools": {
       "priority": "P1",

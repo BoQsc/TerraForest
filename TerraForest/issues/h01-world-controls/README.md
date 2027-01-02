@@ -1,5 +1,89 @@
 # H01 controls, movement and reference poses
 
+## Shovel load in gameplay
+
+**2 January 2027 · Gameplay replay passed.** Equip the shovel as Survivor, aim at
+bare terrain within reach and dig. Watch the bowl as it rises, then turn
+during release. A swing into the air or a melee hit should carry no soil.
+Repeat with a held button, switch away mid-lift and watch a co-op partner dig.
+
+| Before, tick 78 | Loaded lift, tick 78 | Spill, tick 106 |
+|---|---|---|
+| ![Empty shovel](images/shovel-before.webp) | ![Soil on the blade](images/shovel-lift.webp) | ![Soil leaving the blade](images/shovel-spill.webp) |
+
+The [capture record](images/manifest.json) identifies the original frames.
+The [gameplay replay](../../reports/checks/20270102T125537729818Z/run.json)
+passed 74 checks. Both timed repeats carried soil for 49 ticks and scattered
+it for 31. One dig still resolved once, spent one unit of durability and
+published one terrain revision.
+
+The [practice bed](../../addons/addon_character_calibration/anatomy/soil_bed.gd)
+attached the clumps only in the shovel study. The
+[gameplay presenter](../../addons/addon_character_calibration/anatomy/world_actions.gd)
+selected the loaded motion without drawing its contents. Both paths now
+use the [same bowl geometry](../../addons/addon_character_calibration/anatomy/spade.gd).
+The world keeps its regular impact burst and sounds. One batch of 19
+[textured soil fragments](../../addons/impact_effects/grounded_style.gd)
+follows the bowl until the wrist roll. Each fragment keeps its pose at
+release and then tumbles under gravity. The effect has no collision,
+inventory or saved state.
+
+Both original replays (`20270102T114914196488Z` and
+`20270102T115034119631Z`) mined the same terrain and showed an empty
+blade on all 120 ticks. The first replay also compared the equipped
+pickaxe grip to a relaxed palm. The check now reads the stored relaxed
+left hand for the mirror comparison. The first protected experience run
+timed out waiting for the runtime slot (`20270102T113103069096Z`).
+
+The first working pass reused the yard's low-detail spheres. The lift
+worked, but individual clods looked square at arm's length. The textured
+version uses the soil mesh already used at terrain impact. Headless
+Godot did not return per-instance positions in `20270102T120819030061Z`.
+The camera turn and fixed release point are checked headlessly, while
+the rendered replay checks travel of an individual clod and captures
+the complete motion.
+
+An intermediate change reused the name of the lift transform for the
+clod array and failed to load in `20270102T121738749167Z` and
+`20270102T121827436230Z`. The two fields now have distinct names.
+The [view check](../../reports/checks/20270102T125834348176Z/run.json)
+covers a miss, melee, redirected thrust, turn, repeat, cancellation and
+camera change. The [shared check](../../reports/checks/20270102T125736975505Z/run.json)
+passed 142 assertions, including a host dig, observer spill, delayed
+old cue and denied and duplicate private deliveries over the packet
+codec. The [remote display](../../reports/checks/20270102T125800305555Z/run.json)
+also passed with both character choices.
+
+The runs below use 120 steps at 60 Hz and the same live target. Times
+are totals in milliseconds, except the 95th percentile frame interval.
+The table excludes image and movie capture. The other original run
+included frame capture and took 31.16 ms in the tick loop.
+
+| Run | Tick loop | Render CPU | GPU | Frame p95 | Draws | Primitives | Object change | Retained bytes | Peak bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| [Empty](../../reports/checks/20270102T115034119631Z/console.log) | 30.47 | 100.61 | 444.16 | 19.68 | 46,682 | 208,022,222 | 600 | 21,043,114 | 695,318,324 |
+| [Loaded A](../../reports/checks/20270102T125634415763Z/console.log) | 36.60 | 104.86 | 342.52 | 19.35 | 46,762 | 208,023,822 | 606 | 20,926,820 | 695,355,100 |
+| [Loaded B](../../reports/checks/20270102T125704465493Z/console.log) | 36.65 | 115.04 | 438.72 | 19.73 | 47,119 | 208,258,994 | 592 | 20,839,000 | 695,829,248 |
+
+The tick loop added about 51 microseconds per step on this machine.
+Only one of the two instances sharing the batch draws at once. The
+first repeat added exactly 80 draws across 80 visible ticks. Terrain
+streaming varied between runs. Render and memory counters cover the whole
+view, including that streaming. The memory figures are snapshots after
+equipping the tool. They do not measure every allocation.
+
+Run the protected [live replay](../../tests/world_player_actions.gd) from TerraForest.
+Omit `--world-frames` for timing.
+
+```powershell
+py -3 -B tools/run_godot_check.py world_player_actions --isolated-render --timeout 235 --require "failures=0" -- --world-hands --addon-defaults --shovel-only --world-frames
+py -3 -B tools/check_experience.py --run --id player.survivor_actions --id multiplayer.shovel
+```
+
+Independent peer, impaired network, two-computer and player visual review
+remain open. Check each blade through the lift, spill, cancellation and
+rejoin. Explicit Original retains its authored R11 motion.
+
 ## First-person Survivor in gameplay
 
 **31 December 2026 · Gameplay integration.** Select Survivor,

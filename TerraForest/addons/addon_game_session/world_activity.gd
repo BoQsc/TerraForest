@@ -102,18 +102,25 @@ func present_action(event:Array)->void:
 		target=target.duplicate();target.position=event[3]
 		if not session._server or target.get("repairing",false):game.world_attack.break_sound(target,false)
 		if game.impact_effects!=null:game.impact_effects.contact(target)
+		if target.kind=="terrain" and event[2]>0:
+			var observer:=_remote_view(session,event[1])
+			if observer and observer.has_method("present_shovel_contact"):observer.present_shovel_contact(event[2])
 		return
 	if event[2] not in [7,8,9] or event[0] not in ["shot","reload","cancel_reload"]:return
 	if event[0]=="shot":
 		if not event[4] is Vector3 or not event[4].is_finite():return
 		if not session._server:game.combat.present_session_effect(event)
 	elif not event[4] is bool:return
-	var bridge:RefCounted=_bridge.get_ref()
-	if bridge==null:return
-	var actor:Dictionary=bridge._actors.get(event[1],{}) if session._server else session.social.players.get(event[1],{})
+	var remote:=_remote_view(session,event[1])
+	if remote and remote.has_method("present_weapon"):
+		remote.present_weapon(event[0],event[2],event[4] if event[4] is bool else false)
+
+func _remote_view(session:RefCounted,principal:int)->Node:
+	var bridge:RefCounted=_bridge.get_ref() if _bridge else null
+	if bridge==null:return null
+	var actor:Dictionary=bridge._actors.get(principal,{}) if session._server else session.social.players.get(principal,{})
 	var view:Dictionary=bridge.presentation_views().get(actor.get("entity",0),{})
-	if view.is_empty() or view.generation!=actor.get("generation") or not view.node.has_method("present_weapon"):return
-	view.node.present_weapon(event[0],event[2],event[4] if event[4] is bool else false)
+	return view.node if not view.is_empty() and view.generation==actor.get("generation") else null
 
 func _receive_effects(events:Array)->void:
 	for event:Variant in events:

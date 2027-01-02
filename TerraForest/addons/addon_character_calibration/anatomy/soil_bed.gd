@@ -4,13 +4,14 @@ extends Node3D
 
 const SITE := Vector3(-4.65,.004,6.65)
 const HEIGHT := .235
-const COUNT := 19
+const Spade = preload("spade.gd")
+const COUNT := Spade.COUNT
 var cuts:=0
 var tops:=PackedVector3Array()
 var depths:=PackedFloat32Array()
 var ground:=MultiMesh.new()
 var debris:=MultiMesh.new()
-var load_node:MeshInstance3D
+var load_node:MultiMeshInstance3D
 var dirt:Mesh
 var lifted:=false
 var age:=3.
@@ -65,23 +66,7 @@ func _ready() -> void:
 
 func bind(tool:MeshInstance3D) -> void:
 	if is_instance_valid(load_node) and load_node.get_parent()==tool:return
-	# Use one ordinary equipment mesh so both foreground paths apply
-	# the same depth protection to the load as to the steel beneath it.
-	var clumps:=SurfaceTool.new()
-	clumps.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 13:
-		var t:=float(i)/12.
-		var size:=.014+.005*sin(4.*i)
-		var pos:=Vector3(.031-.004*t,.097+.064*t,.019*sin(2.4*i))
-		clumps.append_from(dirt,0,Transform3D(Basis.from_scale(Vector3(size,size*1.35,size)),pos))
-	var earth:=StandardMaterial3D.new()
-	earth.albedo_color=Color("69432a")
-	earth.roughness=1.
-	load_node=MeshInstance3D.new()
-	load_node.mesh=clumps.commit()
-	load_node.material_override=earth
-	load_node.hide()
-	tool.add_child(load_node)
+	load_node=Spade.attach_load(tool)
 
 const COLS := 29
 const ROWS := 23
@@ -212,7 +197,7 @@ func advance(pick:RefCounted,dt:float) -> void:
 		_scatter(age-released_at)
 		return
 	var active:bool=pick and pick.mounted and pick.shovel and pick.motion.active and pick.response==pick.Contact.SOIL
-	if is_instance_valid(load_node):load_node.visible=active and age>=.062
+	if is_instance_valid(load_node):load_node.visible=active and age>=Spade.LOAD_AT
 	if not active:
 		pending=false
 		debris.visible_instance_count=0
@@ -221,7 +206,7 @@ func advance(pick:RefCounted,dt:float) -> void:
 	if sound_at==1 and age>=.25:
 		_cue(1,.95 if cuts%2 else 1.08)
 		sound_at=2
-	if age>=.87:
+	if age>=Spade.SPILL_AT:
 		# Walking and looking around restore the simulation pose here.
 		# Wait for the final grip solve before detaching the visible load.
 		pending=true
@@ -235,7 +220,7 @@ func spill(pick:RefCounted,right:Vector3) -> void:
 	lifted=true
 	released_at=age
 	load_node.hide()
-	at=to_local(pick.haft.tool.to_global(Vector3(.027,.143,0)))
+	at=to_local(pick.haft.tool.to_global(Spade.BOWL))
 	side=right
 	_cue(2,1.05 if cuts%2 else .96)
 	_scatter(0.)

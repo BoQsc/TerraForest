@@ -152,7 +152,11 @@ func check_defaults(c:Node)->void:
 	var expected:String=c.body.STUDY if "--lab-study-survivor" in args else c.body.CURRENT
 	check(c.body.survivor_library==expected and c.body.study_gait and c.body.traversal!=null and c.body.crouch_pose!=null,"survivor source and motion")
 	# Compare the actual palms. Metadata keys vary across rig revisions.
-	var left:PackedVector3Array=c.study_hands.rest.left.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	# A fresh world may already have the pick mounted. The paired grip
+	# temporarily borrows rest.left and keeps the relaxed mesh in _open.
+	var pair=c.action_presenter().pair
+	var relaxed:Mesh=pair._open if pair and pair.mounted else c.study_hands.rest.left
+	var left:PackedVector3Array=relaxed.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var right:PackedVector3Array=c.study_hands.current.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	check(left.size()>0 and left==Transform3D.FLIP_X*right,"paired 05B hands")
 	check(c.study_hands.HandStandard.fitted,"fitted carries")
@@ -825,6 +829,62 @@ func exercise_tools(origin:Vector3)->void:
 		settle()
 		check(not game.tool_view.presenter.active,"point recovers")
 	print("WORLD_TOOLS damage=",attack.durability.damage(key,120)," ore=",amount(202)," wood=",amount(102)," failures=",failures)
+
+func shovel_replay(origin:Vector3)->void:
+	if not mount("lab") or not check(equip(5),"equip gameplay shovel"):return
+	orient(origin+Vector3.UP*1.64,origin+Vector3.FORWARD*.94)
+	settle()
+	var attack=game.world_attack
+	var blade:MeshInstance3D=game.character_driver.held_visual
+	for i in 60:
+		if attack.target().get("kind")=="terrain":break
+		await process_frame
+	var point:Dictionary=attack.target()
+	if not check(point.get("kind")=="terrain","aim at live terrain "+str(point.get("kind"))):return
+	var rev:int=game.terrain.native_revision
+	var used:=wear()
+	attack.next_attack=0
+	click()
+	if not check(not attack.pending.is_empty(),"start shovel dig"):return
+	var lifted:=0
+	var thrown:=0
+	var peak_nodes:=0
+	var capture:=not folder.is_empty()
+	var intervals:=PackedInt64Array()
+	var previous:=Time.get_ticks_usec()
+	cost.start_cost()
+	for frame in range(1,121):
+		game.app_focused=true
+		cost.begin_tick()
+		tick()
+		cost.end_tick()
+		var earth:=blade.get_node_or_null("ShovelLoad") as MultiMeshInstance3D
+		var spray:=game.character_driver.get_node_or_null("ShovelSpill") as MultiMeshInstance3D
+		if earth and earth.is_visible_in_tree():lifted+=1
+		if spray and spray.is_visible_in_tree() and spray.multimesh.visible_instance_count>0:
+			thrown+=1
+			if thrown==10:
+				check(spray.multimesh.get_instance_transform(1).origin.length()>.04,"clods travel away from the release point")
+		peak_nodes=maxi(peak_nodes,int(Performance.get_monitor(Performance.OBJECT_COUNT)-cost.objects))
+		await RenderingServer.frame_post_draw
+		var now:=Time.get_ticks_usec()
+		intervals.append(now-previous)
+		previous=now
+		cost.sample_draw()
+		if capture:
+			if frame%3==0:film()
+			if frame in [36,63,78,88,92,98,106,120]:shot("dig-"+str(frame))
+	if capture:save_clip("shovel-dig",40)
+	cost.log_cost("SHOVEL_REPLAY")
+	print("SHOVEL_INTERVALS_US ",intervals)
+	print("SHOVEL_LIFT target=",point.position," loaded_frames=",lifted," spill_frames=",thrown," peak_extra_objects=",peak_nodes)
+	check(lifted>35 and thrown>12,"soil rides the blade and spills")
+	check(contacts==1 and results==1 and wear()==used+1 and attack.pending.is_empty(),"one shovel hit, wear and recovery")
+	var deadline:=Time.get_ticks_msec()+12000
+	while Time.get_ticks_msec()<deadline and (game.terrain.pending_edit or game.terrain.native_revision==rev):
+		if game.has_waiting_mining_strike():game._consume_stroke()
+		await process_frame
+	check(game.terrain.native_revision==rev+1,"one published terrain stroke")
 
 func dig(origin:Vector3)->void:
 	var attack=game.world_attack
@@ -1825,6 +1885,8 @@ func run()->void:
 		var origin:Vector3=game.player.global_position
 		if not snapshot.is_empty():
 			await stair_snapshot(cell)
+		elif "--shovel-only" in args:
+			await shovel_replay(origin)
 		elif "--clearance-only" in args:
 			await test_clearance(origin)
 		elif "--traversal-only" in args:

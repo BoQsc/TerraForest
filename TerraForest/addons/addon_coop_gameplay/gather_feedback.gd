@@ -45,7 +45,10 @@ func complete(actor:int,ticket:String,landed:bool,reason:String="",damage:Dictio
 			if principal>0:
 				var surface:=contact.duplicate()
 				surface.erase("position")
-				session.publish_action_effect(["tool",principal,0,contact.position,surface])
+				var cue:=0
+				if contact.kind=="terrain" and profiles.presentation()!=null:
+					cue=profiles.presentation().shovel_action(principal)
+				session.publish_action_effect(["tool",principal,cue,contact.position,surface])
 		_sequence=(_sequence%0xffffffff)+1
 		_outbox[ticket]={"sequence":_sequence,"deadline":Time.get_ticks_msec()+15000}
 		_flush(ticket)
@@ -153,6 +156,11 @@ func _present(result:Dictionary,identity:int)->void:
 		attack.last_hit=landed
 		if landed:
 			var target:Dictionary=result.contact
+			# The owner may be just before or just after visual contact.
+			# Never apply an old ticket to a new swing or to another tool.
+			if target.kind=="terrain" and identity>0 and attack.pending.get("identity")==identity and attack.pending.get("item")==5:
+				var tools:Node=world.get("tool_view")
+				if tools and tools.presenter and tools.presenter.has_method("impact"):tools.presenter.impact(identity,"terrain",target.get("material",""))
 			# The hosting world already heard its canonical spatial sound.
 			if not profiles._server or target.get("repairing",false):attack.break_sound(target,true)
 			attack.contact_effect.emit(target)

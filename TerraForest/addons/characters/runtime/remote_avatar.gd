@@ -4,6 +4,10 @@ extends Node3D
 ## No collision body, prediction owner, skeleton packets or gameplay callbacks.
 class CarriedView extends Node3D:
 	var avatar:WeakRef
+	func present_shovel_contact(cue:int)->void:
+		var value:Node=avatar.get_ref()
+		if value and value._survivor and value._item==5 and cue==value._action and value.is_visible_in_tree():
+			value._survivor.action_presenter().impact(0,"terrain","")
 	func present_weapon(kind:String,item:int,empty:bool)->void:
 		var value:Node=avatar.get_ref()
 		if value!=null:value.present_weapon(kind,item,empty)

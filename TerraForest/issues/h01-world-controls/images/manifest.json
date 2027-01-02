@@ -556,6 +556,29 @@
       }
     ]
   },
+  "shovel_gameplay": {
+    "context": "2 January 2027, Godot 4.7.2 Steam on a private desktop, temporary world, 1440 × 810. The before frame uses 8930bcf5 modified and the new frames use b1388ae0 modified. The source folders are local replay outputs.",
+    "media": [
+      {
+        "file": "shovel-before.webp",
+        "source": ".build/world-hands/20270102T114914196488Z/dig-78.webp",
+        "sha256": "cfe798903ad6c478ccfad457be497eb18c6e8480e3628fc221cb7a9708378db0",
+        "caption": "The original empty lift after a successful dig."
+      },
+      {
+        "file": "shovel-lift.webp",
+        "source": ".build/world-hands/20270102T125537729818Z/dig-78.webp",
+        "sha256": "8ad905247e94cec76a7eb9ac8e4f6c83fb8ae91f084ea953dda0ccea2c122608",
+        "caption": "The same lift carrying textured earth."
+      },
+      {
+        "file": "shovel-spill.webp",
+        "source": ".build/world-hands/20270102T125537729818Z/dig-106.webp",
+        "sha256": "75715a31448ee451281e9eaab64665a0fe01787d7952d9a0205410fd8e0d87b8",
+        "caption": "The wrist turns and the clods fall away from the returning scoop."
+      }
+    ]
+  },
   "shared_thumb_and_forearm": {
     "context": "Isolated Godot 4.7.2 Steam, TerraForest authoring only. Original survivor shape and captures by TerraForest contributors with OpenAI Codex. The original Clyoan prop usage follows authoring/ranged_weapons/NOTICE.md. See each adjacent run.json for input hashes and check status. No external reference image is included.",
     "media": [

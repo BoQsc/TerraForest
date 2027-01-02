@@ -1,3 +1,10 @@
+## Survivor shovel, 2 January 2027
+
+The [shovel load replay](../issues/h01-world-controls/README.md#shovel-load-in-gameplay)
+tracks the missing clods during gameplay and confirmation on shared swings.
+Keep independent peer testing and player visual approval open until the
+lift, spill and interruption are reviewed in a shared world.
+
 ## Projectile impacts, 1 January 2027
 
 [Projectile surfaces](../issues/projectile-surfaces/README.md) are enabled

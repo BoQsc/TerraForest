@@ -96,7 +96,15 @@ audit or a working yard station alone cannot prove that the action runs.
 
 The shovel previews the surface to choose a stroke. Only the live contact
 can excavate, debit wear or trigger the loaded return. A thrust steered
-onto soil returns on tick 107. Under **Esc → Player**, clear **Two-handed
+onto soil returns on tick 107. Survivor carries soil in the bowl after a
+confirmed terrain hit. At the wrist roll, the clods leave the displayed
+blade and fall in world space. Changing tools or interrupting the swing
+clears the effect. The shared session matches the digger's receipt to the
+local swing and the observer's impact to the replicated swing tick.
+The [shovel replay](../issues/h01-world-controls/README.md#shovel-load-in-gameplay)
+checks the lift and spill in a temporary world.
+
+Under **Esc → Player**, clear **Two-handed
 axe in first person** to use the short hatchet or select **Open palm
 instead of fist**. Both settings persist and use the same action button.
 The palm uses the existing unarmed world

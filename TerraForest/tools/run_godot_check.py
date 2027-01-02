@@ -776,6 +776,8 @@ def world_hands_check(command):
         if "--isolated-render" not in modes or not temporary_player_check(command, "res://tests/world_player_actions.gd"):
             return False
         modes.remove("--isolated-render")
+        if "--shovel-only" in modes:
+            return modes - {"--world-frames"} == {"--shovel-only"}
         if "--lab-study-survivor" in modes:
             # Explicit, unchanged comparison against the same hand and action settings.
             controls = {"--lab-study-survivor", "--rest-grip", "--grip-fit", "--bread-grip"}

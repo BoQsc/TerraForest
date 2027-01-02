@@ -119,6 +119,7 @@ func sync_tool(striking:=false)->void:
 				if not _shovel:_shovel=_make_pair(item)
 				pair=_shovel
 		pair.mount(actor,motion,item==2)
+		if pair.shovel:pair.haft.prepare_soil(actor)
 	elif item==2 and (not _hatchet or actor.presentation.gesture!=_hatchet):
 		if not _hatchet:
 			_hatchet=Chop.new()
@@ -131,16 +132,21 @@ func preview_dig(soil:bool)->void:
 # The authority has already resolved the live ray. A preview never
 # decides the result or grants another damage, wear or harvest event.
 func impact(serial:int,kind:String,material:String)->void:
-	if not _first or not contacted or serial!=identity:return
+	if serial!=identity:return
+	# A matching host receipt can lead the local contact mark. The shovel
+	# samples its response only after that mark, including on passive actors.
+	var shovel:=pair!=null and pair.shovel and motion.active and motion.item==5
+	if not shovel and (not _first or not contacted):return
+	if shovel and _response!=Motion.Contact.AIR:return
 	if kind=="actor" or kind=="zombie":_response=Motion.Contact.FLESH
-	elif kind=="terrain" and motion.active and motion.item==5:_response=Motion.Contact.SOIL
+	elif kind=="terrain" and shovel:_response=Motion.Contact.SOIL
 	elif material=="wood":_response=Motion.Contact.WOOD
 	else:_response=Motion.Contact.STONE
 	motion.resisted=true
 	motion.hard_stop=_response==Motion.Contact.STONE
 	if pair:
 		pair.response=_response
-		if _response==Motion.Contact.SOIL:motion.duration=motion.contact+Spade.SCOOP_RECOVERY
+		if _first and _response==Motion.Contact.SOIL:motion.duration=motion.contact+Spade.SCOOP_RECOVERY
 	elif motion.item==2 and _hatchet and motion.active:
 		_hatchet.caught=true
 		_hatchet.stone=motion.hard_stop
@@ -233,8 +239,16 @@ func strike(serial:int,item:int)->bool:
 		else:punch.start(actor.body)
 	else:
 		motion.start(actor,false)
-		if _first and pair:
-			if pair.shovel:pair.haft.digging=_soil
+		if _third and item==5 and motion.active:
+			# Use the yard's full-body shovel solve with the existing third
+			# person clock. Replicas have no local camera or gameplay input.
+			if pair:release_tool()
+			if not _shovel:_shovel=_make_pair(item)
+			pair=_shovel
+			pair.mount(actor,motion)
+			pair.haft.prepare_soil(actor)
+		if pair and (_first or pair.full_body):
+			if pair.shovel:pair.haft.digging=(actor.look_pitch<-.30 if _third else _soil)
 			pair.begin(actor)
 		elif _first and item==2 and _hatchet:
 			_hatchet.start()
@@ -263,6 +277,9 @@ func cancel()->void:
 	_finish(true)
 
 func _finish(cancelled:bool)->void:
+	if pair and pair.shovel:
+		if pair.full_body:release_tool()
+		else:pair.haft.clear_soil()
 	_clear_offset()
 	_first=false
 	_pushing=false
@@ -302,6 +319,8 @@ func _draw(alpha:float,dt:float)->void:
 		actor.presentation.invalidate_pose()
 		return
 	actor.draw_pose(alpha,dt)
+	if motion.active and pair and pair.shovel and _response==Motion.Contact.SOIL:
+		pair.haft.present_soil(motion,actor.presentation.global_basis.x)
 	if punch.active:
 		punch.sample(actor.body,actor.view.transform,dt)
 		actor.presentation.invalidate_pose()
@@ -343,4 +362,4 @@ func present(alpha:float,dt:float)->void:
 	_draw(alpha,dt)
 	if use_identity and not supplies.active:_finish(false)
 	elif identity and not active:_finish(not contacted)
-	elif _first and not active:_finish(false)
+	elif not active and (_first or (pair and pair.full_body)):_finish(false)

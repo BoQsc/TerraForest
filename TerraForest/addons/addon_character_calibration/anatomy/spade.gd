@@ -8,8 +8,100 @@ const LIP := Vector3(.019666,.175,0.)
 const BODY_SIZE := 1.147082/.35
 const VIEW_SIZE := .89/.35
 const SCOOP_RECOVERY := 84./60.
+const LOAD_AT := .062
+const SPILL_AT := .87
+const BOWL := Vector3(.027,.143,0.)
+const COUNT := 19
+var earth:MultiMeshInstance3D
+var spray:MultiMeshInstance3D
+var _in_bowl:Array[Transform3D]=[]
+var _flight:Array[Transform3D]=[]
+var _velocities:=PackedVector3Array()
+var _released:=-1.
 # The preview selects the approach. Only the real contact selects the lift.
 var digging := false
+
+# The yard and gameplay use the same normalized, straightened blade.
+# Keep the carried mesh under HeldItem for the foreground depth pass.
+static func _clump(i:int)->Vector3:
+	if i>=13:return Vector3(.042,.11+.008*(i-13),.017*cos(i*2.4))
+	return Vector3(.031-.004*i/12.,.097+.064*i/12.,.019*sin(2.4*i))
+
+static func attach_load(blade:MeshInstance3D,poses:Array[Transform3D]=[])->MultiMeshInstance3D:
+	# Reuse the game's textured soil fragments. One batch follows the
+	# blade and then renders in world space with the same grain and colour.
+	var clumps:=MultiMesh.new()
+	clumps.transform_format=MultiMesh.TRANSFORM_3D
+	clumps.use_colors=true
+	clumps.use_custom_data=true
+	clumps.mesh=preload("res://addons/impact_effects/grounded_style.gd").fragment_mesh("soil")
+	clumps.instance_count=COUNT
+	clumps.visible_instance_count=COUNT
+	poses.resize(COUNT)
+	for i in COUNT:
+		var grain:=fposmod(i*.618034,1.)
+		var size:=(.038+.011*sin(4.*i)) if i<13 else .020
+		var axes:=Basis(Vector3(1,2,3).normalized(),2.4*i).scaled(Vector3(size,size*1.25,size))
+		poses[i]=Transform3D(axes,_clump(i))
+		clumps.set_instance_transform(i,poses[i])
+		clumps.set_instance_color(i,Color("614532").lerp(Color("ac865b"),grain).srgb_to_linear())
+		clumps.set_instance_custom_data(i,Color(0.,1.,grain,0.))
+	var part:=MultiMeshInstance3D.new()
+	part.name="ShovelLoad"
+	part.multimesh=clumps
+	part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	part.hide()
+	blade.add_child(part)
+	return part
+
+func prepare_soil(actor:Node3D)->void:
+	if is_instance_valid(earth):return
+	earth=attach_load(tool,_in_bowl)
+	_flight.resize(COUNT)
+	_velocities.resize(COUNT)
+	for i in COUNT:
+		var speed:=.38+.17*(i%4)
+		_velocities[i]=Vector3(cos(i*2.4)*speed,.4+.22*(i%5),sin(i*2.4)*speed)
+	spray=MultiMeshInstance3D.new()
+	spray.name="ShovelSpill"
+	spray.multimesh=earth.multimesh
+	spray.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	spray.top_level=true
+	spray.hide()
+	actor.add_child(spray)
+
+func clear_soil()->void:
+	if is_instance_valid(earth):earth.hide()
+	if is_instance_valid(spray):
+		spray.hide()
+		if _released>=0.:
+			for i in COUNT:spray.multimesh.set_instance_transform(i,_in_bowl[i])
+	_released=-1.
+
+# Sample after both wrists have been solved. Freeze the release frame in
+# world space once, even when a turn and the wrist roll share a draw.
+func present_soil(clock:RefCounted,right_axis:Vector3)->void:
+	var recovery:float=clock.duration-clock.contact
+	var age:float=clock.elapsed-clock.contact
+	if age<LOAD_AT:return
+	if _released<0.:
+		if age<SPILL_AT*recovery/SCOOP_RECOVERY:
+			if not earth.visible:earth.show()
+			return
+		earth.hide()
+		_released=age
+		var side:=right_axis.slide(Vector3.UP).normalized()
+		spray.global_transform=Transform3D(Basis(side,Vector3.UP,side.cross(Vector3.UP)),tool.to_global(BOWL))
+		var from_blade:=spray.global_transform.affine_inverse()*tool.global_transform
+		for i in COUNT:_flight[i]=from_blade*_in_bowl[i]
+		spray.show()
+	var t:=age-_released
+	var travel:=Vector3(1.12*t,-4.9*t*t,0.)
+	var fade:=smoothstep(0.,.12,recovery-age)
+	var roll:=Basis(Vector3.RIGHT,t*14.).scaled(Vector3.ONE*fade)
+	for i in COUNT:
+		var pos:=_flight[i].origin+travel+_velocities[i]*t
+		spray.multimesh.set_instance_transform(i,Transform3D(roll*_flight[i].basis,pos))
 
 # Convert from the rack's normalized mesh to authored metres. The collar is
 # a straight cylinder. Re-centre the pitched bowl, rib and bright edge
@@ -57,6 +149,7 @@ static func straighten(mesh:Mesh) -> ArrayMesh:
 	return result
 
 func release() -> void:
+	clear_soil()
 	if tool and tool.mesh==aligned:tool.mesh=source
 	super.release()
 

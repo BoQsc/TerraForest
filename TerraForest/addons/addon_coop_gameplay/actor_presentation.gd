@@ -47,6 +47,13 @@ func action(state:Dictionary,placing:bool=false)->void:
 	if row.generation!=state.get("generation",0):return
 	row.action=-maxi(1,_tick) if placing else maxi(1,_tick)
 	_publish(row,state.origin)
+
+# Only the already replicated swing tick is public. Spectators can match
+# the shovel contact to that cue without seeing a ticket or inventory slot.
+func shovel_action(principal:int)->int:
+	var row:Dictionary=_actors.get(principal,{})
+	return maxi(0,row.action) if row.get("item")==5 else 0
+
 func _refresh(row:Dictionary)->void:
 	var inventory:RefCounted=row.inventory.get_ref() if row.inventory!=null else null
 	if inventory==null:row.item=0;return

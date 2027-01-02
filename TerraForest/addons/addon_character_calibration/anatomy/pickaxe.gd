@@ -206,7 +206,8 @@ const DIG := Vector2(36,120)
 func begin(c:Node) -> void:
 	if not mounted:return
 	var marks:Vector2 = Vector2(motion.contact,motion.duration)*60.
-	if shovel:marks = DIG if haft.digging else THRUST
+	if shovel:
+		if not (full_body and presentation_clock):marks = DIG if haft.digging else THRUST
 	elif axe:marks = CHOP if haft and haft.chop else Vector2(44,94)
 	elif haft and haft.quick:marks = QUICK
 	motion.contact = marks.x/60.
