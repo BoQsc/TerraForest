@@ -334,6 +334,23 @@ func inspect() -> void:
 		var life:Dictionary=game.player_life.state.snapshot()
 		report.first_entry={"position":game.player.position,"shelter":life.get("spawn",Vector3.ZERO),"wakes":game.player_view.entry.wake_starts,
 			"driver":game.character_driver!=null,"pending":game.player_view.entry.wake_pending,"focused":game.app_focused}
+		if entry.site.DATA.start.has("belt"):
+			var belt:={}
+			var slots:Array=game.player_hud.inventory.snapshot().slots
+			for i in slots.size():
+				if slots[i].count>0:belt[(i+1)%10 if i<10 else i+1]=[slots[i].item,slots[i].count]
+			report.first_entry["belt"]=belt
+			if creating:
+				var wanted:={}
+				for stack:Array in entry.site.DATA.start.belt:wanted[stack[0]]=[stack[1],stack[2]]
+				check(belt==wanted,"actual starting belt without extra tools")
+		if request.has("expected_supply"):
+			var taken:Dictionary=request.expected_supply
+			var store:RefCounted=game.pickups.stores[int(taken.batch)]
+			var saved:Dictionary=game.player_hud.inventory.snapshot().slots[int(taken.slot)]
+			check(store.resolve_identity(int(taken.id))==0 and saved.item==int(taken.item) and saved.count==int(taken.count),
+					"collected supply stays in inventory without restocking on Continue")
+			report.collected_supply=taken
 		print("PLACES ENTRY ",report.first_entry)
 		if not check(not game.player_view.entry.pending and not game.player_view.entry.active and
 				not game.player_view.entry.wake_pending and report.first_entry.wakes==int(creating),
@@ -397,6 +414,11 @@ func inspect() -> void:
 		if entry.site.DATA.has("start") and report.has("first_entry"):
 			var feet:Array=entry.site.DATA.start.feet
 			var bedroom:Vector3=site_frame*Vector3(feet[0],feet[1],feet[2])
+			if not creating:
+				for alternate:Dictionary in entry.site.DATA.start.get("alternatives",[]):
+					var a:Array=alternate.feet
+					var prior:=site_frame*Vector3(a[0],a[1],a[2])
+					if prior.distance_to(report.first_entry.shelter)<.1:bedroom=prior
 			if entry.site.DATA.start.shelter and not check(bedroom.distance_to(report.first_entry.shelter)<.1,
 					"actual shelter matches rotated local feet"):return
 			if not creating and not check(bedroom.distance_to(report.first_entry.position)>1.,
@@ -456,6 +478,41 @@ func inspect() -> void:
 		if report.road_access:
 			await preload("approach_audit.gd").installed(self)
 			report.path_work={"candidates":grounds.path_checked,"hits":grounds.path_cleared,"us":grounds.path_usec}
+
+		var probe:Dictionary=Review.recipe(entry.site).get("collect",{})
+		if creating and not probe.is_empty() and tree.failures.is_empty():
+			await collect_supply(probe)
+
+# Runner-owned new world only. Move the real body into reach and use the
+# normal E interaction with its obstruction test. Save through ordinary shutdown.
+func collect_supply(probe:Dictionary)->void:
+	var pickup:Dictionary=entry.site.DATA.pickups[int(probe.index)]
+	var item:=int(pickup.item)
+	var batch:int=game.pickups.store_item(item)
+	var store:RefCounted=game.pickups.stores[batch]
+	var at:Array=pickup.at
+	var center:=site_frame*Vector3(at[0],at[1]+.17,at[2])
+	var nearby:Dictionary=store.query_sphere(game.pickups.to_local(center),.04,4,32)
+	if not check(nearby.ids.size()==1,"single authored supply after load"):return
+	var id:int=store.persistent_id(nearby.ids[0])
+	var a:Array=probe.feet
+	var feet:=site_frame*Vector3(a[0],a[1],a[2])
+	game.teleport(feet,feet.y+.04)
+	var until:=Time.get_ticks_msec()+30000
+	while (game.waiting_spawn or game.loading_active) and Time.get_ticks_msec()<until:await tree.process_frame
+	if not check(not game.waiting_spawn and not game.loading_active and
+			game.player.global_position.distance_to(feet)<.2,"ready at collection point"):return
+	var inv:RefCounted=game.player_hud.inventory
+	var result:Dictionary=game.pickups.collect_near(game.player.global_position+Vector3.UP*.5,inv,
+			game.pickups.reachable_from.bind(game.player))
+	if not check(result.ok and store.resolve_identity(id)==0,"ordinary E pickup "+str(result)):return
+	var slots:Array=inv.snapshot().slots
+	for i in slots.size():
+		if slots[i].item==item:
+			report.collected_supply={"item":item,"slot":i,"count":slots[i].count,"batch":batch,"id":id}
+			print("PLACES COLLECTED ",report.collected_supply)
+			return
+	check(false,"missing carried item after collection")
 
 # Read the published native tree owners after paging. This is diagnostic work
 # outside creation, movement and capture. The actual forest owns every trunk.

@@ -3,9 +3,36 @@ extends "res://tests/places_studio.gd"
 ## Private Place review, native movement and standard in-memory storage.
 ## At most six JPEGs in the protected runner's normal receipt lifecycle.
 const Draft=preload("res://addons/addon_places/next/bracken_house/author.gd")
+const Site=preload("res://addons/addon_places/next/bracken_house/site.gd")
 const Library=preload("res://addons/addon_places/library.gd")
 const Review=preload("res://addons/addon_places/tools/site_review.gd")
 var world:Node3D
+const Starts=preload("res://addons/world_runtime/introduction_spawn.gd")
+const Pickups=preload("res://addons/world_runtime/material_pickups.gd")
+class StudioGate extends RefCounted:
+	func get_place_position(marker:int)->Vector3:
+		return Vector3(0,0,Site.PROFILE[7]) if marker==Site.DATA.marker else Vector3.INF
+class Room extends Node3D:
+	var generated_region=preload("res://addons/world_runtime/generated_region.gd").new()
+var supplies:Pickups
+var belt:RefCounted
+
+func furnish_loft()->bool:
+	# The studio places the authored prefab at the origin with no rotation.
+	var room:=Room.new()
+	root.add_child(room)
+	room.generated_region.store=StudioGate.new()
+	supplies=Pickups.new()
+	room.add_child(supplies)
+	var storage:=preload("res://addons/world_runtime/world_persistence.gd").new()
+	belt=preload("res://addons/player_runtime/item_catalog.gd").create_inventory()
+	var lot:={"origin":Vector3i.ZERO,"rotation":0}
+	var plan:={"placed_sites":{Draft.ID:lot}}
+	var start:=Starts.resolve(Site.DATA.start.id,plan,[],Vector3.ZERO)
+	if not start.ok or not Starts.prepare_belt(belt,start.belt):return false
+	if not supplies.prepare(storage,belt) or not Starts.Places.publish_pickups(supplies,plan):return false
+	supplies.update_view(.12,start.position,true)
+	return supplies.render_status[5].get("rendered")==1
 
 func run()->void:
 	var args:=OS.get_cmdline_user_args()
@@ -126,7 +153,19 @@ func run()->void:
 			for id in doors.get_ids():
 				var door:PackedFloat32Array=doors.get_instance(id)
 				if door[7]>5:hinges.toggle(doors,id,AABB())
-			if "--entrance" in args:
+			if "--loft" in args:
+				if not furnish_loft():fail("Loft setup");return
+				var tool:Dictionary=Site.DATA.pickups[0]
+				var center:=Review.point(tool.at)+Vector3.UP*.17
+				var expected_pose:=supplies._wall_transform(5,center,tool)
+				var rendered:Transform3D=supplies.renderers[5].multimesh.get_instance_transform(0)
+				if not rendered.is_equal_approx(expected_pose):
+					fail("Unexpected native shovel pose "+str(rendered)+" expected "+str(expected_pose));return
+				print("PASS native batch uses the wall pose")
+				var shots:Array=Review.recipe(Site).views.filter(func(row):return row[0] in ["wake","shovel"])
+				if shots.size()!=2 or not await photos({"views":shots},models):return
+				if not await tour():return
+			elif "--entrance" in args:
 				if not await photos({"views":[
 					["approach",[10.1,2.85,22.2],[0,9.8,-2],53],
 					["entrance",[3.55,1.58,13.8],[.5,2.22,3.8],42],
@@ -153,6 +192,7 @@ func run()->void:
 				["attic",[1,15.55,-10.55],[0,15.5,-1],70]
 			]},models):return
 		else:
+			if not furnish_loft():fail("Loft setup");return
 			if not await tour():return
 	print("BRACKEN PASS peak_static=",Performance.get_monitor(Performance.MEMORY_STATIC_MAX))
 	quit(0)
@@ -181,17 +221,27 @@ func tour()->bool:
 	var motor:RefCounted=ClassDB.instantiate("NativePlayerMovement")
 	motor.set_step_radius(.34)
 	var stops:Array[Vector3]=[]
+	var loft:Array=Site.DATA.start.feet
+	var reach:Array=Review.recipe(Site).collect.feet
 	for p in [[2,6,-7.5],[-.47,6,-7.5],[-.47,6,-10.5],[-2,6,-10.5],
 			[-2,10,-4.15],[-.48,10,-4.15],[-.48,10,-10.5],[-2,10,-10.5],
-			[-2,14,-4.15],[.5,14,-3],[-2,14,-4.15],[-2,10,-10.5],
+			[-2,14,-4.15],[.5,14,-3],loft,reach,loft,[.5,14,-3],[-2,14,-4.15],[-2,10,-10.5],
 			[-.48,10,-10.5],[-.48,10,-4.15],[-2,10,-4.15],[-2,6,-10.5],
 			[-.48,6,-10.5],[-.48,6,-4.15],[-2,6,-4.15],[-2,2,-10.5],
 			[-.45,2,-10.5],[-.45,2,-4],[-1.56,2,-4],[-1.56,-2,-10.5],
 			[-2,-2,-11.3],[-1.56,-2,-10.5],[-1.56,2,-4],[.5,2,-4],
 			[.5,2,2],[.5,2,3.6],[.5,0,6.8]]:
 		stops.append(Vector3(p[0],p[1],p[2]))
-	var trip:Dictionary=await Review.walk(self,player,motor,Transform3D.IDENTITY,stops)
+	var visit:=func(goal:Vector3)->bool:
+		if not goal.is_equal_approx(Review.point(reach)):return true
+		var taken:=supplies.collect_near(player.global_position+Vector3.UP*.5,belt,supplies.reachable_from.bind(player))
+		supplies.update_view(.12,player.global_position,true)
+		return taken.ok and belt.snapshot().slots[0].item==5 and supplies.render_status[5].rendered==0
+	var trip:Dictionary=await Review.walk(self,player,motor,Transform3D.IDENTITY,stops,visit)
 	if not trip.ok:fail("Stop "+str(trip.route.size())+" "+trip.reason);return false
+	if belt.snapshot().slots[0].item!=5:fail("Missing shovel outside");return false
+	print("PASS carried the shovel from the loft through the front door")
+	print("PASS bedroom, loft start, shovel reach, cellar and porch exit")
 	print("WALK stops=",trip.route.size()," ticks=",trip.ticks," movement_us=",trip.motion_us)
 	# Exercise both sides of the actual stair beside the new stringers.
 	var path:Array[Vector3]=[Vector3(-.44,0,6.8),Vector3(-.44,2,3.35),Vector3(1.44,2,3.35),Vector3(1.44,0,6.8)]

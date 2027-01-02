@@ -60,6 +60,45 @@ Calls without a selection keep their historic recipe behaviour. The host
 makes the choice before publication. Continue, clients joining a host,
 admin travel and later respawns never reapply the creation form.
 
+### Several wake points and loose items
+
+Use the [Bracken starts](next/bracken_house/starts.json) to give one house
+several entries in the selector. The top-level marker owns the default.
+Each optional `alternatives` entry supplies its own stable ID, label,
+description, feet, look target and shelter flag. Keep earlier IDs as
+alternatives when changing the default. All options reserve the same lot.
+
+An optional `belt` replaces the initial inventory for the world creator at
+this Place. Each row gives the displayed key, item ID and quantity. Use
+keys 1–9 and 0, with 0 for the final slot. Keep items and keys unique.
+For example, `[[8,229,1],[9,214,1],[0,601,5]]` leaves the first seven
+slots empty. Validate the entire kit in a clone of the installed inventory
+schema before writing it. Omitting the list preserves the ordinary kit.
+Joining players retain the session's character rules.
+
+Use `pickups` in [world.json](next/bracken_house/world.json) for loose
+items shared by everyone. Supply a catalog `item` and local floor point
+`at` for each single. Keep a solid floor, two open cells above it and
+at most one pickup per cell. For the existing shovel (5), add `lean`
+in degrees (5–25) and a quarter turn `turn` (0–3). Place its centre
+12 cm inside the room. Turn 0 faces +Z, then −X, −Z and +X. Verify
+the surface fit, line of sight and E collection in the game. Other
+items use their normal ground model.
+
+Generation seeds the existing pickup store once. The gate and exact
+position recover the tool pose on either peer. The save owns removal.
+A later layout revision cannot restock a collected item. Preserve the
+authored coordinates of leaning tools in existing worlds. After moving
+a marker or removing its pose the saved item retains its location and
+uses the ordinary drop model. No further save provider is needed.
+
+For a collection check, add `"collect":{"index":0,"feet":[2.65,14,-11.15]}`
+to the Place's `review.json`. The zero-based index selects a pickup. The
+private creation check photographs it first, moves the player to the
+specified local point and attempts ordinary collection with reach and
+obstruction checks. Pass the creation receipt to `resume` to check the
+carried stack and removal in a fresh process.
+
 ## Check the available tools
 
 Run `py -3 -B addons/addon_places/tools/author.py --help` from TerraForest.

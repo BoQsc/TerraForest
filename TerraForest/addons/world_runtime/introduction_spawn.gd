@@ -48,6 +48,7 @@ static func choices(generator:int,profile:int)->Array[Dictionary]:
 		var start:Dictionary=row.site.DATA.get("start",{})
 		if not start.is_empty() and row.site.ENABLED and generator>=row.generator:
 			list.append(start)
+			for alternate:Dictionary in start.get("alternatives",[]):list.append(alternate)
 	list.append({"id":FRONTIER,"label":"Frontier House","description":"Wake upstairs in the original two-storey house near the trader.",
 		"reason":"" if profile==0 else "Choose Frontier expedition or another regional world with a civic district."})
 	list.append({"id":ROAD,"label":"City arrival" if profile in [1,2] else "Regional road",
@@ -76,10 +77,13 @@ static func resolve(id:String,prepared:Dictionary,sites:Array,road:Vector3)->Dic
 		return room
 	for row:Dictionary in Places.Index.ENTRIES:
 		var start:Dictionary=row.site.DATA.get("start",{})
-		if start.get("id","")!=id or not row.site.ENABLED:continue
+		var marker:=Places.start_marker(start,id)
+		if marker.is_empty() or not row.site.ENABLED:continue
 		var placement:Dictionary=prepared.get("placed_sites",{}).get(row.id,{})
 		if placement.is_empty():return {"ok":false,"reason":row.label+" could not be placed safely."}
-		return from_marker(placement,start)
+		var room:=from_marker(placement,marker)
+		if start.has("belt"):room["belt"]=start.belt
+		return room
 	return {"ok":false,"reason":"Unknown starting location"}
 
 static func from_marker(placement:Dictionary,start:Dictionary)->Dictionary:
@@ -87,3 +91,21 @@ static func from_marker(placement:Dictionary,start:Dictionary)->Dictionary:
 	for a:Array in [start.feet,start.look_at]:
 		route.append(point(placement,Vector3(a[0],a[1],a[2])))
 	return {"ok":true,"position":route[0],"exit":route,"indoor":true,"shelter":start.shelter}
+
+# Build the whole belt in an empty clone. Commit only to the initial
+# generation inventory. No path from Continue, death or a guest request.
+static func prepare_belt(inventory:RefCounted,rows:Array)->bool:
+	var draft:RefCounted=inventory.clone_schema()
+	if draft==null:return false
+	for row:Array in rows:
+		var slot:=(int(row[0])+9)%10
+		if not draft.grant(row[1],row[2],draft.get_revision()).ok:return false
+		var state:Dictionary=draft.snapshot()
+		var source:=-1
+		for i in state.slots.size():
+			if state.slots[i].item==row[1]:
+				source=i
+				break
+		if source<0 or int(state.slots[source].count)!=row[2]:return false
+		if slot!=source and (state.slots[slot].count!=0 or not draft.transfer(source,slot,row[2],state.revision).ok):return false
+	return inventory.restore_storage_snapshot(draft.capture_storage_snapshot())

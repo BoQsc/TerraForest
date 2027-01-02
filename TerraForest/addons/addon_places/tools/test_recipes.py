@@ -76,6 +76,38 @@ class TestPlaces(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 recipes.validate_start({**start, **bad}, row["key"], data)
 
+    def test_loft_alternatives_and_starting_stacks(self):
+        spec, row, folder = next(item for item in self.items if item[1]["key"] == "bracken_house")
+        data = (recipes.LIB / folder / "building.tres").read_bytes()
+        start = spec["start"]
+        self.assertEqual(start["id"], "bracken_house.loft")
+        self.assertTrue(start["default"])
+        self.assertEqual(start["feet"][1], 14)
+        self.assertEqual(start["belt"], [[8, 229, 1], [9, 214, 1], [0, 601, 5]])
+        old = start["alternatives"][0]
+        self.assertEqual(old["id"], "bracken_house.bedroom")
+        recipes.validate_start(dict(old, schema=1, license="CC0-1.0", default=True), row["key"], data)
+        for bad in (dict(id=start["id"]), dict(feet=[2, 14, -4]), dict(default=True),
+                    dict(belt=[]), dict(id="another.house")):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                recipes.validate_start(dict(start, alternatives=[dict(old, **bad)]), row["key"], data)
+        for belt in ([], [[0, 0, 2]], [[-1, 601, 1]], [[10, 601, 1]], [[8, 229, 1], [8, 601, 5]],
+                     [[0, 601, 1], [9, 601, 1]], [[0, 601, 0]], [[True, 214, 1]]):
+            with self.subTest(belt=belt), self.assertRaises(ValueError):
+                recipes.validate_start(dict(start, belt=belt), row["key"], data)
+
+    def test_single_pickups_and_wall_support(self):
+        spec, _, folder = next(item for item in self.items if item[1]["key"] == "bracken_house")
+        data = (recipes.LIB / folder / "building.tres").read_bytes()
+        shovel = spec["pickups"][0]
+        recipes.validate_pickups([shovel, dict(item=229, at=[0, 14, -10])], data, 8)
+        for bad in (dict(turn=1), dict(lean=35), dict(item=229), dict(at=[2, 14, -12.93]), dict(at=[0, 14, -12.88]),
+                    dict(at=[2, 14, -4]), dict(at=[2, 22, -5]), dict(at=[-2, 14, -7])):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                recipes.validate_pickups([dict(shovel, **bad)], data, 8)
+        with self.assertRaises(ValueError):
+            recipes.validate_pickups([shovel, shovel], data, 8)
+
     def test_surface(self):
         data = kiosk()
         recipe = author.draft(ID, "Kiosk", data, 7999)

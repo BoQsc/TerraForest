@@ -198,7 +198,7 @@ def validate_trees(land, terrain):
 def validate(identity, row, spec, folder, *, preview=None):
     fields(spec, ["schema", "license", "id", "revision", "marker", "label", "description",
                   "minimum_generator", "terrain"],
-           ["models", "materials", "no_shadow", "lights", "landscape", "paired_doors", "no_road"])
+           ["models", "materials", "no_shadow", "lights", "landscape", "paired_doors", "no_road", "pickups"])
     require(spec["id"] == identity and spec["license"] == "CC0-1.0" and integer(spec["schema"], 1, 1),
             "Wrong identity, license or schema")
     require(integer(spec["revision"], 1, 65535) and integer(spec["minimum_generator"], 29, 38)
@@ -207,6 +207,9 @@ def validate(identity, row, spec, folder, *, preview=None):
             and spec["label"].isascii() and spec["description"].isascii(), "Map text must be printable ASCII")
     require(row["reader"] in ("review", "prefab") and KEY.fullmatch(row["key"]), "Unsupported source")
     profile = terrain_profile(spec["terrain"])
+    if "pickups" in spec:
+        require(row["reader"] == "prefab", "Loose items require a prefab floor")
+        validate_pickups(spec["pickups"], (folder / "building.tres").read_bytes(), profile[7])
     if row["reader"] == "review":
         require("candidate" in row and "review" in row and "paving_from" in spec["terrain"].get("cover", {}),
                 "Reviewed compact sites require the design, contact recipe and covered roof")
@@ -268,13 +271,20 @@ def validate(identity, row, spec, folder, *, preview=None):
     if review.exists():
         details = json.loads(review.read_bytes())
         validate_review(details)
+        if "collect" in details:
+            pickup = details["collect"]
+            fields(pickup, ["index", "feet"])
+            require(integer(pickup["index"], 0, len(spec.get("pickups", []))-1),
+                    "Collection needs a Place pickup")
+            at = spec["pickups"][pickup["index"]]["at"]
+            require(.5 <= math.dist(at, vector(pickup["feet"], 3)) <= 2.25, "Invalid collection reach")
         if "damage" in details:
             require(details["damage"]["model"] in models, "Unknown prop for tool contact")
     return profile
 
 
 def validate_review(data):
-    fields(data, ["schema", "license", "seeds", "views", "approach", "interior", "return"], ["damage", "in_game", "observer"])
+    fields(data, ["schema", "license", "seeds", "views", "approach", "interior", "return"], ["damage", "in_game", "observer", "collect"])
     if "observer" in data:
         vector(data["observer"], 3)
     if "damage" in data:
@@ -451,8 +461,52 @@ def bindings(items):
     return ("\n".join(lines) + "\n]\n").encode()
 
 
+def validate_pickups(items, source, gate_z):
+    require(isinstance(items, list) and 1 <= len(items) <= 64, "Expected 1..64 Place pickups")
+    _, _, cells = prefab(source)
+    occupied = set()
+    for row in items:
+        fields(row, ["item", "at"], ["turn", "lean"])
+        require(integer(row["item"], 1, 2147483647), "Use a catalog item ID")
+        x, y, z = vector(row["at"], 3)
+        column = lambda h: (math.floor(x), int(y) + h, math.floor(z))
+        require(y == int(y) and column(-1) in cells and column(0) not in cells
+                and column(1) not in cells, "Pickup needs a floor and clear headroom")
+        require(column(0) not in occupied, "Overlapping Place pickups")
+        occupied.add(column(0))
+        if "lean" not in row:
+            require("turn" not in row, "Only leaning tools need a wall direction")
+            continue
+        require(row["item"] == 5 and integer(row["lean"], 5, 25) and integer(row.get("turn"), 0, 3),
+                "A leaning shovel needs 5..25 degrees and a quarter turn")
+        dx, dz = [(0, 1), (-1, 0), (0, -1), (1, 0)][row["turn"]]
+        require(math.isclose((x * dx + z * dz) % 1, .12, abs_tol=.0001), "Place tool 12 cm from wall")
+        wall = (math.floor(x - dx * .18), int(y), math.floor(z - dz * .18))
+        require(wall in cells and (wall[0], wall[1]+1, wall[2]) in cells, "Missing pickup wall")
+        require(math.hypot(x, z-gate_z) > .25, "Wall direction ambiguous at gate")
+
+
 def validate_start(start, key, source):
-    fields(start, ["schema", "license", "id", "label", "description", "feet", "look_at", "default", "shelter"])
+    fields(start, ["schema", "license", "id", "label", "description", "feet", "look_at", "default", "shelter"],
+           ["belt", "alternatives"])
+    if "belt" in start:
+        belt = start["belt"]
+        require(isinstance(belt, list) and 1 <= len(belt) <= 10, "Expected 1..10 starting stacks")
+        slots, items = set(), set()
+        for row in belt:
+            require(isinstance(row, list) and len(row) == 3 and integer(row[0], 0, 9)
+                    and integer(row[1], 1, 2147483647) and integer(row[2], 1, 1000000)
+                    and row[0] not in slots and row[1] not in items, "Invalid or duplicate starting stack")
+            slots.add(row[0])
+            items.add(row[1])
+    alternatives = start.get("alternatives", [])
+    require(isinstance(alternatives, list) and len(alternatives) <= 7, "At most seven additional starts")
+    seen = [start["id"]]
+    for marker in alternatives:
+        fields(marker, ["id", "label", "description", "feet", "look_at", "shelter"])
+        require(marker["id"] not in seen, "Duplicate starting location")
+        seen.append(marker["id"])
+        validate_start(dict(marker, schema=1, license="CC0-1.0", default=False), key, source)
     require(integer(start["schema"], 1, 1) and start["license"] == "CC0-1.0", "Invalid start schema")
     require(isinstance(start["id"], str) and re.fullmatch(re.escape(key)+r"\.[a-z][a-z0-9_]{0,39}", start["id"]),
             "Use place_key.marker for a stable starting location")

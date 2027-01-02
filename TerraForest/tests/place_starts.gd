@@ -76,16 +76,111 @@ func check_road_survey()->void:
 	wet[15]=1
 	check(Ground.driveway_edge(road,wet,free_lane,18.).has("reason"),"water still blocks access")
 
+class Gate extends RefCounted:
+	var position:Vector3
+	func get_place_position(marker:int)->Vector3:
+		return position if marker==House.DATA.marker else Vector3.INF
+
+func check_provisions()->void:
+	const Catalog=preload("res://addons/player_runtime/item_catalog.gd")
+	const Pickup=preload("res://addons/world_runtime/material_pickups.gd")
+	const Storage=preload("res://addons/world_runtime/world_persistence.gd")
+	var first:RefCounted=Catalog.create_inventory()
+	var other:RefCounted=Catalog.create_inventory()
+	check(Catalog.grant_starter_loadout(first,true),"original construction kit available")
+	var before:PackedByteArray=first.capture_storage_snapshot()
+	check(not Spawn.prepare_belt(first,[[8,229,1],[9,5,2]]) and first.capture_storage_snapshot()==before,"invalid kit leaves inventory untouched")
+	var t:=Time.get_ticks_usec()
+	var ok:=Spawn.prepare_belt(first,House.DATA.start.belt)
+	var us:=Time.get_ticks_usec()-t
+	var slots:Array=first.snapshot().slots
+	check(ok and slots[7].item==229 and slots[8].item==214 and slots[9].item==601 and slots[9].count==5 and
+			slots.filter(func(stack):return stack.count!=0).size()==3,"apple manual and coins on 8 9 0 only")
+	var host:=Pickup.new()
+	var guest:=Pickup.new()
+	root.add_child(host)
+	root.add_child(guest)
+	if not check(host.prepare(Storage.new(),first) and guest.prepare(Storage.new(),other),"ordinary pickup owners prepared"):
+		host.free();guest.free();return
+	var region:=Gate.new()
+	var lot:={"origin":Vector3i(100,20,100),"rotation":1}
+	var plan:={"placed_sites":{House.DATA.id:lot}}
+	var tools:Dictionary=Spawn.Places.wall_tools()
+	var center:=Spawn.point(lot,Vector3(2.65,14.17,-12.88))
+	region.position=Spawn.point(lot,Vector3(0,0,House.PROFILE[7]))
+	t=Time.get_ticks_usec()
+	var published:=Spawn.Places.publish_pickups(host,plan)
+	var publish_us:=Time.get_ticks_usec()-t
+	var store:RefCounted=host.stores[5]
+	var nearby:Dictionary=store.query_sphere(center,.05,4,32)
+	if not check(published and nearby.ids.size()==1,"one real shovel beside the window"):
+		host.free();guest.free();return
+	var identity:int=store.persistent_id(nearby.ids[0])
+	var unclaimed:PackedByteArray=store.capture_storage_snapshot()
+	check(host._restore(unclaimed,5) and store.resolve_identity(identity)>0,"uncollected shovel survives reload")
+	var pose:=Spawn.Places.wall_tool_pose(region,tools[5],center)
+	if not check(pose.get("turn")==1 and pose.get("lean")==16 and
+			Spawn.Places.wall_tool_pose(region,tools[5],center+Vector3.RIGHT*.01).is_empty(),"only exact wall position is tilted"):
+		host.free();guest.free();return
+	t=Time.get_ticks_usec()
+	var transform:=host._wall_transform(5,center,pose)
+	var fit_us:=Time.get_ticks_usec()-t
+	var view:Dictionary=host.renderers[5].refresh(center,64.,4096)
+	# Headless Godot keeps the selection but has no MultiMesh readback.
+	# bracken_house --views --loft checks the uploaded transform on Forward+.
+	check(view.get("rendered")==1 and view.ids[0]==store.resolve_identity(identity),"native renderer selects the authored shovel")
+	var foot:=INF
+	var rear:=INF
+	for surface in host.meshes[5].get_surface_count():
+		for v:Vector3 in host.meshes[5].surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+			var world:Vector3=transform*v
+			foot=minf(foot,world.y)
+			rear=minf(rear,114.-world.x)
+	check(absf(foot-34.)<.002 and absf(rear)<.002,"shovel rests on the floor and against the rotated wall")
+	var publisher:RefCounted=ClassDB.instantiate("NativePickupReplica")
+	var receiver:RefCounted=ClassDB.instantiate("NativePickupReplica")
+	var server:RefCounted=ClassDB.instantiate("NativeReplicationRegistry")
+	var client:RefCounted=ClassDB.instantiate("NativeReplicationRegistry")
+	var remote:RefCounted=guest.stores[5]
+	check(publisher.configure(true,Transform3D.IDENTITY) and publisher.bind_batch(5,store,host.stacks[5]) and
+			publisher.set_interest(PackedVector3Array([center])) and receiver.configure(false,Transform3D.IDENTITY) and
+			receiver.bind_batch(5,remote,guest.stacks[5]) and server.register_source(1,publisher) and client.register_source(1,receiver)
+			and server.set_interest(2,center,64) and server.refresh_sources(),"Place pickup replication prepared")
+	var packet:PackedByteArray=server.collect(2,1)
+	check(client.receive(1,packet,1) and server.acknowledge(2,1,client.receipt(1,packet)) and remote.resolve_identity(identity)>0 and
+			Spawn.Places.wall_tool_pose(region,tools[5],remote.get_position(remote.resolve_identity(identity)))==pose,
+			"late guest sees the same wall tool")
+	var accept:=func(_v:Vector3):return true
+	var reject:=func(_v:Vector3):return false
+	var eye:=center+Vector3(-1.6,1.4,0)
+	var contact:=center+host.visual_offset(5)
+	var end:=eye+(contact-eye)*1.1
+	check(not host.collect_aimed(eye,end,first,reject).ok and store.contains(store.resolve_identity(identity)),"blocked pickup stays in place")
+	var collected:Dictionary=host.collect_aimed(eye,end,first,accept)
+	check(collected.ok and first.snapshot().slots[0].item==5 and not host.collect_near(center,other,accept).ok,
+			"one collection grants the shovel in slot one")
+	check(server.refresh_sources() and client.receive(1,server.collect(2,1),2) and remote.resolve_identity(identity)==0,
+			"authoritative collection removes the guest projection")
+	var claimed:PackedByteArray=store.capture_storage_snapshot()
+	var saved:PackedByteArray=first.capture_storage_snapshot()
+	check(host._restore(claimed,5) and other.restore_storage_snapshot(saved) and other.snapshot().slots[0].item==5 and
+			store.resolve_identity(identity)==0,"reload retains the carried shovel without restocking")
+	print("PLACE_PROVISIONS belt_us=",us," seed_us=",publish_us," fit_us=",fit_us," saved_pickup_delta=",unclaimed.size()-claimed.size())
+	host.free()
+	guest.free()
+
 func run()->void:
 	if not "--temporary" in OS.get_cmdline_user_args():quit(1);return
 	check_road_survey()
 	check_woodland()
+	check_provisions()
 	var form:=Browser.new()
 	root.add_child(form)
 	form.name_field.text="StartReview_"+str(OS.get_process_id())
 	form.seed_field.value=1703
 	var initial:String=form.selected_start()
 	check(initial==(House.DATA.start.id if House.ENABLED else Spawn.ROAD),"default follows admission")
+	check(initial=="bracken_house.loft","new worlds default to the loft")
 	check(not Spawn.unavailable(Spawn.FRONTIER,38,2).is_empty(),"island rejects the original civic house")
 	check(not Spawn.unavailable("missing.start",38,2).is_empty(),"unknown start rejected")
 	var key:=form.selected_preview_key()
@@ -99,6 +194,10 @@ func run()->void:
 		form.launch_selected(true)
 		check(Recipe.from_arguments(form.submission).start_id==House.DATA.start.id,"default sent to generation")
 		check(not Spawn.resolve(House.DATA.start.id,{},[],Vector3.ZERO).ok,"absent house cannot silently become road")
+		choose(form,"bracken_house.bedroom")
+		form.launch_selected(true)
+		check(Recipe.from_arguments(form.submission).start_id=="bracken_house.bedroom" and
+				Spawn.Places.select_sites(38,0,"bracken_house.bedroom")==selected,"bedroom remains selectable in the same house")
 	choose(form,Spawn.ROAD)
 	check(not House.ENABLED or key!=form.selected_preview_key(),"preview invalidates on change")
 	var road:=Vector3(10,12,13)
@@ -124,7 +223,10 @@ func run()->void:
 	check(Spawn.legacy(Recipe.DEFAULTS)==Spawn.FRONTIER and Spawn.legacy(Recipe.INHABITED_ISLAND)==Spawn.ROAD,"legacy recipes retain starts")
 	for turn in 4:
 		var placement:={"origin":Vector3i(100,20,100),"rotation":turn}
-		var marker:=Spawn.from_marker(placement,House.DATA.start)
+		var marker:=Spawn.from_marker(placement,Spawn.Places.start_marker(House.DATA.start,"bracken_house.bedroom"))
+		var loft:=Spawn.from_marker(placement,House.DATA.start)
+		check(loft.position.distance_to(Spawn.point(placement,Vector3(.65,14,-6.25)))<.001 and
+				loft.exit[1].distance_to(Spawn.point(placement,Vector3(.65,14,-13)))<.001,"loft faces rear window "+str(turn))
 		check(marker.position.distance_to(Spawn.point(placement,House.asset().get_meta("wake_candidate")))<.001 and
 				marker.exit[1].distance_to(marker.position)>1.,"rotated bedroom and heading "+str(turn))
 		stage=Fixture.new()

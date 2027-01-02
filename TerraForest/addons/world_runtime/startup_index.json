@@ -1094,6 +1094,7 @@
   ],
   "res://addons/world_runtime/material_pickups.gd": [
     "res://addons/player_runtime/item_catalog.gd",
+    "res://addons/addon_places/runtime/registry.gd",
     "res://addons/player_runtime/item_models.gd",
     "res://addons/tf_content/asset_library.gd",
     "res://addons/player_runtime/art/drops/1.res",

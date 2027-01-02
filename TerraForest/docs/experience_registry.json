@@ -16,6 +16,7 @@
     "place_woodland": ["addons/world_ecosystem/world_ecosystem.gd", "addons/world_runtime/world_services.gd",
       "addons/addon_places/runtime/registry.gd", "addons/addon_places/next/bracken_house/*",
       "tests/harvest_state.gd", "tests/bracken_house.gd"],
+    "place_supplies": ["addons/world_runtime/startup_index.json", "addons/world_runtime/material_pickups.gd"],
     "place_starts": ["addons/addon_places/*/*/starts.json", "addons/addon_places/runtime/registry.gd",
       "addons/addon_places/next/bracken_house/*", "addons/addon_places/runtime/recipe.gd",
       "addons/addon_places/runtime/landscape.gd", "addons/addon_places/runtime/world_index.gd",
@@ -454,7 +455,18 @@
         "PASS incompatible choice refused explicitly",
         "PASS trader-independent civic room fits",
         "PASS original bedroom clear 3",
-        "PASS rotated bedroom and heading 3"
+        "PASS rotated bedroom and heading 3",
+        "PASS new worlds default to the loft",
+        "PASS loft faces rear window 3",
+        "PASS bedroom remains selectable in the same house",
+        "PASS apple manual and coins on 8 9 0 only",
+        "PASS uncollected shovel survives reload",
+        "PASS shovel rests on the floor and against the rotated wall",
+        "PASS late guest sees the same wall tool",
+        "PASS blocked pickup stays in place",
+        "PASS one collection grants the shovel in slot one",
+        "PASS authoritative collection removes the guest projection",
+        "PASS reload retains the carried shovel without restocking"
       ]
     },
     "projectile_surfaces": {
@@ -1162,6 +1174,12 @@
         "reason": "Verify the same road, roots and start on Continue. Check host and client harvest replay, terrain edits, full inventory and no admin or developer bypass.",
         "reference": "addons/addon_places/AUTHORING.md"
       }
+    },
+    "multiplayer.place_supplies": {
+      "priority": "P1",
+      "outcome": "The host seeds one persistent tool. A late guest sees its pose. A blocked or repeated pickup grants nothing. Collection removes the shared tool and a reload keeps it in the collector's inventory.",
+      "areas": ["place_starts", "place_supplies"],
+      "probes": ["place_starts"]
     },
     "player.place_starts": {
       "priority": "P0",

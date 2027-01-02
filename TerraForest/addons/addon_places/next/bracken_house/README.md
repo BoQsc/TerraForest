@@ -10,10 +10,17 @@ and registered objects. Save edits as a variant to keep the original intact.
 ## First entry
 
 In **Create world → World**, look under the seed for **Starting location**.
-Leave the default **Bracken House** selected and use **Generate & play**. The first morning
-starts on the second floor. Walk out onto the landing and down to the
-porch. The bedroom is the initial shelter. Continue and Last World use
-the saved player position.
+Choose **Generate & play** with **Bracken House - Loft** selected. Wake on
+the fourth floor facing the rear window. Walk to the shovel on its right
+and press **E** to collect it. The stairs are to the left as you face
+the window. Descend three flights to reach the porch.
+
+Choose **Bracken House - Bedroom** for the original second-floor start.
+Both start with empty hands, one apple on 8, the Field manual on 9 and
+five coins on 0. Either room sets the initial shelter. Only a new world
+receives the house supplies. Continue and Last World keep the saved pose,
+inventory and collected items. A guest shares the one world shovel and
+uses the existing multiplayer character inventory rules.
 
 For the previous upstairs start, choose **Frontier expedition** and then
 **Frontier House**. **Regional road** (or **City arrival** on a city layout)
@@ -34,16 +41,14 @@ beside the stairs connects the floors.
 | First | 2 m | Porch, hearth, kitchen table and rear door |
 | Second | 6 m | Bedroom, wake beside the bed, bathroom and landing |
 | Third | 10 m | Study and spare bedroom |
-| Fourth | 14 m | Loft beneath the pitched roof, crates and chest |
+| Fourth | 14 m | Default wake, shovel, crates and chest |
 
 The [first-day brief](CONCEPT.md) explains the intended mood and progression.
 The original workshop forest and sun are studio scenery. The
 [world recipe](world.json) defines the actual terrain pad, woodland and
-road approach. The [starting location](starts.json) places the player by
-the second-floor bed, facing the passage. [Encounters](encounters.json)
-deliberately leave the interior peaceful. The bedroom doubles as the
-initial shelter. Food provisioning, a guaranteed cellar weapon and the
-first fire remain separate gameplay work.
+road approach. The [starting locations](starts.json) share one belt.
+[Encounters](encounters.json) deliberately leave the interior peaceful.
+The guaranteed cellar weapon and first fire remain separate gameplay work.
 
 ## Woodland and the walk to the road
 

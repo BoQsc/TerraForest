@@ -12,7 +12,8 @@ error while the player can still change their choice.
 
 | Choice | Stable ID | Where it applies |
 | --- | --- | --- |
-| Bracken House | `bracken_house.bedroom` | Second floor of the four-storey timber home. First shelter beside the bed. |
+| Bracken House - Loft | `bracken_house.loft` | Default fourth-floor shelter, facing the rear window. |
+| Bracken House - Bedroom | `bracken_house.bedroom` | Original second-floor shelter beside the bed. |
 | Frontier House | `frontier.upstairs` | Original furnished C1 within 200 m of the trader. Choose Frontier expedition or another regional world with a civic district. |
 | Regional road / City arrival | `regional.road` | Original road start. The caption follows the selected layout. |
 
@@ -21,6 +22,23 @@ requires a civic district, so it remains visible but disabled on an island or
 in a metropolis. A newly incompatible choice blocks generation and gives
 a reason. The trader introduction remains independent. Older callers without
 a start ID keep the previous recipe rules.
+
+## Loft and first supplies
+
+Both rooms use the same building and starting inventory. The creator
+wakes empty-handed with one apple on 8, the Field manual on 9 and five
+coins on 0. Walk to the right of the rear loft window and press **E**.
+The single shovel goes into the first empty slot. The stairs are on
+your left when facing the trees. The independent Frontier and road
+starts keep their kits. A saved character keeps their own inventory.
+
+The creation job publishes one ordinary pickup before the first save.
+The floor point and wall direction come from the Place. Each peer
+identifies the saved position relative to the gate and fits the displayed
+blade and handle to the floor and wall. The compact item setting still
+works. The server owns collection. A later guest can collect the same
+unclaimed tool, but joining does not create another one. The authored kit
+is for the world creator. Multiplayer character creation is unchanged.
 
 ## Ownership and compatibility
 
@@ -222,3 +240,112 @@ Full specialist reviews for first entry and woodland remain open, including
 multiplayer on separate machines and permission boundaries. The shared
 publisher refreshed the existing 14 resources with the catalog. Only
 Bracken House requests the new woodland role.
+
+## Revision 3 checks
+
+The original selector passed 64 checks in `20270102T093803864569Z`.
+With the recipe temporarily disabled, `20270102T094546023134Z` failed
+the four saved woodland rotations. Its inventory and replica cases ran
+against a local fixture. Repeat them with the installed registration.
+
+The native house route in `20270102T095541391944Z` passed 35 stops
+including the loft start, collection point, cellar and porch exit. It used
+1,420 movement ticks, 181,787 µs of measured movement and 174,434,029
+bytes of peak static memory in the process. The restored structure was
+47,798 bytes with 2,171 cells and 493 attachments. The additional test
+stops contribute to this result. This run checked access only.
+
+The follow-up studio run `20270102T100320766703Z` used the installed
+recipe, inventory, pickup renderer and real character capsule in the
+restored prefab. Walking to the shovel, collecting it with the reach and
+obstruction check and exiting with the tool still on 1 passed. The same
+35 stops took 1,420 movement ticks and 167,963 µs of measured movement.
+This run also drew two views. The process peaked at 276,371,562 bytes
+of static memory. The two studio processes used different render modes.
+
+Installed island creation `20270102T101159587776Z` passed on seed 1703,
+generator 38. The browser chose the loft. A half-turn placed the player
+and shelter at (641.35, 64, 1176.25) and started one wake. The only stacks
+were 8, 9 and 0 as listed above. The rear window, three crates, shovel and
+belt are visible in `wake.jpg` and `shovel.jpg`. These are review cameras
+in normal gameplay with a private profile and the review HUD. The test
+moved the body to the collection point after the pictures. The ordinary
+nearby pickup transaction removed identity 1 from batch 5 and granted
+one shovel on key 1. The driveway was connected and 1,842 roots loaded.
+The complete process reported 137 save providers and peak static memory
+of 1,045,061,046 bytes. The runner flagged a RAM warning at 4.52 GiB
+during generation. This is a whole-world measurement.
+
+Fresh-process Continue `20270102T103612416105Z` restored the player at
+(639.35, 64.01778, 1181.15), near the empty wall, with the original loft
+shelter, zero wake events, shovel on 1, apple on 8, Field manual on 9
+and five coins on 0. The original pickup ID was absent. The road stayed
+connected. Peak static memory was 1,024,301,053 bytes. The runner flagged
+a RAM warning at 4.32 GiB. Both game checks passed on private desktops.
+Use the normal world browser for play. To repeat the review from TerraForest
+use the installed Places commands below. Each initial creation uses its own
+runner-managed profile. Reuse its successful stamp for the second command.
+
+```powershell
+$places = "addons/addon_places/tools/author.py"
+py -3 -B $places integrate place.next.bracken_house create --config installed --recipe island
+py -3 -B $places integrate place.next.bracken_house resume --config installed --recipe island --source STAMP
+py -3 -B tools/run_godot_check.py bracken_house --isolated-render --require "BRACKEN PASS" -- --views --loft
+```
+
+The first attempt at island creation waited for the player session and
+exited without launching. The harvest rerun `20270102T100314182080Z`
+and an initial isolated suite also reached the shared runtime wait limit.
+Those queue timeouts provide no gameplay evidence. The two-machine and
+impaired-network reviews remain open.
+
+`20270102T110753690272Z` passed the selector and collection checks but
+failed the GPU transform readback added to the headless test. The dummy
+renderer does not retain those transforms. The rendered studio now checks
+the actual MultiMesh pose. `20270102T111129807630Z` passed the readback
+and the physical collection and exit route. Headless checks retain native
+selection, support geometry, denied and duplicate collection, replication
+and persistence. `20270102T112414435532Z` passed all 86 assertions,
+including all four woodland rotations, the bedroom option and older starts.
+It measured 229 µs for the initial belt, 32 µs to seed the tool, 1,165 µs
+for its first mesh fit, 32 extra bytes in the pickup store and 304,332,778
+bytes of peak static memory in the test. The fit is cached per tool, lean
+angle and display size. A visible shovel can require a transform update
+at the pickup refresh rate. These are feature costs on a shared machine.
+No separate GPU timing or allocation comparison was made.
+
+Harvest `20270102T112355144627Z` and wake `20270102T112526883747Z`
+passed. The installed co-op checks `20270102T113120851655Z` through
+`20270102T113220550060Z` passed on the live inputs at that time. The
+isolated index suite `20270102T104745931245Z` through
+`20270102T105120535283Z` could not launch within the shared storage
+limit. Its temporary mount was released. The smaller follow-up read the
+normal checkout. Original-size attempt `20270102T110505276270Z` timed
+out waiting for a slot. Changes to other active inventory and co-op tests
+invalidated further comparisons against the earlier index. Recheck the
+merged inputs before committing or qualifying the whole suite.
+
+On the shared working tree the 16 affected automated probes all passed
+together at 13:37 local time. That includes the pickup size and drop
+retries `20270102T113401628915Z`, `20270102T113417356777Z`,
+`20270102T113450392295Z` and `20270102T113500378397Z`, and the two
+session presentations `20270102T113512941095Z` and
+`20270102T113627684071Z`. The specialist reviews for first entry and
+woodland are still open. Keep the scope of these receipts separate from
+the isolated commit check when other contributors change shared files.
+
+The focused staged check on base `8930bcf5` accepted asset presentation,
+original item sizes and harvest. It marked the other 13 receipts stale
+because separate player, inventory and multiplayer edits were present
+only in the shared checkout. The storage registry reported 839 MiB of
+headroom with other checks active and no verified report or scratch
+cleanup candidates. The old private runtime reserved 1,010 MiB. No
+existing player world was opened by this review.
+
+The Windows verification path in `3fe662be` shares complete unchanged
+asset folders and checks each input before and after the probes. Its
+own eight gameplay probes passed with a 236 MiB scratch reservation.
+From the Git root use `py -3 -B TerraForest/tools/check_experience.py
+--run --staged --isolated-index` for the focused candidate when other
+edits are in progress. Repeat `--staged` on the exact commit inputs.
+Gameplay uses the normal world browser and needs no verification flags.

@@ -700,6 +700,8 @@ def launch(args, spec, home, prior, *, replay_conditions=None):
             data["edit_prediction"] = args.expect_edit
         if mode == "damage" and "removed" in data:
             raise ValueError("The reviewed prop was already removed from this private slot")
+        if "collected_supply" in last:
+            data["expected_supply"] = last["collected_supply"]
         if "opened" in last:
             data["expected_open"] = {key: pos["pose"] for key, pos in last["opened"].items()}
         if "library_at_exit" in last:

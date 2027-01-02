@@ -1,11 +1,22 @@
 {
   "schema": 1,
   "license": "CC0-1.0",
-  "id": "bracken_house.bedroom",
-  "label": "Bracken House",
-  "description": "Wake upstairs in a four-storey timber home. Follow the porch path through the woods.",
+  "id": "bracken_house.loft",
+  "label": "Bracken House - Loft",
+  "description": "Wake on the fourth floor facing the trees. Look for a shovel beside the window before heading downstairs.",
   "default": true,
-  "feet": [3.55, 6, -7.65],
-  "look_at": [2, 6, -7.5],
-  "shelter": true
+  "feet": [0.65, 14, -6.25],
+  "look_at": [0.65, 14, -13],
+  "shelter": true,
+  "belt": [[8, 229, 1], [9, 214, 1], [0, 601, 5]],
+  "alternatives": [
+    {
+      "id": "bracken_house.bedroom",
+      "label": "Bracken House - Bedroom",
+      "description": "Wake in the bedroom on the second floor. Climb two flights to search the loft.",
+      "feet": [3.55, 6, -7.65],
+      "look_at": [2, 6, -7.5],
+      "shelter": true
+    }
+  ]
 }

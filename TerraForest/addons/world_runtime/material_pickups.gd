@@ -26,6 +26,9 @@ var _aimed_batch:=0
 var _aimed_carried:=0
 var _shared_selection:=PackedInt64Array()
 var _shared_mesh:ArrayMesh
+const Places=preload("res://addons/addon_places/runtime/registry.gd")
+var _wall_tools:Dictionary={}
+var _wall_fits:Dictionary={}
 var _profiles:Dictionary={}
 var _mask_items:Array=[]
 var _target_profiles:Dictionary={}
@@ -286,6 +289,7 @@ func prepare(persistence: RefCounted, inventory_schema:RefCounted=null,presentat
 	physics=next_physics
 	stores=next_stores;stacks=next_stacks;renderers=next_renderers
 	meshes=next_meshes;_presentation=presentation
+	if presentation:_wall_tools=Places.wall_tools()
 	for renderer:Node in renderers.values():add_child(renderer)
 	Assets.preferences.changed.connect(_appearance_changed)
 	_apply_size_layout(false)
@@ -321,6 +325,36 @@ func spawn(item: int, point: Vector3) -> int:
 	return stores[item].persistent_id(handle)
 
 const Assets=preload("res://addons/tf_content/asset_library.gd")
+# Project a static single from the same authoritative pickup. The existing
+# native query sphere encloses the whole tool in either size preference.
+# The drop mesh is centred, blade up, with the working edge along -X.
+func _wall_transform(item:int,position:Vector3,pose:Dictionary)->Transform3D:
+	var key:=Vector3i(item,pose.lean,int(full_size_enabled))
+	if not _wall_fits.has(key):
+		var lean:=Basis(Vector3.RIGHT,-deg_to_rad(pose.lean))
+		var upright:=Basis(Vector3.UP,-PI/2)*Basis(Vector3.BACK,PI)
+		var orientation:Basis=(lean*upright).scaled(Vector3.ONE*size_layouts[item].scale)
+		var low:=INF
+		var back:=INF
+		var mesh:Mesh=meshes[item]
+		# Use the actual edge and grip once per size instead of an empty AABB corner.
+		for surface in mesh.get_surface_count():
+			for vertex:Vector3 in mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+				var v:=orientation*vertex
+				low=minf(low,v.y)
+				back=minf(back,v.z)
+		_wall_fits[key]=Transform3D(orientation,Vector3(0,-low-.17,-back-.12))
+	var facing:=Basis(Vector3.UP,-pose.turn*PI*.5)
+	return Transform3D(facing,position)*_wall_fits[key]
+
+func _project_tools(item:int,ids:PackedInt64Array,region:RefCounted)->void:
+	var batch:MultiMesh=renderers[item].multimesh
+	for i in ids.size():
+		var handle:=ids[i]
+		var at:Vector3=stores[item].get_position(handle)
+		var pose:=Places.wall_tool_pose(region,_wall_tools[item],to_global(at))
+		if not pose.is_empty():batch.set_instance_transform(i,_wall_transform(item,at,pose))
+
 func update_view(delta: float, focus: Vector3, enabled: bool) -> void:
 	if not _presentation:return
 	visible = enabled
@@ -330,6 +364,11 @@ func update_view(delta: float, focus: Vector3, enabled: bool) -> void:
 	_elapsed = 0; _dirty = false
 	for item: int in stores:
 		render_status[item] = renderers[item].refresh(to_local(focus), 64.0, 4096)
+	for item:int in _wall_tools:
+		if render_status[item].get("rendered",0)==0:continue
+		var world:=get_parent()
+		if world!=null and "generated_region" in world and world.generated_region!=null:
+			_project_tools(item,render_status[item].ids,world.generated_region.store)
 	var ids:PackedInt64Array=render_status[GENERIC_ITEM].get("ids",PackedInt64Array())
 	if ids!=_shared_selection:
 		_shared_selection=ids

@@ -2,7 +2,10 @@
   "schema": 1,
   "license": "CC0-1.0",
   "id": "place.next.bracken_house",
-  "revision": 2,
+  "revision": 3,
+  "pickups": [
+    {"item": 5, "at": [2.65, 14, -12.88], "lean": 16, "turn": 0}
+  ],
   "marker": 7202,
   "label": "Bracken House",
   "description": "A tall timber home among the pines. The path from the porch leads back to the main road.",

@@ -345,6 +345,8 @@ func run()->void:
   if not exploration.get("ok",false):print("EXPLORATION_PUBLICATION_FAILED ",exploration);game.free();quit(1);return
   FileAccess.open(output_dir.path_join("exploration.json"),FileAccess.WRITE).store_string(JSON.stringify(exploration))
  if prepared.has("placed_sites"):
+  if not qualification and not preload("res://addons/addon_places/runtime/registry.gd").publish_pickups(game.pickups,prepared):
+   print("PLACE_PICKUPS_FAILED");game.free();quit(1);return
   var encounters:Dictionary=preload("res://addons/addon_places/runtime/registry.gd").publish_encounters(game.zombies.population.store,prepared,seed_value)
   if not encounters.ok:print("PLACE_ENCOUNTERS_FAILED ",encounters);game.free();quit(1);return
   if encounters.added>0:game.terrain.changed_since_save=true;game.zombies.population.reset_stream()
@@ -567,6 +569,8 @@ func run()->void:
    if not preload("res://addons/world_runtime/introduction_spawn.gd").clear(game,introduction_spawn):print("INTRODUCTION_ROOM_COLLISION_REJECTED");game.free();quit(1);return
    var direction:Vector3=introduction_room.exit[1]-introduction_spawn
    game.yaw=atan2(-direction.x,-direction.z);game.pitch=0.;game.player.rotation.y=game.yaw;game.camera.rotation.x=0.
+   if introduction_room.has("belt") and not preload("res://addons/world_runtime/introduction_spawn.gd").prepare_belt(game.player_hud.inventory,introduction_room.belt):
+    print("INTRODUCTION_LOADOUT_REJECTED");game.free();quit(1);return
    game.player_view.entry.wake_pending=true
    if introduction_room.get("shelter",true) and not game.player_life.set_spawn(introduction_spawn,game.yaw):game.free();quit(1);return
   if not qualification and not game.capture_generation_pose():print("GENERATION_POSE_REJECTED");game.free();quit(1);return

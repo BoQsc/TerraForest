@@ -6,13 +6,19 @@ const Index=preload("world_index.gd")
 const ENABLED=Index.ENABLED
 const NO_FIT="No surveyed site meets clearance and grading budgets"
 
+static func start_marker(start:Dictionary,id:String)->Dictionary:
+	if start.get("id","")==id and not id.is_empty():return start
+	for alternate:Dictionary in start.get("alternatives",[]):
+		if alternate.id==id:return alternate
+	return {}
+
 static func select_sites(generator:int,review_marker:int=0,start_id:String="") -> Array:
 	var entries:=[]
 	for row:Dictionary in Index.ENTRIES:
 		if generator<row.generator:continue
 		if row.site.DATA.has("start"):
 			# Starting places reserve their lot first, only when requested.
-			if row.marker==review_marker or (row.site.ENABLED and row.site.DATA.start.id==start_id):
+			if row.marker==review_marker or (row.site.ENABLED and not start_marker(row.site.DATA.start,start_id).is_empty()):
 				entries.push_front(row)
 		elif row.site.ENABLED or row.marker==review_marker:entries.append(row)
 	return entries
@@ -121,6 +127,49 @@ static func publish_encounters(store:RefCounted,plan:Dictionary,seed_value:int)-
 			result.awake+=1
 		else:result.sleeping+=1
 	return result
+
+# Only the creation task publishes supplies. The ordinary pickup store owns
+# the saved identity, guest projection and collection, including empty saves.
+static func publish_pickups(pickups:Node3D,plan:Dictionary,entries:Array=Index.ENTRIES)->bool:
+	var placed:Dictionary=plan.get("placed_sites",{})
+	for row:Dictionary in entries:
+		if not row.site.ENABLED or not row.site.DATA.has("pickups") or not placed.has(row.id):continue
+		var lot:Dictionary=placed[row.id]
+		var turn:=Basis(Vector3.UP,-lot.rotation*PI*.5)
+		var pivot:=Vector3(.5,0,.5)
+		for item:Dictionary in row.site.DATA.pickups:
+			var at:Array=item.at
+			var center:=Vector3(at[0],at[1]+.17,at[2])
+			var point:=Vector3(lot.origin)+pivot+turn*(center-pivot)
+			if pickups.spawn(item.item,pickups.to_local(point))<=0:return false
+	return true
+
+# Native entities store a position, not a pose. Project authored single
+# tools using the saved gate and one of the four possible room rotations.
+# Guests receive a full stack even for a single tool. Use exact coordinates
+# on both peers. Nearby thrown items keep their normal presentation.
+static func wall_tools(entries:Array=Index.ENTRIES)->Dictionary:
+	var tools:={}
+	for row:Dictionary in entries:
+		if not row.site.ENABLED:continue
+		for item:Dictionary in row.site.DATA.get("pickups",[]):
+			if not item.has("lean"):continue
+			var a:Array=item.at
+			var offset:=Vector3(a[0],a[1]+.17,a[2]-row.site.PROFILE[7])
+			if not tools.has(item.item):tools[item.item]=[]
+			tools[item.item].append({"marker":row.marker,"offset":offset,"turn":item.turn,"lean":item.lean})
+	return tools
+
+static func wall_tool_pose(region:RefCounted,tools:Array,point:Vector3)->Dictionary:
+	if region==null:return {}
+	for tool:Dictionary in tools:
+		var gate:Vector3=region.get_place_position(tool.marker)
+		if not gate.is_finite():continue
+		for turn in 4:
+			var predicted:Vector3=gate+Basis(Vector3.UP,-turn*PI*.5)*tool.offset
+			if predicted.distance_squared_to(point)<.00000025:
+				return {"turn":(turn+int(tool.turn))%4,"lean":tool.lean}
+	return {}
 
 # Transform authored woodland circles once, during generation only. The native
 # ecosystem keeps its ordinary candidate grid, masks, harvest IDs and save data.
