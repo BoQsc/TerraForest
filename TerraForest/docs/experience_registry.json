@@ -648,6 +648,10 @@
       "marker": "BACKPACK_STORAGE checks=",
       "expect": [
         "PASS legacy container with high slot reopens",
+        "PASS storage includes a separate interactive ten-slot belt",
+        "PASS Shift-click takes a full stack into the backpack without changing the belt",
+        "PASS right-click splits the odd stack onto the chosen belt slot",
+        "PASS backpack split keeps the larger half at the source",
         "PASS rejected hidden-cell drop preserves both stores"
       ]
     },
@@ -672,6 +676,8 @@
       "marker": "COOP_CONTAINERS assertions=",
       "expect": [
         "PASS stale competing viewer is rejected without duplicating inventory",
+        "PASS guest quick take targets the backpack and duplicate delivery cannot credit it twice",
+        "PASS guest moves half to the belt only while the host permits access",
         "PASS expired viewer lease closes through the same bounded capability lifecycle"
       ]
     },
@@ -874,6 +880,10 @@
       "marker": "DROP_KEY_STANDARD checks=",
       "expect": [
         "PASS gameplay G drops exactly one held coin after equipping it",
+        "PASS Survivor holds a visible burning torch with one active light",
+        "PASS the animated flame fits entirely in the first-person view after drawing",
+        "PASS switching away extinguishes the held torch",
+        "PASS container, backpack and belt fit the gameplay view together",
         "PASS E restores the selected rifle exactly once without scrolling",
         "PASS recollected rifle is visible in first person",
         "PASS recovered pickaxe returns to the selected slot",

@@ -246,8 +246,8 @@ func _ready() -> void:
 	var title:=Label.new();title.text="BACKPACK";title.add_theme_font_size_override("font_size",28);var title_row:=HBoxContainer.new();title.size_flags_horizontal=Control.SIZE_EXPAND_FILL;title_row.add_child(title);column.add_child(title_row)
 	var close_button:=Button.new();close_button.name="InventoryClose";close_button.text="×";close_button.custom_minimum_size=Vector2(42,42);close_button.focus_mode=Control.FOCUS_NONE
 	close_button.tooltip_text="Close inventory · Tab / Esc";close_button.add_theme_font_size_override("font_size",26);close_button.pressed.connect(func():set_open(false))
-	var detail:=Label.new();detail.text="Backpack: 22 slots. Toolbelt: 10 separate slots below."
-	if gameplay_construction: detail.text="Backpack and toolbelt are separate. Drag to move; Shift-drag to split."
+	var detail:=Label.new()
+	detail.text="Drag to move. Right-click a stack, then click a slot to place half."
 	column.add_child(detail)
 	var grid:=GridContainer.new();grid.columns=8;grid.add_theme_constant_override("h_separation",8);grid.add_theme_constant_override("v_separation",8);column.add_child(grid)
 	for i in range(10,32):
@@ -300,7 +300,7 @@ func _ready() -> void:
 		button.pressed.connect(craft_recipe.bind(i));recipes.add_child(button);recipe_buttons.append(button)
 	crafting_message=Label.new();crafting_message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;crafting_message.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	crafting_message.text="Recipes use materials in your inventory. Mining adds resources directly.";recipes.add_child(crafting_message)
-	message.text="Drag to move. Release outside panels and belt to drop. Shift-drag: half stack."
+	message.text="Drag outside to drop. Right-click or Shift-drag to split a stack."
 	message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;message.custom_minimum_size.y=42
 	column.add_child(message)
 	_inventory_bar = bar
@@ -896,6 +896,7 @@ func pointer_over_toolbelt()->bool:
 
 func set_open(value: bool) -> void:
 	if not enabled or inventory==null or inventory_open==value: return
+	if not value and get_viewport().gui_is_dragging():get_viewport().gui_cancel_drag()
 	inventory_open=value
 	if not value:item_context.hide();context_item={}
 	if value:
@@ -918,6 +919,10 @@ func _input(event: InputEvent) -> void:
 	if not enabled: return
 	if event is InputEventKey and not event.echo and event.physical_keycode not in [KEY_ESCAPE,KEY_TAB] and TextInputFocus.owns(get_viewport()):return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if inventory_open and event.physical_keycode==KEY_ESCAPE and get_viewport().gui_is_dragging():
+			get_viewport().gui_cancel_drag()
+			get_viewport().set_input_as_handled()
+			return
 		if event.physical_keycode==KEY_ESCAPE and item_context.visible:
 			item_context.hide();get_viewport().set_input_as_handled();return
 		# OS window switching must never open (or close) the inventory.
@@ -931,13 +936,13 @@ func _unhandled_key_input(_event: InputEvent) -> void:
 	# Let quantity entry and dropdown navigation receive GUI keyboard events.
 	if inventory_open: get_viewport().set_input_as_handled()
 
-func drag_data(_side: String,slot: int) -> Dictionary:
+func drag_data(_side: String,slot: int,whole:=false) -> Dictionary:
 	if inventory==null or not inventory_open or (developer_belt and slot<10):return {}
 	var current:Dictionary=inventory.snapshot()
 	var row: Dictionary=current.slots[slot]
 	if row.count==0:return {}
 	selected_slot=-1
-	return {"owner":get_instance_id(),"side":"player","equipment_revision":equipment.snapshot(1).store_revision,"slot":slot,"count":maxi(1,int(row.count)/2) if Input.is_key_pressed(KEY_SHIFT) else row.count,"revision":current.revision}
+	return {"owner":get_instance_id(),"side":"player","equipment_revision":equipment.snapshot(1).store_revision,"slot":slot,"count":maxi(1,int(row.count)/2) if not whole and Input.is_key_pressed(KEY_SHIFT) else row.count,"revision":current.revision}
 
 func raise_drag_layer()->void:
 	if drag_layer_raised:return

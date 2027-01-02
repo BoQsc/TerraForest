@@ -47,6 +47,15 @@ Required behavior, 2026-11-04:
   field and Ctrl/Alt/Meta+G must not invoke dropping.
 - Dragging outside inventory panels/belt drops the whole stack; Shift-drag drops
   half. Worn clothing can first be moved into carried storage through Character.
+- Right-click a stack of two or more to pick up half, rounded down, then
+  left-click a destination. The source keeps any odd item. Escape cancels
+  the split. Clicking outside a slot with this half never drops it into the
+  world. Double-click a consumable to use one. Ctrl + right-click opens Use.
+- While inspecting storage, Shift-click takes a whole stack into a compatible
+  backpack stack or an empty backpack cell. If neither fits, leave it in
+  storage. Shift-click a backpack or belt stack to store it. The separate
+  toolbelt accepts deliberate drops. Keep all transfers on the same
+  revision-checked inventory and container owners in solo and shared play.
 
 **ESC → Player → Original-size dropped items** is optional and enabled by
 default. Tools with `authored_scale` / `authored_size` mesh metadata use their

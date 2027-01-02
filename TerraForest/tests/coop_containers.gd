@@ -140,4 +140,15 @@ func lease_proof()->void:
 	check(lease._views.is_empty() and profile.sent.size()==6 and profile.sent[4].fields[0]=="container.closed" and profile.sent[5].fields[0]=="container.closed","losing authoritative reach revokes both viewing capabilities without sending more contents")
 	lease.reachable=true;lease.open_container(1,"fixture.chest",7,a.snapshot().revision);lease._views[1]["until"]=0;lease.advance()
 	check(lease._views.is_empty() and profile.sent[-1].fields[0]=="container.closed","expired viewer lease closes through the same bounded capability lifecycle")
+	check(lease.open_container(2,"fixture.chest",7,b.get_revision()).ok,"guest reopens the remaining shared stack")
+	var rev:int=b.get_revision()
+	revision=store.snapshot(7).store_revision
+	check(lease.drag_container(2,true,false,0,10,3,rev,revision).ok and not lease.drag_container(2,true,false,0,10,3,rev,revision).ok
+		and b.snapshot().slots[10].count==3 and b.snapshot().slots[0].count==10,"guest quick take targets the backpack and duplicate delivery cannot credit it twice")
+	before=b.capture_storage_snapshot()
+	lease.reachable=false
+	check(not lease.drag_container(2,false,false,10,1,1,b.get_revision(),store.snapshot(7).store_revision).ok and b.capture_storage_snapshot()==before,"out-of-reach split has no side effects")
+	lease.reachable=true
+	check(lease.open_container(2,"fixture.chest",7,b.get_revision()).ok and lease.drag_container(2,false,false,10,1,1,b.get_revision(),store.snapshot(7).store_revision).ok
+		and b.snapshot().slots[1].count==1 and b.snapshot().slots[10].count==2,"guest moves half to the belt only while the host permits access")
 	lease.clear();profile.end();collection.free()

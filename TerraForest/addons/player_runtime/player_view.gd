@@ -197,12 +197,36 @@ func _end_sample()->void:
 	_sample=null
 
 var _carrying_world_weapon:=false
+var _torch:Node3D
+var _torch_socket:Node3D
+
+func _return_torch()->void:
+	if not is_instance_valid(_torch):return
+	_torch.set_burning(false)
+	_torch.reparent(_torch_socket,false)
+	_torch.transform=Transform3D.IDENTITY
+	_torch=null
+	_torch_socket=null
+
+func _light_torch(scene:Node3D)->void:
+	# Keep the existing light, animated flame and sound source together.
+	# The local and predicted hands use a pickup mesh with a different origin.
+	if not _torch:
+		_torch=game.tool_view.human.torch_effects
+		_torch_socket=_torch.get_parent()
+		_torch.reparent(scene.held_visual,false)
+	var bounds:AABB=scene.held_visual.mesh.get_aabb()
+	var crown:=bounds.get_center()
+	crown.y=bounds.end.y
+	_torch.position=crown-Vector3.UP*.36
+	_torch.set_burning(true)
 
 func _world_weapon(scene:Node3D,item:int)->bool:
 	return item in [8,9] and scene!=null and scene.survivor and scene.third and game.combat.weapon_addon!=null \
 		and game.combat.weapon_addon.enabled and item in game.combat.weapon_addon.ASSETS
 
 func _carry(item:int)->void:
+	if _torch and item!=6:_torch.set_burning(false)
 	var scene:Node3D=game.character_driver
 	var world:=_world_weapon(scene,item)
 	if game.combat.weapon_addon:
@@ -218,6 +242,7 @@ func _carry(item:int)->void:
 		if scene and scene.firearm and scene.firearm.current:scene.firearm.release_visual()
 	if scene==null or not scene.has_method("hold_item"):return
 	Supplies.carry(scene,game.tool_view.presenter,item,game.pickups.item_catalog,game.pickups,game.tool_view.water_fraction())
+	if item==6 and scene.held_item==6:_light_torch(scene)
 
 func _enter_character(scene:Node3D)->void:
 	_saved_overview=overview
@@ -300,6 +325,7 @@ func show_prediction(delta:float,show_player:bool)->bool:
 
 func end_prediction()->void:
 	if not network_character:return
+	_return_torch()
 	var scene:=network_character
 	network_character=null
 	enabled=_original_third
@@ -315,6 +341,7 @@ func end_prediction()->void:
 	update()
 
 func _leave_character(keep_view:=false)->void:
+	_return_torch()
 	_end_sample()
 	_warm_tools.clear()
 	if game.combat.weapon_addon:game.combat.weapon_addon.leave_character()

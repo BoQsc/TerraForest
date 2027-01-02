@@ -1,5 +1,6 @@
 {
   "archived_on": "2026-10-26",
+  "updated_on": "2027-01-02",
   "images": [
     {
       "file": "corpse-backpack-only.png",
@@ -11,6 +12,61 @@
       "context": "Real chest/corpse storage UI; corpse identity picker is a fixture. Different run from historical before image.",
       "modified_pixels": false,
       "sha256": "12540197969da13f9a1d8f47966bdc96cf2f9d50b2169ebfdf55d96f14b85d3f"
+    },
+    {
+      "file": "storage-before.jpg",
+      "source": "reports/checks/20270102T110633532609Z/storage.jpg",
+      "source_run": "reports/checks/20270102T110633532609Z",
+      "world": "temporary seed-1703 world",
+      "seed": 1703,
+      "role": "Before. Backpack and container without a separate interactive belt.",
+      "context": "Isolated 1920 × 1080 gameplay view from tests/drop_key_standard.gd. Survivor above a temporary support. The storage screen uses a seeded native store and a fixture picker.",
+      "modified_pixels": false,
+      "sha256": "43fa2f66b7db235ba231055e421d7871efaa44ece4fe18fedea0b48c3e8e386f"
+    },
+    {
+      "file": "torch-before.jpg",
+      "source": "reports/checks/20270102T110633532609Z/torch.jpg",
+      "source_run": "reports/checks/20270102T110633532609Z",
+      "world": "temporary seed-1703 world",
+      "seed": 1703,
+      "role": "Before. Survivor holds the unlit mesh.",
+      "context": "Isolated 1920 × 1080 gameplay view from tests/drop_key_standard.gd. Survivor above a temporary support. The storage screen uses a seeded native store and a fixture picker.",
+      "modified_pixels": false,
+      "sha256": "d09287c02ea63b5d0d9e20c46ed59f08c91396cc223b6aca094c1a6a117ad4e2"
+    },
+    {
+      "file": "torch-clipped.jpg",
+      "source": "reports/checks/20270102T112143347152Z/torch.jpg",
+      "source_run": "reports/checks/20270102T112143347152Z",
+      "world": "temporary seed-1703 world",
+      "seed": 1703,
+      "role": "Rejected. The restored flame rises past the top of the frame.",
+      "context": "Isolated 1920 × 1080 gameplay view from tests/drop_key_standard.gd. Survivor above a temporary support. The storage screen uses a seeded native store and a fixture picker.",
+      "modified_pixels": false,
+      "sha256": "12b734207635398f55ada7ed88869735d8618678d0e2ae5ce0f6b3b5adc2369d"
+    },
+    {
+      "file": "storage-after.jpg",
+      "source": "reports/checks/20270102T113804332415Z/storage.jpg",
+      "source_run": "reports/checks/20270102T113804332415Z",
+      "world": "temporary seed-1703 world",
+      "seed": 1703,
+      "role": "Source correction. Inventory, status, and interactive belt together.",
+      "context": "Isolated 1920 × 1080 gameplay view from tests/drop_key_standard.gd. Survivor above a temporary support. The storage screen uses a seeded native store and a fixture picker.",
+      "modified_pixels": false,
+      "sha256": "0b3be31d476c8256054534c3fb92ded063a660b14491fb859da69851b55901d4"
+    },
+    {
+      "file": "torch-after.jpg",
+      "source": "reports/checks/20270102T113804332415Z/torch.jpg",
+      "source_run": "reports/checks/20270102T113804332415Z",
+      "world": "temporary seed-1703 world",
+      "seed": 1703,
+      "role": "Source correction. Animated flame at the crown in first person.",
+      "context": "Isolated 1920 × 1080 gameplay view from tests/drop_key_standard.gd. Survivor above a temporary support. The storage screen uses a seeded native store and a fixture picker.",
+      "modified_pixels": false,
+      "sha256": "e2bc7fb813b351f6d9726ff2eea58ad5b5d2b1a53d24e51e55d0f9d5d88cb4d5"
     }
   ]
 }

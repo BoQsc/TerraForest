@@ -6518,6 +6518,15 @@ close with complete companion deployment/successful launch of both entries, and
 confirmed Last World reopen. The installed editor route is the
 verified source-checkout path. See [installer instructions](../steam/README.md).
 
+## Inspecting storage with a held torch, 2 January 2027
+
+The [storage and torch report](../issues/inventory-backpack-separation/README.md)
+tracks the separate backpack and toolbelt, quick transfers, half stacks
+and the Survivor flame. At the next packaged two-computer session, inspect
+the same prop as host and guest, race for the last stack and reconnect
+after a save. Verify both inventories, the held light and nearby sound
+after switching views. Record the player review with the source captures.
+
 ## Re-equipping a dropped item, 2 January 2027
 
 The [belt recovery check](../issues/item-dropping/README.md#re-equipping-a-refilled-belt-slot)

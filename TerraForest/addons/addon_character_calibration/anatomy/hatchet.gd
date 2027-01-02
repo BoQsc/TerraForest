@@ -87,6 +87,7 @@ var moving:=0.
 var brake:=0.
 var momentum:=0.
 var bail:=false
+var torch:=false
 var palm_up:=false
 var lean:=0.
 var draw_time:=0.
@@ -99,10 +100,11 @@ var _at_touchdown:=0.
 
 func reset(item:=2,draw:=false)->void:
 	bail=item==401
+	torch=item==6
 	# The near end of the hammer head and the scoop otherwise extend
 	# through the right edge. Pitch the entire grip, never the shaft alone.
 	lean=.32 if item==3 else (.155 if item==5 else 0.)
-	draw_span=.45 if item==6 else .32
+	draw_span=.45 if torch else .32
 	draw_time=draw_span if draw else 0.
 	air_time=0.
 	lift=0.
@@ -155,7 +157,8 @@ func wrist(side:float,beat:float)->Transform3D:
 	var inhale:=sin(breath)
 	var drive:=lerpf(beat,lag,.42)*(1.+run)*(1.+.092*run)
 	var rise:=beat*beat-.4*absf(beat)
-	var palm:=Vector3(.217,-.129,-.148)
+	# Hold the burning crown at arm's length so the flame fits above the grip.
+	var palm:=Vector3(.255,-.196,-.353) if torch else Vector3(.217,-.129,-.148)
 	palm+=Vector3(.0011,.0023,-.0012)*inhale
 	palm+=Vector3(.015,-.019,-.007)*run+Vector3(-.008,-.024,-.032)*brake
 	palm+=Vector3(-.007,.006,-.009)*drive+Vector3(.003,.010,-.002)*rise
@@ -171,6 +174,7 @@ func wrist(side:float,beat:float)->Transform3D:
 		return Transform3D(Basis(across,fingers,across.cross(fingers)),palm+Vector3(-.040,.095,-.125))
 	palm.y+=.084*lean
 	var tilt:=.16-lean-.129*run-.046*lag-.126*brake+.012*inhale
+	if torch:tilt-=.38
 	var handle:=Vector3(.31+.055*run+.027*lag+.18*lower,1.,tilt-.55*lower-2.*lift).normalized()
 	var edge:=Vector3(-1.005+.036*lag-.024*run,0,-1).slide(handle).normalized()
 	var basis:=Basis(-handle,edge,edge.cross(handle))

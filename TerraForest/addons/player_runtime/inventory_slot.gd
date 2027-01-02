@@ -3,17 +3,38 @@ extends Button
 var controller: Object
 var side: String="player"
 var slot:=0
+var quick_click:=false
 func _gui_input(event:InputEvent)->void:
-	if side=="player" and controller!=null and controller.has_method("item_input") and controller.item_input(slot,event):accept_event()
+	if controller==null or not event is InputEventMouseButton or not event.pressed:return
+	if event.button_index==MOUSE_BUTTON_LEFT:quick_click=event.shift_pressed
+	if event.button_index==MOUSE_BUTTON_RIGHT and not event.ctrl_pressed and side!="equipment" and controller.has_method("drag_data") and not get_viewport().gui_is_dragging():
+		# Use the same revision-checked drop as a drag. No debit until a
+		# destination accepts the half stack. Esc can cancel it safely.
+		var data:Dictionary=controller.drag_data(side,slot,true)
+		if data.get("count",0)>1:
+			data.count=int(data.count)/2;data.split_pick=true
+			if controller.has_method("raise_drag_layer"):controller.raise_drag_layer()
+			force_drag(data,_preview(data.count))
+			accept_event()
+			return
+	if side=="player" and controller.has_method("item_input") and controller.item_input(slot,event):accept_event()
+
 func _get_drag_data(_at: Vector2) -> Variant:
+	quick_click=false
 	var data: Dictionary=controller.drag_data(side,slot)
 	if data.is_empty():return null
 	if controller.has_method("raise_drag_layer"):controller.raise_drag_layer()
-	var preview:=Label.new();preview.text=tooltip_text;preview.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	set_drag_preview(_preview(data.count))
+	return data
+
+func _preview(amount:int)->Label:
+	var preview:=Label.new();preview.text=tooltip_text.get_slice("\n",0)+"  × "+str(amount);preview.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	if item_texture!=null:
 		var picture:=TextureRect.new();picture.texture=item_texture;picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;picture.custom_minimum_size=Vector2(64,64);picture.position=Vector2(0,-68);picture.mouse_filter=Control.MOUSE_FILTER_IGNORE;preview.add_child(picture)
-	preview.add_theme_font_size_override("font_size",18);set_drag_preview(preview)
-	return data
+	preview.add_theme_font_size_override("font_size",18)
+	preview.add_theme_color_override("font_outline_color",Color("08120f"))
+	preview.add_theme_constant_override("outline_size",5)
+	return preview
 func _can_drop_data(_at: Vector2,data: Variant) -> bool:
 	return controller.accepts_drag(side,slot,data)
 func _drop_data(_at: Vector2,data: Variant) -> void:
@@ -85,7 +106,9 @@ func present(row: Dictionary,title: String,key: String="") -> void:
 	if occupied and preload("res://addons/player_runtime/salvage_catalog.gd").DESCRIPTIONS.has(int(row.item)):
 		tooltip_text+="\n"+preload("res://addons/player_runtime/salvage_catalog.gd").DESCRIPTIONS[int(row.item)]
 	if occupied and preload("res://addons/player_runtime/consumables.gd").ITEMS.has(int(row.item)):
-		tooltip_text+="\n"+preload("res://addons/player_runtime/consumables.gd").description(int(row.item))+"\nDouble-click or right-click → Use"
+		tooltip_text+="\n"+preload("res://addons/player_runtime/consumables.gd").description(int(row.item))
+		if controller!=null and controller.has_method("item_input"):
+			tooltip_text+="\nDouble-click to use · Ctrl + right-click for Use" if row.count>1 else "\nDouble-click or right-click → Use"
 	if occupied and carries_water:
 		var water_amount:int=row.water_ml
 		count_label.text="1 / 1" if water_amount==1000000 else "0 / 1" if water_amount==0 else "Refill"

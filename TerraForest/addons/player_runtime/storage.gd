@@ -86,66 +86,287 @@ func try_open(shared_hit: Variant=null) -> bool:
 			game._show_lake_notice("Lockpick broke · Try another or break the lock" if result.get("broken_pick",false) else "Locked · Craft or buy a lockpick, or hit to break the lock")
 			return true
 	show_chest(id)
-	identity=id;opened=true;prior_mouse=Input.mouse_mode
-	prior_hud_enabled=game.player_hud.enabled
-	game._clear_motion();game.player_hud.inventory_open=true;game.player_hud.enabled=false
-	Mouse.set_mode(game,Input.MOUSE_MODE_VISIBLE);panel.show();refresh();return true
+	_open_inventory(id)
+	return true
+
 func prompt(id:int)->String:
 	return "E · Unlock chest (lockpick) / Hit to break lock" if store.is_locked(id) else "E · Open wooden chest"
+
+func _open_inventory(id:int)->void:
+	var hud:Node=game.player_hud
+	if not opened:
+		_session+=1
+		prior_mouse=Input.mouse_mode
+		prior_hud_enabled=hud.enabled
+		game._clear_motion()
+		hud.inventory_open=true
+		hud.enabled=false
+		hud._inventory_bar.hide()
+		hud.hud_refreshed.connect(_sync_inventory)
+		Mouse.set_mode(game,Input.MOUSE_MODE_VISIBLE)
+		panel.show()
+	identity=id
+	opened=true
+	refresh()
+
 func close() -> void:
-	if not opened: return
+	if not opened:return
 	if shared_actions!=null:shared_actions.close_from_ui(self)
 	if chest_motion:chest_motion.close()
+	var hud:Node=game.player_hud
+	hud.hud_refreshed.disconnect(_sync_inventory)
+	if get_viewport().gui_is_dragging():get_viewport().gui_cancel_drag()
 	opened=false;identity=0;panel.hide()
-	game.player_hud.inventory_open=false;game.player_hud.enabled=prior_hud_enabled;game.player_hud.refresh()
+	hud.inventory_open=false;hud.enabled=prior_hud_enabled
+	hud._update_belt_visibility()
+	hud.refresh()
 	game._clear_motion();Mouse.set_mode(game,prior_mouse)
+
 func present_shared(_key:String,id:int)->void:
-	if not opened:
-		prior_mouse=Input.mouse_mode;prior_hud_enabled=game.player_hud.enabled
-	show_chest(id)
-	identity=id;opened=true;game._clear_motion();game.player_hud.inventory_open=true;game.player_hud.enabled=false
-	Mouse.set_mode(game,Input.MOUSE_MODE_VISIBLE);panel.show();refresh()
+	if not opened or id!=identity:show_chest(id)
+	_open_inventory(id)
+
+const Grid=preload("res://addons/player_runtime/inventory_grid.gd")
+const MINT:=Color("8ce2c0")
+const GOLD:=Color("f1c782")
+const MUTED:=Color("a7bfba")
+var belt_list:GridContainer
+var _pack_count:Label
+var _box_count:Label
+var _vitals:Label
+var _held:Label
+var _transfer:Button
+var _whole:Button
+var _selected:GridContainer
+var _session:=0
+
+func _label(parent:Control,text:String,size:int,color:Color)->Label:
+	var label:=Label.new()
+	label.text=text
+	label.add_theme_font_size_override("font_size",size)
+	label.add_theme_color_override("font_color",color)
+	parent.add_child(label)
+	return label
+
+func _row(parent:Control,gap:int)->HBoxContainer:
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",gap)
+	parent.add_child(row)
+	return row
+
+func _button(parent:Control,text:String,action:Callable,accent:=false)->Button:
+	var button:=Button.new()
+	button.text=text
+	button.focus_mode=Control.FOCUS_NONE
+	button.custom_minimum_size=Vector2(0,40)
+	for state in ["normal","hover","pressed","disabled"]:
+		var shape:=StyleBoxFlat.new()
+		shape.set_corner_radius_all(6)
+		shape.content_margin_left=16
+		shape.content_margin_right=16
+		shape.bg_color=Color("213631")
+		if state=="disabled":shape.bg_color=Color("182825")
+		elif accent:shape.bg_color=Color("aeecd5") if state=="hover" else MINT
+		elif state!="normal":shape.bg_color=Color("39534a")
+		button.add_theme_stylebox_override(state,shape)
+		if accent and state!="disabled":button.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",Color("0a241d"))
+	button.pressed.connect(action)
+	parent.add_child(button)
+	return button
+
+func _bay(parent:Control,source:String,color:Color)->GridContainer:
+	var bay:=VBoxContainer.new()
+	bay.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	bay.add_theme_constant_override("separation",12)
+	parent.add_child(bay)
+	var header:=_row(bay,12)
+	var title:=_label(header,"Backpack",23,color)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	var count:=_label(header,"",16,MUTED)
+	if source=="chest":
+		title_label=title
+		_box_count=count
+	else:_pack_count=count
+	var list:=Grid.new()
+	list.configure(self,source,10 if source=="player" else 0)
+	bay.add_child(list)
+	return list
+
 func _ready() -> void:
 	layer=20
-	panel=PanelContainer.new();panel.position=Vector2(390,100);panel.size=Vector2(1140,820);add_child(panel);panel.hide()
-	var style:=StyleBoxFlat.new();style.bg_color=Color(0.025,0.045,0.05,0.98);style.set_corner_radius_all(8);panel.add_theme_stylebox_override("panel",style)
-	var margin:=MarginContainer.new()
-	for side in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+side,24)
-	panel.add_child(margin)
-	var column:=VBoxContainer.new();column.add_theme_constant_override("separation",14);margin.add_child(column)
-	title_label=Label.new();title_label.text=container_name;title_label.add_theme_font_size_override("font_size",26);column.add_child(title_label)
-	var instructions:=Label.new();instructions.text="Drag between inventories. Shift-drag moves half."+(" Empty the chest before removal." if not external else " Loot remains saved with this corpse.");column.add_child(instructions)
-	var headings:=HBoxContainer.new();headings.add_theme_constant_override("separation",18);column.add_child(headings)
-	for text in ["YOUR BACKPACK","CORPSE CONTENTS" if external else "CHEST CONTENTS"]:
-		var heading:=Label.new();heading.text=text;heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL;headings.add_child(heading)
-	var row:=HBoxContainer.new();row.size_flags_vertical=Control.SIZE_EXPAND_FILL;row.add_theme_constant_override("separation",18);column.add_child(row)
-	player_list=preload("res://addons/player_runtime/inventory_grid.gd").new();storage_list=preload("res://addons/player_runtime/inventory_grid.gd").new()
-	player_list.configure(self,"player",10);storage_list.configure(self,"chest")
-	for list: GridContainer in [player_list,storage_list]:
-		list.size_flags_horizontal=Control.SIZE_EXPAND_FILL;list.custom_minimum_size=Vector2(500,440);row.add_child(list)
-	storage_list.custom_minimum_size.y=0;storage_list.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
-	var buttons:=HBoxContainer.new();buttons.add_theme_constant_override("separation",16);column.add_child(buttons)
-	quantity=SpinBox.new();quantity.min_value=1;quantity.max_value=1000000;quantity.value=1;buttons.add_child(quantity)
-	for deposit in [true,false]:
-		var button:=Button.new();button.text=("Store items" if deposit else "Take items") if external else ("Deposit into chest" if deposit else "Take from chest")
-		button.pressed.connect(func():move_selected(deposit));buttons.add_child(button)
-	var done:=Button.new();done.text="Close (E / Esc / Tab)";done.pressed.connect(close);buttons.add_child(done)
-	message=Label.new();column.add_child(message)
+	var center:=CenterContainer.new()
+	center.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel=PanelContainer.new()
+	panel.custom_minimum_size.x=1392
+	var style:=StyleBoxFlat.new()
+	style.bg_color=Color("0a1718fa")
+	style.set_corner_radius_all(14)
+	style.set_border_width_all(1)
+	style.border_color=Color("435955")
+	style.shadow_color=Color(0,0,0,.4)
+	style.shadow_size=20
+	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:style.set_content_margin(side,26)
+	panel.add_theme_stylebox_override("panel",style)
+	center.add_child(panel)
+	panel.hide()
+	var column:=VBoxContainer.new()
+	column.add_theme_constant_override("separation",15)
+	panel.add_child(column)
+	var header:=_row(column,24)
+	_label(header,"STORAGE",17,MUTED)
+	_vitals=_label(header,"",17,Color("d8e6e1"))
+	_vitals.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	_vitals.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	_button(header,"Close    Esc",close).tooltip_text="E, Esc or Tab"
+	var bays:=_row(column,28)
+	player_list=_bay(bays,"player",MINT)
+	storage_list=_bay(bays,"chest",GOLD)
+	var actions:=_row(column,10)
+	message=_label(actions,"",16,Color("d8e6e1"))
+	message.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	message.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	_label(actions,"Amount",16,MUTED)
+	quantity=SpinBox.new()
+	quantity.min_value=1;quantity.max_value=1000000;quantity.value=1
+	quantity.custom_minimum_size.x=112
+	actions.add_child(quantity)
+	_whole=_button(actions,"Max",func():quantity.value=quantity.max_value)
+	_transfer=_button(actions,"Transfer",func():move_selected(_selected!=storage_list),true)
+	_transfer.custom_minimum_size.x=124
+	column.add_child(HSeparator.new())
+	var belt_header:=_row(column,16)
+	_label(belt_header,"Toolbelt",21,MINT)
+	_held=_label(belt_header,"",16,MUTED)
+	belt_list=Grid.new()
+	belt_list.configure(self,"belt")
+	column.add_child(belt_list)
+	var tips:=_row(column,34)
+	for tip in [["Shift + click","Quick move"],["Right-click","Pick up half"],["Drag","Move to slot"],["Shift + drag","Move half"]]:
+		var pair:=_row(tips,9)
+		_label(pair,tip[0],16,MINT)
+		_label(pair,tip[1],16,MUTED)
+
+func _grid(side:String)->GridContainer:
+	match side:
+		"player":return player_list
+		"belt":return belt_list
+		"chest":return storage_list
+	return null
+
+func _status()->void:
+	var hud:Node=game.player_hud
+	var details:=PackedStringArray()
+	if hud.session_health>=0:details.append("Health  %d%%"%hud.session_health)
+	elif game.get("player_life")!=null and game.player_life.state!=null:
+		details.append("Health  %d"%ceili(game.player_life.state.snapshot().health))
+	if hud.survival_active.is_valid() and hud.survival_active.call():
+		var condition:Dictionary=hud.survival.snapshot()
+		details.append("Food  %d%%"%ceili(float(condition.food_ms)*100.0/condition.food_max_ms))
+	_vitals.text="      ·      ".join(details)
+
+func _redraw(list:GridContainer,state:Dictionary,previous:Dictionary)->int:
+	var hud:Node=game.player_hud
+	var active:int=hud.active_slot if list==belt_list else -1
+	var old_active:int=list.active
+	list.active=active
+	var occupied:=0
+	var capacity:int=10 if list==belt_list else state.get("capacity",32)
+	if list.capacity!=capacity:list.set_capacity(capacity)
+	for i in range(list.first_slot,list.capacity):
+		var row:Dictionary=state.slots[i]
+		var empty:bool=row.count==0
+		if not empty:occupied+=1
+		if not previous.is_empty() and i<previous.get("capacity",32) and previous.slots[i]==row and (old_active==active or (i!=active and i!=old_active)):continue
+		var cell:Button=list.buttons[i]
+		var title:String=hud.tool_names.get(row.item,hud.MATERIALS.get(row.item,hud.RESOURCES.get(row.item,"Item")))
+		if row.item==hud.equipped_weapon_id and not hud.equipped_weapon_name.is_empty():title=hud.equipped_weapon_name
+		list.empty_slots[i]=empty
+		cell.set_appearance(empty,i==active,i==list.selected)
+		cell.present(row,title,str((i+1)%10) if list==belt_list else str(i-list.first_slot+1))
+		cell.key_label.modulate=MINT if list==belt_list else Color("829895")
+		if empty:cell.item_label.text=""
+	return occupied
+
+func _sync_inventory()->void:
+	if not opened:return
+	var hud:Node=game.player_hud
+	var latest:Dictionary=hud.inventory.snapshot()
+	var occupied:=_redraw(player_list,latest,player_state)
+	_pack_count.text="%d / 22"%occupied
+	_redraw(belt_list,latest,player_state)
+	_held.text="Equipped   "+belt_list.buttons[hud.active_slot].item_label.text if hud.active_slot>=0 and hud.active_slot<10 else "Empty hands"
+	if _selected and _selected!=storage_list and latest.revision!=player_state.get("revision",-1):_clear_selection()
+	player_state=latest
+	_status()
+
+func _clear_selection()->void:
+	for list:GridContainer in [player_list,belt_list,storage_list]:
+		if list.selected>=0:list.select(-1)
+	_selected=null
+	_whole.disabled=true
+	_transfer.disabled=true
+	_transfer.text="Transfer"
+	quantity.max_value=1000000
+	quantity.value=1
+
 func refresh() -> void:
-	player_state=game.player_hud.inventory.snapshot();box_state=store.snapshot(identity)
-	var names: Dictionary=game.player_hud.CATALOG.duplicate();names.merge(game.player_hud.MATERIALS);names.merge(game.player_hud.RESOURCES)
-	for pair in [[player_list,player_state],[storage_list,box_state]]:
-		var list: GridContainer=pair[0];var state: Dictionary=pair[1];list.clear()
-		list.set_capacity(int(state.get("capacity",32)))
-		for i in range(list.first_slot,list.capacity):
-			var item: Dictionary=state.slots[i]
-			list.add_item("",item.count==0)
-			list.buttons[i].present(item,names.get(item.item,"Empty"),str(i-list.first_slot+1))
-	message.text="F5 saves after closing. Corpse contents do not refill." if external else "F5 saves after closing. Contents remain attached when the chest is moved."
+	_clear_selection()
+	_sync_inventory()
+	var latest:Dictionary=store.snapshot(identity)
+	var occupied:=_redraw(storage_list,latest,box_state)
+	box_state=latest
+	_box_count.text="%d / %d"%[occupied,storage_list.capacity]
+	title_label.text=container_name
+	title_label.tooltip_text=container_name+("\nClose to save. Loot stays with the body." if external and external_picker.is_valid() else "\nClose to save. Empty the container before removal.")
+	message.text="Select a stack to move an exact amount." if occupied else "Container empty. Shift-click a carried stack to store it."
+
+func choose(side:String,slot:int)->void:
+	var list:=_grid(side)
+	if not opened or not list or not list.contains_slot(slot):return
+	var row:Dictionary=(box_state if side=="chest" else player_state).slots[slot]
+	_clear_selection()
+	if row.count==0:
+		message.text="Select an item or drag a stack here."
+		return
+	_selected=list
+	list.select(slot)
+	quantity.max_value=row.count
+	quantity.value=row.count
+	_whole.disabled=false
+	_transfer.disabled=false
+	_transfer.text="Take" if list==storage_list else "Store"
+	message.text=list.buttons[slot].item_label.text+"   × "+str(row.count)
+
+func quick_move(side:String,slot:int)->void:
+	# A quick take can never fill or swap a belt slot. Ask the same native
+	# drag transaction for one exact compatible destination on either side.
+	var data:=drag_data(side,slot,true)
+	if data.is_empty():return
+	var taking:=side=="chest"
+	var row:Dictionary=(box_state if taking else player_state).slots[slot]
+	var target:GridContainer=player_list if taking else storage_list
+	var rows:Array=(player_state if taking else box_state).slots
+	var limit:int=game.player_hud.item_stack_limit(row.item)
+	var destination:=-1
+	for i in range(target.first_slot,target.capacity):
+		var other:Dictionary=rows[i]
+		if other.count==0 and destination<0:destination=i
+		if other.item==row.item and other.count+row.count<=limit and limit>1:
+			destination=i
+			break
+	if destination<0:
+		message.text="No room for this stack in your backpack." if taking else "No room for this stack in the container."
+		return
+	drop_stack("player" if taking else "chest",destination,data)
+
 func move_selected(deposit: bool) -> bool:
 	if not opened or not allowed() or aimed_id()!=identity:
 		close();return false
 	var list: GridContainer=player_list if deposit else storage_list
+	if deposit and _selected==belt_list:list=belt_list
 	var selected: PackedInt32Array=list.get_selected_items()
 	if selected.is_empty(): message.text="Select a stack first.";return false
 	quantity.apply()
@@ -166,17 +387,30 @@ func move_selected(deposit: bool) -> bool:
 	message.text=explanations.get(result.reason,"These items could not be moved.");return false
 func _input(event: InputEvent) -> void:
 	if not opened or not event is InputEventKey or not event.pressed or event.echo:return
+	if event.physical_keycode==KEY_ESCAPE and get_viewport().gui_is_dragging():
+		get_viewport().gui_cancel_drag()
+		get_viewport().set_input_as_handled()
+		return
 	if event.physical_keycode==KEY_E:
 		close();get_viewport().set_input_as_handled();return
 	WindowNav.close_window(self,event,close)
 
-func drag_data(side: String,slot: int) -> Dictionary:
-	if not opened or not (player_list if side=="player" else storage_list).contains_slot(slot):return {}
-	var row: Dictionary=(player_state if side=="player" else box_state).slots[slot]
+func drag_data(side: String,slot: int,whole:=false) -> Dictionary:
+	var list:=_grid(side)
+	if not opened or not list or not list.contains_slot(slot):return {}
+	var row:Dictionary=(box_state if side=="chest" else player_state).slots[slot]
 	if row.count==0:return {}
-	return {"owner":get_instance_id(),"identity":identity,"side":side,"slot":slot,"count":maxi(1,int(row.count)/2) if Input.is_key_pressed(KEY_SHIFT) else row.count,"player_revision":player_state.revision,"store_revision":box_state.store_revision}
+	return {"owner":get_instance_id(),"identity":identity,"session":_session,"side":side,"slot":slot,
+		"count":maxi(1,int(row.count)/2) if not whole and Input.is_key_pressed(KEY_SHIFT) else row.count,
+		"player_revision":player_state.revision,"store_revision":box_state.store_revision}
+
 func accepts_drag(side: String,slot: int,data: Variant) -> bool:
-	return opened and (player_list if side=="player" else storage_list).contains_slot(slot) and data is Dictionary and data.get("owner",0)==get_instance_id() and data.get("identity",0)==identity
+	var target:=_grid(side)
+	if not opened or not target or not target.contains_slot(slot) or not data is Dictionary:return false
+	if data.get("owner",0)!=get_instance_id() or data.get("session",-1)!=_session or data.get("identity",0)!=identity:return false
+	var source:=_grid(data.get("side",""))
+	return source!=null and source.contains_slot(data.get("slot",-1)) and data.player_revision==player_state.revision and data.store_revision==box_state.store_revision
+
 func drop_stack(side: String,slot: int,data: Variant) -> void:
 	if not accepts_drag(side,slot,data):return
 	if not allowed() or aimed_id()!=identity:close();return
@@ -189,7 +423,7 @@ func drop_stack(side: String,slot: int,data: Variant) -> void:
 	if not store.requires_protection(identity):protect(identity,false)
 	if result.ok:game.terrain.changed_since_save=true
 	refresh();game.player_hud.refresh()
-	message.text="Stack moved" if result.ok else "Cannot move that stack; inventories refreshed"
+	message.text="Moved %d"%data.count if result.ok else "Cannot move this stack here. Check space and try again."
 
 func _process(delta:float)->void:
 	if external:set_process(false);return

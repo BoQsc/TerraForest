@@ -19,7 +19,6 @@ func present_shared(key:String,id:int)->void:
 	for batch:Node3D in collections:
 		if collections[batch]==key:collection=batch;break
 	super.present_shared(key,id)
-	if title_label!=null:title_label.text=container_name.to_upper()
 
 func prepare(owner_game: Node, persistence: RefCounted) -> bool:
 	game=owner_game; external=true
@@ -46,19 +45,7 @@ func aimed_id(shared_hit: Variant=null) -> int:
 
 func prompt(_id: int) -> String: return "E · Open "+container_name.trim_prefix("Outdoor ").to_lower()
 
-func try_open(shared_hit: Variant=null) -> bool:
-	var result:=super.try_open(shared_hit)
-	if result and opened and title_label!=null: title_label.text=container_name.to_upper()
-	return result
-
 func _ready() -> void:
-	container_name="OBJECT / STORAGE"; super._ready()
-	# Shared storage grids and native transactions; no world-instance script nodes.
-	for node: Node in panel.find_children("*","Label",true,false):
-		if node.text=="CORPSE CONTENTS": node.text="CONTAINER CONTENTS"
-		elif node.text.contains("Loot remains saved with this corpse."): node.text="Drag between inventories. Shift-drag moves half. Empty the container before removal."
+	container_name="Object storage"
+	super._ready()
 	set_process(false)
-
-func refresh() -> void:
-	super.refresh()
-	message.text="F5 saves after closing. Contents remain with this object when moved."
