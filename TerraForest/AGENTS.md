@@ -171,11 +171,15 @@ pass. Missing, mixed or unmatched evidence on affected paths blocks normal
 enablement, commits and submission. Preserve failed measurements alongside
 the evidence for any gains.
 
-User direction, 2026-10-25: commit completed, verified work by default rather
-than waiting for another commit request. Keep commits focused, include matching
-Godot UIDs, and document remaining work without claiming it is complete. Do not
-include unrelated user changes. A later explicit no-commit instruction overrides
-this preference. Committing does not authorize pushing; push only when requested.
+Deliver verified changes in normal gameplay or the requested tool. Confirm
+the ordinary launch path, saved choices and relevant multiplayer behavior.
+Include simple steps to test the result. A standalone demo or a local
+recovery copy leaves delivery open.
+
+Commit and push verified work to `origin/master` by default unless the user
+says otherwise. Keep commits focused, include matching Godot UIDs, inspect
+the outgoing history and verify remote publication. Preserve unrelated edits.
+Do not force-push. Document remaining work without claiming it is complete.
 
 Follow [Finish and preserve work](../AGENTS.md#finish-and-preserve-work) at
 each handoff. Fix incidental blockers and retry. Commit verified parts

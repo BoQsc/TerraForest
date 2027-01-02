@@ -21,6 +21,28 @@ new resources before committing them.
 Git does not activate cloned hooks automatically. Run the command above in each
 new checkout. Explicitly bypassing hooks also bypasses this safeguard.
 
+## Deliver verified work
+
+Follow [Finish and preserve work](../AGENTS.md#finish-and-preserve-work).
+Verify the ordinary game or tool entry point. Commit each self-contained
+change and push verified work by default. Check the remote URL and outgoing
+history before publishing. To avoid a concurrent local commit joining the
+push after review, use the reviewed commit ID from `git rev-parse HEAD`.
+
+```powershell
+git remote get-url origin
+git fetch origin master
+$tip = git rev-parse HEAD
+git log --oneline "origin/master..$tip"
+git push origin "${tip}:refs/heads/master"
+git ls-remote origin refs/heads/master
+```
+
+Confirm the remote points to the reviewed commit or a descendant. Stop on
+divergence, inspect the changes and reconcile safely. Never force the push.
+Keep publication separate from pre-commit so a failed check cannot publish
+a candidate. Agents own the push and report any failure.
+
 ## Local recovery
 
 Make ordinary focused commits as soon as their checks pass. Review
@@ -77,7 +99,7 @@ local until explicitly retired, including after a successful retry. Check
 history before assuming an old key is pending. Ordinary branch pushes and
 clones omit these refs. A mirror can include them. They cannot protect
 against disk loss or preserve external data such as Git LFS payloads.
-For off-machine protection push verified commits when authorized.
+Use the normal publication steps above as soon as the checks pass.
 
 Run `py -3 -B TerraForest/tools/test_work_recovery.py` to exercise hook
 rejection, partial commits and recovery in a disposable repository.

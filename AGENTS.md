@@ -127,10 +127,11 @@ Never use an FPS gain, loss or flat result to decide subsystem cost.
 Follow the [comparison procedure](TerraForest/docs/FRAME_HEADROOM.md#comparing-system-cost).
 
 **Keep measured improvements and build on them.** If a component improves
-but gameplay results are mixed, preserve the working implementation locally,
-disabled by default and uncommitted, with the command that reproduces it.
-Do not delete it or start over because a wider test is inconclusive or
-the game still misses 61 FPS. Investigate the remaining cost separately.
+but gameplay results are mixed, preserve the trial and its reproduction
+command while investigating the remaining cost. Keep unverified paths
+disabled and uncommitted during that work. Resolve the specific blocker,
+then integrate and publish the verified improvement. Do not discard it or
+wait for the whole game to reach 61 FPS.
 
 **Verify the change before enabling it in normal play, committing it or
 submitting it.** Features must meet applicable budgets without regressing
@@ -186,21 +187,37 @@ its focused-commit, identity-file and verification rules.
 
 ## Finish and preserve work
 
-Commit each verified, self-contained change locally as soon as it is ready,
-unless the user says otherwise. Fix small blockers and retry in the same
-task. Isolate unrelated staged work and split independently testable changes
-when possible. Never weaken a gate, separate a required dependency or wait
-for an unrelated project milestone. Push only on request.
+Deliver features, fixes and improvements through the ordinary game or tool
+entry point. For gameplay, verify what a player gets on a normal launch
+with the shipped assets, defaults and saved choices. Exercise new and
+existing worlds where relevant. Include host and guest behavior. A preview,
+isolated test, developer flag or recovery copy alone is unfinished work.
+Give the user the shortest in-game steps to try it, including when a fresh
+world or a particular selection is required.
+
+Commit each verified, self-contained change and **push it to origin/master
+by default** as soon as it is ready, unless the user says otherwise.
+This is standing authorization for ordinary fast-forward publication of
+verified project work. Inspect the destination and outgoing commits. Push
+the reviewed tip and confirm it is on the remote. Never force-push, publish
+recovery refs or include unrelated unreviewed work. If the remote advances,
+preserve concurrent edits, reconcile safely, recheck and retry.
+
+Fix small blockers and retry in the same task. Isolate unrelated staged
+work and split independently testable changes when possible. Never weaken
+a gate, separate a required dependency or wait for an unrelated milestone.
 
 At the start of related work, check `py -3 -B TerraForest/tools/work_recovery.py list`
 and revisit any blocker that has cleared. Before lengthy checks, a handoff or
 a blocked exit, [save the reviewed changes](.githooks/README.md#local-recovery)
 under a named recovery key. Include new files and matching sidecars. Use
 only owned hunks in shared files. Verify the saved scope with `show`. A
-recovery copy is local, uncommitted and carries no approval to enable code.
+recovery copy is temporary protection while resolving a blocker. It carries
+no approval to enable code and does not complete delivery.
 
 Before finishing, compare the task's staged, unstaged and untracked paths
-with the actual commits. Report the commit hash for each finished change.
+with the actual commits. Report the commit hash and remote status for each
+finished change. If publication fails, retry and report any unpushed commit.
 For anything left over, report the recovery key, specific blocker and next
 check. If preservation failed, say so and keep working on recovery. A dirty
 checkout belonging to other work is never a reason to commit it.
