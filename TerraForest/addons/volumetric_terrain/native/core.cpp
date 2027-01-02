@@ -2075,7 +2075,10 @@ static void shade_mesh_impl(const World&w,Mesh&m,u32 expected_epoch,EditHeightCa
   if((i&7)==0&&cancelled(w,epoch))return;
   Vertex&v=m.v[i];float h=roof.paint_height(v.p.x,v.p.z);
   v.ore=w.has_geology()&&v.material<5?w.ore_weight(v.p,h):0;
-  v.substrate=eased(.15f,.65f,h-v.p.y);v.blend={};v.asphalt=0;
+  // Carry signed metres below the undisturbed height in the existing UNORM
+  // channel. Preserve fills as well as cuts for blending graded shoulders.
+  // Apply the soil/rock transition after interpolation in terrain.gdshader.
+  v.substrate=clampf(.5f+.125f*(h-v.p.y),0.f,1.f);v.blend={};v.asphalt=0;
   if(v.material<5&&stencil.may_have_paint(w,v.p)){
    int x=fl(v.p.x),y=fl(v.p.y),z=fl(v.p.z);V3 f={v.p.x-x,v.p.y-y,v.p.z-z};float delta=0,total=0,asphalt=0,paved=0,solid=0,original[8];V3 influence{};
    for(int k=0;k<8;k++){

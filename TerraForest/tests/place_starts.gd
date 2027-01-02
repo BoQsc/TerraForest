@@ -226,6 +226,40 @@ func check_ground()->void:
 	var load_field:=Field.command(5)
 	load_field.append_array(saved.slice(12))
 	check(Field.reply_ok(restored.execute(load_field)) and restored.execute(Field.command(4))==saved,"graded soil and excavation survive reload")
+	check_soil_depth(core)
+
+func check_soil_depth(core:RefCounted)->void:
+	# Undeveloped ground outside Bracken. Compare the render payload with
+	# the undug surface at the same XZ, including the bottom of a deep cut.
+	var centre:=Vector3(583,49,1162)
+	var region:=func():
+		var epoch:int=core.execute(Field.command(13)).decode_u32(12)
+		return Field.decode_mesh(core.build_owned_region(576,1152,16,1,32,64,epoch))
+	var intact:Dictionary=region.call()
+	if not check(intact.has("arrays"),"intact soil mesh"):return
+	var top:PackedVector3Array=intact.arrays[Mesh.ARRAY_VERTEX]
+	core.execute(Field.brush(centre,centre,3.,0,false,1))
+	var cut:Dictionary=region.call()
+	if not check(cut.has("arrays"),"excavated soil mesh"):return
+	var points:PackedVector3Array=cut.arrays[Mesh.ARRAY_VERTEX]
+	var colors:PackedColorArray=cut.arrays[Mesh.ARRAY_COLOR]
+	var bands:=0
+	var error:=0.
+	for i in points.size():
+		var p:=points[i]
+		if p.distance_to(centre)>3.6:continue
+		var nearest:=INF
+		var depth:=0.
+		for v in top:
+			var d:=Vector2(v.x-p.x,v.z-p.z).length_squared()
+			if d<nearest:
+				nearest=d
+				depth=v.y-p.y
+		if nearest>.6 or depth<.2:continue
+		bands|=1<<mini(2,floori(depth))
+		error=maxf(error,absf(colors[i].a*8.-4.-depth))
+	print("SOIL_DEPTH bands=",bands," max_error_m=",error)
+	check(bands==7 and error<.12,"mesh retains continuous soil depth through the stone transition")
 
 func run()->void:
 	if not "--temporary" in OS.get_cmdline_user_args():quit(1);return

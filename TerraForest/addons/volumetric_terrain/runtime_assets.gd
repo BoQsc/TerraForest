@@ -55,7 +55,15 @@ static func load_terrain_shader(ground_includes: PackedStringArray = PackedStrin
 				push_error("Missing Place road shoulder")
 				return null
 			surface=verge+"\n"+surface
+		# Use the same slot order as the finish layers and evaluate the
+		# undug reference once per vertex, independent of the surface art.
+		var grade:="float place_depth(vec3 p,float depth){\n"
+		for i in ground_includes.size():
+			var prefix:="plot_" if i==0 else "plot_"+str(i)+"_"
+			surface+=("\nuniform vec4 plot_pad;\nuniform vec4 plot_walk;\n").replace("plot_",prefix)
+			grade+=" depth=grade_depth(depth,p-plot_origin,plot_forward,plot_pad,plot_walk);\n".replace("plot_",prefix)
 		code = code.replace("// PLACE_GROUND_FUNCTION",surface)
+		code = code.replace("// PLACE_GRADE_FUNCTION",grade+" return depth;\n}")
 	var shader := Shader.new()
 	shader.code = code
 	return shader

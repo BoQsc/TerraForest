@@ -116,7 +116,7 @@ class ClearRoad extends RefCounted:
 		flags.resize(poses.size())
 		return flags
 
-func plant_cycle(garden, hole:=Vector3.INF)->void:
+func plant_cycle(garden, hole:=Vector3.INF,drop:=INF)->void:
 	var terrain=garden.terrain
 	for step in 80:
 		garden._process(0.)
@@ -125,7 +125,7 @@ func plant_cycle(garden, hole:=Vector3.INF)->void:
 		var request:Dictionary=terrain.density_requests.pop_front()
 		var values:=PackedFloat32Array()
 		for p:Vector3 in request.points:
-			values.append(8. if p.x==hole.x and p.z==hole.z else p.y)
+			values.append(minf(8.,p.y+drop) if p.x==hole.x and p.z==hole.z else p.y)
 		terrain.density_batch_ready.emit({"token":request.token,"status":"ok","epoch":terrain.epoch,
 				"revision":terrain.density_revision,"worker_us":0,"values":values})
 	check(false,"planting finished within the sampling budget")
@@ -144,7 +144,7 @@ func plot_fixture(camera:Camera3D):
 	garden.frame=Transform3D.IDENTITY
 	garden.bounds=garden.plot
 	garden.finish=Shader.new()
-	garden.places=garden.contacts.configure(garden.frame,garden.sheet)
+	garden.places=garden.configure_roots()
 	camera.position=Vector3(0,1.7,6)
 	camera.look_at(Vector3(6,1,24))
 	cover._lod_metric=704.
@@ -235,6 +235,17 @@ func check_plot(render:bool)->void:
 	plant_cycle(garden,root_point)
 	check(garden.placed==total-1 and garden.contacts.batches()[8].size()==bushes.size()-12,
 			"overlapping edits retire only the unsupported root")
+	var lawn:=Vector3.INF
+	for p:Vector3 in garden.places:
+		if absf(p.x)<9. and p.z>7. and p.z<9.:
+			lawn=p
+			break
+	garden._refresh(edit)
+	plant_cycle(garden,lawn,.6)
+	check(lawn.is_finite() and garden.placed==total-1,"a shallow lawn cut cannot transplant roots into the pit")
+	garden._refresh(edit)
+	plant_cycle(garden,root_point,.6)
+	check(garden.placed==total,"woodland beyond the graded bank follows a natural slope")
 	garden._refresh(edit)
 	plant_cycle(garden)
 	check(garden.contacts.batches()==original,"restoring support preserves all planting transforms")

@@ -1494,6 +1494,8 @@ def planned_report_bytes(command):
         "universal_item_drop", "physical_item_drops", "original_size_drops", "drop_key_standard", "water_static_editing", "water_equilibrium_scope"
     }:
         return 2 * 2**20  # Headless variants write only the check log and receipt.
+    if scripts == ["res://tests/mining_saved_target.gd"] and "--excavation-review" in command:
+        return 32 * 2**20  # Six 1080p JPEGs, log and receipt. No video or terrain dump.
     if len(scripts) == 1 and Path(scripts[0]).stem == "drop_key_standard":
         return 24 * 2**20  # Two 1080p screenshots in the owning check directory.
     if len(scripts) == 1 and Path(scripts[0]).stem in {"terrain_edit_recovery", "location_reset_batch", "terrain_field_patch", "terrain_region_cache"}:

@@ -20,6 +20,9 @@ func picture(label:String)->void:
 
 func run()->void:
 	var arguments:=OS.get_cmdline_user_args()
+	if arguments.has("--excavation-review"):
+		await excavation_review(arguments)
+		return
 	var slot:=""
 	for argument in arguments:
 		if argument.begins_with("--mining-evidence="):evidence=argument.trim_prefix("--mining-evidence=")
@@ -76,6 +79,122 @@ func run()->void:
 	await picture("after")
 	FileAccess.open(evidence.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify({"player":game.player.position,"camera":game.camera.global_transform,"samples":samples,"publications":publications,"impacts":impacts,"failures":failures},"  "))
 	await finish()
+
+func excavation_review(args:PackedStringArray)->void:
+	# Only use a runner-owned Places snapshot. Keep the game, field edits,
+	# hand model, landscape, camera and terrain publication on their live paths.
+	view.free()
+	var slot:=""
+	for arg in args:
+		if arg.begins_with("--gameplay-source-slot="):slot=arg.get_slice("=",1)
+		if arg.begins_with("--check-evidence-dir="):evidence=arg.get_slice("=",1)
+	# A mounted revision runs under .build/verify_*. Its protected check
+	# and the installed build share the same root for evidence and fixtures.
+	var reports:=evidence.simplify_path().get_base_dir().get_base_dir()
+	var profile:=OS.get_user_data_dir().get_base_dir().get_base_dir().get_base_dir()
+	var stem:="Places_"+profile.get_file().left(16)
+	if not args.has("--temporary") or not args.has("--isolated-render") or evidence.is_empty() \
+			or reports.get_file()!="reports" or profile.get_file().length()!=32 \
+			or profile.get_base_dir()!=reports.get_base_dir().path_join(".build/places_integration/profiles") \
+			or FileAccess.get_file_as_string(profile.path_join("owner"))!=profile.get_file() \
+			or slot not in [stem,stem+"_2"]:
+		printerr("Needs an isolated Places review profile")
+		quit(2)
+		return
+	var source:="user://worlds/"+slot+".trw"
+	var saved:=FileAccess.get_sha256(source)
+	if saved.is_empty():quit(2);return
+	preload("res://addons/world_runtime/session_options.gd").set_arguments(PackedStringArray([
+		"--world-slot="+slot,"--snapshot-readonly","--temporary","--no-derived-cache","--ground-cover",
+		"--gameplay-construction","--actors","--vehicle-fleet"]),true)
+	ProjectSettings.set_setting("terraforest/offscreen_session",true)
+	game=load("res://demo/world.tscn").instantiate()
+	game.temporary_world=true
+	game.background_fps=60
+	game.player_view.settings_path=""
+	root.add_child(game)
+	if not check(await wait_for(func():return not game.loading_active and not game.waiting_spawn and game.terrain.snapshot_restore_ok,120),"game loads read-only"):await finish();return
+	var grounds:Node=game.ground_cover.get_node("BrackenHouseGrounds")
+	if not check(grounds!=null and await wait_for(func():return grounds.ready_for_view,45),"Bracken woodland ready"):await finish();return
+	var frame:Transform3D=grounds.frame
+	print("DIG_FRAME ",frame)
+	game.session_menu.set_open(false)
+	game.set_physics_process(false)
+	game._clear_motion()
+	game.app_focused=true
+	game.zombies.set_process(false)
+	game.zombies.set_physics_process(false)
+	var hud:Node=game.player_hud
+	if slot_of(5)<0:hud.inventory.grant(5,1,hud.inventory.snapshot().revision)
+	hud.refresh()
+	if not check(hud.equip_item(5),"shovel equipped"):await finish();return
+	game.terrain.edit_measured.connect(func(row:Dictionary):publications.append(row))
+	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),true)
+	var contacts:={"lawn":Vector3(3,0,9),"path":Vector3(-3,0,8),"wild":Vector3(59,0,8)}
+	for area:String in contacts:
+		var centre:Vector3=frame*contacts[area]
+		var along:=frame.basis.z*(-1. if area=="path" else 1.)
+		game.player.global_position=centre+along*1.52
+		for i in 45:await physics_frame
+		var floor_hit:=ground_ray(centre)
+		if not check(not floor_hit.is_empty(),"ground at "+area):continue
+		centre.y=floor_hit.position.y
+		var feet:=ground_ray(centre+along*1.52)
+		if not check(not feet.is_empty(),"footing at "+area):continue
+		game.player.global_position=feet.position+Vector3.UP*.04
+		game.camera.position=Vector3.UP*1.62
+		game.camera.look_at(centre-Vector3.UP*.38)
+		var pose:Transform3D=game.camera.global_transform
+		game.yaw=pose.basis.get_euler().y
+		game.pitch=pose.basis.get_euler().x
+		game.player.rotation.y=game.yaw
+		game.camera.rotation=Vector3(game.pitch,0,0)
+		for i in 40:await process_frame
+		await record_ground(area+"_surface",pose)
+		var changes:=publications.size()
+		for offset:Vector2 in [Vector2.ZERO,Vector2(1,0),Vector2(0,-1),Vector2(1,-1),Vector2(-1,0),Vector2(-1,-1),Vector2.ZERO,Vector2(1,0)]:
+			var sample:=ground_ray(centre+frame.basis*Vector3(offset.x,0,offset.y))
+			if sample.is_empty():continue
+			game.camera.look_at(sample.position)
+			var hit:Dictionary=game.world_attack.target()
+			for clear in 12:
+				if hit.get("kind")!="cover" or hit.get("species",0)==0:break
+				if not game.world_attack.apply_target(hit):break
+				await physics_frame
+				game.camera.look_at(sample.position)
+				hit=game.world_attack.target()
+			if hit.get("kind")!="terrain":
+				print("DIG_MISS ",area," ",offset," ",hit.get("kind"))
+				continue
+			var prior:=publications.size()
+			if not game.world_attack.apply_target(hit):continue
+			await wait_for(func():return publications.size()>prior and not game.terrain.pending_edit,5)
+			for i in 3:await physics_frame
+			print("DIG_HIT ",area," ",hit.position," ",publications.size())
+		check(publications.size()-changes>=5,"published cuts "+area)
+		await wait_for(func():return grounds.ready_for_view,10)
+		await record_ground(area+"_cut",pose)
+	check(FileAccess.get_sha256(source)==saved,"source world unchanged")
+	await finish()
+
+func ground_ray(p:Vector3)->Dictionary:
+	return game.structures.blocks.raycast_scene(p+Vector3.UP*10.,p-Vector3.UP*10.,1,[game.player.get_rid()])
+
+func record_ground(label:String,pose:Transform3D)->void:
+	game.camera.global_transform=pose
+	var timings:=[]
+	var cpu:=[]
+	var rid:=root.get_viewport_rid()
+	for i in 36:
+		await RenderingServer.frame_post_draw
+		if i>=12:
+			timings.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
+			cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(rid))
+	timings.sort()
+	cpu.sort()
+	print("DIG_RENDER ",label," cpu_ms=",cpu[12]," draws=",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," objects=",Performance.get_monitor(Performance.OBJECT_COUNT)," peak=",OS.get_static_memory_peak_usage())
+	print("DIG_VIEW ",label," ",game.camera.global_transform," gpu_ms=",timings[12]," peak=",OS.get_static_memory_peak_usage())
+	check(root.get_texture().get_image().save_jpg(evidence.path_join(label+".jpg"),.96)==OK,"capture "+label)
 
 func finish()->void:
 	if is_instance_valid(game):

@@ -274,6 +274,12 @@ func _road_access()->bool:
 	var mask:PackedByteArray=cover.structures.overlap_mask(footprint,AABB(Vector3(-1.7,-3.6,-11),Vector3(3.4,7.2,22)))
 	return mask.size()==1 and mask[0]==0
 
+func _bank(i:int)->Vector4:
+	return Vector4(profile[i],profile[i+1],profile[i+3],profile[i+6])
+
+func configure_roots()->PackedVector3Array:
+	return contacts.configure(frame,sheet,_bank(0),_bank(7))
+
 func show_finish(active:bool)->void:
 	# The base shader is needed only for a controlled comparison. Ordinary
 	# activation sets the uniforms on the material prepared at world startup.
@@ -287,6 +293,10 @@ func show_finish(active:bool)->void:
 	_bind_road()
 	terrain.material.set_shader_parameter(layer_prefix+"origin",frame.origin)
 	terrain.material.set_shader_parameter(layer_prefix+"forward",Vector2(frame.basis.z.x,frame.basis.z.z))
+	# Same two level banks as the earthworks survey. Later profile rows
+	# excavate rooms and must not carry turf down into a basement.
+	terrain.material.set_shader_parameter(layer_prefix+"pad",_bank(0))
+	terrain.material.set_shader_parameter(layer_prefix+"walk",_bank(7))
 
 func _process(delta:float)->void:
 	if foliage!=null:_view_update()
@@ -310,7 +320,7 @@ func _process(delta:float)->void:
 			ready_for_view=true
 			set_process(false)
 			return
-		places=contacts.configure(frame,sheet)
+		places=configure_roots()
 		if places.is_empty() or (spec.landscape.finish and not finish.code.contains("#define PLACE_GROUND")):
 			push_error("Missing layout or ground material for "+spec.id)
 			set_process(false)

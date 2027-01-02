@@ -35,13 +35,34 @@ vec3 triplanar(sampler2D tex, vec3 p, vec3 w, vec3 dx, vec3 dy) {
       + textureGrad(tex,p.xz,dx.xz,dy.xz).rgb*w.y
       + textureGrad(tex,p.xy,dx.xy,dy.xy).rgb*w.z;
 }
+// PLACE_GROUND_FUNCTION
+#ifdef PLACE_GROUND
+// Same rectangular banks and eased shoulders as stage_bank. Only the
+// undug grade moves. Authored cellar cuts are not a second ground plane.
+float bank_weight(vec2 p,vec4 bank){
+ vec2 outside=max(vec2(abs(p.x)-bank.z,max(bank.x-p.y,p.y-bank.y)),vec2(0.0));
+ return 1.0-smoothstep(0.0,max(bank.w,0.001),length(outside));
+}
+float grade_depth(float depth,vec3 rel,vec2 forward,vec4 pad,vec4 walk){
+ float reach=max(pad.z+max(abs(pad.x),abs(pad.y))+pad.w,walk.z+max(abs(walk.x),abs(walk.y))+walk.w);
+ if(pad.w<=0.0 || max(abs(rel.x),abs(rel.z))>reach)return depth;
+ vec2 p=vec2(dot(rel.xz,vec2(forward.y,-forward.x)),dot(rel.xz,forward));
+ return mix(mix(depth,-rel.y,bank_weight(p,pad)),-rel.y,bank_weight(p,walk));
+}
+// PLACE_GRADE_FUNCTION
+#endif
 void vertex(){
  wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
  wn=normalize(MODEL_NORMAL_MATRIX*NORMAL);
  visibility=UV;
  material_weights=COLOR;
+ // Decode metres before interpolation. A raised lawn and a cut bank both
+ // start at depth zero even when the natural hillside is several metres off.
+ material_weights.a=COLOR.a*8.0-4.0;
+#ifdef PLACE_GROUND
+ material_weights.a=place_depth(wp,material_weights.a);
+#endif
 }
-// PLACE_GROUND_FUNCTION
 void fragment(){
  vec3 n=normalize(wn);
  // Project from the triangle plane, not the smoothed lighting normal, which
@@ -63,7 +84,9 @@ void fragment(){
   // would wrap that error to nearly one and paint untouched terrain asphalt.
   float asphalt=clamp((UV2.y-floor(UV2.y+0.5))*4.0,0.0,1.0);
   float total=clamp(dot(blend,vec3(1.0))+asphalt,0.0,1.0);
-  float exposed=max(material_weights.a,1.0-smoothstep(0.52,0.76,n.y));
+  float depth=material_weights.a;
+  float cut=smoothstep(0.15,0.48,depth);
+  float exposed=max(cut,1.0-smoothstep(0.52,0.76,n.y));
   // Never interpolate a categorical material ID and threshold it. That was
   // painting unmodified corner vertices with rectangular stone fringes.
   // Native continuous vein weight, zero outside isolated geological capsules.
@@ -71,7 +94,10 @@ void fragment(){
 #ifdef PLACE_GROUND
   // Only draw the underlying terrain where it can contribute. Keep
   // explicit gradients even inside the nonuniform footprint.
-  vec4 plot=place_ground(wp,n.y,w.y,dx.xz,dy.xz,blend.g+blend.b+asphalt+ore);
+  // Triangle projection weights are discontinuous across shared edges.
+  // Use the interpolated slope for finish coverage and retire it on cuts,
+  // including horizontal floors where the normal points straight up again.
+  vec4 plot=place_ground(wp,n.y,n.y*n.y,dx.xz,dy.xz,max(cut,blend.g+blend.b+asphalt+ore));
   if(plot.a>=1.0)color=plot.rgb;
   else {
 #endif
@@ -79,7 +105,18 @@ void fragment(){
   float biome_weight=(1.0-exposed)*(1.0-total);
   vec3 wood=vec3(0.28,0.14,0.055)*(0.94+0.06*sin(wp.y*18.0+sin(wp.x*1.8)));
   color=wood*blend.g+vec3(0.32,0.37,0.42)*blend.b;
-  if(rock_weight>0.001)color+=triplanar(gravel,p,w,dx,dy)*rock_weight;
+  if(rock_weight>0.001){
+   // Reuse the aggregate sample for dark humus, warmer subsoil and then
+   // exposed stone. Keep the original material on uncut rock faces.
+   // The biome/plot already fades by cut. Applying it twice leaves a
+   // white gravel ring. Keep explicitly painted stone out of the soil mix.
+   float earth=smoothstep(0.04,0.15,depth)*(1.0-smoothstep(1.55,2.25,depth));
+   vec3 projection=mix(w,n*n,0.88*earth);
+   vec3 stone=triplanar(gravel,p,projection,dx,dy);
+   float grain=dot(stone,vec3(0.25,0.6,0.15));
+   vec3 soil=mix(vec3(0.36,0.19,0.098),vec3(0.56,0.325,0.17),smoothstep(0.25,1.6,depth));
+   color+=mix(stone,soil*(0.075+grain*0.8),earth*(1.0-blend.r))*rock_weight;
+  }
   // Reuse the mipmapped aggregate texture; no extra texture or overlay surface.
   if(asphalt>0.001)color+=(vec3(0.025)+triplanar(gravel,p,w,dx,dy)*0.12)*asphalt;
   if(biome_weight>0.001){

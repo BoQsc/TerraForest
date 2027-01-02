@@ -17,7 +17,7 @@ namespace terraforest {
 class NativePlaceGrounds : public RefCounted {
     GDCLASS(NativePlaceGrounds,RefCounted)
     static constexpr int limit=2048, budget=512, kinds=9;
-    struct Plant {Vector3 root; Basis basis; int radius,kind;};
+    struct Plant {Vector3 root; Basis basis; int radius; uint8_t kind; bool level;};
     struct Hit {int index; Vector3 point;};
     std::vector<Plant> plants;
     std::vector<Hit> hits;
@@ -26,7 +26,8 @@ class NativePlaceGrounds : public RefCounted {
     bool contacted=false;
 protected:
     static void _bind_methods(){
-        ClassDB::bind_method(D_METHOD("configure","frame","sheet"),&NativePlaceGrounds::configure);
+        ClassDB::bind_method(D_METHOD("configure","frame","sheet","pad","walk"),&NativePlaceGrounds::configure,
+                             DEFVAL(Vector4()),DEFVAL(Vector4()));
         ClassDB::bind_method(D_METHOD("restart"),&NativePlaceGrounds::restart);
         ClassDB::bind_method(D_METHOD("assemble_approach","inverse","layers","gate"),&NativePlaceGrounds::assemble_approach);
         ClassDB::bind_method(D_METHOD("samples"),&NativePlaceGrounds::samples);
@@ -130,7 +131,8 @@ public:
         next=end=probes=0;contacted=false;hits.clear();
         for(auto &bed:beds)bed.clear();
     }
-    PackedVector3Array configure(const Transform3D &frame,const Ref<Resource> &sheet){
+    PackedVector3Array configure(const Transform3D &frame,const Ref<Resource> &sheet,
+                                 const Vector4 &pad,const Vector4 &walk){
         restart();plants.clear();
         if(sheet.is_null()||!frame.is_finite()||frame.basis.get_column(1)!=Vector3(0,1,0)||
            !frame.basis.is_equal_approx(frame.basis.orthonormalized())||
@@ -153,7 +155,13 @@ public:
             }
             out[i]=frame.xform(v);
             const Basis basis=Basis(Vector3(0,1,0),yaw[i]).scaled(Vector3(h,h*.91,h));
-            plants.push_back({out[i],basis,radius[i],species[i]});
+            // Inside a surveyed bank, the planting height is known. Exclude
+            // the interpolated edge where samples can also touch the slope.
+            const auto inside=[&](const Vector4 &bank){
+                return bank.w>0 && std::abs(v.x)<=bank.z-1 && v.z>=bank.x+1 && v.z<=bank.y-1;
+            };
+            const bool level=inside(pad)||inside(walk);
+            plants.push_back({out[i],basis,level?1:radius[i],uint8_t(species[i]),level});
         }
         return world;
     }
@@ -190,7 +198,9 @@ public:
             const Vector3 base=plant.root+Vector3(0,k-lo-r,0);
             const float t=-data[k]/(data[k+1]-data[k]);
             const Vector3 point=base.lerp(base+Vector3(0,1,0),t);
-            if(!point.is_finite()||std::abs(point.y-plant.root.y)>r-.18)continue;
+            // Never transplant a lawn root onto a newly excavated floor.
+            // Ungraded woodland retains the full authored search radius.
+            if(!point.is_finite()||std::abs(point.y-plant.root.y)>(plant.level?.15f:r-.18f))continue;
             hits.push_back({i,point});
             poses.push_back(Transform3D(Basis(),point));
         }
