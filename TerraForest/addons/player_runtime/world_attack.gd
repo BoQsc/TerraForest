@@ -171,7 +171,7 @@ func resolve_contact(identity:int)->void:
 			presenter.impact(identity,selected.get("kind",""),selected.get("material",""))
 		selected.repairing=pending.repairing
 		contact_noise(selected.get("position",game.camera.global_position),pending.item)
-		contact_effect.emit(selected)
+		if selected.get("material")!="glass":contact_effect.emit(selected)
 	impact_resolved.emit(identity,last_hit)
 
 func contact_noise(point:Vector3,item:int)->void:
@@ -254,6 +254,18 @@ func apply_target(t: Dictionary,context:RefCounted=null) -> bool:
 	var door_lock:RefCounted=game.doors.lock_for(t.collection,t.id) if t.kind=="model" and game.get("doors")!=null else null
 	if t.kind=="model" and t.collection.is_removal_protected(t.id) and not locked:
 		actor.notice("Empty stored contents before damaging this container");return false
+	# A pane shares the frame's collider. Only timber hits spend its durability.
+	if t.kind=="model" and game.get("combat")!=null and t.get("asset")==game.combat.Glazing.KEY:
+		var combat=game.combat
+		if combat.glass.contact(t,actor.direction,combat.projectile_surfaces):
+			if t.has("open"):return false
+			t.material="glass"
+			game.terrain.changed_since_save=true
+			combat.resolve_impact_feedback(t)
+			if item!=0:actor.inventory.wear_tool(actor.active_slot,1,actor.inventory.snapshot().revision)
+			actor.refresh()
+			actor.show_target_damage("Window glass",combat.Glazing.BROKEN-t.stage,combat.Glazing.BROKEN)
+			return true
 	var damage := material_damage(item,t.material,t.kind=="terrain")
 	if t.kind=="cover" and t.get("species",-1)==8:damage=1
 	var harvest:=harvest_profile(t);var before:Dictionary={};var result:Dictionary

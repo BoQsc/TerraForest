@@ -6,6 +6,8 @@ const Windows = preload("res://addons/structures/window_catalog.gd")
 const Doors = preload("res://addons/structures/door_catalog.gd")
 class Fixture extends Node3D:
 	var combat: Node
+	var ground_enabled := false
+	var storage := {"collection":null}
 	var camera: Camera3D
 	var player := CharacterBody3D.new()
 	var structures = preload("res://addons/structures/structures_world.gd").new()
@@ -29,6 +31,7 @@ class Fixture extends Node3D:
 		func lock_for(_batch: Node3D, _id: int) -> RefCounted: return self if reinforced else null
 	class Terrain extends Node3D:
 		var epoch := 1
+		var backend := {"region_terrain":false}
 		var changed_since_save := false
 
 var game := Fixture.new()
@@ -57,6 +60,65 @@ func shoot(point: Vector3, direction := Vector3.FORWARD, weapon := 7, dt := .025
 
 func damage(cell: Vector3i, maximum := 120) -> int:
 	return game.world_attack.durability.damage(game.world_attack.block_key(cell), maximum)
+
+func melee_actor(item: int, eye: Vector3, direction := Vector3.FORWARD) -> RefCounted:
+	var actor = preload("res://addons/player_runtime/world_action_context.gd").new()
+	actor.world=game
+	actor.body=game.player
+	actor.origin=eye
+	actor.direction=direction
+	actor.item=item
+	if item:
+		actor.inventory=preload("res://addons/player_runtime/item_catalog.gd").create_inventory()
+		assert(actor.inventory.grant(item,1,actor.inventory.get_revision()).ok)
+		actor.active_slot=0
+	return actor
+
+func strike(actor: RefCounted) -> bool:
+	var hit:Dictionary=game.world_attack.target(actor)
+	return not hit.is_empty() and game.world_attack.apply_target(hit,actor)
+
+func melee_windows(eye: Vector3) -> void:
+	var glass:=combat.glass
+	var attack=game.world_attack
+	var actor:=melee_actor(0,eye)
+	var frame:Dictionary=attack.target(actor)
+	check(frame.get("asset")==Windows.KEY,"the melee ray reaches a window placement")
+	if frame.get("asset")!=Windows.KEY:return
+	glass.restore_snapshot(PackedByteArray())
+	actor.origin.x=0
+	check(strike(actor) and glass.stage(1)==0 and attack.durability.damage(frame.key,frame.health)==5,"a punch on the centre rail only damages wood")
+	actor.origin=eye
+	window.set_removal_protected(1,true)
+	check(not strike(actor) and glass.stage(1)==0,"protected glass refuses a punch")
+	window.set_removal_protected(1,false)
+	actor.origin.z=2
+	check(not strike(actor) and glass.stage(1)==0,"a distant punch cannot crack glass")
+	var prior:PackedByteArray=attack.durability.capture_storage_snapshot()
+	actor.origin=eye
+	combat.set_projectile_surfaces(false)
+	check(strike(actor) and glass.stage(1)==0 and attack.durability.damage(frame.key,frame.health)==10,"disabling breakable glass retains the wood hit")
+	combat.set_projectile_surfaces(true)
+	attack.durability.restore_storage_snapshot(prior)
+	var elapsed:=0
+	for item:int in [0,1,2,5]:
+		actor=melee_actor(item,eye)
+		var count:=events.size()
+		game.terrain.changed_since_save=false
+		var start:=Time.get_ticks_usec()
+		var cracked:=strike(actor) and glass.stage(1)==1
+		var broken:=strike(actor) and glass.stage(1)==2
+		elapsed+=Time.get_ticks_usec()-start
+		check(cracked and broken and window.is_instance_visual_hidden(1) and game.terrain.changed_since_save and events.size()==count+2,"melee cracks then shatters the pane with item %d"%item)
+		if broken:
+			check(not strike(actor) and events.size()==count+2 and attack.durability.damage(frame.key,frame.health)==5,"an open pane absorbs no hit and leaves the wood intact")
+			if item:check(actor.inventory.snapshot().slots[0].wear==2,"only landed pane hits wear the tool")
+		attack.durability.restore_storage_snapshot(prior)
+		glass.restore_snapshot(PackedByteArray())
+		await process_frame
+	print("MELEE_WINDOW strikes=8 us=",elapsed," peak=",OS.get_static_memory_peak_usage())
+	actor=melee_actor(5,Vector3(-4,1.2,.25),Vector3.RIGHT)
+	check(strike(actor) and glass.stage(2)==1 and glass.stage(1)==0,"a shovel cracks the reverse side of a rotated narrow pane")
 
 func measure() -> void:
 	var pool := combat.holes
@@ -99,6 +161,8 @@ func run() -> void:
 	for child in [game.player, game.terrain, game.structures, game.world_vehicle, combat]: game.add_child(child)
 	combat.set_physics_process(false)
 	combat.game = game
+	game.combat = combat
+	game.world_attack.game = game
 	game.world_attack.durability = ClassDB.instantiate("NativeWorldDurability")
 	assert(game.structures.prepare())
 	window = Windows.register(game.structures).collection
@@ -265,6 +329,7 @@ func run() -> void:
 		check(broken and damage(cell)==prior,"host break replay is idempotent and grants no damage")
 		check(glass.restore_snapshot(saved) and glass.stage(1)==2 and glass.stage(2)==1,"save restores independent crack and break")
 		check(not glass.restore_snapshot(saved.slice(1)) and glass.capture_snapshot()==saved,"malformed state is rejected atomically")
+		await melee_windows(from)
 		window.remove_instances(PackedInt64Array([1,2]))
 		await process_frame
 		check(glass.capture_snapshot().is_empty(),"removed windows retire their damage")

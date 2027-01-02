@@ -40,7 +40,8 @@ func complete(actor:int,ticket:String,landed:bool,reason:String="",damage:Dictio
 	if _owner()._server:
 		var profiles:=_owner()
 		var session:RefCounted=profiles._session.get_ref() if profiles._session!=null else null
-		if session!=null and landed and contact.has("position") and contact.has("normal") and contact.kind in ["terrain","block","tree","cover","model","zombie"]:
+		# The glass transition already delivers one impact to every viewer.
+		if session!=null and landed and contact.get("material")!="glass" and contact.has("position") and contact.has("normal") and contact.kind in ["terrain","block","tree","cover","model","zombie"]:
 			var principal:int=profiles._principal_for_profile(actor)
 			if principal>0:
 				var surface:=contact.duplicate()
@@ -162,8 +163,9 @@ func _present(result:Dictionary,identity:int)->void:
 				var tools:Node=world.get("tool_view")
 				if tools and tools.presenter and tools.presenter.has_method("impact"):tools.presenter.impact(identity,"terrain",target.get("material",""))
 			# The hosting world already heard its canonical spatial sound.
-			if not profiles._server or target.get("repairing",false):attack.break_sound(target,true)
-			attack.contact_effect.emit(target)
+			if target.get("material")!="glass":
+				if not profiles._server or target.get("repairing",false):attack.break_sound(target,true)
+				attack.contact_effect.emit(target)
 		attack.impact_resolved.emit(identity,landed)
 	last_contact=result.duplicate(true);presented_contacts+=1
 func release(actor:int)->void:

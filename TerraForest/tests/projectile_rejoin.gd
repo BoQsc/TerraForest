@@ -23,6 +23,7 @@ func interest_position(_id: int) -> Vector3: return mirror.camera.position
 func setup(scene: Fixture, owner: Node, session: RefCounted) -> Node3D:
 	root.add_child(scene)
 	scene.combat=owner
+	scene.world_attack.game=scene
 	scene.camera=Camera3D.new()
 	for child in [scene.player,scene.terrain,scene.structures,scene.world_vehicle,owner,scene.camera]:
 		scene.add_child(child)
@@ -33,6 +34,7 @@ func setup(scene: Fixture, owner: Node, session: RefCounted) -> Node3D:
 	var batch:Node3D=Windows.register(scene.structures).collection
 	place(batch,1,Transform3D.IDENTITY)
 	place(batch,2,Transform3D(Basis.IDENTITY,Vector3(3,0,0)))
+	place(batch,227,Transform3D(Basis.IDENTITY,Vector3(-3,0,0)))
 	owner.prepare_impacts()
 	session.activity=Activity.new()
 	session.activity.game=scene
@@ -67,6 +69,8 @@ func connect_player(ticket: String) -> bool:
 func exercise() -> void:
 	var replica:=setup(mirror,other,guest)
 	window=setup(game,combat,host)
+	# Both scenes share one physics space. Only the host owns hit tests.
+	replica.set_collision_focus(Vector3(0,200,0))
 	combat.set_projectile_surfaces(true)
 	other.set_projectile_surfaces(false)
 	other.firearm_impact.connect(func(_hit):feedback+=1)
@@ -131,6 +135,10 @@ func replay_pages(replica:Node3D,eye:Vector3)->void:
 	check(host._peers[peer].has("window_replay"),"late join stays within the bounded control frame")
 	shoot(eye+Vector3.RIGHT*3)
 	check(await until(func():return other.glass.records.size()==226 and other.glass.stage(2)==2) and combat.glass.capture_snapshot()==other.glass.capture_snapshot(),"a live break during a paged replay takes precedence")
+	mirror.camera.position=Vector3.ZERO
+	var from:=eye-Vector3.RIGHT*3
+	check(strike(melee_actor(0,from)) and await until(func():return other.glass.stage(227)==1) and feedback==2,"guest sees a single host punch crack the glass")
+	check(strike(melee_actor(1,from)) and await until(func():return other.glass.stage(227)==2) and feedback==3 and replica.is_instance_visual_hidden(227) and other.hits==0,"a pickaxe shatters the same pane for the guest without a shot")
 	var current:PackedByteArray=other.glass.capture_snapshot()
 	guest._client_control(["window_state",17,true,before])
 	guest._client_control(["window_state",0,true,PackedByteArray([2])])

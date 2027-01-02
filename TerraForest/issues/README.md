@@ -1,6 +1,6 @@
 [KORVEN wrist and mix](ranged-hand-rig/README.md#korven-wrist-and-mix-1-january-2027) tracks forearm movement and the fixed camera. The [Forest Air mix](ranged-hand-rig/README.md#forest-air) supplies the shooter and nearby players with the same recordings at their respective levels. Hands-on and remote listening reviews remain open.
 
-[Projectile impacts and window damage](projectile-surfaces/README.md) covers default bullet marks, breakable glass, limited penetration and multiplayer replay.
+[Projectile impacts and window damage](projectile-surfaces/README.md) covers default bullet marks, glass broken by punches, tools or shots, limited penetration and multiplayer replay.
 
 [Trader counter](trader-counter/README.md) covers the illustrated shop, new E2 furnishings, solo greeting, boarding clearance, rendering cost and travel limits.
 

@@ -32,7 +32,12 @@ py -3 -B tools/run_godot_check.py projectile_surfaces --isolated-render --timeou
 **Player → Bullet marks, breakable glass and penetration** starts checked.
 Clearing it for the session restores the previous shot behavior and clears
 temporary marks. Existing window damage stays in the world.
-The host controls whether new shots can break windows or penetrate cover.
+The host controls whether hits can break glass and shots can penetrate cover.
+
+With empty hands or a melee tool, aim beside the wooden rail and attack
+twice. The first hit cracks the glass and the second shatters it. Shots and
+swings share damage. A swing through an empty pane costs no tool wear.
+The host sends the glass impact once, including to the player who swung.
 
 Shoot through the glass beside the central rail, repeat at
 the same window, then fire through the opening. Check the rail and the

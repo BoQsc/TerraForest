@@ -213,6 +213,11 @@ func listen_host_contacts(schema:RefCounted)->void:
 	host._feedback.complete(1,ticket,true,"",{},{"kind":"zombie","position":Vector3.UP,"normal":Vector3.RIGHT,"attacker_origin":Vector3.BACK,"local_hit":true})
 	check(heard.hits==3 and heard.last_kind=="zombie" and heard.positional and other.impact_effects.emitted_events==3 and other.impact_effects.last_event.material=="flesh","observer hears and sees one host zombie contact at the shared position")
 	check(session.frames.size()==3 and not session.frames.back()[4].has("attacker_origin") and not session.frames.back()[4].has("local_hit"),"the attacker's private context stays on the server")
+	# The glass state carries the sound and debris. The swing still needs its receipt.
+	ticket=host._feedback.reserve(1)
+	host._feedback._track({"ok":true,"ticket":ticket},9)
+	host._feedback.complete(1,ticket,true,"",{},{"kind":"model","material":"glass","position":Vector3.UP,"normal":Vector3.RIGHT,"stage":2})
+	check(resolved.back()==9 and effects.emitted_events==8 and session.frames.size()==3,"glass confirms the swing without a second tool effect")
 	shovel_contacts(host,state,session)
 	host.end()
 	check(not host._server and not host.ready(),"closing host play releases the local authority role")
