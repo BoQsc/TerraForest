@@ -54,6 +54,24 @@ func run()->void:
 	pickups.physics.reset();provider._restore(sections,1)
 	handle=pickups.stores[0].resolve_identity(result.id)
 	check(fixture.snapshot_restore_ok and pickups.stores[0].get_position(handle)==moving,"compound restore preserves exact in-flight pickup position")
+	var swept:Array[AABB]=[]
+	var probe:=func(bounds:AABB):swept.append(bounds);return false
+	pickups.step_physics(1./60.,true,probe)
+	# Remove the actual in-flight displacement and readiness margin before
+	# comparing all three physical dimensions with the world model.
+	var motion_bytes:PackedByteArray=sections.pickup_physics
+	var speed:=Vector3(motion_bytes.decode_float(32),motion_bytes.decode_float(36),motion_bytes.decode_float(40))
+	var travel:=(speed/60.+Vector3.DOWN*20./3600.).abs()
+	var source:Vector3=preload("res://addons/tf_content/asset_library.gd").art(8).get_meta("authored_size")
+	var fitted:=Vector3(source.z,source.x,source.y)+Vector3.ONE*.01
+	print("RIFLE_SWEEP ",swept," velocity=",speed," expected_size=",fitted)
+	check(swept.size()==1 and (swept[0].size-travel-Vector3.ONE*.46).is_equal_approx(fitted),"reloaded rifle keeps its long flat swept box")
+	pickups.set_full_size_enabled(false)
+	pickups.step_physics(1./60.,true,probe)
+	check(swept.size()==2 and (swept[1].size-travel).is_equal_approx(Vector3.ONE*.80),"live compact preference restores the short physical box")
+	pickups.set_full_size_enabled(true)
+	pickups.step_physics(1./60.,true,probe)
+	check(swept.size()==3 and swept[2].is_equal_approx(swept[0]),"resizing restores the same rifle bounds before resuming")
 	var paused:Vector3=moving
 	for i in 8:
 		pickups.step_physics(1.0/60,false,func(_bounds:AABB):return true);await physics_frame

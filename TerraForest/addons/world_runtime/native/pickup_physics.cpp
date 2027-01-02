@@ -10,10 +10,10 @@ namespace terraforest {
 using namespace godot;
 void NativePickupPhysics::_bind_methods(){
     ClassDB::bind_method(D_METHOD("configure","space","exclude","transform"),&NativePickupPhysics::configure);
-    ClassDB::bind_method(D_METHOD("bind_store","batch","store"),&NativePickupPhysics::bind_store);
-    ClassDB::bind_method(D_METHOD("set_layout","batch","half_extents","offset"),&NativePickupPhysics::set_layout);
+    ClassDB::bind_method(D_METHOD("bind_store","batch","store","contents"),&NativePickupPhysics::bind_store,DEFVAL(Variant()));
+    ClassDB::bind_method(D_METHOD("set_layout","batch","half_extents","offset","item"),&NativePickupPhysics::set_layout,DEFVAL(0));
     ClassDB::bind_method(D_METHOD("can_launch"),&NativePickupPhysics::can_launch);
-    ClassDB::bind_method(D_METHOD("launch","batch","handle","velocity"),&NativePickupPhysics::launch);
+    ClassDB::bind_method(D_METHOD("launch","batch","handle","velocity","item"),&NativePickupPhysics::launch,DEFVAL(0));
     ClassDB::bind_method(D_METHOD("forget","batch","identity"),&NativePickupPhysics::forget);
     ClassDB::bind_method(D_METHOD("reset"),&NativePickupPhysics::reset);
     ClassDB::bind_method(D_METHOD("step","delta","run","ready"),&NativePickupPhysics::step);
@@ -26,16 +26,18 @@ NativePickupPhysics::~NativePickupPhysics(){
     reset();auto *server=PhysicsServer3D::get_singleton();
     if(server){if(shape.is_valid())server->free_rid(shape);for(const auto &entry:layouts)if(entry.second.shape.is_valid())server->free_rid(entry.second.shape);}
 }
-NativePickupPhysics::Layout NativePickupPhysics::layout_for(int batch)const{
-    auto found=layouts.find(batch);return found==layouts.end()?Layout():found->second;
+NativePickupPhysics::Layout NativePickupPhysics::layout_for(int batch,int item)const{
+    auto found=layouts.find({batch,item});
+    if(item && found==layouts.end())found=layouts.find({batch,0});
+    return found==layouts.end()?Layout():found->second;
 }
-bool NativePickupPhysics::set_layout(int batch,const Vector3 &half,const Vector3 &offset){
-    if(!stores.count(batch)||!half.is_finite()||!offset.is_finite()||half.x<.01||half.y<.01||half.z<.01||half.x>16||half.y>16||half.z>16)return false;
-    const Layout old=layout_for(batch);if(old.half==half&&old.offset==offset)return true;
+bool NativePickupPhysics::set_layout(int batch,const Vector3 &half,const Vector3 &offset,int item){
+    if(item<0||(item&&!stacks.count(batch))||!stores.count(batch)||!half.is_finite()||!offset.is_finite()||half.x<.01||half.y<.01||half.z<.01||half.x>16||half.y>16||half.z>16)return false;
+    const Layout old=layout_for(batch,item);if(old.half==half&&old.offset==offset)return true;
     auto *server=PhysicsServer3D::get_singleton();Layout next;next.half=half;next.offset=offset;
     next.shape=server->box_shape_create();if(!next.shape.is_valid())return false;
     server->shape_set_data(next.shape,half);
-    for(auto &motion:records)if(motion.identity&&motion.batch==batch&&motion.body.is_valid()){
+    for(auto &motion:records)if(motion.identity&&motion.batch==batch&&motion.item==item&&motion.body.is_valid()){
         auto store=stores.at(batch);
         if(!motion.suspended){
             Transform3D pose=server->body_get_state(motion.body,PhysicsServer3D::BODY_STATE_TRANSFORM);
@@ -49,7 +51,10 @@ bool NativePickupPhysics::set_layout(int batch,const Vector3 &half,const Vector3
         server->body_set_shape(motion.body,0,next.shape);
         server->body_set_state(motion.body,PhysicsServer3D::BODY_STATE_TRANSFORM,Transform3D(Basis(),world.xform(store->get_position(motion.handle)+offset)));
     }
-    layouts[batch]=next;if(old.shape.is_valid())server->free_rid(old.shape);return true;
+    // The previous layout may have been inherited from the batch.
+    auto &owned=layouts[{batch,item}];
+    if(owned.shape.is_valid())server->free_rid(owned.shape);
+    owned=next;return true;
 }
 bool NativePickupPhysics::configure(RID physics_space,RID exclude,const Transform3D &transform){
     if(space.is_valid()||!physics_space.is_valid()||!transform.is_finite()||std::abs(transform.basis.determinant())<.001)return false;
@@ -57,8 +62,9 @@ bool NativePickupPhysics::configure(RID physics_space,RID exclude,const Transfor
     auto *server=PhysicsServer3D::get_singleton();shape=server->box_shape_create();
     server->shape_set_data(shape,Vector3(.17,.17,.17));return shape.is_valid();
 }
-bool NativePickupPhysics::bind_store(int batch,const Ref<NativeEntityStore> &store){
+bool NativePickupPhysics::bind_store(int batch,const Ref<NativeEntityStore> &store,const Ref<RefCounted> &contents){
     if(batch<0||store.is_null()||stores.count(batch))return false;
+    if(contents.is_valid())stacks.emplace(batch,contents);
     stores.emplace(batch,store);return true;
 }
 void NativePickupPhysics::release(Motion &motion){
@@ -77,10 +83,17 @@ bool NativePickupPhysics::create_body(Motion &motion){
     auto found=stores.find(motion.batch);if(found==stores.end()||!space.is_valid())return false;
     auto store=found->second;motion.handle=store->resolve_identity(motion.identity);
     if(!motion.handle)return false;
+    // Launch precedes inventory debit. Restored motions instead resolve the
+    // item once, after both canonical storage sections have been restored.
+    if(!motion.item && stacks.count(motion.batch)){
+        PackedInt64Array ids;ids.append(motion.identity);
+        const PackedByteArray slots=stacks.at(motion.batch)->call("capture_pickup_slots",ids,0);
+        if(slots.size()==16)motion.item=slots.decode_u32(0);
+    }
     auto *server=PhysicsServer3D::get_singleton();motion.body=server->body_create();
     if(!motion.body.is_valid())return false;
     server->body_set_mode(motion.body,PhysicsServer3D::BODY_MODE_STATIC);
-    const Layout layout=layout_for(motion.batch);
+    const Layout layout=layout_for(motion.batch,motion.item);
     server->body_add_shape(motion.body,layout.shape.is_valid()?layout.shape:shape);
     server->body_set_collision_layer(motion.body,1u<<21);
     server->body_set_collision_mask(motion.body,7|(1u<<21));
@@ -93,12 +106,12 @@ bool NativePickupPhysics::create_body(Motion &motion){
     server->body_set_state(motion.body,PhysicsServer3D::BODY_STATE_TRANSFORM,Transform3D(Basis(),world.xform(store->get_position(motion.handle)+layout.offset)));
     server->body_set_space(motion.body,space);motion.suspended=true;return true;
 }
-bool NativePickupPhysics::launch(int batch,int64_t handle,const Vector3 &velocity){
+bool NativePickupPhysics::launch(int batch,int64_t handle,const Vector3 &velocity,int item){
     auto found=stores.find(batch);int slot=available();
     if(slot<0||!space.is_valid()||found==stores.end()||!found->second->contains(handle)||!velocity.is_finite()||velocity.length()>64)return false;
     const int64_t identity=found->second->persistent_id(handle);
     for(const auto &record:records)if(record.identity==identity&&record.batch==batch)return false;
-    Motion next;next.batch=batch;next.identity=identity;next.velocity=velocity;
+    Motion next;next.batch=batch;next.item=stacks.count(batch)?item:0;next.identity=identity;next.velocity=velocity;
     if(!create_body(next))return false;
     release(records[slot]);records[slot]=next;found->second->set_velocity(handle,velocity);return true;
 }
@@ -112,9 +125,9 @@ Dictionary NativePickupPhysics::step(double delta,bool run,const Callable &ready
     for(auto &motion:records){
         if(!motion.identity)continue;
         auto store=stores.at(motion.batch);
-        const Layout layout=layout_for(motion.batch);
         if(!store->resolve_identity(motion.identity)){release(motion);changed=true;continue;}
         if(!motion.body.is_valid()&&!create_body(motion)){release(motion);changed=true;continue;}
+        const Layout layout=layout_for(motion.batch,motion.item);
         Vector3 position=store->get_position(motion.handle);
         if(!motion.suspended){
             Transform3D pose=server->body_get_state(motion.body,PhysicsServer3D::BODY_STATE_TRANSFORM);

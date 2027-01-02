@@ -22,6 +22,10 @@ func run()->void:
 	var data:=Pickups.new();scene.add_child(data)
 	check(data.prepare(Persistence.new(),Items.create_inventory(),false) and data.configure_physics(RID(),false) and data.renderers.is_empty() and data.meshes.size()==pickups.meshes.size(),"dedicated pickup preparation registers real data/physics without rendering nodes")
 	check(data.collision_half(1)==pickups.collision_half(1) and data.visual_offset(1)==pickups.visual_offset(1),"data-only authority keeps the original authored item collision dimensions")
+	var rifle:=Items.create_inventory()
+	rifle.grant(8,1,rifle.snapshot().revision)
+	var expected_layout:=pickups.carried_layout(rifle,0)
+	check(expected_layout.half.x>.46 and data.carried_layout(rifle,0)==expected_layout,"headless authority and client fit the same rifle")
 	var a:=actor(scene,Vector3(-4,0,0));var b:=actor(scene,Vector3(4,0,0))
 	await physics_frame;await physics_frame
 	first.grant(1,1,first.snapshot().revision);first.wear_tool(0,17,first.snapshot().revision)
@@ -30,6 +34,20 @@ func run()->void:
 	var unchanged:PackedByteArray=first.capture_storage_snapshot()
 	var yes:=func(_value:Variant)->bool:return true
 	var no:=func(_value:Variant)->bool:return false
+	# Permit only the central placement. Its edge overlaps the rifle muzzle
+	# while the two compact representatives would have room.
+	data.set_physics_enabled(false)
+	var muzzle:=a.position+Vector3(.51,.2,-1.2)
+	var supply:=Items.create_inventory()
+	supply.grant(229,1,supply.snapshot().revision)
+	var single_spot:=func(point:Vector3)->bool:return is_equal_approx(point.x,a.position.x)
+	var intact:PackedByteArray=supply.capture_storage_snapshot()
+	var placed:=data.drop_one(rifle,0,rifle.snapshot().revision,muzzle)
+	var blocked:=data.drop_carried(a,supply,0,supply.snapshot().revision,1,yes,yes,single_spot)
+	check(placed.ok and not blocked.ok and supply.capture_storage_snapshot()==intact,"rifle muzzle blocks overlapping placement without debit")
+	data.set_full_size_enabled(false)
+	var allowed:=data.drop_carried(a,supply,0,supply.snapshot().revision,1,yes,yes,single_spot)
+	check(allowed.ok and data.stores[0].statistics().active==2,"compact drops allow the same clear spot")
 	var refused:Dictionary=pickups.drop_carried(a,first,0,first.snapshot().revision,1,no,yes,pickups.reachable_from.bind(a))
 	check(not refused.ok and first.capture_storage_snapshot()==unchanged and pickups.physics.statistics().active==0,"unready player region rejects before inventory debit or physics admission")
 	refused=pickups.drop_carried(a,first,0,first.snapshot().revision,1,yes,no,pickups.reachable_from.bind(a))

@@ -1,5 +1,6 @@
 #pragma once
 #include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
 #include <godot_cpp/variant/packed_int64_array.hpp>
@@ -51,6 +52,8 @@ class NativeEntityStore : public godot::RefCounted {
     int64_t spawn_unchecked(const godot::Vector3 &position, const godot::Vector3 &velocity, uint64_t persistent_id = 0);
     void index_insert(uint32_t index);
     void index_remove(uint32_t index);
+    godot::Dictionary query_segment_impl(const godot::Vector3 &from,const godot::Vector3 &to,double radius,int candidate_budget,
+        godot::RefCounted *stacks,const godot::Dictionary *profiles) const;
 protected:
     static void _bind_methods();
 public:
@@ -73,6 +76,8 @@ public:
     bool restore_storage_snapshot(const godot::PackedByteArray &data);
     godot::Dictionary query_sphere(const godot::Vector3 &center,double radius,int result_limit=256,int candidate_budget=4096) const;
     godot::Dictionary query_sphere_nearest(const godot::Vector3 &center,double radius,int result_limit=256,int candidate_budget=4096) const;
+    godot::Dictionary query_pickup_segment(const godot::Vector3 &from,const godot::Vector3 &to,double radius,int candidate_budget,
+        const godot::Ref<godot::RefCounted> &stacks,const godot::Dictionary &profiles) const;
     godot::Dictionary query_segment(const godot::Vector3 &from,const godot::Vector3 &to,double radius,int candidate_budget=256) const;
 };
 }

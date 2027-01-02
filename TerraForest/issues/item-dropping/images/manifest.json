@@ -40,5 +40,12 @@
     "sha256": "118b70f8fb8c6ae5ccf6e7d9ecb3c15552171d88a28d30fe9314351bafb2002d",
     "caption": "Actual executable/PCK 8a8f3b69, temporary seed-1703 woodland with support fixture, 1920x1080. Player shows original-size and physical drops enabled. Real G and recovery were checked with full-size tools and physics on/off. Agent inspected; user visual approval pending.",
     "provenance": "Original repository runtime capture using retained project assets; inherited notices and provenance qualifications remain applicable. No external image imported."
+  },
+  {
+    "file": "firearm-sizes.jpg",
+    "source": "reports/checks/20270102T075924260724Z/sizes.jpg",
+    "sha256": "439e71eb9f5b147b334cf65edcfbdd9856962ad2be591922292d0dd8987456cb",
+    "caption": "Source build on 7f47fcdf with the size correction. Orthographic Godot rendering of two native pickup batches with the same inventory and scale. The rows show original and compact settings. KORVEN, carbine, VORAN and apple from left to right. User review pending.",
+    "provenance": "TerraForest contributors with Codex, 2027-01-02. Original game capture, CC0-1.0. Equipment and supply sources and notices are in authoring/assets/catalog.json."
   }
 ]

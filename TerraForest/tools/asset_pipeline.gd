@@ -29,6 +29,9 @@ func snapshot() -> Dictionary:
 	if catalog.get("schema")!=1 or not catalog.get("assets") is Dictionary or catalog.assets.is_empty():
 		return reject("Missing or invalid asset catalog")
 	var files:=RECIPE.duplicate()
+	var dimensions:Dictionary=catalog.pickup_dimensions
+	files.append_array([dimensions.ground,dimensions.geometry])
+	files.append_array(dimensions.clothing.values())
 	var ids:={}
 	var forbidden:={}
 	var registry:=read("res://docs/deprecations.json")
@@ -159,20 +162,39 @@ func generate(state:Dictionary) -> bool:
 	if state.outputs.has(Library.BATCH):
 		# Assemble shared geometry and its shader once, before publication.
 		var drops:={}
+		var sizes:={}
 		for entry:Dictionary in entries.values():
-			if not entry.has("item") or not entry.roles.has("drop"):continue
+			if not entry.has("item"):continue
+			if entry.roles.has("pickup_parts"):
+				# The original carbine's two rigid surfaces already share a
+				# rest frame. This drop-only role has no replacement hand rig.
+				var parts:Resource=load(entry.roles.pickup_parts)
+				var art:={"body":parts.get_meta("body"),"magazine":parts.get_meta("magazine")}
+				var bounds:AABB=art.body.get_aabb().merge(art.magazine.get_aabb())
+				var image:Image=await portrait(art,bounds,{})
+				image.resize(128,128,Image.INTERPOLATE_LANCZOS)
+				image.fix_alpha_edges()
+				var icon:=ImageTexture.create_from_image(image)
+				if not silhouette(icon,image,bounds):return false
+				entry.drop_size=Vector3(bounds.size.z,bounds.size.x,bounds.size.y)
+				sizes[int(entry.item)]=entry.drop_size
+				drops[int(entry.item)]=icon
+				continue
+			if not entry.roles.has("drop"):continue
 			var path:String=staged.get(entry.roles.drop,entry.roles.drop)
 			var texture:=ResourceLoader.load(path,"",ResourceLoader.CACHE_MODE_IGNORE) as Texture2D
 			if not texture or not texture.has_meta("vertices") or not texture.has_meta("uv"):
 				error="Missing shared pickup profile "+path
 				return false
 			drops[int(entry.item)]=texture
-		var batch:=DropModels.new().bake_pickup_mesh(drops)
+			if entry.has("drop_size"):sizes[int(entry.item)]=entry.drop_size
+		var batch:=DropModels.new().bake_pickup_mesh(drops,sizes)
 		if not batch or not save(batch,Library.BATCH):return false
 	if state!=snapshot():
 		error="Asset inputs changed during publication"
 		return false
 	index.set_meta("assets",entries)
+	index.set_meta("pickup_spans",pickup_spans(rows.pickup_dimensions))
 	if not save(index,Library.INDEX):return false
 	var record:={"inputs":state.inputs,"outputs":{}}
 	for path:String in state.outputs:record.outputs[path]=FileAccess.get_sha256(staged[path])
@@ -189,6 +211,25 @@ func generate(state:Dictionary) -> bool:
 			error="Cannot install "+path
 			return false
 	return current(state)
+
+# Reuse the native drop meshes. Only undo the old 35 cm normalization
+# where it shrank an actual item. Never regenerate foliage in gameplay.
+func pickup_spans(sources:Dictionary)->Dictionary:
+	var spans:={101:1.,102:1.,103:1.,104:1.}
+	for key:String in sources.clothing:
+		var mesh:Mesh=load(sources.clothing[key])
+		spans[int(key)]=mesh.get_aabb().get_longest_axis_size()
+	var woodland:Script=load(sources.ground)
+	var species:=[0,0,0,1,2,3,4,5,6,7,0,8]
+	var sizes:={}
+	for i in species.size():
+		var kind:int=species[i]
+		if not sizes.has(kind):
+			var mesh:Mesh=woodland.build(kind,false)
+			sizes[kind]=mesh.get_aabb().get_longest_axis_size()
+		if sizes[kind]>.35:spans[201+i]=sizes[kind]
+	print("PICKUP_SPANS ",spans)
+	return spans
 
 # Generate distance indices from the actual current skin, including the
 # relaxed hands. Materials are bound once from the same package at runtime.
@@ -263,7 +304,11 @@ func rigid(key:String,row:Dictionary,entry:Dictionary) -> bool:
 		var path:=DIR+key+".icon.res"
 		if not save(texture,path):return false
 		if row.get("icon",false):entry.roles.icon=path
-		if row.get("drop",false):entry.roles.drop=path
+		if row.get("drop",false):
+			entry.roles.drop=path
+			# The profile lies on its side. Keep the fitted world dimensions
+			# available to data-only authorities without loading the weapon.
+			entry.drop_size=Vector3(bounds.size.z,bounds.size.x,bounds.size.y)
 	return true
 
 func assemble(model:Node3D,row:Dictionary) -> Dictionary:

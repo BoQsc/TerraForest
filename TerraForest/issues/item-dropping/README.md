@@ -1,12 +1,94 @@
 # G drops the held gameplay item
 
-- Status: Implemented / installed; functional checks pass, targeting timing open.
-- Updated: 2026-11-04. Base fix: `436d3022`; physical-drop follow-up below.
-- User visual review: Pending. Agent inspected the final packaged capture.
+- Status: Source correction. The installed-build results below apply to the earlier tool change.
+- Updated: 2027-01-02. Base fix: `436d3022`; physical-drop follow-up below.
+- User visual review: Pending. The firearm comparison was inspected in the source build.
 - Symptom: New inventory IDs were missing from a separate pickup whitelist,
   preventing guns, coal, ammunition, barrels and coins from being dropped.
 
 ## Required behavior and changes
+
+### Original-size dropped weapons and supplies
+
+Equip a KORVEN, press G on open ground and compare it with a VORAN
+dropped beside it. With **Esc → Player → Original-size dropped items**
+enabled, the two guns used to have the same 30.95 cm length. The
+[original check](../../reports/checks/20270102T074607817693Z/console.log)
+reproduced five failures including a missed pickup at the rifle muzzle.
+The previous size option only read metadata on dedicated tool batches.
+
+![Top row shows original size and bottom row shows compact size](images/firearm-sizes.jpg)
+
+[Godot source capture](../../reports/checks/20270102T075924260724Z/run.json)
+using a fixed overhead camera and two independent native batches. Left to
+right are KORVEN, carbine, VORAN and an apple. The top row measures 92.1,
+76.7 and 24.6 cm for the weapons. The bottom row retains the compact
+profile, pouch and pistol. The apple has the same size in both rows.
+The profiles remain simplified textured outlines. Original size describes
+their world dimensions. [Capture provenance](images/manifest.json).
+
+The publisher measures each outline independently of transparent icon
+padding, lays it flat and anchors it to the saved floor. It also recovers
+the authored spans of blocks, harvested objects and clothing reduced by
+the icon bake. The original bucket already has the right size and gets
+matching clearance. Small supplies and unavailable art keep their existing
+representations. Turning off Clyoan restores the pouch for items 8 and 9.
+
+The native physics pool derives a shared body's layout from the carried
+item before launch and from its restored stack on reload. The same layout
+governs placement clearance, swept readiness, overlap and selection. Item
+and batch identities, canonical positions, wear, counts and motion bytes
+remain compatible. An apple or pouch near a rifle retains its own reach.
+Changing the display setting also updates existing drops.
+
+#### Source checks, 2 January 2027
+
+[Size and preference checks](../../reports/checks/20270102T081215376258Z/run.json)
+covered 71 assertions. [Physics](../../reports/checks/20270102T080438430111Z/run.json)
+passed 229, including mid-flight restore and switching the size twice.
+The [first swept-box assertion](../../reports/checks/20270102T080314242181Z/run.json)
+mistook frame travel for extra thickness. Subtracting the known movement
+and readiness margin verifies all three dimensions.
+[Multiplayer](../../reports/checks/20270102T081157376180Z/run.json)
+covered 33 assertions, including refusal to put a second drop through the
+muzzle without spending inventory. [Two disk saves](../../reports/checks/20270102T081257613591Z/run.json)
+preserved the rifle and its subsequent removal.
+[Disabled weapon art](../../reports/checks/20270102T081503399190Z/run.json)
+retained the explicit fallback.
+
+The same 32 mixed drops, 180 frames and 360 actor steps ran on the
+isolated desktop before and after the change. The comparison image is
+captured after measurement. The carbine adds 140 submitted triangles per
+shared instance. Both versions averaged 19.02 draw calls with zero extra
+live objects during the measured loop.
+
+| Source run | First visible (µs) | Loop CPU (µs) | GPU / frame (ms) | Submit / frame (ms) | Setup bytes / objects | Peak bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Before 1](../../reports/checks/20270102T074116447253Z/run.json) | 629 | 51,963 | 2.535 | 0.145 | 16,527,470 / 771 | 224,011,553 |
+| [Before 2](../../reports/checks/20270102T074315138850Z/run.json) | 626 | 49,473 | 1.273 | 0.143 | 16,527,470 / 771 | 224,011,553 |
+| [After 1](../../reports/checks/20270102T075924260724Z/run.json) | 417 | 50,792 | 1.278 | 0.148 | 16,549,197 / 773 | 224,398,438 |
+| [After 2](../../reports/checks/20270102T081546514378Z/run.json) | 425 | 52,047 | 1.345 | 0.145 | 16,549,197 / 773 | 224,598,658 |
+
+The mean CPU difference of 702 µs per loop was smaller than the 2,490 µs
+spread between the two unchanged runs. The shared mesh and compact option
+cost 21,727 extra setup bytes. [Rendering pressure](../../reports/checks/20270102T081139765436Z/run.json)
+kept 172,032 records within the 10,752 visible cap and uploaded zero
+stationary transform bytes across 30 refreshes.
+
+One [targeting run](../../reports/checks/20270102T081200125402Z/run.json)
+reached 562 µs p95 with one local item. Its
+[repeat](../../reports/checks/20270102T081302013814Z/run.json) reached
+337 µs. Reusing the cached query read-only removes 42 copies per stable
+ray while retaining live occlusion. [Run 1](../../reports/checks/20270102T081520478806Z/run.json)
+and [run 2](../../reports/checks/20270102T081601657115Z/run.json) stayed
+within the 500 µs budget across all four populations, at most 203 µs p95.
+These checks cover the component only.
+
+[Tabletop checks](../../reports/checks/20270102T081606890470Z/run.json)
+passed. The [full item presentation audit](../../reports/checks/20270102T081238619652Z/run.json)
+still fails for the held bottle's [known 4.918 mm palm gap](../../docs/WORLD_PROP_MIGRATION.md).
+The separate firearm comparison above covers the ground view. The catalog
+sheets, packaged replay and a two-computer playtest remain open.
 
 ### Original-size dropped tools — 2026-11-04 follow-up
 

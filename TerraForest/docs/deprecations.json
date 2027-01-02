@@ -54,7 +54,7 @@
       "since": "2026-12-31",
       "title": "PX9 Eclipse presentation",
       "reason": "Listed in Planned deprecations. The original source notes identify a TRELLIS.2 reference for the Astra package.",
-      "replacement": "Clyoan VORAN by default for Survivor, with world model, icon and shared drop",
+      "replacement": "Clyoan VORAN by default for Survivor, with world model, icon and original-size shared drop. The compact preference remains available.",
       "remaining": "Keep item 9, cartridge 228, the saved opt-out and Original. Check remaining poses and physical multiplayer before retiring the legacy presentation.",
       "keys": [
         "item 9",
@@ -80,7 +80,9 @@
         "TerraForest/docs/PLAYER_VIEWS.md",
         "TerraForest/addons/player_runtime/session_menu.gd",
         "TerraForest/addons/addon_clyoan_weapons/README.md",
-        "TerraForest/addons/addon_clyoan_weapons/selection.gd"
+        "TerraForest/addons/addon_clyoan_weapons/selection.gd",
+        "TerraForest/issues/item-dropping/README.md",
+        "TerraForest/tests/original_size_drops.gd"
       ]
     },
     {
@@ -114,7 +116,7 @@
       "since": "2026-12-31",
       "title": "Ranger assault rifle presentation",
       "reason": "Superseded in Survivor first person. The original rifle is project-authored Blender art.",
-      "replacement": "Clyoan KORVEN K20 iron sights by default for Survivor, with world model, icon and shared drop",
+      "replacement": "Clyoan KORVEN K20 iron sights by default for Survivor, with world model, icon and original-size shared drop. The compact preference remains available.",
       "remaining": "Keep item 8, cartridge 223, Original and the saved opt-out. Verify other poses, automatic fire, reload and multiplayer before retiring the fallback.",
       "keys": [
         "item 8",
@@ -136,7 +138,9 @@
         "TerraForest/tests/clyoan_motion.gd",
         "TerraForest/tests/stillwood.gd",
         "TerraForest/addons/addon_clyoan_weapons/README.md",
-        "TerraForest/addons/addon_clyoan_weapons/selection.gd"
+        "TerraForest/addons/addon_clyoan_weapons/selection.gd",
+        "TerraForest/issues/item-dropping/README.md",
+        "TerraForest/tests/original_size_drops.gd"
       ]
     },
     {

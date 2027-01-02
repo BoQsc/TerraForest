@@ -315,6 +315,9 @@
       "addons/player_runtime/catalog_packs.gd",
       "addons/player_runtime/native/inventory.*",
       "addons/player_runtime/world_drop_target.gd",
+      "addons/world_runtime/native/pickup_physics.*",
+      "addons/world_runtime/native/entity_store.*",
+      "addons/world_runtime/native/entity_renderer.cpp",
       "addons/world_runtime/material_pickups.gd"
     ],
     "vitals": [
@@ -762,7 +765,25 @@
     "original_size_drops": {
       "mode": "headless",
       "marker": "ORIGINAL_SIZE_DROPS checks=",
-      "expect": ["PASS fresh session loads the saved compact preference"]
+      "expect": [
+        "PASS fresh session loads the saved compact preference",
+        "PASS item 7 rests on its side at authored dimensions",
+        "PASS item 8 rests on its side at authored dimensions",
+        "PASS item 9 rests on its side at authored dimensions",
+        "PASS item 8 can be targeted near the muzzle",
+        "PASS compact mode removes the former rifle reach"
+      ]
+    },
+    "coop_pickups": {
+      "mode": "headless",
+      "marker": "COOP_PICKUPS assertions=",
+      "expect": [
+        "PASS headless authority and client fit the same rifle",
+        "PASS rifle muzzle blocks overlapping placement without debit",
+        "PASS data-only authority keeps the original authored item collision dimensions",
+        "PASS unready swept collision retains the initiating player's exact inventory",
+        "PASS returning interest restores the same canonical public pickup"
+      ]
     },
     "drop_key_standard": {
       "mode": "isolated-render",
@@ -777,7 +798,7 @@
     "physical_item_drops": {
       "mode": "headless",
       "marker": "PHYSICAL_ITEM_DROPS checks=",
-      "expect": ["PASS old saves without physical motion load with empty physics state"]
+      "expect": ["PASS old saves without physical motion load with empty physics state", "PASS reloaded rifle keeps its long flat swept box"]
     },
     "text_input_focus": {
       "mode": "headless",
@@ -1259,7 +1280,7 @@
       "priority": "P0",
       "outcome": "Host owns inventory, crafting and harvesting. Reject stale actions, duplicates and invalid state without client debit.",
       "areas": ["coop", "items"],
-      "probes": ["coop_controls", "coop_inventory", "coop_gathering"]
+      "probes": ["coop_controls", "coop_inventory", "coop_gathering", "coop_pickups"]
     },
     "multiplayer.lifecycle": {
       "priority": "P0",

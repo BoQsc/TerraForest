@@ -45,6 +45,8 @@ def verify(read):
     forbidden = {p.removeprefix("TerraForest/").casefold() for row in load("docs/deprecations.json")["entries"]
                  if row["status"] in ("deprecated", "retired") for p in row["paths"]}
     inputs, outputs, ids = set(RECIPE), {OUT+"catalog.res"}, set()
+    if dimensions := catalog.get("pickup_dimensions"):
+        inputs.update(path(p) for p in (dimensions["ground"], dimensions["geometry"], *dimensions["clothing"].values()))
     for key, row in catalog["assets"].items():
         if not re.fullmatch(r"[a-z][a-z0-9._-]+", key) or row["builder"] not in ("published", "rigid", "supply"):
             raise ValueError(f"invalid asset {key}")

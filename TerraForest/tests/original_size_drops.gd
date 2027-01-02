@@ -2,6 +2,7 @@
 extends SceneTree
 const Pickups=preload("res://addons/world_runtime/material_pickups.gd")
 const Persistence=preload("res://addons/world_runtime/world_persistence.gd")
+const Assets=preload("res://addons/tf_content/asset_library.gd")
 var checks:=0
 var failures:=0
 class TerrainFixture extends Node:
@@ -18,6 +19,70 @@ func bounds(node:Node3D)->AABB:
 		result=box if first else result.merge(box);first=false
 	return result
 func _initialize()->void:run.call_deferred()
+
+func profile_bounds(mesh:Mesh,item:int)->AABB:
+	var material:ShaderMaterial=mesh.surface_get_material(0)
+	var variant:int=material.get_meta("item_ids").find(item)+2
+	var arrays:=mesh.surface_get_arrays(0)
+	var vertices:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+	var uv:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
+	var first:=true
+	var box:=AABB()
+	for i in vertices.size():
+		if roundi(uv[i].x)!=variant:continue
+		box=AABB(vertices[i],Vector3.ZERO) if first else box.expand(vertices[i])
+		first=false
+	return box
+
+func check_shared(full:Pickups,compact:Pickups)->void:
+	var inventory:=preload("res://addons/player_runtime/item_catalog.gd").create_inventory()
+	var yes:=func(_point:Vector3)->bool:return true
+	var tracks:=preload("res://addons/addon_character_calibration/anatomy/firearm_motion.res")
+	var carbine:AABB=tracks.get_meta("body").get_aabb().merge(tracks.get_meta("magazine").get_aabb())
+	for item:int in [7,8,9]:
+		var source:Vector3=carbine.size if item==7 else Assets.art(item).get_meta("authored_size")
+		var flat:=Vector3(source.z,source.x,source.y)
+		var box:=profile_bounds(full.renderers[0].multimesh.mesh,item)
+		var small:=profile_bounds(compact.renderers[0].multimesh.mesh,item)
+		print("DROP_DIMENSIONS ",item," source_flat=",flat," rendered=",box," compact=",small)
+		check(box.size.distance_to(flat)<.001 and absf(box.position.y+.17)<.0001,"item %d rests on its side at authored dimensions"%item)
+		check(small.size.x<=.321 and small.size.x>.29,"item %d retains its compact profile"%item)
+		inventory.grant(item,1,inventory.snapshot().revision)
+		var layout:=full.carried_layout(inventory,0)
+		check(Vector3(layout.half).distance_to(flat*.5+Vector3.ONE*.005)<.001 and is_equal_approx(layout.offset.y,layout.half.y-.17),"item %d uses fitted placement clearance"%item)
+		var at:=Vector3(5,.17,0)
+		var drop:=full.drop_one(inventory,0,inventory.snapshot().revision,at)
+		var tip:=at+Vector3(flat.x*.47,flat.y*.5-.17,0)
+		var aimed:=full.aimed(tip+Vector3.UP,tip-Vector3.UP,yes)
+		check(drop.ok and aimed.ok and aimed.item==item,"item %d can be targeted near the muzzle"%item)
+		if item==8:
+			Assets.preferences.enable("clyoan",false)
+			check(not full.aimed(tip+Vector3.UP,tip-Vector3.UP,yes).ok,"weapon opt-out restores pouch reach")
+			Assets.preferences.enable("clyoan",true)
+			check(full.aimed(tip+Vector3.UP,tip-Vector3.UP,yes).ok,"weapon re-enable restores full reach")
+		full.set_full_size_enabled(false)
+		check(profile_bounds(full.renderers[0].multimesh.mesh,item)==small,"compact mode resizes the existing drop")
+		if item==8:check(not full.aimed(tip+Vector3.UP,tip-Vector3.UP,yes).ok,"compact mode removes the former rifle reach")
+		full.set_full_size_enabled(true)
+		check(full.collect_near(at,inventory,yes).get("item")==item,"same firearm recovered once after resize")
+		inventory.consume(0,1,inventory.snapshot().revision)
+	for id:int in [101,102,103,104,301,302,303,304,305,306]:
+		var source:=Vector3.ONE
+		if id>=301:source=preload("res://addons/characters/wearables/clothing.gd").ITEMS[id].get_aabb().size
+		var mesh:Mesh=full.meshes[id]
+		check((mesh.get_aabb().size*full.size_layouts[id].scale).distance_to(source)<.001 and compact.size_layouts[id].scale==1.0,"item %d recovers its block or wearable dimensions"%id)
+	var species:=[0,0,0,1,2,3,4,5,6,7,0,8]
+	for i in species.size():
+		var ground:=preload("res://addons/world_ecosystem/woodland_mesh.gd").build(species[i],false)
+		var rendered:Vector3=full.meshes[201+i].get_aabb().size*full.size_layouts[201+i].scale
+		var span:=ground.get_aabb().get_longest_axis_size()
+		check(absf(rendered[rendered.max_axis_index()]-span)<.001 and compact.size_layouts[201+i].scale==1.0,"item %d recovers its harvested span"%(201+i))
+	inventory.grant(229,1,inventory.snapshot().revision)
+	var apple:=full.drop_one(inventory,0,inventory.snapshot().revision,Vector3(5,.17,0))
+	var miss:=Vector3(5.41,.17,0)
+	check(apple.ok and not full.aimed(miss+Vector3.UP,miss-Vector3.UP,yes).ok,"rifle reach never enlarges an apple")
+	check(full.collect_near(miss,inventory,yes).get("item")==229,"apple remains independently collectible")
+
 func run()->void:
 	var output:="res://reports/original_size_drops/source"
 	for arg in OS.get_cmdline_user_args():
@@ -32,6 +97,7 @@ func run()->void:
 	var provider:=Persistence.new();var full:=Pickups.new();scene.add_child(full)
 	check(full.prepare(provider) and full.configure_physics(RID(),false) and full.full_size_enabled,"original-size item drops default enabled")
 	var compact:=Pickups.new();scene.add_child(compact);compact.prepare(Persistence.new());compact.set_full_size_enabled(false)
+	check_shared(full,compact)
 	var view=preload("res://addons/player_runtime/tool_view.gd").new();scene.add_child(view)
 	for item:int in [1,2,3,4,5,6]:
 		var source_size:=Vector3.ZERO

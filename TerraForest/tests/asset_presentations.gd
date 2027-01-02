@@ -79,6 +79,45 @@ func offline() -> void:
 	lab.unmount()
 	player.free()
 
+func size_comparison(camera:Camera3D) -> void:
+	# Two independent worlds with identical inventory inputs and camera scale.
+	# Show the actual selected MultiMeshes, including the fallback and apple.
+	var bag:=preload("res://addons/player_runtime/item_catalog.gd").create_inventory()
+	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+	camera.size=1.65
+	camera.look_at_from_position(Vector3(0,3,0),Vector3.ZERO,Vector3.FORWARD)
+	var rows:=[]
+	for mode in 2:
+		var drops:=Pickups.new()
+		root.add_child(drops)
+		rows.append(drops)
+		check(drops.prepare(Persistence.new()),"comparison world")
+		drops.set_full_size_enabled(mode==0)
+		var z:float=-.33 if mode==0 else .44
+		var label:=Label3D.new()
+		label.text="Original size" if mode==0 else "Compact"
+		label.font_size=40
+		label.pixel_size=.00135
+		label.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+		label.position=Vector3(-1.32,.1,z-.32)
+		label.rotation.x=-PI/2
+		drops.add_child(label)
+		for item:int in [8,7,9,229]:
+			var x:float={8:-.81,7:.19,9:.90,229:1.26}[item]
+			bag.grant(item,1,bag.snapshot().revision)
+			check(drops.drop_one(bag,0,bag.snapshot().revision,Vector3(x,.17,z)).ok,"drop comparison item")
+		drops.update_view(.2,Vector3.ZERO,true)
+		var material:ShaderMaterial=drops.renderers[0].multimesh.mesh.surface_get_material(0)
+		for item:int in [7,8,9]:
+			var mask:PackedInt32Array=material.get_shader_parameter("bits%d"%item)
+			check((mask[0]!=0)==(item!=7 or mode==0),"selected firearm profile "+str(item))
+		check(drops.render_status[0].rendered==4,"mixed drops remain in one batch")
+	for i in 5:await RenderingServer.frame_post_draw
+	var image:=root.get_texture().get_image()
+	image.resize(1280,720,Image.INTERPOLATE_LANCZOS)
+	check(image.save_jpg(folder.path_join("sizes.jpg"),.96)==OK,"save size comparison")
+	for row in rows:row.free()
+
 func run() -> void:
 	var baseline := "--baseline" in OS.get_cmdline_user_args()
 	if baseline:
@@ -235,5 +274,8 @@ func run() -> void:
 			check(thumb.get_used_rect().size.x>95 and thumb.get_used_rect().size.y>15,"visible inventory icon")
 			thumb.save_png(folder.path_join("icon%d.png"%id))
 		offline()
+		drops.hide()
+		for actor in actors:actor.hide()
+		await size_comparison(camera)
 	print("ASSET_PRESENTATIONS failures=",failures)
 	quit(1 if failures else 0)

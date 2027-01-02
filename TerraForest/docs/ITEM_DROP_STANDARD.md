@@ -29,8 +29,9 @@ Required behavior, 2026-11-04:
   Other items use the shared `pickups_0` / `pickup_stacks_0` batch and a tied
   cloth pouch when no specific art is available. Apples share that batch
   and display fruit using the existing instance order. The [asset pipeline](ASSET_PIPELINE.md)
-  publishes compact textured profiles for this batch. Both Clyoan weapons
-  keep the same physics box, selection order and stack storage. Custom ground art
+  publishes textured profiles for the carbine and both Clyoan weapons.
+  Each weapon lies on its side at its fitted world size. Native selection
+  and physics resolve the shape from the carried item in the shared store. Custom ground art
   is optional. New item definitions do
   not add save providers, render batches, ticking nodes or per-type physics pools.
 - Dropping and recollection transfer the complete native stack record, including
@@ -45,8 +46,13 @@ Required behavior, 2026-11-04:
 
 **ESC → Player → Original-size dropped items** is optional and enabled by
 default. Tools with `authored_scale` / `authored_size` mesh metadata use their
-held-model dimensions; the six current tools carry that metadata. Off retains
-the compact 35 cm bake. Items without size metadata keep their existing size.
+held-model dimensions. The publisher records spans for one-metre building
+blocks, worn clothing and harvested ground models that the icon bake shrank.
+The bucket already has its original dimensions and uses a fitted box.
+The carbine, KORVEN and VORAN use their respective world dimensions
+(77, 92 and 25 cm long). Turning the option off restores the compact bakes
+and the carbine pouch. The Clyoan opt-out keeps its pouch in either mode.
+Small supplies without authored size data keep their existing representation.
 The native renderer scales instance bases, never world positions, and lifts the
 model to preserve its bottom anchor. Physics boxes, ground/obstacle clearance,
 collision-readiness bounds and pickup targeting use the same dimensions/offset.
@@ -62,8 +68,8 @@ Physical dropping, added 2026-11-04, is an optional global preference under
 drops; disabling it leaves the existing static ground-placement path available.
 Existing physical drops keep their simulation. The engine integrates gravity,
 linear impulse, collision and bounce through a maximum of 64 native physics
-proxies. Original-size tools use boxes enclosing their visible dimensions;
-compact/fallback drops retain 34 cm boxes. Proxies do not rotate item art. Sleeping proxies
+proxies. Original-size items use boxes enclosing their visible dimensions.
+Compact and fallback drops retain 34 cm boxes. Proxies do not rotate item art. Sleeping proxies
 may be retired for new drops; if all proxies are moving, reject the new drop
 before debiting inventory. Pickup identity, stack metadata, position, velocity
 and sleeping state survive saves. Pause/readiness suspension freezes integration
@@ -101,6 +107,7 @@ for an empty hand. It does not change the placement rules or grant permission.
 | Vehicle (501) | Empty | Point on successful deployment | Existing vehicle pickup |
 | Stone (201), grass clump (205), other harvested resources | Fitted resource mesh | Keep the existing terrain or planting action | Matching resource mesh |
 | Books, food, clothing, salvage | Fitted item | Keep existing use or wear rules | Dedicated pickup |
+| Carbine (7), KORVEN (8), VORAN (9) | Equipped weapon | Existing weapon controls | Fitted weapon profile when available |
 | Apple (229) | Red fruit with a stem and leaf | Eat to restore 15% food | Same fruit in the shared batch |
 | Water bottle (230) | Blue bottle with a narrow spout | Drink sweetened lemon water for 5% food | Same bottle in the shared batch |
 | Coal and coins | Coal pieces or a coin stack | Keep existing item rules | Shared pouch |

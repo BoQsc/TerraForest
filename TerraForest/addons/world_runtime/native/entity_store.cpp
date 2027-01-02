@@ -28,6 +28,7 @@ void NativeEntityStore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("restore_storage_snapshot", "data"), &NativeEntityStore::restore_storage_snapshot);
     ClassDB::bind_method(D_METHOD("query_sphere","center","radius","result_limit","candidate_budget"),&NativeEntityStore::query_sphere,DEFVAL(256),DEFVAL(4096));
     ClassDB::bind_method(D_METHOD("query_sphere_nearest","center","radius","result_limit","candidate_budget"),&NativeEntityStore::query_sphere_nearest,DEFVAL(256),DEFVAL(4096));
+    ClassDB::bind_method(D_METHOD("query_pickup_segment","from","to","radius","candidate_budget","stacks","profiles"),&NativeEntityStore::query_pickup_segment);
     ClassDB::bind_method(D_METHOD("query_segment","from","to","radius","candidate_budget"),&NativeEntityStore::query_segment,DEFVAL(256));
 }
 
@@ -203,6 +204,14 @@ Dictionary NativeEntityStore::statistics() const {
     return result;
 }
 Dictionary NativeEntityStore::query_segment(const Vector3 &from,const Vector3 &to,double radius,int candidate_budget) const {
+    return query_segment_impl(from,to,radius,candidate_budget,nullptr,nullptr);
+}
+Dictionary NativeEntityStore::query_pickup_segment(const Vector3 &from,const Vector3 &to,double radius,int candidate_budget,
+        const Ref<RefCounted> &stacks,const Dictionary &profiles) const {
+    return query_segment_impl(from,to,radius,candidate_budget,stacks.ptr(),&profiles);
+}
+Dictionary NativeEntityStore::query_segment_impl(const Vector3 &from,const Vector3 &to,double radius,int candidate_budget,
+        RefCounted *stacks,const Dictionary *profiles) const {
     Dictionary out;out["ok"]=false;out["complete"]=false;out["handle"]=int64_t(0);out["fraction"]=1.0;out["visited"]=0;
     if(!from.is_finite()||!to.is_finite()||
        std::abs(from.x)>10000000||std::abs(from.y)>10000000||std::abs(from.z)>10000000||
@@ -217,8 +226,21 @@ Dictionary NativeEntityStore::query_segment(const Vector3 &from,const Vector3 &t
         auto entry=cell_heads_.find({x,y,z});if(entry==cell_heads_.end())continue;
         for(uint32_t index=entry->second;index!=UINT32_MAX;index=slots_[index].next){
             if(visited==candidate_budget){out["ok"]=true;out["visited"]=visited;return out;}++visited;
-            const Slot &slot=slots_[index];const Vector3 offset=from-slot.position;
-            const double c=offset.length_squared()-radius*radius;double fraction=0.0;
+            const Slot &slot=slots_[index];Vector3 offset=from-slot.position;
+            double target_radius=radius;
+            if(stacks){
+                // Only unpack stacks within reach of the largest profile.
+                // A long rifle must not enlarge the target of an adjacent pouch.
+                const double t=std::clamp(-offset.dot(delta)/length2,0.,1.);
+                if((offset+delta*real_t(t)).length_squared()>radius*radius)continue;
+                PackedInt64Array ids;ids.append(slot.persistent_id);
+                const PackedByteArray bytes=stacks->call("capture_pickup_slots",ids,0);
+                if(bytes.size()!=16)continue;
+                const Vector4 profile=profiles->get(int64_t(bytes.decode_u32(0)),Vector4(0,0,0,.32));
+                offset-=Vector3(profile.x,profile.y,profile.z);
+                target_radius=profile.w;
+            }
+            const double c=offset.length_squared()-target_radius*target_radius;double fraction=0.0;
             if(c>0){const double b=offset.dot(delta),discriminant=b*b-length2*c;
                 if(discriminant<0)continue;
                 fraction=(-b-std::sqrt(discriminant))/length2;

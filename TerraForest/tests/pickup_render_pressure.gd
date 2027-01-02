@@ -11,6 +11,8 @@ func run() -> void:
 	if DisplayServer.get_name()=="headless":
 		push_error("This fixture requires graphical MultiMesh transform readback; run fullscreen at 1920x1080.")
 		quit(2);return
+	if "--isolated-render" in OS.get_cmdline_user_args():
+		root.mode=Window.MODE_FULLSCREEN
 	Engine.max_fps=60
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 	await process_frame
@@ -55,6 +57,16 @@ func run() -> void:
 	for handle: int in selected.ids: store.despawn(handle)
 	pickups.update_view(0.11,Vector3(7,0,7),true)
 	var current: Dictionary=store.query_sphere_nearest(Vector3(7,0,7),64,256,4096)
+	var fitted:=true
+	var extent:=preload("res://addons/world_ecosystem/woodland_mesh.gd").build(0,false).get_aabb().size
+	for i in current.ids.size():
+		var pose:=renderer.multimesh.get_instance_transform(i)
+		var bounds:AABB=pose*renderer.multimesh.mesh.get_aabb()
+		var at:Vector3=store.get_position(current.ids[i])
+		fitted=fitted and bounds.size.distance_to(extent)<.001 and pose.origin==at+pickups.visual_offset(201)
+	check(fitted and renderer.multimesh.visible_instance_count==256,"all nearest stones render at their ground model dimensions")
+	pickups.set_full_size_enabled(false)
+	pickups.update_view(0.11,Vector3(7,0,7),true)
 	var exact:=true
 	for i in range(current.ids.size()):
 		if i==0: print("TRANSFORM_PROBE actual=",renderer.multimesh.get_instance_transform(i).origin," expected=",store.get_position(current.ids[i]))

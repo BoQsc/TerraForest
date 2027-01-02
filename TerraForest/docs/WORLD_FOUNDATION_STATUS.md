@@ -6516,6 +6516,16 @@ close with complete companion deployment/successful launch of both entries, and
 confirmed Last World reopen. The installed editor route is the
 verified source-checkout path. See [installer instructions](../steam/README.md).
 
+## Item size on the ground, 2 January 2027
+
+[Original-size drops](../issues/item-dropping/README.md#original-size-dropped-weapons-and-supplies)
+now cover weapons, building blocks, harvested items and clothing. The
+compact preference, saved identities and shared physics pool remain
+available. The source comparison includes full and compact drops at one
+camera scale. User visual review, a packaged replay and a two-computer
+playtest remain open. Repeat G, reload and pickup with both settings
+before extending the source results to those environments.
+
 ## Held-item G drop standard - 2026-11-04
 
 Original-size option installed: **ESC → Player → Original-size dropped items**

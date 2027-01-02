@@ -78,8 +78,8 @@ catalog, placement and add-on registration for availability, recipes and rules.
   offline. Each published `hand` mesh is reopened and compared with every
   source surface array. The seven existing shapes retain their dimensions
   and materials. The universal pouch has a stable key without an item ID.
-  The publisher also builds one batch for apple, pouch and compact drop
-  profiles. Prepare the batch and its textures with the world so the first
+  The publisher also builds one batch for apple, pouch and firearm profiles
+  in both sizes. Prepare the batch and its textures with the world so the first
   visible drop only updates instance masks. Keep a separate set of masks
   per world.
 * **published** registers an existing specialist bake or non-mesh asset.
@@ -154,10 +154,16 @@ in the [deprecation register](deprecations.json).
 KORVEN and VORAN use the approved [Survivor takes](../addons/addon_clyoan_weapons/README.md).
 Their fitted scenes remain separate from world art. The same source produces
 a world model with a 256-pixel texture limit and a 128-pixel inventory view.
-A dropped firearm uses an extruded, textured outline that fits inside the
-existing compact 34 cm pickup box. It uses the universal save section and existing collision and
-selection layout. Keep the shared pouch for missing art. The physical drop
-pool, stack contents, ammunition and item identities remain unchanged.
+The publisher fits each extruded outline to the width, height and length of
+the assembled weapon on its side. It measures the visible contour independently
+of icon padding. The carbine uses only the rigid equipment surfaces from the
+approved motion library. The shared mesh includes the old compact geometry
+for live switching. Both sizes use the same material, instance order and
+floor anchor. The published index supplies physical dimensions to a headless
+host without loading weapon meshes. Keep the shared pouch for missing art.
+The physical drop pool, save sections, ammunition and item identities remain
+unchanged. See the [drop standard](ITEM_DROP_STANDARD.md) for sizing of
+dedicated batches and fallback behavior.
 
 The VORAN mesh binds each moving group to an existing Survivor action
 socket. The character rig retains the [movement library](../authoring/survivor_controls/README.md#multiplayer-weapon-motion).

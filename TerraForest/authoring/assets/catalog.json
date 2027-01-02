@@ -1,6 +1,34 @@
 {
   "schema": 1,
+  "pickup_dimensions": {
+    "ground": "res://addons/world_ecosystem/woodland_mesh.gd",
+    "geometry": "res://addons/tf_runtime/engine/model_geometry.gd",
+    "clothing": {
+      "301": "res://addons/characters/wearables/woven/301.res",
+      "302": "res://addons/characters/wearables/woven/302.res",
+      "303": "res://addons/characters/wearables/woven/303.res",
+      "304": "res://addons/characters/wearables/trail/304.res",
+      "305": "res://addons/characters/wearables/trail/305.res",
+      "306": "res://addons/characters/wearables/trail/306.res"
+    }
+  },
   "assets": {
+    "weapon.carbine": {
+      "item": 7,
+      "title": "Carbine",
+      "source": "res://addons/addon_character_calibration/anatomy/firearm_motion.res",
+      "license": "CC0-1.0",
+      "notice": "res://addons/addon_character_calibration/PROVENANCE.md",
+      "builder": "published",
+      "roles": {
+        "pickup_parts": "res://addons/addon_character_calibration/anatomy/firearm_motion.res"
+      },
+      "approved": {
+        "source": "53f65022103cca0b86d8c8a485eadb7b0a8494957d26da35ab4afd271a421cdc",
+        "pickup_parts": "53f65022103cca0b86d8c8a485eadb7b0a8494957d26da35ab4afd271a421cdc"
+      },
+      "fallback": "Keep the original hand, action and icon paths. Compact drops retain the pouch."
+    },
     "weapon.korven": {
       "item": 8,
       "title": "KORVEN",
@@ -44,6 +72,7 @@
       },
       "icon": true,
       "drop": true,
+      "fallback": "Compact mode retains the short profile. Disabling Clyoan restores the pouch.",
       "clips": [
         "ContinuousFire",
         "Reload"
@@ -102,6 +131,7 @@
       },
       "icon": true,
       "drop": true,
+      "fallback": "Compact mode retains the short profile. Disabling Clyoan restores the pouch.",
       "clips": [
         "Slide",
         "Trigger",

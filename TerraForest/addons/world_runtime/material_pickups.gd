@@ -25,6 +25,11 @@ var _aimed_identity:=0
 var _aimed_batch:=0
 var _aimed_carried:=0
 var _shared_selection:=PackedInt64Array()
+var _shared_mesh:ArrayMesh
+var _profiles:Dictionary={}
+var _mask_items:Array=[]
+var _target_profiles:Dictionary={}
+var _shared_extent:=0.0
 var physics:RefCounted
 var physics_enabled:=true
 var full_size_enabled:=true
@@ -61,16 +66,56 @@ func _apply_size_layout(notify:bool)->void:
 	for batch:int in meshes:
 		var mesh:Mesh=meshes[batch]
 		var scale:float=float(mesh.get_meta("authored_scale",1.0)) if full_size_enabled else 1.0
+		if full_size_enabled and Assets.pickup_spans.has(batch):
+			scale=Assets.pickup_spans[batch]/mesh.get_aabb().get_longest_axis_size()
 		if not is_finite(scale) or scale<=0 or scale>64:scale=1.0
 		var half:=Vector3.ONE*.17;var offset:=Vector3.ZERO
-		if full_size_enabled and mesh.has_meta("authored_scale"):
+		if full_size_enabled and (mesh.has_meta("authored_scale") or Assets.pickup_spans.has(batch) or batch==401):
 			half=(mesh.get_aabb().size*scale*.5+Vector3.ONE*.005).max(Vector3.ONE*.025)
 			offset.y=half.y-.17
 		size_layouts[batch]={"scale":scale,"half":half,"offset":offset,"radius":minf(1.0,maxf(.32,half.length()))}
 		if renderers.has(batch):renderers[batch].set_instance_layout(scale,offset)
 		physics.set_layout(batch,half,offset)
+	_apply_shared_layout()
 	_dirty=true
 	if notify:changed.emit()
+
+func _apply_shared_layout()->void:
+	_profiles.clear()
+	var active_profiles:Dictionary={}
+	_target_profiles.clear()
+	var base:Dictionary=size_layouts[GENERIC_ITEM]
+	_shared_extent=base.half.length()
+	base.radius=.32
+	if _shared_mesh:
+		renderers[GENERIC_ITEM].multimesh.mesh=_shared_mesh if full_size_enabled else _shared_mesh.get_meta("compact")
+	for entry:Dictionary in Assets.entries().values():
+		if not entry.has("drop_size"):continue
+		var item:=int(entry.item)
+		var half:Vector3=base.half
+		var offset:=Vector3.ZERO
+		var active:=full_size_enabled if entry.roles.has("pickup_parts") else Assets.key_for(item)!=""
+		active_profiles[item]=item if active else 0
+		if full_size_enabled and active:
+			half=(entry.drop_size*.5+Vector3.ONE*.005).max(Vector3.ONE*.01)
+			offset.y=half.y-.17
+			_profiles[item]={"half":half,"offset":offset}
+			var radius:=maxf(.32,half.length())
+			_target_profiles[item]=Vector4(0,offset.y,0,radius)
+			base.radius=maxf(base.radius,radius+absf(offset.y))
+			_shared_extent=maxf(_shared_extent,half.length()+absf(offset.y))
+		physics.set_layout(GENERIC_ITEM,half,offset,item)
+	if _shared_mesh:
+		_mask_items=[229]
+		# Follow the baked shader's order even if the catalog is reordered.
+		for id:int in _shared_mesh.surface_get_material(0).get_meta("item_ids"):
+			_mask_items.append(active_profiles.get(id,id if Assets.key_for(id)!="" else 0))
+	_shared_selection.clear()
+
+func _layout(batch:int,handle:int)->Dictionary:
+	if batch==GENERIC_ITEM and not _profiles.is_empty():
+		return _profiles.get(_carried_item(batch,handle),size_layouts[batch])
+	return size_layouts[batch]
 
 func collision_half(batch:int)->Vector3:
 	return size_layouts.get(batch,{}).get("half",Vector3.ONE*.17)
@@ -81,8 +126,8 @@ func visual_offset(batch:int)->Vector3:
 func carried_layout(inventory:RefCounted,slot:int)->Dictionary:
 	var state:Dictionary=inventory.snapshot()
 	if slot<0 or slot>=state.slots.size():return {"half":Vector3.ONE*.17,"offset":Vector3.ZERO}
-	var batch:=store_item(int(state.slots[slot].item))
-	return {"half":collision_half(batch),"offset":visual_offset(batch)}
+	var item:=int(state.slots[slot].item)
+	return _profiles.get(item,size_layouts[store_item(item)])
 
 func step_physics(delta:float,run:bool,ready:Callable)->Dictionary:
 	var result:Dictionary=physics.step(delta,run,ready)
@@ -135,12 +180,14 @@ func drop_carried(body:CharacterBody3D,inventory:RefCounted,slot:int,revision:in
 				var clear:=get_world_3d().direct_space_state.intersect_shape(overlap,1).is_empty()
 				for batch:int in stores:
 					var store:RefCounted=stores[batch]
-					var other_half:Vector3=collision_half(batch)
-					var other_offset:Vector3=visual_offset(batch)
-					var nearby:Dictionary=store.query_sphere(to_local(center)-other_offset,half.length()+other_half.length()+.02,16,64)
+					var other:Dictionary=size_layouts[batch]
+					var extent:float=_shared_extent if batch==GENERIC_ITEM else other.half.length()
+					var nearby:Dictionary=store.query_sphere(to_local(center)-other.offset,half.length()+extent+.02,16,64)
 					clear=clear and nearby.ok and nearby.complete
 					for handle:int in nearby.ids:
-						var other_center:Vector3=to_global(store.get_position(handle)+other_offset)
+						var actual:=_layout(batch,handle)
+						var other_half:Vector3=actual.half
+						var other_center:Vector3=to_global(store.get_position(handle)+actual.offset)
 						if bounds.grow(.01).intersects(AABB(other_center-other_half,other_half*2)):clear=false
 				if clear: result=drop_stack(inventory,slot,revision,to_local(point),count,simulate,forward*0.8+Vector3.UP*0.25)
 		if result.ok:break
@@ -181,7 +228,7 @@ func drop_stack(inventory: RefCounted, slot: int, revision: int, point: Vector3,
 		_transferring = false
 		return {"ok":false,"reason":"Supply capacity reached"}
 	var id: int = stores[item].persistent_id(handle)
-	if simulate and not physics.launch(item,handle,velocity):
+	if simulate and not physics.launch(item,handle,velocity,carried):
 		stores[item].despawn(handle);_transferring=false
 		return {"ok":false,"reason":"Physical drop unavailable; item retained"}
 	var consumed: Dictionary = stacks[item].deposit(id,inventory,slot,count,revision,stacks[item].snapshot(id).store_revision)
@@ -217,7 +264,7 @@ func prepare(persistence: RefCounted, inventory_schema:RefCounted=null,presentat
 		var store: RefCounted = ClassDB.instantiate("NativeEntityStore")
 		if not store.configure(4096): _discard_renderers(next_renderers);return false
 		next_stores[item] = store
-		if not next_physics.bind_store(item,store):_discard_renderers(next_renderers);return false
+		if not next_physics.bind_store(item,store,stack if item==GENERIC_ITEM else null):_discard_renderers(next_renderers);return false
 		components.append({"name":"pickups_%d"%item,"capture":store.capture_storage_snapshot,"restore":_restore.bind(item),"validator":store,"empty":store.capture_storage_snapshot()})
 		var mesh:Mesh=preload("res://addons/player_runtime/item_models.gd").model(item)
 		if mesh==null:_discard_renderers(next_renderers);return false
@@ -225,7 +272,9 @@ func prepare(persistence: RefCounted, inventory_schema:RefCounted=null,presentat
 		if not presentation:continue
 		var renderer: MultiMeshInstance3D = ClassDB.instantiate("NativeEntityRenderer")
 		var display_mesh:=mesh
-		if item==GENERIC_ITEM:display_mesh=preload("res://addons/player_runtime/item_models.gd").new().shared_pickup_mesh()
+		if item==GENERIC_ITEM:
+			_shared_mesh=preload("res://addons/player_runtime/item_models.gd").new().shared_pickup_mesh()
+			display_mesh=_shared_mesh
 		if not renderer.configure(store, display_mesh, 256):
 			renderer.free(); _discard_renderers(next_renderers);return false
 		renderer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -238,7 +287,7 @@ func prepare(persistence: RefCounted, inventory_schema:RefCounted=null,presentat
 	stores=next_stores;stacks=next_stacks;renderers=next_renderers
 	meshes=next_meshes;_presentation=presentation
 	for renderer:Node in renderers.values():add_child(renderer)
-	if presentation:Assets.preferences.changed.connect(projection_changed)
+	Assets.preferences.changed.connect(_appearance_changed)
 	_apply_size_layout(false)
 	return true
 
@@ -286,14 +335,15 @@ func update_view(delta: float, focus: Vector3, enabled: bool) -> void:
 		_shared_selection=ids
 		if not ids.is_empty():
 			var material:ShaderMaterial=renderers[GENERIC_ITEM].multimesh.mesh.surface_get_material(0)
-			var flags:PackedInt32Array=ClassDB.class_call_static("NativeEntityRenderer","pickup_flags",stores[GENERIC_ITEM],stacks[GENERIC_ITEM],ids,229)
-			material.set_shader_parameter("apples",flags)
-			for id:int in material.get_meta("item_ids"):
-				var mask:=PackedInt32Array()
-				if Assets.key_for(id)!="":
-					mask=ClassDB.class_call_static("NativeEntityRenderer","pickup_flags",stores[GENERIC_ITEM],stacks[GENERIC_ITEM],ids,id)
-				else:mask.resize(8)
-				material.set_shader_parameter("bits%d"%id,mask)
+			var masks:Array=ClassDB.class_call_static("NativeEntityRenderer","pickup_masks",stores[GENERIC_ITEM],stacks[GENERIC_ITEM],ids,_mask_items)
+			material.set_shader_parameter("apples",masks[0])
+			var items:Array=material.get_meta("item_ids")
+			for i in items.size():
+				material.set_shader_parameter("bits%d"%items[i],masks[i+1])
+
+func _appearance_changed()->void:
+	_apply_shared_layout()
+	projection_changed()
 
 func projection_changed()->void:
 	_shared_selection.clear()
@@ -306,24 +356,30 @@ func aimed(from: Vector3,to: Vector3,reachable: Callable) -> Dictionary:
 	# Fixed legacy batches plus one universal batch; native spatial queries.
 	for item: int in stores:
 		if budget<=0:return {"ok":false,"reason":"Pickup area is too crowded","visited":visited,"queries":queries}
-		var layout:Dictionary=size_layouts[item]
-		var offset:Vector3=layout.offset
-		var start:Vector3=local_from-offset;var end:Vector3=local_to-offset
 		var revision:int=stores[item].get_spatial_revision()
-		var cached:Dictionary=_ray_cache.get(item,{})
+		var cached:Variant=_ray_cache.get(item)
 		var query:Dictionary
-		if cached.get("revision",-1)==revision and cached.start==start and cached.end==end and cached.radius==layout.radius and cached.budget==budget:
-			query=cached.result.duplicate();query.visited=0
+		# Size and appearance changes clear the cache. Reuse an unchanged
+		# result read-only, with no visited candidates charged on a cache hit.
+		if cached!=null and cached.revision==revision and cached.start==local_from and cached.end==local_to and cached.budget==budget:
+			query=cached.result
 		else:
-			query=stores[item].query_segment(start,end,layout.radius,budget);queries+=1
-			if query.ok and query.complete:_ray_cache[item]={"revision":revision,"start":start,"end":end,"radius":layout.radius,"budget":budget,"result":query.duplicate()}
-		visited+=int(query.visited)
-		if not query.ok or not query.complete:return {"ok":false,"reason":"Pickup area is too crowded","visited":visited,"queries":queries}
-		budget-=int(query.visited)
+			var layout:Dictionary=size_layouts[item]
+			var offset:Vector3=layout.offset
+			var start:Vector3=local_from-offset;var end:Vector3=local_to-offset
+			if item==GENERIC_ITEM and not _target_profiles.is_empty():
+				query=stores[item].query_pickup_segment(start,end,layout.radius,budget,stacks[item],_target_profiles)
+			else:
+				query=stores[item].query_segment(start,end,layout.radius,budget)
+			queries+=1
+			visited+=int(query.visited)
+			if not query.ok or not query.complete:return {"ok":false,"reason":"Pickup area is too crowded","visited":visited,"queries":queries}
+			_ray_cache[item]={"revision":revision,"start":local_from,"end":local_to,"budget":budget,"result":query}
+			budget-=int(query.visited)
 		if query.handle>0 and (not selected.ok or query.fraction<best):
 			best=query.fraction;selected={"ok":true,"item":item,"store_item":item,"handle":query.handle,"position":from.lerp(to,best)}
 	if selected.ok:
-		var center: Vector3=to_global(stores[selected.store_item].get_position(selected.handle)+visual_offset(selected.store_item))
+		var center: Vector3=to_global(stores[selected.store_item].get_position(selected.handle)+_layout(selected.store_item,selected.handle).offset)
 		if not reachable.call(center):return {"ok":false,"reason":"Pickup obstructed","visited":visited,"queries":queries}
 		selected.item=_carried_item(selected.store_item,selected.handle)
 	selected.visited=visited;selected.queries=queries
@@ -339,12 +395,13 @@ func collect_near(point: Vector3, inventory: RefCounted, reachable: Callable) ->
 	var best_item := 0; var best_handle := 0; var best_distance := INF
 	var local_point:=to_local(point)
 	for item: int in stores:
-		var query: Dictionary = stores[item].query_sphere(local_point-visual_offset(item), 2.5, 64, 256)
+		var margin:=.17 if item==GENERIC_ITEM and not _profiles.is_empty() else 0.
+		var query: Dictionary = stores[item].query_sphere(local_point-visual_offset(item), 2.5+margin, 64, 256)
 		if not query.ok or not query.complete: return {"ok": false, "reason": "Pickup area is too crowded"}
 		for handle: int in query.ids:
-			var position: Vector3 = to_global(stores[item].get_position(handle)+visual_offset(item))
+			var position: Vector3 = to_global(stores[item].get_position(handle)+_layout(item,handle).offset)
 			var distance := point.distance_squared_to(position)
-			if distance < best_distance and reachable.call(position):
+			if distance <= 2.5*2.5 and distance < best_distance and reachable.call(position):
 				best_item = item; best_handle = handle; best_distance = distance
 	if best_handle == 0: return {"ok": false, "reason": "No reachable material within 2.5 m"}
 	return _collect(best_item,best_handle,inventory)

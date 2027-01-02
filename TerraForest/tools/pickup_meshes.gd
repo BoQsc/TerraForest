@@ -120,7 +120,7 @@ func _apple()->void:
 			_triangle(end,edge,mid,tint)
 			_triangle(end,mid,edge,tint)
 
-func bake_pickup_mesh(textures:Dictionary)->ArrayMesh:
+func bake_pickup_mesh(textures:Dictionary,sizes:Dictionary)->ArrayMesh:
 	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_surface.set_uv2(Vector2.ZERO)
 	_surface.set_uv(Vector2.ZERO)
@@ -180,7 +180,33 @@ void fragment() {
 		material.set_shader_parameter("icon%d"%id,ImageTexture.create_from_image(image))
 	material.set_meta("item_ids",textures.keys())
 	_surface.set_material(material)
-	return _surface.commit()
+	var compact:=_surface.commit()
+	# Fit each silhouette independently. The alpha contour can exclude a
+	# few transparent edge pixels, so measure its vertices, not the icon.
+	# Share textures, instance masks and the original compact mesh.
+	var arrays:=compact.surface_get_arrays(0)
+	var vertices:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+	var uv:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
+	var ids:=textures.keys()
+	for id:int in sizes:
+		var tag:=ids.find(id)+2
+		var profile:=PackedInt32Array()
+		var box:=AABB()
+		for i in vertices.size():
+			if roundi(uv[i].x)!=tag:continue
+			box=AABB(vertices[i],Vector3.ZERO) if profile.is_empty() else box.expand(vertices[i])
+			profile.append(i)
+		if not box.has_volume():return null
+		var size:Vector3=sizes[id]
+		var floor_center:=Vector3(0,-.17+size.y*.5,0)
+		for index in profile:
+			vertices[index]=(vertices[index]-box.get_center())*size/box.size+floor_center
+	arrays[Mesh.ARRAY_VERTEX]=vertices
+	var original:=ArrayMesh.new()
+	original.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	original.surface_set_material(0,material)
+	original.set_meta("compact",compact)
+	return original
 
 func _offcuts()->void:
 	var color:=Color("8297a4")

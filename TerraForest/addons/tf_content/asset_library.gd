@@ -16,15 +16,18 @@ class Preferences extends RefCounted:
 static var preferences := Preferences.new()
 static var _entries := {}
 static var _items := {}
+static var pickup_spans := {}
 static var _index:Resource
 
 static func entries() -> Dictionary:
 	if not _index:
 		_index=load(INDEX)
 		_entries=_index.get_meta("assets")
+		pickup_spans=_index.get_meta("pickup_spans",{})
 		for key:String in _entries:
 			var row:Dictionary=_entries[key]
-			if row.has("item"):_items[int(row.item)]=key
+			# A ground-only profile does not select alternate equipped art.
+			if row.has("item") and not row.roles.has("pickup_parts"):_items[int(row.item)]=key
 	return _entries
 
 static func role_map(profile:String,role:String) -> Dictionary:
