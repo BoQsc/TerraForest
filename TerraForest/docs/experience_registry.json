@@ -693,6 +693,8 @@
         "PASS storage is on the left with only Take All below the grids",
         "PASS Take All fills partial stacks and leaves overflow in storage without touching the belt",
         "PASS one click takes the remaining stacks when space opens up",
+        "PASS repeat and Ctrl+R leave the loot alone",
+        "PASS R takes all into the backpack and leaves storage open",
         "PASS Shift-click takes a full stack into the backpack without changing the belt",
         "PASS right-click splits the odd stack onto the chosen belt slot",
         "PASS backpack split keeps the larger half at the source",

@@ -230,7 +230,7 @@ func _ready() -> void:
 	bays.add_child(divider)
 	player_list=_bay(bays,"player",MINT)
 	var actions:=_row(column,10)
-	take_all_button=_button(actions,"Take All",take_all,true)
+	take_all_button=_button(actions,"Take All    R",take_all,true)
 	take_all_button.custom_minimum_size.x=168
 	take_all_button.tooltip_text="Move what fits into your backpack. Leave the rest here."
 	# Keep the scripted move_selected API outside the visible layout.
@@ -413,6 +413,11 @@ func _input(event: InputEvent) -> void:
 	if event.physical_keycode==KEY_ESCAPE and get_viewport().gui_is_dragging():
 		get_viewport().gui_cancel_drag()
 		get_viewport().set_input_as_handled()
+		return
+	if event.physical_keycode==KEY_R and event.get_modifiers_mask()==0:
+		if not game.app_focused or preload("text_input_focus.gd").owns(get_viewport()):return
+		get_viewport().set_input_as_handled()
+		if not get_viewport().gui_is_dragging():take_all()
 		return
 	if event.physical_keycode==KEY_E:
 		close();get_viewport().set_input_as_handled();return

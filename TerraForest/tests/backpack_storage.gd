@@ -36,6 +36,14 @@ func click(button:Button,right:=false,shift:=false)->void:
 		event.button_mask=(MOUSE_BUTTON_MASK_RIGHT if right else MOUSE_BUTTON_MASK_LEFT) if pressed else 0
 		root.push_input(event,true)
 
+func press_r(echo:=false,ctrl:=false)->void:
+	var event:=InputEventKey.new()
+	event.physical_keycode=KEY_R;event.keycode=KEY_R
+	event.pressed=true;event.echo=echo;event.ctrl_pressed=ctrl
+	root.push_input(event,true)
+	event.pressed=false;event.echo=false
+	root.push_input(event,true)
+
 func measure(ui:Node)->void:
 	for count:int in [4,100,100]:
 		var memory:=OS.get_static_memory_usage()
@@ -144,6 +152,18 @@ func run()->void:
 			click(take)
 			check(not store.has_contents(1) and take.disabled and hud.inventory.snapshot().slots[12].count==2
 				and hud.inventory.snapshot().slots[14].count==5,"one click takes the remaining stacks when space opens up")
+			check(store.seed_contents(1,PackedInt64Array([601,2])),"restock coins for the storage shortcut")
+			ui.refresh()
+			var field:=LineEdit.new()
+			ui.add_child(field);field.grab_focus()
+			press_r()
+			check(field.has_focus() and store.has_contents(1),"typing R leaves the loot alone")
+			field.free()
+			press_r(true);press_r(false,true)
+			check(store.has_contents(1) and hud.inventory.snapshot().slots[13].count==39,"repeat and Ctrl+R leave the loot alone")
+			press_r()
+			check(ui.opened and take.disabled and not store.has_contents(1) and hud.inventory.snapshot().slots[13].count==41
+				and hud.inventory.snapshot().slots.slice(0,10)==belt,"R takes all into the backpack and leaves storage open")
 			check(hud.restore_snapshot(before),"restore prior contents for split tests")
 	ui.close()
 	hud.set_open(true)

@@ -13,7 +13,7 @@ capacity, including old high slots until the player empties them.
 
 | Action | Result |
 | --- | --- |
-| Take All | Fill compatible backpack stacks and empty backpack slots. Leave overflow in the container and the belt untouched. |
+| R or Take All | Fill compatible backpack stacks and empty backpack slots. Leave overflow in the container and the belt untouched. |
 | Shift-click a container stack | Move all of it to a matching backpack stack or a free backpack slot. A full pack leaves the stack in place. |
 | Shift-click a carried stack | Store it in the open container. |
 | Right-click, then click a destination | Move half. For example, 39 coins leave 20 at the source. Escape cancels. |

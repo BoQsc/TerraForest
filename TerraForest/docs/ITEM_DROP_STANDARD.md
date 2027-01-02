@@ -51,8 +51,8 @@ Required behavior, 2026-11-04:
   left-click a destination. The source keeps any odd item. Escape cancels
   the split. Clicking outside a slot with this half never drops it into the
   world. Double-click a consumable to use one. Ctrl + right-click opens Use.
-- Take All moves items from the container on the left into the backpack on
-  the right. Fill compatible stacks first, then empty backpack slots. Leave
+- Press R or click Take All in storage to move items into the backpack.
+  Fill compatible stacks first, then empty backpack slots. Leave
   overflow in the container and keep checking later stacks for a fit.
 - While inspecting storage, Shift-click takes a whole stack into a compatible
   backpack stack or an empty backpack cell. If neither fits, leave it in
