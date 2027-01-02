@@ -221,8 +221,13 @@ func _ready() -> void:
 	message.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	_button(header,"Close    Esc",close).tooltip_text="E, Esc or Tab"
-	var bays:=_row(column,28)
+	var bays:=_row(column,13)
 	storage_list=_bay(bays,"chest",GOLD)
+	var divider:=ColorRect.new()
+	divider.custom_minimum_size.x=2
+	divider.color=Color(MUTED,.48)
+	divider.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	bays.add_child(divider)
 	player_list=_bay(bays,"player",MINT)
 	var actions:=_row(column,10)
 	take_all_button=_button(actions,"Take All",take_all,true)
