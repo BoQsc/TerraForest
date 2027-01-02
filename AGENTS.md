@@ -184,6 +184,27 @@ its focused-commit, identity-file and verification rules.
 - Audit unique commits and worktree ownership before retiring old branches; do not
   rewrite published history or force-push as part of routine integration.
 
+## Finish and preserve work
+
+Commit each verified, self-contained change locally as soon as it is ready,
+unless the user says otherwise. Fix small blockers and retry in the same
+task. Isolate unrelated staged work and split independently testable changes
+when possible. Never weaken a gate, separate a required dependency or wait
+for an unrelated project milestone. Push only on request.
+
+At the start of related work, check `py -3 -B TerraForest/tools/work_recovery.py list`
+and revisit any blocker that has cleared. Before lengthy checks, a handoff or
+a blocked exit, [save the reviewed changes](.githooks/README.md#local-recovery)
+under a named recovery key. Include new files and matching sidecars. Use
+only owned hunks in shared files. Verify the saved scope with `show`. A
+recovery copy is local, uncommitted and carries no approval to enable code.
+
+Before finishing, compare the task's staged, unstaged and untracked paths
+with the actual commits. Report the commit hash for each finished change.
+For anything left over, report the recovery key, specific blocker and next
+check. If preservation failed, say so and keep working on recovery. A dirty
+checkout belonging to other work is never a reason to commit it.
+
 ## Generated storage
 
 - Agents have standing authorization for bounded development work and verified

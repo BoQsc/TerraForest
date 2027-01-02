@@ -177,6 +177,13 @@ Godot UIDs, and document remaining work without claiming it is complete. Do not
 include unrelated user changes. A later explicit no-commit instruction overrides
 this preference. Committing does not authorize pushing; push only when requested.
 
+Follow [Finish and preserve work](../AGENTS.md#finish-and-preserve-work) at
+each handoff. Fix incidental blockers and retry. Commit verified parts
+independently when safe. For blocked changes use the
+[local recovery procedure](../.githooks/README.md#local-recovery), verify
+the saved paths and name the recovery key and return condition. Revisit
+related keys at the next opportunity. Keep the original gates in force.
+
 ## Godot identity files
 
 Commit Godot `.uid` sidecars with their corresponding source files. They are
