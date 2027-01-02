@@ -37,11 +37,30 @@ static func take_all(store:RefCounted,id:int,inventory:RefCounted,player_revisio
 				if row.count==0:break
 	return {"ok":true,"changed":moved,"reason":"" if moved else "No room in your backpack."}
 
-static func seed_generated(storage:Node,seed_value:int)->Dictionary:
+static func _bracken_chest(collection:Node3D,ids:PackedInt64Array,site:Dictionary)->int:
+	if site.is_empty():return 0
+	var pivot:=Vector3(.5,0,.5)
+	var turn:=Basis(Vector3.UP,-site.rotation*PI*.5)
+	var cellar:=Vector3(site.origin)+pivot+turn*(Vector3(2,-2,-12.4)-pivot)
+	for id in ids:
+		var pose:PackedFloat32Array=collection.get_instance(id)
+		if pose.size()==12 and Vector3(pose[3],pose[7],pose[11]).distance_squared_to(cellar)<.0001:return id
+	return -1
+
+static func seed_generated(storage:Node,seed_value:int,sites:Dictionary={})->Dictionary:
 	var ids:PackedInt64Array=storage.collection.get_ids()
 	if ids.size()>CAPACITY:return {"ok":false,"reason":"Generated storage capacity exceeded"}
+	var cellar:=_bracken_chest(storage.collection,ids,sites.get("place.next.bracken_house",{}))
+	if cellar<0:return {"ok":false,"reason":"Bracken House workshop chest missing"}
 	var locked:=PackedInt64Array()
 	for identity in ids:
+		if identity==cellar:
+			# One pickaxe, two hatchets (the live axe item), and cartridges for each firearm.
+			var tools:=PackedInt64Array([1,1,2,2,221,12,223,12,228,12])
+			if not storage.store.has_contents(identity) and not storage.store.seed_contents(identity,tools):
+				return {"ok":false,"reason":"Workshop supplies rejected"}
+			if not storage.protect(identity,true):return {"ok":false,"reason":"Workshop chest protection failed"}
+			continue
 		var random:=RandomNumberGenerator.new();random.seed=seed_value^identity^0x3e29c45b
 		var is_locked:bool=random.randi_range(1,LOCK_ONE_IN)==1
 		if not is_locked and not storage.store.has_contents(identity):

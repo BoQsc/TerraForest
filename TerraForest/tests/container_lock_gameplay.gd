@@ -80,6 +80,7 @@ func run()->void:
 	ui.close()
 	check(preload("res://addons/player_runtime/item_icons.gd").texture(213)!=null and load("res://addons/player_runtime/art/drops/213.res") is Mesh,"lockpick has imported icon and baked world-drop mesh")
 	generation_checks(inventory)
+	workshop_checks(inventory)
 	game.free()
 	print("CONTAINER_LOCK_GAMEPLAY ",JSON.stringify({"checks":checks,"failures":failures,"scope":"Real native stores, HUD, storage and attack adapter; fake picking/collection, not populated-world or animation proof"}))
 	quit(1 if failures else 0)
@@ -96,3 +97,35 @@ func generation_checks(inventory:RefCounted)->void:
 	var repeat:Dictionary=Rules.seed_generated(clone,1703)
 	check(repeat.locked==result.locked and clone.store.capture_storage_snapshot()==ui.store.capture_storage_snapshot(),"generation is deterministic across separate stores")
 	ui.free();clone.free();collection.free()
+
+func workshop_checks(inventory:RefCounted)->void:
+	var house:Resource=preload("res://addons/addon_places/next/bracken_house/site.gd").asset()
+	var cleared:=0
+	for rotation in 4:
+		var site:={"origin":Vector3i(153,42,-97),"rotation":rotation}
+		var turn:=Basis(Vector3.UP,-rotation*PI*.5)
+		var pivot:=Vector3(.5,0,.5)
+		var frame:=Transform3D(turn,Vector3(site.origin)+pivot-turn*pivot)
+		var ui=preload("res://addons/player_runtime/storage.gd").new()
+		var batch:Node3D=ClassDB.instantiate("NativeStaticBatch")
+		root.add_child(batch)
+		batch.configure_asset("storage/wooden_chest/v1",BoxMesh.new())
+		for row:Dictionary in house.get_model_attachments():
+			if row.model!="storage/wooden_chest/v1":continue
+			var id:=10 if row.transform.origin.y<0 else 20
+			batch.upsert_transforms(PackedInt64Array([id]),[frame*row.transform])
+		ui.collection=batch
+		ui.store=ClassDB.instantiate("NativeContainerStore")
+		ui.store.configure(inventory,Rules.CAPACITY,16,Rules.PICK_ITEM)
+		var result:=Rules.seed_generated(ui,1703,{"place.next.bracken_house":site})
+		var saved:PackedByteArray=ui.store.capture_storage_snapshot()
+		var restored:RefCounted=ClassDB.instantiate("NativeContainerStore")
+		restored.configure(inventory,Rules.CAPACITY,16,Rules.PICK_ITEM)
+		if result.ok and restored.restore_storage_snapshot(saved) and not restored.is_locked(10) and batch.is_removal_protected(10):
+			var stock:={}
+			for slot:Dictionary in restored.snapshot(10).slots:
+				if slot.count:stock[slot.item]=stock.get(slot.item,0)+slot.count
+			if stock=={1:1,2:2,221:12,223:12,228:12} and restored.has_contents(20) and restored.snapshot(20).slots!=restored.snapshot(10).slots:
+				cleared+=1
+		ui.free();batch.free()
+	check(cleared==4,"Bracken workshop tools and ammunition survive reload in all rotations without replacing loft loot")

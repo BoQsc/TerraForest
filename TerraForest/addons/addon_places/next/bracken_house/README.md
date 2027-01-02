@@ -48,7 +48,9 @@ The original workshop forest and sun are studio scenery. The
 [world recipe](world.json) defines the actual terrain pad, woodland and
 road approach. The [starting locations](starts.json) share one belt.
 [Encounters](encounters.json) deliberately leave the interior peaceful.
-The guaranteed cellar weapon and first fire remain separate gameplay work.
+New houses have an unlocked cellar workshop chest with one pickaxe, two
+hatchets and 12 cartridges each for the carbine, Ranger and handgun. The
+loft chest keeps its usual loot roll. Loading a save preserves both chests.
 
 ## Woodland and the walk to the road
 

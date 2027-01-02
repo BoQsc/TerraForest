@@ -353,7 +353,7 @@ func run()->void:
   if encounters.capacity or encounters.sanctuary:print("PLACE_ENCOUNTERS_SKIPPED ",encounters)
   if private_preparation:FileAccess.open(output_dir.path_join("place_encounters.json"),FileAccess.WRITE).store_string(JSON.stringify(encounters))
  progress("Stocking locked containers")
- var locks:Dictionary=preload("res://addons/player_runtime/container_rules.gd").seed_generated(game.storage,seed_value)
+ var locks:Dictionary=preload("res://addons/player_runtime/container_rules.gd").seed_generated(game.storage,seed_value,prepared.get("placed_sites",{}))
  if not locks.get("ok",false):print("CONTAINER_LOCKS_FAILED ",locks);game.free();quit(1);return
  FileAccess.open(output_dir.path_join("container_locks.json"),FileAccess.WRITE).store_string(JSON.stringify(locks))
  progress("Reinforcing occasional house doors")
