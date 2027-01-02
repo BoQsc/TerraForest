@@ -221,6 +221,81 @@ class ExperienceTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(info["unregistered"], [name])
 
+    def test_multiplayer_is_per_runtime_file_even_with_other_passing_probes(self):
+        player_only = "addons/player_runtime/new_player_action.gd"
+        covered = "addons/player_runtime/bullet_holes.gd"
+
+        def passes(reg, wanted, *args):
+            return {p: {"state": "passed"} for p in wanted}
+
+        reg = copy.deepcopy(self.reg)
+        reg["areas"]["local_action"] = [player_only]
+        reg["contracts"]["player.flight"]["areas"].append("local_action")
+        with patch.object(self, "reg", reg), patch.dict(self.files, {player_only: "new"}), \
+                patch.object(x, "evidence", side_effect=passes):
+            code, info = self.gate([covered, player_only], "--id", "multiplayer.projectile_surfaces")
+        self.assertEqual(code, 1)
+        self.assertEqual(info["multiplayer_gaps"], [player_only])
+        self.assertNotIn(player_only, info["unmapped"])
+        self.assertEqual(info["contracts"]["player.flight"], "passed")
+        self.assertIn("projectile_rejoin", info["probes"])
+
+    def test_multiplayer_review_or_optional_probe_cannot_cover_a_path(self):
+        name = "addons/tf_authoring/authoring_session.gd"
+        for edit in ({"probes": []}, {"priority": "P2"}):
+            reg = copy.deepcopy(self.reg)
+            reg["contracts"]["multiplayer.workshop"].update(edit)
+            self.assertEqual(x.multiplayer_gaps(reg, self.paths, {name}), [name])
+
+    def test_multiplayer_plan_catches_new_packages_and_both_sides_of_renames(self):
+        new = {"addons/new_owner/native/ability.cpp", "demo/scene.tscn",
+               "addons/new_owner/module.json", "mods/other/trigger.gd", "addons/other/bin/owner.dll"}
+        old = "addons/addon_game_session/retired.gd"
+        with patch.dict(self.files, {p: "new" for p in new}):
+            code, plan = self.gate(new | {old}, "--plan")
+        self.assertEqual(code, 0)
+        self.assertEqual(plan["multiplayer_gaps"], sorted(new))
+        self.assertIn("multiplayer.join", plan["affected"])
+        self.assertEqual(self.gate(["demo/deleted.gd"])[0], 1)
+        self.assertEqual(self.gate(["docs/notes.md", "tools/editor.py", "addons/other/README.md",
+                                    "tests/helper.gd", "addons/other/script.gd.uid"])[0], 0)
+
+    def test_deleted_exact_path_retests_surviving_multiplayer_owner(self):
+        old = copy.deepcopy(self.reg)
+        key = "multiplayer.workshop"
+        old["areas"]["workshop"].append("addons/tf_authoring/old_native.cpp")
+        path = old["areas"]["workshop"][-1]
+        new = copy.deepcopy(self.reg)
+        for row in new["contracts"].values():
+            if "workshop" in row["areas"]:
+                row["decision"] = "Approved migration to the native authoring document"
+        self.assertIn(key, x.parity(old, new))
+        self.assertEqual(x.multiplayer_gaps(new, self.paths, {path}, {path}, old), [])
+        self.assertEqual(x.multiplayer_gaps(new, self.paths, {path}, set(), old), [path])
+
+    def test_recent_features_select_their_multiplayer_probes(self):
+        for path, key, probe in [
+                ("addons/addon_places/next/bracken_house/site.gd", "places", "coop_world_catchup"),
+                ("addons/world_ecosystem/world_ecosystem.gd", "places", "coop_world_replay"),
+                ("addons/tf_authoring/authoring_session.gd", "workshop", "layout_world"),
+                ("addons/stillwood/mixer.gd", "audio", "stillwood"),
+                ("addons/player_runtime/player_actions.gd", "permissions", "session_authority"),
+                ("addons/characters/runtime/remote_avatar.gd", "presentation", "session_original"),
+                ("addons/addon_character_calibration/anatomy/survivor_display.gd", "remote_tools", "human_presentations"),
+                ("tests/coop_fixture_world.gd", "remote_tools", "human_presentations"),
+                ("tests/coop_join_client.gd", "remote_tools", "human_presentations"),
+                ("addons/player_runtime/trader_counter.gd", "merchant", "trader_ride_payment"),
+                ("addons/world_runtime/material_pickups.gd", "items", "coop_pickups"),
+                ("addons/addon_game_session/session_service.gd", "join", "game_session_transport"),
+                ("addons/characters/runtime/zombie_a.gd", "zombie_contacts", "zombie_commitment"),
+                ("addons/player_runtime/window_damage.gd", "projectile_surfaces", "projectile_rejoin")]:
+            with self.subTest(path=path):
+                self.assertIn(path, self.files)
+                self.assertEqual(x.multiplayer_gaps(self.reg, self.paths, {path}), [])
+                contract = "multiplayer." + key
+                self.assertIn(contract, x.impact(self.reg, self.paths, {path}))
+                self.assertIn(probe, self.reg["contracts"][contract]["probes"])
+
 
 if __name__ == "__main__":
     unittest.main()

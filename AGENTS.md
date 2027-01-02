@@ -25,6 +25,26 @@ such as incompatible requirements or unavoidable loss of work. Explain the
 specific conflict. Unrelated changes and open project-wide performance
 targets alone are no reason to pause.
 
+## Multiplayer is part of every feature
+
+Implement shared gameplay for the host and guests in the same change.
+No separate request or approval is needed. Use the existing session and
+replication owners. The host validates identity, permission, reach and
+revision before changing state. Test an accepted request, rejection without
+side effects, duplicate delivery, disconnect and rejoin, save and reload,
+and return to solo wherever applicable. Check what other players see and hear.
+
+Keep local preferences local. For deliberately solo features, test refusal
+in a shared session, including work already in progress. Never silently
+restrict a requested shared feature to solo. Preserve documented fallbacks
+and report any differences between solo and multiplayer.
+
+Map each changed runtime path to a relevant automated P0 or P1
+`multiplayer.*` contract in the [experience registry](TerraForest/docs/experience_registry.json).
+Include the actual network boundary or denial in its assertions. Resolve
+multiplayer gaps in the plan before delivery. Local checks, independent
+processes and two physical computers provide different levels of evidence.
+
 ## Check deprecations before extending or replacing anything
 
 Run `py -3 -B TerraForest/tools/deprecations.py` from the repository root.

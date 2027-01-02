@@ -26,6 +26,12 @@ func run()->void:
 	rifle.grant(8,1,rifle.snapshot().revision)
 	var expected_layout:=pickups.carried_layout(rifle,0)
 	check(expected_layout.half.x>.46 and data.carried_layout(rifle,0)==expected_layout,"headless authority and client fit the same rifle")
+	var rifle_before:PackedByteArray=rifle.capture_storage_snapshot()
+	pickups.set_full_size_enabled(false)
+	check(pickups.carried_layout(rifle,0).half.x<expected_layout.half.x and data.carried_layout(rifle,0)==expected_layout
+			and rifle.capture_storage_snapshot()==rifle_before,"compact guest preference cannot resize the authoritative pickup or debit inventory")
+	pickups.set_full_size_enabled(true)
+	check(pickups.carried_layout(rifle,0)==expected_layout,"returning to original size restores the same guest bounds")
 	var a:=actor(scene,Vector3(-4,0,0));var b:=actor(scene,Vector3(4,0,0))
 	await physics_frame;await physics_frame
 	first.grant(1,1,first.snapshot().revision);first.wear_tool(0,17,first.snapshot().revision)

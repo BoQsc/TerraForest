@@ -1,6 +1,18 @@
 {
   "version": 1,
   "areas": {
+    "remote_gathering": [
+      "tests/coop_capture.gd", "tests/coop_fixture_world.gd", "tests/coop_join_client.gd",
+      "addons/addon_character_calibration/anatomy/tool_motion.gd",
+      "addons/addon_character_calibration/anatomy/world_actions.gd",
+      "addons/addon_character_calibration/mannequin.gd",
+      "addons/characters/runtime/human_view.gd", "addons/player_runtime/view_selection.gd"
+    ],
+    "shared_places": [
+      "addons/addon_places/next/index.json", "addons/world_runtime/startup_index.json",
+      "addons/addon_game_session/player_bridge.gd", "addons/addon_game_session/world_bootstrap.gd",
+      "addons/addon_coop_gameplay/world_source.gd", "addons/world_runtime/native/session_journal.*"
+    ],
     "place_woodland": ["addons/world_ecosystem/world_ecosystem.gd", "addons/world_runtime/world_services.gd",
       "addons/addon_places/runtime/registry.gd", "addons/addon_places/next/bracken_house/*",
       "tests/harvest_state.gd", "tests/bracken_house.gd"],
@@ -378,6 +390,46 @@
     ]
   },
   "probes": {
+    "game_session_transport": {
+      "mode": "headless",
+      "marker": "PASS session close releases native queues and returns transport ownership",
+      "expect": [
+        "PASS late retired-domain packets neither respawn state nor disconnect the game",
+        "PASS automatic reconnect has a bounded retry count",
+        "PASS cancel drops a pending retry",
+        "PASS the return invitation cannot replace a connected player",
+        "PASS ENet consumes the return offer once for the same principal"
+      ]
+    },
+    "coop_world_catchup": {
+      "mode": "headless",
+      "marker": "COOP_WORLD_CATCHUP assertions=",
+      "min_assertions": 89,
+      "expect": [
+        "PASS disconnect discards a partially queued terrain update",
+        "PASS only the fresh collision view restores input after baseline loss",
+        "PASS unavailable collision leaves the candidate body unchanged",
+        "PASS Bracken House admits a separate guest without moving the host",
+        "PASS returning guest keeps the same body away from the initial start",
+        "PASS premature activation cannot bypass the actual world view",
+        "PASS local actor is created once after authoritative catch-up activation",
+        "PASS scene mount cannot skip the verified cache-handoff phase"
+      ]
+    },
+    "coop_world_replay": {
+      "mode": "headless",
+      "marker": "COOP_WORLD_REPLAY assertions=",
+      "min_assertions": 123,
+      "expect": [
+        "PASS guest plays a single fall from the removed trunk in the host harvest direction",
+        "PASS tree publication acknowledges only after the actual collision/reconciliation fence",
+        "PASS Bracken House harvest pays once and rejects a repeated request",
+        "PASS guest removes the matching Place trunk and keeps its wild neighbour",
+        "PASS restored guest retains the host tree exclusions",
+        "PASS a damaged compound ground companion rejects before the otherwise valid tree flags or acknowledgement change",
+        "PASS closed replay ownership refuses further state"
+      ]
+    },
     "harvest_state": {
       "mode": "headless", "marker": "HARVEST_STATE ",
       "expect": ["PASS harvesting grants wood and removes the active tree", "PASS repeated harvesting cannot duplicate wood",
@@ -462,6 +514,9 @@
         "PASS light reactions preserve the running strike and never repeat damage",
         "PASS developer and ordinary residents share Zombie A and preserve explicit R4",
         "PASS guest cannot create a resident or reserve a population slot",
+        "PASS shared knockdown keeps one replicated fall cursor without local joint simulation for front",
+        "PASS guest matches the host pose cursor during getting_up",
+        "PASS the guest follows both hands throughout the oblique rise",
         "PASS replicated Zombie A follows host playback without a second combat actor"
       ]
     },
@@ -689,6 +744,8 @@
         "PASS world action visible without trial flags",
         "PASS deny foreign and stale requests",
         "PASS network authority cannot use solo layout placement",
+        "PASS network sessions reject ground and floor placement without mutation",
+        "PASS joining a session cancels pending layout publication",
         "PASS revoked permission cancels without publication",
         "PASS occupied layout refused without a second copy",
         "PASS 2000 solid barrels in the live world",
@@ -802,6 +859,10 @@
       "marker": "COOP_PICKUPS assertions=",
       "expect": [
         "PASS headless authority and client fit the same rifle",
+        "PASS compact guest preference cannot resize the authoritative pickup or debit inventory",
+        "PASS returning to original size restores the same guest bounds",
+        "PASS stale requests leave both inventory bytes and physical residency unchanged",
+        "PASS delayed old-generation packets cannot replace a reused public pickup",
         "PASS rifle muzzle blocks overlapping placement without debit",
         "PASS data-only authority keeps the original authored item collision dimensions",
         "PASS unready swept collision retains the initiating player's exact inventory",
@@ -889,6 +950,16 @@
         "PASS trader shares the published player torso",
         "PASS both seats share the published player torso",
         "PASS seats preserve distinct outfits",
+        "PASS remote walking and crouching are visible for lab",
+        "PASS remote walking and crouching are visible for original",
+        "PASS remote tool 1 matches the held mesh for lab",
+        "PASS remote tool 2 matches the held mesh for original",
+        "PASS remote swing is distinct from placement for lab",
+        "PASS remote swing is distinct from placement for original",
+        "PASS duplicate swing stays retired for lab",
+        "PASS duplicate swing stays retired for original",
+        "PASS remote placement uses the active hand motion for lab",
+        "PASS remote placement uses the active hand motion for original",
         "PASS retirement parks the same dormant visual"
       ]
     },
@@ -962,7 +1033,14 @@
     "trader_ride_payment": {
       "mode": "headless",
       "marker": "TRADER_RIDE_PAYMENT checks=",
-      "expect": ["PASS paid merchant purse persists with the ordinary inventory codec"]
+      "expect": [
+        "PASS guest counter shows server town and price without route geometry",
+        "PASS boarding charges only the guest purse once",
+        "PASS cancel refunds once and arrival keeps the paid fare",
+        "PASS autosave never restores a guest as the host passenger",
+        "PASS disconnect at the mine sends the trader home",
+        "PASS paid merchant purse persists with the ordinary inventory codec"
+      ]
     },
     "game_session_controls": {
       "mode": "isolated-render",
@@ -1023,6 +1101,36 @@
     }
   },
   "contracts": {
+    "multiplayer.remote_tools": {
+      "priority": "P1",
+      "outcome": "Both Survivor and Original show remote movement, held tools, strikes and placement without a second physics body or duplicate swing.",
+      "areas": ["avatars", "remote_gathering"],
+      "probes": ["human_presentations"]
+    },
+    "multiplayer.places": {
+      "priority": "P1",
+      "outcome": "Admit a guest near the host's prepared start without displacing either player on return. Replay harvested Place trunks with their stable identities and preserve surrounding trees.",
+      "areas": ["place_starts", "place_woodland", "shared_places"],
+      "probes": ["coop_world_catchup", "coop_world_replay"]
+    },
+    "multiplayer.workshop": {
+      "priority": "P1",
+      "outcome": "Keep bulk workshop placement solo. Refuse all layout modes in a shared world and cancel preparation on session entry before publishing anything.",
+      "areas": ["workshop", "world_layout"],
+      "probes": ["layout_world"]
+    },
+    "multiplayer.audio": {
+      "priority": "P1",
+      "outcome": "Use the same approved weapon and tool recordings locally and remotely. Keep spatial voices, volume and variation history separate.",
+      "areas": ["korven_feedback", "pick_audio"],
+      "probes": ["stillwood"]
+    },
+    "multiplayer.permissions": {
+      "priority": "P0",
+      "outcome": "Reject solo flight in a shared session even for administrators and cancel privileged actions when access ends. Restore solo controls on Leave.",
+      "areas": ["input", "tools", "hud", "roles", "core"],
+      "probes": ["session_authority"]
+    },
     "player.place_woodland": {
       "priority": "P1",
       "outcome": "A planted woodland keeps a walkable approach. Native tree collision, chopping and persistent removal work alongside wild trees. Missing sites leave the wild grid untouched.",
@@ -1291,7 +1399,7 @@
     "multiplayer.merchant": {
       "priority": "P0",
       "outcome": "Share finite stock and party quests without guest control of trader movement. Reject out-of-range and stale purchases, and charge the rider exactly once.",
-      "areas": ["merchant"],
+      "areas": ["merchant", "economy"],
       "probes": ["game_session_controls", "trader_ride_payment"],
       "review": {
         "drivers": ["game_session_controls", "trader_counter_walk", "coop_join_client", "trader_ride_world"],
@@ -1314,7 +1422,7 @@
     "multiplayer.presentation": {
       "priority": "P0",
       "outcome": "Present remote torch and reload effects, release avatar bindings and restore the host and guest cameras after vehicle exit.",
-      "areas": ["avatars", "view"],
+      "areas": ["avatars", "view", "human_displays", "survivor_actions", "asset_publication", "weapon_motion"],
       "probes": ["game_session_controls", "session_original"]
     },
     "player.continue": {
@@ -1416,7 +1524,7 @@
       "priority": "P0",
       "outcome": "Admit peers under severe impairment and finish the 384 m return, shared gameplay and Save within existing limits.",
       "areas": ["session", "coop"],
-      "probes": [],
+      "probes": ["coop_world_catchup", "game_session_transport"],
       "review": {
         "drivers": ["coop_world_catchup", "coop_save_recovery"],
         "reason": "Severe final admission and impaired return remain open in M07.",
@@ -1499,7 +1607,7 @@
       "priority": "P0",
       "outcome": "Join with an authorized invitation, reject invalid identities, disconnect and resume the correct player.",
       "areas": ["session", "discovery"],
-      "probes": [],
+      "probes": ["game_session_transport", "coop_world_catchup"],
       "review": {
         "drivers": ["game_session_identity", "game_session_transport", "coop_join_client"],
         "reason": "Local discovery and listen-host startup leave the separate guest path unqualified.",
@@ -1510,7 +1618,7 @@
       "priority": "P1",
       "outcome": "Share terrain, construction and loot once, reconcile denials and recover them from an authoritative save.",
       "areas": ["building", "coop"],
-      "probes": [],
+      "probes": ["coop_world_replay", "coop_construction"],
       "review": {
         "drivers": ["coop_construction", "coop_world_replay", "coop_save_recovery"],
         "reason": "Current full two-peer build, reconnect and recovery evidence is open.",

@@ -1,6 +1,36 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
 ## Shared test observations on the isolated island.
+static func character(avatar:Node)->Node3D:
+	# Survivor puts its display under the stable visibility anchor. Original
+	# uses the display itself as that anchor.
+	if not is_instance_valid(avatar) or not avatar.has_method("present_carried"):return null
+	return avatar.get("human") as Node3D
+
+static func character_ready(human:Node3D)->bool:
+	if not is_instance_valid(human):return false
+	if human.has_method("action_presenter"):
+		return human.body.uses_current_survivor() and human.body_mesh.mesh!=null and human.action_presenter()!=null
+	return not human.find_children("*","Skeleton3D",true,false).is_empty()
+
+static func visible_tool(human:Node3D,item:int)->bool:
+	if not is_instance_valid(human) or item not in [1,2] or human.current!=item:return false
+	if human.has_method("action_presenter"):
+		var held:MeshInstance3D=human.held_visual
+		return human.held_item==item and is_instance_valid(held) and held.mesh!=null and held.is_visible_in_tree() and (held.layers&1)!=0
+	for mesh:MeshInstance3D in human.meshes:
+		var label:=String(mesh.name).to_lower()
+		if not mesh.is_visible_in_tree() or not (mesh.layers&1) or not label.begins_with("equipment"):continue
+		if (item==1 and label.contains("pickaxe")) or (item==2 and label.contains("axe") and not label.contains("pickaxe")):return true
+	return false
+
+static func action_playing(human:Node3D,cue:int)->bool:
+	if not is_instance_valid(human) or cue==0:return false
+	if human.has_method("action_presenter"):
+		var motion=human.action_presenter().motion
+		return motion.kind==(motion.Action.POINT if cue<0 else motion.Action.STRIKE)
+	return human.action_remaining>0 and human.placement_active==(cue<0)
+
 static func spatial_handle(host:Node, prefix:String, point:=Vector3.INF, tolerance:=.01)->int:
 	if host==null or host.audio==null:return 0
 	var latest:=0
@@ -116,7 +146,8 @@ class AvatarWatch extends RefCounted:
 			var views:Dictionary=row.source.presentation_views()
 			if views.size()!=1:return
 			var avatar:Node=views.values()[0].node.get_parent()
-			human=instance_from_id(avatar.get_meta("_tf_player_visual",0))
+			human=avatar.get("human") as Node3D
+			if not is_instance_valid(human):return
 			source=row.source;first_view=source._view
 			RenderingServer.frame_pre_draw.connect(sample)
 			return
@@ -132,8 +163,7 @@ class AvatarWatch extends RefCounted:
 			var state:Dictionary=world._world().lakes.water.runtime_state()
 			print("EDIT_WAIT ",JSON.stringify({"view":source._view,"ready":session._view_ready,"gap":gap,"jobs":world._jobs.size(),"cursor":world.cursor(),"target":session._world_view_cursor,"install":world._installing.keys(),"settling":state.settling_regions,"batch":state.mesh_batch_active,"urgent":state.urgent_meshes}))
 		if is_instance_valid(human) and human.is_visible_in_tree():
-			if "Walk" in human.active_clip and human.motion_velocity.length()>.15:walking=true
-			if "Crouch" in human.active_clip and human.crouched:crouching=true
+			observe_motion()
 			if last_position.is_finite():moved=maxf(moved,last_position.distance_to(human.global_position))
 			last_position=human.global_position
 			var mesh:MeshInstance3D=human.body_mesh
@@ -145,6 +175,13 @@ class AvatarWatch extends RefCounted:
 			if mesh.is_visible_in_tree() and mesh.layers&1 and mesh.mesh!=null:return
 		if missing==0:first_gap={"view":source._view,"frame":frames,"waiting":source._awaiting_view_sample,"sample_gap_ms":gap,"last_tick":source._last_tick,"clock":source._clock_tick,"position":str(last_position)}
 		missing+=1
+	func observe_motion()->void:
+		if human.has_method("action_presenter"):
+			if human.motion_velocity.length()>.15 and human.body.stride>0.:walking=true
+			if human.crouched and human.body.arm_state.x>.5:crouching=true
+		else:
+			if "Walk" in human.active_clip and human.motion_velocity.length()>.15:walking=true
+			if "Crouch" in human.active_clip and human.crouched:crouching=true
 	func finish()->bool:
 		if not RenderingServer.frame_pre_draw.is_connected(sample):return false
 		RenderingServer.frame_pre_draw.disconnect(sample)

@@ -186,6 +186,48 @@ func check_seats(driver:Node3D,passenger:Node3D)->void:
 	check(shared,"both seats share distance meshes with full detail and player materials")
 	check(driver.rig.body.parts.Head.get_surface_override_material(2)!=null and passenger.rig.body.parts.Head.get_surface_override_material(2)!=null,"both outfits keep the covered scalp mask")
 
+func remote_gathering(world:Node3D,provider:String)->void:
+	const Capture=preload("res://tests/coop_capture.gd")
+	var avatar=preload("res://addons/characters/runtime/remote_avatar.gd").new(provider)
+	world.add_child(avatar)
+	var human:=Capture.character(avatar)
+	var watch:=Capture.AvatarWatch.new()
+	watch.human=human
+	check(Capture.character_ready(human) and avatar.find_children("*","CollisionObject3D",true,false).is_empty(),
+			"remote display has an animated body without collision for "+provider)
+	avatar.present_motion(Vector3.RIGHT*2.,true,false,0.)
+	for frame in 15:
+		await process_frame
+		watch.observe_motion()
+		if watch.walking:break
+	avatar.present_motion(Vector3.ZERO,true,true,0.)
+	for frame in 30:
+		await process_frame
+		watch.observe_motion()
+		if watch.crouching:break
+	check(watch.walking and watch.crouching,"remote walking and crouching are visible for "+provider)
+	avatar.present_motion(Vector3.ZERO,true,false,0.)
+	for item:int in [1,2]:
+		avatar.view.present_carried(item,0,0.)
+		await process_frame
+		check(Capture.visible_tool(human,item) and not Capture.visible_tool(human,3-item),
+				"remote tool "+str(item)+" matches the held mesh for "+provider)
+		avatar.hide()
+		check(not Capture.visible_tool(human,item),"hidden remote tool is excluded for "+provider)
+		avatar.show()
+	avatar.view.present_carried(2,17,0.)
+	check(avatar._action==17 and Capture.action_playing(human,17) and not Capture.action_playing(human,-17),
+			"remote swing is distinct from placement for "+provider)
+	for frame in 180:
+		if not Capture.action_playing(human,17):break
+		await physics_frame
+	avatar.view.present_carried(2,17,0.)
+	check(not Capture.action_playing(human,17),"duplicate swing stays retired for "+provider)
+	avatar.view.present_carried(0,-18,0.)
+	check(avatar._action==-18 and Capture.action_playing(human,-18) and not Capture.action_playing(human,17),
+			"remote placement uses the active hand motion for "+provider)
+	avatar.free()
+
 func run() -> void:
 	var world:=Fixture.new()
 	root.add_child(world)
@@ -278,6 +320,8 @@ func run() -> void:
 	if shared and "--paired-humans" in OS.get_cmdline_user_args():
 		world.hide()
 		await paired_views()
+	world.show()
+	for provider:String in ["lab","original"]:await remote_gathering(world,provider)
 	world.free()
 	await process_frame
 	print("HUMAN_PRESENTATIONS failures=",failures)

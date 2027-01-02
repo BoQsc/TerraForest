@@ -134,8 +134,12 @@ func exercise_layout(session:RefCounted,panel:Control,p:Vector3,forward:Vector3)
 	var prior:RefCounted=game.motion_driver
 	game.motion_driver=RefCounted.new()
 	var network:Dictionary=session.begin_layout(1,rev,"platform")
+	var ground:Dictionary=session.begin_layout(1,rev,"ground")
+	var level:Dictionary=session.begin_layout(1,rev,"level")
 	game.motion_driver=prior
 	check(not network.ok and network.reason.contains("solo Developer"),"network authority cannot use solo layout placement")
+	check(not ground.ok and not level.ok and ground.reason==network.reason and level.reason==network.reason
+			and batch.get_ids(true)==original and session.revision()==rev,"network sessions reject ground and floor placement without mutation")
 	game.fly=false
 	check(not session.begin_layout(1,rev,"platform").ok,"reject non-flight placement")
 	game.fly=true
@@ -145,6 +149,13 @@ func exercise_layout(session:RefCounted,panel:Control,p:Vector3,forward:Vector3)
 	game.session_menu.developer=false
 	check(not session.advance_layout(1).ok and batch.get_ids(true)==original,"revoked permission cancels without publication")
 	game.session_menu.developer=true
+	var prepared:Dictionary=session.begin_layout(1,rev,"platform")
+	game.motion_driver=RefCounted.new()
+	var interrupted:Dictionary=session.advance_layout(1)
+	game.motion_driver=prior
+	check(prepared.ok and not interrupted.ok and interrupted.reason==network.reason
+			and not session.advance_layout(1).ok and batch.get_ids(true)==original
+			and session.revision()==rev,"joining a session cancels pending layout publication")
 	var started:=Time.get_ticks_usec()
 	var memory:=OS.get_static_memory_usage()
 	panel._build_button.pressed.emit()

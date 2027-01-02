@@ -311,6 +311,8 @@ func _knockdown_trials(stage:Node3D,host:Node3D,player:Node3D)->void:
 		var facing:=actor.global_basis
 		var accepted:bool=host.apply_hit(hit,28. if trial=="recover" else 5.,rig.global_basis*axis,"firearm" if trial=="recover" else "heavy")
 		check(accepted and actor.health<hp and actor.state=="falling" and actor._stumble_steps==0 and not actor.request_attack("bite") and actor._last_rejection=="Another action is recovering","a heavy follow-up takes over the stumble and locks attacks for "+trial)
+		check(not host.session_targets.is_empty() and actor._fall==null,
+				"shared knockdown keeps one replicated fall cursor without local joint simulation for "+trial)
 		var ceiling:StaticBody3D
 		var stayed:=true
 		var last_y:=0.

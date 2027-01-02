@@ -185,6 +185,55 @@ func checkpoint_ownership()->void:
 	var abandoned:RefCounted=RefCounted.new();paging.prepare_snapshot(abandoned);abandoned=null;paging._prune_snapshot_requests()
 	check(paging._snapshot_requests.is_empty() and paging.operation=="resume","abandoned weak owner cannot strand model paging")
 	paging.free();models.free()
+class StartScene extends Node3D:
+	var focus:Vector3
+	var startup_complete:=true
+	var loading_active:=false
+	var world_catalog:={}
+	func collision_ready(_bounds:AABB)->bool:return true
+
+func place_admission()->void:
+	# Use the actual rotated start and player bridge. A small support plane
+	# isolates admission from the separate furnished-house clearance review.
+	var house=preload("res://addons/addon_places/next/bracken_house/site.gd")
+	var scene:=StartScene.new()
+	var lot:={"origin":Vector3i(100,20,100),"rotation":1}
+	scene.focus=preload("res://addons/world_runtime/introduction_spawn.gd").from_marker(lot,house.DATA.start).position
+	root.add_child(scene)
+	var floor_body:=StaticBody3D.new()
+	var collision:=CollisionShape3D.new()
+	var box:=BoxShape3D.new()
+	box.size=Vector3(16,1,16)
+	collision.shape=box
+	floor_body.add_child(collision)
+	floor_body.position=scene.focus-Vector3.UP*.52
+	scene.add_child(floor_body)
+	await physics_frame
+	await physics_frame
+	var bridge=preload("res://addons/addon_game_session/player_bridge.gd").new()
+	var peer=preload("res://addons/addon_game_session/player_bridge.gd").new()
+	check(peer.begin(scene,false) and not peer.admit_actor(42,2,1,false) and peer.authoritative_body(42)==null,
+			"guest cannot assign another player a starting body")
+	var ready:bool=bridge.begin(scene,true) and bridge.admit_actor(1,1,1,true)
+	check(ready,"host starts on the rotated Place support")
+	if ready:
+		var host:CharacterBody3D=bridge.authoritative_body(1)
+		var initial:=host.global_position
+		var admitted:bool=bridge.admit_actor(42,2,1,false)
+		var guest:CharacterBody3D=bridge.authoritative_body(42)
+		check(admitted and initial.distance_to(scene.focus)<.01 and host.global_position==initial
+				and guest.global_position.distance_to(initial)>.8,"Bracken House admits a separate guest without moving the host")
+		if admitted:
+			guest.global_position=initial+Vector3.RIGHT*5
+			var last:=guest.global_position
+			bridge.suspend_actor(42)
+			check(not bridge.admit_actor(42,3,1,false) and bridge.resume_actor(42)
+					and bridge.authoritative_body(42)==guest and guest.global_position==last
+					and host.global_position==initial,"returning guest keeps the same body away from the initial start")
+	peer.stop()
+	bridge.stop()
+	scene.free()
+
 func spawn_ownership()->void:
 	var floor:=StaticBody3D.new();var collision:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=Vector3(32,1,32);collision.shape=box;floor.add_child(collision);floor.position.y=-.5;root.add_child(floor)
 	var owner:RefCounted=ClassDB.instantiate("NativePlayerReplica");var ready:={"value":true}
@@ -211,6 +260,7 @@ func run()->void:
 	baseline_retry()
 	reader_retry()
 	await spawn_ownership()
+	await place_admission()
 	checkpoint_ownership()
 	var cancelled:=Service.new();cancelled._server=true
 	cancelled._peers[2]={"principal":1004,"state":"world_bootstrap"}

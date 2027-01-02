@@ -20,6 +20,22 @@ Preserve stable IDs, saved choices and explicit fallbacks. Update the existing
 issue or contract. If inputs change, reconcile edits and rerun affected
 checks. Leave unrelated work intact.
 
+## Multiplayer by default
+
+Include multiplayer in design, implementation and verification without
+waiting for a separate request. Follow the [multiplayer checks](docs/EXPERIENCE_CONTRACT.md#multiplayer-coverage).
+Keep one authoritative writer for shared state. Exercise host and guest
+actions, denied and repeated requests, remote presentation, late join,
+reconnect, persistence and return to solo as applicable. Preserve local
+settings. For intentionally solo actions, prove that joining a session
+blocks the action and cancels pending publication.
+
+Map every changed runtime file to an automated P0 or P1 `multiplayer.*`
+contract. Add missing probes using the real owners and check outcomes on
+both sides. A player check alone cannot establish multiplayer coverage.
+Keep independent peer, impaired network and two-computer reviews open
+until verified. Never mark a shared feature solo-only to clear a check.
+
 ## Deprecations
 
 Before adding dependencies, reusing assets or updating a fallback, run

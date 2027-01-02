@@ -67,6 +67,51 @@ func model_replay()->void:
 	var retired:=Node3D.new();bridge._models["fixture"]=weakref(retired);retired.free()
 	bridge.end();bridge.end()
 	check(bridge._models.is_empty() and bridge.quiesce(),"repeated source teardown tolerates model nodes already retired by scene shutdown")
+func place_harvest(host:Node,client:Node,source:RefCounted,receiver:RefCounted,history:RefCounted,decoder:RefCounted)->void:
+	# Use a planted identity beyond the wild grid. Publish through the real
+	# harvest signal, journal and receiver, with a second root in the same cell.
+	var house=preload("res://addons/addon_places/next/bracken_house/site.gd")
+	var stem:=int(house.DATA.marker)*256+int(house.DATA.landscape.trees[0][0])
+	var ids:=PackedInt64Array([3,stem])
+	var poses:Array[Transform3D]=[Transform3D(Basis.IDENTITY,Vector3(10,20,10)),Transform3D(Basis.IDENTITY,Vector3(20,20,10))]
+	var standing=preload("res://addons/vegetation/vegetation_world.gd").new()
+	standing.collision_only=true
+	root.add_child(standing)
+	check(standing.initialize()==OK,"host Place trunk collision ready")
+	host.vegetation=standing
+	for owner:Node in [host,client]:
+		owner._stand_owners[stem]=Vector2i.ZERO
+		owner._replace_samples(Vector2i.ZERO,ids,poses)
+	check(standing.has_root(stem) and client.vegetation.has_root(stem),"both owners start with the planted tree")
+	var inventory:RefCounted=ClassDB.instantiate("NativePlayerInventory")
+	inventory.register_item(102,999)
+	var before:PackedByteArray=inventory.capture_storage_snapshot()
+	var harvested:Dictionary=host.harvest_root(stem,inventory,Vector3.RIGHT)
+	var paid:PackedByteArray=inventory.capture_storage_snapshot()
+	check(harvested.ok and before!=paid and not host.harvest_root(stem,inventory).ok
+			and inventory.capture_storage_snapshot()==paid,"Bracken House harvest pays once and rejects a repeated request")
+	source.advance()
+	var cursor:int=receiver.cursor()
+	var encoded:Dictionary=history.encode_after(cursor)
+	var batch:Dictionary=decoder.decode_batch(encoded.bytes,cursor)
+	check(batch.ok and batch.commits.size()==1 and client.vegetation.has_root(stem),"one harvest awaits the guest with a single journal entry")
+	if batch.ok and batch.commits.size()==1:
+		receiver.accept_batch(batch)
+		for frame in 8:
+			receiver.advance()
+			if receiver.cursor()==batch.through:break
+			await process_frame
+		check(receiver.cursor()==batch.through and receiver.quiesce() and client.harvest_state.contains(stem)
+				and not client.vegetation.has_root(stem) and client.vegetation.has_root(3)
+				and client.vegetation.trunk_collision.get_instance(stem).is_empty(),
+				"guest removes the matching Place trunk and keeps its wild neighbour")
+		var restored:RefCounted=ClassDB.instantiate("NativeHarvestState")
+		check(restored.restore_storage_snapshot(client.harvest_state.capture_storage_snapshot())
+				and restored.capture_storage_snapshot()==host.harvest_state.capture_storage_snapshot()
+				and restored.contains(stem) and not restored.contains(3),"restored guest retains the host tree exclusions")
+	host.vegetation=null
+	standing.free()
+
 func tree_replay()->void:
 	var host=preload("res://addons/world_ecosystem/world_ecosystem.gd").new()
 	var client=preload("res://addons/world_ecosystem/world_ecosystem.gd").new()
@@ -125,6 +170,7 @@ func tree_replay()->void:
 	check(receiver.cursor()==prior_cursor and not receiver.quiesce(),"a still-publishing ground owner blocks acknowledgement of the entire compound tree transaction")
 	client_ground._reset_active=false;receiver.advance()
 	check(receiver.cursor()==batch.through and receiver.quiesce(),"compound acknowledgement advances only after every affected owner fence is ready")
+	await place_harvest(host,client,source,receiver,history,decoder)
 	host_ground.free();client_ground.free()
 	scene.free();receiver.end();source.end();host.free();client.free();vegetation.free()
 	check(receiver.quiesce() and source.quiesce(),"tree replay callbacks and retired owners drain through ordinary source teardown")

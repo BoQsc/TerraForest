@@ -120,3 +120,40 @@ admission and the impaired 384 m return, shared gameplay and Save sequence
 as unresolved. Repeat the original scenarios with unchanged deadlines,
 then complete [PC01–PC12 on two computers](COOP_TWO_COMPUTER_VALIDATION.md).
 Local host checks cannot close these requirements.
+
+## Multiplayer coverage follow-up, 2 January 2027
+
+The earlier audit is historical. Check the [current registry](experience_registry.json)
+with `py -3 -B tools/check_experience.py --status`. The
+[commit checks](EXPERIENCE_CONTRACT.md#multiplayer-coverage) now report
+runtime paths missing required multiplayer tests even when another role
+already covers them. Before this change, the Bracken woodland and Forest
+Air revisions selected no multiplayer contract. To repeat the mapping audit
+from before the audio change, run
+`py -3 -B tools/check_experience.py --base d89e5d34^ --plan --json`.
+The plan measures selection only.
+
+- Bracken House admission uses the installed start marker and a controlled
+  support surface. Tree replay uses separate native owners, the journal,
+  collision and save state. Verify the furnished start and harvesting during
+  a live join in the [Places review](../issues/places-library/BRACKEN_HOUSE_DEVELOPMENT.md).
+- Bulk layouts remain [solo developer actions](PLAYER_CREATIVITY.md).
+  Check all placement modes and joining mid-operation. Shared Zombie A
+  knockdowns use the [synchronized directional fall](ZOMBIE_A_WORLD.md).
+  The host and guest do not replicate the solo joint simulation.
+- The [trader review](../issues/trader-counter/README.md) retains the failed
+  independent host mining feedback check. Simulated trades and fare checks
+  cannot close that run. Verify buying, riding, cancellation, rejoining and
+  returning to solo with independent peers.
+- The [Survivor peer run](../reports/coop_gameplay/s05_hud_scene/20270102T102638Z/run.json)
+  reached the shared chest and the guest's first swing. The host refused
+  the Survivor pickaxe cue as an unavailable authored action. The client
+  also checked the inactive Original tool view. The protected inventory
+  and game inputs held, but other checkout files changed. Keep this failure
+  distinct from the earlier Original mining sound failure. The [local
+  display check](../reports/checks/20270102T100542627961Z/run.json) covers
+  walking, crouching, tools, placement and swing replay for both characters.
+- Local transport, admission and world publication checks supplement the
+  [M07 requirements](COOP_GAMEPLAY_MILESTONE.md). The impaired route, full
+  save recovery, visual and listening reviews and physical devices still
+  need their own evidence.

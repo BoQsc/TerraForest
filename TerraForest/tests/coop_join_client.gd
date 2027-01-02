@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 extends SceneTree
+const Capture=preload("res://tests/coop_capture.gd")
 var failures:=0
 var assertions:=0
 var admission_trace:Array=[]
@@ -747,8 +748,8 @@ func observe_peer(service:RefCounted,game:Node,config:Dictionary)->void:
 				if view.node.has_method("present_carried"):
 					var avatar:Node=view.node.get_parent()
 					if avatar==null or not ("human" in avatar and "_action" in avatar) or avatar.human.current!=held.value:continue
-					tools[int(held.value)]=true
-					action=action or (accepted and avatar._action==cue.value and avatar.human.action_remaining>0)
+					if Capture.visible_tool(avatar.human,held.value):tools[int(held.value)]=true
+					action=action or (accepted and avatar._action==cue.value and Capture.action_playing(avatar.human,cue.value))
 				elif carried._visuals.has(entity):
 					tools[int(held.value)]=true
 					action=action or accepted
@@ -2093,12 +2094,7 @@ func remote_carried_visible(service:RefCounted,entity:int,item:int)->bool:
 		var view:Dictionary=source.presentation_views().get(entity,{})
 		var eye:Node=view.get("node")
 		var avatar:Node=eye.get_parent() if is_instance_valid(eye) else null
-		if avatar==null or not avatar.has_meta("_tf_player_visual"):continue
-		var human:Node=instance_from_id(avatar.get_meta("_tf_player_visual"))
-		if not is_instance_valid(human) or human.get("current")!=item:return false
-		for mesh:MeshInstance3D in human.meshes:
-			var label:=String(mesh.name).to_lower()
-			if mesh.is_visible_in_tree() and (mesh.layers&1)!=0 and label.begins_with("equipment") and label.contains("pickaxe"):return true
+		if Capture.visible_tool(Capture.character(avatar),item):return true
 	return false
 
 func entry_player_proof(service:RefCounted,game:Node,dedicated:bool=false)->void:
@@ -2112,7 +2108,7 @@ func entry_player_proof(service:RefCounted,game:Node,dedicated:bool=false)->void
 			var visual:Node3D=instance_from_id(avatar.get_meta("_tf_player_visual",0))
 			if visual==null:continue
 			avatars+=1
-			if avatar.has_method("present_motion") and not visual.find_children("*","Skeleton3D",true,false).is_empty() and avatar.find_children("*","CollisionObject3D",true,false).is_empty():characters+=1
+			if avatar.has_method("present_motion") and Capture.character_ready(Capture.character(avatar)) and avatar.find_children("*","CollisionObject3D",true,false).is_empty():characters+=1
 			poses.append({"kind":"remote","position":str(visual.global_position)})
 			if Vector2(visual.global_position.x-game.player.global_position.x,visual.global_position.z-game.player.global_position.z).length()<.8 and absf(visual.global_position.y-game.player.global_position.y)<1.8:separated=false
 	print("PRODUCTION_ENTRY_POSES ",JSON.stringify(poses))

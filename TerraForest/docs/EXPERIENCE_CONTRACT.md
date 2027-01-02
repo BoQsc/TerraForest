@@ -38,6 +38,61 @@ before relying on the result. Area patterns are project-relative and
 `*` includes subdirectories. Keep relevant tests, native sources, resources
 and provider configuration in scope.
 
+## Multiplayer coverage
+
+Plan multiplayer behavior with the feature. Trace a request from input to
+the host, the resulting state back to the guest and any saved or replayed
+state. Identify what stays local, such as a camera or volume setting.
+Prefer the existing authoritative owner and transport. A second simulation
+on the observing client can duplicate rewards, sounds or damage.
+
+The [checker](../tools/check_experience.py) requires a P0 or P1
+`multiplayer.*` contract with an automated probe for **each** changed runtime
+path. It checks project.godot and scripts, native code and libraries, scenes,
+resources, configuration and shaders under addons, demo, vehicle_demo and
+mods. The exact extensions are in `RUNTIME_SUFFIXES`. Include other relevant
+inputs in the contract even when they are outside this list. Changes to
+registered inputs and tests also select their contracts.
+
+1. Run `py -3 -B tools/check_experience.py --plan --json`. Resolve each
+   `multiplayer_gaps` entry in the [registry](experience_registry.json).
+   A player mapping, a review alone or a probe for a different file cannot
+   clear a gap. Use the smallest area that captures the actual dependencies.
+   The checker can select tests by path. Inspect the assertions to establish
+   that they exercise the new behavior.
+2. Verify local and remote outcomes. Check permission and reach at the
+   authority, stale or repeated messages, delivery to the intended peers,
+   late join, disconnect, rejoin, save and reload, and return to solo as
+   applicable. Check that denied actions leave state unchanged. Exercise
+   intentionally solo features in a shared session and during a transition
+   into one. Keep the documented limitation visible.
+3. Use `--plan --staged`, `--run --staged` and `--staged` for the candidate.
+   The hook checks coverage and matching receipts without starting Godot.
+   A rename checks both paths. A deleted file can retain its wildcard owner.
+   When removing an exact mapping, document the migration on its stable ID
+   and retest that ID. A previous mapping cannot cover a new file.
+
+Examples of what the automated checks establish and what remains separate
+
+| Area | Automated evidence | Additional verification |
+|---|---|---|
+| Places | Rotated start with controlled support, independent bodies, reconnect and journal replay of a planted trunk | Real furnished start, host and guest harvesting and independent reload |
+| Workshop | Reject all three solo layout modes and cancel preparation on network entry | Shared bulk construction remains unsupported |
+| Trading | Guest range and stock, stale quotes, fare ownership, cancellation and disconnect | Two-process trade and reconnect on a generated island |
+| Presentation and sound | Both player selections, visible remote tools, gait and crouch, distinct swing and placement cues, local and spatial audio ownership | Listening and visual review on separate computers |
+| Join, recovery and building | Local ENet return, activation order, world replay and collision readiness | [Impaired travel and Save](COOP_GAMEPLAY_MILESTONE.md) and [two computers](COOP_TWO_COMPUTER_VALIDATION.md) |
+
+Use the shared [co-op observations](../tests/coop_capture.gd) in the host,
+client and [rendered character check](../tests/human_presentations.gd).
+Survivor animates a held mesh through the hand controller. Original uses
+equipment meshes and animation clips. Check the visible mesh and action
+against the replicated item and cue, including a hidden actor and a repeated
+swing. A received item ID alone cannot establish what an observer saw.
+
+Use `--status` for the current receipts. A passing local probe covers its
+specific assertions. Keep outstanding reviews on their existing contracts.
+Only the complete `--release` check can qualify the milestone.
+
 ## What to preserve
 
 - **P0** protects playability, saves, authority, ownership and critical

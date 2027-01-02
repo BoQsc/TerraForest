@@ -24,6 +24,10 @@ WINDOW = 300
 MAX_AGE = dt.timedelta(days=7)
 ROLE_PACKAGES = ("addons/player_runtime/", "addons/addon_game_session/", "addons/addon_coop_gameplay/",
                  "addons/addon_player_hud/", "addons/tf_player_hud/", "addons/tf_player_view_old/")
+RUNTIME_ROOTS = ("addons/", "demo/", "vehicle_demo/", "mods/")
+RUNTIME_SUFFIXES = (".gd", ".cs", ".gdextension", ".cpp", ".cc", ".cxx", ".c", ".hpp", ".h", ".inl",
+                    ".dll", ".so", ".dylib", ".tscn", ".scn", ".tres", ".res", ".json", ".cfg",
+                    ".gdshader", ".gdshaderinc", ".glsl")
 
 
 def git(*args):
@@ -141,6 +145,29 @@ def impact(reg, paths, changed):
              if any(fnmatch.filter(changed, pattern) for pattern in patterns)}
     return {key for key, row in reg["contracts"].items()
             if paths[key] & changed or areas.intersection(row["areas"])}
+
+
+def multiplayer_gaps(reg, paths, changed, removed=(), previous=None):
+    """Require a mandatory multiplayer probe for each runtime path, including removals."""
+    pending = {p for p in changed if p == "project.godot" or (
+        p.startswith(RUNTIME_ROOTS) and p.lower().endswith(RUNTIME_SUFFIXES))}
+    deleted = pending.intersection(removed)
+    for key, row in reg["contracts"].items():
+        if not pending:
+            break
+        if not (key.startswith("multiplayer.") and row["priority"] in ("P0", "P1") and row["probes"]):
+            continue
+        pending.difference_update(paths[key])
+        # A deleted member is absent from paths. A surviving wildcard selects
+        # its owner via impact(). Removing an exact mapping requires a recorded
+        # migration and retests the same stable ID via parity().
+        if deleted:
+            for source in (reg, previous):
+                if source and key in source["contracts"]:
+                    for area in source["contracts"][key]["areas"]:
+                        for pattern in source["areas"][area]:
+                            pending.difference_update(fnmatch.filter(deleted, pattern))
+    return sorted(pending)
 
 
 def parity(old, new):
@@ -464,7 +491,8 @@ def main(argv=None):
                 print(name, state, info.get("last_"+state, "-"), dict(info["counts"]))
         return 0
     old = git("ls-tree", "--name-only", base, "--", REGISTRY)
-    altered = parity(read_registry(base), reg) if old else set()
+    previous = read_registry(base) if old else None
+    altered = parity(previous, reg) if previous else set()
     if args.base != "HEAD":
         changed |= set(names("diff", "--relative", "--name-only", "--no-renames", base, "HEAD"))
     contracts = reg["contracts"]
@@ -479,18 +507,22 @@ def main(argv=None):
     uncovered = sorted(p for p in changed - set.union(*paths.values()) if p in files and
                        p.startswith(("addons/", "demo/")) and p.endswith((".gd", ".tscn", ".cpp", ".hpp", ".gdextension")))
     unregistered = [p for p in uncovered if p.startswith(ROLE_PACKAGES)]
+    gaps = multiplayer_gaps(reg, paths, changed, changed - files.keys(), previous)
+    if gaps and not args.json:
+        print("Add automated P0/P1 multiplayer coverage for:", ", ".join(gaps[:12]))
     if args.check or args.plan:
         summary = dict(registered=len(contracts), probes=probes, affected=sorted(selected),
                        review={k: review[k] for k in sorted(selected) if k in review}, unmapped=uncovered,
-                       unregistered=unregistered)
+                       unregistered=unregistered, multiplayer_gaps=gaps)
         print(json.dumps(summary, indent=2) if args.json else
               f"{len(contracts)} contracts, {len(reg['probes'])} probes. Affected: {', '.join(sorted(selected)) or 'none'}\n"
               f"Run: {', '.join(probes) or 'none'}. Review: {', '.join(summary['review']) or 'none'}")
         if uncovered and not args.json:
             print("Unmapped, assess for new experience contracts:", ", ".join(uncovered[:12]))
-        return 0
+        return int(bool(gaps) and args.check)
     wanted = {p: signature(reg, paths, files, p) for p in probes}
-    unsuccessful = bool(unregistered and (args.staged or args.release))
+    unsuccessful = bool((gaps and (not args.id or args.staged or args.release or args.all))
+                        or (unregistered and (args.staged or args.release)))
     if args.isolated_index and not (args.run and args.staged):
         parser.error("--isolated-index requires --run --staged")
     if args.run:
@@ -519,6 +551,7 @@ def main(argv=None):
     report = dashboard(contracts, selected, results, review)
     report["unmapped"] = uncovered
     report["unregistered"] = unregistered
+    report["multiplayer_gaps"] = gaps
     if args.json:
         print(json.dumps(report, indent=2))
     else:

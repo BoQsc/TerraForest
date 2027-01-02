@@ -681,19 +681,16 @@ func _diagnose_gather()->void:
 		var presentation:RefCounted=_gather_profiles.presentation()
 		var avatar:Node3D=instance_from_id(state.body.get_meta("_tf_player_pose",0))
 		if presentation!=null and avatar!=null and avatar.has_method("present_carried"):
-			var human:Node3D=avatar.human
+			var human:Node3D=Capture.character(avatar)
 			var held:Dictionary=presentation.native_owner.get_value(state.entity*2)
 			var cue:Dictionary=presentation.native_owner.get_value(state.entity*2+1)
-			var tool_visible:=false
-			for mesh:MeshInstance3D in human.meshes:
-				var label:=String(mesh.name).to_lower()
-				if mesh.is_visible_in_tree() and (mesh.layers&1)!=0 and label.begins_with("equipment") and ((human.current==1 and label.contains("pickaxe")) or (human.current==2 and label.contains("axe") and not label.contains("pickaxe"))):tool_visible=true
-			if held.get("ok",false) and held.value==human.current and tool_visible:_remote_tools[int(held.value)]=true
-			if cue.get("ok",false) and human.action_remaining>0:
+			var tool_visible:bool=held.get("ok",false) and Capture.visible_tool(human,held.value)
+			if tool_visible:_remote_tools[int(held.value)]=true
+			if cue.get("ok",false) and avatar.get("_action")==cue.value and Capture.action_playing(human,cue.value):
 				if cue.value>0 and tool_visible:
 					_remote_swing_seen=true
 					if not _remote_capture_started:_remote_capture_started=true;_capture_remote_view.call_deferred(state.body)
-				elif cue.value<0 and human.placement_active:_remote_place_seen=true
+				elif cue.value<0:_remote_place_seen=true
 		if presentation!=null and presentation._visuals.has(state.entity):
 			var visual:Dictionary=presentation._visuals[state.entity];var carried:Node3D=visual.root.get_ref();var mesh:MeshInstance3D=visual.mesh.get_ref()
 			var held:Dictionary=presentation.native_owner.get_value(state.entity*2);var cue:Dictionary=presentation.native_owner.get_value(state.entity*2+1)
