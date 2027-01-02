@@ -210,7 +210,7 @@ func restore_snapshot(data: PackedByteArray) -> bool:
 	if not inventory.restore_storage_snapshot(data): return false
 	if resource_feed!=null:resource_feed.reset(inventory.snapshot(),equipment.snapshot(1))
 	selected_slot=-1
-	active_slot=-1;active_item=0
+	active_slot=-1;active_item=0;belt_cursor=-1
 	if not slots.is_empty(): refresh()
 	return true
 
@@ -427,11 +427,18 @@ func _refresh_inventory(selection_only:bool)->void:
 	# components. Observe totals only after both owners publish that gesture.
 	if resource_feed!=null and _pending_profile.get("kind","")!="equipment":resource_feed.observe(latest,equipment.snapshot(1))
 	var inventory_changed_since_view: bool=latest.revision!=state.get("revision",-1)
+	# Empty hands have no action slot, but the gameplay belt still highlights
+	# its cursor. Only a refill of that empty position can restore the tool.
+	if active_slot<0 and active_item==0 and enabled and not developer_belt and not inventory_open \
+			and belt_cursor>=0 and belt_cursor<10 and not state.is_empty() \
+			and state.slots[belt_cursor].count==0 and latest.slots[belt_cursor].count>0:
+		active_slot=belt_cursor
+		selected_slot=-1
 	state=latest
 	if active_slot>=0 and active_slot<32 and int(state.slots[active_slot].count)==0:
-		active_slot=-1;active_item=0;tool_requested.emit(0)
+		active_slot=-1;active_item=0;_request_tool(0)
 	elif inventory_changed_since_view and active_slot>=0 and active_item!=int(state.slots[active_slot].item):
-		active_item=int(state.slots[active_slot].item);tool_requested.emit(active_item)
+		active_item=int(state.slots[active_slot].item);_request_tool(active_item)
 	refresh_action_hint()
 	for i in range(32):_paint_slot(i)
 	_record_belt()
@@ -655,11 +662,14 @@ func equip_inventory(slot: int) -> void:
 func publish_equipment(item:int)->void:
 	# The world synchronously updates mode, the tool model and hints. Draw
 	# the belt and inventory once with all of those listener changes applied.
+	_request_tool(item)
+	_refresh_inventory(true)
+
+func _request_tool(item:int)->void:
 	var outer_equip:=equipping_inventory
 	equipping_inventory=true
 	tool_requested.emit(item)
 	equipping_inventory=outer_equip
-	_refresh_inventory(true)
 
 func equip_item(item: int) -> bool:
 	state=inventory.snapshot()
@@ -998,9 +1008,7 @@ func authoritative_inventory_received()->void:
 		_pending_transfer.clear()
 		var equip_slot:=_pending_equip;_pending_equip=-1
 		if equip_slot>=0:equip_inventory(equip_slot)
-	if active_slot>=0:
-		var row:Dictionary=inventory.snapshot().slots[active_slot]
-		if active_item!=int(row.item):active_item=int(row.item);publish_equipment(active_item)
+	# Reconcile the received slot once, through the same refresh as solo play.
 	refresh()
 
 func clear_transfer_binding(binding:Callable)->void:

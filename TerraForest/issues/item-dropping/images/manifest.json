@@ -1,5 +1,12 @@
 [
   {
+    "file": "selected-refill.jpg",
+    "source": "reports/checks/20270102T101516756165Z/recollected.jpg",
+    "sha256": "98898805cb21af0bfe6dd33ee6281fbdd23929c961cfdef8df5daf4a011a0b47",
+    "caption": "Source build on 0828e797 with the belt correction. Survivor first person, temporary woodland on a raised test floor, 1920 × 1080. The rifle returned to the selected tenth slot after G and E without a slot change. Inspected by Codex. Player review pending.",
+    "provenance": "Original TerraForest game capture by Codex on 2027-01-02. Inherited project assets retain their existing terms and notices."
+  },
+  {
     "file": "superseded-backpack-shortcut.png",
     "source": "reports/universal_item_drop/packed/20261104T020009726029Z/backpack.png",
     "sha256": "dae22f83dd12bf8733ecba0d4865fd1cff3561e516cbaa5babb310814acca4ad",

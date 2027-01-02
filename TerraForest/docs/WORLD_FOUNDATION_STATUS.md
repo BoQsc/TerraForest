@@ -6518,6 +6518,14 @@ close with complete companion deployment/successful launch of both entries, and
 confirmed Last World reopen. The installed editor route is the
 verified source-checkout path. See [installer instructions](../steam/README.md).
 
+## Re-equipping a dropped item, 2 January 2027
+
+The [belt recovery check](../issues/item-dropping/README.md#re-equipping-a-refilled-belt-slot)
+follows G and E through the active tool and first-person rifle. In the next
+packaged two-computer playtest, repeat as host and guest, check the other
+player's held model and verify that changing slots before pickup keeps the
+new selection. Player visual review remains open.
+
 ## Item size on the ground, 2 January 2027
 
 [Original-size drops](../issues/item-dropping/README.md#original-size-dropped-weapons-and-supplies)

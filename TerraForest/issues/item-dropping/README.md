@@ -8,6 +8,61 @@
 
 ## Required behavior and changes
 
+### Re-equipping a refilled belt slot
+
+**2 January 2027, fixed in the reproduced source case.** Equip the automatic
+rifle, press G, wait for empty hands and press E within reach. Leave the wheel
+alone. In the [original run](../../reports/checks/20270102T095857007792Z/console.log)
+the rifle returned to the highlighted slot but stayed out of the player's
+hands. The same check failed for the pickaxe. Switching away and back
+restored the model.
+
+The [HUD](../../addons/player_runtime/player_hud.gd) cleared the action slot
+when the last item left it. The belt still highlighted its cursor. Refresh
+now compares the old and new contents at that cursor before publishing
+equipment. The [staged replay](../../reports/checks/20270102T104112954816Z/console.log)
+passed 39 checks, including the mounted first-person rifle, the pickaxe
+and keeping a newly selected hatchet.
+
+![The KORVEN is visible in hand with belt key 0 still highlighted after E](images/selected-refill.jpg)
+
+[Isolated capture](../../reports/checks/20270102T101516756165Z/run.json)
+on modified `0828e797`, 1920 × 1080, temporary woodland, elevated support
+surface and original-size drops. The +2 notice combines the initial grant
+and pickup within the [three-second feed](../../addons/player_runtime/resource_gain_feed.gd).
+The belt contains one rifle. [Capture details](images/manifest.json).
+Packaged, two-computer and player reviews remain open.
+
+The [first private inventory replay](../../reports/checks/20270102T095759873295Z/console.log)
+also found two empty-hand requests on depletion. The guest now reconciles
+the received snapshot in the same HUD refresh as solo play. All 189
+[co-op checks](../../reports/checks/20270102T103813487195Z/console.log)
+passed, including a refused drop, unreachable pickup, duplicate delivery
+and an observer seeing a refilled tool. A refresh with no inventory change
+also preserves the ground tool selected with H. These are local authority
+and replication checks. No transport or inventory format changed.
+
+To repeat the cost comparison in TerraForest, run
+`py -3 -B tools/run_godot_check.py coop_controls --headless --require "COOP_CONTROLS assertions=" -- --lab-exclusive-runtime --measure-refill`.
+After four warmups, two batches of 100 depletions and refills took 227 and
+230 ms of synchronous refresh time before the change, then 109 and 122 ms.
+This includes the world's HUD callback and excludes the baseline's 100
+manual re-equips per batch. Including recovery, HUD refresh notifications
+fell from 400 to 200 per batch. Both runs retained zero extra objects
+and 8 then 0 bytes across the measured batches. Godot's peak static
+allocation stayed near 551 MB. The original run and the
+[first correction](../../reports/checks/20270102T100204623827Z/run.json)
+both sampled 1,486 MB of peak dedicated GPU memory. The staged replay
+sampled 1,489 MB. These timings cover the HUD only. They do not measure
+shader cost or frame pacing.
+
+An [early rehearsal](../../reports/checks/20270102T102339797276Z/run.json)
+omitted inventory icons and included unrelated pickup edits. A separate
+[pickup run](../../reports/checks/20270102T102446349782Z/run.json) could
+not reserve space. Both were superseded by the complete staged inputs
+for [controls](../../reports/checks/20270102T104029947965Z/console.log)
+and [pickups](../../reports/checks/20270102T104105742549Z/console.log).
+
 ### Original-size dropped weapons and supplies
 
 Equip a KORVEN, press G on open ground and compare it with a VORAN

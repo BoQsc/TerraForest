@@ -446,6 +446,74 @@ func carried_slot_sync()->void:
 	hud.active_slot=1;sync._sync_carried()
 	check(sync.calls.size()==before+1 and sync.calls.back()[0]==1,"changing the selected slot still sends its new authoritative selection even with empty hands")
 	sync._controls=null;hud.free()
+func carried_refill()->void:
+	var hud:=preload("res://addons/player_runtime/player_hud.gd").new()
+	root.add_child(hud)
+	var owner:RefCounted=Items.create_inventory()
+	var sender:RefCounted=ClassDB.instantiate("NativeSessionInventory")
+	var receiver:RefCounted=ClassDB.instantiate("NativeSessionInventory")
+	var pickups:=preload("res://addons/world_runtime/material_pickups.gd").new()
+	root.add_child(pickups)
+	check(pickups.prepare(preload("res://addons/world_runtime/world_persistence.gd").new(),owner,false)
+		and owner.grant(8,1,owner.get_revision()).ok and sender.bind_owner(2,owner)
+		and receiver.bind_receiver(2,hud.inventory) and receiver.apply_records(sender.drain_records()),"authoritative rifle reaches the guest's private belt")
+	hud.authoritative_inventory_received()
+	hud.equip_inventory(0)
+	var events:Array[int]=[]
+	hud.tool_requested.connect(func(item:int):events.append(item))
+	var revision:int=owner.get_revision()
+	check(not pickups.drop_one(owner,0,revision-1,Vector3.ZERO).ok and sender.drain_records().is_empty()
+		and hud.active_item==8 and events.is_empty(),"stale drop leaves the guest rifle equipped")
+	check(pickups.drop_one(owner,0,revision,Vector3.ZERO).ok and hud.active_item==8
+		and receiver.apply_records(sender.drain_records()),"guest waits for the host's confirmed drop")
+	hud.authoritative_inventory_received()
+	check(hud.active_item==0 and events==[0],"confirmed depletion clears the guest hands once")
+	var reachable:=func(_point:Vector3):return true
+	check(not pickups.collect_near(Vector3.UP*10,owner,reachable).ok and sender.drain_records().is_empty()
+		and events==[0],"out-of-reach pickup leaves the guest empty-handed")
+	check(pickups.collect_near(Vector3.ZERO,owner,reachable).ok and hud.active_item==0,"no speculative guest equip before inventory delivery")
+	var packet:PackedByteArray=sender.drain_records()
+	check(receiver.apply_records(packet),"authoritative refill reaches the private receiver")
+	hud.authoritative_inventory_received()
+	var restored:PackedByteArray=hud.capture_snapshot()
+	receiver.apply_records(packet)
+	hud.authoritative_inventory_received()
+	check(hud.active_slot==0 and hud.active_item==8 and events==[0,8] and hud.capture_snapshot()==restored
+		and restored==owner.capture_storage_snapshot(),"guest re-equips the refilled slot exactly once across duplicate delivery")
+	hud.show_active_tool(hud.GroundCatalog.ITEMS[0])
+	check(hud.active_item==hud.GroundCatalog.ITEMS[0] and events==[0,8],"unchanged belt refresh respects the ground tool override")
+	hud.free();pickups.free()
+func measure_refill()->void:
+	# Match the world's synchronous show_active_tool callback. Count a manual
+	# recovery separately so both implementations start every cycle equipped.
+	var hud:=preload("res://addons/player_runtime/player_hud.gd").new()
+	root.add_child(hud)
+	hud.tool_requested.connect(hud.show_active_tool)
+	hud.equip_inventory(0)
+	var paints:=[0]
+	hud.hud_refreshed.connect(func():paints[0]+=1)
+	for cycles:int in [4,100,100]:
+		var repairs:=0
+		var elapsed:=0
+		paints[0]=0
+		var memory:=OS.get_static_memory_usage()
+		var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)
+		for i in cycles:
+			hud.inventory.consume(0,1,hud.inventory.get_revision())
+			var start:=Time.get_ticks_usec()
+			hud.refresh()
+			elapsed+=Time.get_ticks_usec()-start
+			hud.inventory.grant(1,1,hud.inventory.get_revision())
+			start=Time.get_ticks_usec()
+			hud.refresh()
+			elapsed+=Time.get_ticks_usec()-start
+			if hud.active_slot!=0:
+				repairs+=1
+				hud.equip_inventory(0)
+		print("BELT_REFILL cycles=",cycles," refresh_us=",elapsed," manual=",repairs," paints=",paints[0],
+			" objects_delta=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects,
+			" bytes_delta=",OS.get_static_memory_usage()-memory," peak_bytes=",OS.get_static_memory_peak_usage())
+	hud.free()
 func public_carried_views(game:Node)->void:
 	var source=preload("res://addons/addon_coop_gameplay/actor_presentation.gd").new()
 	var motion=preload("res://addons/addon_game_session/player_bridge.gd").new()
@@ -472,6 +540,10 @@ func public_carried_views(game:Node)->void:
 	check(source.native_owner.drain_records().is_empty() and source.simulate(24,1) and source.native_owner.drain_records().is_empty(),"unchanged held state and stationary interest publish no redundant native records")
 	inventory.consume(0,1,inventory.get_revision());source.simulate(25,1);source.present(0)
 	check(source.native_owner.get_value(14).value==0 and not visual.mesh.get_ref().visible,"canonical inventory depletion immediately clears the public held image without another selection request")
+	inventory.grant(1,1,inventory.get_revision());source.simulate(26,1);source.present(0)
+	check(receiver.apply_records(source.native_owner.drain_records()) and receiver.get_value(14).value==1
+		and visual.mesh.get_ref().visible,"observer sees the refilled tool on the same actor")
+	inventory.consume(0,1,inventory.get_revision())
 	check(inventory.extend_catalog(PackedInt64Array([16777217,2,0])) and inventory.grant(16777217,1,inventory.get_revision()).ok,"future package item fixture uses the real live native schema extension and an ID beyond float32 integer precision")
 	source.select(state,0);source.present(0)
 	check(source.native_owner.get_value(14).value==16777217 and visual.mesh.get_ref().mesh==game.pickups.meshes[0] and visual.mesh.get_ref().visible,"future held item keeps its exact integer ID and uses the existing universal mesh fallback without a router entry")
@@ -628,6 +700,8 @@ func run()->void:
 	max_level_crafting(hud,queue,brick)
 	equipment_projection_order(hud,queue)
 	carried_slot_sync()
+	carried_refill()
+	if "--measure-refill" in OS.get_cmdline_user_args():measure_refill()
 	public_carried_views(game)
 	await client_action_window()
 	domain.end();action.domain=null

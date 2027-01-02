@@ -872,7 +872,13 @@
     "drop_key_standard": {
       "mode": "isolated-render",
       "marker": "DROP_KEY_STANDARD checks=",
-      "expect": ["PASS gameplay G drops exactly one held coin after equipping it"]
+      "expect": [
+        "PASS gameplay G drops exactly one held coin after equipping it",
+        "PASS E restores the selected rifle exactly once without scrolling",
+        "PASS recollected rifle is visible in first person",
+        "PASS recovered pickaxe returns to the selected slot",
+        "PASS recovery leaves a newly selected hatchet equipped"
+      ]
     },
     "universal_item_drop": {
       "mode": "headless",
@@ -912,6 +918,11 @@
       "marker": "COOP_CONTROLS assertions=",
       "expect": [
         "PASS an admin cannot delegate owner permissions",
+        "PASS stale drop leaves the guest rifle equipped",
+        "PASS confirmed depletion clears the guest hands once",
+        "PASS out-of-reach pickup leaves the guest empty-handed",
+        "PASS guest re-equips the refilled slot exactly once across duplicate delivery",
+        "PASS observer sees the refilled tool on the same actor",
         "PASS owner revokes access by player ID",
         "PASS disconnect expires admin rights",
         "PASS party text never reaches the host public chat log",
@@ -1410,7 +1421,7 @@
     "multiplayer.items": {
       "priority": "P0",
       "outcome": "Host owns inventory, crafting and harvesting. Reject stale actions, duplicates and invalid state without client debit.",
-      "areas": ["coop", "items"],
+      "areas": ["coop", "items", "hud"],
       "probes": ["coop_controls", "coop_inventory", "coop_gathering", "coop_pickups"]
     },
     "multiplayer.lifecycle": {

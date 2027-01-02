@@ -16,6 +16,17 @@ func gameplay_tap()->void:
 	# Set the gameplay precondition; OS focus restoration has its own regressions.
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	tap()
+func collect()->void:
+	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	for pressed:bool in [true,false]:
+		var event:=InputEventKey.new()
+		event.physical_keycode=KEY_E;event.keycode=KEY_E;event.pressed=pressed
+		root.push_input(event,true)
+func rifle_visible(game:Node)->bool:
+	var deadline:=Time.get_ticks_msec()+4000
+	while game.equipped_tool==8 and not game.combat.mounted_weapon() and Time.get_ticks_msec()<deadline:
+		await process_frame
+	return game.combat.mounted_weapon() and game.combat.weapon_view().current==8 and game.combat.weapon_view().is_visible_in_tree()
 func run()->void:
 	var game=load("res://demo/world.tscn").instantiate()
 	game.temporary_world=true;game.background_fps=60
@@ -50,6 +61,8 @@ func run()->void:
 		if hud.inventory.snapshot().slots[i].item==8:slot=i
 	hud.equip_inventory(slot);Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	check(hud.action_hint.text.contains("G drop"),"firearm hint exposes the standard drop key")
+	var fitted:bool=game.character_driver!=null and game.combat.weapon_addon!=null and game.combat.weapon_addon.enabled
+	if fitted:check(await rifle_visible(game),"first-person rifle is visible before dropping")
 	var before:PackedByteArray=hud.capture_snapshot()
 	key(true,true);key(false);check(hud.capture_snapshot()==before,"keyboard repeat never drops")
 	key(true,false,true);key(false);check(hud.capture_snapshot()==before,"Ctrl+G never drops")
@@ -74,16 +87,34 @@ func run()->void:
 		game.pickups.step_physics(1.0/60,true,game._actor_collision_ready);await physics_frame
 	var falling:Vector3=game.pickups.stores[0].get_position(handles[0])
 	check(falling.y<launched.y and falling.distance_to(launched)>.05,"real G launch falls through actual-world native physics")
-	var collected:Dictionary=game.pickups.collect_near(game.player.global_position,hud.inventory,game._pickup_reachable)
-	check(collected.ok and collected.item==8,"rifle recollects through actual-world reach checks")
+	check(hud.belt_cursor==slot and hud.active_item==0 and game.tool_view.current==0 and not game.combat.mounted_weapon(),"empty belt position clears the held rifle")
+	var changes:Array[int]=[]
+	var observe:=func(item:int):changes.append(item)
+	hud.tool_requested.connect(observe)
+	collect()
+	check(hud.inventory.snapshot().slots[slot].item==8 and game.pickups.stores[0].statistics().active==0,"rifle recollects through actual-world reach checks")
+	hud.refresh()
+	check(hud.active_slot==slot and hud.active_item==8 and game.equipped_tool==8 and game.tool_view.current==8 and changes==[8],"E restores the selected rifle exactly once without scrolling")
+	hud.tool_requested.disconnect(observe)
+	if fitted:check(await rifle_visible(game),"recollected rifle is visible in first person")
+	if DisplayServer.get_name()!="headless" and not "--no-captures" in OS.get_cmdline_user_args():
+		for i in 60:await RenderingServer.frame_post_draw
+		for argument in OS.get_cmdline_user_args():
+			if argument.begins_with("--check-evidence-dir="):
+				check(root.get_texture().get_image().save_jpg(argument.get_slice("=",1).path_join("recollected.jpg"),.9)==OK,"recollection view saved")
 	hud.equip_inventory(0);tap()
 	check(hud.inventory.snapshot().slots[0].count==0 and game.pickups.physics.statistics().active==1,"real gameplay G admits the authored-size pickaxe with matching clearance")
 	var picked:Dictionary=game.pickups.collect_near(game.player.global_position,hud.inventory,game._pickup_reachable)
 	check(picked.ok and picked.item==1 and hud.inventory.snapshot().slots[0].count==1,"authored-size dropped tool remains reachable for recovery")
+	hud.refresh()
+	check(hud.active_slot==0 and game.equipped_tool==1 and game.tool_view.current==1,"recovered pickaxe returns to the selected slot")
 	game.session_menu.drop_physics_toggle.set_pressed(false);hud.equip_inventory(0);tap()
 	check(hud.inventory.snapshot().slots[0].count==0 and game.pickups.physics.statistics().active==0 and game.pickups.full_size_enabled,"original-size tools also use valid full bounds with physics disabled")
+	hud.equip_inventory(1)
 	picked=game.pickups.collect_near(game.player.global_position,hud.inventory,game._pickup_reachable)
 	check(picked.ok and picked.item==1,"static original-size tool recovery remains reachable")
+	hud.refresh()
+	check(hud.active_slot==1 and game.equipped_tool==2,"recovery leaves a newly selected hatchet equipped")
 	game.session_menu.drop_physics_toggle.set_pressed(true)
 	game.session_menu.drop_size_toggle.set_pressed(false)
 	check(not game.pickups.full_size_enabled,"Player original-size checkbox restores compact mode")

@@ -37,6 +37,10 @@ Required behavior, 2026-11-04:
 - Dropping and recollection transfer the complete native stack record, including
   exact quantity, wear and water volume. Labels identify the real contained item.
   E recollects the stack; an unsuccessful transfer leaves it intact.
+- If E refills the highlighted empty gameplay belt slot, equip its contents
+  once without requiring a wheel or number-key change. In co-op, wait for
+  the host's inventory update. Collecting into a different slot must leave
+  the current tool alone. Placement-only items keep their empty-hand pose.
 - World readiness, supported clear reachable ground, capacity, revisions, focus,
   menus, death and on-foot checks still apply. A rejected drop retains the item.
   Holding G must not repeatedly drop through OS key repeat; typing in a text
