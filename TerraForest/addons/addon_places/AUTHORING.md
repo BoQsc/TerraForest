@@ -435,6 +435,17 @@ review both a view down the path and one overhead.
 
 #### Groves and understory
 
+Check the ground under a planting with the normal shovel. A material
+painted in a ground shader has no effect on impact sounds or mining.
+The [native grading pass](../volumetric_terrain/native/core.cpp) gives new
+blended site pads and approaches two metres of topsoil above stone.
+The road landing keeps its hard fill. Use a positive shoulder for these
+soil banks. Ordinary road and excavation profiles have different rules.
+The [start check](../../tests/place_starts.gd) samples both sides of
+Bracken House, its path and the deeper stone, then restores the excavation.
+Never repaint an old save from the current lot outline. A player may
+have placed, dug or replaced those materials already.
+
 Keep the last valid planting visible during terrain and structure edits.
 The [landscape adapter](runtime/landscape.gd) checks support through
 `NativePlaceGrounds` and replaces changed batches once the survey completes.

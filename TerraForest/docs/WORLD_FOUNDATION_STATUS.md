@@ -1,3 +1,9 @@
+## Planted terrain, 2 January 2027
+
+[Bracken House digging](../issues/places-ground/README.md) covers vegetation
+during edits and the material used by new site banks. Saved fills stay
+intact. Player review of the taller shrubs and repeated digging remains open.
+
 ## Survivor shovel, 2 January 2027
 
 The [shovel load replay](../issues/h01-world-controls/README.md#shovel-load-in-gameplay)

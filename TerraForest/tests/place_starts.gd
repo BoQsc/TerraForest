@@ -169,8 +169,67 @@ func check_provisions()->void:
 	host.free()
 	guest.free()
 
+const Field=preload("res://addons/volumetric_terrain/mesh_codec.gd")
+
+func check_ground()->void:
+	# The actual site planner, native bank packets, sound probe and contact brush.
+	# Rebuild from the same seed each time. Never load a player's terrain.
+	GDExtensionManager.load_extension("res://addons/volumetric_terrain/terrain_core.gdextension")
+	var core:RefCounted=ClassDB.instantiate("TerrainCore")
+	var seed_cmd:=Field.command(6,[1703,38])
+	if not check(Field.reply_ok(core.execute(seed_cmd)),"fresh terrain for Bracken"):return
+	var candidates:=PackedVector3Array()
+	for x in [736,984,1224,620,1140,890,1360,460]:
+		for z in [1220,680,1060,875,1470,530,1140,760]:
+			candidates.append(Vector3(x,0,z))
+	var site:=House.plan(core,House.asset(),candidates,[])
+	if not check(site.ok,"Bracken ground survey"):return
+	var packets:Array=ClassDB.instantiate("NativeGenerationEarthworks").compile(site.segments,[])
+	var times:=PackedInt64Array()
+	var before:=OS.get_static_memory_usage()
+	for i in 15:
+		if i:core.execute(seed_cmd)
+		var start:=Time.get_ticks_usec()
+		var stamp:Dictionary=core.bake_generated_earthworks(packets)
+		times.append(Time.get_ticks_usec()-start)
+		if not stamp.ok or stamp.completed!=packets.size():
+			check(false,"Bracken grading failed")
+			return
+	times.sort()
+	print("PLACE_GRADE ",site.origin," packets=",packets.size()," median_us=",times[7]," bytes=",OS.get_static_memory_usage()-before)
+	var audio:=preload("res://addons/stillwood/world.gd").new()
+	var soil:=true
+	var rock:=true
+	for offset in [Vector3(8,0,6),Vector3(-8,0,-6),Vector3(0,0,14)]:
+		var top:Vector3=Vector3(site.origin)+offset
+		var revision:int=core.execute(Field.command(13)).decode_u32(12)
+		var hit:=Field.decode_density_ray(core.execute(Field.density_ray_command(top+Vector3.UP,top-Vector3.UP,64,revision,true)))
+		if hit.status!="hit":
+			check(false,"Bracken lawn contact")
+			continue
+		var probe:=Field.point_command(hit.position-hit.normal*.10)
+		probe.encode_u32(0,26)
+		var material:int=core.execute(probe).decode_u32(12)
+		var sound:String=audio.CONTACT.get(audio.surface_name(material,hit,"dirt"),"")
+		var dig:=Field.brush(hit.position,hit.position-hit.normal*.35,.65,Field.CONTACT_MINING_SHAPE,false,1)
+		var items:=Field.excavation_samples(core.execute(dig))
+		print("PLACE_DIG ",offset," sound=",sound," stone=",items[0]+items[1]," soil=",items[10])
+		soil=soil and sound=="work/dig" and items[10]>0 and items[0]+items[1]==0
+		var deep:=top-Vector3.UP*3.
+		var below:=Field.excavation_samples(core.execute(Field.brush(deep,deep,.65,0,false,1)))
+		rock=rock and below[1]>0 and below[10]==0
+	audio.free()
+	check(soil,"Bracken lawn and approach sound and yield topsoil")
+	check(rock,"Bracken foundation retains stone beneath the soil")
+	var saved:PackedByteArray=core.execute(Field.command(4))
+	var restored:RefCounted=ClassDB.instantiate("TerrainCore")
+	var load_field:=Field.command(5)
+	load_field.append_array(saved.slice(12))
+	check(Field.reply_ok(restored.execute(load_field)) and restored.execute(Field.command(4))==saved,"graded soil and excavation survive reload")
+
 func run()->void:
 	if not "--temporary" in OS.get_cmdline_user_args():quit(1);return
+	check_ground()
 	check_road_survey()
 	check_woodland()
 	check_provisions()

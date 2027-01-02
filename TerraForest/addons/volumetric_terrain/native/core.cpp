@@ -1113,7 +1113,11 @@ static bool stage_bank(World &w,V3 a,V3 b,float radius,float depth,float clearan
    if(y<=3)value=old;
    if(y<=1||y>=255)value=mx(value,0.f);
    const i16 q=quant(value);
-   const bool repaint=brush<=0&&q<=0&&y>3&&(!present||(idx<0?w.base_material(p,h):w.pages[idx].mat[j])!=1);
+   // A graded site replaces the original height, so natural topsoil cannot
+   // be inferred from that height after a cut or fill. Tag the same upper
+   // two metres explicitly. The road landing and deeper fill stay stone.
+   const bool soil=!verge&&float(y)>=a.y-2.f;
+   const bool repaint=brush<=0&&q<=0&&y>3&&(!present||(idx<0?w.base_material(p,h):w.pages[idx].mat[j])!=(soil?10:1));
    if(q==quant(old)&&!repaint)continue;
    if(!present){
     if(w.pages.n+new_keys.n>=page_limit)return false;
@@ -1121,7 +1125,8 @@ static bool stage_bank(World &w,V3 a,V3 b,float radius,float depth,float clearan
     present=true;reference=-1-at;
    }
    if(w.edit_writes)w.edit_writes->sample(x,y,z);
-   staged.push({reference,u16(j),q,u8(brush<=0)});if(tr_oom)return false;
+   // Use the ordinary transaction's material and stone-fill flags.
+   staged.push({reference,u16(j),q,u8(brush<=0?(soil?1:8):0)});if(tr_oom)return false;
   }
  }
  return true;
@@ -1155,6 +1160,7 @@ bool World::edit(V3 a,V3 b,float radius,int shape,bool add,u8 material,V3&lo,V3&
   if(!add||material!=1||!stage_bank(*this,a,b,radius,depth,clearance,shoulder,verge,lo,hi,page_limit,staged,new_keys,planned)){
    discard();return false;
   }
+  material=10; // Staged site topsoil. The BANK wire format remains unchanged.
  }else{
  int x0=fl(lo.x),x1=fl(hi.x),y0=fl(lo.y),y1=fl(hi.y),z0=fl(lo.z),z1=fl(hi.z);
  const bool point_sphere=edit_height_cache&&shape==0&&a.x==b.x&&a.y==b.y&&a.z==b.z;

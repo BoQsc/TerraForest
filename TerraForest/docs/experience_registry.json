@@ -24,6 +24,8 @@
       "addons/world_ecosystem/woodland.gdshader", "addons/addon_places/runtime/landscape.gd",
       "addons/addon_places/runtime/registry.gd", "addons/addon_places/next/bracken_house/*",
       "tests/harvest_state.gd", "tests/bracken_house.gd"],
+    "place_ground": ["addons/volumetric_terrain/native/core.cpp",
+      "addons/volumetric_terrain/bin/terrain_core.windows*.dll", "tests/place_starts.gd"],
     "place_supplies": ["addons/world_runtime/startup_index.json", "addons/world_runtime/material_pickups.gd"],
     "place_starts": ["addons/addon_places/*/*/starts.json", "addons/addon_places/runtime/registry.gd",
       "addons/addon_places/next/bracken_house/*", "addons/addon_places/runtime/recipe.gd",
@@ -479,6 +481,9 @@
       "mode": "headless",
       "marker": "PLACE_STARTS failures=0",
       "expect": [
+        "PASS Bracken lawn and approach sound and yield topsoil",
+        "PASS Bracken foundation retains stone beneath the soil",
+        "PASS graded soil and excavation survive reload",
         "PASS default follows admission",
         "PASS island rejects the original civic house",
         "PASS original outdoor point",
@@ -1264,6 +1269,18 @@
       "outcome": "Reject solo flight in a shared session even for administrators and cancel privileged actions when access ends. Restore solo controls on Leave.",
       "areas": ["input", "tools", "hud", "roles", "core"],
       "probes": ["session_authority"]
+    },
+    "player.place_ground": {
+      "priority": "P1",
+      "outcome": "Fresh graded soil banks sound like earth and return topsoil above stone. Excavation and material choices survive reload.",
+      "areas": ["place_ground"],
+      "probes": ["place_starts", "terrain_hit_sound"]
+    },
+    "multiplayer.place_ground": {
+      "priority": "P1",
+      "outcome": "The host owns excavation and its rewards. Reject invalid or repeated requests and replay the resulting terrain on guests.",
+      "areas": ["place_ground"],
+      "probes": ["coop_gathering", "coop_world_replay", "coop_world_catchup"]
     },
     "player.place_woodland": {
       "priority": "P1",

@@ -26,6 +26,8 @@ The [VORAN animation](ranged-hand-rig/README.md#voran-motion) keeps the [fitted 
 
 The [ranged hand workbench](ranged-hand-rig/README.md#wrist-and-thumb-comparison) checks both fitted survivor hands. The approved [KORVEN motion](ranged-hand-rig/README.md#korven-motion) uses the [narrower thumb pad](ranged-hand-rig/README.md#korven-thumb-pad) and preserves the K20 grip through idle, aim, a four-shot burst and recovery. The right index still misses the trigger. Recheck clearance after adjusting the primary grip.
 
+[Digging in planted terrain](places-ground/README.md) tracks Bracken House vegetation flashes, shrub detail and stone under the lawn.
+
 [Diagonal pickaxe](h01-world-controls/README.md#diagonal-pickaxe) adds a right-shoulder swing for comparison with F10 in the standalone yard. Eight strokes passed in both views combined. Player review and performance remain open.
 
 [Two-handed shovel](h01-world-controls/README.md#two-handed-shovel) covers blade alignment, repeated digging, thrusts and the standing and crouched views. The playtested tag has misplaced and incomplete dirt throws during movement. Live testing exposed a second loss when steering onto soil. The revised [mid-swing scoop](h01-world-controls/README.md#soil-picked-up-mid-swing) released 18 of 18 loads in the lab. Cost and live review remain open.
