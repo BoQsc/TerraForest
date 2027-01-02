@@ -19,6 +19,7 @@ varying flat float near_lod_cut;
 const bool cover_lod_transition = false;
 const bool cover_lod_far_transition = false;
 uniform vec4 cover_lod_edges = vec4(0.02225,0.0248,0.0745,0.0798);
+instance uniform float shrub_lod_bias = 1.0;
 varying flat vec2 cover_lod_interval;
 const bool proxy_lod_transition = false;
 const bool shadow_distance_transition = false;
@@ -37,6 +38,12 @@ void vertex() {
     near_lod_cut = UV2.x < 0.5 ? -near_weight : 1.0+near_weight;
     if (cover_lod_transition) {
         vec4 limits = cover_lod_edges * near_lod_metric;
+        if (cover_lod_far_transition && shrub_lod_bias > 1.0) {
+            // Hold the tall crown longer and spread the fade over several
+            // strides. Unit-sized ground cover keeps its original intervals.
+            float extra = clamp(length(MODEL_MATRIX[0].xyz) - 1.0, 0.0, shrub_lod_bias - 1.0);
+            limits *= vec4(1.0) + extra * vec4(0.55, 1.0, 0.15, 0.42);
+        }
         float d2 = dot(near_delta,near_delta);
         float first = smoothstep(limits.x*limits.x,limits.y*limits.y,d2);
         float second = cover_lod_far_transition ? smoothstep(limits.z*limits.z,limits.w*limits.w,d2) : 0.0;

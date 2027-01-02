@@ -1,6 +1,14 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
 const Surfaces = preload("res://addons/tf_runtime/engine/model_surfaces.gd")
+
+# Godot chooses an index buffer for the entire MultiMesh. Keep it through
+# the last individual shrub's fade, even when the roots have mixed scales.
+static func fit_shrubs(patch:MultiMeshInstance3D,species:int)->void:
+	if species not in [6,8]:return
+	patch.lod_bias=2.0
+	patch.set_instance_shader_parameter("shrub_lod_bias",patch.lod_bias)
+
 # Startup-only construction. Each original index cutoff still retires its costly
 # representation. Only the adjacent tier is added, on the same opaque surface.
 

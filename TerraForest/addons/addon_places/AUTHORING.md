@@ -435,6 +435,20 @@ review both a view down the path and one overhead.
 
 #### Groves and understory
 
+Keep the last valid planting visible during terrain and structure edits.
+The [landscape adapter](runtime/landscape.gd) checks support through
+`NativePlaceGrounds` and replaces changed batches once the survey completes.
+Only a map reset clears the whole plot. Grass and ferns share one visibility
+owner. Low and woody bushes use the [woodland detail rules](../world_ecosystem/opaque_lod_fade.gd).
+Keep the mesh cutoff beyond the end of the shader fade when changing plant
+scale. Preserve the authored root count and the trail clearances.
+
+Run `py -3 -B tools/run_godot_check.py ground_cover_reuse --isolated-render --require GROUND_COVER_REUSE`
+from TerraForest. The check uses Bracken's published planting sheet over a
+controlled surface. It compares moving views at the same wind phase, exercises
+overlapping edits and verifies removal and restoration of a single root.
+Check the real site as well when changing a planting plan or surveying a new pad.
+
 Start with [Alder Run](next/alder_run/README.md#woodland) for a working yard with a clear approach. Use two layers. Low plants and a ground finish follow the saved marker when the Place loads. A mature grove influences the world's native trees when the site is first placed. Those trees use the ordinary scatter, visibility, felling and persistence systems.
 
 1. In the Place folder, put the `landscape` object in [landscaping.json](next/alder_run/landscaping.json). Choose unambiguous anchors and allow enough vertical clearance in `bounds` for uneven ground. Extend [kits/woodland.gd](kits/woodland.gd) in `planting.gd`. Seed the generator and clear both exclusion lists at the start of `_plan()`. Call `keep_open` on doors, paving, the vehicle bay and the full approach before placing any `copse` clusters or `seam` strips. A shrubs-only exclusion still allows grass and ferns. These rectangles govern low planting only.

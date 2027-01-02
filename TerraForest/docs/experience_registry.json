@@ -20,6 +20,8 @@
       "addons/addon_coop_gameplay/world_source.gd", "addons/world_runtime/native/session_journal.*"
     ],
     "place_woodland": ["addons/world_ecosystem/world_ecosystem.gd", "addons/world_runtime/world_services.gd",
+      "addons/world_ecosystem/ground_cover.gd", "addons/world_ecosystem/opaque_lod_fade.gd",
+      "addons/world_ecosystem/woodland.gdshader", "addons/addon_places/runtime/landscape.gd",
       "addons/addon_places/runtime/registry.gd", "addons/addon_places/next/bracken_house/*",
       "tests/harvest_state.gd", "tests/bracken_house.gd"],
     "place_supplies": ["addons/world_runtime/startup_index.json", "addons/world_runtime/material_pickups.gd"],
@@ -450,6 +452,16 @@
         "PASS a damaged compound ground companion rejects before the otherwise valid tree flags or acknowledgement change",
         "PASS closed replay ownership refuses further state"
       ]
+    },
+    "ground_cover_reuse": {
+      "mode": "isolated-render", "marker": "GROUND_COVER_REUSE ",
+      "expect": ["PASS published Bracken density is intact",
+        "PASS repeated terrain strikes keep unchanged plants resident",
+        "PASS overlapping edits retire only the unsupported root",
+        "PASS restoring support preserves all planting transforms",
+        "PASS tall woodland keeps its detail beyond the small bush cutoff",
+        "PASS moving woodland matches the unedited view throughout delayed terrain sampling",
+        "PASS reload retires the previous woodland"]
     },
     "harvest_state": {
       "mode": "headless", "marker": "HARVEST_STATE ",
@@ -1224,7 +1236,7 @@
       "priority": "P1",
       "outcome": "Admit a guest near the host's prepared start without displacing either player on return. Replay harvested Place trunks with their stable identities and preserve surrounding trees.",
       "areas": ["place_starts", "place_woodland", "shared_places"],
-      "probes": ["coop_world_catchup", "coop_world_replay"]
+      "probes": ["coop_world_catchup", "coop_world_replay", "ground_cover_reuse"]
     },
     "multiplayer.workshop": {
       "priority": "P1",
@@ -1248,7 +1260,7 @@
       "priority": "P1",
       "outcome": "A planted woodland keeps a walkable approach. Native tree collision, chopping and persistent removal work alongside wild trees. Missing sites leave the wild grid untouched.",
       "areas": ["place_woodland"],
-      "probes": ["harvest_state", "place_starts"],
+      "probes": ["harvest_state", "place_starts", "ground_cover_reuse"],
       "review": {
         "drivers": ["places_integration", "harvest_persistence"],
         "reason": "Verify the same road, roots and start on Continue. Check host and client harvest replay, terrain edits, full inventory and no admin or developer bypass.",

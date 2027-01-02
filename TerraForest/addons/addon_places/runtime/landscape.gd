@@ -50,6 +50,8 @@ var samples:=PackedVector3Array()
 var contacts:RefCounted
 var foliage:RefCounted
 var lower:Dictionary={}
+var published:Dictionary={}
+var patches:Dictionary={}
 var population:Dictionary={}
 var update_usec:=0
 var max_update_usec:=0
@@ -86,6 +88,11 @@ func _reset()->void:
 	finish=null
 	bounds=AABB()
 	places.clear()
+	foliage=null
+	for kind:int in patches.keys():_retire(kind)
+	published.clear()
+	population.clear()
+	placed=0
 	wait_time=0.0
 	_refresh(AABB())
 
@@ -100,9 +107,11 @@ func _refresh(change:AABB,_revision:int=0)->void:
 			_set_access(_road_access())
 			if spec.landscape.finish:_bind_road()
 		if not bounds.intersects(change):return
+	if finish!=null and spec.landscape.get("native_only",false):return
+	# Only reset the pending survey. The live batches and camera tracking
+	# stay in service until a complete, current set of contacts replaces them.
 	token=-1
 	cursor=0
-	placed=0
 	checks=0
 	surface_usec=0
 	worker_usec=0
@@ -111,14 +120,9 @@ func _refresh(change:AABB,_revision:int=0)->void:
 	max_callback_usec=0
 	samples.clear()
 	contacts.restart()
-	foliage=null
-	population.clear()
 	update_usec=0
 	max_update_usec=0
 	ready_for_view=false
-	for child in get_children():
-		child.hide()
-		child.queue_free()
 	set_process(true)
 
 func _locate()->bool:
@@ -285,9 +289,8 @@ func show_finish(active:bool)->void:
 	terrain.material.set_shader_parameter(layer_prefix+"forward",Vector2(frame.basis.z.x,frame.basis.z.z))
 
 func _process(delta:float)->void:
-	if ready_for_view:
-		_view_update()
-		return
+	if foliage!=null:_view_update()
+	if ready_for_view:return
 	if not terrain.world_ready or terrain.stopping or terrain.pending_edit or token!=-1:return
 	if finish==null:
 		wait_time-=delta
@@ -314,7 +317,8 @@ func _process(delta:float)->void:
 			return
 		show_finish(true)
 		setup_usec=Time.get_ticks_usec()-setup_start
-	if not cover.is_processing() or cursor>=places.size():
+	if not cover.is_processing():return
+	if cursor>=places.size():
 		_publish()
 		set_process(foliage!=null)
 		return
@@ -366,11 +370,20 @@ func _view_update()->void:
 		update_usec+=elapsed
 		max_update_usec=maxi(max_update_usec,elapsed)
 
-func _patch(instances:MultiMesh)->void:
+func _retire(kind:int)->void:
+	for patch:MultiMeshInstance3D in patches.get(kind,[]):
+		patch.hide()
+		patch.queue_free()
+	patches.erase(kind)
+
+func _patch(kind:int,instances:MultiMesh)->void:
 	var patch:=MultiMeshInstance3D.new()
 	patch.multimesh=instances
+	preload("res://addons/world_ecosystem/opaque_lod_fade.gd").fit_shrubs(patch,kind)
 	patch.visibility_range_end=154.0
 	patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not patches.has(kind):patches[kind]=[]
+	patches[kind].append(patch)
 	add_child(patch)
 
 func _instances(geometry:Mesh,count:int)->MultiMesh:
@@ -397,22 +410,33 @@ func _grouped(kind:int,data:PackedFloat32Array)->bool:
 	for geometry:Mesh in [mesh.get_meta("surface_lod_near"),lower[kind],mesh.get_meta("surface_lod_far")]:
 		layers.append(_instances(geometry,data.size()/12))
 	if not foliage.add(data,layers,detail,limits):return false
-	for layer:MultiMesh in layers:_patch(layer)
+	for layer:MultiMesh in layers:_patch(kind,layer)
 	return true
 
 func _publish()->void:
 	var start:=Time.get_ticks_usec()
-	if ClassDB.class_exists("NativePlaceFoliage"):
-		foliage=ClassDB.instantiate("NativePlaceFoliage")
 	var beds:Dictionary=contacts.batches()
+	# Grass and ferns share one native visibility owner. Other species
+	# can be replaced independently, including the last root disappearing.
+	var regroup:bool=beds.get(1)!=published.get(1) or beds.get(2)!=published.get(2)
+	if regroup:
+		foliage=null
+		if (beds.has(1) or beds.has(2)) and ClassDB.class_exists("NativePlaceFoliage"):
+			foliage=ClassDB.instantiate("NativePlaceFoliage")
+	for kind:int in patches.keys():
+		if (regroup and kind in [1,2]) or beds.get(kind)!=published.get(kind):_retire(kind)
+	placed=0
+	population.clear()
 	for kind:int in beds:
 		var count:int=beds[kind].size()/12
 		population[kind]=count
 		placed+=count
+		if patches.has(kind):continue
 		if _grouped(kind,beds[kind]):continue
 		var instances:=_instances(cover.preview_meshes[kind],count)
 		instances.buffer=beds[kind]
-		_patch(instances)
+		_patch(kind,instances)
+	published=beds
 	_view_update()
 	publish_usec=Time.get_ticks_usec()-start
 	ready_for_view=true

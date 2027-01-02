@@ -98,9 +98,158 @@ func compare_motion(covers: Array, target: Vector3) -> void:
 	print("REVISIT_MOTION frames=16 identical=", matches, " changes=", changes)
 	check(changes == 15 and matches == 16, "every moving view changes and matches the regenerated view")
 
+# Exercise the published Bracken layout against a repeatable level surface.
+# Each request crosses the real Places sampling and mask boundaries.
+class ClearPlot extends Node3D:
+	signal vegetation_changed(bounds)
+	func overlap_mask(poses:Array,_box:AABB)->PackedByteArray:
+		return placement_mask(poses)
+	func placement_mask(poses:Array,_radius:=0.)->PackedByteArray:
+		var flags:=PackedByteArray()
+		flags.resize(poses.size())
+		return flags
+
+class ClearRoad extends RefCounted:
+	signal plan_changed(revision)
+	func placement_mask(poses:Array,_radius:float)->PackedByteArray:
+		var flags:=PackedByteArray()
+		flags.resize(poses.size())
+		return flags
+
+func plant_cycle(garden, hole:=Vector3.INF)->void:
+	var terrain=garden.terrain
+	for step in 80:
+		garden._process(0.)
+		if garden.ready_for_view:return
+		if terrain.density_requests.is_empty():continue
+		var request:Dictionary=terrain.density_requests.pop_front()
+		var values:=PackedFloat32Array()
+		for p:Vector3 in request.points:
+			values.append(8. if p.x==hole.x and p.z==hole.z else p.y)
+		terrain.density_batch_ready.emit({"token":request.token,"status":"ok","epoch":terrain.epoch,
+				"revision":terrain.density_revision,"worker_us":0,"values":values})
+	check(false,"planting finished within the sampling budget")
+
+func plot_fixture(camera:Camera3D):
+	var cover:=RegularCover.new()
+	cover.retain_plant_tiers=true
+	make_cover(cover,camera)
+	var masks:=ClearPlot.new()
+	cover.add_child(masks)
+	cover.structures=masks
+	cover.water=masks
+	cover.road_regions=ClearRoad.new()
+	var garden:=preload("res://addons/addon_places/next/bracken_house/landscape.gd").new()
+	cover.add_child(garden)
+	garden.frame=Transform3D.IDENTITY
+	garden.bounds=garden.plot
+	garden.finish=Shader.new()
+	garden.places=garden.contacts.configure(garden.frame,garden.sheet)
+	camera.position=Vector3(0,1.7,6)
+	camera.look_at(Vector3(6,1,24))
+	cover._lod_metric=704.
+	for mat:ShaderMaterial in cover.foliage_materials:
+		mat.set_shader_parameter("near_lod_metric",cover._lod_metric)
+		mat.set_shader_parameter("wind_strength",0.)
+		mat.set_shader_parameter("cover_eye",camera.position)
+	cover.set_process(true)
+	plant_cycle(garden)
+	return garden
+
+func check_plot(render:bool)->void:
+	var camera:=make_camera(render)
+	var garden=plot_fixture(camera)
+	var cover=garden.cover
+	var total:int=garden.placed
+	var original:Dictionary=garden.contacts.batches()
+	var bushes:PackedFloat32Array=original[8]
+	var root_point:=Vector3(bushes[3],0,bushes[11])
+	var edit:=AABB(root_point-Vector3.ONE,Vector3.ONE*2)
+	check(total==garden.places.size() and total>1000,"published Bracken density is intact")
+	var old:Array=garden.get_children()
+	var timings:=[]
+	var gaps:=0
+	var requests:=0
+	for i in 12:
+		var start:=Time.get_ticks_usec()
+		garden._refresh(edit)
+		if not garden.get_children().any(func(node):return node.visible):gaps+=1
+		camera.position.x+=1.1 if i%2==0 else -1.1
+		plant_cycle(garden)
+		requests+=garden.checks
+		timings.append(Time.get_ticks_usec()-start)
+	timings.sort()
+	print("PLANT_REFRESH roots=",total," gaps=",gaps," requests=",requests," median_us=",median_us(timings),
+			" peak_bytes=",OS.get_static_memory_peak_usage())
+	check(gaps==0 and garden.get_children()==old and garden.contacts.batches()==original,
+			"repeated terrain strikes keep unchanged plants resident")
+	var hazel:MultiMeshInstance3D
+	for patch:MultiMeshInstance3D in garden.get_children():
+		if patch.visible and patch.multimesh.mesh==cover.preview_meshes[8]:hazel=patch
+	check(hazel!=null and hazel.lod_bias>1.0,"tall woodland keeps its detail beyond the small bush cutoff")
+	cover.set_process(false)
+	garden.set_process(false)
+	if render:
+		# Compare the same wind phase, including the animated fern proxies.
+		var control:=make_camera(true)
+		var reference=plot_fixture(control)
+		reference.cover.set_process(false)
+		reference.set_process(false)
+		# Replay the same camera history. The native tier lists swap-remove
+		# passing roots, so different walks can have different draw orders.
+		for i in 12:
+			control.position.x+=1.1 if i%2==0 else -1.1
+			reference._process(0.)
+		var view:=camera.get_viewport()
+		view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+		control.get_viewport().render_target_update_mode=SubViewport.UPDATE_ALWAYS
+		var rid:=view.get_viewport_rid()
+		RenderingServer.viewport_set_measure_render_time(rid,true)
+		for i in 4:await RenderingServer.frame_post_draw
+		garden._refresh(edit)
+		garden.set_process(false)
+		var matches:=0
+		var gpu:=[]
+		for i in 16:
+			camera.position.z=6.+i*.65
+			control.transform=camera.transform
+			for plot in [garden,reference]:
+				for mat:ShaderMaterial in plot.cover.foliage_materials:mat.set_shader_parameter("cover_eye",camera.position)
+				plot._process(0.)
+			await RenderingServer.frame_post_draw
+			gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
+			var pixels:=view.get_texture().get_image().get_data()
+			if not pixels.is_empty() and pixels==control.get_viewport().get_texture().get_image().get_data():matches+=1
+		gpu.sort()
+		print("PLANT_MOTION matches=",matches," median_gpu_ms=",median_us(gpu))
+		check(matches==16,"moving woodland matches the unedited view throughout delayed terrain sampling")
+		reference.cover.terrain.free()
+		control.get_parent().free()
+	cover.set_process(true)
+	garden._refresh(edit)
+	cover.terrain.pending_edit=true
+	garden._process(0.)
+	cover.terrain.pending_edit=false
+	garden._process(0.)
+	garden._refresh(edit)
+	plant_cycle(garden,root_point)
+	check(garden.placed==total-1 and garden.contacts.batches()[8].size()==bushes.size()-12,
+			"overlapping edits retire only the unsupported root")
+	garden._refresh(edit)
+	plant_cycle(garden)
+	check(garden.contacts.batches()==original,"restoring support preserves all planting transforms")
+	garden.finish=null
+	garden._reset()
+	check(not garden.get_children().any(func(node):return node.visible),"reload retires the previous woodland")
+	cover.terrain.free()
+	cover.free()
+	if render:camera.get_parent().free()
+	else:camera.free()
+
 func run() -> void:
 	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
 	var render := DisplayServer.get_name() != "headless"
+	await check_plot(render)
 	var base = make_cover(RegularCover.new(), make_camera(render))
 	var trial = make_cover(RegularCover.new(), make_camera(render))
 	base.reuse_retired_cells = false
