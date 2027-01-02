@@ -332,7 +332,8 @@ func production_host(config:Dictionary)->void:
 	var host_profiles:RefCounted
 	var effect_count:int=game.impact_effects.emitted_events if observe_host and game.impact_effects!=null else 0
 	var audio:Node=game.get_node_or_null("WorldAudio")
-	var last_stone:=preload("res://tests/coop_capture.gd").spatial_handle(audio,"work/pick")
+	var last_stone:=Capture.mining_handle(audio)
+	var guest_mining_seen:=false
 	if observe_host:
 		for provider:Dictionary in game.package_context.packages.entries("gameplay.profiles"):host_profiles=provider.value
 	var host_input:Dictionary={}
@@ -414,6 +415,23 @@ func production_host(config:Dictionary)->void:
 			if config.get("crash_unsaved",false) and config.get("resume_profile",false):container_ready=true
 			else:container_ready=await prepare_shared_container(session,config)
 		if container_ready:_diagnose_gather()
+		# The mixer can reuse a finished voice long before the guest leaves.
+		# Pair a fresh particle burst with the spatial pick at that guest contact.
+		if observe_host and container_ready and not guest_mining_seen and game.impact_effects!=null and game.impact_effects.emitted_events>effect_count:
+			effect_count=game.impact_effects.emitted_events
+			var impact:Dictionary=game.impact_effects.last_event
+			var point:Vector3=impact.position
+			var sound:=Capture.mining_handle(audio,point)
+			var gathering:Dictionary=_gather_profiles.last_gather_result
+			var actor:int=gathering.get("profile",0)
+			var strike:Dictionary=_gather_profiles._strikes.get(actor,{})
+			if gathering.get("ok",false) and strike.get("contacted",false) and _gather_profiles._principal_for_profile(actor)==_primary_principal:
+				var receipt:Dictionary=_gather_profiles._feedback.contact_result(actor,strike.ticket)
+				var hit:Dictionary=receipt.get("contact",{})
+				guest_mining_seen=(sound>last_stone and receipt.get("landed",false) and hit.has("position")
+						and hit.position.distance_to(point)<=.01 and not impact.firearm and impact.count>0)
+				print("HOST_MINING_EFFECT ",JSON.stringify({"kind":hit.get("kind",""),"sound":sound,"particles":impact.count,"matched":guest_mining_seen}))
+			last_stone=maxi(last_stone,sound)
 		if config.get("shot_feedback",false) and not heard_steps and audio!=null and audio.initialized:
 			heard_steps=audio.audio._channels.any(func(row):return row.handle>0 and row.node is AudioStreamPlayer3D and row.key.begins_with("sole/") and row.node.global_position.distance_to(game.player.global_position)>1.0)
 		if config.get("shot_feedback",false) and not torch_check and FileAccess.file_exists(String(config.replay_oracle)+".torch"):
@@ -470,7 +488,7 @@ func production_host(config:Dictionary)->void:
 		if config.get("check_zombie_loot",false):
 			check(_loot_id>0 and game.corpse_loot.store.snapshot(_loot_id).slots[1].count==_loot_count-1,"the host retains exactly one debit from the guest's private zombie search")
 		if not config.get("resume_profile",false) and FileAccess.file_exists(String(config.replay_oracle)+".gathering"):
-			check(game.impact_effects!=null and game.impact_effects.emitted_events>effect_count and preload("res://tests/coop_capture.gd").spatial_handle(audio,"work/pick")>last_stone,"listen host presents spatial sound and impact particles during the other player's normal mining sequence")
+			check(guest_mining_seen,"listen host presents spatial sound and impact particles during the other player's normal mining sequence")
 		for phase:String in ["world_bootstrap","world_preparing"]:
 			check(host_input.get(phase,{}).get("advanced",false),"listen host samples input and retains action and inventory access while the client is in "+phase)
 	if motion_started>0 and player_source!=null:

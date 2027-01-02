@@ -1850,9 +1850,16 @@ func gathering_proof(profiles:RefCounted,game:Node,fixture:Dictionary,resumed:bo
 	check(game.equipped_tool==2,"normal belt key changes to the carried hatchet through the shared driver")
 	play_key(KEY_1)
 	var inventory:RefCounted=game.player_hud.inventory;var before:Dictionary=inventory.snapshot();var slot:int=game.player_hud.active_slot
-	check(slot>=0 and before.slots[slot].item==1 and game.equipped_tool==1 and game.tool_view.visible,"normal belt key equips the actual carried pickaxe and visible authored tool")
-	if slot<0 or before.slots[slot].item!=1 or game.equipped_tool!=1 or not game.tool_view.visible:
-		print("GATHER_BELT_STATE ",JSON.stringify({"slot":slot,"equipped":game.equipped_tool,"visible":game.tool_view.visible,"belt":before.slots.slice(0,10)}))
+	var visible_pick:bool=game.tool_view.is_visible_in_tree() and game.tool_view.current==1
+	if game.tool_view.presenter!=null:
+		# Network prediction detaches the solo motor but retains the selected hands.
+		var display:Node3D=game.player_view.network_character
+		visible_pick=(is_instance_valid(display) and display.action_presenter()==game.tool_view.presenter
+				and display.held_item==1 and is_instance_valid(display.held_visual)
+				and display.held_visual.mesh!=null and display.held_visual.is_visible_in_tree())
+	check(slot>=0 and before.slots[slot].item==1 and game.equipped_tool==1 and visible_pick,"normal belt key equips the actual carried pickaxe and visible authored tool")
+	if slot<0 or before.slots[slot].item!=1 or game.equipped_tool!=1 or not visible_pick:
+		print("GATHER_BELT_STATE ",JSON.stringify({"slot":slot,"equipped":game.equipped_tool,"visible":visible_pick,"belt":before.slots.slice(0,10)}))
 	if slot<0 or before.slots[slot].item!=1:return
 	var earned:int=game.player_hud.progression.snapshot().xp;var ore_before:=0
 	for row:Dictionary in before.slots:

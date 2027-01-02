@@ -157,3 +157,77 @@ The plan measures selection only.
   [M07 requirements](COOP_GAMEPLAY_MILESTONE.md). The impaired route, full
   save recovery, visual and listening reviews and physical devices still
   need their own evidence.
+
+### Gathering with either character
+
+The [complete two-process replay](../reports/coop_gameplay/s05_hud_scene/20270102T124140Z/run.json)
+passed on the pinned island with Survivor, 43 host and 205 guest checks.
+The host saw a fresh spatial pickaxe sound and 14 particles at the guest's
+confirmed hit. The player received ore and one wear charge, harvested a
+tree, dug terrain and built with earned materials. The checkout, game
+inputs, render bake and all 4,661 protected files remained unchanged.
+This covers one ordinary session on one computer. Keep the intermittent
+pickup refusal below and the separate M07 reviews open.
+
+The host now resolves Survivor's action against the actual equipped
+item and applies the same authored clock as Original. A change of
+presentation cannot start a second swing or shorten recovery. The guest
+test checks the active character's held mesh. Repeat the focused probe
+from TerraForest with
+`py -3 -B tools/run_godot_check.py coop_gathering --headless --timeout 120 --require "COOP_HARVEST" -- --lab-exclusive-runtime --swing-profile-cost`.
+
+The [first baseline](../reports/checks/20270102T104414003959Z/run.json)
+and [second baseline](../reports/checks/20270102T104433169217Z/run.json) reproduced
+the rejection. The [first fixed run](../reports/checks/20270102T105138130252Z/run.json)
+and [second fixed run](../reports/checks/20270102T105158551015Z/run.json) passed 128
+assertions. Each row covers 84,000 resolutions across six tools. Times
+are median main-thread microseconds per 12,000 calls across seven batches.
+
+| Request | Before | After | Accepted before / after |
+|---|---:|---:|---:|
+| Original | 41,150 / 39,190 | 40,241 / 36,648 | 84,000 / 84,000 |
+| Survivor | 23,200 / 22,746 | 49,200 / 46,526 | 0 / 84,000 |
+| Wrong tool | 27,513 / 32,875 | 26,047 / 21,409 | 0 / 0 |
+
+All admitted batches produced the same total contact and duration
+(133,653.334335 s). Newly accepted actions include the cost of resolving
+the authored profile. Live object counts stayed flat. Static memory grew
+128 bytes during the Original batch and zero in both other batches. The
+process static memory peak rose from 540,745,063 to 540,770,331 bytes.
+These are memory snapshots. The headless loop measures synchronous
+profile selection only and excludes deferred contact, rendering and GPU work.
+
+The first [replay after the host change](../reports/coop_gameplay/s05_hud_scene/20270102T105522Z/run.json)
+delivered ore, tool wear, wood, terrain edits and paid building. The guest
+test still looked up the detached solo motor instead of the character
+retained for network prediction. After correcting that lookup, [205 guest
+assertions passed](../reports/coop_gameplay/s05_hud_scene/20270102T110154Z/run.json).
+The host reproduced the earlier Original mining feedback failure. It
+queried reusable audio channels after the guest left. The updated check
+observes a fresh, playing 3D `work/pick` voice and a particle burst within
+one centimetre of the same accepted guest contact while the strike is
+active. Air swings, local sounds and unrelated impacts cannot satisfy it.
+
+Three same-machine replays
+([first](../reports/coop_gameplay/s05_hud_scene/20270102T111247Z/run.json),
+[second](../reports/coop_gameplay/s05_hud_scene/20270102T112721Z/run.json),
+[third](../reports/coop_gameplay/s05_hud_scene/20270102T114516Z/run.json))
+had 43 host and 205 guest passes apiece, including a playing spatial
+voice and 14 particles at the guest's strike. Each failed the overall
+preservation check because other checkout inputs changed. Protected files
+and the render catalog were unchanged in all three runs.
+
+The [next check](../reports/coop_gameplay/s05_hud_scene/20270102T115622Z/run.json)
+and [later repeat](../reports/coop_gameplay/s05_hud_scene/20270102T121357Z/run.json)
+again passed both sets of assertions. Their runtime inputs and protected
+data held. Other working files changed, so neither receipt qualifies the
+whole scenario.
+
+An [intervening run](../reports/coop_gameplay/s05_hud_scene/20270102T120229Z/run.json)
+had a separate intermittent failure. After mining and harvesting the tree,
+the first ground pickup reported "Gameplay action could not be queued".
+Seven subsequent checks failed, including material collection and building.
+Keep this open for the [session review](COOP_GAMEPLAY_MILESTONE.md).
+Reproduce at the post-harvest view change and inspect command admission,
+the pending request and publication order. A successful replay alone cannot
+establish the cause of the refusal.

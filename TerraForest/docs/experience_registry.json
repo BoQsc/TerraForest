@@ -1,6 +1,12 @@
 {
   "version": 1,
   "areas": {
+    "shared_tool_actions": [
+      "addons/player_runtime/tool_view.gd", "addons/player_runtime/world_attack.gd",
+      "addons/addon_coop_gameplay/gameplay_domain.gd", "addons/addon_coop_gameplay/gather_feedback.gd",
+      "addons/characters/runtime/human_view.gd",
+      "addons/addon_character_calibration/anatomy/world_actions.gd"
+    ],
     "remote_gathering": [
       "tests/coop_capture.gd", "tests/coop_fixture_world.gd", "tests/coop_join_client.gd",
       "addons/addon_character_calibration/anatomy/tool_motion.gd",
@@ -959,7 +965,15 @@
     "coop_gathering": {
       "mode": "headless",
       "marker": "COOP_HARVEST assertions=",
-      "expect": ["PASS actual harvested trunk retires once while its owner reservation awaits reconciliation"]
+      "expect": [
+        "PASS Survivor and Original use the same host contact and recovery for every supported item",
+        "PASS unknown and malformed cues cannot choose a host clock",
+        "PASS mismatched and stale Survivor actions leave the host inventory and clock unchanged",
+        "PASS Survivor starts one host swing and cannot repeat it through Original",
+        "PASS cancelled Survivor swing keeps recovery without rewards or wear",
+        "PASS each concurrent native contact credits only its retained profile and pays one canonical tool wear",
+        "PASS actual harvested trunk retires once while its owner reservation awaits reconciliation"
+      ]
     },
     "server_directory": {
       "mode": "headless",
@@ -1134,6 +1148,12 @@
     }
   },
   "contracts": {
+    "multiplayer.gathering": {
+      "priority": "P0",
+      "outcome": "Both character selections can gather with the equipped item. Only the host decides contact timing, recovery, tool wear and rewards. Reject mismatched or repeated actions.",
+      "areas": ["shared_tool_actions"],
+      "probes": ["coop_gathering"]
+    },
     "multiplayer.remote_tools": {
       "priority": "P1",
       "outcome": "Both Survivor and Original show remote movement, held tools, strikes and placement without a second physics body or duplicate swing.",

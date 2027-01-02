@@ -23,9 +23,16 @@ func water_fraction()->float:
 	return clampf(_water_ml/1000000. if _water_ml>=0 else _bucket_step*.1,0.,1.)
 
 const ASSEMBLY_ATTACK={"clip":"tool_swing","contact":0.1,"duration":0.28}
+# Survivor sends a presentation cue. Resolve it only against the item that
+# the host found in the actor's slot. Camera, grip and target previews must
+# never select a faster contact or recovery on the authority.
+const SHARED_CUES:=["right_straight","tool_1","tool_2","tool_3","tool_4","tool_5","tool_6"]
 static func authored_attack_profile(item:int,clip:String)->Dictionary:
+	const Original=preload("res://addons/characters/runtime/human_view.gd")
+	if item>=0 and item<SHARED_CUES.size() and clip==SHARED_CUES[item]:
+		clip=ASSEMBLY_ATTACK.clip if item==4 else Original.authored_swing_clip(item)
 	if item==4:return ASSEMBLY_ATTACK.duplicate() if clip==ASSEMBLY_ATTACK.clip else {}
-	return preload("res://addons/characters/runtime/human_view.gd").authored_swing_profile(item,clip)
+	return Original.authored_swing_profile(item,clip)
 func part(parent: Node3D,size: Vector3,at: Vector3,color: Color,angle: float=0.0) -> void:
 	var mesh:=BoxMesh.new();mesh.size=size
 	var material:=StandardMaterial3D.new();material.albedo_color=color;material.roughness=0.8

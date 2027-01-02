@@ -40,11 +40,13 @@ static func spatial_handle(host:Node, prefix:String, point:=Vector3.INF, toleran
 		latest=maxi(latest,slot.handle)
 	return latest
 
-static func mining_handle(host:Node)->int:
+static func mining_handle(host:Node,point:=Vector3.INF)->int:
 	if host==null or host.audio==null:return 0
 	var latest:=0
 	for slot in host.audio._channels:
-		if slot.key=="work/pick":latest=maxi(latest,slot.handle)
+		if not slot.handle or slot.key!="work/pick":continue
+		if point.is_finite() and (not slot.node is AudioStreamPlayer3D or not slot.node.playing or slot.node.global_position.distance_to(point)>.01):continue
+		latest=maxi(latest,slot.handle)
 	return latest
 
 static func shore_rock(at:Vector3)->int:

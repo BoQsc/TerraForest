@@ -280,6 +280,8 @@ class ExperienceTest(unittest.TestCase):
                 ("addons/tf_authoring/authoring_session.gd", "workshop", "layout_world"),
                 ("addons/stillwood/mixer.gd", "audio", "stillwood"),
                 ("addons/player_runtime/player_actions.gd", "permissions", "session_authority"),
+                ("addons/player_runtime/tool_view.gd", "gathering", "coop_gathering"),
+                ("addons/addon_character_calibration/anatomy/world_actions.gd", "gathering", "coop_gathering"),
                 ("addons/characters/runtime/remote_avatar.gd", "presentation", "session_original"),
                 ("addons/addon_character_calibration/anatomy/survivor_display.gd", "remote_tools", "human_presentations"),
                 ("tests/coop_fixture_world.gd", "remote_tools", "human_presentations"),

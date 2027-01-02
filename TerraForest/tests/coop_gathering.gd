@@ -6,6 +6,7 @@ const Items=preload("res://addons/player_runtime/item_catalog.gd")
 const Rules=preload("res://addons/player_runtime/progression_rules.gd")
 const Context=preload("res://addons/player_runtime/world_action_context.gd")
 const Attack=preload("res://addons/player_runtime/world_attack.gd")
+const Tools=preload("res://addons/player_runtime/tool_view.gd")
 const Durability=preload("res://addons/player_runtime/durability_catalog.gd")
 var assertions:=0
 var failures:=0
@@ -333,8 +334,49 @@ func concurrent_contacts(domain:RefCounted,players:RefCounted,first:RefCounted,s
 	domain.advance_gather()
 	check(first.inventory.capture_storage_snapshot()==exact_a and second.inventory.capture_storage_snapshot()==exact_b and first.progression.capture_storage_snapshot()==xp_a and second.progression.capture_storage_snapshot()==xp_b,"later authority advance cannot repeat either concurrent native yield, wear or progression")
 	check(not domain.begin_gather(101,0,first.inventory.snapshot().revision,"FP_Pickaxe_Fresh_Swing",false).ok and not domain.begin_gather(202,0,second.inventory.snapshot().revision,"FP_Pickaxe_Fresh_Swing",false).ok,"both independent recovery clocks reject overlapping native swings without changing their inventories")
+func shared_profiles()->void:
+	const Original=preload("res://addons/characters/runtime/human_view.gd")
+	var matching:=true
+	for item in 7:
+		var legacy:String="tool_swing" if item==4 else Original.authored_swing_clip(item)
+		var cue:String="right_straight" if item==0 else "tool_"+str(item)
+		var expected:=Tools.authored_attack_profile(item,legacy)
+		matching=matching and not expected.is_empty() and Tools.authored_attack_profile(item,cue)==expected
+		matching=matching and Tools.authored_attack_profile((item+1)%7,cue).is_empty()
+	check(matching,"Survivor and Original use the same host contact and recovery for every supported item")
+	check(Tools.authored_attack_profile(1,"tool_01").is_empty() and Tools.authored_attack_profile(7,"tool_7").is_empty()
+			and Tools.authored_attack_profile(-1,"tool_6").is_empty() and Tools.authored_attack_profile(1,"tool_1_fast").is_empty(),
+			"unknown and malformed cues cannot choose a host clock")
+
+func profile_cost()->void:
+	# Run only on request. Time synchronous resolution without rendering or
+	# the deferred contact. Exercise the unchanged and newly admitted cases separately.
+	for batch in [["FP_Pickaxe_Fresh_Swing","FP_Axe_Swing","FP_Hammer_Swing","tool_swing","FP_Shovel_Swing","FP_Torch_Swing"],
+			["tool_1","tool_2","tool_3","tool_4","tool_5","tool_6"],["tool_2","tool_1","tool_5","tool_6","tool_4","tool_3"]]:
+		for i in 6:Tools.authored_attack_profile(i+1,batch[i])
+		var times:=PackedInt64Array()
+		times.resize(7)
+		var accepted:=0
+		var sum_seconds:=0.
+		var memory:=OS.get_static_memory_usage()
+		var objects:=int(Performance.get_monitor(Performance.OBJECT_COUNT))
+		for trial in 7:
+			var start:=Time.get_ticks_usec()
+			for j in 12000:
+				var i:int=j%6
+				var profile:=Tools.authored_attack_profile(i+1,batch[i])
+				if not profile.is_empty():
+					accepted+=1
+					sum_seconds+=profile.contact+profile.duration
+			times[trial]=Time.get_ticks_usec()-start
+		times.sort()
+		print("SWING_COST ",batch[0]," calls=84000 accepted=",accepted," seconds=",sum_seconds," median_us_per_12000=",times[3],
+				" object_delta=",int(Performance.get_monitor(Performance.OBJECT_COUNT))-objects," static_delta=",OS.get_static_memory_usage()-memory," peak=",OS.get_static_memory_peak_usage())
+
 func run()->void:
 	for extension in ["tf_runtime/tf_runtime","player_runtime/player_runtime","structures/structures"]:GDExtensionManager.load_extension("res://addons/"+extension+".gdextension")
+	if "--swing-profile-cost" in OS.get_cmdline_user_args():profile_cost()
+	shared_profiles()
 	await data_targeting()
 	var schema:RefCounted=Items.create_inventory();Items.grant_starter_loadout(schema,true)
 	var players:RefCounted=ClassDB.instantiate("NativeSessionPlayers")
@@ -412,6 +454,19 @@ func run()->void:
 	check(not domain.begin_gather(101,0,revision,"FP_Pickaxe_Fresh_Swing",false).ok,"authority refuses gathering before a real input pose is ready")
 	state.input_ready=true
 	check(not domain.begin_gather(101,0,revision-1,"FP_Pickaxe_Fresh_Swing",false).ok and not domain.begin_gather(101,0,revision,"FP_Hammer_Swing",false).ok,"stale carried revisions and another tool's authored clip reject before windup")
+	check(not domain.begin_gather(101,0,revision,"tool_2",false).ok and not domain.begin_gather(101,0,revision-1,"tool_1",false).ok
+			and not domain._strikes.has(101) and first.inventory.capture_storage_snapshot()==first_after,
+			"mismatched and stale Survivor actions leave the host inventory and clock unchanged")
+	var survivor:Dictionary=domain.begin_gather(101,0,revision,"tool_1",false)
+	check(survivor.ok and not domain.begin_gather(101,0,revision,"FP_Pickaxe_Fresh_Swing",false).ok,
+			"Survivor starts one host swing and cannot repeat it through Original")
+	if survivor.ok:
+		domain.cancel_gather(101)
+		domain._strikes[101].contact=0
+		domain.advance_gather()
+		check(not domain.begin_gather(101,0,revision,"tool_1",false).ok and first.inventory.capture_storage_snapshot()==first_after,
+				"cancelled Survivor swing keeps recovery without rewards or wear")
+		domain._strikes[101].finish=0
 	var windup:Dictionary=domain.begin_gather(101,0,revision,"FP_Pickaxe_Fresh_Swing",false)
 	check(windup.ok and not domain.begin_gather(101,0,revision,"FP_Pickaxe_Fresh_Swing",false).ok,"authority admits one actual authored swing and rejects overlap")
 	check(presentation.native_owner.get_value(14).value==state.inventory.snapshot().slots[0].item and presentation.native_owner.get_value(15).value>0,"accepted gathering resolves the canonical held slot and public action through the same actual presentation API")
