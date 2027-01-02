@@ -2,12 +2,21 @@
 extends RefCounted
 
 const DOOR := "architecture/wooden_door/v1"
+const BRACKEN := "res://addons/addon_places/next/bracken_house/building.tres"
+const KITCHEN_HINGE := Vector3(-1, 2, -13.5)
 const HOMES := ["cottage_a2", "house_c1"]
 const ONE_IN := 8
 
 static func candidates(lots: Array, world_seed: int, spawn: Vector3) -> Array[Transform3D]:
 	var selected: Array[Transform3D] = []
 	for lot: Dictionary in lots:
+		if lot.asset.resource_path == BRACKEN:
+			# Board only the kitchen exit, leaving the porch clear for the player.
+			for row: Dictionary in lot.asset.get_model_attachments():
+				if row.model == DOOR and row.transform.origin.is_equal_approx(KITCHEN_HINGE):
+					selected.append(_lot_pose(lot) * row.transform)
+					break
+			continue
 		if not lot.asset.get_meta("expansion_id", "") in HOMES: continue
 		var bounds: AABB = lot.asset.placement_bounds(lot.origin, lot.rotation)
 		if bounds.grow(2).has_point(spawn): continue
@@ -17,11 +26,13 @@ static func candidates(lots: Array, world_seed: int, spawn: Vector3) -> Array[Tr
 		if random.randi_range(1, ONE_IN) != 1: continue
 		var attachments: Array = lot.asset.get_model_attachments().filter(func(row: Dictionary) -> bool: return row.model == DOOR)
 		if attachments.is_empty(): continue
-		var rotation := Basis(Vector3.UP, -int(lot.rotation) * PI * .5)
-		var half := Vector3(.5, 0, .5)
-		var pose := Transform3D(rotation, Vector3(origin) + half - rotation * half)
-		selected.append(pose * attachments[random.randi_range(0, attachments.size() - 1)].transform)
+		selected.append(_lot_pose(lot) * attachments[random.randi_range(0, attachments.size() - 1)].transform)
 	return selected
+
+static func _lot_pose(lot: Dictionary) -> Transform3D:
+	var rotation := Basis(Vector3.UP, -int(lot.rotation) * PI * .5)
+	var half := Vector3(.5, 0, .5)
+	return Transform3D(rotation, Vector3(lot.origin) + half - rotation * half)
 
 static func seed_generated(game: Node, lots: Array, world_seed: int) -> Dictionary:
 	var entry: Dictionary = game.doors.types.get(DOOR, {})

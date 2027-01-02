@@ -118,6 +118,8 @@
       "tests/bake_assets.gd",
       "tests/bake_weapon_action.gd"
     ],
+    "generated_boards": ["addons/structures/door_reinforcement_generation.gd", "addons/structures/door_locks.gd",
+      "addons/world_runtime/generate_world_task.gd", "addons/addon_places/next/bracken_house/building.tres"],
     "door_use": [
       "demo/world.gd",
       "demo/world_interaction.gd",
@@ -614,6 +616,16 @@
       "mode": "headless",
       "marker": "DOOR_COMPONENT failures=0",
       "expect": ["PASS fixed swing work retains exact pose and body", "PASS occupied swing rejects closing without mutation"]
+    },
+    "door_reinforcement": {
+      "mode": "headless",
+      "marker": "DOOR_REINFORCEMENT checks=",
+      "expect": ["PASS only the Bracken kitchen exit is boarded in all four rotations",
+        "PASS Bracken rear door starts with three boards",
+        "PASS late join installs boards without private lock records",
+        "PASS damage reaches the replica and unchanged board sets idle",
+        "PASS unlock clears only the right boards",
+        "PASS disconnect clears presentation without changing local locks"]
     },
     "door_reinforcement_gameplay": {
       "mode": "headless",
@@ -1334,6 +1346,12 @@
       "outcome": "Use E with either firearm in Survivor or Original without firing, editing or bypassing locks, menus, range or occlusion. Moving doors displace mobile actors through collision and wait at an obstruction.",
       "areas": ["door_use"],
       "probes": ["door_world", "door_component", "door_reinforcement_gameplay", "door_animation"]
+    },
+    "multiplayer.generated_boards": {
+      "priority": "P1",
+      "outcome": "The host boards Bracken House's rear kitchen exit and leaves the porch clear. Guests receive board damage and removal without private lock data.",
+      "areas": ["generated_boards"],
+      "probes": ["door_reinforcement", "door_reinforcement_gameplay"]
     },
     "multiplayer.doors": {
       "priority": "P1",

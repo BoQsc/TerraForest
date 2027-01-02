@@ -111,6 +111,17 @@ func generation()->void:
 	var spawn:=selected[0].origin+Vector3.UP
 	check(Generation.candidates(lots,1703,spawn).size()==selected.size()-1,"the entire starting house stays unlocked")
 	check(Generation.candidates([{"asset":catalog.asset("trader_t1"),"origin":Vector3i.ZERO,"rotation":0}],1703,Vector3.INF).is_empty(),"trader and essential civic access are never reinforced")
+	var kitchen:=0
+	for turn in 4:
+		var site:={"origin":Vector3i(400,64,40*turn),"rotation":turn,"bounds":AABB()}
+		var placed:=preload("res://addons/world_runtime/generate_world_task.gd").building_publication([],{"placed_sites":{"place.next.bracken_house":site}})
+		var pivot:=Vector3(.5,0,.5)
+		var rear:=Vector3(site.origin)+pivot+Basis(Vector3.UP,-turn*PI*.5)*(Vector3(-1,2,-13.5)-pivot)
+		var doors:=Generation.candidates(placed,1703,Vector3(site.origin))
+		if doors.size()==1 and doors[0].origin.is_equal_approx(rear):kitchen+=1
+		lots.append_array(placed)
+		selected.append_array(doors)
+	check(kitchen==4,"only the Bracken kitchen exit is boarded in all four rotations")
 	var collection:Node3D=ClassDB.instantiate("NativeStaticBatch");host.add_child(collection)
 	var locks:=Locks.new();var state:RefCounted=ClassDB.instantiate("NativeHingedDoors")
 	var bounds:=AABB(Vector3(0,0,-.07),Vector3(1,2.2,.14))
@@ -127,6 +138,7 @@ func generation()->void:
 	collection.set_removal_protected(1,true)
 	var seeded:=Generation.seed_generated(host,lots,1703)
 	check(seeded.ok and seeded.locked.size()==selected.size()-1 and not locks.store.is_locked(1),"generation resolves exact door transforms and respects protected placements")
+	check(kitchen==4 and locks.stage(identity)==3,"Bracken rear door starts with three boards")
 	var visual:=Visual.new();host.add_child(visual);visual.configure(collection,locks,bounds)
 	for frame in 8:visual._process(0)
 	var rotations_ok:=true
