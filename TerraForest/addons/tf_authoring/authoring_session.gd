@@ -37,6 +37,9 @@ var document:Node3D:
 	get:return _document
 func prepare(context:RefCounted)->bool:
 	if not prepare_detached(context):return false
+	# Only the installed local workshop owns these actions. Shared documents
+	# use prepare_detached and retain their authority adapter and budgets.
+	sources.include_carried=ClassDB.class_has_method("NativeAuthoringDocument",&"layout_on_floor")
 	if context.world!=null and not context.subscribe(context.world.packages.changed,func(_revision:int):sources.invalidate_catalog();catalog_changed.emit()):return false
 	return context.provide_state(self) and context.provide("editor.tool",context.package_id,self)
 ## Reuse the complete native document without publishing another editor or save
@@ -59,6 +62,7 @@ func title()->String:return "Scene workshop"
 func activate()->bool:return not _closed and _document!=null
 func quiesce()->bool:return not _busy and not _pack.busy()
 func deactivate()->void:
+	cancel_layout()
 	_pack.close()
 	_closed=true;retired.emit()
 	if is_instance_valid(_document):_document.free()
@@ -167,6 +171,105 @@ func select_parts(actor:int,cells:AABB,models:PackedInt32Array)->Dictionary:
 func select_view(cells:AABB,models:PackedInt32Array)->Dictionary:
 	if _closed or _busy or _whole==null:return {"ok":false,"reason":"complete_document_required"}
 	return _whole.select(cells,models)
+func select_objects_in_box(actor:int,box:AABB)->Dictionary:
+	if not _admitted(actor) or _whole==null or not sources.include_carried:return {"ok":false,"reason":"Local draft required"}
+	var indices:PackedInt32Array=ClassDB.class_call_static("NativeAuthoringDocument",&"models_in_box",_whole.capture_asset(),box)
+	return select_view(AABB(),indices)
+func repeat_objects(actor:int,count:Vector2i,spacing:Vector2,expected:int)->Dictionary:
+	if not _admitted(actor) or _whole==null or not sources.include_carried:return {"ok":false,"reason":"Local draft required"}
+	if expected!=_revision:return {"ok":false,"reason":"Draft changed. Select the objects again."}
+	if not sources.dependencies_available(_whole.capture_asset()):return {"ok":false,"reason":"missing_dependency"}
+	_busy=true
+	return _whole_finished(ClassDB.class_call_static("NativeAuthoringDocument",&"repeat_models",_whole,count,spacing,_whole.revision()))
+
+const FLOOR_MODEL:="architecture/metal_beam/v1"
+var _layout:Dictionary={}
+func _layout_access(actor:int,expected:int)->String:
+	if not _admitted(actor) or _whole==null or not sources.include_carried:return "Local workshop required."
+	if expected!=_revision:return "Draft changed. Review it again."
+	var game:Node=sources.world()
+	if game==null or not game.has_method("place_authoring_variant") or game.motion_driver!=null or not game.session_menu.developer:
+		return "World layouts require solo Developer mode."
+	if not game.fly:return "Enable flight and move above a clear area first."
+	if not game.session_menu.opened or game.loading_active or game.shutdown_requested or not game.terrain.world_ready or game.terrain.pending_edit or game.terrain.foreground_brush or game.player_life.dead or game.world_vehicle.driving or not game._foundation_placement.is_empty():
+		return "Wait for a ready, idle world."
+	return ""
+
+func begin_layout(actor:int,expected:int)->Dictionary:
+	var why:=_layout_access(actor,expected)
+	if not why.is_empty():return {"ok":false,"reason":why}
+	if not _layout.is_empty():return {"ok":false,"reason":"Already preparing a layout."}
+	var game:Node=sources.world()
+	var draft:=capture_asset()
+	var registry:Dictionary=game.structures.all_model_collections()
+	var tx:RefCounted=ClassDB.instantiate("NativePrefabPlacement")
+	var catalog:Dictionary=sources.model_catalog()
+	var bounds:Dictionary={}
+	var counts:Dictionary=tx.model_counts(draft)
+	for key:String in counts:
+		if not registry.has(key) or not catalog.has(key) or catalog[key].get("mount","floor")!="floor":
+			return {"ok":false,"reason":"Missing model or unsupported mount · "+key}
+		bounds[key]=catalog[key].bounds
+	if not registry.has(FLOOR_MODEL):return {"ok":false,"reason":"Floor panels unavailable."}
+	var plan:Dictionary=ClassDB.class_call_static("NativeAuthoringDocument",&"layout_on_floor",draft,bounds,FLOOR_MODEL)
+	if not plan.ok:return plan
+	var asset:Resource=plan.asset
+	# Face the nearest cardinal direction. Rotation is about (0.5, 0, 0.5).
+	var view:Vector3=-game.camera.global_basis.z
+	var turns:int=(1 if view.x<0 else 3) if absf(view.x)>absf(view.z) else (0 if view.z>0 else 2)
+	var heading:Vector3=[Vector3.BACK,Vector3.LEFT,Vector3.FORWARD,Vector3.RIGHT][turns]
+	var player:Vector3=game.player.global_position
+	var target:Vector3=player+heading*17
+	var offset:Vector3=[Vector3.ZERO,Vector3.RIGHT,Vector3(1,0,1),Vector3.BACK][turns]
+	var origin:=Vector3i((target-offset).round())
+	origin.y=floori(player.y)-1
+	var area:AABB=asset.placement_bounds(origin,turns)
+	if area.position.x<0 or area.position.z<0 or area.position.y<0 or area.end.x>=2000 or area.end.z>=2000 or area.end.y>=256:
+		return {"ok":false,"reason":"Choose a position inside the world."}
+	if game.world_vehicle.overlaps_edit(area):return {"ok":false,"reason":"Move clear of the vehicle."}
+	var shapes:=0
+	var placed:Dictionary=tx.model_counts(asset)
+	for key:String in placed:
+		var batch:Node3D=registry[key]
+		var stats:Dictionary=batch.collision_stats()
+		if not stats.enabled:return {"ok":false,"reason":"No solid collision · "+key}
+		var total:int=batch.region_stats().logical_instances+placed[key]
+		if total>2048 or total*stats.parts_per_body>16384:
+			return {"ok":false,"reason":"Layout exceeds collision capacity · "+key}
+		shapes+=stats.parts_per_body*int(placed[key])
+	if shapes>16384:return {"ok":false,"reason":"Too many collision parts in one layout."}
+	var result:Dictionary=tx.begin(game.structures.blocks,asset,origin,turns,registry,[game.model_tool.protection()])
+	if result.ok:
+		_layout={"tx":tx,"revision":expected,"epoch":game.terrain.epoch,"density":game.terrain.density_revision,"player":player,"area":area,"identities":placed.keys(),"count":draft.get_model_attachments().size()}
+	return result
+
+func cancel_layout()->void:
+	if not _layout.is_empty():_layout.tx.cancel();_layout.clear()
+
+func advance_layout(actor:int)->Dictionary:
+	if _layout.is_empty():return {"ok":false,"reason":"No pending layout."}
+	var why:=_layout_access(actor,_layout.revision)
+	if not why.is_empty():cancel_layout();return {"ok":false,"reason":why}
+	var game:Node=sources.world()
+	if game.terrain.epoch!=_layout.epoch or game.terrain.density_revision!=_layout.density or game.player.global_position!=_layout.player or game.world_vehicle.overlaps_edit(_layout.area):
+		cancel_layout();return {"ok":false,"reason":"Placement changed. Try again."}
+	var tx:RefCounted=_layout.tx
+	var step:Dictionary=tx.advance(256,64,1000)
+	if not step.ok:cancel_layout();return step
+	if step.status!="ready":return step
+	var layout:=_layout
+	_layout={}
+	_busy=true
+	var result:Dictionary=tx.commit([game.model_tool.protection()])
+	if result.ok:
+		var registry:Dictionary=game.structures.all_model_collections()
+		for key:String in layout.identities:registry[key].set_meta("dense_layout_collision",true)
+		game.terrain.changed_since_save=true
+		game.model_tool.history.clear_history()
+		result.object_count=layout.count
+		result.area=layout.area
+	_busy=false
+	return result
 func transform_parts(actor:int,offset:Vector3i,turns:int,duplicate:bool=false,erase:bool=false)->Dictionary:
 	if not _admitted(actor) or _whole==null:return {"ok":false,"reason":"complete_document_required"}
 	if not sources.dependencies_available(_whole.capture_asset()):return {"ok":false,"reason":"missing_dependency"}

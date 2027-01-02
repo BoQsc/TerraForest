@@ -16,6 +16,7 @@ const AMMO:=221
 const WEAPONS={9:{"title":"PX9 ECLIPSE","ammo":228,"capacity":15,"interval":.22,"speed":170.0,"damage":28,"block_damage":10},7:{"title":"CARBINE","ammo":221,"interval":.4,"speed":180.0,"damage":35,"block_damage":18},8:{"title":"RANGER AR","ammo":223,"interval":.10,"speed":240.0,"damage":24,"block_damage":12}}
 const PROJECTILE_LIMIT:=64
 const FAST_DETONATIONS_PER_TICK:=16
+const DENSE_DETONATIONS_PER_TICK:=4
 const MIN_BARREL_DISTANCE:=384
 const WORLD_BARREL_DISTANCE:=3072 # Covers the diagonal of the 2 km square world.
 var game:Node
@@ -30,6 +31,8 @@ var projectiles:Array[Dictionary]=[]
 var tracer_geometry:BoxMesh
 var tracer_material:StandardMaterial3D
 var detonations:Array[int]=[]
+var _recovered_damage:Dictionary={}
+var _recovered_models:Dictionary={}
 var craters:=Barrel.CraterQueue.new()
 var fast_chains:=false
 var standard_chain_delay:=0.0
@@ -570,7 +573,7 @@ func damage_barrel(id:int,damage:int)->bool:
 	game.terrain.changed_since_save=true
 	if result.destroyed and destruction_trace.enabled:
 		destruction_trace.trigger(game.terrain.epoch,id,Engine.get_physics_frames(),Time.get_ticks_usec())
-	if result.destroyed and id not in detonations and detonations.size()<256:detonations.append(id)
+	if result.destroyed and id not in detonations and detonations.size()<craters.LIMIT:detonations.append(id)
 	return true
 func place_barrel()->bool:
 	return game.equipped_tool==Barrel.ITEM and game.object_placement.place()
@@ -610,8 +613,8 @@ func _detonate(id:int)->bool:
 	# The terrain edit and block transactions retain their own publication and
 	# water admission checks; no collision streaming radius is enlarged here.
 	if barrels.is_removal_protected(id):return true
-	if blast_jobs.size()>=32 or (fast_chains and craters.pending.size()>=craters.LIMIT):return false
-	# get_ids() only sees resident placements. Wait before consuming the source
+	if blast_jobs.size()>=32 or craters.pending.size()>=craters.LIMIT:return false
+	# Range queries only see resident placements. Wait before consuming the source
 	# so a chain crossing a cold page can still discover the next barrel.
 	if not barrels.placement_neighborhood_ready(base,6.0):
 		_warm_chain_pages()
@@ -624,9 +627,11 @@ func _detonate(id:int)->bool:
 	# as mining. The environmental admission does not pay mining rewards.
 	var measured:=Time.get_ticks_usec()
 	var crater_point:=base+Vector3.UP*.2
-	if not fast_chains and not game.mining_rewards.excavate_blast(crater_point,3.5):return false
+	# A busy terrain worker must not block propagation, at either pace.
+	# Keep the ordinary immediate path when no earlier excavation is owed.
+	var deferred:bool=fast_chains or not craters.pending.is_empty() or not game.mining_rewards.excavate_blast(crater_point,3.5)
 	if not barrels.remove_instances(PackedInt64Array([id])):return false
-	if fast_chains:craters.pending.append({"id":id,"point":crater_point})
+	if deferred:craters.pending.append({"id":id,"point":crater_point})
 	game.terrain._record_stage("blast terrain admission",(Time.get_ticks_usec()-measured)/1000.0)
 	measured=Time.get_ticks_usec()
 	# Water wake-up belongs to the shared committed terrain-edit listener.
@@ -634,7 +639,7 @@ func _detonate(id:int)->bool:
 	var trace_identity:=""
 	if destruction_trace.enabled:
 		trace_identity=destruction_trace.trigger(game.terrain.epoch,id,Engine.get_physics_frames(),Time.get_ticks_usec())
-		if not fast_chains:destruction_trace.admitted(trace_identity,game.terrain.edit_ticket,Engine.get_physics_frames(),Time.get_ticks_usec())
+		if not deferred:destruction_trace.admitted(trace_identity,game.terrain.edit_ticket,Engine.get_physics_frames(),Time.get_ticks_usec())
 	game.model_tool.history.clear_history();game.world_attack.durability.forget("model:%s:%d"%[Barrel.KEY,id])
 	var records:PackedInt32Array=state.blast_cells(prefab.get_records(),origin,center,5.0)
 	if not records.is_empty():
@@ -644,9 +649,11 @@ func _detonate(id:int)->bool:
 	elif destruction_trace.enabled:destruction_trace.blocks_complete(trace_identity,Engine.get_physics_frames(),Time.get_ticks_usec())
 	game.terrain._record_stage("blast authoritative records",(Time.get_ticks_usec()-measured)/1000.0)
 	measured=Time.get_ticks_usec()
-	for other:int in barrels.get_ids():
-		var point:=barrel_position(other)+Vector3.UP*.5
-		if point.is_finite() and point.distance_squared_to(center)<36:damage_barrel(other,50)
+	# The same centre offset applies to both objects. Query the actual
+	# placement store, including distant objects with no current physics RID.
+	var nearby:PackedInt64Array=ClassDB.class_call_static("NativeStaticBatch",&"origins_in_radius",barrels,base,6.0)
+	for other:int in nearby:
+		if other not in detonations:damage_barrel(other,50)
 	for zombie:Node3D in game.zombies.residents.duplicate():
 		var point:=zombie.global_position+Vector3.UP*.9;var distance:=point.distance_to(center)
 		if distance>7:continue
@@ -672,7 +679,11 @@ func _warm_chain_pages()->void:
 
 func step_detonations(delta:float=1.0/60.0)->void:
 	standard_chain_delay=maxf(0,standard_chain_delay-delta)
-	for index in (FAST_DETONATIONS_PER_TICK if fast_chains else 1):
+	var limit:=FAST_DETONATIONS_PER_TICK if fast_chains else 1
+	# Keep short chains responsive. Amortize larger waves and their effects
+	# when either the ignition frontier or queued terrain work is already deep.
+	if fast_chains and (detonations.size()>32 or craters.pending.size()>32):limit=DENSE_DETONATIONS_PER_TICK
+	for index in limit:
 		if detonations.is_empty():break
 		if not fast_chains and standard_chain_delay>0:break
 		if not detonate(detonations[0]):break
@@ -842,8 +853,13 @@ func _step_simulation(delta:float)->void:
 	step_detonations(delta)
 	if blast_jobs.is_empty():integrity.step()
 	# Reconstruct ignited barrels after save/load from their native durability.
-	if int(timer)!=int(timer-delta):
-		recover_ignited_barrels()
+	if int(timer)!=int(timer-delta) and detonations.is_empty():
+		var damage:Dictionary=game.world_attack.durability.damage_patch_state()
+		var models:Dictionary=barrels.placement_patch_state()
+		if damage!=_recovered_damage or models!=_recovered_models:
+			recover_ignited_barrels()
+			_recovered_damage=damage
+			_recovered_models=models
 func displayed_count(item:int)->int:return session_counts.get(item,state.get_rounds(item))
 func session_hud(seated:bool,delta:float=0.0)->void:
 	var human:Node=game.tool_view.human
@@ -879,7 +895,8 @@ func _update_label()->void:
 
 func recover_ignited_barrels()->void:
 	for id:int in barrels.get_ids(true):
-		if game.world_attack.durability.damage("model:%s:%d"%[Barrel.KEY,id],50)>=50 and id not in detonations and detonations.size()<256:detonations.append(id)
+		if detonations.size()>=craters.LIMIT:break
+		if game.world_attack.durability.damage("model:%s:%d"%[Barrel.KEY,id],50)>=50 and id not in detonations:detonations.append(id)
 
 func _blast_sound(point:Vector3)->void:
 	if is_instance_valid(sound_stage):sound_stage.explosion(point)

@@ -107,6 +107,9 @@ static func bind_landscape(terrain:Node3D,structures:Node3D,vegetation:Node3D,ec
 static func configure_catalog_collision(structures:Node3D,catalog:Dictionary)->void:
 	structures.model("architecture/metal_beam/v1").configure_collision(catalog.beam.get_aabb(),64,512,8)
 	catalog.door_models.configure_compound_collision(catalog.doorway.get_meta("collision_boxes"),64,512,8,1536,24)
+	# Include restored layouts even if the workshop has since been disabled.
+	for batch:Node3D in structures.model_collections().values():
+		batch.set_meta("dense_layout_collision",true)
 
 static func advance_storage(terrain:Node3D,structures:Node3D,focus:Vector3)->void:
 	if structures.enable_region_paging(terrain.backend.snapshot_codec):structures.step_region_paging(focus)

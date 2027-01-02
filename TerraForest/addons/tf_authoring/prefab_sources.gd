@@ -6,6 +6,8 @@ var _scope:WeakRef
 var _models:Dictionary={}
 var _model_revision:=-1
 var _model_count:=-1
+var include_carried:=false
+var _definition_stamp:=0
 func invalidate_catalog()->void:_models.clear();_model_revision=-1;_model_count=-1
 func _init(context:RefCounted)->void:_scope=weakref(context)
 func world()->Node:
@@ -35,16 +37,38 @@ func model_catalog()->Dictionary:
 	if scene==null:return result
 	var context:RefCounted=_scope.get_ref();var revision:int=context.world.packages.revision
 	var choices:Array=scene.model_entries() if scene.has_method("model_entries") else scene.model_tool.catalog
-	if revision==_model_revision and choices.size()==_model_count:return _models
+	var carried:Dictionary={}
+	if include_carried and scene.get("object_placement")!=null:carried=scene.object_placement.entries
+	# Live swaps can replace an item while leaving the number of choices alone.
+	var stamp:=hash([choices,carried]) if include_carried else 0
+	if revision==_model_revision and choices.size()==_model_count and stamp==_definition_stamp:return _models
+	_definition_stamp=stamp
 	# Resolve actual already-admitted meshes through the ordinary construction
 	# catalog. The loop is over distinct definitions, never world instances/cells.
+	var presets:Dictionary={}
 	for entry:Dictionary in choices:
 		if not entry.get("mesh") is Mesh or not is_instance_valid(entry.get("collection")):continue
 		var identity:String=entry.collection.stats().asset_id
+		if include_carried:
+			# One model can back several construction shapes. Keep their authored
+			# dimensions separate while retaining a single mesh and save key.
+			if not presets.has(identity):presets[identity]=[]
+			presets[identity].append({"title":entry.get("title",identity),"scale":entry.get("scale",Vector3.ONE)})
 		result[identity]={"mesh":entry.mesh,"bounds":entry.collection.survey_prototype_bounds(),"title":entry.get("title",identity)}
+		if include_carried:result[identity].mount=entry.get("mount","floor")
 	for entry:Dictionary in context.entries("world.model"):
 		var model:RefCounted=entry.value
 		if is_instance_valid(model.collection):result[entry.id]={"mesh":model.mesh,"bounds":model.collection.survey_prototype_bounds(),"title":entry.id,"package":entry.module,"recipe":model.recipe}
+	# Held placeables can have a world model without a construction recipe.
+	# Keep them editable in the detached draft, never grant free placement.
+	for entry:Dictionary in carried.values():
+		if not entry.get("mesh") is Mesh or not is_instance_valid(entry.get("collection")):continue
+		var key:String=entry.collection.stats().asset_id
+		if result.has(key):continue
+		var label:=key.get_base_dir().get_file().capitalize() if key.contains("/") else key.capitalize()
+		result[key]={"mesh":entry.mesh,"bounds":entry.collection.survey_prototype_bounds(),"title":entry.get("title",label),"draft_only":true,"mount":entry.get("mount","floor")}
+		presets[key]=[{"title":result[key].title,"scale":entry.get("scale",Vector3.ONE)}]
+	for key:String in presets:result[key].presets=presets[key]
 	_models=result;_model_revision=revision;_model_count=choices.size();return _models
 func prepare(identity:String)->Dictionary:
 	for entry:Dictionary in sources():
@@ -63,8 +87,12 @@ func prepare_asset(asset:Resource,descriptor:Dictionary)->Dictionary:
 func dependencies_available(asset:Resource)->bool:
 	if asset==null:return false
 	var catalog:=model_catalog()
-	for item:Dictionary in asset.get_model_attachments():
-		if not catalog.has(item.model):return false
+	if include_carried:
+		for key:String in ClassDB.instantiate("NativePrefabPlacement").model_counts(asset):
+			if not catalog.has(key):return false
+	else:
+		for item:Dictionary in asset.get_model_attachments():
+			if not catalog.has(item.model):return false
 	return true
 func capture_selection()->Dictionary:
 	var scene:=world()
@@ -88,6 +116,11 @@ func library()->RefCounted:
 func publish(asset:Resource,title:String,source:Dictionary,admission:Callable=Callable())->Dictionary:
 	var scene:=world()
 	if scene==null:return {"ok":false,"reason":"World is unavailable"}
+	if asset!=null:
+		var catalog:=model_catalog()
+		for key:String in ClassDB.instantiate("NativePrefabPlacement").model_counts(asset):
+			if not catalog.has(key) or catalog[key].get("draft_only",false):
+				return {"ok":false,"reason":"Keep this draft. World placement is unavailable for "+key}
 	var result:Dictionary=scene.prefab_library.save_variant(asset,title,source,admission)
 	if result.get("ok",false):scene.publish_authoring_variant(result.asset)
 	return result

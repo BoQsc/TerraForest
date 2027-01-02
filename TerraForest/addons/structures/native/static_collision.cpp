@@ -223,6 +223,20 @@ static double box_distance_squared(const AABB &box,const Vector3 &point) {
     Vector3 nearest(std::clamp(point.x,box.position.x,end.x),std::clamp(point.y,box.position.y,end.y),std::clamp(point.z,box.position.z,end.z));
     return nearest.distance_squared_to(point);
 }
+// A dense, registered layout may use spare capacity within the native
+// hard limits. Keep the prototype's normal budgets intact. Count shapes
+// separately: a multi-part prop can hit that ceiling before the body cap.
+struct CollisionCapacity {
+    int bodies,shapes;
+    int limit(int parts) const {return parts?std::min(bodies,shapes/parts):bodies;}
+};
+static CollisionCapacity layout_capacity(const NativeStaticBatch &batch,bool registered,
+        int candidates,int parts,CollisionCapacity normal) {
+    if(!registered||candidates<=normal.limit(parts)||!batch.has_meta("dense_layout_collision")||
+        !bool(batch.get_meta("dense_layout_collision")))return normal;
+    const int bodies=std::max(normal.bodies,std::min(2048,candidates));
+    return {bodies,std::max(normal.shapes,std::min(16384,bodies*parts))};
+}
 void NativeStaticBatch::select_proxies() {
     collision_dirty=false;selection_focus=collision_focus;proxy_queries++;invalid_proxies=0;
     std::vector<std::pair<double,int64_t>> candidates;
@@ -243,7 +257,15 @@ void NativeStaticBatch::select_proxies() {
     };
     visit(visit,collision_index.root());
     proxy_candidates=int(candidates.size());
-    size_t count=std::min(candidates.size(),size_t(std::min(proxy_limit,proxy_shape_limit/int(proxy_parts.size()))));
+    auto capacity=layout_capacity(*this,asset_locked,proxy_candidates,int(proxy_parts.size()),{proxy_limit,proxy_shape_limit});
+    size_t count=std::min(candidates.size(),size_t(capacity.limit(int(proxy_parts.size()))));
+    // A fully covered move or edit needs no priority sort or body churn.
+    // Comparing identities also handles equal-sized sets across a seam.
+    if(count==candidates.size()&&count==collision_bodies.size()&&
+       std::all_of(candidates.begin(),candidates.end(),[&](const auto &item){return collision_bodies.count(item.second);})) {
+        collision_pending.clear();
+        return;
+    }
     std::partial_sort(candidates.begin(),candidates.begin()+count,candidates.end());candidates.resize(count);
     std::set<int64_t> wanted;for(auto &e:candidates)wanted.insert(e.second);
     std::vector<int64_t> remove;for(auto &e:collision_bodies)if(!wanted.count(e.first))remove.push_back(e.first);
@@ -332,12 +354,13 @@ int64_t NativeStaticBatch::placement_for_body(RID body) const {
 RID NativeStaticBatch::collision_body_for(int64_t identity)const{auto it=collision_bodies.find(identity);return it==collision_bodies.end()?RID():it->second.body;}
 PackedInt64Array NativeStaticBatch::collision_identities()const{PackedInt64Array ids;for(const auto &entry:collision_bodies)ids.push_back(entry.first);return ids;}
 Dictionary NativeStaticBatch::collision_stats() const {
-    Dictionary d;d["enabled"]=proxy_radius>0;d["radius"]=proxy_radius;d["instance_limit"]=proxy_limit;d["builds_per_tick"]=proxy_build_limit;
+    auto capacity=layout_capacity(*this,asset_locked,proxy_candidates,int(proxy_parts.size()),{proxy_limit,proxy_shape_limit});
+    Dictionary d;d["enabled"]=proxy_radius>0;d["radius"]=proxy_radius;d["instance_limit"]=capacity.bodies;d["builds_per_tick"]=proxy_build_limit;
     d["resident_bodies"]=int(collision_bodies.size());d["pending_bodies"]=int(collision_pending.size());d["candidate_bodies"]=proxy_candidates;
-    int effective_limit=proxy_parts.empty()?proxy_limit:std::min(proxy_limit,proxy_shape_limit/int(proxy_parts.size()));
+    int effective_limit=capacity.limit(int(proxy_parts.size()));
     d["budget_deferred"]=std::max(0,proxy_candidates-effective_limit);d["selection_pending"]=collision_dirty;d["transform_valid"]=proxy_transform_valid;
     d["parts_per_body"]=int(proxy_parts.size());d["resident_shapes"]=int(collision_bodies.size()*proxy_parts.size());
-    d["shape_limit"]=proxy_shape_limit;d["shapes_per_tick"]=proxy_shapes_per_tick;
+    d["shape_limit"]=capacity.shapes;d["shapes_per_tick"]=proxy_shapes_per_tick;
     d["invalid_proxies"]=invalid_proxies;
     d["geometry_variants"]=int(proxy_geometry.size());d["shape_builds"]=int64_t(proxy_shape_builds);
     d["shape_reuses"]=int64_t(proxy_shape_reuses);d["selection_node_visits"]=int64_t(proxy_selection_visits);

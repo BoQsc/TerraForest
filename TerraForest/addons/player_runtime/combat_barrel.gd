@@ -7,7 +7,9 @@ const BOUNDS:=AABB(Vector3(-.36,0,-.36),Vector3(.72,1.05,.72))
 # Fast chains consume barrels before the terrain worker is free. The world
 # snapshot keeps each outstanding crater with the already-consumed barrel ID.
 class CraterQueue extends RefCounted:
-	const LIMIT:=256
+	# A complete workshop layout can detonate while the first excavation
+	# waits for water. Keep the existing 20-byte saved record and FIFO.
+	const LIMIT:=4096
 	const RECORD_BYTES:=20
 	var pending:Array[Dictionary]=[]
 	var ticket:=-1

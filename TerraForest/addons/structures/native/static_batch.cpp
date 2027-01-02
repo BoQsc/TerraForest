@@ -12,6 +12,36 @@ namespace terraforest {
 std::atomic<uint64_t> NativeStaticBatch::collision_readiness_epoch{1};
 NativeStaticBatch::NativeStaticBatch() {set_notify_transform(true);}
 void NativeStaticBatch::_bind_methods() {
+    // Enumerate origins, not visual or collision bounds. Group keys are 32 m
+    // cells in the local frame. Callers must acquire cold neighbours first.
+    ClassDB::bind_static_method("NativeStaticBatch",D_METHOD("origins_in_radius","batch","center","radius"),
+        +[](NativeStaticBatch *batch,Vector3 center,double radius)->PackedInt64Array {
+            PackedInt64Array ids;
+            if(!batch||!center.is_finite()||!std::isfinite(radius)||radius<=0||radius>64)return ids;
+            const Transform3D frame=batch->is_inside_tree()?batch->get_global_transform():batch->get_transform();
+            if(!frame.is_finite()||std::abs(frame.basis.determinant())<1e-9)return ids;
+            const Vector3 extent(radius,radius,radius);
+            const AABB local=frame.affine_inverse().xform(AABB(center-extent,extent*2));
+            const Vector3 low=local.position.floor(),high=local.get_end().ceil();
+            auto visit=[&](const auto &group){
+                if(batch->unloaded_regions.count(group.first))return;
+                for(int64_t id:group.second) {
+                    const auto &p=batch->placements.at(id);
+                    if(frame.xform(Vector3(p[3],p[7],p[11])).distance_squared_to(center)<radius*radius)
+                        ids.push_back(id);
+                }
+            };
+            if(!low.is_finite()||!high.is_finite()||low.length_squared()>1e13||high.length_squared()>1e13||local.size.length_squared()>1e5) {
+                for(const auto &group:batch->groups)visit(group);
+            } else {
+                const Vector3i a=(low/32).floor(),b=(high/32).floor();
+                for(int z=a.z;z<=b.z;++z)for(int y=a.y;y<=b.y;++y)for(int x=a.x;x<=b.x;++x) {
+                    auto group=batch->groups.find({x,y,z});
+                    if(group!=batch->groups.end())visit(*group);
+                }
+            }
+            ids.sort();return ids;
+        });
     ClassDB::bind_method(D_METHOD("definition_identity"),&NativeStaticBatch::definition_identity);
     ClassDB::bind_method(D_METHOD("placement_patch_state"),&NativeStaticBatch::placement_patch_state);
     ClassDB::bind_method(D_METHOD("capture_placement_patch","origin","size","expected_revision","expected_owner"),&NativeStaticBatch::capture_placement_patch);
@@ -431,10 +461,15 @@ bool NativeStaticBatch::remove_instances(const PackedInt64Array &ids) {
         // Retire affected pages within this call, then republish before a frame.
         // Release before assigning new slots (the tail may move to another page).
         for(auto draw:resident)release_batch(draw);
+        // Deleting one covered member of a complete, stable selection cannot
+        // expose a waiting candidate. Keep the remaining coverage proof.
+        const bool covered=!collision_dirty&&collision_pending.empty()&&
+            size_t(proxy_candidates)==collision_bodies.size()&&collision_bodies.count(id);
         *found=ordered.back();ordered.pop_back();
         invalidate_proxy(id);placements.erase(id);visual_hidden.erase(id);slots.erase(id);appearance_birth.erase(id);
         auto &members=groups.at(key);members.erase(id);if(members.empty())groups.erase(key);
         refresh_collision_bounds({key});
+        if(covered){--proxy_candidates;collision_dirty=false;}
         for(auto draw:resident)if(render_page_size(draw))upload_batch(draw);
         change_world_render(id);publish_change(false,true,changed_bounds);return true;
     }

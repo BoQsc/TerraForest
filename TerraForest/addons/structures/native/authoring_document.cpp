@@ -102,9 +102,115 @@ PackedInt32Array records_of(const std::map<Key,int> &cells) {
 Array slice(const Array &a,int first,int end) {Array out;for(int i=first;i<end;++i)out.push_back(a[i]);return out;}
 void append(Array &a,const Array &b) {for(int i=0;i<b.size();++i)a.push_back(b[i]);}
 void record(PackedInt32Array &a,const Key &k,int word) {a.push_back(std::get<0>(k));a.push_back(std::get<1>(k));a.push_back(std::get<2>(k));a.push_back(word);}
+
+// Match attachment origins in a half-open local box. Adjacent ranges partition
+// a pattern exactly, including models whose meshes extend across the boundary.
+PackedInt32Array models_in_box(const Ref<NativeBlockPrefab> &asset,AABB box) {
+    PackedInt32Array result;
+    if(asset.is_null()||!finite_box(box,false))return result;
+    const Array models=asset->get_model_attachments();
+    const Vector3 end=box.get_end();
+    for(int i=0;i<models.size();++i) {
+        const Transform3D pose=Dictionary(models[i])["transform"];
+        const Vector3 p=pose.origin;
+        if(p.x>=box.position.x&&p.x<end.x&&p.y>=box.position.y&&p.y<end.y&&p.z>=box.position.z&&p.z<end.z)
+            result.push_back(i);
+    }
+    return result;
+}
+
+// Prepare a freestanding, level assembly using the world's ordinary floor
+// panel primitive. The input asset, its revision and the edit journal stay
+// untouched. The placement transaction checks every panel and object.
+Dictionary layout_on_floor(const Ref<NativeBlockPrefab> &source,const Dictionary &bounds,String panel) {
+    auto refuse=[](const char *why){Dictionary d;d["ok"]=false;d["reason"]=why;return d;};
+    if(source.is_null()||source->get_cell_count()||source->get_model_attachments().is_empty())
+        return refuse("Choose an object-only draft.");
+    Array items=source->get_model_attachments();
+    if(items.size()>2048)return refuse("One layout can contain up to 2,048 objects.");
+    AABB envelope;
+    for(int i=0;i<items.size();++i) {
+        Dictionary item=items[i];String key=item["model"];
+        if(!bounds.has(key)||bounds[key].get_type()!=Variant::AABB)return refuse("Missing object or unsupported mount.");
+        const Transform3D pose=item["transform"];
+        const AABB box=pose.xform(AABB(bounds[key]));
+        if(!finite_box(box,false))return refuse("Invalid object dimensions.");
+        envelope=i?envelope.merge(box):box;
+    }
+    if(envelope.size.x>108||envelope.size.z>96||envelope.size.y>32)
+        return refuse("Keep the layout within 108 × 96 m and 32 m tall.");
+    // One rigid translation preserves mixed selection poses. Reject elevated
+    // origins without support rather than silently dropping them onto the deck.
+    const Vector3 shift(-envelope.get_center().x,-envelope.position.y,-envelope.position.z);
+    for(int i=0;i<items.size();++i) {
+        Dictionary item=items[i];Transform3D pose=item["transform"];pose.origin+=shift;
+        if(std::abs(pose.xform(AABB(bounds[item["model"]])).position.y)>.01)
+            return refuse("All objects must rest on the same level.");
+        item["transform"]=pose;
+    }
+    const int width=int(std::ceil(envelope.size.x*.5))*2+4;
+    const int depth=int(std::ceil(envelope.size.z))+16;
+    // Leave a 14 m clear approach at the near edge for entering the layout.
+    for(int z=0;z<depth;z+=8)for(int x=0;x<width;x+=8) {
+        const int w=std::min(8,width-x),d=std::min(8,depth-z);
+        const Basis scale(Vector3(w,0,0),Vector3(0,.25,0),Vector3(0,0,d));
+        Dictionary tile;tile["model"]=panel;
+        tile["transform"]=Transform3D(scale,Vector3(x+w*.5-width*.5,-.125,z+d*.5-14));
+        items.push_back(tile);
+    }
+    Ref<NativeBlockPrefab> result;result.instantiate();
+    AABB box(Vector3(-width*.5,-.25,-14),Vector3(width,envelope.size.y+.25,depth));
+    if(!result->configure_model_attachments(items)||!result->configure_attachment_envelope(box.grow(.001)))
+        return refuse("Could not prepare the floor.");
+    Dictionary answer;answer["ok"]=true;answer["asset"]=result;answer["size"]=Vector2i(width,depth);return answer;
+}
+
+// Count includes the source tile. Generate one append-only edit in row order,
+// leaving validation, journal admission and publication with the document.
+// The same operation works on a single model and on a mixed selection.
+Dictionary repeat_models(const Ref<NativeAuthoringDocument> &document,Vector2i count,Vector2 spacing,int64_t revision) {
+    auto refuse=[](const char *why){Dictionary d;d["ok"]=false;d["reason"]=why;return d;};
+    if(document.is_null()||revision!=document->revision())return refuse("Selection changed. Select the objects again.");
+    const Dictionary selection=document->selection();
+    const PackedInt32Array indices=selection["models"];
+    if(indices.is_empty()||AABB(selection["cells"])!=AABB())return refuse("Select objects only.");
+    if(count.x<1||count.y<1||count.x>4096||count.y>4096||count==Vector2i(1,1))
+        return refuse("Choose at least two positions.");
+    if(!spacing.is_finite()||spacing.x<=0||spacing.y<=0)return refuse("Spacing must be positive.");
+    const int64_t additional=(int64_t(count.x)*count.y-1)*indices.size();
+    if(additional>4096)return refuse("The draft can hold up to 4096 objects.");
+    Ref<NativeBlockPrefab> asset=document->capture_asset();
+    if(asset.is_null())return refuse("Draft unavailable.");
+    const Array models=asset->get_model_attachments();
+    if(models.size()+additional>4096)return refuse("The draft can hold up to 4096 objects.");
+    for(int i=0;i<indices.size();++i)
+        if(indices[i]<0||indices[i]>=models.size())return refuse("Selection changed. Select the objects again.");
+    Array edits;
+    edits.resize(additional);
+    int at=0;
+    for(int z=0;z<count.y;++z)for(int x=0;x<count.x;++x) {
+        if(x==0&&z==0)continue;
+        const Vector3 offset(x*spacing.x,0,z*spacing.y);
+        for(int i=0;i<indices.size();++i) {
+            const Dictionary original=models[indices[i]];
+            Transform3D pose=original["transform"];
+            pose.origin+=offset;
+            if(!pose.origin.is_finite()||std::abs(pose.origin.x)>4096||std::abs(pose.origin.z)>4096)
+                return refuse("The grid extends outside the draft.");
+            // Share the immutable keys and model name, never the pose slot.
+            Dictionary value=original.duplicate();value["transform"]=pose;
+            Dictionary edit;edit["index"]=-1;edit["value"]=value;
+            edits[at++]=edit;
+        }
+    }
+    return document->apply(PackedInt32Array(),edits,revision);
+}
 }
 NativeAuthoringDocument::NativeAuthoringDocument() {history_.reserve(STEPS);}
 void NativeAuthoringDocument::_bind_methods() {
+    ClassDB::bind_static_method("NativeAuthoringDocument",D_METHOD("layout_on_floor","source","bounds","panel"),&layout_on_floor);
+    ClassDB::bind_static_method("NativeAuthoringDocument",D_METHOD("models_in_box","asset","box"),&models_in_box);
+    ClassDB::bind_static_method("NativeAuthoringDocument",D_METHOD("repeat_models","document","count","spacing","expected_revision"),&repeat_models);
     ClassDB::bind_method(D_METHOD("stage_open","asset","source"),&NativeAuthoringDocument::stage_open);
     ClassDB::bind_method(D_METHOD("commit_open"),&NativeAuthoringDocument::commit_open);
     ClassDB::bind_method(D_METHOD("cancel_open"),&NativeAuthoringDocument::cancel_open);

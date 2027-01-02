@@ -3012,6 +3012,14 @@ Final-source GPU comparisons, stable 61 FPS, cold Generate-to-control and existi
 shutdown/visual requirements stay open in their contracts. This documentation
 recheck ran no engine, build or benchmark and changes no runtime defaults.
 
+## Scene workshop world layouts (2027-01-02)
+
+[Clyoan's field and the checks](PLAYER_CREATIVITY.md#scene-workshop-in-a-solo-world)
+cover automatic selection, repetition, bounded solo construction, shared
+collision geometry and a 2,000-barrel chain in the game world. World
+placement requires Development mode and flight. Ordinary carried placement,
+co-op and saved variant permissions retain their separate limits.
+
 ## M05 complete — shared building authoring and Construction (2026-12-03)
 
 **M05 S00–S07 is complete for the bounded building-collaboration slice.** This

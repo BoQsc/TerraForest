@@ -210,6 +210,8 @@ def reviews(reg, paths, files):
 
 def extras(name):
     flags = ["--lab-exclusive-runtime"]
+    if name == "creative_repetition":
+        flags.append("--chain")
     if name in ("player_action_hover", "drop_key_standard"):
         flags += ["--no-captures", "--gameplay-construction"]
     if name == "session_authority":

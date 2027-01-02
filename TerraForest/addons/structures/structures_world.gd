@@ -453,6 +453,7 @@ func model_collections() -> Dictionary:
 func register_external_model(identity:String,collection:Node3D)->bool:
 	if identity.is_empty() or _models.has(identity) or _external_models.has(identity) or _external_models.size()>=64 or not is_instance_valid(collection) or collection.get_parent()!=null or collection.get_class()!="NativeStaticBatch" or collection.stats().asset_id!=identity or not prepare():return false
 	_external_models[identity]=collection;_external_model_list.append(collection)
+	collection.set_meta("dense_layout_collision",true)
 	if _sealed:_all_model_list=_all_model_list.duplicate()
 	_all_model_list.append(collection)
 	if _sealed:_all_model_list.make_read_only()

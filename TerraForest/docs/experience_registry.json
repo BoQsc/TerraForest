@@ -162,6 +162,24 @@
       "tools/bake_vehicle_prototype.gd",
       "tests/bake_parked_suv.gd"
     ],
+    "world_layout": [
+      "addons/structures/structures_world.gd",
+      "addons/structures/native/static_batch.cpp",
+      "addons/structures/native/static_collision.cpp",
+      "addons/structures/native/prefab_transaction.cpp",
+      "addons/player_runtime/combat_world.gd",
+      "addons/player_runtime/combat_barrel.gd",
+      "addons/world_runtime/world_services.gd"
+    ],
+    "workshop": [
+      "addons/tf_authoring/*.gd",
+      "addons/addon_scene_workshop/*.gd",
+      "addons/structures/native/authoring_document.*",
+      "addons/structures/native/prefab_transaction.cpp",
+      "addons/structures/pack_registry.gd",
+      "addons/player_runtime/object_placement.gd",
+      "addons/player_runtime/combat_barrel.gd"
+    ],
     "pick_audio": [
       "authoring/assets/catalog.json",
       "authoring/assets/publication.json",
@@ -636,6 +654,63 @@
       "marker": "DAMAGE_PARITY ",
       "expect": [
         "DAMAGE_PARITY { \"passed\": true,"
+      ]
+    },
+    "layout_world": {
+      "mode": "headless",
+      "marker": "WORLD_LAYOUT checks=",
+      "expect": [
+        "PASS world action visible without trial flags",
+        "PASS deny foreign and stale requests",
+        "PASS network authority cannot use solo layout placement",
+        "PASS revoked permission cancels without publication",
+        "PASS occupied layout refused without a second copy",
+        "PASS 2000 solid barrels in the live world",
+        "PASS walk through the rows on a solid floor",
+        "PASS sideways movement stops against the barrel",
+        "PASS both shots consume ammunition",
+        "PASS two handgun hits ignite exactly one barrel",
+        "LAYOUT chain=2000 ",
+        "PASS outstanding terrain backlog round trips exactly",
+        "PASS all queued terrain work completes without replay",
+        "PASS original world unchanged"
+      ]
+    },
+    "combat_remote_blast": {
+      "mode": "headless",
+      "marker": "COMBAT_REMOTE_BLAST failures=0",
+      "expect": [
+        "PASS standard chain propagates while terrain refuses all three craters",
+        "PASS each remaining crater submits once without replaying explosions",
+        "PASS stationary player completes the chain while the unrelated prop stays cold"
+      ]
+    },
+    "creative_repetition": {
+      "mode": "headless",
+      "marker": "CREATIVE_REPETITION checks=",
+      "expect": [
+        "WORKSHOP_COVERAGE objects=2000 columns=50 rows=40 mixed=true denied=true failures=0",
+        "PACK_COVERAGE registered=",
+        "COMPOUND bodies=2000 shapes=4000",
+        "COLLISION candidates=2000 resident=256 deferred=1744",
+        "CHAIN detonated=2000 remaining=0",
+        "CHAIN detonated=960 remaining=960"
+      ]
+    },
+    "building_authoring": {
+      "mode": "headless",
+      "marker": "BUILDING_AUTHORING checks=",
+      "expect": [
+        "PASS live definition admission and geometry share exact compound undo/redo",
+        "PASS hosted edits/removal/reinstall leave original definition unchanged"
+      ]
+    },
+    "shared_building_authoring": {
+      "mode": "headless",
+      "marker": "SHARED_BUILDING_AUTHORING checks=",
+      "expect": [
+        "PASS reserved aggregate budget refuses an ordinary edit before geometry or history publication",
+        "PASS returning the reservation retains the original native local limit"
       ]
     },
     "player_action_hover": {
@@ -1241,6 +1316,18 @@
         "reason": "Historical HUD failure and focus recovery need a current integrated run.",
         "reference": "docs/REGRESSION_STATUS.md"
       }
+    },
+    "developer.world_layout": {
+      "priority": "P1",
+      "outcome": "Build a checked layout from the installed solo workshop, walk through it, and ignite a complete chain with the ordinary weapon. Deny network and revoked requests and retain pending excavation.",
+      "areas": ["workshop", "world_layout"],
+      "probes": ["layout_world", "combat_remote_blast"]
+    },
+    "developer.repetition": {
+      "priority": "P1",
+      "outcome": "Select and repeat registered objects in a local workshop draft. Reject stale or foreign edits, preserve ordinary placement and shared budgets, and undo the layout in one step.",
+      "areas": ["workshop"],
+      "probes": ["creative_repetition", "building_authoring", "shared_building_authoring"]
     },
     "developer.authoring": {
       "priority": "P1",

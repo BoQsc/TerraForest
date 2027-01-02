@@ -51,6 +51,19 @@ var _export_path:LineEdit
 var _export_rights:CheckBox
 var _export_result:Dictionary={}
 var _install_export:Button
+var _repeat_dialog:ConfirmationDialog
+var _repeat_size:Array[SpinBox]=[]
+var _repeat_step:Array[SpinBox]=[]
+var _repeat_summary:Label
+var _repeat_selection:PackedInt32Array
+var _repeat_revision:=-1
+var _build_dialog:ConfirmationDialog
+var _build_button:Button
+var _build_revision:=-1
+var _building:=false
+var _object_scales:Array[Vector3]=[]
+var _draft_bounds:AABB
+var _elevation:=.7
 func fields(row:Node,prefixes:Array,low:float,high:float,step:float=1)->Array[SpinBox]:
 	var result:Array[SpinBox]=[]
 	for prefix:String in prefixes:
@@ -118,6 +131,10 @@ func _ready()->void:
 	for label:String in names:shape.add_item(label)
 	shape.fit_to_longest_item=false;shape.clip_text=true;shape.custom_minimum_size.x=120;history.add_child(shape)
 	canvas=TextureRect.new();canvas.name="SceneCanvas";canvas.custom_minimum_size=Vector2(520,294);canvas.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;canvas.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;canvas.mouse_filter=Control.MOUSE_FILTER_STOP;canvas.focus_mode=Control.FOCUS_ALL;left.add_child(canvas)
+	if _can_repeat():
+		body.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		canvas.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		hint.text="Click an object to select it. Shift-click to add or remove objects. Middle drag orbits, the wheel zooms. Repeat edits the draft."
 	view=SubViewport.new();view.size=Vector2i(600,340);view.own_world_3d=true;view.render_target_update_mode=SubViewport.UPDATE_DISABLED;add_child(view);canvas.texture=view.get_texture()
 	preview=ClassDB.instantiate("NativeBlockWorld");preview.set_collision_radius(0);view.add_child(preview);preview.set_process(false)
 	# Prepare the configured material while opening the view, before the first edit.
@@ -134,12 +151,22 @@ func _ready()->void:
 	part_controls=VBoxContainer.new();part_controls.visible=false;part_controls.custom_minimum_size.x=280;body.add_child(part_controls)
 	inspector=Label.new();inspector.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;part_controls.add_child(inspector)
 	var selection_row:=HBoxContainer.new();part_controls.add_child(selection_row);size_fields=fields(selection_row,["W ","H ","D "],1,256)
-	button(part_controls,"Select range + objects",select_range)
+	if _can_repeat():
+		var range_actions:=HBoxContainer.new();part_controls.add_child(range_actions)
+		button(range_actions,"Range + objects",select_range)
+		var box_button:=button(range_actions,"Objects in box",select_box)
+		box_button.name="SelectObjectsInBox"
+		box_button.tooltip_text="Select object origins from X, Y, Z up to the width, height and depth above."
+	else:button(part_controls,"Select range + objects",select_range)
 	parts=ItemList.new();parts.name="AttachedObjects";parts.select_mode=ItemList.SELECT_MULTI;parts.custom_minimum_size=Vector2(240,110);part_controls.add_child(parts);parts.multi_selected.connect(func(_index:int,_selected:bool):select_models())
 	var offset:=HBoxContainer.new();part_controls.add_child(offset);offset_fields=fields(offset,["dx ","dy ","dz "],-8190,8190);offset_fields[0].value=1
 	var actions:=HBoxContainer.new();part_controls.add_child(actions);turns=SpinBox.new();turns.min_value=0;turns.max_value=3;turns.step=1;turns.prefix="¼ turns ";actions.add_child(turns)
 	button(actions,"Move",transform_parts.bind(false,false));button(actions,"Copy",transform_parts.bind(true,false))
-	button(part_controls,"Erase selection",transform_parts.bind(false,true))
+	if _can_repeat():
+		var selection_actions:=HBoxContainer.new();part_controls.add_child(selection_actions)
+		button(selection_actions,"Erase selection",transform_parts.bind(false,true))
+		button(selection_actions,"Repeat…",open_repeat).name="RepeatObjects"
+	else:button(part_controls,"Erase selection",transform_parts.bind(false,true))
 	objects=OptionButton.new();objects.name="ObjectDefinitions";objects.fit_to_longest_item=false;objects.clip_text=true;part_controls.add_child(objects);button(part_controls,"Add object at coordinates",add_object)
 	var pose:=HBoxContainer.new();part_controls.add_child(pose);pose_fields=fields(pose,["X ","Y ","Z "],-4096,4096,.05)
 	button(part_controls,"Set object position",set_object_position)
@@ -147,6 +174,12 @@ func _ready()->void:
 	variant_name=LineEdit.new();variant_name.name="VariantName";variant_name.placeholder_text="New variant name";variant_name.max_length=48;variant_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL;publication.add_child(variant_name)
 	save_button=button(publication,"Save variant",save_variant);save_button.name="SaveVariant"
 	place_button=button(publication,"Place saved variant",place_variant);place_button.name="PlaceVariant";place_button.disabled=true
+	if _can_repeat() and session.sources.world()!=null and session.sources.world().has_method("place_authoring_variant"):
+		_build_button=button(publication,"Build in world…",open_layout)
+		_build_button.name="BuildWorldLayout"
+		_build_button.tooltip_text="Place a level platform with the draft objects in solo Developer flight."
+		visibility_changed.connect(_layout_visibility)
+		tree_exiting.connect(_cancel_layout)
 	feedback=Label.new();feedback.name="WorkshopFeedback";feedback.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;add_child(feedback)
 	move_child(publication,4);move_child(feedback,5)
 	palette=session.material_catalog()
@@ -200,7 +233,9 @@ func _refresh()->void:
 		for field:SpinBox in coordinates:field.min_value=-4095 if complete else 0;field.max_value=4095 if complete else 31
 	if complete:
 		var source:Dictionary=session.source_identity();var data:Dictionary=history
+		_draft_bounds=history.bounds
 		inspector.text="%d attached objects\nSource: %s\nLocal pivot preserved.\nStructural copy; cave/road terrain, actors and live inventories stay outside this scene."%[data.models,str(source.get("asset","blank"))]
+		if _can_repeat():inspector.text="Objects in draft · %d\nSelect by origin and size"%data.models
 		if not _was_complete:mode.select(0);fit_scene()
 	_refresh_models();_was_complete=complete
 	_draw()
@@ -212,7 +247,21 @@ func _sources()->void:
 		source_picker.add_item(entry.title);source_picker.set_item_metadata(source_picker.item_count-1,entry.id)
 		if entry.id==selected:source_picker.select(source_picker.item_count-1)
 	objects.clear()
-	for key:String in session.sources.model_catalog():objects.add_item(key);objects.set_item_metadata(objects.item_count-1,key)
+	_object_scales.clear()
+	var catalog:Dictionary=session.sources.model_catalog()
+	for key:String in catalog:
+		if _can_repeat() and catalog[key].has("presets"):
+			for preset:Dictionary in catalog[key].presets:
+				objects.add_item(preset.title)
+				objects.set_item_metadata(objects.item_count-1,key)
+				objects.set_item_tooltip(objects.item_count-1,key)
+				_object_scales.append(preset.scale)
+			continue
+		var title:String=catalog[key].title if _can_repeat() else key
+		objects.add_item(title);objects.set_item_metadata(objects.item_count-1,key)
+		if _can_repeat():
+			objects.set_item_tooltip(objects.item_count-1,key)
+			_object_scales.append(Vector3.ONE)
 	_buffers_hash=-1
 	_refresh_models()
 func _refresh_models()->void:
@@ -223,7 +272,11 @@ func _refresh_models()->void:
 	parts.clear();var definitions:Dictionary=session.sources.model_catalog()
 	if not session.complete_document():return
 	var asset:Resource=session.capture_asset()
-	for item:Dictionary in asset.get_model_attachments():parts.add_item("%s  %s"%[item.model,str(item.transform.origin)])
+	if _can_repeat():
+		for item:Dictionary in asset.get_model_attachments():
+			parts.add_item("%s  %s"%[str(item.transform.origin),definitions.get(item.model,{}).get("title",item.model)])
+	else:
+		for item:Dictionary in asset.get_model_attachments():parts.add_item("%s  %s"%[item.model,str(item.transform.origin)])
 	for index:int in session.selected_parts().models:
 		if index<parts.item_count:parts.select(index,false)
 	for key:String in buffers:
@@ -233,9 +286,20 @@ func _refresh_models()->void:
 		else:batch.free()
 func fit_scene()->void:
 	if not session.complete_document():pivot=Vector3(3,0,3);distance=12;_position_camera();_draw();return
-	var bounds:AABB=session.document_stats().bounds
+	var bounds:AABB=_draft_bounds if _can_repeat() else session.document_stats().bounds
 	if bounds.size==Vector3.ZERO:bounds=AABB(Vector3(-2,0,-2),Vector3(4,4,4))
 	pivot=bounds.get_center();distance=clampf(bounds.size.length()*.9,6,8000)
+	if _can_repeat():
+		# Fit every corner in camera space. The preview has a fixed vertical FOV.
+		var direction:=Vector3(sin(yaw),_elevation,cos(yaw))
+		var axes:=Basis.looking_at(-direction)
+		var slope:=tan(deg_to_rad(camera.fov)*.5)*.9
+		var aspect:=float(view.size.x)/view.size.y
+		var depth:=0.0
+		for corner in 8:
+			var p:=axes.transposed()*(bounds.get_endpoint(corner)-pivot)
+			depth=maxf(depth,p.z+maxf(absf(p.x)/aspect,absf(p.y))/slope)
+		distance=clampf(depth/direction.length(),3,8000)
 	_floor.position=Vector3(pivot.x,minf(0,bounds.position.y)-.015,pivot.z);_floor.mesh.size=Vector2(maxf(32,bounds.size.x+8),maxf(32,bounds.size.z+8))
 	_position_camera();_draw()
 func open_selected()->void:
@@ -259,6 +323,96 @@ func _opened(result:Dictionary)->void:
 func select_range()->void:
 	var size:=Vector3(size_fields[0].value,size_fields[1].value,size_fields[2].value)
 	tell(_invoke(session.select_parts,[AABB(position_value(),size),parts.get_selected_items()]))
+func _can_repeat()->bool:
+	return not _router.is_valid() and session.sources.include_carried
+func open_layout()->void:
+	if _building:_cancel_layout();return
+	if not session.complete_document():feedback.text="Start with New scene and add an object.";return
+	if _build_dialog==null:
+		_build_dialog=ConfirmationDialog.new()
+		_build_dialog.title="Build a level platform in the world"
+		_build_dialog.ok_button_text="Build in world"
+		_build_dialog.confirmed.connect(_build_layout)
+		add_child(_build_dialog)
+	_build_revision=session.revision()
+	_build_dialog.dialog_text="Place %d objects on a platform in front of you.\nUse solo Developer flight above a clear area. The near edge will be\n3 m ahead and about 1 m below you, facing the nearest compass direction.\n\nThis changes the world. Workshop Undo only affects the draft."%session.document_stats().models
+	_build_dialog.popup_centered()
+func _layout_visibility()->void:
+	if not is_visible_in_tree():_cancel_layout()
+func _cancel_layout()->void:
+	if not _building:return
+	session.cancel_layout()
+	_build_button.text="Build in world…"
+	_building=false
+	feedback.text="Layout cancelled."
+func _build_layout()->void:
+	if _building or not is_visible_in_tree():return
+	var result:Dictionary=_invoke(session.begin_layout,[_build_revision])
+	if not result.ok:tell(result);return
+	_building=true
+	_build_button.text="Cancel placement"
+	while _building:
+		feedback.text="Checking layout · %d objects prepared"%result.get("prepared_models",0)
+		await get_tree().process_frame
+		if not _building:return
+		result=_invoke(session.advance_layout,[])
+		if not result.ok or result.status=="committed":break
+	_building=false
+	_build_button.text="Build in world…"
+	if not result.ok:tell(result);return
+	session.keep_draft(session.owner_actor)
+	feedback.text="Placed %d objects. Fly forward onto the platform and allow collision to load before landing."%result.object_count
+func select_box()->void:
+	var size:=Vector3(size_fields[0].value,size_fields[1].value,size_fields[2].value)
+	var result:Dictionary=_invoke(session.select_objects_in_box,[AABB(position_value(),size)])
+	if not result.ok:tell(result);return
+	parts.deselect_all()
+	var selected:PackedInt32Array=session.selected_parts().models
+	for index in selected:parts.select(index,false)
+	feedback.text="%d objects selected by origin"%selected.size()
+func open_repeat()->void:
+	var selected:Dictionary=session.selected_parts()
+	if selected.models.is_empty() or selected.cells!=AABB():
+		feedback.text="Select objects in the preview, list or box first."
+		return
+	_repeat_selection=selected.models
+	_repeat_revision=session.revision()
+	if _repeat_dialog==null:
+		_repeat_dialog=ConfirmationDialog.new()
+		_repeat_dialog.title="Repeat selected objects"
+		_repeat_dialog.get_ok_button().text="Apply to draft"
+		add_child(_repeat_dialog)
+		var form:=VBoxContainer.new();_repeat_dialog.add_child(form)
+		var counts:=HBoxContainer.new();form.add_child(counts)
+		_repeat_size=fields(counts,["Columns ","Rows "],1,4096)
+		_repeat_size[0].value=2
+		var step:=HBoxContainer.new();form.add_child(step)
+		_repeat_step=fields(step,["X spacing ","Z spacing "],.05,8190,.05)
+		for field:SpinBox in _repeat_step:field.value=2;field.suffix="m"
+		for field:SpinBox in _repeat_size+_repeat_step:
+			field.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			field.value_changed.connect(_summarize_repeat)
+		_repeat_summary=Label.new();form.add_child(_repeat_summary)
+		_repeat_dialog.confirmed.connect(_apply_repeat)
+	_summarize_repeat()
+	_repeat_dialog.popup_centered(Vector2i(430,190))
+func _summarize_repeat(_unused:float=0)->void:
+	var total:=int(_repeat_size[0].value)*int(_repeat_size[1].value)*_repeat_selection.size()
+	var added:=total-_repeat_selection.size()
+	var fits:=parts.item_count+added<=4096
+	_repeat_summary.text="%d objects including the selection · %d new"%[total,added] if fits else "Too many objects. A draft holds up to 4,096."
+	_repeat_dialog.get_ok_button().disabled=not fits or added==0
+func _apply_repeat()->void:
+	if _repeat_selection!=session.selected_parts().models:
+		feedback.text="Selection changed. Reopen Repeat."
+		return
+	var count:=Vector2i(int(_repeat_size[0].value),int(_repeat_size[1].value))
+	var step:=Vector2(_repeat_step[0].value,_repeat_step[1].value)
+	var result:Dictionary=_invoke(session.repeat_objects,[count,step,_repeat_revision])
+	if not result.ok:tell(result);return
+	yaw=.12;_elevation=1.4
+	fit_scene()
+	feedback.text="Added %d copies · %d columns × %d rows · Undo removes the copies."%[(count.x*count.y-1)*_repeat_selection.size(),count.x,count.y]
 func select_models()->void:
 	var indices:=parts.get_selected_items();tell(_invoke(session.select_parts,[AABB(),indices]))
 	if indices.size()==1:
@@ -270,7 +424,11 @@ func transform_parts(duplicate:bool,erase:bool)->void:
 func add_object()->void:
 	if objects.selected<0:return
 	var key:String=objects.get_item_metadata(objects.selected)
-	tell(_invoke(session.apply_compound,[PackedInt32Array(),[{"index":-1,"value":{"model":key,"transform":Transform3D(Basis.IDENTITY,position_value())}}]]))
+	var basis:=Basis.from_scale(_object_scales[objects.selected]) if _can_repeat() else Basis.IDENTITY
+	var result:Dictionary=_invoke(session.apply_compound,[PackedInt32Array(),[{"index":-1,"value":{"model":key,"transform":Transform3D(basis,position_value())}}]])
+	tell(result)
+	if _can_repeat() and result.ok and parts.item_count>0:
+		parts.select(parts.item_count-1);select_models()
 func set_object_position()->void:
 	var indices:=parts.get_selected_items()
 	if indices.size()!=1:feedback.text="Highlight one attached object first.";return
@@ -327,7 +485,7 @@ func _retired()->void:
 	set_process(false)
 	hide();view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 func _position_camera()->void:
-	camera.position=pivot+Vector3(sin(yaw)*distance,distance*.7,cos(yaw)*distance);camera.look_at(pivot)
+	camera.position=pivot+Vector3(sin(yaw)*distance,distance*_elevation,cos(yaw)*distance);camera.look_at(pivot)
 func _input_canvas(event:InputEvent)->void:
 	if session.document==null:return
 	if event is InputEventKey and event.pressed and not event.echo and session.complete_document():
@@ -344,7 +502,11 @@ func _input_canvas(event:InputEvent)->void:
 	if session.complete_document() and mode.selected==0:
 		var model:Dictionary=session.pick_model(from,from+direction*16000)
 		if model.get("index",-1)>=0 and (hit.is_empty() or float(model.fraction)<float(hit.fraction)):
-			parts.deselect_all();parts.select(model.index);select_models()
+			if _can_repeat() and event.shift_pressed:
+				if parts.is_selected(model.index):parts.deselect(model.index)
+				else:parts.select(model.index,false)
+			else:parts.select(model.index)
+			select_models()
 		elif not hit.is_empty():
 			parts.deselect_all()
 			for axis in 3:coordinates[axis].value=hit.cell[axis]
